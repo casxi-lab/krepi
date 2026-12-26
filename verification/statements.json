@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hash": "d9bebf1c82c38b15f196348c4b7a57d4af29df4d",
+  "hash": "05a5e1a3b012a41c173137334bca2202e28527ea",
   "statements": [
     {
       "name": "Krepi.SpecProperties.Fdt.CheckFdtWellFormed",
@@ -6541,6 +6541,168 @@
       "theorem": "Krepi.Proofs.Waits.Stp.noChangeRejected",
       "module": "Krepi.Proofs.Waits.Stp",
       "state": "proved"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Signal",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Notifications.signal",
+      "module": "Krepi.Proofs.Waits.Refinement.Notifications",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Wait",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Notifications.wait",
+      "module": "Krepi.Proofs.Waits.Refinement.Notifications",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Sleep",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Deadlines.sleep",
+      "module": "Krepi.Proofs.Waits.Refinement.Deadlines",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.FirstDeadline",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Deadlines.firstDeadline",
+      "module": "Krepi.Proofs.Waits.Refinement.Deadlines",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.CheckSource",
+      "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.checkSource",
+      "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.WaitSetAdd",
+      "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetAdd",
+      "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.WaitSetRemove",
+      "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetRemove",
+      "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Sources",
+      "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.sources",
+      "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.WaitSetWait",
+      "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetWait",
+      "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Begin",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Records.begin",
+      "module": "Krepi.Proofs.Waits.Refinement.Records",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Deliver",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Records.deliver",
+      "module": "Krepi.Proofs.Waits.Refinement.Records",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Complete",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Records.complete",
+      "module": "Krepi.Proofs.Waits.Refinement.Records",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.SourceReady",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Records.sourceReady",
+      "module": "Krepi.Proofs.Waits.Refinement.Records",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Drain",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Release.drain",
+      "module": "Krepi.Proofs.Waits.Refinement.Release",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Revoked",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Release.revoked",
+      "module": "Krepi.Proofs.Waits.Refinement.Release",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Unpause",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Release.unpause",
+      "module": "Krepi.Proofs.Waits.Refinement.Release",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.Cancel",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Release.cancel",
+      "module": "Krepi.Proofs.Waits.Refinement.Release",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.CompletionWrite",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Results.completionWrite",
+      "module": "Krepi.Proofs.Waits.Refinement.Results",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.WaitsBegin",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Provided.waitsBegin",
+      "module": "Krepi.Proofs.Waits.Refinement.Provided",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.WaitsDeliver",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Provided.waitsDeliver",
+      "module": "Krepi.Proofs.Waits.Refinement.Provided",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.WaitsComplete",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Provided.waitsComplete",
+      "module": "Krepi.Proofs.Waits.Refinement.Provided",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.WaitsSourceReady",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Provided.waitsSourceReady",
+      "module": "Krepi.Proofs.Waits.Refinement.Provided",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.CompletionWriteReturns",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Provided.completionWriteReturns",
+      "module": "Krepi.Proofs.Waits.Refinement.Provided",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.WaitersSettled",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Settled.waitersSettled",
+      "module": "Krepi.Proofs.Waits.Refinement.Settled",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.WaitSetsLinked",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Settled.waitSetsLinked",
+      "module": "Krepi.Proofs.Waits.Refinement.Settled",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.BootNoticesCurrent",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Notices.bootNoticesCurrent",
+      "module": "Krepi.Proofs.Waits.Refinement.Notices",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Waits.StepNoticesCurrent",
+      "theorem": "Krepi.Proofs.Waits.Refinement.Notices.stepNoticesCurrent",
+      "module": "Krepi.Proofs.Waits.Refinement.Notices",
+      "state": "planned"
     },
     {
       "name": "Krepi.SpecProperties.Dispatch.ImmediateRefused",

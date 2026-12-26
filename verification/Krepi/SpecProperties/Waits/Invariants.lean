@@ -378,31 +378,40 @@ open Krepi.Spec.Waits
 The state after the boot establishes the invariants: the structural one, and
 each functional invariant in a statement of its own. -/
 
-/-- After the boot the state is well-formed. -/
+/-- After the boot the state is well-formed.
+Feature: `krepi.kernel.waits`. -/
 def BootWellFormed : Prop := ∀ s : State, s.Boot → s.WellFormed
 
-/-- After the boot every waiter queue is empty. -/
+/-- After the boot every waiter queue is empty.
+Feature: `krepi.kernel.waits`. -/
 def BootWaiterQueuesLinked : Prop := ∀ s : State, s.Boot → s.WaiterQueuesLinked
 
-/-- After the boot every direct queue is empty. -/
+/-- After the boot every direct queue is empty.
+Feature: `krepi.kernel.waits`. -/
 def BootDirectQueuesLinked : Prop := ∀ s : State, s.Boot → s.DirectQueuesLinked
 
-/-- After the boot the deadline table is empty. -/
+/-- After the boot the deadline table is empty.
+Feature: `krepi.kernel.waits`. -/
 def BootDeadlinesLinked : Prop := ∀ s : State, s.Boot → s.DeadlinesLinked
 
-/-- After the boot no thread has a registration. -/
+/-- After the boot no thread has a registration.
+Feature: `krepi.kernel.waits`. -/
 def BootRegistrationsLinked : Prop := ∀ s : State, s.Boot → s.RegistrationsLinked
 
-/-- After the boot no thread waits. -/
+/-- After the boot no thread waits.
+Feature: `krepi.kernel.waits`. -/
 def BootKindsMatch : Prop := ∀ s : State, s.Boot → s.KindsMatch
 
-/-- After the boot no thread has a source. -/
+/-- After the boot no thread has a source.
+Feature: `krepi.kernel.waits`. -/
 def BootSourcesDistinct : Prop := ∀ s : State, s.Boot → s.SourcesDistinct
 
-/-- After the boot every word is 0. -/
+/-- After the boot every word is 0.
+Feature: `krepi.kernel.waits`. -/
 def BootDirectWaitsOnZero : Prop := ∀ s : State, s.Boot → s.DirectWaitsOnZero
 
-/-- After the boot no thread is paused. -/
+/-- After the boot no thread is paused.
+Feature: `krepi.kernel.waits`. -/
 def BootPausesSettled : Prop := ∀ s : State, s.Boot → s.PausesSettled
 
 /-! ## The write entries
@@ -412,471 +421,588 @@ one statement for each functional invariant that it keeps it, each on a
 well-formed state where all of them hold, from a call with the premises that
 its composer checks (`State.Step`). -/
 
-/-- `signal` keeps the state well-formed. -/
+/-- `signal` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def SignalWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .signal s s' → s'.WellFormed
 
-/-- `signal` keeps the waiter queues linked. -/
+/-- `signal` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def SignalWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .signal s s' → s'.WaiterQueuesLinked
 
-/-- `signal` keeps the direct queues linked. -/
+/-- `signal` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def SignalDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .signal s s' → s'.DirectQueuesLinked
 
-/-- `signal` keeps the deadline table linked and in its order. -/
+/-- `signal` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def SignalDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .signal s s' → s'.DeadlinesLinked
 
-/-- `signal` keeps the registrations linked. -/
+/-- `signal` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def SignalRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .signal s s' → s'.RegistrationsLinked
 
-/-- `signal` keeps the wait records matching their kinds. -/
+/-- `signal` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def SignalKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .signal s s' → s'.KindsMatch
 
-/-- `signal` keeps the sources of every wait set distinct. -/
+/-- `signal` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def SignalSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .signal s s' → s'.SourcesDistinct
 
-/-- `signal` keeps every direct wait on the word 0. -/
+/-- `signal` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def SignalDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .signal s s' → s'.DirectWaitsOnZero
 
-/-- `signal` keeps every paused thread without a wait. -/
+/-- `signal` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def SignalPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .signal s s' → s'.PausesSettled
 
-/-- `wait` keeps the state well-formed. -/
+/-- `wait` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def WaitWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .wait s s' → s'.WellFormed
 
-/-- `wait` keeps the waiter queues linked. -/
+/-- `wait` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .wait s s' → s'.WaiterQueuesLinked
 
-/-- `wait` keeps the direct queues linked. -/
+/-- `wait` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .wait s s' → s'.DirectQueuesLinked
 
-/-- `wait` keeps the deadline table linked and in its order. -/
+/-- `wait` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def WaitDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .wait s s' → s'.DeadlinesLinked
 
-/-- `wait` keeps the registrations linked. -/
+/-- `wait` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .wait s s' → s'.RegistrationsLinked
 
-/-- `wait` keeps the wait records matching their kinds. -/
+/-- `wait` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def WaitKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .wait s s' → s'.KindsMatch
 
-/-- `wait` keeps the sources of every wait set distinct. -/
+/-- `wait` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def WaitSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .wait s s' → s'.SourcesDistinct
 
-/-- `wait` keeps every direct wait on the word 0. -/
+/-- `wait` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def WaitDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .wait s s' → s'.DirectWaitsOnZero
 
-/-- `wait` keeps every paused thread without a wait. -/
+/-- `wait` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def WaitPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .wait s s' → s'.PausesSettled
 
-/-- `sleep` keeps the state well-formed. -/
+/-- `sleep` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def SleepWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sleep s s' → s'.WellFormed
 
-/-- `sleep` keeps the waiter queues linked. -/
+/-- `sleep` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def SleepWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sleep s s' → s'.WaiterQueuesLinked
 
-/-- `sleep` keeps the direct queues linked. -/
+/-- `sleep` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def SleepDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sleep s s' → s'.DirectQueuesLinked
 
-/-- `sleep` keeps the deadline table linked and in its order. -/
+/-- `sleep` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def SleepDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sleep s s' → s'.DeadlinesLinked
 
-/-- `sleep` keeps the registrations linked. -/
+/-- `sleep` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def SleepRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sleep s s' → s'.RegistrationsLinked
 
-/-- `sleep` keeps the wait records matching their kinds. -/
+/-- `sleep` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def SleepKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sleep s s' → s'.KindsMatch
 
-/-- `sleep` keeps the sources of every wait set distinct. -/
+/-- `sleep` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def SleepSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sleep s s' → s'.SourcesDistinct
 
-/-- `sleep` keeps every direct wait on the word 0. -/
+/-- `sleep` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def SleepDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sleep s s' → s'.DirectWaitsOnZero
 
-/-- `sleep` keeps every paused thread without a wait. -/
+/-- `sleep` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def SleepPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sleep s s' → s'.PausesSettled
 
-/-- `wait_set_add` keeps the state well-formed. -/
+/-- `wait_set_add` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetAddWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetAdd s s' → s'.WellFormed
 
-/-- `wait_set_add` keeps the waiter queues linked. -/
+/-- `wait_set_add` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetAddWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetAdd s s' → s'.WaiterQueuesLinked
 
-/-- `wait_set_add` keeps the direct queues linked. -/
+/-- `wait_set_add` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetAddDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetAdd s s' → s'.DirectQueuesLinked
 
-/-- `wait_set_add` keeps the deadline table linked and in its order. -/
+/-- `wait_set_add` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetAddDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetAdd s s' → s'.DeadlinesLinked
 
-/-- `wait_set_add` keeps the registrations linked. -/
+/-- `wait_set_add` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetAddRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetAdd s s' → s'.RegistrationsLinked
 
-/-- `wait_set_add` keeps the wait records matching their kinds. -/
+/-- `wait_set_add` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetAddKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetAdd s s' → s'.KindsMatch
 
-/-- `wait_set_add` keeps the sources of every wait set distinct. -/
+/-- `wait_set_add` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetAddSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetAdd s s' → s'.SourcesDistinct
 
-/-- `wait_set_add` keeps every direct wait on the word 0. -/
+/-- `wait_set_add` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetAddDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetAdd s s' → s'.DirectWaitsOnZero
 
-/-- `wait_set_add` keeps every paused thread without a wait. -/
+/-- `wait_set_add` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetAddPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetAdd s s' → s'.PausesSettled
 
-/-- `wait_set_remove` keeps the state well-formed. -/
+/-- `wait_set_remove` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetRemoveWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetRemove s s' → s'.WellFormed
 
-/-- `wait_set_remove` keeps the waiter queues linked. -/
+/-- `wait_set_remove` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetRemoveWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetRemove s s' → s'.WaiterQueuesLinked
 
-/-- `wait_set_remove` keeps the direct queues linked. -/
+/-- `wait_set_remove` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetRemoveDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetRemove s s' → s'.DirectQueuesLinked
 
-/-- `wait_set_remove` keeps the deadline table linked and in its order. -/
+/-- `wait_set_remove` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetRemoveDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetRemove s s' → s'.DeadlinesLinked
 
-/-- `wait_set_remove` keeps the registrations linked. -/
+/-- `wait_set_remove` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetRemoveRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetRemove s s' → s'.RegistrationsLinked
 
-/-- `wait_set_remove` keeps the wait records matching their kinds. -/
+/-- `wait_set_remove` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetRemoveKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetRemove s s' → s'.KindsMatch
 
-/-- `wait_set_remove` keeps the sources of every wait set distinct. -/
+/-- `wait_set_remove` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetRemoveSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetRemove s s' → s'.SourcesDistinct
 
-/-- `wait_set_remove` keeps every direct wait on the word 0. -/
+/-- `wait_set_remove` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetRemoveDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetRemove s s' → s'.DirectWaitsOnZero
 
-/-- `wait_set_remove` keeps every paused thread without a wait. -/
+/-- `wait_set_remove` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetRemovePausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetRemove s s' → s'.PausesSettled
 
-/-- `wait_set_wait` keeps the state well-formed. -/
+/-- `wait_set_wait` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetWaitWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetWait s s' → s'.WellFormed
 
-/-- `wait_set_wait` keeps the waiter queues linked. -/
+/-- `wait_set_wait` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetWaitWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetWait s s' → s'.WaiterQueuesLinked
 
-/-- `wait_set_wait` keeps the direct queues linked. -/
+/-- `wait_set_wait` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetWaitDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetWait s s' → s'.DirectQueuesLinked
 
-/-- `wait_set_wait` keeps the deadline table linked and in its order. -/
+/-- `wait_set_wait` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetWaitDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetWait s s' → s'.DeadlinesLinked
 
-/-- `wait_set_wait` keeps the registrations linked. -/
+/-- `wait_set_wait` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetWaitRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetWait s s' → s'.RegistrationsLinked
 
-/-- `wait_set_wait` keeps the wait records matching their kinds. -/
+/-- `wait_set_wait` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetWaitKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetWait s s' → s'.KindsMatch
 
-/-- `wait_set_wait` keeps the sources of every wait set distinct. -/
+/-- `wait_set_wait` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetWaitSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetWait s s' → s'.SourcesDistinct
 
-/-- `wait_set_wait` keeps every direct wait on the word 0. -/
+/-- `wait_set_wait` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetWaitDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetWait s s' → s'.DirectWaitsOnZero
 
-/-- `wait_set_wait` keeps every paused thread without a wait. -/
+/-- `wait_set_wait` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def WaitSetWaitPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .waitSetWait s s' → s'.PausesSettled
 
-/-- `begin` keeps the state well-formed. -/
+/-- `begin` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def BeginWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .begin s s' → s'.WellFormed
 
-/-- `begin` keeps the waiter queues linked. -/
+/-- `begin` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def BeginWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .begin s s' → s'.WaiterQueuesLinked
 
-/-- `begin` keeps the direct queues linked. -/
+/-- `begin` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def BeginDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .begin s s' → s'.DirectQueuesLinked
 
-/-- `begin` keeps the deadline table linked and in its order. -/
+/-- `begin` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def BeginDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .begin s s' → s'.DeadlinesLinked
 
-/-- `begin` keeps the registrations linked. -/
+/-- `begin` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def BeginRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .begin s s' → s'.RegistrationsLinked
 
-/-- `begin` keeps the wait records matching their kinds. -/
+/-- `begin` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def BeginKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .begin s s' → s'.KindsMatch
 
-/-- `begin` keeps the sources of every wait set distinct. -/
+/-- `begin` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def BeginSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .begin s s' → s'.SourcesDistinct
 
-/-- `begin` keeps every direct wait on the word 0. -/
+/-- `begin` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def BeginDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .begin s s' → s'.DirectWaitsOnZero
 
-/-- `begin` keeps every paused thread without a wait. -/
+/-- `begin` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def BeginPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .begin s s' → s'.PausesSettled
 
-/-- `deliver` keeps the state well-formed. -/
+/-- `deliver` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def DeliverWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .deliver s s' → s'.WellFormed
 
-/-- `deliver` keeps the waiter queues linked. -/
+/-- `deliver` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def DeliverWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .deliver s s' → s'.WaiterQueuesLinked
 
-/-- `deliver` keeps the direct queues linked. -/
+/-- `deliver` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def DeliverDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .deliver s s' → s'.DirectQueuesLinked
 
-/-- `deliver` keeps the deadline table linked and in its order. -/
+/-- `deliver` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def DeliverDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .deliver s s' → s'.DeadlinesLinked
 
-/-- `deliver` keeps the registrations linked. -/
+/-- `deliver` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def DeliverRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .deliver s s' → s'.RegistrationsLinked
 
-/-- `deliver` keeps the wait records matching their kinds. -/
+/-- `deliver` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def DeliverKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .deliver s s' → s'.KindsMatch
 
-/-- `deliver` keeps the sources of every wait set distinct. -/
+/-- `deliver` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def DeliverSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .deliver s s' → s'.SourcesDistinct
 
-/-- `deliver` keeps every direct wait on the word 0. -/
+/-- `deliver` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def DeliverDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .deliver s s' → s'.DirectWaitsOnZero
 
-/-- `deliver` keeps every paused thread without a wait. -/
+/-- `deliver` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def DeliverPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .deliver s s' → s'.PausesSettled
 
-/-- `complete` keeps the state well-formed. -/
+/-- `complete` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def CompleteWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .complete s s' → s'.WellFormed
 
-/-- `complete` keeps the waiter queues linked. -/
+/-- `complete` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def CompleteWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .complete s s' → s'.WaiterQueuesLinked
 
-/-- `complete` keeps the direct queues linked. -/
+/-- `complete` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def CompleteDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .complete s s' → s'.DirectQueuesLinked
 
-/-- `complete` keeps the deadline table linked and in its order. -/
+/-- `complete` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def CompleteDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .complete s s' → s'.DeadlinesLinked
 
-/-- `complete` keeps the registrations linked. -/
+/-- `complete` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def CompleteRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .complete s s' → s'.RegistrationsLinked
 
-/-- `complete` keeps the wait records matching their kinds. -/
+/-- `complete` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def CompleteKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .complete s s' → s'.KindsMatch
 
-/-- `complete` keeps the sources of every wait set distinct. -/
+/-- `complete` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def CompleteSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .complete s s' → s'.SourcesDistinct
 
-/-- `complete` keeps every direct wait on the word 0. -/
+/-- `complete` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def CompleteDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .complete s s' → s'.DirectWaitsOnZero
 
-/-- `complete` keeps every paused thread without a wait. -/
+/-- `complete` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def CompletePausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .complete s s' → s'.PausesSettled
 
-/-- `source_ready` keeps the state well-formed. -/
+/-- `source_ready` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadyWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sourceReady s s' → s'.WellFormed
 
-/-- `source_ready` keeps the waiter queues linked. -/
+/-- `source_ready` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadyWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sourceReady s s' → s'.WaiterQueuesLinked
 
-/-- `source_ready` keeps the direct queues linked. -/
+/-- `source_ready` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadyDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sourceReady s s' → s'.DirectQueuesLinked
 
-/-- `source_ready` keeps the deadline table linked and in its order. -/
+/-- `source_ready` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadyDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sourceReady s s' → s'.DeadlinesLinked
 
-/-- `source_ready` keeps the registrations linked. -/
+/-- `source_ready` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadyRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sourceReady s s' → s'.RegistrationsLinked
 
-/-- `source_ready` keeps the wait records matching their kinds. -/
+/-- `source_ready` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadyKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sourceReady s s' → s'.KindsMatch
 
-/-- `source_ready` keeps the sources of every wait set distinct. -/
+/-- `source_ready` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadySourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sourceReady s s' → s'.SourcesDistinct
 
-/-- `source_ready` keeps every direct wait on the word 0. -/
+/-- `source_ready` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadyDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sourceReady s s' → s'.DirectWaitsOnZero
 
-/-- `source_ready` keeps every paused thread without a wait. -/
+/-- `source_ready` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadyPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .sourceReady s s' → s'.PausesSettled
 
-/-- `drain` keeps the state well-formed. -/
+/-- `drain` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def DrainWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drain s s' → s'.WellFormed
 
-/-- `drain` keeps the waiter queues linked. -/
+/-- `drain` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def DrainWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drain s s' → s'.WaiterQueuesLinked
 
-/-- `drain` keeps the direct queues linked. -/
+/-- `drain` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def DrainDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drain s s' → s'.DirectQueuesLinked
 
-/-- `drain` keeps the deadline table linked and in its order. -/
+/-- `drain` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def DrainDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drain s s' → s'.DeadlinesLinked
 
-/-- `drain` keeps the registrations linked. -/
+/-- `drain` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def DrainRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drain s s' → s'.RegistrationsLinked
 
-/-- `drain` keeps the wait records matching their kinds. -/
+/-- `drain` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def DrainKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drain s s' → s'.KindsMatch
 
-/-- `drain` keeps the sources of every wait set distinct. -/
+/-- `drain` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def DrainSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drain s s' → s'.SourcesDistinct
 
-/-- `drain` keeps every direct wait on the word 0. -/
+/-- `drain` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def DrainDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drain s s' → s'.DirectWaitsOnZero
 
-/-- `drain` keeps every paused thread without a wait. -/
+/-- `drain` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def DrainPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .drain s s' → s'.PausesSettled
 
-/-- `unpause` keeps the state well-formed. -/
+/-- `unpause` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def UnpauseWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .unpause s s' → s'.WellFormed
 
-/-- `unpause` keeps the waiter queues linked. -/
+/-- `unpause` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def UnpauseWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .unpause s s' → s'.WaiterQueuesLinked
 
-/-- `unpause` keeps the direct queues linked. -/
+/-- `unpause` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def UnpauseDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .unpause s s' → s'.DirectQueuesLinked
 
-/-- `unpause` keeps the deadline table linked and in its order. -/
+/-- `unpause` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def UnpauseDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .unpause s s' → s'.DeadlinesLinked
 
-/-- `unpause` keeps the registrations linked. -/
+/-- `unpause` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def UnpauseRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .unpause s s' → s'.RegistrationsLinked
 
-/-- `unpause` keeps the wait records matching their kinds. -/
+/-- `unpause` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def UnpauseKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .unpause s s' → s'.KindsMatch
 
-/-- `unpause` keeps the sources of every wait set distinct. -/
+/-- `unpause` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def UnpauseSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .unpause s s' → s'.SourcesDistinct
 
-/-- `unpause` keeps every direct wait on the word 0. -/
+/-- `unpause` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def UnpauseDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .unpause s s' → s'.DirectWaitsOnZero
 
-/-- `unpause` keeps every paused thread without a wait. -/
+/-- `unpause` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def UnpausePausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .unpause s s' → s'.PausesSettled
 
-/-- `cancel` keeps the state well-formed. -/
+/-- `cancel` keeps the state well-formed.
+Feature: `krepi.kernel.waits`. -/
 def CancelWellFormed : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .cancel s s' → s'.WellFormed
 
-/-- `cancel` keeps the waiter queues linked. -/
+/-- `cancel` keeps the waiter queues linked.
+Feature: `krepi.kernel.waits`. -/
 def CancelWaiterQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .cancel s s' → s'.WaiterQueuesLinked
 
-/-- `cancel` keeps the direct queues linked. -/
+/-- `cancel` keeps the direct queues linked.
+Feature: `krepi.kernel.waits`. -/
 def CancelDirectQueuesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .cancel s s' → s'.DirectQueuesLinked
 
-/-- `cancel` keeps the deadline table linked and in its order. -/
+/-- `cancel` keeps the deadline table linked and in its order.
+Feature: `krepi.kernel.waits`. -/
 def CancelDeadlinesLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .cancel s s' → s'.DeadlinesLinked
 
-/-- `cancel` keeps the registrations linked. -/
+/-- `cancel` keeps the registrations linked.
+Feature: `krepi.kernel.waits`. -/
 def CancelRegistrationsLinked : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .cancel s s' → s'.RegistrationsLinked
 
-/-- `cancel` keeps the wait records matching their kinds. -/
+/-- `cancel` keeps the wait records matching their kinds.
+Feature: `krepi.kernel.waits`. -/
 def CancelKindsMatch : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .cancel s s' → s'.KindsMatch
 
-/-- `cancel` keeps the sources of every wait set distinct. -/
+/-- `cancel` keeps the sources of every wait set distinct.
+Feature: `krepi.kernel.waits`. -/
 def CancelSourcesDistinct : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .cancel s s' → s'.SourcesDistinct
 
-/-- `cancel` keeps every direct wait on the word 0. -/
+/-- `cancel` keeps every direct wait on the word 0.
+Feature: `krepi.kernel.waits`. -/
 def CancelDirectWaitsOnZero : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .cancel s s' → s'.DirectWaitsOnZero
 
-/-- `cancel` keeps every paused thread without a wait. -/
+/-- `cancel` keeps every paused thread without a wait.
+Feature: `krepi.kernel.waits`. -/
 def CancelPausesSettled : Prop :=
   ∀ s s' : State, s.WellFormed → s.Holds → State.Step .cancel s s' → s'.PausesSettled
 

@@ -7668,7 +7668,7 @@
       "state": "planned",
       "module": "Waits",
       "feature": null,
-      "description": "The module waits of the provable core: the wait record of each thread with its one pending wait and the generation of its waits, the completion of a wait and the results that it writes into the saved context, the notifications with the word of their pending bits, their signal and the wait on them, the deadline table with its first deadline and the sleep, the registrations of a wait set with its reports, the single winner of an event, the cancellation of a wait by the kill of its thread, the scan and the pauses of a pending revocation, and the drain of a notification or an endpoint before its release. The roots are the seventeen functions of the twelve rows of the entry table of the component's contract; the value types are reached through them. Each root refines its specification below Krepi.Spec.Waits under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. The expiry of the deadline table, which the composers make from first_deadline and complete, and the alignment with the specification of the ipc component are not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "description": "The module waits of the provable core: the wait record of each thread with its one pending wait and the generation of its waits, the completion of a wait and the results that it writes into the saved context, the notifications with the word of their pending bits, their signal and the wait on them, the deadline table with its first deadline and the sleep, the registrations of a wait set with its reports, the single winner of an event, the cancellation of a wait by the kill of its thread, the scan and the pauses of a pending revocation, and the drain of a notification or an endpoint before its release. The roots are the seventeen functions of the twelve rows of the entry table of the component's contract and Completion::write, which writes the results; the value types are reached through them. Each root refines its specification below Krepi.Spec.Waits under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. The expiry of the deadline table, which the composers make from first_deadline and complete, and the alignment with the specification of the ipc component are not refined by the target. Planned: the refinement of the roots is stated and not proved yet.",
       "start_from": [
         "krepi_kernel::waits::signal",
         "krepi_kernel::waits::wait",
@@ -7686,7 +7686,8 @@
         "krepi_kernel::waits::drain",
         "krepi_kernel::waits::revoked",
         "krepi_kernel::waits::unpause",
-        "krepi_kernel::waits::cancel"
+        "krepi_kernel::waits::cancel",
+        "krepi_kernel::waits::Completion::write"
       ]
     },
     {
