@@ -665,7 +665,7 @@ enum Work {
 }
 
 impl Work {
-    /// The most that the work under way of all workers may count together:
+    /// The most that the work under way of both workers may count together:
     /// two preparations, or one beside two builds. The extraction of a large
     /// target holds several times the memory of its build near its end, so
     /// no build runs beside two of them.
@@ -820,12 +820,15 @@ fn workers_of<T: Sync, P: Send>(
                         return Ok(());
                     };
                     let ended = run::caught(|| finish(item, prepared)).and_then(|ended| ended);
+                    // Before the drop of `_started`, which wakes those that wait.
                     failed.fetch_or(ended.is_err(), Ordering::SeqCst);
                     ended
                 };
                 let ended = run::caught(|| pipeline(&part, stopped, prepare, finish));
                 let ended = ended.and_then(|ended| ended);
                 failed.fetch_or(ended.is_err(), Ordering::SeqCst);
+                // Preparations wait for the build of a mutant whose own
+                // preparation panicked, which never comes: this wakes them.
                 underway.wake();
                 ended
             })
@@ -3537,7 +3540,8 @@ mod tests { fn t() { let _ = 1 + 1; } }
         }
         // The runs of eight mutants on the two workers. The first two
         // preparations wait for each other, and the first two builds for a
-        // preparation beside both.
+        // preparation beside both and then for the other one, which only the
+        // end of the first lets start.
         let (now, seen) = (Mutex::new((0, 0)), Mutex::new(BTreeSet::new()));
         let change = |preparations: isize, builds: isize| {
             let mut now = now.lock().expect("now");
@@ -3548,9 +3552,10 @@ mod tests { fn t() { let _ = 1 + 1; } }
             let has = || seen.lock().expect("seen").contains(&both);
             fixture::wait_until(has, &format!("never {both:?} under way"));
         };
-        let built = Mutex::new(Vec::new());
+        let (built, begun) = (Mutex::new(Vec::new()), AtomicUsize::new(0));
         let prepare = |&item: &usize| {
             change(1, 0);
+            begun.fetch_add(1, Ordering::SeqCst);
             if item < merge::WORKERS {
                 sees((2, 0));
             } else {
@@ -3567,6 +3572,8 @@ mod tests { fn t() { let _ = 1 + 1; } }
             built.lock().expect("built").push(prepared?);
             if item < merge::WORKERS {
                 sees((1, 2));
+                let both = || begun.load(Ordering::SeqCst) >= 2 * merge::WORKERS;
+                fixture::wait_until(both, "the end of a preparation let none start");
             }
             change(0, -1);
             Ok(())
@@ -3609,6 +3616,20 @@ mod tests { fn t() { let _ = 1 + 1; } }
         let result = workers_of(2, &failed, &[0, 1, 2, 3], &prepare, &finish);
         assert_eq!(result, Err("the build failed".to_string()));
         assert_eq!(prepared.into_inner().expect("prepared").len(), 3);
+        // Nothing builds the mutant whose preparation panics, so the next
+        // preparation of the other worker waits for good unless the end of
+        // this worker wakes it. That takes the right moment, which the
+        // rounds look for.
+        for round in 0..200 {
+            let prepare = |&item: &usize| {
+                assert!(item > 0, "asked to by the test");
+                std::thread::sleep(Duration::from_micros(round));
+                Ok(())
+            };
+            let result = workers(&items, prepare, |_, ready: Result<(), String>| ready);
+            let panicked = "panicked: a scoped thread panicked".to_string();
+            assert_eq!(result, Err(panicked));
+        }
     }
 
     #[test]

@@ -3792,10 +3792,11 @@ Each mutant has its own work directory, with its own home and temporary
 directories, stage and Cargo target directory. It is removed once the
 mutant is concluded, unless the run keeps its work directory, so that the
 copies of the build of the target do not add up on the disk and in the
-page cache, which the memory of the container counts too. A worker that
-stops at an error, or panics, stops the other before its next mutant, and
-the phase stops, a tool failure of the run: the mutants concluded so far
-keep their conclusions, and the others are `NOT_RUN`. For each mutant:
+page cache, which the memory of the container counts too. A work directory
+that cannot be removed is an error. A worker that stops at an error, or
+panics, stops the other before its next mutant, and the phase stops, a
+tool failure of the run: the mutants concluded so far keep their
+conclusions, and the others are `NOT_RUN`. For each mutant:
 
 1. a mutant whose `fails` names a theorem that the ranges do not give as a
    top-level theorem of the proof modules is rejected, without a command;
@@ -4005,8 +4006,9 @@ call site `cargo-check`, in the environment of Charon, which runs the same
 build itself: `cargo check` would pass code that the compiler refuses only
 when it generates code, such as a constant index past the end of an array.
 The mutant is then extracted, staged, built and judged as a registered
-one, on two workers and within the limit of those, in the order of their
-points. With `--part I/K`, which takes exactly one `--operator` and `1 <= I <= K <= 4`,
+one, on two workers and within the limit of those, the check being a part
+of its preparation, in the order of their points. With `--part I/K`, which
+takes exactly one `--operator` and `1 <= I <= K <= 4`,
 the run takes the mutants of that
 operator, numbered from 1 in the order in which they are generated, by the
 path of their file and then by the line and column of their point in it,
