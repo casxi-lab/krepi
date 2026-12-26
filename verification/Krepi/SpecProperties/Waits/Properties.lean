@@ -228,7 +228,8 @@ generation of its thread"). `wait_set_add` writes its source at its position, a
 free one, `wait_set_remove` clears its position, and both keep the others; and a
 registration keeps its source across every other entry but a report, a completion
 and a drain, each of which clears exactly the positions that it reports removed
-(WAIT-R06; `DrainInOrder` for a drain). -/
+(WAIT-R06; `DrainInOrder` for a drain).
+Feature: `krepi.kernel.waits`. -/
 def OneResult : Prop :=
   (∀ (s s' : State) t g o r, s.complete t g o = .ok (s', r) →
       let i := t.slot.toNat
@@ -318,7 +319,8 @@ ready that of the endpoint and every notification source whose word is not 0; an
 no other wait ends. And a step of any write entry keeps the order of the threads
 of each queue of a notification that keep waiting and puts at most one behind
 them, a thread whose wait has begun in the step, so both queues hold their threads
-in the order in which their waits began. -/
+in the order in which their waits began.
+Feature: `krepi.kernel.waits`. -/
 def SingleWinner : Prop :=
   (∀ (e : WriteEntry) (s s' : State), s.WellFormed → s.Holds → State.Step e s s' →
       ∀ t u, Ended s s' t → Ended s s' u → t = u) ∧
@@ -354,7 +356,8 @@ registrations; every other thread has the wait that it had, or none. No word
 changes, so the bits of a signal at that time are left for the next wait. At its
 own call, a wait on a notification or on a wait set whose deadline has passed
 gives `Timeout`, and a sleep whose time has come success, each on the state as it
-was; a sleep until a later time blocks. -/
+was; a sleep until a later time blocks.
+Feature: `krepi.kernel.waits`. -/
 def ExpiryFirst : Prop :=
   (∀ (s s' : State) now ts, s.WellFormed → s.Holds → s.expire now = (s', ts) →
       (∀ t, due s' now t = false) ∧
@@ -382,7 +385,8 @@ order, so within the thread capacity of transactions none is left. A step of any
 write entry in which a wait with a deadline begins puts its thread after every
 wait of the table whose deadline is not later and before every other, so the order
 of the table is that of the deadlines and, for equal deadlines, that in which the
-waits joined it. -/
+waits joined it.
+Feature: `krepi.kernel.waits`. -/
 def ExpiryOrdered : Prop :=
   (∀ s : State, s.WellFormed → s.Holds → match s.firstDeadline with
       | none => s.queue .deadlines = []
@@ -414,7 +418,8 @@ and the word stays. A wait that finds a word that is not 0 gives the whole word,
 which becomes 0; a wait whose deadline has passed times out and one on the word 0
 blocks, and both leave it. Neither changes another word, and no other write entry
 changes any: the report of a wait set, a completion, a drain and a kill consume
-no bits. So every bit is in the word until one wait takes it. -/
+no bits. So every bit is in the word until one wait takes it.
+Feature: `krepi.kernel.waits`. -/
 def BitsDeliveredOnce : Prop :=
   (∀ (s s' : State) target bits r i, s.WellFormed → s.Holds →
       s.resolveSignal target = .ok i → s.signal target bits = .ok (s', r) →
@@ -450,7 +455,8 @@ changes nothing. For an endpoint, whose only waiter here is its bound thread, a
 drain gives that thread, with the report of the position of the endpoint in the
 same way, exactly when it is live and waits on its wait set with the endpoint
 registered; it gives none and changes nothing otherwise; and a second drain gives
-none. -/
+none.
+Feature: `krepi.kernel.waits`. -/
 def DrainInOrder : Prop :=
   (∀ (s s' : State) n r i, s.WellFormed → s.Holds → s.resolveNotification n = .ok i →
       s.drain (.notification n) = .ok (s', r) →
@@ -486,7 +492,8 @@ ends one only by an `unpause` that names its entry, which gives the thread, or b
 a `cancel` of its thread. An `unpause` with any other entry changes nothing and
 gives none; and a `cancel`, the part of this page in a kill, leaves its thread no
 pause and no wait but one of the IPC component (WAIT-R09: the kill "leaves no
-pending wait"). -/
+pending wait").
+Feature: `krepi.kernel.waits`. -/
 def PausesNamed : Prop :=
   (∀ (s : State) t target, s.revoked t target = .ok none →
       ∀ x, GoesThrough s t.slot.toNat x → s.inSubtree target x = false) ∧
@@ -523,7 +530,8 @@ result registers. The keys are read on the state before the entry: that the
 neighbours of a thread in one queue are those that it has when it leaves or
 joins the next, and that the thread that begins a wait is itself no neighbour,
 rest on the invariants and, for `wait`, `sleep` and `wait_set_wait`, on the
-premise that their caller runs. -/
+premise that their caller runs.
+Feature: `krepi.kernel.waits`. -/
 def WritesWithinKeys : Prop :=
   (∀ (s s' : State) target bits r, s.WellFormed → s.Holds →
       s.signal target bits = .ok (s', r) →

@@ -51,13 +51,15 @@ def waitsInIpc (s : State) (t : Nat) : Prop :=
   (s.waitAt t).kind = .call ∨ (s.waitAt t).kind = .receive
 
 /-- `begin` for a thread is, on the projection, the beginning of the wait with
-its endpoint, its entries and its deadline there. -/
+its endpoint, its entries and its deadline there.
+Feature: `krepi.kernel.waits`. -/
 def BeginAligned : Prop :=
   ∀ (s s' : State) (i : Ipc.State) t k ep e x d now, s.Aligned i →
     s.begin t k ep e x d now = .ok s' →
       s'.Aligned (i.begin t.slot.toNat (ipcKindOf k) ep (e :: x.toList) d)
 
-/-- `deliver` of a call is, on the projection, `State.deliverWait` there. -/
+/-- `deliver` of a call is, on the projection, `State.deliverWait` there.
+Feature: `krepi.kernel.waits`. -/
 def DeliverAligned : Prop :=
   ∀ (s s' : State) (i : Ipc.State) t, s.Aligned i → s.deliver t = .ok s' →
     s'.Aligned (i.deliverWait t.slot.toNat)
@@ -66,7 +68,8 @@ def DeliverAligned : Prop :=
 `State.complete` there with the pause of the outcome, for any results. A call
 has left the queue of its endpoint: the IPC component takes a queued call out
 of it, and a delivered call has left it, before the completion, which does not
-write those links. -/
+write those links.
+Feature: `krepi.kernel.waits`. -/
 def CompleteAligned : Prop :=
   ∀ (s s' : State) (i : Ipc.State) t g o r res, s.WellFormed → s.Holds → s.Aligned i →
     s.pending t.slot.toNat g = true → waitsInIpc s t.slot.toNat →
@@ -75,20 +78,23 @@ def CompleteAligned : Prop :=
 
 /-- `source_ready` is, on the projection, `State.sourceReady` there: it ends the
 wait of the bound thread when that waits on its wait set with the endpoint
-registered, and changes nothing otherwise. -/
+registered, and changes nothing otherwise.
+Feature: `krepi.kernel.waits`. -/
 def SourceReadyAligned : Prop :=
   ∀ (s s' : State) (i : Ipc.State) ep b r, s.WellFormed → s.Holds → s.Aligned i →
     s.sourceReady ep b = .ok (s', r) → s'.Aligned (i.sourceReady ep b.slot.toNat)
 
 /-- Whether a deadline has passed at a time is the same in both
-specifications. -/
+specifications.
+Feature: `krepi.kernel.waits`. -/
 def DeadlinesAligned : Prop := ∀ d now : UInt64, passed d now = Ipc.passed d now
 
 /-- The entries of this component keep the waits of the IPC component. A step of
 any write entry but `begin`, `deliver` and `complete` leaves the projection of
 the wait of every thread that waits in a call or a receive before it or after
 it as it was; and so does a completion for every such thread but that which it
-completes. -/
+completes.
+Feature: `krepi.kernel.waits`. -/
 def OwnEntriesAligned : Prop :=
   (∀ (e : WriteEntry) (s s' : State), e ∉ [.begin, .deliver, .complete] → s.WellFormed →
       s.Holds → State.Step e s s' → ∀ t, waitsInIpc s t ∨ waitsInIpc s' t →
