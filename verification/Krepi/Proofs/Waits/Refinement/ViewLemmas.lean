@@ -481,4 +481,286 @@ def finish (x : waits.Wait) (e : waits.Ending) : σ :=
 
 end Operations
 
+/-! ## The view and the statements -/
+
+/-- A wait record of the code as that of the specification. -/
+def waitVal (x : waits.WaitRecord) : Krepi.Spec.Waits.WaitRecord :=
+  { kind := waitKindOf x.wait.kind
+    source := x.wait.source.map refOf
+    entries := x.wait.entries.val.filterMap (·.map Caps.entryRefOf)
+    generation := word64 x.wait.generation
+    deadline := word64 x.wait.deadline
+    form := formOf x.wait.form
+    pause := x.wait.pause.map Caps.entryRefOf
+    queue := linksOf x.queue
+    direct := linksOf x.wait.direct
+    deadlines := linksOf x.wait.deadlines }
+
+/-- The positions of a wait set as the registrations of the specification. -/
+def setVal (y : waits.WaitSet) : List (Option Krepi.Spec.Waits.Registration) :=
+  y.positions.val.map (·.held.map registrationOf)
+
+/-- The fields of a notification as those of the specification. -/
+def noticeVal (n : waits.Notification) : Krepi.Spec.Waits.Notification :=
+  ⟨word64 n.word, endsOf n.waiters, endsOf n.direct⟩
+
+section Agree
+
+variable (w : waits.Waits) (wc : waits.WaitCopies) (s : Krepi.Spec.Waits.State) (i : Nat)
+  (r e : objects.ObjectRef)
+
+theorem rawWait_view : rawWait w wc i = (viewOf w wc).wait i := rfl
+theorem rawSet_view : rawSet w wc i = (viewOf w wc).set i := rfl
+theorem rawNotification_view : rawNotification w wc i = (viewOf w wc).notice i := rfl
+theorem heldAt_view : heldAt w wc r i = (viewOf w wc).held r i := rfl
+theorem waitFor_view : waitFor w wc r = (viewOf w wc).waitOf r := rfl
+theorem readDeadlines_view : readDeadlines w wc = endsOf (viewOf w wc).ends := rfl
+
+theorem registeredAt_view : registeredAt w wc r e = (viewOf w wc).positionOf r .Endpoint e := by
+  refine congrArg (List.find? · (List.range 4)) (funext fun p => ?_)
+  rw [heldAt_view]
+  cases (viewOf w wc).held r p with
+  | none => rfl
+  | some y => obtain ⟨⟨k, _, _⟩, _⟩ := y; cases k <;> rfl
+
+theorem readWait_view : readWait w wc s i =
+    if Current s .thread i (refOf ((viewOf w wc).wait i).wait.thread) (s.threadRef i) then
+      waitVal ((viewOf w wc).wait i) else .fresh := rfl
+
+theorem readSet_view : readSet w wc s i =
+    if Current s .thread i (refOf ((viewOf w wc).set i).thread) (s.threadRef i) then
+      setVal ((viewOf w wc).set i) else [none, none, none, none] := rfl
+
+theorem readNotification_view : readNotification w wc s i =
+    if Current s .notification i (refOf ((viewOf w wc).notice i).object) (noticeRef s i) then
+      noticeVal ((viewOf w wc).notice i) else .cleared := rfl
+
+end Agree
+
+/-! ## Values -/
+
+section Values
+
+variable {q : waits.Queue} {l l' : waits.Links} {x : waits.WaitRecord}
+
+theorem refOf_inj {a b : objects.ObjectRef} : refOf a = refOf b ↔ a = b := by
+  obtain ⟨p, s, g⟩ := a; obtain ⟨p', s', g'⟩ := b
+  simp only [refOf, Krepi.Spec.Objects.ObjectRef.mk.injEq, objects.ObjectRef.mk.injEq, word32_inj,
+    word64_inj]
+
+theorem onSet_iff {k : waits.WaitKind} : onSet k = true ↔ k = .WaitSet := by
+  cases k <;> simp only [onSet, reduceCtorEq]
+
+theorem onSet_waitKindOf (k : waits.WaitKind) : (waitKindOf k == .waitSet) = onSet k := by
+  cases k <;> rfl
+
+theorem keyOf_table : keyOf (endsKey .Deadlines) = TAB := rfl
+
+theorem keyOf_neighbour (n : Option U32) : keyOf (neighbour .Deadlines n) = nbr n := by
+  cases n <;> rfl
+
+theorem relink_relink : relink q l (relink q l' x) = relink q l x := by
+  cases q with
+  | Direct | Deadlines => rfl
+  | Waiters =>
+    cases h : onSet x.wait.kind <;> simp only [relink, h, Bool.false_eq_true, ↓reduceIte]
+
+/-- The write of links leaves every other field of the wait. -/
+theorem relink_wait : (relink q l x).wait = { x.wait with
+    direct := (relink q l x).wait.direct, deadlines := (relink q l x).wait.deadlines } := by
+  cases q <;> simp only [relink]
+  split <;> rfl
+
+theorem mem_positionsOf {a : Std.Array Bool 4#usize} {p : Nat} :
+    p ∈ positionsOf a ↔ p < 4 ∧ marked a p = true := by
+  simp only [positionsOf, List.mem_filter, List.mem_range, marked]
+
+theorem word64_maskWord (a : Std.Array Bool 4#usize) :
+    word64 (maskWord a) = maskOf (positionsOf a) := by
+  simp only [maskWord, maskOf, mem_positionsOf, Nat.reduceLT, true_and]
+  generalize marked a 0 = b₀, marked a 1 = b₁, marked a 2 = b₂, marked a 3 = b₃
+  decide +revert
+
+theorem testBit_maskWord (a : Std.Array Bool 4#usize) {p : Nat} (hp : p < 4) :
+    (maskWord a).val.testBit p = marked a p := by
+  unfold maskWord
+  match p, hp with
+  | 0, _ | 1, _ | 2, _ | 3, _ =>
+    generalize marked a 0 = b₀, marked a 1 = b₁, marked a 2 = b₂, marked a 3 = b₃
+    decide +revert
+
+theorem backOf_inPlace (t : objects.ObjectTable) : InPlace t (backOf t) := fun _ => rfl
+
+theorem backOf_backOf (t u : objects.ObjectTable) : backOf t (backOf t u) = backOf t u := rfl
+
+/-- A wait that is neither on a notification nor on its wait set is in no queue of a source. -/
+theorem cells_other {σ : Type} {S : Store σ} {c : σ} {V : View} {x : waits.Wait}
+    (hk : x.kind ≠ .WaitSet) (hs : x.kind = .Notification → x.source = none) :
+    V.sourceCells x = [none, none, none, none] ∧ leaveCells S c x = c := by
+  unfold View.sourceCells leaveCells
+  cases h : x.kind with
+  | WaitSet => exact absurd h hk
+  | Notification => rw [hs h]; exact ⟨rfl, rfl⟩
+  | None | Call | Receive | Sleep => exact ⟨rfl, rfl⟩
+
+end Values
+
+/-! ## Reads after one write -/
+
+section Reads
+
+variable {α : Type} {f : Nat → α} {i j : Nat} {x y : α}
+
+theorem put_self (h : i < 256) : put f i x i = x := by simp only [put, h, and_self, ↓reduceIte]
+
+theorem put_ne (h : j ≠ i) : put f i x j = f j := by simp only [put, h, false_and, ↓reduceIte]
+
+theorem put_put : put (put f i x) i y = put f i y := by
+  funext j; simp only [put]; split <;> rfl
+
+theorem put_eta : put f i (f i) = f := by
+  funext j; simp only [put]; split
+  · next h => rw [h.1]
+  · rfl
+
+variable {V : View} {r r' o : objects.ObjectRef} {p : Nat} {k : waits.SourceKind}
+
+/-- A wait of a kind stands in the record of its slot. -/
+theorem waitOf_own (h : (V.waitOf r).kind ≠ .None) :
+    (V.wait r.slot.val).wait = V.waitOf r ∧ (V.waitOf r).thread = r := by
+  unfold View.waitOf at h ⊢
+  by_cases hr : refOf (V.wait r.slot.val).wait.thread = refOf r
+  · simp only [hr, ↓reduceIte]; exact ⟨trivial, refOf_inj.1 hr⟩
+  · simp only [hr, ↓reduceIte] at h; exact absurd rfl h
+
+theorem noticeOf_object : (V.noticeOf o).object = o := by
+  unfold View.noticeOf
+  by_cases h : refOf (V.notice o.slot.val).object = refOf o
+  · simp only [h, ↓reduceIte]; exact refOf_inj.1 h
+  · simp only [h, ↓reduceIte]
+
+/-- A registration is held at one of the four positions, in a wait set that names the thread. -/
+theorem heldIn_some {s : waits.WaitSet} {z : waits.Registered} (h : heldIn s r p = some z) :
+    p < 4 ∧ s.thread = r := by
+  unfold heldIn at h
+  split at h
+  · next hr =>
+    refine ⟨Nat.not_le.1 fun hp => ?_, refOf_inj.1 hr⟩
+    rw [List.getElem?_eq_none (by rw [s.positions.property]; exact hp)] at h
+    simp only [Option.bind_none, reduceCtorEq] at h
+  · exact nomatch h
+
+theorem heldIn_setOf (h : Nat → Option waits.Registered) :
+    heldIn (setOf r h) r' p = if refOf r = refOf r' ∧ p < 4 then h p else none := by
+  by_cases hr : refOf r = refOf r' ∧ p < 4
+  · rw [ite_eq_left hr, heldIn, ite_eq_left (show refOf (setOf r h).thread = _ from hr.1)]
+    match p, hr.2 with
+    | 0, _ | 1, _ | 2, _ | 3, _ => rfl
+  · rw [ite_eq_right hr]
+    refine Option.eq_none_iff_forall_ne_some.2 fun z hz => hr ?_
+    exact ⟨congrArg refOf (heldIn_some hz).2, (heldIn_some hz).1⟩
+
+theorem positionOf_some (h : V.positionOf r k o = some p) :
+    p < 4 ∧ ∃ z, V.held r p = some z ∧ z.source.kind = k ∧ z.source.object = o := by
+  refine ⟨List.mem_range.1 (List.mem_of_find?_eq_some h), ?_⟩
+  have hx := List.find?_some h
+  cases hz : V.held r p with
+  | none => simp only [hz, registersIn, sourceIn, Option.any_none, Bool.false_eq_true] at hx
+  | some z =>
+    obtain ⟨⟨k', o', _⟩, _⟩ := z
+    rw [hz] at hx
+    cases k' <;> cases k <;>
+      first
+      | exact ⟨_, rfl, rfl, refOf_inj.1 (of_decide_eq_true hx)⟩
+      | exact absurd hx Bool.false_ne_true
+
+theorem putNotice_noticeOf (n : waits.Notification) : (views.putNotice V n).noticeOf o =
+    if o.slot = n.object.slot ∧ o.slot.val < 256 then
+      if refOf n.object = refOf o then n else { CLEARED with object := o }
+    else V.noticeOf o := by
+  by_cases hs : o.slot = n.object.slot
+  · by_cases hl : o.slot.val < 256
+    · rw [ite_eq_left ⟨hs, hl⟩]
+      simp only [View.noticeOf, views, ← hs, put_self hl]
+    · rw [ite_eq_right fun h => hl h.2]
+      simp only [View.noticeOf, views, put, ← hs, hl, and_false, ↓reduceIte]
+  · rw [ite_eq_right fun h => hs h.1]
+    simp only [View.noticeOf, views, put_ne fun h => hs (UScalar.eq_of_val_eq h)]
+
+theorem setEnds_noticeOf (ho : o.slot.val < 256) (e : waits.Ends) :
+    (setEnds views V (.Waiters o) e).noticeOf o = { V.noticeOf o with waiters := e } ∧
+      (setEnds views V (.Direct o) e).noticeOf o = { V.noticeOf o with direct := e } := by
+  constructor <;>
+    simp only [setEnds, putNotice_noticeOf, views_view, noticeOf_object, ho, and_self, ↓reduceIte]
+
+theorem putHeld_held (x : Option waits.Registered) (p' : Nat) : (putHeld views V r p x).held r' p' =
+    if r'.slot = r.slot ∧ r.slot.val < 256 then
+      if refOf r = refOf r' ∧ p' < 4 then if p' = p then x else V.held r p' else none
+    else V.held r' p' := by
+  by_cases hs : r'.slot = r.slot
+  · by_cases hl : r.slot.val < 256
+    · rw [ite_eq_left ⟨hs, hl⟩]
+      refine Eq.trans ?_ (heldIn_setOf fun p' => if p' = p then x else V.held r p')
+      simp only [View.held, putHeld, views, hs, put_self hl]
+    · rw [ite_eq_right fun h => hl h.2]
+      simp only [View.held, putHeld, views, put, hl, and_false, ↓reduceIte]
+  · rw [ite_eq_right fun h => hs h.1]
+    simp only [View.held, putHeld, views, put_ne fun h => hs (UScalar.eq_of_val_eq h)]
+
+theorem setRegLinks_held (l : waits.Links) : (setRegLinks views V r o l).held r' p =
+    if refOf r' = refOf r ∧ V.positionOf r .Notification o = some p ∧ r.slot.val < 256 then
+      (V.held r p).map fun z => { z with links := l }
+    else V.held r' p := by
+  unfold setRegLinks
+  simp only [views_view]
+  cases hq : V.positionOf r .Notification o with
+  | none => rw [ite_eq_right fun h => nomatch h.2.1]
+  | some p₀ =>
+    obtain ⟨hp₀, z, hz, -⟩ := positionOf_some hq
+    rw [putHeld_held]
+    by_cases hs : r'.slot = r.slot ∧ r.slot.val < 256
+    · rw [ite_eq_left hs]
+      by_cases hr : refOf r = refOf r' ∧ p < 4
+      · cases refOf_inj.1 hr.1
+        rw [ite_eq_left hr]
+        by_cases hp : p = p₀
+        · subst hp; rw [ite_eq_left rfl, ite_eq_left ⟨rfl, rfl, hs.2⟩]
+        · rw [ite_eq_right hp, ite_eq_right fun h => hp (Option.some.inj h.2.1).symm]
+      · have hn : ¬(refOf r' = refOf r ∧ some p₀ = some p ∧ r.slot.val < 256) :=
+          fun h => hr ⟨h.1.symm, Option.some.inj h.2.1 ▸ hp₀⟩
+        rw [ite_eq_right hr, ite_eq_right hn]
+        refine (Option.eq_none_iff_forall_ne_some.2 fun y hy => hr ⟨?_, (heldIn_some hy).1⟩).symm
+        rw [← (heldIn_some hz).2, ← hs.1, (heldIn_some hy).2]
+    · rw [ite_eq_right hs, ite_eq_right fun h => hs ⟨by rw [refOf_inj.1 h.1], h.2.2⟩]
+
+/-- The links of a waiter on its wait set are written there. -/
+theorem setLinks_onSet {σ : Type} {S : Store σ} {c : σ} {i : U32}
+    (h : onSet ((S.view c).wait i.val).wait.kind = true) (l : waits.Links) :
+    setLinks S c (.Waiters o) i l = setRegLinks S c ((S.view c).wait i.val).wait.thread o l :=
+  ite_eq_left h
+
+/-- All other links are written in the wait record. -/
+theorem setLinks_put {σ : Type} {S : Store σ} {c : σ} {q : waits.Queue} {i : U32}
+    (h : ∀ o, q = .Waiters o → onSet ((S.view c).wait i.val).wait.kind = false) (l : waits.Links) :
+    setLinks S c q i l = S.put c i (relink q l ((S.view c).wait i.val)) := by
+  cases q with
+  | Direct | Deadlines => rfl
+  | Waiters o => simp only [setLinks, relink, h o rfl, Bool.false_eq_true, ↓reduceIte]
+
+theorem setLinks_wait (V : View) (q : waits.Queue) (i : U32) (l : waits.Links) (j : Nat) :
+    (setLinks views V q i l).wait j =
+      if j = i.val ∧ i.val < 256 then relink q l (V.wait i.val) else V.wait j := by
+  by_cases h : ∀ o, q = .Waiters o → onSet (V.wait i.val).wait.kind = false
+  · rw [setLinks_put h]; rfl
+  · simp only [not_forall, Bool.not_eq_false] at h
+    obtain ⟨o, rfl, hk⟩ := h
+    have hw : (setRegLinks views V (V.wait i.val).wait.thread o l).wait = V.wait := by
+      unfold setRegLinks; split <;> rfl
+    rw [setLinks_onSet hk, views_view, hw, relink, ite_eq_left hk]
+    split
+    · next hj => rw [hj.1]
+    · rfl
+
+end Reads
+
 end Krepi.Proofs.Waits.Refinement.ViewLemmas
