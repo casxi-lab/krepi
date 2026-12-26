@@ -200,8 +200,8 @@ theorem reserveWindow :
       F.reserve P 0 262145 false = .error .window := by
   decide +kernel
 
-/-- `reserve` for the reference of a thread is `WrongPool`, and for one of an earlier or
-later generation `StaleReference`. -/
+/-- `reserve` for the reference of a thread is `WrongPool`, and for that of the slot of P at
+another generation `StaleReference`. -/
 theorem reserveBadReference :
     F.reserve THREAD 0x4040000000 1 false = .error .wrongPool ∧
       F.reserve STALE 0x4040000000 1 false = .error .staleReference := by
