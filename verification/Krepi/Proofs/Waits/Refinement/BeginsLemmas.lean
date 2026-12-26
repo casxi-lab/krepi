@@ -1,6 +1,7 @@
 module
 
 public import Krepi.Statements.Waits.Records
+public import Krepi.Statements.Waits.Deadlines
 public import Krepi.Proofs.Waits.Refinement.BlocksLemmas
 public import Krepi.Proofs.Waits.Refinement.ResolvedLemmas
 import Krepi.Proofs.Waits.Refinement.EntrySpecLemmas
@@ -9,9 +10,10 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # Waits: the entries that only begin a wait
 
-`begin` in the form of its statement. The entry has first an equation of its code on every path,
-over the view that the copies read (`begin_code_eq`): the refusals write nothing, and otherwise
-`start_wait` runs. The refinement then takes the state from `start_wait_spec`.
+`begin` and `sleep`, each in the form of its statement. An entry has first an equation of its code
+on every path, over the view that the copies read (`begin_code_eq`, `sleep_code_eq`): a refusal
+and the return of a time that has passed write nothing, and otherwise `start_wait` runs. The
+refinement then takes the state from `start_wait_spec`.
 -/
 
 @[expose] public section
@@ -23,7 +25,7 @@ open Krepi.Spec.Waits
 open Krepi.Statements Krepi.Statements.Waits
 open Krepi.Statements.Waits.Objects (refOf)
 open Krepi.Statements.Waits.Caps (entryRefOf)
-open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq word64_toNat)
+open Krepi.Proofs.Objects.Refinement (spec_iff word64_toNat)
 open Krepi.Proofs.Waits.WaitQueueLemmas
 open Krepi.Proofs.Waits.Refinement.CodeLemmas Krepi.Proofs.Waits.Refinement.ObjectsLemmas
 open Krepi.Proofs.Waits.Refinement.ShowsLemmas Krepi.Proofs.Waits.Refinement.SpecLemmas
@@ -78,10 +80,9 @@ theorem begin_code_eq (h : WaitsShaped wc) (r : objects.ObjectRef) (k : waits.Ip
 theorem begin_refines : Begin := by
   intro hU w wc t ws B s thread kind ep entry x d now k keys h hL hw hs hR
   rw [begin_code_eq h.shaped]
-  rcases resolved_thread h hL thread with ⟨e, hx, hr⟩ | ⟨y, hx, hr, hp⟩
-  · rw [hx, bind_ok, begin_refused hr]
-    exact spec_of_eq (a := (.Err (refusal e), wc, t, _, ws)) rfl
-      ⟨tableKept_refl t, rfl, rfl, rfl⟩
+  rcases resolved_thread h hL thread with ⟨e, hx, hr⟩ | ⟨y, hx, hr, hp⟩ <;> rw [hx, bind_ok]
+  · rw [begin_refused hr]
+    exact (spec_ok _).2 ⟨tableKept_refl t, rfl, rfl, rfl⟩
   have hv := (shows_of_repr h).waitOf hp
   have h1 : waitKindOf ((viewOf w wc).waitOf thread).kind = (s.waitAt thread.slot.val).kind :=
     congrArg WaitRecord.kind hv
@@ -91,28 +92,18 @@ theorem begin_refines : Begin := by
     (s.waitAt thread.slot.val).generation := congrArg WaitRecord.generation hv
   have hb := begin_eq (k := k) (ep := refOf ep) (e := entryRefOf entry)
     (x := x.map entryRefOf) (d := word64 d) (now := word64 now) hr
-  rw [hx, bind_ok]
   dsimp only
   rw [startError_eq, h1, h2, h3]
-  split at hb
+  split at hb <;> (try split at hb) <;> rw [hb]
   · next hc =>
-    rw [hb]
-    simp only [hc, ↓reduceIte]
-    exact spec_of_eq (a := (.Err .InvalidState, wc, t, _, ws)) rfl
-      ⟨tableKept_refl t, rfl, rfl, rfl⟩
-  next hc =>
-  split at hb
-  · next hg =>
-    rw [hb]
-    simp only [hc, hg, ↓reduceIte]
-    exact spec_of_eq (a := (.Err .GenerationExhausted, wc, t, _, ws)) rfl
-      ⟨tableKept_refl t, rfl, rfl, rfl⟩
-  · next hg =>
+    simp only [hc, ↓reduceIte]; exact (spec_ok _).2 ⟨tableKept_refl t, rfl, rfl, rfl⟩
+  · next hc hg =>
+    simp only [hc, hg, ↓reduceIte]; exact (spec_ok _).2 ⟨tableKept_refl t, rfl, rfl, rfl⟩
+  · next hc hg =>
     have hK : keys = (s.startKeys thread.slot.val (word64 d)).map itemKey :=
       congrArg (List.map itemKey) (beginKeys_of hr hb)
     clear_value keys
     subst hK
-    rw [hb]
     simp only [hc, hg, ↓reduceIte]
     simp only [Bool.or_eq_true, not_or, bne_iff_ne, ne_eq, Decidable.not_not] at hc
     obtain ⟨⟨wc', ws'⟩, hs, hW, hc⟩ := spec_iff.1 (start_wait_spec hU h hw (holds_iff.1 hs).1 hp
@@ -121,6 +112,61 @@ theorem begin_refines : Begin := by
       (l := entryRefOf entry :: (x.map entryRefOf).toList) (by cases x <;> rfl)
       (by exact fun h => nomatch h) hR)
     simp only [Bool.false_eq_true, ↓reduceIte, hs, bind_ok, uncurry_apply_pair]
-    exact spec_of_eq (a := (.Ok (), wc', t, _, ws')) rfl ⟨tableKept_refl t, hW, hc⟩
+    exact (spec_ok _).2 ⟨tableKept_refl t, hW, hc⟩
+
+/-! ## Sleep -/
+
+/-- `sleep` on every path: a time that has passed gives success at once and the last generation an
+error, with nothing written; otherwise the wait begins, without a source and without an entry. -/
+theorem sleep_code_eq (h : WaitsShaped wc) (p : waits.Party) (d n : U64) :
+    waits.sleep w wc t ws p d n = (do
+      if (word64 d).toNat ≤ (word64 n).toNat then
+        ok (.Ok (.Results (.Success (Std.Array.repeat 5#usize 0#u64))), wc, t, putBack t, ws)
+      else if (word64 ((viewOf w wc).waitOf p.thread).generation).toNat = GENERATION_LIMIT then
+        ok (.Err .GenerationExhausted, wc, t, putBack t, ws)
+      else do
+        let (wc', ws') ← waits.start_wait w wc t ws p.thread .Sleep none
+          (Std.Array.make 2#usize [none, none]) d
+        ok (.Ok .Blocked, wc', t, putBack t, ws')) := by
+  unfold waits.sleep
+  simp only [word64_toNat]
+  by_cases hd : d ≤ n
+  · rw [ite_eq_left hd, ite_eq_left (show d.val ≤ n.val from hd)]
+    rfl
+  rw [ite_eq_right hd, ite_eq_right (show ¬d.val ≤ n.val from hd), wait_of_eq h, bind_ok,
+    check_generation_eq, bind_ok]
+  by_cases hg : ((viewOf w wc).waitOf p.thread).generation.val = 2 ^ 64 - 1
+  · rw [ite_eq_left hg, ite_eq_left (show _ = GENERATION_LIMIT from hg)]
+    simp only [branch_err, from_residual_err, bind_ok]
+    rfl
+  · rw [ite_eq_right hg, ite_eq_right (show ¬_ = GENERATION_LIMIT from hg)]
+    simp only [branch_ok, bind_ok]
+    rfl
+
+theorem sleep_refines : Sleep := by
+  intro hU w wc t ws B s caller d now p keys h hr hw hs hR
+  have hp := present_of_runs hr
+  have hg : word64 ((viewOf w wc).waitOf caller.thread).generation =
+    (s.waitAt caller.thread.slot.val).generation :=
+      congrArg WaitRecord.generation ((shows_of_repr h).waitOf hp)
+  have hi : p.thread.slot.toNat = caller.thread.slot.val := refOf_slot_toNat caller.thread
+  have hb := sleep_eq (s := s) (p := p) (d := word64 d) (now := word64 now)
+  rw [hi] at hb
+  rw [sleep_code_eq h.shaped, hg]
+  split at hb <;> (try split at hb) <;> rw [hb]
+  · next hc =>
+    simp only [hc, ↓reduceIte]; exact (spec_ok _).2 ⟨tableKept_refl t, ⟨rfl, rfl⟩, rfl, rfl, rfl⟩
+  · next hc hl =>
+    simp only [hc, hl, ↓reduceIte]; exact (spec_ok _).2 ⟨tableKept_refl t, rfl, rfl, rfl⟩
+  · next hc hl =>
+    have hK : keys = (s.startKeys caller.thread.slot.val (word64 d)).map itemKey :=
+      congrArg (List.map itemKey) (hi ▸ sleepKeys_of hb)
+    clear_value keys
+    subst hK
+    obtain ⟨⟨wc', ws'⟩, hs, hW, hc'⟩ := spec_iff.1 (start_wait_spec hU h hw (holds_iff.1 hs).1 hp
+      (hi ▸ hr.2.1) hl (k := .Sleep) rfl nofun (src := none)
+      (es := Std.Array.make 2#usize [none, none]) (l := []) rfl (fun _ => rfl) hR)
+    simp only [hc, hl, ↓reduceIte, hs, bind_ok, uncurry_apply_pair]
+    exact (spec_ok _).2 ⟨tableKept_refl t, hW, hc'⟩
 
 end Krepi.Proofs.Waits.Refinement.EntryLemmas
