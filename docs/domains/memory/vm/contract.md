@@ -1129,12 +1129,13 @@ of a process, are fields of the
   sections, written from this page.
 - Each error of [Errors](#errors) through a call that gives it, compared
   field by field before and after, with no plan; for each pair of
-  consecutive checks of an operation whose errors differ, a call that
-  breaks both and gets the error of the earlier; a commit at
-  `MAX_CALL_PAGES` and one beyond; a commit that needs exactly the free
-  tables and one that needs one more; a commit at the limit of the item, at
-  the cap and one beyond each; a commit of exactly the free frames and one
-  more.
+  consecutive checks of an operation whose errors differ and that one call
+  can break together, in a state that the kernel reaches or that the test
+  builds, a call that breaks both and gets the error of the earlier; a
+  commit at `MAX_CALL_PAGES` and one beyond; a commit that needs exactly
+  the free tables and one that needs one more; a commit at the limit of the
+  item, at the cap and one beyond each; a commit of exactly the free frames
+  and one more.
 - Release: a release of a region larger than `RELEASE_BATCH` pages, whose
   calls that end with `Again`, each dispatched again with an interrupt
   pending at its preemption point or without one, continue from the stored

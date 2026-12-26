@@ -297,12 +297,14 @@ and the frozen vectors of isolation hold.
 **No change on failure.** Every error of the component leaves the kernel
 state as it was: a refused operation writes nothing, gives no plan, takes
 no frame and changes no table, and no refusal is counted. The errors follow
-the order of the security model: the form of the arguments, the region
-that the address names, the execute bit, object state, the caller's quota,
+the order of the security model: the form of the arguments, the region that
+the address names, the execute bit, object state, the caller's quota,
 shared capacity. The criterion: for each error of the contract, a call that
 gives it leaves every field compared before and after unchanged; for each
-pair of consecutive checks whose errors differ, a call that breaks both
-gets the error of the earlier; and the frozen vectors of refusals hold.
+pair of consecutive checks whose errors differ and that one call can break
+together, in a state that the kernel reaches or that the test builds, a
+call that breaks both gets the error of the earlier; and the frozen vectors
+of refusals hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** Every row of the
