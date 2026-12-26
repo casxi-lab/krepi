@@ -66,13 +66,9 @@ theorem begin_eq : s.begin t k ep e x d now =
   change (if _ then _ else _) = _
   split
   · rfl
-  · by_cases hg : (s.waitAt i).generation.toNat = GENERATION_LIMIT
-    · rw [ite_eq_left hg]
-      change (if _ then _ else _) = _
-      rw [ite_eq_left (beq_iff_eq.2 hg)]; rfl
-    · rw [ite_eq_right hg]
-      change (if _ then _ else _) = _
-      rw [ite_eq_right (mt beq_iff_eq.1 hg)]; rfl
+  · change (if _ then _ else _) = _
+    simp only [beq_iff_eq]
+    split <;> rfl
 
 theorem deliver_eq : s.deliver t =
     if (s.waitAt i).kind = .call then
@@ -81,9 +77,8 @@ theorem deliver_eq : s.deliver t =
   unfold State.deliver
   rw [hr]
   change (if _ then _ else _) = _
-  by_cases hk : (s.waitAt i).kind = .call
-  · rw [ite_eq_left hk, ite_eq_right (by rw [hk]; decide)]; rfl
-  · rw [ite_eq_right hk, ite_eq_left (bne_iff_ne.2 hk)]; rfl
+  simp only [bne_iff_ne, ne_eq, ite_not]
+  split <;> rfl
 
 /-- `complete_eq` of `WaitResultLemmas` with the number of the slot. -/
 theorem complete_at : s.complete t g o = .ok (if s.pending i g = true then
@@ -107,9 +102,8 @@ theorem unpause_eq : s.unpause t e = .ok (if (s.waitAt i).pause = some e then
   unfold State.unpause
   rw [hr]
   change (if _ then _ else _) = _
-  by_cases hp : (s.waitAt i).pause = some e
-  · rw [ite_eq_left hp, ite_eq_left (beq_iff_eq.2 hp)]; rfl
-  · rw [ite_eq_right hp, ite_eq_right (mt beq_iff_eq.1 hp)]; rfl
+  simp only [beq_iff_eq]
+  split <;> rfl
 
 theorem cancel_eq : s.cancel t = .ok (match (s.waitAt i).kind with
     | .call | .receive => s
@@ -159,13 +153,9 @@ theorem sleep_eq : s.sleep p d now =
   unfold State.sleep
   split
   · rfl
-  · by_cases hg : (s.waitAt p.thread.slot.toNat).generation.toNat = GENERATION_LIMIT
-    · rw [ite_eq_left hg]
-      change (if _ then _ else _) = _
-      rw [ite_eq_left (beq_iff_eq.2 hg)]; rfl
-    · rw [ite_eq_right hg]
-      change (if _ then _ else _) = _
-      rw [ite_eq_right (mt beq_iff_eq.1 hg)]; rfl
+  · change (if _ then _ else _) = _
+    simp only [beq_iff_eq]
+    split <;> rfl
 
 theorem sleepKeys_of (h : s.sleep p d now = .ok (s', .blocked)) :
     s.sleepKeys p d now = s.startKeys p.thread.slot.toNat d := by
