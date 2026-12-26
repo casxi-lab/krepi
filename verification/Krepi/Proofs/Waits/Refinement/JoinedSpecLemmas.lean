@@ -186,8 +186,8 @@ theorem Joined.source {j : Nat} (g : Joined s₀ s₁ s t (queuesBelow s₀ t j)
         obtain ⟨k, hk, hki⟩ := List.mem_filterMap.1 hk
         have hk := List.mem_range.1 hk
         rw [Queue.waiters.inj he] at hki
-        have := eq_of_nodup_filterMap hn (List.mem_range.2 (Nat.lt_trans hk hj)) (List.mem_range.2 hj)
-          hki hi
+        have := eq_of_nodup_filterMap hn (List.mem_range.2 (Nat.lt_trans hk hj))
+          (List.mem_range.2 hj) hki hi
         omega
     exact ⟨fun k hk => Option.some.inj hk ▸ ⟨h1, h2⟩, h3⟩
 
