@@ -293,20 +293,22 @@ fn the_acknowledgements_map_each_page_and_then_end_the_boot() {
     assert_eq!(fixture.acknowledge(4).err(), absent);
 }
 
-/// Fills the empty buffer with items of no component until `room` more fit.
-fn fill(objects: &ObjectTable<'_>, buffer: &mut WriteSet, room: u64) {
-    for item in 0..64 - room {
-        let staged = buffer.stage(objects, WriteKey::Other(item));
-        staged.expect("room in the buffer");
+/// Fills the empty buffer with the item `held`, when there is one, and items of
+/// no component until `room` more fit.
+fn fill(objects: &ObjectTable<'_>, buffer: &mut WriteSet, held: Option<WriteKey>, room: usize) {
+    let others = (0..64).map(WriteKey::Other);
+    for key in held.into_iter().chain(others).take(64 - room) {
+        buffer.stage(objects, key).expect("room in the buffer");
     }
 }
 
 /// The functions that make every call before they look at a result give the
 /// error of the first that failed, and what a later one did is only on the
-/// copies: with room for no item or for one, an occupation and the end give
-/// the error of the buffer; without a place for the cursor no plan of the page
-/// is made; and a ledger that has admitted a root gives its error although the
-/// scheduler admits the thread, which the discard undoes.
+/// copies: with room for no item or for one, or with the second item in the
+/// full buffer already, an occupation and the end give the error of the
+/// buffer; without a place for the cursor no plan of the page is made; and a
+/// ledger that has admitted a root gives its error although the scheduler
+/// admits the thread, which the discard undoes.
 #[test]
 fn the_first_error_is_given_and_what_follows_it_is_discarded() {
     let mut fixture = Fixture::new();
@@ -324,9 +326,11 @@ fn the_first_error_is_given_and_what_follows_it_is_discarded() {
     let checked = root::check(objects, *capacities, POOL, asids, *pool, ledger, 4, &boot);
     let checked = checked.ok().expect("the checks pass");
     let full = CreationError::Object(ObjectError::WriteSetFull);
-    for room in 0..2 {
+    let counts = WriteKey::Counts(Pool::Process);
+    let slot = WriteKey::Slot(Pool::Thread, 7);
+    for (held, room) in [(false, 0), (false, 1), (true, 0)] {
         let buffer = &mut buffers.buffer;
-        fill(objects, buffer, room);
+        fill(objects, buffer, held.then_some(counts), room);
         let made = root::create(
             objects,
             *capacities,
@@ -336,16 +340,17 @@ fn the_first_error_is_given_and_what_follows_it_is_discarded() {
             &checked,
             &boot,
         );
-        assert_eq!(made, Err(full), "{room}");
+        assert_eq!(made, Err(full), "{held} {room}");
         buffer.discard();
-        fill(objects, buffer, room);
-        assert_eq!(plans::stage_end(objects, buffer, 3, 7), Err(full), "{room}");
+        fill(objects, buffer, held.then_some(slot), room);
+        let ended = plans::stage_end(objects, buffer, 3, 7);
+        assert_eq!(ended, Err(full), "{held} {room}");
         buffer.discard();
     }
     let (address, physical, kind) = pages()[0];
     let base = SEGMENTS + 3 * 0x2_1000;
     let expected = tables().map_page(address, physical, kind, base, BITS);
-    fill(objects, &mut buffers.buffer, 0);
+    fill(objects, &mut buffers.buffer, None, 0);
     for result in [Err(full), expected.map_err(CreationError::Table)] {
         let page = plans::next_page(staging::first(&boot, THREAD)).expect("a page");
         let segments = Segments::new(&mut fixture.segments, &fixture.kernel, KERNEL, BITS);
