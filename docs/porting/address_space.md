@@ -117,7 +117,8 @@ confirmation, and a plan without `release` keeps the ASID held (`as-02`,
 refused with `AsidCapacity` instead of a panic (`as-06` to `as-08` and
 `new_refuses_zero_and_more_than_the_capacity_or_the_slots`); a creation
 takes no tables from a page allocator, and a process slot keeps its
-segment (`as-15`, `as-17`, `as-20`, `as-21` and the tests of
+segment, 33 pages for its 32 tables and the record of those in use
+(`as-15`, `as-17`, `as-20`, `as-21` and the tests of
 `kernel/src/address_space/tests/pool.rs`).
 
 ## Hardware evidence to re-obtain

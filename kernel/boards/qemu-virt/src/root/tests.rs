@@ -7,6 +7,7 @@
 //! contract and the mappings of the address-space contract.
 //!
 //! Feature: krepi.kernel.user-execution
+//! Feature: krepi.kernel.root
 
 use super::*;
 use crate::BUDGETS;

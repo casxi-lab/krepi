@@ -1,0 +1,107 @@
+---
+source: prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e
+paths:
+  - src/execution/tests/context.rs
+destination:
+  - kernel/src/creation.rs
+  - kernel/src/creation
+treatment: redesigned
+features:
+  - krepi.kernel.root
+---
+
+# Porting record: kernel/src/creation.rs
+
+## Summary
+
+The module `creation` of the provable core `krepi-kernel` holds the boot of the
+root and the round trip of its plans, `boot_root` and `acknowledge` of the
+[creation contract](../domains/objects-capabilities/creation/contract.md). It is
+new code, written from that contract in the
+[provable Rust subset](../conventions/provable-subset.md); no code of the
+prototype is taken. The prototype gives two things:
+
+- **Rules.** The contract takes them as clauses of its own and lists their
+  sources, with their lines, in its
+  [references](../domains/objects-capabilities/creation/contract.md#references).
+  Those of the boot of the root are in three documents of the prototype:
+  `docs/features/services/static-bootstrap.md`, the root as the first process,
+  with a page of boot information and the boot bundle;
+  `docs/features/kernel/foundations.md`, a creation that checks its capacities
+  and quotas first and gives a process together with its first thread; and
+  `docs/features/kernel/user-execution.md`, the charge of the pages of a
+  process.
+- **One test.** `cx-12`, the first test of the path above, is a vector of the
+  [context contract](../domains/boot-platform/context/contract.md#legacy-test-vectors)
+  whose rule on the initial context of a thread is on the page of the creation
+  contract ([vectors of other
+  pages](../domains/objects-capabilities/creation/contract.md#vectors-of-other-pages)).
+
+## Changes
+
+- **One boot, not a diagnostic.** The prototype built a root for each run of a
+  diagnostic, started by a byte on the serial line, in `src/user/bootstrap`,
+  and freed it at the end. Here the boot creates the root once, and it is never
+  destroyed.
+- **Plans in place of callbacks.** The prototype's execution manager,
+  `src/execution/creation.rs`, called back into the board to allocate, zero and
+  map the memory of a domain before it published the process. Here every check
+  comes first, the process and its thread are written, and the lower tables
+  follow as plans that the caller executes one at a time.
+- **Storage.** The prototype allocated the tables, a user stack and a kernel
+  stack for each domain. Here the lower tables lie in the segment of the
+  process slot, the root's private pages are carved at boot, and a thread has no
+  kernel stack of its own.
+- **Context.** The prototype created a thread without a context, which a later
+  call configured once. Here the last step of a creation writes the initial
+  context, so no thread that can run lacks one.
+- **Admission.** The root's thread is admitted to the budget ledger and to the
+  scheduler in a write set of its own, after the one that occupies its slot,
+  since both look the thread up in the object table as it was last written
+  back.
+
+## Tests carried over
+
+`cx-12` has four cases in
+`verification/vectors/objects-capabilities/creation.vectors`. Two of them need
+the boot of the root alone, and
+`the_vectors_of_the_boot_give_their_expected_outputs` of
+`kernel/src/creation/tests/results.rs` replays them with their expected outputs:
+
+| Case | Input | Expected output |
+| --- | --- | --- |
+| `cx-12.1` | The boot of the root | `ok` |
+| `cx-12.2` | The saved context of the root's thread after it | The initial context of the root entry and the top of the stack |
+
+The other two cases, the commit of a child and its initial context, and the
+vectors of the endpoints, the notifications and the other pages wait for the
+operations that they call (planned).
+
+## Behaviour changes
+
+- **No thread without a context.** The refusals of the prototype for a thread
+  without a context, `InvalidState`, and for a second configuration have no
+  counterpart (`cx-12.2` and
+  `ex4_the_end_writes_the_context_of_the_thread_and_empties_the_record` of
+  `kernel/src/creation/tests/steps.rs`).
+- **One root.** A second boot of the root is refused with `AdmissionRejected`
+  (`ex6_a_second_boot_is_refused` of `kernel/src/creation/tests/checks.rs`),
+  where the prototype built a new root for each run.
+
+## Hardware evidence to re-obtain
+
+The prototype ran its bootstrap diagnostic on QEMU virt, on its own execution
+manager. No image of krepi boots its root through this module yet: a boot on
+QEMU virt and one on the 8 GB Raspberry Pi 5 are still to be shown.
+
+## Not carried over
+
+- The execution manager and the controller of the bootstrap diagnostic: their
+  layouts, page allocations, kernel stacks, preparation callbacks and release of
+  a failed creation. The
+  [current deviations](../domains/objects-capabilities/creation/contract.md#current-deviations)
+  of the contract say what is there in their place.
+- The staging of a child process, its image and its first capabilities, whose
+  rules are in the contract and whose code is planned.
+- The other eight tests of the path above, `cx-13` to `cx-20`, which belong to
+  the context component ([porting record](context.md)).

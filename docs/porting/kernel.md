@@ -6,7 +6,8 @@ destination:
   - kernel/Cargo.lock
   - kernel/src/lib.rs
 treatment: redesigned
-features: none
+features:
+  - krepi.kernel.root
 ---
 
 # Porting record: kernel/src/lib.rs
@@ -38,14 +39,18 @@ of its own.
   code builds for the host, where its tests run, and for the bare-metal
   target, and it holds no `cfg` other than `#[cfg(test)]` on a module.
 - The library root declares only the modules of the core that are present.
+- The library root holds the kernel root, `KernelRoot`, with the two groups of
+  tables that it borrows, `SlotTables` and `CallTables`. They are new code,
+  written from the contracts of the components whose state they hold.
 
 ## Tests carried over
 
-None: the crate root holds no tests.
+None: the tests of the kernel root are new.
 
 ## Behaviour changes
 
-None: a crate root and a manifest have no behaviour of their own.
+None: a crate root and a manifest have no behaviour of their own, and the
+kernel root is a new structure.
 
 ## Hardware evidence to re-obtain
 

@@ -17,7 +17,7 @@ fn record(fixture: &Fixture, root: ObjectRef) -> QuotaRecord {
 /// kernel set as its first plan, which gives the segment of the root, and no
 /// other, the table record of that set.
 #[test]
-fn the_boot_makes_the_root_and_changes_nothing_else() {
+fn ex1_the_boot_makes_the_root_and_changes_nothing_else() {
     let mut fixture = Fixture::new();
     let before = fixture.state();
     match fixture.boot() {
@@ -80,7 +80,7 @@ fn the_kernel_domain_is_charged_for_the_pair_alone() {
 /// process, `1@1` that to its thread with every right to a thread; no other
 /// slot of its table holds one.
 #[test]
-fn the_two_fixed_handles_name_the_root_and_its_thread() {
+fn ex2_the_two_fixed_handles_name_the_root_and_its_thread() {
     let fixture = Fixture::booted();
     let (tables, objects) = (&fixture.root.capabilities, &fixture.root.objects);
     let found = |slot, kind, rights| {

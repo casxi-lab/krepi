@@ -28,7 +28,7 @@ const REFUSED: CreationError = CreationError::InvalidState;
 /// segment alone: an empty segment takes a level 2 and a level 3 table for it.
 /// The end comes after the last page.
 #[test]
-fn the_plans_map_the_pages_of_the_root_plan_in_their_order() {
+fn ex3_the_plans_map_the_pages_of_the_root_plan_in_their_order() {
     let mut fixture = Fixture::booted();
     let mut expected = fixture.state();
     expected.tables[3] = 3;
@@ -58,7 +58,7 @@ fn the_plans_map_the_pages_of_the_root_plan_in_their_order() {
 /// the stack of the root, which the bounds of the EL0 window allow; it empties
 /// the staging record and changes nothing else.
 #[test]
-fn the_end_writes_the_context_of_the_thread_and_empties_the_record() {
+fn ex4_the_end_writes_the_context_of_the_thread_and_empties_the_record() {
     let mut fixture = Fixture::booted();
     let mut expected = fixture.state();
     assert_eq!(fixture.complete(), 29);

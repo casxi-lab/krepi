@@ -126,7 +126,7 @@ fn the_root_and_its_tables_have_their_sizes() {
 /// The largest object table is accepted, and one slot more in each pool for
 /// which the root has rows is refused.
 #[test]
-fn a_root_takes_as_many_slots_as_its_tables_have_rows() {
+fn ex7_a_root_takes_as_many_slots_as_its_tables_have_rows() {
     assert_eq!(error(LARGEST, LARGEST, POOL), None);
     // A record has at least as many threads as processes, so 256 processes
     // are refused with 256 threads, the most that the root takes.

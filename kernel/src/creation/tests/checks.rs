@@ -81,7 +81,7 @@ fn of_two_failed_checks_the_first_gives_the_error() {
 /// A record with one capability slot, which the objects component allows,
 /// stops the boot on tables of that size.
 #[test]
-fn a_table_of_one_slot_does_not_hold_the_root() {
+fn ex5_a_table_of_one_slot_does_not_hold_the_root() {
     let mut fixture = Fixture::of([4, 8, 8, 8, 1, 1, 1, 1, 1, 0, 0, 0]);
     fixture.refuses(CreationError::RootSlots, |f| f.boot().err());
 }
@@ -97,7 +97,7 @@ fn the_smallest_table_and_limit_that_hold_the_root_are_enough() {
 
 /// The root flag refuses a second boot, also once the first has ended.
 #[test]
-fn a_second_boot_is_refused() {
+fn ex6_a_second_boot_is_refused() {
     let mut fixture = Fixture::booted();
     let refused = CreationError::Ledger(LedgerError::AdmissionRejected);
     fixture.refuses(refused, |f| f.boot().err());
