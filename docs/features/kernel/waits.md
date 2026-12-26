@@ -593,17 +593,19 @@ the thread, once. The next wait of the thread on its wait set blocks.
   refuse, and a derive of `Clone` on `WaitRecord`, `WaitSet`, `Notifications`
   and `DeadlineTable`, which the guards of the module refuse.
 - **Proofs.** No theorem covers the 17 entries. The planned target `waits` of
-  `verification/targets.json` names them as its roots: the pinned tools
-  translate them, and Lean accepts the definitions without a warning. The
-  proof target `ipc` ([IPC](ipc.md#verification)) proves the functions that
-  read a wait and its links in the queue of an endpoint, write these links,
-  and write back and drop the copies, and
+  `verification/targets.json` names them and `Completion::write` as its roots:
+  the pinned tools translate them, and Lean accepts the definitions without a
+  warning. The proof target `ipc` ([IPC](ipc.md#verification)) proves the
+  functions that read a wait and its links in the queue of an endpoint, write
+  these links, and write back and drop the copies, and
   [assumes](../../domains/ipc-waits/ipc/proof.md#assumptions) what it needs of
-  `begin`, `deliver`, `complete`, `source_ready` and `Completion::write`.
-  The specification of the component and its statements are proved; the
-  refinement of the entries is not stated yet. The qualification crate has a
-  case for each code shape that the module uses
-  ([code shapes](../../domains/ipc-waits/waits/proof.md#code-shapes)).
+  `begin`, `deliver`, `complete`, `source_ready` and `Completion::write`. The
+  specification of the component and its statements are proved, and the
+  refinement of the 18 roots is stated in [planned
+  statements](../../domains/ipc-waits/waits/proof.md), whose proof is an open
+  obligation of the module. The qualification crate has a case for each code
+  shape that the module uses ([code
+  shapes](../../domains/ipc-waits/waits/proof.md#code-shapes)).
 - **QEMU.** After its call ([IPC](ipc.md#verification)) the case
   `budget-schedule` of `cargo xtask qemu-boot` makes three waits of the same two
   threads on one notification at EL1, through the test composition: a signal

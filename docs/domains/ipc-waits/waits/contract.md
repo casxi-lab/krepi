@@ -1135,8 +1135,8 @@ notifications among them, since a receive writes back the end of each queued
 call whose delivery is refused. That target also proves `Waits::queue` and
 `WaitCopies::set_queue`, which `complete` and `begin` reach as well. The
 refinement proof of the target `waits` is to carry `Completion::write`, the
-part of a completion that writes the results into the saved context, with a
-root that its registration adds ([proof path](proof.md#waits)). The two
+part of a completion that writes the results into the saved context, as a
+root of its own ([proof path](proof.md#waits)). The two
 constructors and `Source::endpoint`, which `dispatch` calls, are the
 composition's. An entry that a later contract adds to this component beyond
 the entries of this page is an open obligation of the contract that adds it,
