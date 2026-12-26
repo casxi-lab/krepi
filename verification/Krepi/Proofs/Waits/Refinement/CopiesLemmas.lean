@@ -491,7 +491,8 @@ theorem last_not_later_loop_eq (d : U64) (cur : Option U32) (n : Usize) :
     rw [loop]
     cases cur with
     | none =>
-      simp only [waits.deadlines.last_not_later_loop.body, waits_records_eq, hn, ↓reduceIte, bind_ok]
+      simp only [waits.deadlines.last_not_later_loop.body, waits_records_eq, hn, ↓reduceIte,
+        bind_ok]
       rfl
     | some j =>
       have hv := place_val (k := n.val + 1) (by omega)

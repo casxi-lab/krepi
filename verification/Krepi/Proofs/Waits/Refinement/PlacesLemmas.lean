@@ -25,7 +25,8 @@ open Krepi.Statements.Waits (placeOf rawAt PlacesShaped)
 open Krepi.Spec.Objects (Key WriteSet)
 open Krepi.Statements.Waits.Objects (refOf)
 open Krepi.Proofs.Objects.Refinement (spec_iff word32_inj word64_inj)
-open Krepi.Proofs.Waits.Refinement.ObjectsLemmas (scalarOf eq_scalarOf scalarOf_val cast_eq_scalarOf)
+open Krepi.Proofs.Waits.Refinement.ObjectsLemmas
+  (scalarOf eq_scalarOf scalarOf_val cast_eq_scalarOf)
 
 namespace Krepi.Proofs.Waits.Refinement.CopiesLemmas
 
