@@ -833,6 +833,17 @@ jobs:
           echo "the probe passed"
           PROBE
 
+      - name: Start the memory samples
+        id: samples
+        if: ${{ !cancelled() && startsWith(matrix.key, 'target-ipc-') }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          nohup bash .github/scripts/sample-memory.sh watch "formal-$KEY-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            "$RUNNER_TEMP/memory.tsv" > "$RUNNER_TEMP/memory.log" 2>&1 < /dev/null &
+          sleep 3
+          tail -n 2 "$RUNNER_TEMP/memory.tsv"
+
       # The step ends two minutes after the deadline of the part and its
       # receipt, from the matrix; `deadline.sh` stops the command at that
       # deadline and kills it a minute later.
@@ -857,6 +868,16 @@ jobs:
         if: always()
         run: |
           docker rm --force "formal-$KEY-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" > /dev/null 2>&1 || true
+
+      - name: Print the extremes of the memory samples
+        if: ${{ always() && startsWith(matrix.key, 'target-ipc-') }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          mkdir -p artifacts/formal
+          bash .github/scripts/sample-memory.sh report "$RUNNER_TEMP/memory.tsv" 2>&1 | tee -a artifacts/formal/job.txt
+          cat "$RUNNER_TEMP/memory.log" | tee -a artifacts/formal/job.txt
+          cp "$RUNNER_TEMP/memory.tsv" artifacts/formal/memory.tsv
 
       - name: Summarize the receipt and compress the logs
         if: always()
@@ -909,6 +930,7 @@ jobs:
             artifacts/formal/logs.tar.gz
             artifacts/formal/job.txt
             artifacts/formal/runs/*/receipt.json
+            artifacts/formal/memory.tsv
           if-no-files-found: warn
           retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}
 
@@ -2128,6 +2150,17 @@ jobs:
           path: artifacts/formal/qualification
           merge-multiple: true
 
+      - name: Start the memory samples
+        id: samples
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          nohup bash .github/scripts/sample-memory.sh watch "formal-mutants-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            "$RUNNER_TEMP/memory.tsv" > "$RUNNER_TEMP/memory.log" 2>&1 < /dev/null &
+          sleep 3
+          tail -n 2 "$RUNNER_TEMP/memory.tsv"
+
       - name: Run the source mutants in the image
         id: mutants
         if: ${{ !cancelled() }}
@@ -2148,6 +2181,16 @@ jobs:
         if: always()
         run: |
           docker rm --force "formal-mutants-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" > /dev/null 2>&1 || true
+
+      - name: Print the extremes of the memory samples
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          mkdir -p artifacts/formal
+          bash .github/scripts/sample-memory.sh report "$RUNNER_TEMP/memory.tsv" 2>&1 | tee -a artifacts/formal/job.txt
+          cat "$RUNNER_TEMP/memory.log" | tee -a artifacts/formal/job.txt
+          cp "$RUNNER_TEMP/memory.tsv" artifacts/formal/memory.tsv
 
       - name: Summarize the list of survivors and compress the logs
         if: always()
@@ -2205,5 +2248,6 @@ jobs:
             artifacts/formal/summary.md
             artifacts/formal/logs.tar.gz
             artifacts/formal/runs/*/receipt.json
+            artifacts/formal/memory.tsv
           if-no-files-found: warn
           retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 30 }}
