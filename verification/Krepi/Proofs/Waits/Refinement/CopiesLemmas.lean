@@ -8,11 +8,12 @@ import Mathlib.Util.CountHeartbeats
 
 Each function of the code that reads or writes a wait record or a notification through its copy,
 or the ends of the deadline table, as one equation `f a = ok v` over the view `viewOf w wc` and
-the store `copies w`: a write that finds all 64 places taken is a path of the equation. The five
-that access the copies themselves have an equation without a premise (`queue_all`, `wait_at_all`,
-`copy_of_eq`, `notification_at_all`, `set_notification_all`), in which an index entry beyond the
-copies is an access out of bounds; the others need at most the shape of the copies. The walk of the
-deadline table ends after 256 steps whatever its links are (`last_not_later_loop_eq`).
+the store `copies w`: a write that finds all 64 places taken is a path of the equation. The
+equations of five functions take no premise, `Waits::queue`, `wait_at`, `copy_of`,
+`notification_at` and `set_notification` (`queue_all`, `wait_at_all`, `copy_of_eq`,
+`notification_at_all`, `set_notification_all`); in all but that of `copy_of` an index entry beyond
+the copies is an access out of bounds. The walk of the deadline table ends after 256 steps whatever
+its links are (`last_not_later_loop_eq`).
 
 `Stable S P q` says that the writes of the operations on the queue `q` keep `P`; so the shape
 holds of every intermediate copy (`shaped_stable`), and the deadline table shares nothing with the

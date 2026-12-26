@@ -561,12 +561,12 @@ section Clear
 variable {a : Std.Array Bool 4#usize}
 
 /-- Clearing positions without a mark changes nothing. -/
-theorem clear_unmarked {σ : Type} {S : Store σ} {c : σ} {ps : List Nat}
+private theorem clear_unmarked {σ : Type} {S : Store σ} {c : σ} {ps : List Nat}
     (h : ∀ p ∈ ps, marked a p = false) : clear S c r a ps = c :=
   List.foldlRecOn (motive := (· = c)) ps _ rfl fun b hb p hp => by
     simp only [h p hp, Bool.false_eq_true, ↓reduceIte]; exact hb
 
-theorem clear_rest (V : View) (r : objects.ObjectRef) (a : Std.Array Bool 4#usize)
+private theorem clear_rest (V : View) (r : objects.ObjectRef) (a : Std.Array Bool 4#usize)
     (ps : List Nat) : (clear views V r a ps).wait = V.wait ∧
       (clear views V r a ps).notice = V.notice :=
   List.foldlRecOn (motive := fun U : View => U.wait = V.wait ∧ U.notice = V.notice) ps _
