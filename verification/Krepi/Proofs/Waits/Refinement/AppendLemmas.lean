@@ -93,7 +93,7 @@ theorem passedIn_eq (d n : U64) : passedIn d n = passed (word64 d) (word64 n) :=
 /-! ## A thread joins a queue -/
 
 /-- What `append` leaves: the thread behind the last one of the queue, whose key and that of the
-ends are staged, also where the buffer is full. -/
+ends are each staged where the buffer has room; a full buffer stays as it is. -/
 def appended (w : waits.Waits) (wc : waits.WaitCopies) (t : objects.ObjectTable)
     (ws : objects.WriteSet) (q : waits.Queue) (i : U32) : waits.WaitCopies × objects.WriteSet :=
   let l := (viewOf w wc).tail q
