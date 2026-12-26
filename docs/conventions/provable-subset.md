@@ -1208,7 +1208,7 @@ sequential refinement:
     and it lends its parts apart, once and in one call; every function below
     it takes the parts that it uses
     ([rule 3](#3-flat-relations-and-one-kernel-root)). So written, the two
-    entries of `creation` took 1.5 GB. Qualification: `root-lent-in-parts`
+    entries of `creation` took 1.6 GB. Qualification: `root-lent-in-parts`
     (translated).
   - A field of any structure with the name of a module of the crate, before a
     field whose type comes from that module. In the generated structure the
