@@ -2685,6 +2685,42 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "borrowed-structure-in-field",
+      "module": "Qual.BorrowedStructureInField",
+      "start_from": [
+        "crate::borrowed_structure_in_field"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "root-lent-in-parts",
+      "module": "Qual.RootLentInParts",
+      "start_from": [
+        "crate::root_lent_in_parts"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "plan-from-slice-element",
+      "module": "Qual.PlanFromSliceElement",
+      "start_from": [
+        "crate::plan_from_slice_element"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

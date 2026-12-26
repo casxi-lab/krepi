@@ -155,6 +155,12 @@ New in krepi, and not taken from the CAS project:
   at the end of `src/lib.rs`: `record-from-constant`, `slice-element-by-mut`
   and `match-on-pairs`, which record further code shapes of the
   [IPC](../domains/ipc-waits/ipc/proof.md#code-shapes) module;
+- the 3 cases after `match-on-pairs` in `cases.json` and their modules at
+  the end of `src/lib.rs`: `borrowed-structure-in-field`,
+  `root-lent-in-parts` and `plan-from-slice-element`, which record code
+  shapes of the kernel root and of the
+  [creation](../domains/objects-capabilities/creation/proof.md#code-shapes)
+  module;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -271,11 +277,15 @@ New in krepi, and not taken from the CAS project:
 - The 3 further modules of the IPC cases are appended after
   `option_slice_helper`: `record_from_constant`, `slice_element_by_mut` and
   `match_on_pairs`. Each defines the types it uses.
+- The 3 modules of the cases of the kernel root and of the creation module
+  are appended after `match_on_pairs`: `borrowed_structure_in_field`,
+  `root_lent_in_parts` and `plan_from_slice_element`. Each defines the types
+  it uses.
 
 ### The cases
 
 `cases.json` keeps schema 1 and the formatting of the CAS project. Its
-cases are the 103 kept cases in the order of the CAS project, then the 76
+cases are the 103 kept cases in the order of the CAS project, then the 79
 new ones. In the CAS project the kept cases are 67 translated, 28 rejected and
 8 ill-typed (5 with their type errors in `Funs.lean`, 3 in `Types.lean`); 4
 have `opaque`, 2 `loop_sources`, 3 `models` and 3 `proof`. After the
@@ -314,23 +324,25 @@ of its own:
 
 The other new cases record shapes of the device-tree, page-table,
 object-table, context, budget-ledger, capabilities, waits and IPC modules
-and constructs that the tools reject in them, and `enum-in-two-parts` two
-extractions of one enumeration; `r8-variant-named-bool`,
-`r8-variant-named-result` and `r9-lean-keyword-binding` record items of the
-provable subset, and the 4 after them the bounds of `option-slice-join`. But
-for `result-array-by-value`, `plan-loop-descent`, `enum-in-two-parts`,
-`record-from-constant`, `slice-element-by-mut` and `match-on-pairs`, their
-expectations are what the same tools gave on `darwin-arm64` for the
-extraction with the arguments of the gate: the diagnostics, the external
-items and the loops. Those six were not extracted there: their expectations
-are what the qualification of the gate gives, which is the first to extract
-them and to build their generated code. It is also the first to extract
-`components-in-one-write-set` in its present form, since the tools rejected
-a branch of its first form, and the first to build the generated code of the
-device-tree cases that are translated; that of each page-table case, of each
-object-table case that is translated, of each context case, of the
-budget-ledger case, of each capabilities case up to `chained-plan-steps`
-that is translated and of the waits and IPC cases up to
+and of the kernel root with the creation module, and constructs that the
+tools reject in them, and `enum-in-two-parts` two extractions of one
+enumeration; `r8-variant-named-bool`, `r8-variant-named-result` and
+`r9-lean-keyword-binding` record items of the provable subset, and the 4
+after them the bounds of `option-slice-join`. But for
+`result-array-by-value`, `plan-loop-descent`, `enum-in-two-parts`,
+`record-from-constant`, `slice-element-by-mut`, `match-on-pairs`,
+`borrowed-structure-in-field`, `root-lent-in-parts` and
+`plan-from-slice-element`, their expectations are what the same tools gave
+on `darwin-arm64` for the extraction with the arguments of the gate: the
+diagnostics, the external items and the loops. Those nine were not extracted
+there: their expectations are what the qualification of the gate gives,
+which is the first to extract them and to build their generated code. It is
+also the first to extract `components-in-one-write-set` in its present form,
+since the tools rejected a branch of its first form, and the first to build
+the generated code of the device-tree cases that are translated; that of
+each page-table case, of each object-table case that is translated, of each
+context case, of the budget-ledger case, of each capabilities case up to
+`chained-plan-steps` that is translated and of the waits and IPC cases up to
 `fields-of-nested-elements` but `components-in-one-write-set` also built with
 `lake build --wfail` on `darwin-arm64`, and so did that of
 `option-slice-literal` and `option-slice-helper`. The same build gave the
@@ -406,6 +418,9 @@ type errors of `r8-variant-named-bool`, `r8-variant-named-result` and
 | `record-from-constant` | A record made from a constant by a structure update, as the IPC module gives the fields of a reply record and of an endpoint whose slot describes another object: a read returns the record of the slot when it names the reference, otherwise `Reply { thread, ..FRESH }` or `Endpoint { endpoint, ..CLEARED }`, and beyond the table the constant itself; the constants hold a nested constant, an enumeration without data, an array and three `Option` fields; in `source-in-record-update` the base of an update is a parameter | Translated, without external items or loops |
 | `slice-element-by-mut` | An element of a `&mut` slice lent by `&mut` as an argument, as the end of a write set of the IPC module writes the results of a completed wait into the saved context of its thread: a function matches on an `Option` of a `Copy` record, checks the index that the record gives against the length of the slice and passes `&mut contexts[slot]` to a method that takes the record by value, writes fields of the element and returns nothing; without a record and beyond the slice nothing changes; in `nested-enum-payload` a field of an element is written in place | Translated, without external items or loops |
 | `match-on-pairs` | A `match` on a pair with a `Result` in it, as the IPC module decides what a reply and a call find: one on a `Result` and an `Option` of an enumeration with data, one variant of which is taken through all three levels, and one on two `Result`s with an arm for each of the four combinations; and an `Option` of a pair of a reference and that enumeration, which is not `Copy`, returned from a `match` on two `Option`s and from one on an enumeration and an `Option`, and taken apart by a caller that returns early without one; in `nested-enum-payload` a `match` takes one value, and in `staged-plan-results` the `Result`s stand in an array | Translated, without external items or loops |
+| `borrowed-structure-in-field` | A structure with a field that borrows another structure by `&mut`, as the kernel root borrows the tables of the records that it keeps by slot: its constructor checks a value and stores the reference; two entries take it by `&mut`, branch while they hold it, lend the tables through the field by `&` to a function that reads an element by value and by `&mut` to functions that write one, and write a field of an element of an array in place; the elements of one table are optional references and those of the other are not `Copy`; in `table-of-mut-slices` every borrowed field is a slice | Translated, without external items or loops |
+| `root-lent-in-parts` | A structure that holds by value a table on borrowed storage beside another component, as the kernel root holds the object table beside the capability tables: the entry takes the whole structure by `&mut`, branches on results while it holds it and passes it on whole; its helpers lend two fields in one call, the component by `&mut` with the table by `&` and then with the table by `&mut`, beside a buffer that is an argument of its own; in `components-in-one-write-set` the table and each component are arguments of their own | Translated, without external items or loops |
+| `plan-from-slice-element` | A plan that borrows from an element of a `&mut` slice, as the first step of the boot of the root copies tables into the segment of its process slot: a structure that borrows the slice and a source for one lifetime is taken by value, the index is checked, and the plan comes back in one variant of an enumeration whose other variants borrow nothing, in a pair with a reference in a `Result`; a second function of the same argument and the same enumeration gives only the variants that borrow nothing, after a write of the element; in `plan-iterator-from-mut` the two sets are arguments and the plan is the whole result | Translated, without external items or loops |
 
 `r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
 CAS project has: their `start_from` is empty and their `parts` list two
