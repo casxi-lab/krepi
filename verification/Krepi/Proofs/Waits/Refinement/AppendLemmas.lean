@@ -28,7 +28,7 @@ open Krepi.Spec.Objects (WriteSet)
 open Krepi.Spec.Waits
 open Krepi.Statements Krepi.Statements.Waits
 open Krepi.Statements.Waits.Objects (refOf keyOf tableOf)
-open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq eq_of_spec word64_toNat)
+open Krepi.Proofs.Objects.Refinement (spec_iff spec_of_eq eq_of_spec)
 open Krepi.Proofs.Waits.WaitCoreLemmas Krepi.Proofs.Waits.WaitQueueLemmas
 open Krepi.Proofs.Waits.WaitBeginLemmas Krepi.Proofs.Waits.WaitKeysLemmas
 open Krepi.Proofs.Waits.Refinement.CodeLemmas Krepi.Proofs.Waits.Refinement.CopiesLemmas
@@ -210,24 +210,23 @@ theorem join_source_eq (hU : Usize64) (h : WaitsShaped wc) (r : objects.ObjectRe
 
 section Sources
 
-variable {d : UInt64} {r : objects.ObjectRef}
+variable {d : UInt64} {r : objects.ObjectRef} (hU : Usize64)
+  (e : s₁ = s₀.startWait r.slot.val .waitSet none [] d) (hr : Present s₀.table .thread r.slot.val r)
+  (hn : (s₀.sourceSlots r.slot.val).Nodup)
+  (hq : ∀ i ∈ s₀.sourceSlots r.slot.val, .waiters i ∈ s₁.queuesOf r.slot.val)
+include hU e hr hn hq
 
 /-- The step of one position of a wait on a wait set, whose thread has joined the queues of the
 positions before it. -/
-theorem join_source_spec (hU : Usize64) (h : StateRepr w wc t ws B s) {p : Usize}
-    (hp : p < 4#usize) (hr : Present s₀.table .thread r.slot.val r)
-    (g : Joined s₀ (s₀.startWait r.slot.val .waitSet none [] d) s r.slot.val
-      (queuesBelow s₀ r.slot.val p.val)) (hn : (s₀.sourceSlots r.slot.val).Nodup)
-    (hq : ∀ i ∈ s₀.sourceSlots r.slot.val,
-      .waiters i ∈ (s₀.startWait r.slot.val .waitSet none [] d).queuesOf r.slot.val)
-    (hT : T r.slot.val ∈ B.keys)
+theorem join_source_spec (h : StateRepr w wc t ws B s) {p : Usize} (hp : p < 4#usize)
+    (g : Joined s₀ s₁ s r.slot.val (queuesBelow s₀ r.slot.val p.val)) (hT : T r.slot.val ∈ B.keys)
     (hR : Room B ((joinKeysAt s₀ r.slot.val p.val).map itemKey) 0) :
     waits.join_source w wc t ws r p ⦃ wc' t' back ws' => t' = t ∧ back = putBack t ∧
       Wrote w wc wc' t ws ws' s (joinAt s₀ s r.slot.val p.val)
         ((joinKeysAt s₀ r.slot.val p.val).map itemKey) ∧ wc'.completion = wc.completion ∧
-      Joined s₀ (s₀.startWait r.slot.val .waitSet none [] d) (joinAt s₀ s r.slot.val p.val)
-        r.slot.val (queuesBelow s₀ r.slot.val (p.val + 1)) ⦄ := by
-  have hc := startWait_core s₀ r.slot.val .waitSet none [] d
+      Joined s₀ s₁ (joinAt s₀ s r.slot.val p.val) r.slot.val
+        (queuesBelow s₀ r.slot.val (p.val + 1)) ⦄ := by
+  have hc : SameCore _ s₁ := e ▸ startWait_core s₀ r.slot.val .waitSet none [] d
   have hr' : Present s.table .thread r.slot.val r :=
     (g.core.table.trans hc.table).symm ▸ (show Present s₀.table .thread r.slot.val r from hr)
   have hk : (s.waitAt r.slot.val).kind = .waitSet := (g.core.kind _).trans ((hc.kind _).trans (by
@@ -259,9 +258,8 @@ theorem join_source_spec (hU : Usize64) (h : StateRepr w wc t ws B s) {p : Usize
       rw [show slotAt s₀ r.slot.val p.val = none from hs] at g₂ ⊢
       exact (spec_ok _).2 ⟨rfl, rfl, Wrote.refl h, rfl, g₂⟩
     | Notification =>
-      have hs : slotAt s₀ r.slot.val p.val = some o.slot.val := hs
-      obtain ⟨hm, hK⟩ := g₁ _ hs
-      rw [hs] at g₂ hR ⊢
+      rw [show slotAt s₀ r.slot.val p.val = some o.slot.val from hs] at g₁ g₂ hR ⊢
+      obtain ⟨hm, hK⟩ := g₁ _ rfl
       dsimp only at g₂ hR ⊢
       rw [← hK] at hR ⊢
       obtain ⟨gw, gc⟩ := eq_of_spec (append_eq hU h.shaped _ _) (append_spec hU h g.chained
@@ -270,55 +268,42 @@ theorem join_source_spec (hU : Usize64) (h : StateRepr w wc t ws B s) {p : Usize
 
 /-- The four steps of a wait on a wait set, from the state in which the wait has begun: the keys
 of the queues are those before the wait. -/
-theorem join_sources_spec (hU : Usize64)
-    (h : StateRepr w wc t ws B (s₀.startWait r.slot.val .waitSet none [] d))
-    (hr : Present s₀.table .thread r.slot.val r)
-    (g : Joined s₀ (s₀.startWait r.slot.val .waitSet none [] d)
-      (s₀.startWait r.slot.val .waitSet none [] d) r.slot.val [])
-    (hn : (s₀.sourceSlots r.slot.val).Nodup)
-    (hq : ∀ i ∈ s₀.sourceSlots r.slot.val,
-      .waiters i ∈ (s₀.startWait r.slot.val .waitSet none [] d).queuesOf r.slot.val)
+theorem join_sources_spec (h : StateRepr w wc t ws B s₁) (g : Joined s₀ s₁ s₁ r.slot.val [])
     (hT : T r.slot.val ∈ B.keys)
     (hR : Room B (((List.range 4).flatMap (joinKeysAt s₀ r.slot.val)).map itemKey) 0) :
     ∃ c₁ b₁ c₂ b₂ c₃ b₃ c₄ b₄, waits.join_source w wc t ws r 0#usize = ok (c₁, t, putBack t, b₁) ∧
       waits.join_source w c₁ t b₁ r 1#usize = ok (c₂, t, putBack t, b₂) ∧
       waits.join_source w c₂ t b₂ r 2#usize = ok (c₃, t, putBack t, b₃) ∧
       waits.join_source w c₃ t b₃ r 3#usize = ok (c₄, t, putBack t, b₄) ∧
-      Wrote w wc c₄ t ws b₄ (s₀.startWait r.slot.val .waitSet none [] d)
-        (s₀.blockSources r.slot.val d)
+      Wrote w wc c₄ t ws b₄ s₁ (s₀.blockSources r.slot.val d)
         (((List.range 4).flatMap (joinKeysAt s₀ r.slot.val)).map itemKey) ∧
       c₄.completion = wc.completion := by
   have step {p : Usize} (hp : p < 4#usize) {s c b}
-      (g : Wrote w wc c t ws b (s₀.startWait r.slot.val .waitSet none [] d) s
+      (g : Wrote w wc c t ws b s₁ s
           (((List.range p.val).flatMap (joinKeysAt s₀ r.slot.val)).map itemKey) ∧
-        c.completion = wc.completion ∧ Joined s₀ (s₀.startWait r.slot.val .waitSet none [] d) s
-          r.slot.val (queuesBelow s₀ r.slot.val p.val)) :
+        c.completion = wc.completion ∧
+        Joined s₀ s₁ s r.slot.val (queuesBelow s₀ r.slot.val p.val)) :
       ∃ c' b', waits.join_source w c t b r p = ok (c', t, putBack t, b') ∧
-        Wrote w wc c' t ws b' (s₀.startWait r.slot.val .waitSet none [] d)
-          (joinAt s₀ s r.slot.val p.val)
+        Wrote w wc c' t ws b' s₁ (joinAt s₀ s r.slot.val p.val)
           (((List.range (p.val + 1)).flatMap (joinKeysAt s₀ r.slot.val)).map itemKey) ∧
-        c'.completion = wc.completion ∧
-        Joined s₀ (s₀.startWait r.slot.val .waitSet none [] d) (joinAt s₀ s r.slot.val p.val)
-          r.slot.val (queuesBelow s₀ r.slot.val (p.val + 1)) := by
+        c'.completion = wc.completion ∧ Joined s₀ s₁ (joinAt s₀ s r.slot.val p.val) r.slot.val
+          (queuesBelow s₀ r.slot.val (p.val + 1)) := by
     obtain ⟨g, gc, gj⟩ := g
-    have e : ((List.range (p.val + 1)).flatMap (joinKeysAt s₀ r.slot.val)).map itemKey =
-        ((List.range p.val).flatMap (joinKeysAt s₀ r.slot.val)).map itemKey ++
-          (joinKeysAt s₀ r.slot.val p.val).map itemKey := by
-      rw [List.range_succ, List.flatMap_append, List.map_append, List.flatMap_singleton]
-    obtain ⟨B', h', hR', hk⟩ := Wrote.room g h hR fun k hk => by
-      rw [← e] at hk
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hk
-      obtain ⟨j, hj, hx⟩ := List.mem_flatMap.1 hx
-      exact List.mem_map_of_mem (List.mem_flatMap.2 ⟨j, List.mem_range.2
-        (Nat.lt_of_lt_of_le (List.mem_range.1 hj) hp), hx⟩)
+    rw [List.range_succ, List.flatMap_append, List.map_append, List.flatMap_singleton]
+    obtain ⟨B', h', hR', hk⟩ := Wrote.room
+        (ks' := (joinKeysAt s₀ r.slot.val p.val).map itemKey) g h hR fun k hk => by
+      simp only [List.mem_append, List.mem_map, List.mem_flatMap, List.mem_range] at hk ⊢
+      rcases hk with ⟨x, ⟨j, hj, hx⟩, rfl⟩ | ⟨x, hx, rfl⟩
+      · exact ⟨x, ⟨j, Nat.lt_trans hj hp, hx⟩, rfl⟩
+      · exact ⟨x, ⟨_, hp, hx⟩, rfl⟩
     obtain ⟨⟨c', t', back, b'⟩, e', rfl, rfl, gw, gc', gj'⟩ :=
-      spec_iff.1 (join_source_spec hU h' hp hr gj hn hq ((hk _).2 (.inl hT)) hR')
-    exact ⟨c', b', e', e ▸ Wrote.trans g gw gj.core.table, gc'.trans gc, gj'⟩
+      spec_iff.1 (join_source_spec hU e hr hn hq h' hp gj ((hk _).2 (.inl hT)) hR')
+    exact ⟨c', b', e', Wrote.trans g gw gj.core.table, gc'.trans gc, gj'⟩
   obtain ⟨c₁, b₁, e₁, g₁⟩ := step (p := 0#usize) (by decide) ⟨Wrote.refl h, rfl, g⟩
   obtain ⟨c₂, b₂, e₂, g₂⟩ := step (p := 1#usize) (by decide) g₁
   obtain ⟨c₃, b₃, e₃, g₃⟩ := step (p := 2#usize) (by decide) g₂
   obtain ⟨c₄, b₄, e₄, g₄, gc, -⟩ := step (p := 3#usize) (by decide) g₃
-  exact ⟨c₁, b₁, c₂, b₂, c₃, b₃, c₄, b₄, e₁, e₂, e₃, e₄, blockSources_eq ▸ g₄, gc⟩
+  exact ⟨c₁, b₁, c₂, b₂, c₃, b₃, c₄, b₄, e₁, e₂, e₃, e₄, by rw [blockSources_eq, ← e]; exact g₄, gc⟩
 
 end Sources
 
