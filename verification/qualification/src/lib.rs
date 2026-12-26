@@ -14655,8 +14655,8 @@ pub mod borrowed_structure_in_field {
 /// makes its two calls, the second also after a first that failed, and gives
 /// both results to a function that takes no table and gives the first error.
 /// In `components-in-one-write-set` no structure holds the table and the
-/// components. When such a structure is lent whole again and again, the
-/// definition that gives its borrows back grows threefold with each call.
+/// components. When the kernel root was lent whole again and again, the
+/// definition that gave its borrows back grew threefold with each call.
 pub mod root_lent_in_parts {
     /// The errors of the entry: an item beyond the table, a count at the
     /// limit, and an empty buffer.

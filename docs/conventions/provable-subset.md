@@ -695,8 +695,8 @@ operation has a lemma that it preserves well-formedness, separate from its
 functional theorem. An entry that composes the entries of several
 components, one of `creation`, `lifecycle` or `dispatch`, receives the one
 `&mut` reference to the kernel root. It only lends the parts that its work
-needs, once and in one call, to a function that holds its body; no other
-function takes the root, neither by `&mut` nor by `&`
+needs, once and in one call, to a function that holds its body; no function
+below such an entry takes the root, neither by `&mut` nor by `&`
 ([constructs the tools do not support](#constructs-the-tools-do-not-support)).
 An entry of one component takes by reference only the parts of the state that
 it reads and writes, each an argument of its own, which its composer passes
@@ -1192,31 +1192,34 @@ sequential refinement:
     the loop. Qualification: `shared-table-loop` (rejected) and
     `link-walk-through-tables` (translated).
 - Two constructs came under it in this way when the kernel root was written.
-  Both concern a structure that composes the state of several components. The
-  alternative of the first changes the private functions below an entry, and
-  that of the second the order of the fields of a structure; neither changes
-  an entry or a value:
-  - A structure with several fields that borrow for one lifetime, as the
-    kernel root has, lent whole by `&mut` again and again in one function.
-    Aeneas reports nothing: the definition that gives the borrows back grows
-    with each call by a factor of the number of such fields, three for the
-    kernel root, until the extraction runs out of memory. A function with four
-    such calls took 817 MB, and an extraction with a function of six passed the
-    16 GB of a CI runner; one that lends the object table alone in this way
-    took 0.17 GB. Alternative: only the entry takes the structure, and it
-    lends its parts apart, once and in one call; every other function takes
-    the parts that it uses
-    ([rule 3](#3-flat-relations-and-one-kernel-root)). Qualification:
-    `root-lent-in-parts` (translated).
-  - A field of a structure with the name of a module of the crate, before a
+  The alternative of the first changes the private functions below an entry,
+  and that of the second the order of the fields of a structure; neither
+  changes an entry or a value:
+  - A structure with several fields that borrow for one lifetime beside more
+    that do not, as the kernel root, lent whole by `&mut` again and again in
+    one function. Aeneas reports nothing: the definition that gives the
+    borrows back nests what the calls give back and repeats the inside once
+    for each such field, so for the kernel root it grows threefold with each
+    call, until the extraction runs out of memory. A function with four such
+    calls took 817 MB, and an extraction with a function of six passed the
+    16 GB of a CI runner. The object table may be lent so: most of its fields
+    borrow, so the tool writes each step as an update of what the call gives
+    back and repeats nothing. Alternative: only the entry takes the structure,
+    and it lends its parts apart, once and in one call; every other function
+    takes the parts that it uses
+    ([rule 3](#3-flat-relations-and-one-kernel-root)). So written, the two
+    entries of `creation` took 1.5 GB. Qualification: `root-lent-in-parts`
+    (translated).
+  - A field of any structure with the name of a module of the crate, before a
     field whose type comes from that module. In the generated structure the
     name of a field stands for the field in the types of the fields after it,
     so there it hides the namespace of the module, and `Types.lean` does not
     type-check (`Invalid field`). Aeneas renames parameters and locals that
-    would clash, so they need no care. Alternative: every field whose type
-    comes from the module stands before the field with its name, as
-    `capacities` stands before `objects` in `KernelRoot`. No qualification
-    case records it; the extraction of the target `creation` met it.
+    would clash, so they need no care. Alternative: every other field whose
+    type comes from the module stands before the field with its name, as
+    `capacities` stands before `objects` in `KernelRoot`. The extraction of
+    the target `creation` met it. No qualification case records it yet; the
+    type check of `Types.lean` in every extraction refuses such a structure.
 
 ## Mechanical checks
 
