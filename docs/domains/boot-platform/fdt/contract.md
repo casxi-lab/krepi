@@ -124,8 +124,9 @@ map.
   subset](../../../conventions/provable-subset.md) as the module of the role
   fdt: plain code over byte slices and values that writes only what it returns,
   with no hardware action, `unsafe` code, assembly or access to a register or a
-  physical address, and no adapter of `kernel/arch`. The block lists its sources
-  and the core's crate root `kernel/src/lib.rs` until the objects contract does.
+  physical address, and no adapter of `kernel/arch`. The block lists its
+  sources; the core's crate root `kernel/src/lib.rs` is in the block of the
+  [creation](../../objects-capabilities/creation/contract.md) component.
 - The page-table logic and the `mmu` adapter of `kernel/arch`, which
   turns the MMU on and stores into live tables, belong to the
   [page-tables](../../memory/page-tables/contract.md) component.
@@ -137,7 +138,6 @@ map.
   slice to `Fdt::parse`. Its `unsafe` site is [open](#open-obligations).
 
 ```paths
-kernel/src/lib.rs
 kernel/src/fdt.rs
 kernel/src/fdt
 ```

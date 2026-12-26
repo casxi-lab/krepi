@@ -11,14 +11,15 @@ The proof path of the `creation` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `creation` does not exist yet, so the
+and what no theorem states. The module `creation` holds two of the nine
+roots, `boot_root` and `acknowledge`; the other seven do not exist yet, so the
 target is registered in `verification/targets.json` in the state `planned`,
 with its name, module, description and roots alone ([proof
 targets](../../../formal-verification.md#proof-targets)). Its obligations, its
 mutants and the lists of the functions that it proves and reaches are
-registered once the code exists, as this page plans them; until then the target
-is extracted and type-checked only when a run names it, and a run that names it
-fails, since its roots do not exist.
+registered once the code of every root exists, as this page plans them; until
+then the target is extracted and type-checked only when a run names it, and a
+run that names it fails, since seven of its roots do not exist.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it composes and its specification tests, 145
@@ -41,7 +42,7 @@ theorems take the invariants that they need as hypotheses
 | --- | --- |
 | Name | `creation`, in the state `planned` |
 | Module | `Creation`, the namespace of the generated definitions |
-| Feature | None: no feature document describes the component, whose requirements list no feature |
+| Feature | `krepi.kernel.root`, [kernel root and the boot of the root](../../../features/kernel/root.md), which describes `boot_root` and `acknowledge`; the operations have no feature document yet |
 | Entries | The 9 rows of functions of the [entry table](contract.md#entry-points), lines 132 to 140 of the contract, with the constants of line 131: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO |
 | Roots | The 9 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -132,13 +133,13 @@ names by it.
 | `State.ThreadsPaired`: every live thread names its live process, of the same owner | The boot | The entries that occupy a pair (`<Entry>ThreadsPaired`); the reap, which releases both slots in one write set | `create_endpoint`, which reads the process of a thread; `spawn_commit`, for the charge of the current dispatch; the last `acknowledge` |
 | `State.PoolsAgree`: the ledger sees the thread pool of the object table, and each live process has an address space with an ASID of its own | The boot, which builds both from one object table | The entries that occupy a thread slot and take an ASID (`<Entry>PoolsAgree`); the end of a process, which releases its thread in both components and its ASID | `spawn_commit` and `boot_root`: the thread slot that `ObjectTable::choose` gives is free in the ledger, and the ASID that `Asids::choose` gives is that of no process |
 | The caller of a commit runs, `Core.CreatorRuns`: its thread is live, its process owns the staging record, and it is the current thread when there is a dispatch | The dispatch, which passes the running thread of the system call with the one process of that thread | - | `spawn_commit`, whose admission reads the class and the holdings of that thread and whose charge is that of its dispatch |
-| The private pages of the plan of the root are within `root_private_pages` of the loading part | The step `Limits` of `loader::validate`, which the boot wiring makes with that plan before the boot of the root | - | `boot_root`, whose charge of these pages then lies within the limit that it has written |
+| The private pages of the plan of the root are within `root_private_pages` of the loading part | The check of `boot_root` before its first write, which refuses a plan with more pages with `QuotaExceeded` ([the boot of the root](contract.md#the-boot-of-the-root)); the step `Limits` of `loader::validate` is to keep the same bound for the capacity record (planned) | - | `boot_root`, whose charge of these pages then lies within the limit that it has written |
 | The limits of loading are those that the step `Limits` accepted, one value for every entry, and a staged plan keeps the premise `Plan.WellFormed` of the [loader target](../../runtime-sdk/dispatch/proof.md#premises) | The boot wiring; `Plan::new` | No entry writes the limits; a segment step that accepts, and the private fields of a plan in the module `loader` | `spawn_segment` and `spawn_commit`, which call `validate`; the plans, whose number the limits bound |
 | The time `now` does not decrease and stays below $2^{63}$, and the ledger keeps the premises of the [budget-ledger proof path](../../scheduling/budget-ledger/proof.md#premises) | The architecture crate, which reads the counter once on entry; the premises of that proof path | The entries of that component | `spawn_commit`, whose `scheduler::requeue` charges the dispatch up to `now`; `ledger::admit` in `spawn_commit` and `boot_root` |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: those of the process slots of the creator, the child and the former last child, and that of the thread pool; for a commit that of the child to its result and that of the page pool to its last take; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Creation.Tokens` |
 | The write-set buffer has room for the items of the entry, at most 31 for a commit and 10 for the boot, within $W$ = 64 | The caller, which lends an empty buffer ([check and execute](contract.md#check-and-execute)) | - | Every `stage`, whose `WriteSetFull` the entries then never meet |
 | A `usize` has 64 bits | The extraction triple `aarch64-unknown-none` | - | Every refinement theorem, for the platform that it is about; it restricts no input |
-| The copies of the ledger and of the scheduler hold nothing at the start of an entry, and the thread pool has at most `RECORDS` = 256 slots | `Ledger::commit` and `RunQueues::commit` of the write set before; for the pool the boot wiring | Each write set, which ends with its commit or its discard | `spawn_commit` and `boot_root`, whose `ledger::admit` and `scheduler::admit` read and write through the copies |
+| The copies of the ledger and of the scheduler hold nothing at the start of an entry, and the thread pool has at most `RECORDS` = 256 slots | `Ledger::commit` and `RunQueues::commit` of the write set before; for the pool `KernelRoot::new`, which refuses a larger one | Each write set, which ends with its commit or its discard | `spawn_commit` and `boot_root`, whose `ledger::admit` and `scheduler::admit` read and write through the copies |
 
 No premise takes the functional invariants of the composed layer of the objects
 component, such as that a usage is within its limit
@@ -171,19 +172,18 @@ registry.
 
 Premises that the translation does not show are fixed when the code compiles
 ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)), each
-with a compile-fail case that the `subset` step runs ([mechanical
-checks](../../../conventions/provable-subset.md#mechanical-checks)), which the
-change that adds the module writes below `kernel/compile-fail/`:
+with a compile-fail case below `kernel/compile-fail/` that the `subset` step
+runs ([mechanical
+checks](../../../conventions/provable-subset.md#mechanical-checks)):
 
 1. **Private fields of `Staging`.** Every field of a staging record, what is
    staged and the cursor with its frame, is private to the module, so that a
    record is one that the entries wrote: the slots are below `capability_slots`
    and differ, the masks are those of their kinds, and a cursor is that of a
    creation whose write set is written back. The case writes a struct literal
-   of the type in another module and expects `E0451`. Whether the core keeps
-   the records in the process slots or in an array of this module by process
-   slot, as the waits component keeps its records, is settled with the code;
-   the guard is the same.
+   of the type in another module and expects `E0451`. The core keeps the
+   records in the kernel root, in a table by process slot; the guard is the
+   same.
 2. **No duplication of `Staging`.** The type is not `Copy` or `Clone`. A copy
    would let two cursors of one creation diverge, so that a plan could be given
    twice or an initial context written into a thread that already runs, or a
@@ -226,7 +226,7 @@ theorem, is settled when its proofs are written.
 | Capabilities | `Tables::check_source`, `check_depth`, `check_slot` and `write_counts` | The formal target `ipc` ([unclosed dependencies](../capabilities/proof.md#unclosed-dependencies)) |
 | [Budget ledger](../../scheduling/budget-ledger/proof.md) | `ledger::admit` and `available`; the charge that `scheduler::requeue` makes | The formal target `budget-ledger` for the two entries and for `charge` |
 | Budget ledger | `ledger::charge_if` and `Ledger::commit` | The formal target `ipc` |
-| [Page tables](../../memory/page-tables/proof.md) | `Tables::new`, `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
+| [Page tables](../../memory/page-tables/proof.md) | `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
 | [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate` (planned) | None: the planned target `loader` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
@@ -427,32 +427,56 @@ that record the outcome of the shape in
 ### Code shapes
 
 1. **Entries at the roots.** The functions are defined at the paths of the
-   roots, with the arguments of their rules. In place of the kernel root of
-   [rule
-   3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root),
-   which the core does not have yet, they take its parts: the object table, the
-   capability tables, the ledger, the run queues, the ASID allocator, the page
-   pool, the staging records and the write-set buffer by `&mut`, and the
-   directory and the limits of loading by `&` ([rule
-   8](../../../conventions/provable-subset.md#8-no-interior-mutability)). They
-   branch while they hold the object table by `&mut` and lend it by `&` in each
-   call (`mut-table-lent-shared`, `components-in-one-write-set`), since the
-   tools do not translate a branch or a loop that joins over a table taken by
-   `&` (`shared-table-read`, `shared-table-loop`).
+   roots, with the arguments of their rules. They compose several components,
+   so they receive the kernel root of
+   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)
+   by `&mut`, and beside it the ledger, the run queues and the write-set buffer
+   of the executing CPU by `&mut` ([rule
+   8](../../../conventions/provable-subset.md#8-no-interior-mutability)), and
+   the storage of the lower tables, which the boot wiring or the dispatch lends
+   for one call. The page pool joins the kernel root, and the directory and the
+   limits of loading come in by `&`, with the entries that need them (planned).
+   An entry does no more with the kernel root than lend its parts apart, once
+   and in one call, to the function that holds its body, since the tools run
+   out of memory on a function that lends the whole root again and again
+   ([constructs the tools do not
+   support](../../../conventions/provable-subset.md#constructs-the-tools-do-not-support),
+   `root-lent-in-parts`). That function and those below it take the parts that
+   they use: the object table, the capability tables, the ASIDs and the tables
+   of the slots by reference, and the capacities, the number of the first pool
+   and the table pool by value. A function that branches takes the object table
+   by `&mut`, also where it only lends it by `&` in its calls
+   (`mut-table-lent-shared`, `components-in-one-write-set`), since the tools do
+   not translate a branch or a loop that joins over a table taken by `&`
+   (`shared-table-read`, `shared-table-loop`). A function without a branch
+   takes it by `&`: it makes its calls, the later ones also after one that
+   failed, and gives their results to a function that takes no table and gives
+   the first error.
 2. **The checks of an entry in a function of their own.** Every check of an
-   entry is in one function that takes the state by `&` and gives a value that
-   holds what the checks have fixed, the slots, the choices of the pools and of
-   the ASID, the objects that the lookups found and the private pages, as
-   `Checked` of the specification does, or the error; the write phase takes
-   that value. Where the checks of several components meet, their results are
-   taken apart in the order of the places (`staged-plan-results`,
-   `result-array-by-value`, `checks-before-loop`).
+   entry is in one function that takes the parts of the kernel root that the
+   checks read, the object table by `&mut`, since it branches, and the others
+   by `&` or by value, and gives a value that holds what the checks have fixed,
+   the slots, the choices of the pools and of the ASID, the objects that the
+   lookups found and the private pages, as `Checked` of the specification does,
+   or the error; the write phase takes that value. It does not take
+   `&KernelRoot`: the kernel root holds fields of the type `&mut`, and the tools
+   refuse a function that branches or loops while it holds a shared reference to
+   such a structure (`shared-table-read`, `shared-table-join`,
+   `shared-table-loop`). The three checks of `acknowledge`, which fix no more
+   than the cursor and the base of the segment, stand at the head of the
+   function that holds its body. A row of a table is read by value before a
+   `match` on it (`element-enum-match`, `element-enum-by-value`). Where the
+   checks of several components meet, their results are taken apart in the
+   order of the places (`staged-plan-results`, `result-array-by-value`,
+   `checks-before-loop`).
 3. **One error type.** An entry returns `Result` with one error enumeration of
-   the names of the [contract](contract.md#errors), and the error of an entry
-   below is matched to it without a conversion through `From`
+   the names of the [contract](contract.md#errors), `CreationError`, and the
+   error of an entry below is matched to it without a conversion through `From`
    (`error-conversion`, `option-combinators`). An error of the write phase,
-   which the premises exclude, is dropped where the entry below gives one, and
-   the theorem shows that none comes.
+   which the premises exclude, is not dropped: the entry discards the write set
+   in progress and returns it, in a variant that holds the error of the
+   component, as the contract states ([errors](contract.md#errors), Totality),
+   and the theorem shows that none comes.
 4. **The checks of an admission before the choice of a slot.** The contract
    places the class and the ceiling, and then the amounts, in the caller's
    quota, before `ObjectTable::choose` ([quotas and
@@ -468,6 +492,10 @@ that record the outcome of the shape in
    against its holding. The specification states each apart
    (`Core.checkClasses`, `BudgetLedger.amountsValid`, `Core.checkAmounts`), and
    `admit` is to call the same functions, so that each check is proved once.
+   The boot of the root has one check of this kind, that of the root flag, which
+   `ledger::check_root_flag` makes. `ledger::admit` keeps its own comparison of
+   the flag and does not call that function: the target `budget-ledger` proves
+   its code as it stands, and each of the two reads one field.
 5. **Exact arithmetic.** The fields of a packed register are taken out with a
    shift and a mask, and compared before a cast with `as` narrows them; the
    share of child processes with 1 more, the end of a segment and the private
@@ -484,43 +512,56 @@ that record the outcome of the shape in
    loop walks the plans of a creation: each `acknowledge` works out the one
    that follows from the staged plan and the cursor.
 7. **A record of fixed size.** A `Staging` holds the fields of the registers,
-   the plan, an array of four grants with their number and the cursor, with no
-   collection ([rule
+   the plan, an array of four grants with their number (planned) and the cursor,
+   with no collection ([rule
    2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time)), no
    reference and no array of `Option`; the array starts from a grant of zeros
    by a repeat expression (`const-array-repeat`). What is staged and the cursor
    are two fields side by side, as in the specification, and the state of the
-   record is a `match` on the two by value (`element-enum-by-value`).
-8. **The order of the writes of a commit.** The writes of the first write set
+   record is a `match` on the two by value (`element-enum-by-value`). Whether a
+   cursor is held is a field of its own beside the root plan, and an empty
+   record is zero in every byte, so that the table of the records lies in
+   zeroed storage of the image.
+8. **The order of the writes of a creation.** The writes of the first write set
    of a creation are made on the copies, so their order is free where an entry
    reads what another has written, and the specification fixes the state after
    them alone. The code of the components below fixes this much.
    `Tables::install`, `reserve` and `commit` read an object slot through the
    copies of the write set, so they find the new objects after `occupy` in the
-   same one. `ledger::admit` and `scheduler::admit` resolve the new thread in
-   the object table as it is after the last write-back, so as they stand they
-   refuse a thread that the same write set occupies. Either they learn to read
-   the copies, as the entries of the capability tables do, or the occupation is
-   written back first, in a write set before that of the admission. The
-   [specification](specification.md#commit) leaves both open; the
-   [contract](contract.md#child-processes) has one write set, so the second
-   changes it first, with the rule that no refusal and no fault-injection point
-   lies between the two. In either case `scheduler::requeue` comes before
-   `ledger::admit`, which brings the record of the creator up to date, and that
-   before `scheduler::admit`, which reads the credit of both threads through
-   the copies of the ledger.
+   same one. `start_root` refuses a record with a usage of a split item, so the
+   charge of the root's private pages follows it. `ledger::admit` and
+   `scheduler::admit` resolve the new thread in the object table as it is after
+   the last write-back, so they refuse a thread that the same write set
+   occupies. The boot of the root therefore writes the occupation back first,
+   and admits the thread in a second write set, with no refusal and no
+   fault-injection point between the two ([the boot of the
+   root](contract.md#the-boot-of-the-root)); the
+   [specification](specification.md#commit) leaves the number of write sets
+   open.
+   The [contract](contract.md#child-processes) still has one write set for a
+   commit, which its code is to change in the same way: the form of the amounts,
+   the class, the ceiling and each amount are then checked alone, at the same
+   `now` as the admission, before the first write (planned). In a commit
+   `scheduler::requeue` comes before `ledger::admit`, which brings the record of
+   the creator up to date, and that before `scheduler::admit`, which reads the
+   credit of both threads through the copies of the ledger.
 9. **The context of a new thread.** The write set holds a copy of at most 744
    bytes for each item, and a saved context has 816 bytes
    ([context](../../boot-platform/context/contract.md#initial-context)), so the
    last `acknowledge` cannot stage a context as the copy of a thread slot. The
-   module writes it as the components write what the buffer does not hold: the
-   key of the thread slot is staged, and the value is kept beside the buffer
-   until the write-back (`saved-context-frame`).
+   key of the thread slot is staged, and the entry and the top of the stack, two
+   words, are kept beside the buffer; after the write-back `Context::new` of
+   them is written straight into the row of the thread in the table of saved
+   contexts, so that no second copy of a context lies on the stack
+   (`saved-context-frame`).
 10. **Plans.** The plan of `map_page` is a value; that of `clone_kernel_from`,
     the first of a creation, is an iterator that borrows the two sets of tables
     until its last step (`plan-iterator-from-mut`). So a `Step` has a lifetime,
-    the borrow ends before `acknowledge` is called, and the entry forms the
-    plan that follows from the state alone.
+    that of the segments and of the lower kernel set, which a call receives
+    together; the borrow ends before `acknowledge` is called, and the entry
+    forms the plan that follows from the state alone. `acknowledge` stages the
+    next cursor before it calls `map_page`, which records the tables that it
+    takes in the set itself, and writes back after it.
 11. **One shape for every board.** The capacities and the limits of loading are
     values, not a `cfg` ([rule
     7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
@@ -528,13 +569,16 @@ that record the outcome of the shape in
     write-set buffer, whose test configuration the objects component keeps
     apart from the image that is proved.
 12. **Visibility.** The items are `pub(crate)`, except `boot_root`,
-    `acknowledge`, `Step` and the constants, as
-    [extractability](contract.md#extractability) states.
+    `acknowledge`, the constants and the value types that the two take and
+    return, as [extractability](contract.md#extractability) states.
 
 The qualification cases cover these shapes one by one. A shape of the
-implementation that no case records, such as a record that holds a plan and a
-cursor side by side, or the context of a thread kept beside the buffer, gets a
-case of its own before the target is registered as formal.
+implementation that no case records gets a case of its own before the target
+is registered as formal. The shapes of the kernel root have theirs: a structure
+with a field that borrows another by `&mut` (`borrowed-structure-in-field`), a
+structure with three fields that borrow for one lifetime, which an entry lends
+apart once (`root-lent-in-parts`), and a plan that borrows from one element of a
+slice taken by `&mut` (`plan-from-slice-element`).
 
 ## Not proved
 

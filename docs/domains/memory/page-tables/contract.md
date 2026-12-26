@@ -104,9 +104,9 @@ the adapter is the module `mmu` of `krepi-arch`.
 
 | Entry point | Kind | Called by | Rules |
 | --- | --- | --- | --- |
-| `page_tables::Kind`, `page_tables::descriptor`, `page_tables::direct_address`, `PhysRange::new`, `end`, `contains` and `overlaps`, and `Tables::lookup_page`, `lookup_block` and `used` | Value types and functions that write nothing, host-testable | The entries of this page; `krepi_arch::mmu`, for `direct_address`; the boot wiring, for `PhysRange::new`, with which it gives the page ownership table its banks and exclusions and `kernel_map` its layout; the modules `vm` and `creation` of the core (planned) | [Descriptors and attributes](#descriptors-and-attributes), [Kernel direct map](#kernel-direct-map) |
-| `Tables::new`, `Tables::reset` and `Tables::clone_kernel_from` | Write entries, host-testable; `reset` and `clone_kernel_from` return write plans | `new`: the boot wiring, for the kernel tables; `new`, `reset` and `clone_kernel_from`: the modules `creation` and `lifecycle` of the core (planned), for the lower tables of a process, which `clone_kernel_from` fills from the lower kernel set; until they exist, the test images of QEMU virt that enter EL0, for `new` and `clone_kernel_from`, and the test images `el0-processes`, `asid-reuse` and `context-validate`, for `reset`, in the release of an address space | [Abstract mapping](#abstract-mapping), [Copying the kernel tables](#copying-the-kernel-tables), [Table pool](#table-pool) |
-| `Tables::map_page` | Write entry, host-testable; returns a write plan | The modules `vm` and `creation` of the core (planned); until they exist, the test images of QEMU virt that enter EL0. `kernel_map` does not call it; when the layout is one page, the plan of `kernel_map` is the plan of this entry | [Abstract mapping](#abstract-mapping), [Write plans and publication](#write-plans-and-publication) |
+| `page_tables::Kind`, `page_tables::descriptor`, `page_tables::direct_address`, `PhysRange::new`, `end`, `contains` and `overlaps`, and `Tables::lookup_page`, `lookup_block` and `used` | Value types and functions that write nothing, host-testable | The entries of this page; `krepi_arch::mmu`, for `direct_address`; the boot wiring, for `PhysRange::new`, with which it gives the page ownership table its banks and exclusions and `kernel_map` its layout; the module `creation` of the core, for `Kind`; and the module `vm` of the core (planned) | [Descriptors and attributes](#descriptors-and-attributes), [Kernel direct map](#kernel-direct-map) |
+| `Tables::new`, `Tables::reset` and `Tables::clone_kernel_from` | Write entries, host-testable; `reset` and `clone_kernel_from` return write plans | `new`: the boot wiring, for the kernel tables; `clone_kernel_from`: the module `creation` of the core, for the lower tables of a process, which it fills from the lower kernel set; `reset`: the module `lifecycle` of the core (planned), in the reclamation of these tables; until every process is created by `creation`, the test images of QEMU virt that create processes themselves, for `new` and `clone_kernel_from`, and the test images `el0-processes`, `asid-reuse` and `context-validate`, for `reset`, in the release of an address space | [Abstract mapping](#abstract-mapping), [Copying the kernel tables](#copying-the-kernel-tables), [Table pool](#table-pool) |
+| `Tables::map_page` | Write entry, host-testable; returns a write plan | The module `creation` of the core, for the pages of the root and, planned, of a child, and the module `vm` of the core (planned); until every process is created by `creation`, the test images of QEMU virt that create processes themselves. `kernel_map` does not call it; when the layout is one page, the plan of `kernel_map` is the plan of this entry | [Abstract mapping](#abstract-mapping), [Write plans and publication](#write-plans-and-publication) |
 | `Tables::map_block` | Write entry, host-testable; returns a write plan | None yet. `direct_map` does not call it; when the usable ranges are one block, the plan of `direct_map` is the plan of this entry | [Abstract mapping](#abstract-mapping), [Kernel direct map](#kernel-direct-map) |
 | `Tables::unmap_page` | Write entry, host-testable; returns a write plan | The module `vm` of the core (planned), for a set that is not one of the kernel tables | [Abstract mapping](#abstract-mapping), [Write plans and publication](#write-plans-and-publication) |
 | `page_tables::kernel_map` and `page_tables::direct_map` | Write entries, host-testable; return write plans | The boot wiring, once each, before the MMU is on. Once is needed for `kernel_map`: a fill of the lower kernel set maps an executable kind only at a page of the text of the layout ([W^X](#descriptors-and-attributes)), so a second layout, even a refused one, could name as text a page that the first maps `ReadWrite`, and a fill could then map it `ReadExecute` | [Kernel mappings](#kernel-mappings), [Kernel direct map](#kernel-direct-map) |
@@ -693,14 +693,14 @@ boot memory map, and `Ownership::new` does not check them.
   a table returns to the pool only through `reset` and through
   `clone_kernel_from`, which empties its target first: `unmap_page` leaves
   an empty table in place.
-- **Zero storage.** Every table of a pool that is not in use is zero.
-  `new` takes storage that is zero in all its $N$ tables, as the prototype's
-  sets start: storage of the image, zero when it is loaded, for the kernel
-  tables, and held pages, which are zero before they are published
-  ([zeroing before publication](#page-ownership)), for a process. A table
-  leaves use only through `reset` and `clone_kernel_from`, whose plans zero
-  every table in use, so the tables not in use stay zero and those plans
-  need no `Zero` of them.
+- **Zero storage.** Every table of a pool that is not in use is zero. `new`
+  takes storage that is zero in all its $N$ tables: storage of the image,
+  zero when it is loaded, for the kernel tables, and held pages, zero before
+  they are published ([zeroing before publication](#page-ownership)). A set
+  that is zero in every byte, its record of tables in use 0, is a target of
+  `clone_kernel_from` as it is. A table leaves use only through `reset` and
+  `clone_kernel_from`, whose plans zero every table in use, so the tables not
+  in use stay zero and those plans need no `Zero` of them.
 - **Count.** A mapping needs the root, one level 2 table for each 1 GiB slot
   that it touches and one level 3 table for each 2 MiB slot that it maps
   in part, with pages. For the direct map, a level 3 table belongs to each

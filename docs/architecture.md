@@ -168,7 +168,7 @@ contracts of the components below [subject domains](domains/README.md).
 | Kind | Contents | Created by |
 | --- | --- | --- |
 | Process | The root of an address space, a capability table, a quota record and a lifetime state; its rights include control and observation of the process and the creation right | The kernel at boot for the root, afterwards a holder of the creation right |
-| Thread | The saved user context, the scheduling state, and the wait and reply records embedded in it | Together with its process; a process has one thread at first |
+| Thread | The saved user context, the scheduling state, and its wait and reply records | Together with its process; a process has one thread at first |
 | Endpoint | The queues of `call`, `receive` and `reply` | A holder of the creation right |
 | Reply | A one-shot reply right with a generation | The kernel when a call is received, in the reply record of the calling thread |
 | Notification | A coalescing notification word | A holder of the creation right |
@@ -177,7 +177,7 @@ contracts of the components below [subject domains](domains/README.md).
 | Device grant | An MMIO window and an IRQ binding | The root, through its capability to the device directory |
 
 Capability table entries, the wait records and wait-set registrations
-embedded in threads, ASID records, per-CPU records and the progress of
+of threads, ASID records, per-CPU records and the progress of
 revocation and destruction are kernel records, not objects, even where they
 carry a generation or progress; at first a wait set is not an
 object that can be created. A kind added later gets a pool and a quota item
@@ -737,7 +737,7 @@ faulted.
   before a wake in that transition takes effect. A forced kill, a timeout
   or a thread interrupt cancels a futex wait by completing its record
   ([internal choices](security.md#internal-choices)).
-- **Storage and outputs.** A futex wait is a wait record embedded in its
+- **Storage and outputs.** A futex wait is a wait record of its
   thread, with the key in place of an object, and the chains of waiters
   hang on the regions, mapping records and objects of their keys, so no
   wait allocates memory
@@ -1493,11 +1493,11 @@ of a higher layer or to another module of its own layer. An operation
 whose effect spans several modules, such as revocation, the release of a
 region or the destruction of a process, is composed by a module above all
 of them or by its entry in `dispatch`; each of those modules provides only
-the checks and the writes of its own part. Every item but `fdt`,
-`objects`, `address_space`, `page_tables`, `context`, `capabilities`,
-`ledger`, `capabilities_rig`, `scheduler`, `scheduling_rig`, `waits`, `ipc`
-and `ipc_rig` is planned. The module names differ from those of the other
-kernel crates ([porting records](conventions/porting.md#porting-records)).
+the checks and the writes of its own part. The items `loader`, `vm`,
+`lifecycle` and `dispatch` are planned, and of `creation` only the boot of
+the root exists; every other item exists. The module names differ from those
+of the other kernel crates
+([porting records](conventions/porting.md#porting-records)).
 From the lowest layer:
 
 | Layer | Item | Role |
@@ -1508,7 +1508,7 @@ From the lowest layer:
 | 1 | `context` | Context |
 | 1 | `loader` | Loader `validate` |
 | 2 | `page_tables` | Page-table logic |
-| 3 | `KernelRoot` in `lib.rs` | The kernel root |
+| 3 | `KernelRoot`, with `SlotTables` and `CallTables`, in `lib.rs` | The kernel root, with the two groups of tables that it lends |
 | 4 | `capabilities` | Capabilities |
 | 4 | `ledger` | Scheduling ledger |
 | 5 | `capabilities_rig` | Test composition of the capability tables for a test image, outside the roles of the subset; no module refers to it |
@@ -1526,12 +1526,19 @@ The kernel root holds the state that the entries of the core share. The
 modules below it never refer to it and work on the values and the parts of
 the state that their callers pass them; `fdt` and `page_tables` also run at
 boot, before the root exists, and `page_tables` takes the boot memory map
-from `fdt` as values. Every handler entry of a module above the root
-receives the one `&mut KernelRoot`
+from `fdt` as values. An entry that composes the entries of several
+components, one of `creation`, `lifecycle` or `dispatch`, receives the one
+`&mut KernelRoot`; every other entry takes by reference the parts of the
+state that it reads and writes, which its composer lends it
 ([rule 3](conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)).
-The root is the one item that refers upwards: its fields hold the state of
-the modules above it as well as of those below it. Review checks the order;
-no mechanical check reads it.
+The kernel root borrows two groups of tables by `&mut`: `SlotTables`, the
+records of the process slots and the thread slots that no component keeps
+itself, and `CallTables`, the records of `ipc` and `waits`. The root and
+these two groups are the items that refer upwards: their fields hold the
+state of the modules above the root as well as of those below it. The state
+of one CPU is not in the root
+([rule 8](conventions/provable-subset.md#8-no-interior-mutability)). Review
+checks the order; no mechanical check reads it.
 
 ### Splitting the core
 

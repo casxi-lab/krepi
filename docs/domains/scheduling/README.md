@@ -503,7 +503,8 @@ of the kernel objects and capabilities domain.
 
 **Engineering notes.** An admission writes the thread slots of the
 creator, of the new thread and of the last thread of its run queue, and
-the scheduler record of the CPU, within the write set of the creation;
+the scheduler record of the CPU, in a write set that follows the one that
+occupies the slot of the new thread, with nothing refused between the two;
 when the creator runs on its own context, the composer first calls
 `requeue` for it, whose charge of its dispatch writes the class ledger of
 its class as well. The holdings of every class that move are fields of the

@@ -1,5 +1,6 @@
 ---
-features: none
+features:
+  - krepi.kernel.root
 ---
 
 # Creation requirements
@@ -10,8 +11,11 @@ endpoints, notifications and child processes with the creation right, the
 staged creation of a child with the loading of its image, the initial
 capabilities of a child, the quotas and the admission of every creation,
 the first capabilities of new objects and the boot of the root. The rules
-that its code and tests follow are in the [contract](contract.md). No
-feature document covers the component, so the metadata lists none.
+that its code and tests follow are in the [contract](contract.md). The
+feature document
+[Kernel root and the boot of the root](../../../features/kernel/root.md)
+describes what the component provides so far, the boot of the root; the
+operations have none yet.
 
 ## Sources
 
@@ -65,10 +69,10 @@ feature document covers the component, so the metadata lists none.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release
   0.1, with one of its four Cortex-A76 cores running and the default
   capacity record of the board.
-- **Host.** The host tests of the module `creation` of the core (planned)
-  run on the development host and in CI, with the frozen vectors and the
-  tests that the [contract](contract.md#testing-obligations) adds, each
-  with the capacity record, the page pool and the plans that it passes.
+- **Host.** The host tests of the module `creation` of the core run on the
+  development host and in CI, with the frozen vectors and the tests that
+  the [contract](contract.md#testing-obligations) adds, each with the
+  capacity record, the page pool and the plans that it passes.
 - One CPU. The staging records are per-process and the chains of children
   shared state under the tokens of their process slots, also while one CPU
   runs; no requirement here covers the order in which several CPUs take
@@ -96,7 +100,7 @@ without CREATE cannot create, and a child with it creates within its shares
 until its creator revokes the capability from which that of the child was
 derived.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: no feature document covers the operations yet.
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification`, `creation::spawn_begin` and
   `creation::spawn_commit` (planned).
@@ -127,7 +131,7 @@ one with OBSERVE alone and one after the process of the thread has left
 Alive are refused and change nothing; the bound thread and its process are
 reaped while the endpoint lives; and the frozen vectors of endpoints hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: no feature document covers the operations yet.
 - **Entry points.** `creation::create_endpoint` (planned).
 - **Contract.** [Endpoints](contract.md#endpoints) and
   [Capabilities of new objects](contract.md#capabilities-of-new-objects).
@@ -157,7 +161,7 @@ notification whose word is 0 and whose queues are empty, a creation after
 another process has left Alive succeeds, and the frozen vectors of
 notifications hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: no feature document covers the operations yet.
 - **Entry points.** `creation::create_notification` (planned).
 - **Contract.** [Notifications](contract.md#notifications) and
   [Capabilities of new objects](contract.md#capabilities-of-new-objects).
@@ -195,7 +199,7 @@ creation right has been deleted, except for a grant whose source has been
 deleted or whose object has been released, for which the creator discards
 the staging and begins again.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: no feature document covers the operations yet.
 - **Entry points.** `creation::spawn_begin`, `creation::spawn_segment`,
   `creation::spawn_grant`, `creation::spawn_commit` and
   `creation::spawn_abort` (planned).
@@ -224,9 +228,10 @@ an image of which no segment is accepted creates no child; after the commit
 of an image that is accepted, every page holds the bytes and the kind of the
 rules, the stack reads 0, and the child runs its entry on QEMU virt.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `creation::spawn_segment`, `creation::spawn_commit`
-  and `creation::acknowledge` (planned).
+- **Examples.** None: no feature document covers the operations yet.
+- **Entry points.** `creation::spawn_segment` and `creation::spawn_commit`
+  (planned), and `creation::acknowledge`, which gives the plans of a commit
+  once `spawn_commit` exists.
 - **Contract.** [Child processes](contract.md#child-processes).
 - **Specification.** [CREA-R05](specification.md#crea-r05).
 - **Proof path.** The planned target [`creation`](proof.md#creation).
@@ -257,10 +262,10 @@ badges, and a fifth is refused with `GrantsFull`; a revocation of each
 source removes the child's capability; and the child obtains its start
 information by calls on a granted endpoint.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: no feature document covers the operations yet.
 - **Entry points.** `creation::spawn_begin`, `creation::spawn_grant` and
   `creation::spawn_commit` (planned), with the constants
-  `creation::SPAWN_GRANTS`, `PROCESS_SLOT` and `THREAD_SLOT` (planned).
+  `creation::SPAWN_GRANTS` (planned), `PROCESS_SLOT` and `THREAD_SLOT`.
 - **Contract.** [Initial capabilities](contract.md#initial-capabilities).
 - **Specification.** [CREA-R06](specification.md#crea-r06).
 - **Proof path.** The planned target [`creation`](proof.md#creation).
@@ -289,7 +294,7 @@ limits gets the error of the earlier; the limits and usages hold against an
 independent model over a tree of processes; and the frozen vectors of
 capacity hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: no feature document covers the operations yet.
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification`, `creation::spawn_begin` and
   `creation::spawn_commit` (planned).
@@ -324,7 +329,7 @@ the test builds, a call that breaks both gets the error of the earlier; a
 creation of each kind that meets each fault-injection point leaves the state
 from before it; and the frozen vectors of refusals hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: no feature document covers the operations yet.
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
@@ -355,7 +360,7 @@ generations hold; a handle of a released object goes stale; and three
 rounds of creating endpoints and notifications and deleting their last
 capabilities leave the counts of the pools and the usages as at the start.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: no feature document covers the operations yet.
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification` and `creation::spawn_commit` (planned).
 - **Contract.** [Capabilities of new objects](contract.md#capabilities-of-new-objects)
@@ -374,30 +379,33 @@ capabilities leave the counts of the pools and the usages as at the start.
 once, as a control allocation of the kernel domain, with its starting
 limits from the capacity record; puts its capability to itself, with
 CREATE, into slot 0 and its capability to its thread into slot 1, which the
-boot information names; charges the pages of its RW segments and its stack
-to its item of private pages of loaded images; admits its thread in the
-class control; and maps its image, its stack, the boot information and the
-boot bundle. A capacity record whose table of capabilities has fewer slots
-than the root's fixed slots, the two of this page and any that the
-device-authority rules add (planned), stops the boot. The criterion: after
-the boot, the record of the kernel domain counts the root's pair, the
-root's limits and usages are those of the rules for records of several
-values, its first capabilities are `0@1` and `1@1` with their rights, and a
-record with one slot stops the boot with `RootSlots`; the root runs on QEMU
-virt and on the 8 GB Pi 5.
+boot information is to name (planned); charges the pages of its RW segments
+and its stack to its item of private pages of loaded images; admits its
+thread in the class control; and maps its image, its stack, the boot
+information and the boot bundle. A capacity record whose table of
+capabilities has fewer slots than the root's fixed slots, the two of this
+page and any that the device-authority rules add (planned), stops the boot,
+and so does a limit of private pages below the pages that the root is
+charged. The criterion: after the boot, the record of the kernel domain
+counts the root's pair, the root's limits and usages are those of the rules
+for records of several values, its first capabilities are `0@1` and `1@1`
+with their rights, a record with one slot stops the boot with `RootSlots`,
+and a second boot of the root is refused with `AdmissionRejected`; the root
+runs on QEMU virt and on the 8 GB Pi 5.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `creation::boot_root` and `creation::acknowledge`
-  (planned).
+- **Examples.** The boot of the root in the feature document of the
+  [kernel root and the boot of the root](../../../features/kernel/root.md).
+- **Entry points.** `creation::boot_root` and `creation::acknowledge`.
 - **Contract.** [The boot of the root](contract.md#the-boot-of-the-root).
 - **Specification.** [CREA-R10](specification.md#crea-r10).
 - **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of the boot of the root of the
-  [contract](contract.md#testing-obligations), with `cx-12` of the
-  [context contract](../../boot-platform/context/contract.md#legacy-test-vectors)
-  for the initial context of a thread, and the QEMU tests of the contract,
-  each of which boots the root. No frozen vector covers the boot of the
-  root.
+  [contract](contract.md#testing-obligations), among them the cases
+  `cx-12.1` and `cx-12.2` of `cx-12` of the
+  [context contract](../../boot-platform/context/contract.md#legacy-test-vectors),
+  the boot and the initial context of the root's thread, and the QEMU tests
+  of the contract, each of which boots the root. No other frozen vector
+  covers the boot of the root.
 
 ## Liveness, time and performance
 

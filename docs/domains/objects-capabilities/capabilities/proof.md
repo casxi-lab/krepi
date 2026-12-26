@@ -546,9 +546,9 @@ qualification cases that record the outcome of the shape in
    roots, with the arguments of their rules: `Tables::new` takes the
    capacities and the slice of the entries of the carved storage; every
    other entry takes the tables, by `&mut` for a write entry and by `&` for
-   a read entry, and the object table by `&`, in place of the kernel root of
-   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root),
-   which the core does not have yet; the write entries also take the
+   a read entry, and the object table by `&`, not the kernel root, which by
+   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)
+   only a composer receives; the write entries also take the
    write-set buffer by `&mut`
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
    a handle is a `Handle`, the rights of a lookup are a `Rights`, a mask, a
