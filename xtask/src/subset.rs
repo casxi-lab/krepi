@@ -15,7 +15,8 @@ use crate::check::Facts;
 use crate::common::command::cargo;
 use crate::common::repo::{self, Entry, Tree};
 use crate::common::sources;
-use crate::common::workspace::{self, KERNEL};
+use crate::common::workspace;
+use crate::krepi::workspace::KERNEL;
 
 /// The interior-mutability types by name, and the `core` modules of others.
 const CELLS: [&str; 4] = ["Cell", "RefCell", "UnsafeCell", "OnceCell"];

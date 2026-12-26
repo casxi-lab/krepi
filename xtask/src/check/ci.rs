@@ -4434,3 +4434,12 @@ fn the_usage_workflow_runs_monthly_and_by_hand_with_read_permissions() {
         Some("casxi-lab/krepi casxi-lab/kosmo casxi-lab/kalyx")
     );
 }
+
+#[test]
+fn the_canary_workflow_is_valid_and_runs_on_no_pull_request() {
+    let path = ".github/workflows/formal-canary.yml";
+    let text = include_str!("../../../.github/workflows/formal-canary.yml");
+    let problems = crate::workflows::check([(path, Some(text.as_bytes()))]);
+    assert_eq!(problems, Vec::<String>::new());
+    assert!(!crate::workflows::runs_on_pull_request(text));
+}

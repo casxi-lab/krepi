@@ -6,6 +6,7 @@ mod common;
 mod docs;
 mod formal;
 mod image;
+mod krepi;
 mod manifests;
 #[cfg(test)]
 mod parts;
@@ -132,7 +133,7 @@ fn main() -> ExitCode {
             // The command exits with 0, 2 or 120.
             ExitCode::from(u8::try_from(code).unwrap_or(2))
         }
-        ["formal", rest @ ..] => formal::run(&repo::root(), rest),
+        ["formal", rest @ ..] => formal::run(&repo::root(), &krepi::PROJECT, rest),
         ["image", rest @ ..] => image::command(&repo::root(), rest),
         ["known-failures", rest @ ..] => check::ledger::command(&repo::root(), rest),
         ["suite", rest @ ..] => suite::command(&repo::root(), rest),

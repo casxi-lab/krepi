@@ -28,6 +28,7 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
+use super::Project;
 use super::lean;
 use super::outcome::Status;
 use super::paths::Git;
@@ -510,3 +511,11 @@ pub fn wait_until(holds: impl Fn() -> bool, why: &str) {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }
+
+/// The edge rules of a test, which forbid nothing.
+pub fn no_edges(_: &Value, _: &[Value], _: &Path, _: [&str; 2]) -> Vec<String> {
+    Vec::new()
+}
+
+/// What a test gives the gate in place of its caller.
+pub const PROJECT: Project = Project { edges: no_edges };

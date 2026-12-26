@@ -2625,10 +2625,6 @@ mod tests {
 
     #[test]
     fn the_canary_workflow_runs_weekly_reads_only_and_publishes_nothing() {
-        let path = ".github/workflows/formal-canary.yml";
-        let problems = crate::workflows::check([(path, Some(CANARY.as_bytes()))]);
-        assert_eq!(problems, Vec::<String>::new());
-        assert!(!crate::workflows::runs_on_pull_request(CANARY));
         let on = "\non:\n  schedule:\n    - cron: \"17 9 * * 6\"\n  workflow_dispatch:\n\n";
         assert!(
             CANARY.contains(&format!("{on}concurrency:")),

@@ -259,7 +259,7 @@ mod tests {
 
     use super::*;
     use crate::common::scratch::Scratch;
-    use crate::formal::fixture::Fixture;
+    use crate::formal::fixture::{Fixture, PROJECT};
     use crate::formal::toolchain::environment::Tool;
 
     /// The fixture component `fixture/sum`: its contract, its vector file,
@@ -371,7 +371,7 @@ esac"#;
         let command = command.into_string().expect("a UTF-8 command");
         let mut args = command.split('\t');
         let root = PathBuf::from(args.next().expect("a root"));
-        let status = crate::formal::run(&root, &Vec::from_iter(args));
+        let status = crate::formal::run(&root, &PROJECT, &Vec::from_iter(args));
         let code = (0..=2).find(|code| ExitCode::from(*code) == status);
         std::process::exit(code.map_or(3, i32::from));
     }

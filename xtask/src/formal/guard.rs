@@ -23,7 +23,6 @@ use super::qualify::is_module;
 use super::registry::{self, Mutant, Target};
 use super::run::Phase;
 use crate::common::digest::is_hex;
-use crate::common::workspace::USER;
 
 /// `verification/statements.json`: the statement hash and the statements.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -596,7 +595,7 @@ fn check(git: &mut dyn Git, text: &str, layout: &Layout, work: &Path) -> Result<
         ..Record::default()
     };
     let proofs = format!("{}/{}/", layout.project, layout.proofs.replace('.', "/"));
-    let workspaces = [layout.kernel, USER].map(|workspace| format!("{workspace}/"));
+    let workspaces = [layout.kernel, layout.user].map(|workspace| format!("{workspace}/"));
     let registries = [layout.registry, layout.models, layout.tcb];
     let mut sides = Sides::default();
     for path in change.paths.iter().map(|(_, path)| path.as_str()) {

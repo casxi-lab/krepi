@@ -290,7 +290,9 @@ pub(crate) mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::common::workspace::KERNEL;
+
+    /// The directory of the workspace of the tests.
+    const WORKSPACE: &str = "kernel";
 
     /// The root of the library of the fixture crate.
     pub(crate) const LIB: &str = "kernel/demo/src/lib.rs";
@@ -365,7 +367,7 @@ let s = "#[derive(Clone)] struct InString;";
     /// The inventory of `files`, with the production root [`LIB`] and the
     /// further roots, and its problems.
     fn inventory_of(files: &[(&str, &str)], further: &[(&str, bool)]) -> (Inventory, Vec<String>) {
-        let (inventory, problems) = inventory(&Tree::from_files(files), &roots(further), KERNEL);
+        let (inventory, problems) = inventory(&Tree::from_files(files), &roots(further), WORKSPACE);
         (inventory, problems.into_iter().collect())
     }
 
@@ -631,7 +633,7 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
             "kernel/demo/src/link.rs",
             repo::Entry::Symlink("lib.rs".into()),
         );
-        let (_, problems) = inventory(&tree, &roots(&[]), KERNEL);
+        let (_, problems) = inventory(&tree, &roots(&[]), WORKSPACE);
         assert_eq!(
             Vec::from_iter(problems),
             [
@@ -833,13 +835,13 @@ fn merge(a: &Set, b: &Set) -> Set { a.union(b) }
             ("kernel/plugin/src/lib.rs", true),
         ];
         assert_eq!(
-            super::roots(&all, KERNEL),
+            super::roots(&all, WORKSPACE),
             Ok(roots(&expected)[1..].to_vec())
         );
         for path in ["/r/user/x.rs", "/r/kernel-tools/x.rs"] {
             let outside = json!({"workspace_root": "/r/kernel", "packages": [{"targets": [{"kind": ["lib"], "src_path": path}]}]});
             assert_eq!(
-                super::roots(&outside, KERNEL),
+                super::roots(&outside, WORKSPACE),
                 Err(format!("\"{path}\": not below /r/kernel"))
             );
         }

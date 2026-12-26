@@ -12,9 +12,8 @@ use toml::{Table, Value};
 use crate::check;
 use crate::common::repo::{self, Entry, Tree};
 use crate::common::sources;
-use crate::common::workspace::{
-    KERNEL, USER, check_dependencies, check_kernel_workspace, kernel_metadata,
-};
+use crate::common::workspace::{check_dependencies, dependency_paths, kernel_metadata};
+use crate::krepi::workspace::{ABI, KERNEL, USER, check_kernel_workspace};
 use crate::subset;
 
 /// The license of every crate in the repository.
@@ -76,6 +75,7 @@ pub fn check(tree: &Tree) -> Vec<String> {
             check_license(path, table, &manifests, &mut problems);
         }
         check_dependencies(path, table, KERNEL, &mut problems);
+        check_user_dependencies(path, table, &mut problems);
     }
     for workspace in [KERNEL, USER] {
         check_workspace_root(workspace, &manifests, &mut problems);
@@ -83,6 +83,24 @@ pub fn check(tree: &Tree) -> Vec<String> {
     check_kernel_sources(tree, &mut problems);
     check_cargo_configs(tree, &mut problems);
     problems
+}
+
+/// Checks the path dependencies of the manifest `path` of the user-space
+/// workspace, which reach [`KERNEL`] only through the ABI crate.
+fn check_user_dependencies(path: &str, table: &Table, problems: &mut Vec<String>) {
+    let dir = repo::parent(path);
+    if !repo::is_within(dir, USER) {
+        return;
+    }
+    for (entry, relative) in dependency_paths(table) {
+        let resolved = repo::join(dir, &relative);
+        if !resolved.is_some_and(|target| !repo::is_within(&target, KERNEL) || target == ABI) {
+            problems.push(format!(
+                "{path}: {entry} has path `{relative}`; user-space crates may reach the kernel \
+                 workspace only through the ABI crate (kernel/abi)"
+            ));
+        }
+    }
 }
 
 fn check_license(

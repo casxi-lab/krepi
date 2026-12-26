@@ -15,7 +15,6 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::Layout;
 use super::comparator;
 use super::lean;
 use super::outcome::{self, Class, Conclusion, Site, Status, Verdict, word};
@@ -25,13 +24,14 @@ use super::receipt::{self, Budgets, Failure, Mode, Receipt, Trigger};
 use super::registry::{self, State, Target};
 use super::toolchain::environment::{self, Installation, RunDirs, Tool};
 use super::toolchain::{self, Manifest};
+use super::{Layout, Project};
 use super::{
     base, classify, externals, extract, guard, merge, mutants, premises, qualify, storage, waiver,
 };
 use crate::common::digest;
 use crate::common::repo::{self, Entry, Tree};
 use crate::common::sources::{self, Inventory};
-use crate::common::workspace;
+use crate::common::workspace::{self, Edges, check_kernel_metadata};
 
 /// The two phases of 3,600 s that the gate runs, from the start of a run.
 pub const GATE_BUDGET: Duration = Duration::from_secs(7_200);
@@ -152,6 +152,8 @@ fn relative_paths(roots: &[String], text: &str) -> String {
 pub(crate) struct Context<'a> {
     pub root: &'a Path,
     pub layout: &'a Layout,
+    /// The dependency edges that the source layout forbids.
+    pub edges: Edges,
     pub host: Option<&'a str>,
     pub uid: u32,
     pub var: &'a dyn Fn(&str) -> Option<String>,
@@ -225,6 +227,7 @@ pub fn covered(intervals: impl IntoIterator<Item = (f64, f64)>) -> f64 {
 pub struct Gate {
     root: PathBuf,
     layout: Layout,
+    edges: Edges,
     run: RunDir,
     /// The tool manifest that the run read from the checkout, and its text.
     manifest: Option<(Manifest, String)>,
@@ -607,6 +610,7 @@ pub(crate) fn execute(
     let mut gate = Gate {
         root: context.root.to_path_buf(),
         layout: *context.layout,
+        edges: context.edges,
         run: run.clone(),
         manifest: None,
         start,
@@ -1053,8 +1057,8 @@ fn check_kernel(
         })
         .map_err(|error| format!("cannot resolve the kernel workspace: {error}"))?;
     let (dir, kernel) = (gate.layout.kernel, source.join(gate.layout.kernel));
-    for problem in workspace::check_kernel_metadata(&metadata, &kernel, [dir, gate.layout.package])
-    {
+    let workspace = [dir, gate.layout.package];
+    for problem in check_kernel_metadata(&metadata, &kernel, workspace, gate.edges) {
         gate.fail(Status::Rejected, problem);
     }
     // The inventory of the export, which the registration checks read.
@@ -1697,7 +1701,7 @@ fn phases<'a>(
 /// `comparator` runs its comparator on what its base run kept.
 pub fn command(
     root: &Path,
-    layout: &Layout,
+    (layout, project): (&Layout, &Project),
     targets: BTreeSet<String>,
     generate: Option<mutants::Source>,
     (keep, comparator): (bool, bool),
@@ -1714,6 +1718,7 @@ pub fn command(
     let context = Context {
         root,
         layout,
+        edges: project.edges,
         host: host(),
         uid: process::effective_uid(),
         var: &var,
@@ -1874,6 +1879,7 @@ pub(crate) mod tests {
         let run = RunDir::create(fixture.root()).expect("create the run directory");
         let targets = targets.iter().map(|name| name.to_string()).collect();
         let context = Context {
+            edges: fixture::no_edges,
             root: fixture.root(),
             layout: &Layout::PRODUCTION,
             host: test_host(),
@@ -1906,6 +1912,7 @@ pub(crate) mod tests {
         progress: Box<dyn Write + Send>,
     ) -> Done {
         let context = Context {
+            edges: fixture::no_edges,
             root,
             layout: &Layout::PRODUCTION,
             host,
@@ -2309,7 +2316,45 @@ pub(crate) mod tests {
         let done = gate(&fixture, &[], Vec::new());
         assert_eq!(done.written().status, Status::Rejected);
         assert_eq!(done.failures(), [problem]);
-        assert_eq!(workspace::check_kernel_workspace(fixture.root()), [problem]);
+        let metadata = workspace::kernel_metadata(fixture.root(), "kernel").expect("the metadata");
+        let kernel = fixture.root().join("kernel");
+        let found = check_kernel_metadata(
+            &metadata,
+            &kernel,
+            ["kernel", "krepi-kernel"],
+            fixture::no_edges,
+        );
+        assert_eq!(found, [problem]);
+    }
+
+    #[test]
+    fn the_edge_rules_of_the_caller_reject_the_run_after_those_of_the_shape() {
+        let fixture = Fixture::new("edges");
+        root_package(&fixture, "krepi-kernel", "\n[profile.dev]\nopt-level = 1\n");
+        let run = RunDir::create(fixture.root()).expect("create the run directory");
+        let context = Context {
+            edges: |_, members, kernel, workspace| {
+                let inside = kernel.ends_with("kernel");
+                vec![format!("{} of {workspace:?}, {inside}", members.len())]
+            },
+            root: fixture.root(),
+            layout: &Layout::PRODUCTION,
+            host: test_host(),
+            uid: other_uid(),
+            var: &|_| None,
+            budget: None,
+            keep: false,
+            free: plenty,
+            shard: None,
+            comparator: false,
+            mutants: None,
+        };
+        let none = BTreeSet::new();
+        let done = gate_with(&context, run, &none, Vec::new(), Box::new(io::sink()));
+        assert_eq!(done.receipt.status, Status::Rejected);
+        let shape = "kernel/Cargo.toml: the root manifest may not have profile.dev";
+        let edges = "1 of [\"kernel\", \"krepi-kernel\"], true";
+        assert_eq!(done.failures(), [shape, edges]);
     }
 
     /// A fixture with the Lake project and the stand-ins of the
@@ -2421,6 +2466,7 @@ pub(crate) mod tests {
         free: fn(&Path) -> Option<u64>,
     ) -> Context<'a> {
         Context {
+            edges: fixture::no_edges,
             root,
             layout: &Layout::PRODUCTION,
             host: test_host(),
@@ -2461,6 +2507,7 @@ pub(crate) mod tests {
     fn named_run(fixture: &Fixture, named: &[&str]) -> Done {
         let root = fixture.root();
         let context = Context {
+            edges: fixture::no_edges,
             budget: Some(merge::SHARD_MARGIN),
             ..shard_context(root, None, &no_variable, plenty)
         };
@@ -2484,6 +2531,7 @@ pub(crate) mod tests {
         let var = |name: &str| runs.clone().filter(|_| name == comparator::RUNS);
         let shard = format!("lane/{lane}");
         let context = Context {
+            edges: fixture::no_edges,
             layout,
             comparator: true,
             ..shard_context(fixture.root(), Some(&shard), &var, plenty)
@@ -2511,6 +2559,7 @@ pub(crate) mod tests {
     /// and writes its receipt.
     pub(crate) fn layout_shard(fixture: &Fixture, layout: &Layout, shard: &str) -> Done {
         let context = Context {
+            edges: fixture::no_edges,
             layout,
             ..shard_context(fixture.root(), Some(shard), &no_variable, plenty)
         };
@@ -3140,6 +3189,7 @@ pub(crate) mod tests {
             _ => None,
         };
         let context = Context {
+            edges: fixture::no_edges,
             budget: Some(mutants::RUN_BUDGET),
             mutants: Some(source),
             ..shard_context(fixture.root(), None, &var, plenty)
@@ -3219,6 +3269,7 @@ pub(crate) mod tests {
             part: Some((2, 3)),
         };
         let context = Context {
+            edges: fixture::no_edges,
             budget: Some(mutants::RUN_BUDGET),
             mutants: Some(&source),
             ..shard_context(fixture.root(), None, &no_variable, plenty)
@@ -3493,6 +3544,7 @@ pub(crate) mod tests {
         assert_eq!(names(&context), ["extraction", "base"]);
         assert_eq!(
             names(&Context {
+                edges: fixture::no_edges,
                 comparator: true,
                 ..context
             }),
@@ -4520,9 +4572,9 @@ pub(crate) mod tests {
         // `formal check` in the production layout reads its own registry
         // alone: a calibration registry that it would refuse changes nothing.
         let mut tree = Tree::load(&repo::root()).expect("the repository");
-        let roots = workspace::kernel_metadata(&repo::root(), workspace::KERNEL)
+        let roots = workspace::kernel_metadata(&repo::root(), Layout::PRODUCTION.kernel)
             .expect("the kernel workspace");
-        let roots = sources::roots(&roots, workspace::KERNEL).expect("the roots");
+        let roots = sources::roots(&roots, Layout::PRODUCTION.kernel).expect("the roots");
         let before = inventory::check(&tree, &roots, &Layout::PRODUCTION);
         tree.insert(
             Layout::CALIBRATION.registry,
@@ -5684,6 +5736,7 @@ pub(crate) mod tests {
             found.map(|(_, value)| value.to_string())
         };
         let context = Context {
+            edges: fixture::no_edges,
             root: fixture.root(),
             layout: &Layout::PRODUCTION,
             host: Some("linux-aarch64"),
