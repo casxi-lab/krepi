@@ -34,6 +34,7 @@ use std::vec::Vec;
 
 mod boot;
 mod checks;
+mod results;
 mod steps;
 mod writes;
 
