@@ -8,7 +8,8 @@
 //! in the object table as the last write-back left it. No entry runs between
 //! the two and nothing refuses. Then the root takes its ASID, a third write
 //! set records its address space, and the copy of the lower kernel set into
-//! its segment is the first plan.
+//! its segment is the first plan. The function that makes a write set on the
+//! copies is not the one that writes it back.
 
 use super::{
     Buffers, CreationError, PROCESS_SLOT, Process, RootBoot, Segments, Step, THREAD_SLOT, plans,
@@ -46,7 +47,7 @@ const NO_AMOUNTS: Amounts = Amounts {
 
 /// What the checks of the boot have fixed: the ASID, the two slots and the
 /// physical base of the segment of the process slot.
-struct Checked {
+pub(super) struct Checked {
     /// The choice of the ASID.
     asid: AsidChoice,
     /// The process slot.
@@ -85,7 +86,7 @@ pub(super) fn boot<'s>(
 
 /// The checks of the boot, in the order of the contract, which write nothing:
 /// `segments` is the number of segments that the caller lends.
-fn check(
+pub(super) fn check(
     root: &mut KernelRoot<'_>,
     ledger: &Ledger,
     segments: usize,
@@ -151,7 +152,7 @@ fn write(
     admit(root, ledger, queues, &mut buffers.buffer, thread, boot.now)?;
     write_back(root, ledger, queues, buffers, FaultPoint::NONE)?;
     let space = Space::new(root.asids.take(checked.asid));
-    plans::stage(root, &mut buffers.buffer, Pool::Process, process.slot)?;
+    stage_space(root, &mut buffers.buffer, process.slot)?;
     plans::write_back(root, buffers, FaultPoint::NONE)?;
     staging::set_space(root.slots, process.slot, space);
     Ok(process)
@@ -190,11 +191,8 @@ fn occupy(
     number: u64,
     slot: u32,
 ) -> Result<ObjectRef, CreationError> {
-    plans::stage(root, buffer, pool, slot)?;
-    match buffer.stage(&root.objects, WriteKey::Counts(pool)) {
-        Ok(()) => {}
-        Err(error) => return Err(CreationError::Object(error)),
-    }
+    plans::stage(root, buffer, WriteKey::Slot(pool, slot))?;
+    plans::stage(root, buffer, WriteKey::Counts(pool))?;
     let owner = ObjectOwner::Kernel;
     match root.objects.occupy(buffer, number, slot, owner) {
         Ok(reference) => Ok(reference),
@@ -221,10 +219,10 @@ fn install(
     }
 }
 
-/// The second write set of the boot on the copies: the admission of the thread
-/// of the root by the kernel domain, in the class control, by the ledger and
-/// then by the scheduler, which reads the copies of the ledger.
-fn admit(
+/// The second write set of the boot on the copies, 3 items: the admission of
+/// the thread of the root by the kernel domain, in the class control, by the
+/// ledger and then by the scheduler, which reads the copies of the ledger.
+pub(super) fn admit(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
     queues: &mut RunQueues,
@@ -249,11 +247,21 @@ fn admit(
     }
 }
 
+/// The third write set of the boot, 1 item: the process slot, whose address
+/// space the caller keeps beside the buffer and writes after the write-back.
+pub(super) fn stage_space(
+    root: &mut KernelRoot<'_>,
+    buffer: &mut WriteSet,
+    slot: u32,
+) -> Result<(), CreationError> {
+    plans::stage(root, buffer, WriteKey::Slot(Pool::Process, slot))
+}
+
 /// Writes the write set in progress back: the buffer first, at `point`, then
 /// the changed counts, the ledger and the run queues. At an armed
 /// fault-injection point it writes nothing, and the copies stay for their
 /// discard.
-fn write_back(
+pub(super) fn write_back(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
     queues: &mut RunQueues,
