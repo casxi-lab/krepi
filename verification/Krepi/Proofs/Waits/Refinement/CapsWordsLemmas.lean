@@ -252,7 +252,7 @@ private theorem words_object :
   exact ⟨h rfl (by decide), rfl, h rfl (by decide), rfl⟩
 
 /-- The three places after `i`. -/
-private theorem words_next {i : Usize} (h : i.val + 3 < 92) :
+private theorem words_next {i : Usize} (h : i.val < 92) :
     ∃ a b c, i + 1#usize = ok a ∧ i + 2#usize = ok b ∧ i + 3#usize = ok c ∧
       a.val = i.val + 1 ∧ b.val = i.val + 2 ∧ c.val = i.val + 3 := by
   obtain ⟨a, ha, va⟩ := words_add (a := i) (b := 1#usize) (show i.val + 1 < 2 ^ 16 by omega)
@@ -260,14 +260,16 @@ private theorem words_next {i : Usize} (h : i.val + 3 < 92) :
   obtain ⟨c, hc, vc⟩ := words_add (a := i) (b := 3#usize) (show i.val + 3 < 2 ^ 16 by omega)
   exact ⟨a, b, c, ha, hb, hc, va, vb, vc⟩
 
-theorem reference_eq (i : Usize) (h : i.val + 3 < 92) :
-    capabilities.entry.reference w i = ok (referenceAt w i.val) := by
-  obtain ⟨a, b, c, ha, hb, hc, va, vb, vc⟩ := words_next h
-  have h0 : i.val < 92 := by omega
-  have h1 : i.val + 1 < 92 := by omega
-  have h2 : i.val + 2 < 92 := by omega
+theorem reference_eq (i : Usize) : capabilities.entry.reference w i =
+    if i.val + 3 < 92 then ok (referenceAt w i.val) else fail .arrayOutOfBounds := by
   unfold capabilities.entry.reference referenceAt
-  simp only [words_index, ha, hb, hc, va, vb, vc, h0, h1, h2, h, lift, bind_ok, ↓reduceIte]
+  by_cases h0 : i.val < 92
+  · obtain ⟨a, b, c, ha, hb, hc, va, vb, vc⟩ := words_next h0
+    simp only [words_index, ha, hb, hc, va, vb, vc, h0, lift, bind_ok, ↓reduceIte]
+    by_cases h1 : i.val + 1 < 92 <;> by_cases h2 : i.val + 2 < 92 <;>
+      by_cases h3 : i.val + 3 < 92 <;> first | omega |
+        simp only [h1, h2, h3, bind_ok, bind_fail, ↓reduceIte]
+  · simp only [words_index, h0, show ¬ i.val + 3 < 92 by omega, bind_fail, ↓reduceIte]
 
 /-! ## The path of a storage -/
 
@@ -310,10 +312,11 @@ theorem path_loop_eq (p : Array capabilities.EntryRef 16#usize) (i : Usize) :
       p.set (scalarOf .Usize k) (referenceAt w (12 + 4 * k))) id
     (fun p i _ h => ⟨?_, trivial⟩) (fun p i _ h => ?_) trivial i).1
   · obtain ⟨a, b, c, ha, hb, hc, vb, vc⟩ := words_path_place h
+    have hr := (reference_eq w b).trans (ite_eq_left (by omega))
     rw [← eq_scalarOf (x := i) rfl, ← eq_scalarOf vc, ← vb]
     show capabilities.entry.path_loop.body w p i = _
-    simp only [capabilities.entry.path_loop.body, reads_max_depth, h, ha, hb, hc,
-      reference_eq w b (by omega), update_eq p (show i < 16#usize from h), bind_ok, ↓reduceIte]
+    simp only [capabilities.entry.path_loop.body, reads_max_depth, h, ha, hb, hc, hr,
+      update_eq p (show i < 16#usize from h), bind_ok, ↓reduceIte]
   · show capabilities.entry.path_loop.body w p i = _
     simp only [capabilities.entry.path_loop.body, reads_max_depth, Nat.not_lt.mpr h, ↓reduceIte,
       id]
