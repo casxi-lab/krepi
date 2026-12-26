@@ -456,12 +456,20 @@ Its proofs and its budget:
   the type check of the target. The budget of a part is 1.5 times the most
   seconds that the part took in three runs on the standard runner, rounded
   up to a minute, at most 1,800 s and at least 1.25 times those seconds,
-  and the parts of a target have at most 7,200 s in all. No run has
-  measured the parts yet, so each has 1,800 s. The lane `ipc` holds the
-  modules of the statement side of the component and of its proofs, those
-  of the refinement among them, with the default budget of 2,400 s. The
-  replay of the 345 cases of the vector file takes a few seconds on a
-  Darwin host.
+  and the parts of a target have at most 7,200 s in all. The number of
+  parts is the least for which no part takes more than 1,440 s: at the
+  pace of these runs, but for the one of part 1 on a faster runner, two
+  parts of ten mutants each would take about 1,440 s to 1,580 s. In the
+  three runs part 1 took 807 s, 1,251 s and 1,247 s, part 2 1,221 s,
+  1,215 s and 1,331 s, and part 3 1,045 s, 1,033 s and 1,048 s, so their
+  budgets are 1,800 s, 1,800 s and 1,620 s. In the first run the long steps
+  of part 1 took about 0.63 times as long as in the other two, such as the
+  extraction of the target, 85 s and not 126 s or 129 s, so that runner was
+  a faster one. The lane `ipc` holds the modules of the
+  statement side of the component and of its proofs, those of the
+  refinement among them, with the default budget of 2,400 s; in the same
+  runs it took 1,144 s to 1,171 s. The replay of the 345 cases of the
+  vector file takes a few seconds on a Darwin host.
 
 ## Trusted boundary
 
@@ -653,10 +661,59 @@ edits.
 | `check-receiver-any-thread` | 118 | `check_receiver` accepts every live thread | Refinement of `check_receiver` |
 | `has-call-receiver` | 119 | `has_call` gives true when a receiver waits, instead of when the queue holds a call | Refinement of `has_call` |
 
-The source mutants that `cargo xtask formal mutants` generates from the
+Of the source mutants that `cargo xtask formal mutants` generates from the
 functions of the target with all nine operators
-([source mutants and survivors](../../../formal-verification.md#source-mutants-and-survivors))
-have not run yet.
+([source mutants and survivors](../../../formal-verification.md#source-mutants-and-survivors)),
+905 in all, 896 are killed, none is untranslated, five do not build and
+four survive
+([`verification/mutants/ipc.json`](../../../../verification/mutants/ipc.json)).
+One is of the class `equivalent`: it turns the `<` of `smaller` into `<=`,
+and the two differ only for equal values, of which the function gives the
+same value either way. Three are of the class `missing-lemma`, all in the
+loop of `any_passes`, which walks the queue of an endpoint until a call
+passes the checks of its delivery, the queue ends or it has visited as many
+calls as there are threads. The proofs do not build with any of the three,
+but the only declaration that fails is a private theorem about the loop,
+which is no theorem of an obligation, so the gate counts them as survivors:
+
+- `calls -= 1` for `calls += 1`: after the first queued call that does not
+  pass, the count goes below 0, which overflows. `any_passes_spec`, a
+  theorem of an obligation, does not hold of this mutant, but it takes the
+  statement about the loop as given, so the failure does not count against
+  it.
+- `calls += 0` for `calls += 1`: the walk stops only at a call that passes
+  or at the end of the queue. On a linked queue, the premise of
+  `any_passes_spec`, it returns what the source returns, so that theorem
+  does not tell the two apart; on a cycle of calls of which none passes, it
+  does not stop.
+- `calls <= threads` for `calls < threads`: the walk may visit one call
+  more. A linked queue ends before that, so `any_passes_spec` does not tell
+  the two apart either.
+
+That the last two return what the source returns on a linked queue is
+argued here and not proved. The property that the theorems of the
+obligations lack is that the walk takes at most as many steps as there are
+threads, whether or not the queue is linked.
+
+The five that do not build read or write past the end of an array.
+
+A mutant is killed when an error of its build falls in a theorem of the
+obligations, whatever the error
+([judging the build of a mutant](../../../formal-verification.md#judging-the-build-of-a-mutant)).
+For 866 of the 896 a proof fails with an error of its own, such as a goal
+that it leaves open; for seven of them, all in `period_end` and `charged`
+of the ledger, that error is a hypothesis that an earlier step no longer
+gives. The other 30 do not show that a theorem excludes the change:
+
+- 26 fail only because a function is gone. They replace a condition by
+  `true` or by `false`, 13 conditions in all, each with the only call of a
+  function, so the extraction no longer gives that function or those that it
+  alone calls, and a proof that names one of them fails.
+- Four fail only because a proof uses up its heartbeats, which shows that
+  the proof does not finish, not that its theorem is false. All four change
+  a result: two shift the generation of a handle wrongly in `handle_of` of
+  `ipc/transfers.rs`, and two take the wrong neighbour in `unlink` of
+  `capabilities/removal.rs`.
 
 ### Specification mutations
 

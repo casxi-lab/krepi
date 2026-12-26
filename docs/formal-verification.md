@@ -1068,13 +1068,17 @@ measured: `qualification`, `lane/<name>` for a lane of the
 each named as its receipt names its part. It is written by hand from the
 receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
 The entries are those of the runs that measured the parts. Those of
-`verification/shards.json` for `qualification`, its nine lanes and the
-part of `capabilities` come from three manual runs of the gate, at the one
-commit of a measuring branch that gave the part of `capabilities` a budget
-of 3,300 s, the shard limit, and let the gate run by hand on a branch other
-than `main`: `qualification` from the second run, whose source mutants read
-its receipt, and each lane and the part from the run in which it took the
-most seconds, the second for the part. The parts of `budget-ledger`,
+`verification/shards.json` for `qualification`, its ten lanes and the
+three parts of `ipc` come from three manual runs of the gate, at the one
+commit of a measuring branch that gave each part of `ipc` a budget of
+2,400 s, a third of what the parts of a target have at most, and let the
+gate run by hand on a branch other than `main`: `qualification` from the
+second run, whose source mutants read its receipt, and each lane and each
+part from the run in which it took the most seconds, the second for
+`target/ipc/1` and the third for the other two. The part of `capabilities`
+comes from the second of three earlier such runs, at the commit of a
+measuring branch that gave that part a budget of 3,300 s, the shard limit.
+The parts of `budget-ledger`,
 `context` and `objects` each come from an earlier manual run of the gate in
 three attempts, at the one commit of a measuring branch that gave that part
 a budget of 3,300 s and let the gate run by hand on a branch other than

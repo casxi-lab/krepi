@@ -7651,7 +7651,7 @@
           ]
         },
         {
-          "budget": 1800,
+          "budget": 1620,
           "mutants": [
             "call-cycle-unchecked",
             "receive-any-thread",
