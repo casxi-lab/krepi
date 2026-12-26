@@ -3,13 +3,23 @@
 //! The core holds the logic of the kernel components that the proofs cover,
 //! one module per component, in the provable Rust subset. The architecture
 //! crate and the board crates call its `pub` entries, the rows of the entry
-//! tables of the component contracts; everything else is `pub(crate)`. The
+//! tables of the component contracts, and build the kernel root; everything
+//! else is `pub(crate)`. The
 //! modules `capabilities_rig`, `scheduling_rig` and `ipc_rig`, whose functions
 //! are rows of the tables of the capabilities, of the scheduler and of ipc,
 //! compose entries for a test image alone, until the composers of the core
-//! exist. The core defines no callback for a hardware action: an entry that
+//! do. The core defines no callback for a hardware action: an entry that
 //! changes hardware state returns a plan, which the architecture crate carries
 //! out.
+//!
+//! Feature: krepi.kernel.root
+//!
+//! This file holds the kernel root, [`KernelRoot`]: the state that the
+//! entries of the core share, with the two groups of tables that it borrows,
+//! [`SlotTables`] and [`CallTables`]. An entry that composes the entries of
+//! several components receives the root by `&mut`; every other entry takes
+//! parts of it by reference. Its fields are `pub(crate)`, so a board crate
+//! builds the root and passes it on but reads and writes nothing in it.
 //!
 //! The core depends on no crate, forbids `unsafe` code and is `no_std`
 //! without a condition, so the same code builds for the host, where its
@@ -21,6 +31,7 @@ pub mod address_space;
 pub mod capabilities;
 pub mod capabilities_rig;
 pub mod context;
+pub mod creation;
 pub mod fdt;
 pub mod ipc;
 pub mod ipc_rig;
@@ -30,3 +41,190 @@ pub mod page_tables;
 pub mod scheduler;
 pub mod scheduling_rig;
 pub mod waits;
+
+#[cfg(test)]
+mod tests;
+
+use address_space::{Asids, MAX_ASIDS, Space, TablePool};
+use context::Context;
+use creation::Staging;
+use ipc::Ipc;
+use ledger::MAX_THREADS;
+use objects::{Capacities, Counts, ObjectError, ObjectKind, ObjectRef, ObjectTable, Pool};
+use waits::Waits;
+
+/// The thread slots for which the tables of the root have a row.
+pub(crate) const THREADS: usize = MAX_THREADS;
+
+/// The process slots for which the tables of the root have a row: a process
+/// has an ASID, and there are no more of them.
+pub(crate) const PROCESSES: usize = MAX_ASIDS;
+
+/// The endpoint slots for which the tables of `ipc` have a record.
+const ENDPOINTS: usize = 256;
+
+/// The notification slots for which the tables of `waits` have a record.
+const NOTIFICATIONS: usize = 256;
+
+/// The kernel root: the state that the entries of the core share, without that
+/// of one CPU, such as its ledger. It is neither `Clone` nor `Copy`.
+pub struct KernelRoot<'a> {
+    /// The object table.
+    pub(crate) objects: ObjectTable<'a>,
+    /// The capacities of the object table.
+    pub(crate) capacities: Capacities,
+    /// The number of the first pool of the object table, the process pool.
+    pub(crate) first_pool: u64,
+    /// The capability tables.
+    pub(crate) capabilities: capabilities::Tables,
+    /// The ASIDs.
+    pub(crate) asids: Asids,
+    /// The table pool, which gives the base of the segment of each process.
+    pub(crate) tables: TablePool,
+    /// The records of the slots that no component keeps itself.
+    pub(crate) slots: &'a mut SlotTables,
+    /// The records of the waits and of the calls.
+    // Read by the operations of the module dispatch, which is planned.
+    #[allow(dead_code)]
+    pub(crate) calls: &'a mut CallTables,
+}
+
+/// The records of the process slots and of the thread slots that no component
+/// keeps itself, each table by slot number. It is neither `Clone` nor `Copy`.
+pub struct SlotTables {
+    /// The saved context of each thread.
+    pub(crate) contexts: [Context; THREADS],
+    /// The address space of each process, or none.
+    pub(crate) spaces: [Option<Space>; PROCESSES],
+    /// The process of each thread, or none.
+    pub(crate) processes: [Option<ObjectRef>; THREADS],
+    /// The staging record of each process.
+    pub(crate) staging: [Staging; PROCESSES],
+}
+
+/// The records of `ipc` and of `waits`. It is neither `Clone` nor `Copy`.
+// Read by the operations of the module dispatch, which is planned.
+#[allow(dead_code)]
+pub struct CallTables {
+    /// The endpoint records and the reply records.
+    pub(crate) ipc: Ipc,
+    /// The wait records, the wait sets, the notifications and the deadlines.
+    pub(crate) waits: Waits,
+}
+
+/// The trait of the assertions of rule 6: `CHECK` is ambiguous for a type
+/// that implements `Clone`, so such an assertion does not compile.
+trait AmbiguousIfClone<A> {
+    const CHECK: () = ();
+}
+
+impl<T: ?Sized> AmbiguousIfClone<()> for T {}
+
+impl<T: Clone> AmbiguousIfClone<u8> for T {}
+
+// The root and its tables are neither `Clone` nor `Copy`: a copy would let two
+// parts of the kernel hold two states of one slot.
+const _: () = <KernelRoot<'_> as AmbiguousIfClone<_>>::CHECK;
+const _: () = <SlotTables as AmbiguousIfClone<_>>::CHECK;
+const _: () = <CallTables as AmbiguousIfClone<_>>::CHECK;
+
+/// The context of a thread slot before the first thread in it: every field 0.
+const NO_CONTEXT: Context = Context {
+    x: [0; 31],
+    sp: 0,
+    elr: 0,
+    spsr: 0,
+    tpidr: 0,
+    tpidrro: 0,
+    q: [0; 32],
+    fpcr: 0,
+    fpsr: 0,
+};
+
+/// The address space of a process slot without a process.
+const NO_SPACE: Option<Space> = None;
+
+/// The process of a thread slot without a thread.
+const NO_PROCESS: Option<ObjectRef> = None;
+
+impl SlotTables {
+    /// `SlotTables::empty()`: the tables before the boot of the root, without
+    /// a process or a thread. Every field is 0, so that a static of them lies
+    /// in zeroed storage. An image initializes a static with the value, which
+    /// is larger than a boot stack.
+    pub const fn empty() -> SlotTables {
+        SlotTables {
+            contexts: [NO_CONTEXT; THREADS],
+            spaces: [NO_SPACE; PROCESSES],
+            processes: [NO_PROCESS; THREADS],
+            staging: [Staging::EMPTY; PROCESSES],
+        }
+    }
+}
+
+impl CallTables {
+    /// `CallTables::empty()`: the tables before the boot of the root, as `ipc`
+    /// and `waits` start. An image initializes a static with the value, which
+    /// is larger than a boot stack.
+    pub const fn empty() -> CallTables {
+        CallTables {
+            ipc: Ipc::new(),
+            waits: Waits::new(),
+        }
+    }
+}
+
+/// The capacity of a pool: its free, allocated and retired slots together.
+fn capacity(counts: Counts) -> u64 {
+    counts.free + counts.allocated + counts.retired
+}
+
+impl<'a> KernelRoot<'a> {
+    /// `KernelRoot::new(…)`: the root of the parts that the boot wiring has
+    /// built. It refuses, with `InvalidConfiguration`, an object table with
+    /// more processes, threads, endpoints or notifications than the tables of
+    /// the root have rows, capacities with another number of processes than
+    /// the object table, and a `first_pool` that is not the number of its
+    /// first pool. That the threads and the reserves of `capacities` are those
+    /// of the object table rests on the wiring, which builds both from one
+    /// value. It writes nothing.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        objects: ObjectTable<'a>,
+        capacities: Capacities,
+        first_pool: u64,
+        capabilities: capabilities::Tables,
+        asids: Asids,
+        tables: TablePool,
+        slots: &'a mut SlotTables,
+        calls: &'a mut CallTables,
+    ) -> Result<KernelRoot<'a>, ObjectError> {
+        let processes = capacity(objects.counts(Pool::Process));
+        if processes > PROCESSES as u64
+            || capacity(objects.counts(Pool::Thread)) > THREADS as u64
+            || capacity(objects.counts(Pool::Endpoint)) > ENDPOINTS as u64
+            || capacity(objects.counts(Pool::Notification)) > NOTIFICATIONS as u64
+            || processes != capacities.processes() as u64
+        {
+            return Err(ObjectError::InvalidConfiguration);
+        }
+        let first = ObjectRef {
+            pool: first_pool,
+            slot: 0,
+            generation: 0,
+        };
+        if let Err(ObjectError::WrongPool) = objects.resolve(first, ObjectKind::Process) {
+            return Err(ObjectError::InvalidConfiguration);
+        }
+        Ok(KernelRoot {
+            objects,
+            capacities,
+            first_pool,
+            capabilities,
+            asids,
+            tables,
+            slots,
+            calls,
+        })
+    }
+}
