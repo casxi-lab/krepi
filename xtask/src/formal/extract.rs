@@ -17,7 +17,6 @@ use super::process::Ran;
 use super::run::{self, Gate};
 use super::toolchain;
 use super::toolchain::environment::{Tool, text};
-use crate::common::digest;
 use crate::common::digest::sha256;
 
 /// The extraction configuration, `verification/extraction.toml`: how Charon
@@ -922,7 +921,7 @@ mod tests {
         assert_eq!(extracted.class(Site::Aeneas), (Class::Passed, None));
         assert_eq!(extracted.status(), (Status::Verified, None));
         let extraction = extracted.extraction();
-        let digest = |bytes: &[u8]| digest::sha256(bytes);
+        let digest = |bytes: &[u8]| sha256(bytes);
         let mut expected = captured(ARITHMETIC, "Qual.Arithmetic");
         expected.generated = extracted.work.join("aeneas");
         expected.files = BTreeMap::from([

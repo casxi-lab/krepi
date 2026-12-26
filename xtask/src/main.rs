@@ -7,6 +7,8 @@ mod docs;
 mod formal;
 mod image;
 mod manifests;
+#[cfg(test)]
+mod parts;
 mod receipt;
 mod record;
 mod release;

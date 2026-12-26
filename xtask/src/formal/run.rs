@@ -26,8 +26,7 @@ use super::registry::{self, State, Target};
 use super::toolchain::environment::{self, Installation, RunDirs, Tool};
 use super::toolchain::{self, Manifest};
 use super::{
-    base, classify, externals, extract, guard, inventory, merge, mutants, premises, qualify,
-    storage, waiver,
+    base, classify, externals, extract, guard, merge, mutants, premises, qualify, storage, waiver,
 };
 use crate::common::digest;
 use crate::common::repo::{self, Entry, Tree};
@@ -1771,6 +1770,7 @@ pub(crate) mod tests {
 
     use super::*;
     use crate::formal::fixture::{self, Fixture};
+    use crate::formal::inventory;
 
     /// The budget of a test phase whose commands end by themselves.
     pub(crate) const LONG: Duration = Duration::from_secs(3_600);
