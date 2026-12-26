@@ -10,7 +10,7 @@ use std::iter::successors;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError, mpsc};
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::Duration;
 
 use proc_macro2::{LineColumn, Span};
@@ -27,7 +27,7 @@ use super::receipt::{self, Receipt};
 use super::registry::{self, Mutant, Target};
 use super::run::{self, Gate, Request, RunDir};
 use super::toolchain::{environment::Tool, sha256};
-use super::{externals, extract, inventory, merge, paths, qualify};
+use super::{externals, extract, inventory, merge, paths, qualify, storage};
 use crate::repo::Tree;
 
 /// The budget of a run of `cargo xtask formal mutants`, in place of that of
@@ -572,7 +572,8 @@ fn copy_tree(what: &str, from: &Path, to: &Path) -> Result<(), String> {
 /// make no table, every mutant is inconclusive, and the tool failure of the
 /// target is returned. Each mutant starts from that build, which is listed
 /// before the first and after the last: a change is the tool failure of the
-/// target.
+/// target. The work directory of a registered mutant is removed once it is
+/// concluded, unless the run keeps its work directory.
 pub fn after(
     gate: &mut Gate,
     target: &Target,
@@ -632,9 +633,9 @@ pub fn after(
             }
         },
         |mutant, ready| {
-            let unit = unit(mutant);
+            let (unit, work) = (unit(mutant), work.join(&mutant.name));
             let judged = || judge(gate, target, &unit, &mutant.fails, &ranges, ready?);
-            let conclusion = match run::in_work(&work.join(&mutant.name), judged)? {
+            let conclusion = match run::in_work(&work, judged)? {
                 Judged::Rejected => (Status::Verified, None),
                 Judged::Survived(why) => (Status::Rejected, Some(why)),
                 Judged::Unbuildable => (Status::Rejected, Some("it does not build".into())),
@@ -644,18 +645,145 @@ pub fn after(
                 Judged::Failed(status, why) => (status, Some(why)),
             };
             gate.conclude(&unit, conclusion);
-            Ok(())
+            // Nothing reads the stage of a mutant, with its copy of the build
+            // of the target, once the mutant is concluded.
+            match gate.keep {
+                true => Ok(()),
+                false => storage::remove(&[work]),
+            }
         },
     )?;
     Ok(listed(Some(&before)).err())
 }
 
+/// The two parts of the work on a mutant: its preparation, which extracts
+/// it, and its build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Work {
+    Preparation,
+    Build,
+}
+
+impl Work {
+    /// The most that the work under way of both workers may count together:
+    /// two preparations, or one beside two builds. The extraction of a large
+    /// target holds several times the memory of its build near its end, so
+    /// no build runs beside two of them.
+    const LIMIT: usize = 4;
+
+    /// What the work counts.
+    fn count(self) -> usize {
+        match self {
+            Work::Preparation => 2,
+            Work::Build => 1,
+        }
+    }
+}
+
+/// What a worker has under way, and whether a mutant that it prepared waits
+/// for its build.
+#[derive(Debug, Clone, Copy, Default)]
+struct Worker {
+    prepares: bool,
+    prepared: bool,
+    builds: bool,
+}
+
+/// The work that the workers of a target have under way.
+struct Underway {
+    workers: Mutex<Vec<Worker>>,
+    changed: Condvar,
+}
+
+/// Work under way, until it is dropped.
+struct Started<'a> {
+    underway: &'a Underway,
+    worker: usize,
+    work: Work,
+}
+
+impl Underway {
+    fn new(workers: usize) -> Underway {
+        Underway {
+            workers: Mutex::new(vec![Worker::default(); workers]),
+            changed: Condvar::new(),
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Vec<Worker>> {
+        self.workers.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Starts `work` of the worker `worker` once [`may_start`] allows it,
+    /// or gives nothing once `stopped` holds, which [`Underway::wake`] must
+    /// follow.
+    fn start(&self, worker: usize, work: Work, stopped: impl Fn() -> bool) -> Option<Started<'_>> {
+        let mut workers = self.lock();
+        while !stopped() {
+            if may_start(&workers, work) {
+                match work {
+                    Work::Preparation => workers[worker].prepares = true,
+                    Work::Build => {
+                        workers[worker].prepared = false;
+                        workers[worker].builds = true;
+                        // A preparation may have waited for this build alone.
+                        self.changed.notify_all();
+                    }
+                }
+                return Some(Started {
+                    underway: self,
+                    worker,
+                    work,
+                });
+            }
+            workers = (self.changed.wait(workers)).unwrap_or_else(PoisonError::into_inner);
+        }
+        None
+    }
+
+    /// Makes the work that waits look again whether it may start.
+    fn wake(&self) {
+        // With the lock, no thread is between its look and its wait.
+        let _workers = self.lock();
+        self.changed.notify_all();
+    }
+}
+
+impl Drop for Started<'_> {
+    fn drop(&mut self) {
+        let mut workers = self.underway.lock();
+        let worker = &mut workers[self.worker];
+        match self.work {
+            Work::Preparation => (worker.prepares, worker.prepared) = (false, true),
+            Work::Build => worker.builds = false,
+        }
+        self.underway.changed.notify_all();
+    }
+}
+
+/// Whether `work` may start beside what `workers` have under way: together
+/// they count at most [`Work::LIMIT`], and no preparation starts while a
+/// prepared mutant could be built, that is, while its worker builds none.
+/// Builds go first because a preparation that took their place would leave
+/// processors idle.
+fn may_start(workers: &[Worker], work: Work) -> bool {
+    let count = |worker: &Worker| {
+        usize::from(worker.prepares) * Work::Preparation.count()
+            + usize::from(worker.builds) * Work::Build.count()
+    };
+    let due = |worker: &Worker| worker.prepared && !worker.builds;
+    workers.iter().map(count).sum::<usize>() + work.count() <= Work::LIMIT
+        && (work == Work::Build || !workers.iter().any(due))
+}
+
 /// Runs `finish` on each of `items` with what `prepare` gave for it on
 /// [`merge::WORKERS`] workers, of which the `w`-th takes every
-/// `WORKERS`-th item from the `w`-th on, in order, through [`pipeline`]. A
-/// worker that stops at an error or panics stops the others before their
-/// next item, even while its own next item is prepared; once all have
-/// ended, the first error, in the order of the workers, is returned.
+/// `WORKERS`-th item from the `w`-th on, in order, through [`pipeline`],
+/// each `prepare` as a [`Work::Preparation`] and each `finish` as a
+/// [`Work::Build`], which wait until they [`may_start`]. A worker that stops
+/// at an error or panics stops the others before their next item, even while
+/// its own next item is prepared; once all have ended, the first error, in
+/// the order of the workers, is returned.
 fn workers<T: Sync, P: Send>(
     items: &[T],
     prepare: impl Fn(&T) -> Result<P, String> + Sync,
@@ -675,18 +803,33 @@ fn workers_of<T: Sync, P: Send>(
     finish: &(impl Fn(&T, Result<P, String>) -> Result<(), String> + Sync),
 ) -> Result<(), String> {
     let stopped = || failed.load(Ordering::SeqCst);
+    let underway = &Underway::new(count);
     let ended = std::thread::scope(|scope| {
         let workers = Vec::from_iter((0..count).map(|first| {
             let part = Vec::from_iter(items.iter().skip(first).step_by(count));
             scope.spawn(move || {
-                let finish = |item: &&T, prepared: Result<P, String>| {
+                // Nothing is prepared, and what was is not finished, once a
+                // worker has stopped.
+                let prepare = |item: &&T| {
+                    let started = underway.start(first, Work::Preparation, stopped);
+                    started.map(|_started| prepare(item)).transpose()
+                };
+                let finish = |item: &&T, prepared: Result<Option<P>, String>| {
+                    let started = underway.start(first, Work::Build, stopped);
+                    let Some((_started, prepared)) = started.zip(prepared.transpose()) else {
+                        return Ok(());
+                    };
                     let ended = run::caught(|| finish(item, prepared)).and_then(|ended| ended);
+                    // Before the drop of `_started`, which wakes those that wait.
                     failed.fetch_or(ended.is_err(), Ordering::SeqCst);
                     ended
                 };
-                let run = || pipeline(&part, stopped, |item| prepare(item), finish);
-                let ended = run::caught(run).and_then(|ended| ended);
+                let ended = run::caught(|| pipeline(&part, stopped, prepare, finish));
+                let ended = ended.and_then(|ended| ended);
                 failed.fetch_or(ended.is_err(), Ordering::SeqCst);
+                // Preparations wait for the build of a mutant whose own
+                // preparation panicked, which never comes: this wakes them.
+                underway.wake();
                 ended
             })
         }));
@@ -3313,13 +3456,18 @@ mod tests { fn t() { let _ = 1 + 1; } }
     #[test]
     fn a_worker_that_stops_at_an_error_stops_the_others_before_their_next_item() {
         // Of two workers, the first takes a and c, and the second b and d.
-        // b fails once a runs, which waits for it, while d is prepared.
+        // b fails once a runs, which waits for it, while d is prepared. The
+        // preparation of a starts before that of b ends: one that started
+        // later could wait for that of d, which waits for b.
         let (failed, ran) = (AtomicBool::new(false), Mutex::new(Vec::new()));
-        let runs = AtomicBool::new(false);
+        let (prepares, runs) = (AtomicBool::new(false), AtomicBool::new(false));
         let has_failed = || fixture::wait_until(|| failed.load(Ordering::SeqCst), "b never failed");
         let prepare = |&name: &&str| {
-            if name == "d" {
-                has_failed();
+            match name {
+                "a" => prepares.store(true, Ordering::SeqCst),
+                "b" => fixture::wait_until(|| prepares.load(Ordering::SeqCst), "a never prepared"),
+                "d" => has_failed(),
+                _ => {}
             }
             Ok(())
         };
@@ -3352,6 +3500,136 @@ mod tests { fn t() { let _ = 1 + 1; } }
         );
         let result = workers_of(3, &failed, &["a", "b", "c", "d"], &ok, &finish);
         assert_eq!(result, Err("panicked: asked to by the test".to_string()));
+    }
+
+    #[test]
+    fn at_most_two_preparations_or_one_beside_two_builds_are_under_way() {
+        // What may start beside two workers that prepare, wait to build and
+        // build as given.
+        let may = |given: [[bool; 3]; 2], work| {
+            let workers = given.map(|[prepares, prepared, builds]| Worker {
+                prepares,
+                prepared,
+                builds,
+            });
+            may_start(&workers, work)
+        };
+        let (idle, prepares, builds) = (
+            [false, false, false],
+            [true, false, false],
+            [false, false, true],
+        );
+        let (due, both) = ([false, true, false], [true, false, true]);
+        let ahead = [false, true, true];
+        for (given, preparation, build) in [
+            ([idle, idle], true, true),
+            ([prepares, idle], true, true),
+            ([prepares, prepares], false, false),
+            ([prepares, builds], false, true),
+            ([builds, builds], true, true),
+            ([both, builds], false, false),
+            // A build that could start goes first, and one whose worker
+            // still builds holds nothing up.
+            ([due, idle], false, true),
+            ([due, builds], false, true),
+            ([ahead, idle], true, true),
+            ([ahead, builds], true, true),
+        ] {
+            assert_eq!(may(given, Work::Preparation), preparation, "{given:?}");
+            assert_eq!(may(given, Work::Build), build, "{given:?}");
+        }
+        // The runs of eight mutants on the two workers. The first two
+        // preparations wait for each other, and the first two builds for a
+        // preparation beside both and then for the other one, which only the
+        // end of the first lets start.
+        let (now, seen) = (Mutex::new((0, 0)), Mutex::new(BTreeSet::new()));
+        let change = |preparations: isize, builds: isize| {
+            let mut now = now.lock().expect("now");
+            *now = (now.0 + preparations, now.1 + builds);
+            seen.lock().expect("seen").insert(*now);
+        };
+        let sees = |both| {
+            let has = || seen.lock().expect("seen").contains(&both);
+            fixture::wait_until(has, &format!("never {both:?} under way"));
+        };
+        let (built, begun) = (Mutex::new(Vec::new()), AtomicUsize::new(0));
+        let prepare = |&item: &usize| {
+            change(1, 0);
+            begun.fetch_add(1, Ordering::SeqCst);
+            if item < merge::WORKERS {
+                sees((2, 0));
+            } else {
+                // The build of the mutant before it on its worker started.
+                let before = item - merge::WORKERS;
+                let started = || built.lock().expect("built").contains(&before);
+                fixture::wait_until(started, &format!("{item} went before {before}"));
+            }
+            change(-1, 0);
+            Ok(item)
+        };
+        let finish = |&item: &usize, prepared: Result<usize, String>| {
+            change(0, 1);
+            built.lock().expect("built").push(prepared?);
+            if item < merge::WORKERS {
+                sees((1, 2));
+                let both = || begun.load(Ordering::SeqCst) >= 2 * merge::WORKERS;
+                fixture::wait_until(both, "the end of a preparation let none start");
+            }
+            change(0, -1);
+            Ok(())
+        };
+        let items = Vec::from_iter(0..8);
+        assert_eq!(workers(&items, prepare, finish), Ok(()));
+        let mut built = built.into_inner().expect("built");
+        built.sort_unstable();
+        assert_eq!(built, items);
+        let seen = seen.into_inner().expect("seen");
+        let allowed = |&(preparations, builds): &(isize, isize)| {
+            builds <= 2 && (preparations <= 1 || (preparations, builds) == (2, 0))
+        };
+        assert!(seen.iter().all(allowed), "{seen:?}");
+        // The first two preparations wait for each other. Beside the first
+        // two builds one of the next two preparations is under way, and the
+        // other waits; it never starts once a build has failed.
+        let (failed, prepared) = (AtomicBool::new(false), Mutex::new(Vec::new()));
+        let has_failed = || fixture::wait_until(|| failed.load(Ordering::SeqCst), "no failure");
+        let begun = |count: usize| {
+            let has = || prepared.lock().expect("prepared").len() >= count;
+            fixture::wait_until(has, &format!("no {count} preparations begun"));
+        };
+        let prepare = |&item: &usize| {
+            prepared.lock().expect("prepared").push(item);
+            match item {
+                0 | 1 => begun(2),
+                _ => has_failed(),
+            }
+            Ok(())
+        };
+        let finish = |&item: &usize, _: Result<(), String>| {
+            begun(3);
+            if item == 1 {
+                return Err("the build failed".to_string());
+            }
+            has_failed();
+            Ok(())
+        };
+        let result = workers_of(2, &failed, &[0, 1, 2, 3], &prepare, &finish);
+        assert_eq!(result, Err("the build failed".to_string()));
+        assert_eq!(prepared.into_inner().expect("prepared").len(), 3);
+        // Nothing builds the mutant whose preparation panics, so the next
+        // preparation of the other worker waits for good unless the end of
+        // this worker wakes it. That takes the right moment, which the
+        // rounds look for.
+        for round in 0..200 {
+            let prepare = |&item: &usize| {
+                assert!(item > 0, "asked to by the test");
+                std::thread::sleep(Duration::from_micros(round));
+                Ok(())
+            };
+            let result = workers(&items, prepare, |_, ready: Result<(), String>| ready);
+            let panicked = "panicked: a scoped thread panicked".to_string();
+            assert_eq!(result, Err(panicked));
+        }
     }
 
     #[test]

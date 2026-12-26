@@ -184,7 +184,8 @@ gate inputs, the home and temporary directories of the tools; in
 in `extract/` and its stage in `stage/`, with the root module, the audit
 file and the range printer `Ranges.lean` of a selected formal target, and
 the copied package, the extraction, the stage and the home and temporary
-directories of each registered mutant in `mutants/<mutant>/`; in
+directories of each registered mutant in `mutants/<mutant>/`, removed once
+it is concluded unless the run keeps its work directory; in
 `mutants/<target>/`, those of each source
 mutant of a run of `formal mutants`, removed once it is judged; in `base/`, the stage of the base
 round with the root module `Krepi.lean` that the run writes, its audit
@@ -1068,14 +1069,17 @@ measured: `qualification`, `lane/<name>` for a lane of the
 each named as its receipt names its part. It is written by hand from the
 receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
 The entries are those of the runs that measured the parts. Those of
-`verification/shards.json` for `qualification`, its ten lanes and the
-three parts of `ipc` come from three manual runs of the gate, at the one
-commit of a measuring branch that gave each part of `ipc` a budget of
-2,400 s, a third of what the parts of a target have at most, and let the
-gate run by hand on a branch other than `main`: `qualification` from the
-second run, whose source mutants read its receipt, and each lane and each
-part from the run in which it took the most seconds, the second for
-`target/ipc/1` and the third for the other two. The part of `capabilities`
+`verification/shards.json` for the three parts of `ipc` come from two
+manual runs of the gate with the present limit on what the workers run at
+once, at the one commit of a measuring branch that let the gate run by hand
+on a branch other than `main`: each part from the run in which it took the
+most seconds, the first for `target/ipc/1` and `target/ipc/2` and the
+second for `target/ipc/3`. Those for `qualification` and its ten lanes come
+from three earlier manual runs, at the one commit of a measuring branch
+that gave each part of `ipc` a budget of 2,400 s, a third of what the parts
+of a target have at most: `qualification` from the second run, whose source
+mutants read its receipt, and each lane from the run in which it took the
+most seconds. The part of `capabilities`
 comes from the second of three earlier such runs, at the commit of a
 measuring branch that gave that part a budget of 3,300 s, the shard limit.
 The parts of `budget-ledger`,
@@ -1138,7 +1142,8 @@ budget counts the time during which a command of its target runs,
 whichever worker runs it, and the run of the part has a deadline of 300 s
 and that budget from its start. Two workers build the mutants of a part
 side by side, each in a stage of its own that starts from the build of its
-target ([registered mutants](#registered-mutants)). On a standard
+target, and extract the next ones meanwhile, within a limit on what runs at
+once ([registered mutants](#registered-mutants)). On a standard
 `ubuntu-24.04-arm` runner each of the three parts of the `calibration`
 target, with ten of its 30 mutants, took 89 to 100 s and the part of
 `lease`, with its three mutants, 61 s, each against its registered budget
@@ -3776,13 +3781,25 @@ the first the first, the
 third and so on, and the second the second, the fourth and so on, each in
 the order of the registry. Each worker prepares its next mutant, steps 1
 to 5, while it builds the one before, step 6, and a mutant that a step
-before the build concludes is not built. So up to four mutants of a part
-are prepared or built at once, each in its own work directory, with its
-own home and temporary directories, stage and Cargo target directory. A
-worker that stops at an error, or panics, stops the other before its next
-mutant, and the phase stops, a tool failure of the run: the mutants
-concluded so far keep their conclusions, and the others are `NOT_RUN`.
-For each mutant:
+before the build concludes is not built. The two workers together run at
+most two preparations at once, with no build beside them, or one
+preparation beside at most two builds. A preparation waits while it would
+exceed this limit, and while a prepared mutant could be built, so that
+builds go first and the processors stay busy. The limit bounds the memory:
+near its end the extraction of a large target holds several times the
+memory of a build, and two extractions beside two builds of `ipc` held
+more than the memory that the merge flags
+([shards and merge](#shards-and-merge)).
+
+Each mutant has its own work directory, with its own home and temporary
+directories, stage and Cargo target directory. It is removed once the
+mutant is concluded, unless the run keeps its work directory, so that the
+copies of the build of the target do not add up on the disk and in the
+page cache, which the memory of the container counts too. A work directory
+that cannot be removed is an error. A worker that stops at an error, or
+panics, stops the other before its next mutant, and the phase stops, a
+tool failure of the run: the mutants concluded so far keep their
+conclusions, and the others are `NOT_RUN`. For each mutant:
 
 1. a mutant whose `fails` names a theorem that the ranges do not give as a
    top-level theorem of the proof modules is rejected, without a command;
@@ -3992,8 +4009,9 @@ call site `cargo-check`, in the environment of Charon, which runs the same
 build itself: `cargo check` would pass code that the compiler refuses only
 when it generates code, such as a constant index past the end of an array.
 The mutant is then extracted, staged, built and judged as a registered
-one, on two workers as those are, in the order of their points. With
-`--part I/K`, which takes exactly one `--operator` and `1 <= I <= K <= 4`,
+one, on two workers and within the limit of those, the check being a part
+of its preparation, in the order of their points. With `--part I/K`, which
+takes exactly one `--operator` and `1 <= I <= K <= 4`,
 the run takes the mutants of that
 operator, numbered from 1 in the order in which they are generated, by the
 path of their file and then by the line and column of their point in it,
