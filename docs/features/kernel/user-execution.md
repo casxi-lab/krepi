@@ -65,15 +65,15 @@ operation. Its entries are those of the component's
 
 - The constants of the EL0 layout, of the table pool, of the directory and
   of the boot information, among them `EL0_START`, `EL0_END`, `BOOT_INFO`,
-  `BUNDLE_WINDOW` and `TABLES_PER_SPACE`.
+  `BUNDLE_WINDOW`, `TABLES_PER_SPACE` and `SEGMENT_PAGES`.
 - `asid_capacity(asid_bits, tcr_as)`, the ASID capacity from
   `ID_AA64MMFR0_EL1.ASIDBits` and `TCR_EL1.AS`; `check_processes`, which
   refuses a process capacity above it or above the 255 slots of an
   allocator with `AsidCapacity`; and
   `check_kernel_ranges`, which refuses a kernel layout that reaches the EL0
   window with `KernelLayout`.
-- `TablePool::pages`, `new` and `segment`: the 32 tables of each process
-  slot in the pool.
+- `TablePool::pages`, `new` and `segment`: the segment of each process slot
+  in the pool, 33 pages for its 32 tables and the record of those in use.
 - `Asids::new`, `choose`, `take`, `release_plan` and `release`: the ASID
   allocator, with `Exhausted`, `GenerationExhausted` and `InvalidToken`;
   `Space::new`, `join` and `ttbr0`: the record of an address space, its CPU
@@ -87,8 +87,9 @@ operation. Its entries are those of the component's
   `BootInfo::new`: the mappings and pages of the root and its boot
   information.
 
-The boot wiring and the boot of the root, code of the board crates, call
-the entries that are `pub`; `release_plan`, `release`, `check_range` and
+The boot wiring, code of the board crates, and the module `creation` of the
+core, for the root, call the entries that are `pub`; `release_plan`,
+`release`, `check_range` and
 `classify` are `pub(crate)`, for the modules of the core that compose them.
 Every error is one of `AddressSpaceError`.
 
@@ -273,6 +274,7 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   the class `SpAlignment` has host tests and no QEMU case; and QEMU drops
   its cached translations at a change of ASID, so no QEMU case tells a
   missing invalidation of an ASID apart.
-- No module of the core composes the entries: the creation, lifecycle and
+- Of the modules of the core only `creation` composes the entries, in the
+  boot of the root: its operations are planned, and the lifecycle and
   dispatch components are not implemented.
 - 16-bit ASIDs are not used: an allocator holds at most 255 ASIDs.

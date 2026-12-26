@@ -440,9 +440,9 @@ runs H with the deadline 17.
   since a slot that the buffer occupies does not resolve for the entries
   of the ledger and the scheduler before its write-back; a refused
   admission releases the slot in a third write set, which leaves its
-  generation one higher. The creation contract occupies and admits in one
-  write set, which its composer is to do; the module goes once the
-  composers exist.
+  generation one higher. The boot of the root of the creation contract admits
+  its thread after a write-back in the same way, but excludes every refusal
+  before its first write; the module goes once the composers exist.
 - **One exception to the subset.** The entries hold no branch: they
   resolve, read the ledger, stage their keys and pass values to a
   submodule. The walk of a run queue calls an entry of the ledger, which
@@ -614,8 +614,9 @@ runs H with the deadline 17.
 
 ## Limitations
 
-- No operation composes the entries of the ledger and the scheduler:
-  dispatch, the creation and the reap of a process are not implemented, and
+- No operation composes the entries of the ledger and the scheduler: of the
+  creation component only the boot of the root exists, dispatch and the
+  creation and the reap of a child process are not implemented, and
   no operation reaches the module `ipc`, which blocks threads, makes them
   ready and lends budgets. For an image only the test compositions
   `scheduling_rig`, with a spawn that differs from the creation contract, and

@@ -21,7 +21,7 @@ space, with only the capabilities that the system grants them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
-  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context, ledger, capabilities and ipc proved under the premises of their proof paths, that of ipc also under assumptions on waits and scheduler; waits with a proved specification and code whose refinement is not proved yet; dispatch and loader with a proved specification and no code yet; scheduler with code tested on the host and on QEMU virt and no specification yet; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
+  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context, ledger, capabilities and ipc proved under the premises of their proof paths, that of ipc also under assumptions on waits and scheduler; waits with a proved specification and code whose refinement is not proved yet; dispatch and loader with a proved specification and no code yet; scheduler with code tested on the host and on QEMU virt and no specification yet; creation with a proved specification and code of the boot of the root alone, tested and not proved; the kernel root with code, tested, and no specification; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
 </picture>
 
 krepi is at an early stage, and it is not a verified kernel. It boots on
@@ -109,8 +109,9 @@ obligations and tested on QEMU and on the Pi 5, where the boot maps of
 walks the tables and how the TLBs hold them belong to the hardware model,
 which stays an assumption
 ([trusted boundary](docs/formal-verification.md#trusted-boundary)).
-`map_page` itself is to be called by the planned `vm` and `creation`
-modules, which are specified to return write plans in the same way.
+`map_page` itself is called by the module `creation`, for the pages of the
+first process, and is to be called by the planned module `vm`; both return
+its write plans in the same way.
 
 ## Hardware
 
@@ -159,13 +160,14 @@ Where each component stands:
 | Scheduler (`scheduler`) | The run queues of a CPU, the choice of the next thread and the end of its dispatch | Requirements and contract written; code written and tested on the host and on QEMU virt, no specification yet |
 | Capabilities (`capabilities`) | The capability table of each process: lookup, derivation, revocation and transfer | The code refines its specification under the premises of its [proof path](docs/domains/objects-capabilities/capabilities/proof.md); the test whether a capability lies in the subtree of a revocation and the discard of the changed counts of a write set are open obligations |
 | Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
-| Address spaces (`address_space`) | ASIDs, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
+| Address spaces (`address_space`) | ASIDs, the table pool, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
 | IPC (`ipc`) | Endpoints, calls, receives and one-shot replies, the transfer of a capability with a message and the loan of a budget | The code refines its specification under the premises of its [proof path](docs/domains/ipc-waits/ipc/proof.md) and under assumptions on eight functions of the waits and the scheduler that no theorem proves; the end and the discard of a write set are open obligations. Tested on the host, with one call on QEMU virt; no system call reaches it |
 | Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | Specification and its properties proved; code written and tested on the host, with three waits on QEMU virt, reached by no system call, its refinement not proved yet |
 | System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification and its properties proved; no code yet |
 | Loader validation (`loader`) | The kernel's validation of a program image that the EL0 loader loaded | Specification and its properties proved; no code yet |
-| VM, process creation and lifecycle | The rest of the kernel's mechanisms | Requirements and contracts written |
-| Kernel root | The state that the entries of the core share | Planned |
+| Process creation (`creation`) | The boot of the first process, the root; the creation of objects and of child processes by a program comes later | Specification and its properties proved; the boot of the root has code and tests and is not proved |
+| VM and process lifecycle | The rest of the kernel's mechanisms | Requirements and contracts written |
+| Kernel root (`KernelRoot`) | The state that the entries of the core share | Written, with the state of the components that have code, and tested; not proved |
 
 All code outside the seven proved targets is unverified. Each privileged
 site that no proof covers yet, such as `unsafe` code, assembly, MMIO and

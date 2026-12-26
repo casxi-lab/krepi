@@ -1,0 +1,514 @@
+//! The host tests of the creation of processes, and what they share: the
+//! state before the boot of the root on the tables of a capacity record, with
+//! the arguments and the storage of its calls; the state of the kernel,
+//! compared field by field; and the model of the root, written out from the
+//! contract. The tests are in the modules of their rules.
+//!
+//! Feature: krepi.kernel.root
+//!
+//! The expected values come from the contracts of the component and of those
+//! that it composes, from the frozen vectors and from the models here, never
+//! from an earlier run. The core writes no translation table, so the tests
+//! execute no plan and each acknowledgement finds an empty segment; the
+//! tables that the plans make are a test of the board crate of QEMU virt. The
+//! storage of each table is leaked, so that a root lives as long as its test.
+
+extern crate std;
+
+use super::*;
+use crate::address_space::{Asids, BOOT_INFO, BUNDLE_WINDOW, Directory, TablePool};
+use crate::capabilities::Tables as CapabilityTables;
+use crate::context::Context;
+use crate::ledger::{Amounts, Class, Parameters};
+use crate::objects::{
+    AllocClass, AuditCounts, CapabilityEntry, Capacities, Counts, ItemQuota, ObjectKind,
+    ObjectOwner, ObjectSlot, ObjectTable, Pool, ProcessSlot, QuotaItem, QuotaRecord, SlotState,
+    Storage, WriteKey, validate_capacities,
+};
+use crate::page_tables::{ENTRIES, Kind};
+use crate::{CallTables, SlotTables};
+use std::boxed::Box;
+use std::format;
+use std::string::String;
+use std::vec::Vec;
+
+mod boot;
+mod checks;
+mod results;
+mod steps;
+mod writes;
+
+/// The capacities of the fixture of the frozen vectors: 4 processes, 8
+/// threads, 8 endpoints, 8 notifications, 16 capability slots, and a control
+/// reserve of one process and one thread.
+const RECORD: [u32; 12] = [4, 8, 8, 8, 1, 16, 1, 1, 1, 0, 0, 0];
+
+/// The number of the process pool.
+const POOL: u64 = 1;
+
+/// The process of the root and its thread, in the reserved slots of
+/// [`RECORD`].
+const ROOT: ObjectRef = ObjectRef {
+    pool: POOL,
+    slot: 3,
+    generation: 1,
+};
+const THREAD: ObjectRef = ObjectRef {
+    pool: POOL + 1,
+    slot: 7,
+    generation: 1,
+};
+
+/// The physical bases of the pool of the lower kernel set, of the private
+/// allocation, of the boot bundle, of the table pool and of the segment of
+/// process slot 3 in it, and the physical width.
+const KERNEL: u64 = 0x4000_0000;
+const PRIVATE: u64 = 0x5000_0000;
+const BUNDLE: u64 = 0x6000_0000;
+const SEGMENTS: u64 = 0x8000_0000;
+const SEGMENT: u64 = SEGMENTS + 3 * 0x2_1000;
+const BITS: u8 = 40;
+
+/// The entry of the root, the start of its RX segment.
+const ENTRY: u64 = 0x40_0000_1000;
+
+/// The segments of the root in a bundle of 6 pages: the access, the first page
+/// in the bundle, the bytes in the bundle and in memory, and the address.
+const IMAGE: [[u64; 5]; 4] = [
+    [1, 1, 0x2000, 0x2000, ENTRY],
+    [2, 3, 0x1000, 0x1000, ENTRY + 0x2000],
+    [3, 4, 0x800, 0x1800, ENTRY + 0x3000],
+    [3, 5, 0x10, 0x10, ENTRY + 0x5000],
+];
+
+/// The private pages of loaded images of [`IMAGE`]: the 3 pages of its RW
+/// segments and the 16 of the stack.
+const LOADED: u64 = 19;
+
+/// The pools, in the order of their numbers.
+const POOLS: [Pool; 6] = [
+    Pool::Process,
+    Pool::Thread,
+    Pool::Endpoint,
+    Pool::Notification,
+    Pool::DeviceDirectory,
+    Pool::DeviceGrant,
+];
+
+/// The items of a quota record.
+const ITEMS: [QuotaItem; 7] = [
+    QuotaItem::ChildProcesses,
+    QuotaItem::Endpoints,
+    QuotaItem::Notifications,
+    QuotaItem::CapabilitySlots,
+    QuotaItem::CommittedPages,
+    QuotaItem::LoadedPages,
+    QuotaItem::PageTables,
+];
+
+/// The capacities of a record of twelve fields.
+fn capacities(record: [u32; 12]) -> Capacities {
+    let bytes: Vec<u8> = record.iter().flat_map(|n| n.to_le_bytes()).collect();
+    validate_capacities(&bytes, u64::MAX, 33, 1, 0).expect("the capacities")
+}
+
+/// The root plan of a bundle of `pages` pages whose directory names the
+/// segments of `image`.
+fn plan(image: &[[u64; 5]], pages: u64) -> RootPlan {
+    let count = image.len() as u64;
+    let mut words = std::vec![u64::from_le_bytes(*b"KREPIBB1"), 1 | (count << 32)];
+    words.extend([64 + 48 * count, pages * 0x1000, ENTRY, 0, 0, 0]);
+    for [access, page, file, memory, address] in image {
+        words.extend([
+            1 | (access << 32),
+            page * 0x1000,
+            *file,
+            *memory,
+            *address,
+            0,
+        ]);
+    }
+    let mut bundle: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    bundle.resize(pages as usize * 0x1000, 0);
+    let directory = Directory::parse(&bundle, 0).expect("a valid bundle");
+    directory.root_plan(1).expect("a root plan")
+}
+
+/// An empty set of lower tables.
+fn tables() -> Tables<KERNEL_TABLES, false> {
+    Tables::new([[0; ENTRIES]; KERNEL_TABLES])
+}
+
+/// The state of a kernel, with the arguments and the storage of its calls.
+struct Fixture {
+    root: KernelRoot<'static>,
+    ledger: Ledger,
+    queues: RunQueues,
+    buffers: Buffers,
+    kernel: Box<Tables<KERNEL_TABLES, false>>,
+    /// The physical base of the pool of the lower kernel set.
+    kernel_base: u64,
+    segments: Vec<Segment>,
+    /// The number of the segments that a call lends.
+    lent: usize,
+    plan: RootPlan,
+    /// The limits of the root on committed pages and on loaded ones.
+    limits: (u64, u64),
+    now: u64,
+}
+
+impl Fixture {
+    /// The state before the boot of the root of [`IMAGE`] on the tables of
+    /// [`RECORD`], in the third period of the ledger. The record of every
+    /// segment counts 3 tables, unlike that of the lower kernel set, so that
+    /// the copy of that set is seen in the segment that it fills.
+    fn new() -> Fixture {
+        Fixture::of(RECORD)
+    }
+
+    /// The same state on the tables of the record.
+    fn of(record: [u32; 12]) -> Fixture {
+        let capacities = capacities(record);
+        let [
+            processes,
+            threads,
+            endpoints,
+            notifications,
+            grants,
+            slots,
+            ..,
+        ] = record;
+        let pool = |count: u32| -> &'static mut [ObjectSlot] {
+            std::vec![ObjectSlot::UNWRITTEN; count as usize].leak()
+        };
+        let entry = CapabilityEntry { words: [7; 92] };
+        let entries = std::vec![entry; (processes * slots) as usize].leak();
+        let capabilities = CapabilityTables::new(capacities, entries).expect("the tables");
+        let storage = Storage {
+            processes: std::vec![ProcessSlot::UNWRITTEN; processes as usize].leak(),
+            threads: pool(threads),
+            endpoints: pool(endpoints),
+            notifications: pool(notifications),
+            device_grants: pool(grants),
+            capability_tables: entries,
+        };
+        let root = KernelRoot::new(
+            ObjectTable::new(capacities, POOL, storage).expect("the object table"),
+            capacities,
+            POOL,
+            capabilities,
+            Asids::new(processes, 255).expect("the ASIDs"),
+            TablePool::new(SEGMENTS, processes),
+            Box::leak(Box::new(SlotTables::empty())),
+            Box::leak(Box::new(CallTables::empty())),
+        );
+        let parameters = Parameters {
+            replenish_period: 100,
+            control_cap: 20,
+            interactive_cap: 50,
+            background_cap: 25,
+            kernel_margin: 5,
+        };
+        let none = AuditCounts {
+            occupied: 0,
+            released: 0,
+        };
+        let segment = |_| {
+            let mut tables = tables();
+            let page = tables.map_page(ENTRY, BUNDLE, Kind::UserReadOnly, SEGMENTS, BITS);
+            page.expect("a plan");
+            Segment { tables }
+        };
+        Fixture {
+            root: root.expect("the root"),
+            ledger: Ledger::new(parameters, 1_000_000, 0).expect("the ledger"),
+            queues: RunQueues::new(10),
+            buffers: Buffers {
+                buffer: WriteSet::empty(),
+                audit: Audit { pools: [none; 6] },
+            },
+            kernel: Box::new(tables()),
+            kernel_base: KERNEL,
+            segments: (0..processes).map(segment).collect(),
+            lent: processes as usize,
+            plan: plan(&IMAGE, 6),
+            limits: (256, 510),
+            now: 250,
+        }
+    }
+
+    /// The state after `boot_root`, whose plan is dropped.
+    fn booted() -> Fixture {
+        let mut fixture = Fixture::new();
+        assert_eq!(fixture.boots(), Ok(ROOT));
+        fixture
+    }
+
+    /// The arguments of the boot.
+    fn arguments(&self) -> RootBoot {
+        let (committed, loaded) = self.limits;
+        let boot = RootBoot::new(self.plan, PRIVATE, BUNDLE, committed, loaded, self.now);
+        boot.expect("the arguments")
+    }
+
+    /// Calls `boot_root`.
+    fn boot(&mut self) -> Result<(Process, Step<'_>), CreationError> {
+        let boot = self.arguments();
+        let lent = &mut self.segments[..self.lent];
+        let segments = Segments::new(lent, &self.kernel, self.kernel_base, BITS);
+        boot_root(
+            &mut self.root,
+            &mut self.ledger,
+            &mut self.queues,
+            &mut self.buffers,
+            segments,
+            boot,
+        )
+    }
+
+    /// Calls `boot_root` and gives the reference of the process, whose first
+    /// plan is the copy of the lower kernel set.
+    fn boots(&mut self) -> Result<ObjectRef, CreationError> {
+        match self.boot()? {
+            (process, Step::CloneKernel(_)) => Ok(process.reference),
+            _ => panic!("another first step"),
+        }
+    }
+
+    /// Calls `acknowledge` for the process of the reference.
+    fn acknowledge(&mut self, reference: ObjectRef) -> Result<Step<'_>, CreationError> {
+        let lent = &mut self.segments[..self.lent];
+        let segments = Segments::new(lent, &self.kernel, self.kernel_base, BITS);
+        let process = Process { reference };
+        acknowledge(&mut self.root, &mut self.buffers, segments, process)
+    }
+
+    /// Calls `acknowledge` for the root with its segment emptied.
+    fn step(&mut self) -> Result<Step<'_>, CreationError> {
+        self.segments[ROOT.slot as usize].tables = tables();
+        self.acknowledge(ROOT)
+    }
+
+    /// Acknowledges the plans of the root up to the end of its boot, and gives
+    /// the number of the mappings.
+    fn complete(&mut self) -> usize {
+        let mut ended = |_: &usize| matches!(self.step(), Ok(Step::Complete));
+        (0..64).find(&mut ended).expect("an end")
+    }
+
+    /// Checks that no write set is in progress: the buffer, the changed counts
+    /// and the copies of the ledger and of the scheduler are empty.
+    fn settled(&mut self) {
+        assert_eq!(items(&self.root.objects, &mut self.buffers.buffer), 0);
+        assert!(self.root.capabilities.settled(), "the changed counts");
+        assert!(self.ledger.settled(), "the copies of the ledger");
+        assert!(self.queues.settled(), "the copies of the scheduler");
+    }
+
+    /// Checks that the call gives the error, that it changes no field of the
+    /// state and that it leaves no write set in progress.
+    fn refuses(
+        &mut self,
+        error: CreationError,
+        call: impl FnOnce(&mut Fixture) -> Option<CreationError>,
+    ) {
+        let state = self.state();
+        let cpu = (self.ledger.snapshot(), self.queues.snapshot());
+        assert_eq!(call(self), Some(error));
+        assert_eq!(self.state(), state, "{error:?}");
+        assert!((self.ledger.snapshot(), self.queues.snapshot()) == cpu);
+        self.settled();
+    }
+
+    /// The state between two calls.
+    fn state(&self) -> State {
+        let (root, table) = (&self.root, &self.root.objects);
+        let mut copies = WriteSet::empty();
+        let mut slots = Vec::new();
+        for pool in POOLS {
+            let counts = table.counts(pool);
+            let mut rows = Vec::new();
+            for slot in 0..(counts.free + counts.allocated + counts.retired) as u32 {
+                let staged = copies.stage(table, WriteKey::Slot(pool, slot));
+                staged.expect("room in the buffer");
+                let copy = copies.slot(pool, slot).expect("a slot");
+                let count = table.capability_count(pool, slot).expect("a slot");
+                rows.push((copy.state, copy.generation, quota(copy.record), count));
+            }
+            slots.push(rows);
+            copies.discard();
+        }
+        let staged = copies.stage(table, WriteKey::Kernel);
+        staged.expect("room in the buffer");
+        let kernel = copies.record(WriteKey::Kernel).expect("the record");
+        let place = |slot| staging::cursor_at(root.slots, slot).map(place);
+        State {
+            slots,
+            counts: POOLS.map(|pool| table.counts(pool)),
+            kernel: quota(kernel),
+            entries: table.entries().to_vec(),
+            asids: format!("{:?}", root.asids),
+            processes: root.slots.processes.to_vec(),
+            spaces: root
+                .slots
+                .spaces
+                .map(|space| space.map(|s| format!("{s:?}"))),
+            cursors: (0..255).map(place).collect(),
+            contexts: root.slots.contexts.iter().map(registers).collect(),
+            tables: self.segments.iter().map(|s| s.tables.used()).collect(),
+            audit: self.buffers.audit,
+            holdings: self.ledger.admitted(),
+            threads: self.queues.admitted(),
+            ready: [Class::Control, Class::Interactive, Class::Background]
+                .map(|class| self.queues.ready(class)),
+        }
+    }
+}
+
+/// A slot of a pool: its state, its generation, the items of its quota record
+/// and its count of capabilities.
+type Row = (SlotState, u64, [ItemQuota; 7], u64);
+
+/// A cursor: the plan, the index of the mapping and the page in it, the bases
+/// of the private allocation and of the bundle, and the thread.
+type Place = (RootPlan, usize, u64, u64, u64, ObjectRef);
+
+/// The registers of a context: the general ones, the stack pointer, the return
+/// address, `SPSR_EL1`, the two of the thread, FPCR and FPSR; and the vector
+/// ones.
+type Registers = (Vec<u64>, [u128; 32]);
+
+/// An admitted thread: its reference, whether it is ready, its class, the
+/// class of its queue and its time slice left.
+type Admitted = (ObjectRef, bool, Class, Class, u64);
+
+/// Every field of the state that the entries of the module may change.
+#[derive(Clone, Debug, PartialEq)]
+struct State {
+    /// The slots of each pool.
+    slots: Vec<Vec<Row>>,
+    /// The counts of each pool.
+    counts: [Counts; 6],
+    /// The quota record of the kernel domain.
+    kernel: [ItemQuota; 7],
+    /// The entries of the capability tables.
+    entries: Vec<CapabilityEntry>,
+    /// The slots of the ASIDs.
+    asids: String,
+    /// The process of each thread.
+    processes: Vec<Option<ObjectRef>>,
+    /// The address space of each process.
+    spaces: [Option<String>; 255],
+    /// The cursor of each process.
+    cursors: Vec<Option<Place>>,
+    /// The saved context of each thread.
+    contexts: Vec<Registers>,
+    /// The tables in use of each segment.
+    tables: Vec<usize>,
+    /// The audit counters.
+    audit: Audit,
+    /// The class, the ceiling and the holdings of each thread slot, the
+    /// unallocated holdings and the root flag.
+    holdings: (Vec<(Class, Class, Amounts)>, Amounts, bool),
+    /// The admitted threads, and whether the CPU has no dispatch.
+    threads: (Vec<Admitted>, bool),
+    /// The slots of each run queue, with the reschedule flag.
+    ready: [(Vec<u32>, bool); 3],
+}
+
+/// The items of a quota record.
+fn quota(record: QuotaRecord) -> [ItemQuota; 7] {
+    ITEMS.map(|item| record.usage(item))
+}
+
+/// The fields of a cursor.
+fn place(cursor: staging::Cursor) -> Place {
+    let (private, bundle) = (cursor.private_base, cursor.bundle_base);
+    let (mapping, page) = (cursor.mapping, cursor.page);
+    (cursor.plan, mapping, page, private, bundle, cursor.thread)
+}
+
+/// The registers of a context.
+fn registers(context: &Context) -> Registers {
+    let c = context;
+    let others = [c.sp, c.elr, c.spsr, c.tpidr, c.tpidrro, c.fpcr, c.fpsr];
+    ([&c.x[..], &others].concat(), c.q)
+}
+
+/// The items in the buffer, which it empties: the room that is left is counted
+/// with keys that no component gives, which a write-back ignores.
+fn items(objects: &ObjectTable<'_>, buffer: &mut WriteSet) -> usize {
+    let mut room = 0;
+    while buffer.stage(objects, WriteKey::Other(room)).is_ok() {
+        room += 1;
+    }
+    buffer.discard();
+    64 - room as usize
+}
+
+/// An item of a quota record.
+fn item(limit: u64, ordinary: u64, control: u64) -> ItemQuota {
+    ItemQuota {
+        limit,
+        ordinary,
+        control,
+    }
+}
+
+/// The state after the first write set of the boot, from the state before it:
+/// the pair in the reserved slots, of the kernel domain, which is charged for
+/// it; the starting limits, with the private pages; the two capabilities, each
+/// the only one to its object; the process of the thread; and the cursor at
+/// the first page.
+fn with_pair(before: &State) -> State {
+    let mut state = before.clone();
+    let owned = SlotState::Allocated(ObjectOwner::Kernel);
+    let record = [
+        item(3, 0, 0),
+        item(8, 0, 0),
+        item(8, 0, 0),
+        item(16, 2, 0),
+        item(256, 0, 0),
+        item(510, LOADED, 0),
+        item(33, 33, 0),
+    ];
+    state.slots[0][3] = (owned, 1, record, 1);
+    state.slots[1][7] = (owned, 1, [item(0, 0, 0); 7], 1);
+    for (pool, free) in [(0, 3), (1, 7)] {
+        state.counts[pool].free = free;
+        state.counts[pool].allocated = 1;
+        state.audit.pools[pool].occupied += 1;
+    }
+    state.kernel[0].control = 1;
+    // A usable entry of the first generation for the first process of the
+    // slot: its kind with its rights above it, and its object.
+    let root = &mut state.entries[3 * 16..];
+    root[0].words[..7].copy_from_slice(&[1, 1, 1, 31 << 8, 1, 3, 1]);
+    root[1].words[..7].copy_from_slice(&[1, 1, 1, 1 | 15 << 8, 2, 7, 1]);
+    state.processes[7] = Some(ROOT);
+    state.cursors[3] = Some((plan(&IMAGE, 6), 0, 0, PRIVATE, BUNDLE, THREAD));
+    state
+}
+
+/// The state after the three write sets of the boot, from the state before it:
+/// that of [`with_pair`] with the admission of the thread, which gets every
+/// holding and is alone in the queue of control, and with ASID 1 of the first
+/// generation as the address space.
+fn with_root(before: &State) -> State {
+    let mut state = with_pair(before);
+    let amounts = |control, interactive, background| Amounts {
+        control,
+        interactive,
+        background,
+    };
+    let control = Class::Control;
+    state.holdings.0[7] = (control, control, amounts(20, 50, 25));
+    (state.holdings.1, state.holdings.2) = (amounts(0, 0, 0), true);
+    state.threads.0.push((THREAD, true, control, control, 10));
+    state.ready[0].0.push(7);
+    let (free, held) = ("held: false, generation: 0", "held: true, generation: 1");
+    state.asids = state.asids.replacen(free, held, 1);
+    let space = "Space { token: AsidToken { asid: 1, generation: 1 }, cpus: 0 }";
+    state.spaces[3] = Some(space.into());
+    state
+}

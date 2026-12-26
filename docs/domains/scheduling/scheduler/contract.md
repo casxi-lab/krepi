@@ -74,8 +74,8 @@ that these rules serve, with its evidence, is in the
   this page that needs time
   ([Platform parameters and time](#platform-parameters-and-time)).
 - **Composer.** The module of the core above this one that composes an
-  entry of this page into an operation: `ipc`, and `dispatch`, `lifecycle`
-  or `creation` (planned).
+  entry of this page into an operation or into the boot of the root: `ipc`
+  and `creation`, and `dispatch` or `lifecycle` (planned).
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -91,8 +91,8 @@ production range: `yield` (planned), which takes no argument and returns
 success. Its operation number and the registers of its result belong to the
 inventory. The other entries are called by the boot wiring and by the
 composers. Three more, the functions of the module `scheduling_rig` of
-`krepi-kernel`, are a test composition: while `creation` and `dispatch` do
-not exist, they compose entries of the
+`krepi-kernel`, are a test composition: while `creation` has the boot of the
+root alone and `dispatch` does not exist, they compose entries of the
 [objects](../../objects-capabilities/objects/contract.md#entry-points)
 component, of the [budget ledger](../budget-ledger/contract.md#entry-points)
 and of this page for a test image of QEMU virt, and they go with the module
@@ -102,7 +102,7 @@ once these two compose the entries.
 | --- | --- | --- | --- | --- |
 | `scheduler::validate_parameters`, with the value type `scheduler::Parameters` | Function that writes nothing, host-testable | The boot wiring of each board, once, after `Ledger::new` of the budget-ledger component has accepted the period and the counter frequency, before the first entry from EL0 | None | [Platform parameters and time](#platform-parameters-and-time) |
 | `RunQueues::new`, with the value type `scheduler::RunQueues` | Function that writes nothing, host-testable | The boot wiring, once for each CPU, with the time slice that `validate_parameters` gives, which stores the record in the per-CPU record of the CPU | None | [Run queues](#run-queues), [Platform parameters and time](#platform-parameters-and-time) |
-| `scheduler::admit` | Write entry on the copies of a write set, host-testable | `creation`, for the thread of a new process; the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root) (planned), for the root's thread | None | [Admission](#admission), [Reserved control capacity](#reserved-control-capacity), [Run queues](#run-queues) |
+| `scheduler::admit` | Write entry on the copies of a write set, host-testable | `creation`, after the write-back that occupies the thread slot: the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root), for the root's thread; and, planned, the commit of a child, for its thread | None | [Admission](#admission), [Reserved control capacity](#reserved-control-capacity), [Run queues](#run-queues) |
 | `scheduler::enqueue` | Write entry on the copies of a write set, host-testable | The composers that complete a wait or end the pause of a thread: `ipc`; and, planned, `lifecycle` and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component | None | [Blocking and readiness](#blocking-and-readiness), [Run queues](#run-queues), [Preemption](#preemption) |
 | `scheduler::choose` | Write entry on the copies of a write set, host-testable | The module `dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return to EL0 and of the wait of an idle CPU | None | [Selection and time slices](#selection-and-time-slices) |
 | `scheduler::preempt` | Write entry on the copies of a write set, host-testable | The module `dispatch` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, at the return of an entry whose dispatch has reached its deadline or whose reschedule flag is set | None | [Preemption](#preemption), [Run queues](#run-queues) |
@@ -132,9 +132,11 @@ test composition, in `kernel/src/scheduling_rig.rs` and the files below
 mechanical checks of the subset; it takes layer 6, refers to `objects`,
 `ledger` and this module, and no module refers to it, and its functions are
 open obligations too. Its admission writes the occupation of the thread
-slot back before `ledger::admit` and `admit`, in place of the one write set
-of the [creation](../../objects-capabilities/creation/contract.md) contract,
-as its module documentation states with what a refused admission leaves.
+slot back before `ledger::admit` and `admit`, as the
+[boot of the root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)
+does. Unlike that boot it does not exclude the errors of the admission
+before the occupation; its module documentation states what a refused
+admission leaves.
 
 It takes layer 5 by the rules of the
 [module order](../../../architecture.md#module-order-in-the-core), whose
@@ -162,9 +164,9 @@ module, so that no `pub(crate)` type of another module becomes `pub`. The
 errors of this page are the enumeration `SchedulerError`, a name that no
 enumeration of another target has;
 `choose` gives a `scheduler::Selection`, the chosen thread with the
-deadline of its dispatch or an idle CPU with its wake time. The core has no
-kernel root yet, so the entries take the state that they read and write as
-arguments of their own in place of the one kernel root by `&mut` of
+deadline of its dispatch or an idle CPU with its wake time. An entry of this
+page does not receive the one kernel root, which only the composers take by
+`&mut`; it takes the state that it reads and writes as its own arguments, by
 [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root):
 every entry other than `validate_parameters` and `RunQueues::new` receives
 the scheduler record of the executing CPU by `&mut`; the budget ledger of
@@ -459,7 +461,8 @@ and these entries and events change it:
   destruction of a process; a removed thread is never chosen and never
   admitted again, and its state stays removed until its slot is released.
   A new thread, not yet admitted, is in no run queue either; a thread is
-  admitted once, in the write set that creates it.
+  admitted once, by the creation that occupies its slot, right after the
+  write-back of the occupation and before any other entry runs.
 - **One CPU at a time.** A thread is the current thread of at most one CPU,
   and only a ready thread is chosen, so no new, blocked or removed thread
   runs, and a running thread is not chosen a second time.
@@ -500,7 +503,9 @@ and these entries and events change it:
   the holdings from which its process can admit threads of those classes;
   and its service ceiling, the highest class that a loan can lend it. The
   creation component composes `admit` of this page with `ledger::admit` of
-  the budget-ledger component in the write set that creates the thread;
+  the budget-ledger component in one write set, after the write-back of the
+  one that occupies the slot of the thread, since both resolve the thread in
+  the object table as the last write-back left it;
   the ABI form of the arguments belongs to the ABI inventory.
 - **Checks.** `admit(creator, thread, class, ceiling, now)` checks, in this
   order and before the first write of the composition:
@@ -654,7 +659,7 @@ pool, which the objects contract moved to the scheduler. Here:
 | --- | --- |
 | `InvalidConfiguration` | Kept, for the check of the time slice; the prototype's capacity of 0 does not apply, since the run queues take the threads of the thread pool and have no capacity of their own. The checks of the period, the caps, the margin and the amounts of an admission are the budget-ledger component's, with its own row |
 | `AdmissionRejected` | Kept, for a class or a ceiling above the creator's class; an amount beyond the creator's holding of the same class is the budget-ledger component's |
-| `Duplicate` | Not applicable: a thread is admitted once, in the write set that creates it, and a second `admit` of it, which no composer makes, is `InvalidState` |
+| `Duplicate` | Not applicable: a thread is admitted once, by the creation that makes it, and a second `admit` of it, which no composer makes, is `InvalidState` |
 | `Capacity` | Not applicable: a run queue holds threads of the thread pool and has no capacity of its own |
 | `UnknownThread` | Not applicable: the entries take thread references, and a reference that is not live is `StaleReference` of the objects component |
 | `Busy` | Not applicable: every operation runs within the dispatch of its caller or on an idle CPU, and no entry needs the dispatch to have stopped; a thread can be made ready, admitted or removed while another runs, and a `choose` while a dispatch runs is `InvalidState` |

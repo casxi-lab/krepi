@@ -552,8 +552,8 @@ const _: () = <Initialized as AmbiguousIfClone<_>>::CHECK;
 
 /// The page descriptor of `kind` at the output address `address`, of
 /// which it takes bits 12 to 47.
-// Called by the page-table entries of this module and by the modules vm
-// and creation of the core, which are planned.
+// Called by the page-table entries of this module and by the module vm of
+// the core, which is planned.
 #[allow(dead_code)]
 pub(crate) fn descriptor(kind: Kind, address: u64) -> u64 {
     (address & encoding::ADDRESS_MASK) | kind.bits() | encoding::TABLE_OR_PAGE

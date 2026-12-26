@@ -14,8 +14,8 @@
 //! other holders, which [`Boot`] keeps for an image that builds the table
 //! on it; then it carves the table pool and the first private allocation,
 //! and the others in the same way, builds the ASID allocator and writes the
-//! EL0 controls. [`create`] takes the steps of the module
-//! `creation`, which is planned, for the address space and the initial
+//! EL0 controls. [`create`] takes steps that the module `creation` is to
+//! take for a further process, for the address space and the initial
 //! context of a process: it takes the lowest free ASID, builds the record
 //! of the address space, copies the RW segments and the boot information
 //! into a private allocation, copies the lower kernel set into lower tables
@@ -71,10 +71,10 @@ const _: () = assert!(KERNEL_TABLES as u64 == TABLES_PER_SPACE);
 #[repr(C, align(4096))]
 pub struct Aligned<T>(pub T);
 
-/// The lower tables of a process, a set of the size of a segment of the
-/// table pool. The value holds its record of tables in use after its 32
-/// tables, so it does not fit a segment of 32 pages, and an image holds it
-/// in a static instead.
+/// The lower tables of a process, a set with its record of tables in use
+/// after its 32 tables, 33 pages. An image holds the set of each of its
+/// processes in a static, not in a segment of the table pool, since the
+/// module `creation` does not create these processes yet.
 pub type Lower = Aligned<Tables<KERNEL_TABLES, false>>;
 
 /// Lower tables that map nothing, with only their root in use.
@@ -293,7 +293,7 @@ pub fn refused(error: ContextError) -> ! {
     }
 }
 
-/// The steps of the module `creation` for the lower tables `tables` of a
+/// The steps that a creation takes for the lower tables `tables` of a
 /// process: the copy of the lower kernel set and the pages of each mapping
 /// of `plan`, the private pages from `private`. The address of the tables.
 fn map(wired: &Wired, plan: &RootPlan, private: u64, tables: *mut Lower) -> u64 {

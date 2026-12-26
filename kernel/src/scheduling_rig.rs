@@ -7,7 +7,8 @@
 //! Feature: krepi.kernel.scheduling
 //!
 //! Only the test image of budgets and scheduling calls the module, while the
-//! core has no composer of these entries; no production code calls it, and
+//! core composes these entries in the boot of the root alone; no production
+//! code calls it, and
 //! it is removed once the modules `creation` and `dispatch` compose them.
 //! The module is in layer 6 of the core: it refers to `objects`, `ledger`
 //! and `scheduler`. It is outside the roles of the provable Rust subset, and
@@ -27,11 +28,11 @@
 //! the objects contract publishes them by a Release store for a reader on
 //! another CPU, which one CPU does not have, so the module makes none.
 //!
-//! [`spawn`] is not the composition of the creation contract and of
-//! `Composed.spawn` of the specification of the budget ledger, which occupy
-//! the thread slot and admit its thread in one write set. A reference to a
-//! slot that the buffer occupies before its write-back does not resolve for
-//! the entries of the ledger and the scheduler, so it writes up to three
+//! [`spawn`] is not `Composed.spawn` of the specification of the budget
+//! ledger, which occupies the thread slot and admits its thread in one step.
+//! A reference to a slot that the buffer occupies before its write-back does
+//! not resolve for the entries of the ledger and the scheduler, so, as the
+//! boot of the root does, it admits after a write-back, with up to three
 //! write sets: the first occupies the lowest free slot of the ordinary range
 //! of the thread pool for the kernel domain and is written back; the second
 //! admits the thread with `ledger::admit` and then `scheduler::admit`, with
@@ -39,8 +40,8 @@
 //! errors; when the admission fails, the second is discarded and a third
 //! releases the slot. A refused spawn therefore leaves the slot free at a
 //! generation one higher, and the audit counters of the thread pool with one
-//! occupation and one release more, where the composition of the contract
-//! leaves both as they were.
+//! occupation and one release more. The boot of the root excludes the errors
+//! of the admission before its first write instead.
 
 #[cfg(test)]
 mod tests;

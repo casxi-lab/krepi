@@ -108,8 +108,9 @@ maintenance, for which the architecture has barriers of its own (S6a to
 S6d). The rules do not fix the number of locks: one lock for all shared
 kernel state, as the SMP configuration of seL4 uses (seL4 Foundation),
 follows them as well as several locks do. In the modules that the provable
-Rust subset lists, every entry receives the one `&mut` reference to the
-kernel root
+Rust subset lists, the shared state that an entry changes is in the kernel
+root or lent from it, and the one `&mut` reference to the root goes to one
+composer at a time
 ([rule 3](provable-subset.md#3-flat-relations-and-one-kernel-root)), so the
 adapters run these entries one at a time.
 

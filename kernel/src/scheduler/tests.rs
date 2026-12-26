@@ -508,6 +508,11 @@ impl<'a> Bench<'a> {
     }
 }
 
+/// What the tests of the module `creation` read of an admitted thread: its
+/// reference, whether it is ready, its class, the class of its queue and its
+/// time slice left.
+type Admitted = (ObjectRef, bool, Class, Class, u64);
+
 impl RunQueues {
     /// Every field of the record and of its copies, which the tests of the
     /// module `ipc` compare. Only this test module defines it.
@@ -527,6 +532,25 @@ impl RunQueues {
             next = copies::state_at(self, slot).next;
         }
         (slots, record.flag)
+    }
+
+    /// Each thread that is not new, and whether the CPU has neither a dispatch
+    /// nor a timer deadline, as the last write-back left them. Only this test
+    /// module defines it.
+    pub(crate) fn admitted(&self) -> (Vec<Admitted>, bool) {
+        let mut threads = Vec::new();
+        for state in self.states.iter().filter(|s| s.state != RunState::New) {
+            let ready = state.state == RunState::Ready;
+            threads.push((state.thread, ready, state.class, state.queue, state.left));
+        }
+        let record = self.record;
+        (threads, record.current.is_none() && record.timer.is_none())
+    }
+
+    /// Whether the copies are empty, as between two write sets. Only this test
+    /// module defines it.
+    pub(crate) fn settled(&self) -> bool {
+        self.copies.record == self.record && self.copies.len == 0
     }
 }
 

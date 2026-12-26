@@ -502,10 +502,10 @@ qualification cases that record the outcome of the shape in
 ### Code shapes
 
 1. **Entries at the roots.** The functions are defined at the paths of the
-   roots, with the arguments of their rules, and in place of the kernel root
-   of
-   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root),
-   which the core does not have yet, with its parts: the write entries take
+   roots, with the arguments of their rules, and take not the kernel root,
+   which by
+   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)
+   only a composer receives, but the parts of the state: the write entries take
    the state of the module by `&`, its copies, the object table and the
    write-set buffer by `&mut`; the read entries take no buffer, and the state
    and its copies, if at all, by `&`; and those of both that look up a

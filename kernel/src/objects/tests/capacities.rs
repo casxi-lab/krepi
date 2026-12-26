@@ -32,8 +32,8 @@ fn model(fields: [u32; 12], cpus: u64) -> [u128; 8] {
     ]
 }
 
-/// The pages of check 5: the eight allocations, a table pool for each slot
-/// of the process pool and the pages for other holders.
+/// The pages of check 5: the eight allocations, a segment of the table pool
+/// for each slot of the process pool and the pages for other holders.
 fn required(fields: [u32; 12], table_pool: u64, cpus: u64, others: u64) -> u128 {
     let allocations: u128 = model(fields, cpus).iter().sum();
     allocations + table_pool as u128 * fields[0] as u128 + others as u128
@@ -151,7 +151,7 @@ fn check_four_comes_before_check_five() {
 #[test]
 fn the_default_record_of_qemu_virt_passes_the_checks() {
     assert!(QEMU_VIRT_DEFAULTS[0] >= 64 && QEMU_VIRT_DEFAULTS[1] >= 256);
-    // 4 + 4 + 4 + 4 + 1 + 2944 + 64 + 12 pages and 64 table pools of 32.
+    // 4 + 4 + 4 + 4 + 1 + 2944 + 64 + 12 pages and 64 segments of 32.
     let pages = 3037 + 64 * 32;
     assert_eq!(required(QEMU_VIRT_DEFAULTS, TABLE_POOL, 1, 0), pages);
     let bytes = record(QEMU_VIRT_DEFAULTS);

@@ -19,7 +19,7 @@ component; the loans of budgets to the
 [budget-ledger](../../scheduling/budget-ledger/contract.md) component; the
 run queues to the [scheduler](../../scheduling/scheduler/contract.md)
 component; the creation of an endpoint and the lifetimes of processes and
-threads to the modules `creation` and `lifecycle` (planned), which compose
+threads to operations of `creation` and `lifecycle` (planned), which compose
 the entries of this page. The observable behaviour that these rules serve,
 with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
@@ -108,7 +108,7 @@ all of which are planned.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `ipc::init_endpoint` | Write entry on the copies of a write set, host-testable | `creation` (planned), in the write set that occupies the slot of a new endpoint, with the reference of the thread that the creator's capability to a thread with CONTROL names | None | [Endpoint queues](#endpoint-queues), [Calls and receives](#calls-and-receives) |
+| `ipc::init_endpoint` | Write entry on the copies of a write set, host-testable | `creation::create_endpoint` (planned), in the write set that occupies the slot of a new endpoint, with the reference of the thread that the creator's capability to a thread with CONTROL names | None | [Endpoint queues](#endpoint-queues), [Calls and receives](#calls-and-receives) |
 | `ipc::call` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call` (planned), with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::receive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive` (planned), with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::reply` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` (planned) | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
@@ -130,7 +130,8 @@ all of which are planned.
 
 The last ten rows, lines 120 to 129 of this page, are no entries of the
 component. They are the functions of the module `ipc_rig` of `krepi-kernel`,
-a test composition: while `creation` and `dispatch` do not exist, they compose
+a test composition: while `creation` has the boot of the root alone and
+`dispatch` does not exist, they compose
 entries of the [objects](../../objects-capabilities/objects/contract.md#entry-points),
 [capabilities](../../objects-capabilities/capabilities/contract.md#entry-points)
 and [waits](../waits/contract.md#entry-points) components and of this page for
@@ -165,9 +166,9 @@ lifecycle component pass it. Whether an endpoint is served is a state of
 the lifecycle component, in layer 7, which the composer passes as a
 value.
 
-The core has no kernel root yet, so the entries take the state that they
-read and write as arguments of their own in place of the one kernel root by
-`&mut` of
+An entry of this page does not receive the one kernel root, which only the
+composers above it take by `&mut`; it takes the state that it reads and
+writes as arguments of its own, parts of the root among them, by
 [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root).
 A write entry takes the state of this page as the last write-back left it,
 `Ipc`, by `&` and the copies of the write set in progress, `IpcCopies`, by

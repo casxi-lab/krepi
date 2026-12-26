@@ -27,7 +27,7 @@
 //! `ledger: RecordCapacity`.
 //!
 //! The parts of the boot that later components carve are passed as they
-//! are: no pages for other holders, the table pool of one address space
+//! are: no pages for other holders, one segment of the table pool
 //! that the address-space component names, and the CPUs of the CPU nodes of
 //! the tree, four on the board, of which only CPU 0 runs. The record, its
 //! encoding, the page ownership table of a map, the free pages and the
@@ -40,6 +40,7 @@
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use core::mem::MaybeUninit;
 
+use krepi_kernel::address_space::SEGMENT_PAGES;
 use krepi_kernel::fdt::{AffinityLevel, CpuProfile, MemoryPlan, PsciConduit};
 use krepi_kernel::ledger::MAX_THREADS;
 use krepi_kernel::objects::{Allocation, ObjectError};
@@ -63,10 +64,10 @@ mod tests;
 /// The bytes of the object part of a capacity record.
 pub const RECORD_BYTES: usize = 48;
 
-/// The pages of the table pool of one address space, `TABLES_PER_SPACE` of
-/// the address-space contract, which carves the pools; the checks count one
-/// pool for each process.
-pub const TABLE_POOL: u64 = 32;
+/// The pages of the segment of one process slot in the table pool,
+/// `SEGMENT_PAGES` of the address-space contract, which carves the pool; the
+/// checks count one segment for each process.
+pub const TABLE_POOL: u64 = SEGMENT_PAGES;
 
 /// The pages that the boot carves for other holders before the root: none,
 /// as no other component carves its storage yet.

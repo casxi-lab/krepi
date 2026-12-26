@@ -25,14 +25,14 @@
 //!
 //! The parts of the boot that later components carve are passed as they
 //! are: the pages that the boot carves for other holders before the root,
-//! which its caller counts, the table pool of one address space that the
+//! which its caller counts, one segment of the table pool that the
 //! address-space component names, and the CPUs of the CPU nodes of the
 //! tree. The record, its encoding, the free pages, the checks and the
 //! carving with a given zeroing are plain code, which the host tests run;
 //! [`carve`], which reads the ASID fields of the CPU and zeroes through the
 //! direct map, is compiled only for the bare-metal target.
 
-use krepi_kernel::address_space::{AddressSpaceError, check_processes};
+use krepi_kernel::address_space::{AddressSpaceError, SEGMENT_PAGES, check_processes};
 use krepi_kernel::fdt::{AffinityLevel, CpuProfile, MemoryPlan, PsciConduit};
 use krepi_kernel::ledger::MAX_THREADS;
 use krepi_kernel::objects::{Allocation, Capacities, ObjectError, validate_capacities};
@@ -52,10 +52,10 @@ mod tests;
 /// The bytes of the object part of a capacity record.
 pub const RECORD_BYTES: usize = 48;
 
-/// The pages of the table pool of one address space, `TABLES_PER_SPACE` of
-/// the address-space contract, which carves the pools; the checks count one
-/// pool for each process.
-pub const TABLE_POOL: u64 = 32;
+/// The pages of the segment of one process slot in the table pool,
+/// `SEGMENT_PAGES` of the address-space contract, which carves the pool; the
+/// checks count one segment for each process.
+pub const TABLE_POOL: u64 = SEGMENT_PAGES;
 
 /// The pages that the boot carves for other holders before the root in an
 /// image that creates no root: none, as no other component carves its

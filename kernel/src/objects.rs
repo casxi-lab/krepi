@@ -217,7 +217,7 @@ pub(crate) enum ObjectKind {
     Thread,
     /// An endpoint.
     Endpoint,
-    /// A reply, embedded in the slot of the calling thread; it has no pool.
+    /// A reply, a record of the slot of the calling thread; it has no pool.
     Reply,
     /// A notification.
     Notification,
@@ -249,9 +249,6 @@ pub(crate) enum Pool {
 }
 
 /// The allocation class of an occupation.
-// The variants are given by the module creation and the boot of the root, which
-// are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AllocClass {
     /// An allocation of the ordinary range, which the limits bound.
@@ -262,8 +259,8 @@ pub(crate) enum AllocClass {
 }
 
 /// The seven quota items of a record.
-// The variants are given by the modules that charge and credit the records,
-// which are planned.
+// Some variants are given only by modules that charge and credit the records
+// and are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum QuotaItem {
@@ -279,13 +276,13 @@ pub(crate) enum QuotaItem {
     CommittedPages,
     /// The private pages of the images loaded into a process.
     LoadedPages,
-    /// The tables of the table pool of the address space of a process.
+    /// The pages of the segment of a process in the table pool.
     PageTables,
 }
 
 /// The five quota items whose limits a creator splits to its child.
-// The variants are given by the modules creation and lifecycle, which are
-// planned.
+// The variants are given by the operations of the module creation and by the
+// module lifecycle, which are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SplitItem {
@@ -316,7 +313,8 @@ pub(crate) struct ObjectRef {
 
 /// The owner of an allocated slot: the kernel domain, or the reference of a
 /// process.
-// The variants are given by the module creation, which is planned.
+// The variant `Process` is given by the operations of the module creation,
+// which are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
@@ -444,8 +442,8 @@ pub(crate) struct Counts {
 }
 
 /// The object part of a capacity record once it has passed checks 2 to 4,
-/// with the pages of the table pool of one address space and the number of
-/// CPUs, which the boot wiring passes. Its fields are private, so only
+/// with the pages of one segment of the table pool and the number of CPUs,
+/// which the boot wiring passes. Its fields are private, so only
 /// [`validate_capacities`] builds one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Capacities {
@@ -473,7 +471,7 @@ pub struct Capacities {
     reserved_notifications: u32,
     /// The control reserve of the device-grant pool.
     reserved_device_grants: u32,
-    /// The pages of the table pool of one address space.
+    /// The pages of one segment of the table pool.
     table_pool: u64,
     /// The number of CPUs.
     cpus: u64,
@@ -642,8 +640,8 @@ impl FaultPoint {
 
 /// `validate_capacities(bytes, free, table_pool, cpus, others)`: checks 2 to
 /// 5 of the capacity record, in this order, on its bytes, with the free pages
-/// of the page ownership table, the pages of the table pool of one address
-/// space, the number of CPUs and the pages that the boot wiring carves for
+/// of the page ownership table, the pages of one segment of the table pool,
+/// the number of CPUs and the pages that the boot wiring carves for
 /// other holders before the root. It gives the capacities or the error of the
 /// first check that fails: `InvalidConfiguration` for a record shorter than
 /// 48 bytes and for checks 2 to 4, `InsufficientMemory` for check 5. It

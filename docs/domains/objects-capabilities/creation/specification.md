@@ -35,8 +35,9 @@ and compose the specifications of the [objects](../objects/specification.md),
 [loading](../../runtime-sdk/dispatch/specification.md) and
 [context](../../boot-platform/context/specification.md) components
 ([Dependencies](#dependencies)). The [proof path](proof.md) plans the proof of
-the code against this specification, as the planned target `creation`; the
-module `creation` of the core is planned.
+the code against this specification, as the planned target `creation`. The
+module `creation` of the core holds the entries `boot_root` and
+`acknowledge`; its other entries are planned.
 
 This page describes the modules of the state machine: the errors, their places
 and the packed registers; the layer in which a creation fills the entries of
@@ -779,7 +780,7 @@ specification takes the reading below. None changes what the contract requires.
 | `loader::validate` checks a commit in one call, and each of its errors decides at the place of its rule: the multiple of 4 before the lookups, the segment and the RX segment after `NotStaged`, the limit of private pages after the shares | [Child processes](contract.md#child-processes), The commit, Checks, 1, 3 and 4 | The contract gives each rule its place, and `validate` writes nothing, so the place of the call is not observable |
 | `RootSlots` has the place 0, before the eight of the security model | [Errors](contract.md#errors) | It stops the boot before any call exists |
 | The shortest table with a commit has 3 slots. In a table of 1 slot the two slots of the creator's table are equal or one is not below it, and in one of 2 slots one of them holds the creation right that the call names. So the check of a fixed slot against `capability_slots`, which the specification keeps in its place, refuses no call | [Child processes](contract.md#child-processes), Staging, Checks, 1; [Initial capabilities](contract.md#initial-capabilities), Fixed slots | `masksInShortTables`; `masksFilled` commits in a table of 3. The contract says so of a table of 1 |
-| The transaction of a commit holds also what the contract writes after the write-back and before the first plan: the take of the ASID, the record of the address space and the takes of the frames. It is one abstract step, and whether the occupation and the admission share a write set is open | [Child processes](contract.md#child-processes), After the write-back; [Check and execute](contract.md#check-and-execute) | The checks fix these writes and none can fail, and no other entry runs between them and the write-back |
+| The transaction of a commit holds also what the contract writes after the write-back and before the first plan: the take of the ASID, the record of the address space and the takes of the frames. It is one abstract step, and it leaves open whether the occupation and the admission share a write set: in the boot of the root they do not | [Child processes](contract.md#child-processes), After the write-back; [The boot of the root](contract.md#the-boot-of-the-root); [Check and execute](contract.md#check-and-execute) | The checks fix these writes and none can fail, and no other entry runs between them and the write-back, nor between the two write sets of the boot |
 | A private page is a number, in the order of the plans, and the cursor holds a step and no frame | [Child processes](contract.md#child-processes), The frame of a private page | The chain of frames belongs to the VM component, and the number names the frame in it |
 | One armed fault-injection point for each entry, at the end of its write phase | [Check and execute](contract.md#check-and-execute) | A fault at any item discards the same buffer, so every point gives the same outcome; a test for each point belongs to the implementation |
 | A cursor is a state that any call can meet, and at most one cursor at a time is not stated | [Child processes](contract.md#child-processes), The staging record | The contract gives the answers of every entry for such a record, and says that no call from EL0 meets one; that the kernel ends a commit in its transition is a matter of the dispatch |
@@ -1063,12 +1064,12 @@ place, and the check that gives it:
 | `NotStaged` | `notStaged` | 6 | `Record.staging` in `State.spawnSegment`, `State.spawnGrantChecks`, `State.spawnCommitChecks` and `State.spawnAbort` |
 | `SlotTaken` | `slotTaken` | 6 | `State.spawnGrantChecks` |
 | `SlotOccupied`, `GenerationExhausted` of the capabilities component | `slotOccupied`, `slotGenerationExhausted` | 6 | `Core.checkTarget`, `Core.checkTargets` |
-| `QuotaExceeded` of the objects component | `quotaExceeded` | 7 | `Core.checkItem`, `Core.checkShares` |
+| `QuotaExceeded` of the objects component | `quotaExceeded`; for `boot_root`, in the carrier `capability` | 7; 9 for the carrier | `Core.checkItem`, `Core.checkShares`; `Core.makeRoot` |
 | `ImageShare` | `imageShare` | 7 | `State.spawnCommitChecks` |
 | `AdmissionRejected` of the scheduler | `classRejected` | 7 | `Core.checkClasses` |
 | `AdmissionRejected` of the budget-ledger component | `amountRejected` | 7 | `Core.checkAmounts`, `State.bootRootChecks` |
 | `GrantsFull` | `grantsFull` | 7 | `State.spawnGrantChecks` |
-| `PoolExhausted` of the objects component | `poolExhausted` | 8 | `Core.choosePool` |
+| `PoolExhausted` of the objects component | `poolExhausted`; for `boot_root`, in the carrier `capability` | 8; 9 for the carrier | `Core.choosePool`; `Core.makeRoot` |
 | `Exhausted`, `GenerationExhausted` of the address-space component | `asidsExhausted`, `asidGenerationExhausted` | 8 | `Core.chooseAsid` |
 | `OutOfPages` of the VM component | `outOfPages` | 8 | `Core.checkFrames` |
 | `DepthExceeded` of the capabilities component | `depthExceeded` | 8 | `Core.checkDepth` |
@@ -1102,8 +1103,8 @@ column names. The carriers are these:
   [lifecycle](../lifecycle/contract.md) and [VM](../../memory/vm/contract.md)
   components (planned).
 - **The host tests** and **the QEMU tests**: those of the [testing
-  obligations](contract.md#testing-obligations), with the implementation of the
-  module (planned).
+  obligations](contract.md#testing-obligations): the host tests of the boot
+  of the root, with the module, and the others with the operations (planned).
 - **The boot on QEMU virt** and **the run on the Pi 5**: the boot of the root
   by the boot wiring, and its run on the 8 GB board (planned).
 
@@ -1235,8 +1236,8 @@ names, and "the orders" their witnesses `<entry>Order`.
 | Sentence | Governed by | Witnesses | Tests | Vectors | Carried elsewhere |
 | --- | --- | --- | --- | --- | --- |
 | 1. The boot creates the pair of the root once, in the control class of the kernel domain, with its limits, its two capabilities, the charge of its private pages and its admission in control, and maps its image, its stack, the boot information and the boot bundle | `CreationCharged`, `BootRootProjects`, `BootRootProjectsLedger`, `PlansInOrder`, `ErrorsAsListed` | `bootRootOk`, `createAndBootUsageFields`, `bootPlansInOrder`, `bootRootAdmissionRejected` | `RootBootsAccepted`, `RootBootsRejected` | `cx-12` | The contents of the boot information and of the bundle: the boot on QEMU virt. The mappings after the plans: the composition |
-| 2. A table with fewer slots than the fixed slots of the root stops the boot | `ErrorsAsListed` | `bootRootRootSlots` | `RootBootsRejected` | None | The fixed slot of the capability to the device directory: the device-authority rules (planned) |
-| 3. Criterion: the record of the kernel domain, the limits and usages of the root, its capabilities `0@1` and `1@1`, and `RootSlots` for a record of one slot | `CreationCharged`, `BootRootProjects`, `ErrorsAsListed` | `bootRootOk`, `createAndBootUsageFields`, `bootRootRootSlots` | `RootBootsAccepted`, `RootBootsRejected` | None | - |
+| 2. A table with fewer slots than the fixed slots of the root, or a limit of private pages below those that the root is charged, stops the boot | `ErrorsAsListed`; for the limit, `BootRootProjects`, by which a boot that succeeds is within it | `bootRootRootSlots` | `RootBootsRejected` | None | The fixed slot of the capability to the device directory: the device-authority rules (planned) |
+| 3. Criterion: the record of the kernel domain, the limits and usages of the root, its capabilities `0@1` and `1@1`, `RootSlots` for a record of one slot, and `AdmissionRejected` for a second boot | `CreationCharged`, `BootRootProjects`, `ErrorsAsListed` | `bootRootOk`, `createAndBootUsageFields`, `bootRootRootSlots`, `bootRootAdmissionRejected` | `RootBootsAccepted`, `RootBootsRejected` | None | - |
 | 4. Criterion: the root runs on QEMU virt and on the 8 GB Pi 5 | None: it is a run | None | None | None | The boot on QEMU virt, and the run on the Pi 5 |
 
 ## Dependencies

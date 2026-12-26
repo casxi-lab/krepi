@@ -212,6 +212,21 @@ impl<'a> Directory<'a> {
 }
 
 impl RootPlan {
+    /// A plan without a page, a mapping or an entry, for a record that holds
+    /// no plan: every byte of its fields is 0, since the access and the source
+    /// of its unused mappings are the first of their enumerations.
+    pub(crate) const EMPTY: RootPlan = RootPlan {
+        private_pages: 0,
+        mappings: [RootMapping {
+            address: 0,
+            pages: 0,
+            source: PageSource::Bundle(0),
+            access: Access::ReadExecute,
+        }; ROOT_MAPPINGS],
+        count: 0,
+        entry: 0,
+    };
+
     /// The pages of the root's private allocation.
     pub fn private_pages(&self) -> u64 {
         self.private_pages

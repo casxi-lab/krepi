@@ -161,9 +161,9 @@ for `drain`; and the binding check of an endpoint source,
 of its calls and receives through `begin`, `deliver` and `complete`, and
 links its call queues through their `queue` fields.
 
-The core has no kernel root yet, so the entries take the state that they
-read and write as arguments of their own in place of the one kernel root by
-`&mut` of
+An entry of this page does not receive the one kernel root, which only the
+composers above it take by `&mut`; it takes the state that it reads and
+writes as arguments of its own, parts of the root among them, by
 [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root):
 the state of this page as the last write-back left it, `Waits`, by `&`; the
 copies of the write set in progress, `WaitCopies`, by `&mut`; the object

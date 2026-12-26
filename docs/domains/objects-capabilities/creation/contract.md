@@ -56,8 +56,8 @@ of the code against it.
   it has left: child processes, endpoints, notifications, committed VM
   pages and private pages of loaded images
   ([splitting limits](../objects/contract.md#metadata-quotas)).
-- **Fixed slots.** `PROCESS_SLOT`, slot 0, and `THREAD_SLOT`, slot 1
-  (planned): the slots of the table of a new process that hold its first
+- **Fixed slots.** `PROCESS_SLOT`, slot 0, and `THREAD_SLOT`, slot 1:
+  the slots of the table of a new process that hold its first
   capability to itself and to its thread.
 - **Grant.** One of at most `SPAWN_GRANTS` = 4 (planned) capabilities of
   the creator's table that `spawn_grant` stages, each with the rights and
@@ -66,29 +66,29 @@ of the code against it.
 - **Initial capabilities.** The capabilities of the fixed slots and of the
   grants of a child, which the commit puts into its table before its first
   instruction ([Initial capabilities](#initial-capabilities)).
-- **Staging record.** `creation::Staging` (planned): the record in the
-  process slot of each process that holds the creation of a child in
-  progress: the two slots of the creator's table, the masks of the fixed
-  slots, the shares, the image, its plan and the grants. It is empty when
-  no creation is staged or in progress. From the write-back of a commit to
-  its result it keeps what was staged and holds the cursor of the commit
-  beside it; from that of the boot of the root to its result, the record of
-  the root holds the cursor of the boot. The last `acknowledge` empties the
-  whole record.
-- **Cursor.** The field of the staging record that holds, from the
+- **Staging record.** `creation::Staging`: the record that each process
+  slot has for the creation of a child in progress
+  ([records](../objects/contract.md#object-kinds-and-pools)): the two slots
+  of the creator's table, the masks of the fixed slots, the shares, the
+  image, its plan and the grants (planned). It is empty when no creation is
+  staged or in progress. From the write-back of a commit to its result it
+  keeps what was staged, with the cursor of the commit beside it; the record
+  of the root holds the cursor of the boot from the first write-back of the
+  boot to its result. The last `acknowledge` empties the whole record.
+- **Cursor.** The field of the staging record that holds, from the first
   write-back of a commit or of the boot of the root to its result, the
-  child or the root, the entry of its thread, the step of the creation in
-  progress and, for a commit, the frame of the private page whose plans are
-  in flight or come next, or, for the boot of the root, the root plan and
-  the base of the root's private allocation. It is empty between
-  transitions.
+  step of the creation in progress and, for a commit, the child, the entry
+  of its thread and the frame of the private page whose plans are in flight
+  or come next, or, for the boot, whose record is that of the root's slot,
+  the root's thread, the root plan with the entry, and the bases of the
+  private allocation and of the bundle. It is empty between transitions.
 - **Plan.** What an entry of this page gives the architecture crate to
   execute: a write plan of the
   [page-tables](../../memory/page-tables/contract.md#write-plans-and-publication)
   component, or a frame plan of the
   [VM](../../memory/vm/contract.md#acknowledgement-and-reclamation)
   component.
-- **Step.** `creation::Step` (planned): what `spawn_commit`, `boot_root`
+- **Step.** `creation::Step`: what `spawn_commit` (planned), `boot_root`
   and `acknowledge` give: a plan, or the result of the creation.
   The result of a commit is the handles of the two new capabilities of the
   creator's table; that of the boot of the root carries no value, since the
@@ -108,11 +108,11 @@ of the code against it.
 
 ## Entry points
 
-The entries of the core are in the module `creation` of `krepi-kernel`
-(planned). Seven entries are operations of the ABI inventory, in its
-production range: `create_endpoint`, `create_notification`, `spawn_begin`,
-`spawn_segment`, `spawn_grant`, `spawn_commit` and `spawn_abort`
-(planned). Every argument of them is in a register, at most six for a call,
+The entries of the core are in the module `creation` of `krepi-kernel`.
+Seven entries are operations of the ABI inventory, in its production range:
+`create_endpoint`, `create_notification`, `spawn_begin`, `spawn_segment`,
+`spawn_grant`, `spawn_commit` and `spawn_abort` (planned). Every argument
+of them is in a register, at most six for a call,
 so no operation of this page reads a user buffer. Their operation numbers,
 the registers of their arguments and results, the values of the classes
 and the numeric values of their errors belong to the inventory; this page
@@ -128,7 +128,7 @@ entry, which no register of the call carries.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `creation::SPAWN_GRANTS`, `PROCESS_SLOT` and `THREAD_SLOT` (planned) | Constants, host-testable | The entries of this page; the boot wiring, for the handles of the root's first capabilities in the boot information; the ABI inventory, which gives the fixed slots to EL0 (planned) | None | [Initial capabilities](#initial-capabilities), [The boot of the root](#the-boot-of-the-root) |
+| `creation::SPAWN_GRANTS` (planned), `PROCESS_SLOT` and `THREAD_SLOT` | Constants, host-testable | The entries of this page; the boot wiring, for the handles of the root's first capabilities in the boot information (planned); the ABI inventory, which gives the fixed slots to EL0 (planned) | None | [Initial capabilities](#initial-capabilities), [The boot of the root](#the-boot-of-the-root) |
 | `creation::create_endpoint` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_endpoint` | `create_endpoint` | [Rights](#rights), [Endpoints](#endpoints), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
 | `creation::create_notification` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_notification` | `create_notification` | [Rights](#rights), [Notifications](#notifications), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
 | `creation::spawn_begin` (planned), with the value type `creation::Staging` | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_begin` | `spawn_begin` | [Rights](#rights), [Child processes](#child-processes), [Quotas and admission](#quotas-and-admission) |
@@ -136,32 +136,32 @@ entry, which no register of the call carries.
 | `creation::spawn_grant` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_grant` | `spawn_grant` | [Initial capabilities](#initial-capabilities) |
 | `creation::spawn_commit` (planned), with the value type `creation::Step` | Write entry on the copies of a write set, host-testable; gives plans | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_commit` | `spawn_commit` | [Rights](#rights), [Child processes](#child-processes), [Initial capabilities](#initial-capabilities), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
 | `creation::spawn_abort` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_abort` | `spawn_abort` | [Child processes](#child-processes) |
-| `creation::acknowledge` (planned) | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that a commit gave, for the caller whose staging record holds the cursor; the boot wiring, after it has executed a plan of the boot of the root | None | [Child processes](#child-processes), [The boot of the root](#the-boot-of-the-root) |
-| `creation::boot_root` (planned) | Write entry on the copies of a write set, host-testable; gives plans | The boot wiring, once, after it has built the kernel root with the page pool and before the first return of the root | None | [The boot of the root](#the-boot-of-the-root) |
+| `creation::acknowledge` | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that a commit gave, for the caller whose staging record holds the cursor; the boot wiring, after it has executed a plan of the boot of the root | None | [Child processes](#child-processes), [The boot of the root](#the-boot-of-the-root) |
+| `creation::boot_root`, with the value types `creation::Buffers`, `Segment`, `Segments`, `RootBoot` and `Process` | Write entry on the copies of a write set, host-testable; gives plans | The boot wiring, once, after it has built the kernel root, with the page pool (planned) in it, and before the first return of the root | None | [The boot of the root](#the-boot-of-the-root) |
 
 ## Extractability
 
-The module `creation` of the core (planned), in `kernel/src/creation.rs`
-(planned), follows the
-[provable Rust subset](../../../conventions/provable-subset.md): the
-checks and write sets of the seven operations, the staging records with
-their cursors, the steps of a commit and of the boot of the root, and the
-acknowledgement of their plans. It is in layer 8 of the
+The module `creation` of the core, in `kernel/src/creation.rs`, follows the
+[provable Rust subset](../../../conventions/provable-subset.md). It holds
+the boot of the root, with the staging record that keeps its cursor, and
+the acknowledgement of its plans; the checks and write sets of the seven
+operations and the steps of a commit are added with these operations
+(planned). It is in layer 8 of the
 [module order](../../../architecture.md#module-order-in-the-core). It
 refers to `objects`, for slots, owners, quota records and write sets;
-`context`, for the initial context of a thread; `loader`, for
+`context`, for the initial context of a thread; `loader` (planned), for
 `loader::validate` and the plan of an image; and `address_space`, for the
 directory of the boot bundle, the ASIDs, the segments of the table pool and
 the layout of the EL0 window, all of layer 1; to `page_tables` of layer 2,
 for the lower tables of a new process and their write plans; to
 `capabilities` and `ledger` of layer 4, for lookups, installation,
-reservation and commit, and for the admission of budgets; to `vm` and
-`scheduler` of layer 5, for the page pool and the VM head, and for the
+reservation and commit, and for the admission of budgets; to `vm` (planned)
+and `scheduler` of layer 5, for the page pool and the VM head, and for the
 admission of a thread; to `ipc` of layer 6, for the initialization of an
-endpoint; to `lifecycle` of layer 7, for the state of a new process and
-whether a process is alive; and to the kernel root. It refers to no module
-of its own layer or above it, which is `dispatch`, and not to `waits`: a new
-notification already has its initial state
+endpoint (planned); to `lifecycle` (planned) of layer 7, for the state of a
+new process and whether a process is alive; and to the kernel root. It
+refers to no module of its own layer or above it, which is `dispatch`, and
+not to `waits`: a new notification already has its initial state
 ([Notifications](#notifications)).
 
 - **Reads across layers.** Whether the process of the thread that an
@@ -171,14 +171,54 @@ notification already has its initial state
   of its steps with the entries of `vm` and the other components below is
   the lifecycle component's.
 - **Visibility.** Its items are `pub(crate)` except the rows that the boot
-  wiring calls, `boot_root` and `acknowledge`, with the value type `Step`
-  and the constants of the first row
-  ([provable core](../../../architecture.md#the-provable-core)). The write
-  entries receive the one kernel root by `&mut`
+  wiring calls, `boot_root` and `acknowledge`, with the constants
+  `PROCESS_SLOT` and `THREAD_SLOT` and the value types that these rows take
+  and return
+  ([provable core](../../../architecture.md#the-provable-core)). `Buffers`
+  is the write-set buffer of one CPU with its audit counters, and zeroed
+  storage holds an empty one. `Segment` is the storage of one segment of the
+  table pool, a lower table set in 33 pages
+  ([table pools](../../memory/address-space/contract.md#table-pools)).
+  `Segments` is the storage that a call borrows for its plans: the slice of
+  the segments, the lower kernel set with its physical base, and the
+  physical address width. `RootBoot` holds the values of the
+  [arguments](#the-boot-of-the-root) of the boot. The boot wiring makes each
+  of these two with its constructor; that of `RootBoot` gives none for a
+  physical base that is not aligned to a page, or from which the address of
+  a page of the plan does not fit 64 bits. `Process` is a reference
+  to a process, whose `parts` gives its pool number, its slot number and its
+  generation; `Step` is that of [Terms](#terms); and `CreationError` is the
+  error type. The write entries, which compose several components, receive
+  the one kernel root by `&mut`
   ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root))
   and the write-set buffer, the scheduler record and the budget ledger of
   the executing CPU by explicit `&mut` arguments
   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+- **The kernel root.** `KernelRoot`, in `kernel/src/lib.rs`, is in layer 3
+  of the module order. Its fields are `pub(crate)`: the object table, the
+  capacities of the record and the number of the first pool, the capability
+  tables, the ASID allocator, the table pool, and two groups of tables that
+  it borrows by `&mut`. `SlotTables` holds one row for each thread slot, the
+  saved context and the process of the thread, and one for each process
+  slot, the record of the address space and the staging record; `CallTables`
+  holds the records of the modules `ipc` and `waits`. The ledger, the
+  scheduler record, the write-set buffer and the copies of each CPU are not
+  in it, nor are the page ownership table and the storage of the lower
+  tables, which the boot wiring keeps. The groups have room for 256 threads,
+  endpoints and notifications each and for 255 processes. The root has 5,768
+  bytes, `SlotTables` 359,888, of which a staging record has 528, and
+  `CallTables` 235,536; the tests of the crate root assert each of these
+  sizes. `KernelRoot::new`
+  refuses an object table with more of any of them, or with another number
+  of processes than the capacities that it is given, or another number of
+  its first pool than the one given (`InvalidConfiguration` of the objects
+  component). That the other capacities are those of the table is the duty
+  of the boot wiring, which builds both from one checked record.
+  `KernelRoot::new`, `SlotTables::empty` and `CallTables::empty` are `pub`,
+  for the boot wiring, and are no entries of this component: they apply no
+  rule of this page, and [Open obligations](#open-obligations) lists their
+  file. The three types are neither `Clone` nor `Copy`
+  ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)).
 - **No hardware action.** The module touches no register, writes no frame
   and defines no callback for a hardware action: every change of a table
   and of the bytes of a frame is a plan that the architecture crate
@@ -191,9 +231,14 @@ notification already has its initial state
 
 The prototype's spawn controller and execution manager allocated, zeroed
 and prepared the memory of a new domain through callbacks; their rules are
-sources of this page ([References](#references)). The contract is written
-before its code, so this section lists no source paths; the change that
-adds the module writes its `paths` block here.
+sources of this page ([References](#references)). The source paths of the
+module, with the crate root of the core, which holds the kernel root:
+
+```paths
+kernel/src/lib.rs
+kernel/src/creation.rs
+kernel/src/creation
+```
 
 ## Rights
 
@@ -569,8 +614,10 @@ the child's first.
      ([ASIDs](../../memory/address-space/contract.md#address-spaces-and-asids)),
      in one write set of 1 item, the process slot of the child, without a
      fault-injection point;
-  2. `Tables::new` on the segment of the process slot of the child,
-     `TablePool::segment`
+  2. the segment of the process slot of the child, `TablePool::segment`,
+     becomes the lower table set of the child: its tables are zero since the
+     table pool was carved, or since the slot was last released, so nothing
+     is written into it here
      ([table pools](../../memory/address-space/contract.md#table-pools));
   3. `Pool::take(child)` once for each private page, in the reverse of the
      order of their plans: the pages of the initial stack from the highest,
@@ -596,12 +643,13 @@ the child's first.
   6. for each page of the initial stack, from the lowest, the write plan of
      `map_page` of its frame with `UserReadWrite`; the guard page below the
      stack stays unmapped;
-  7. at the acknowledgement of the last plan: `Context::new(entry,
-     top)` of the
+  7. at the acknowledgement of the last plan: the staging record emptied,
+     with its cursor, in one write set of 2 items, which also holds the key
+     of the thread slot of the child; then `Context::new(entry, top)` of the
      [context](../../boot-platform/context/contract.md#initial-context)
      component, `top` being the top of the image window, written as the
-     saved context of the thread of the child, and the staging record
-     emptied, with its cursor, in one write set of 2 items; then the result.
+     saved context of the thread of the child after the write-back
+     ([check and execute](#check-and-execute)); then the result.
 - **The frame of a private page.** Each take links its frame at the head
   of the committed chain of the child, which is empty before the first
   take, so the frame that the last take gives is that of the first private
@@ -873,104 +921,158 @@ reservation and commit are in the same write set.
 
 `boot_root` makes steps 3, 5 and 7 of
 [the first process](../../memory/address-space/contract.md#first-process-and-boot-information)
-of the address-space component; the boot wiring makes the others. It is the
-boot of the root that the entry tables of the objects, capabilities,
-budget-ledger and scheduler components name, and not an operation of the
-ABI. The boot wiring calls it once, after it has checked the directory and
-the capacity record, the object part, the VM part and the loading part
-among them, carved the storage of the objects component, the table pool,
-the root's private allocation, the page pool and its metadata, and built
-the object table, the ASID allocator, the ledger and the run queues of the
-boot CPU, the page pool and the kernel root.
+of the address-space component together with the calls of `acknowledge` that
+follow it; the boot wiring makes the others. It is the boot of the root that
+the entry tables of the objects, capabilities, budget-ledger and scheduler
+components name, and not an operation of the ABI. The boot wiring calls it
+once, after it has checked the directory and the capacity record, the object
+part and, planned, the VM part and the loading part among them, carved the
+storage of the objects component, the table pool, the root's private
+allocation and, planned, the page pool with its metadata, and built the
+object table, the capability tables, the ASID allocator, the ledger and the
+run queues of the boot CPU and the kernel root, with the page pool in it
+(planned). No image makes these calls yet; the boot wiring that makes them and
+executes the plans is planned.
 
-- **Arguments.** The capacities of the objects component; the `Config` of
-  the VM part, from which it reads `root_vm_pages`
-  ([configuration](../../memory/vm/contract.md#configuration-and-the-page-pool));
-  the limits of the
-  [loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration),
-  from which it reads the root's
-  limit of private pages of loaded images; the root plan of
-  `Directory::root_plan`; the base of the root's private allocation; the
-  root entry of the header of the directory; and the time `now`.
-- **Check.** `capability_slots` is at least 2, so that the table of the root
-  holds its fixed slots (`RootSlots`); when the device-authority rules give
-  the root's capability to the device directory a fixed slot of its own
-  (planned), they add that slot to this bound, which counts every fixed slot
-  of the root. The objects component allows a table of one slot, so the boot
-  checks this before the first write and stops at the error, without a
-  fallback to the defaults. Next, the root flag of the ledger is clear
-  (`AdmissionRejected` of the budget-ledger component), the check of
-  `ledger::admit` of the root, made before the choice of the slots. The
-  other checks of its entries hold at boot: the pools are empty, the first
-  ASID is free, so `Asids::choose` gives it, and the checks of the directory
-  and of the root plan have passed.
-- **Write.** In one write set: `occupy` of the root's process slot and
-  thread slot in the control class, owned by the kernel domain, and the
-  reference of the root written into its thread slot as the process of the
-  thread; `charge` of the pair to the control usage of the kernel domain's
-  child processes; `start_root` of the root's starting limits that
-  `root_limits` gives, with `root_vm_pages` and the root's limit of private
-  pages of the loading part
-  ([the root](../objects/contract.md#metadata-quotas)); `charge` of the
-  root's private pages, the pages of the memory of its RW segments and its
-  16 pages of stack, to its item of private pages of loaded images,
-  ordinary; `install` of the root's capability to itself into
+- **Arguments.** The kernel root; the budget ledger, the scheduler record
+  and the write-set buffer with its audit counters, all three of the boot
+  CPU; the storage of the lower tables, `Segments`; and the values of
+  `RootBoot`: the root plan of `Directory::root_plan`, whose entry is the
+  root entry of the header of the directory; the physical bases of the
+  root's private allocation and of the boot bundle; the root's limit of
+  committed VM pages; its limit of private pages of loaded images; and the
+  time `now`. The capacities of the objects component are those that the
+  kernel root holds. The first limit is to be `root_vm_pages`, which the
+  `Config` of the VM part gives
+  ([configuration](../../memory/vm/contract.md#configuration-and-the-page-pool)),
+  and the second that of the
+  [loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration)
+  (planned); until the capacity record has these parts, the caller passes
+  constants.
+- **Check.** Every check comes before the first write, in this order:
+  1. `capability_slots` is at least 2, so that the table of the root holds
+     its fixed slots (`RootSlots`); when the device-authority rules give the
+     root's capability to the device directory a fixed slot of its own
+     (planned), they add that slot to this bound, which counts every fixed
+     slot of the root. The objects component allows a table of one slot, so
+     the boot makes this check itself and stops at the error, without a
+     fallback to the defaults;
+  2. the root flag of the ledger is clear (`AdmissionRejected` of the
+     budget-ledger component): `ledger::check_root_flag`, the check of
+     `ledger::admit` of the root, made alone and without a write;
+  3. `Asids::choose` gives an ASID, at boot the first;
+  4. the root's limit of private pages of loaded images is at least the
+     number of the root's private pages, below (`QuotaExceeded` of the
+     objects component);
+  5. `ObjectTable::choose` gives a process slot and then a thread slot, both
+     in the control class;
+  6. `Segments` holds the segment of that process slot, which
+     `TablePool::segment` gives (`InvalidState`).
+
+  Checks 3, 5 and 6 pass at boot: every ASID is free, the pools are empty,
+  and the boot wiring lends the segments of the whole table pool, so an
+  error of theirs answers a call that it never makes. The checks of the
+  directory and of the root plan have passed before the call.
+- **Write.** Two write sets, each of which `boot_root` writes back itself
+  ([check and execute](#check-and-execute)). The first creates the root:
+  `occupy` of the root's process slot and thread slot in the control class,
+  owned by the kernel domain, and the reference of the root written into its
+  thread slot as the process of the thread; `charge` of the pair to the
+  control usage of the kernel domain's child processes; `start_root` of the
+  root's starting limits that `root_limits` gives, with the two limits of
+  pages above ([the root](../objects/contract.md#metadata-quotas)); then
+  `charge` of the root's private pages, the pages of the memory of its RW
+  segments and its 16 pages of stack, to its item of private pages of loaded
+  images, ordinary; `install` of the root's capability to itself into
   `PROCESS_SLOT`, with OBSERVE, CONTROL, GRANT, REVOKE and CREATE, and of
   its capability to its thread into `THREAD_SLOT`, with OBSERVE, CONTROL,
   GRANT and REVOKE; the capability to the device directory as the
   device-authority rules of the devices and DMA domain state (planned);
-  `ledger::admit` of the root; `scheduler::admit` of the root's thread in
-  the class control with the ceiling control, the kernel domain as its
-  creator; `lifecycle::init` of the root with the kernel domain as its
-  owner, which keeps no chain of children; `Regions::new()` into the root's
-  VM head; and the staging record of the root gains the cursor of the
-  boot.
-- **After the write-back.** `Asids::take` of that choice, which gives the
-  token of ASID 1 at generation 1; `Space::new` of that token, written as
-  the record of the root's address space in its process slot, in one write
-  set of 1 item without a fault-injection point, as for a commit; and
-  `Tables::new` on the segment of the root's process slot; then the write
-  plan of `clone_kernel_from`; then the write plans of `map_page` of the
-  pages of the root plan, in the order and with the kinds of step 5 of the
-  first process, the frame of a page of the private allocation being the
-  base of the allocation and its offset in it; at the acknowledgement of
-  the last plan, the initial context
-  `Context::new(root_entry, ROOT_STACK_TOP)` of step 7, which passes
-  `validate`, written as the saved context of the root's thread and the
-  staging record of the root emptied, with its cursor, in one write set of 2
-  items; then the result, after which the boot wiring composes the first
-  return of the root
+  `lifecycle::init` of the root with the kernel domain as its owner, which
+  keeps no chain of children (planned); `Regions::new()` into the root's VM
+  head (planned); and the staging record of the root gains the cursor of the
+  boot. The second admits the root's thread: `ledger::admit` of the root,
+  and `scheduler::admit` of the root's thread in the class control with the
+  ceiling control, the kernel domain as its creator.
+- **Between the two write sets.** The two admissions resolve the root's
+  thread in the object table as the last write-back left it, so the thread
+  is written back before they run. Nothing refuses in between. An admission
+  of the root has two errors in the ledger, a thread that does not resolve,
+  which the first write set excludes, and a root flag that is set, which
+  check 2 excludes; the scheduler refuses a creator or a thread that does
+  not resolve, a thread that it already holds and a class or a ceiling above
+  that of the creator, none of which a new thread of the class of the kernel
+  domain has. The second write set has no fault-injection point, no other
+  entry runs before its write-back, and the tokens that the first one took
+  are held until then. So no entry meets a root whose thread is not
+  admitted.
+- **After the second write-back.** `Asids::take` of the choice of check 3,
+  which gives the token of ASID 1 at generation 1, and `Space::new` of that
+  token, written as the record of the root's address space in its process
+  slot, in a third write set, of 1 item, without a fault-injection point, as
+  for a commit. Then the plans, one for each step: first the write plan of
+  `clone_kernel_from` from the lower kernel set into the segment of the
+  root's process slot, whose pages are zero since the table pool was carved,
+  so that neither `Tables::new` nor `Tables::reset` is called and the plan
+  has no `Zero`; then the write plans of `map_page` of the pages of the root
+  plan, in the order and with the kinds of step 5 of the first process, the
+  physical page of a page of the private allocation or of the bundle being
+  the base of the one or the other and the offset of the page in it. At the
+  acknowledgement of the last plan, the staging record of the root is
+  emptied, with its cursor, in one write set of 2 items, which also holds
+  the key of the root's thread slot; after its write-back, the initial
+  context `Context::new(root_entry, ROOT_STACK_TOP)` of step 7 is written as
+  the saved context of the root's thread. Then comes the result, after which
+  the boot wiring composes the first return of the root
   ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)).
-- **The round trip at boot.** The boot wiring executes each plan with
-  `krepi_arch::mmu::apply` and calls `acknowledge` of the root for the
-  next step. It makes step 4, which writes the root's private pages and the
-  page of the boot information through the direct map, after it has
-  executed the plan of `clone_kernel_from` and before it calls
-  `acknowledge` for that plan; and step 6, which publishes the code of the
-  RX segments through the kernel's mapping of the image, after it has
-  executed the last plan of `map_page` and before it calls `acknowledge`
-  for that plan, which writes the initial context of step 7. So the steps
-  keep their order, and no plan of steps 3 and 5 reads or writes the pages
-  of steps 4 and 6.
+- **The initial context.** It passes `Context::validate` with the bounds of
+  the EL0 window: the checks of the directory put the root entry at a
+  multiple of 4 in an RX segment of the root, `ROOT_STACK_TOP` is a multiple
+  of 16 in the window, and `Context::new` gives the PSTATE that `validate`
+  accepts. So the boot makes no check of it and has no error for it; the
+  first return runs `validate` on it, as every return does
+  ([the return](../../memory/address-space/contract.md#entry-and-return)).
+- **The round trip at boot.** `boot_root` returns the reference of the root
+  with its first step. The reference names the root in the later calls, those
+  of `acknowledge` first, and its slot number tells the boot wiring which
+  segment the plans write. The boot wiring executes each plan with
+  `krepi_arch::mmu::apply` and calls `acknowledge` for the next step. It
+  makes step 4, which writes the root's private pages and the page of the
+  boot information through the direct map, after it has executed the plan of
+  `clone_kernel_from` and before it calls `acknowledge` for that plan; and
+  step 6, which publishes the code of the RX segments through the kernel's
+  mapping of the image, after it has executed the last plan of `map_page`,
+  which it knows by the number of pages of the root plan, and before it
+  calls `acknowledge` for that plan, which writes the initial context of
+  step 7. So the steps keep their order, and no plan of steps 3 and 5 reads
+  or writes the pages of steps 4 and 6.
+- **An error at boot.** At any error of `boot_root` or of `acknowledge` the
+  boot wiring stops the boot and calls neither of them again. Between the first
+  write-back and the second, the root's slots are occupied and charged while
+  the root flag is still clear, so after an error there another `boot_root`
+  could occupy and charge a second pair. The staging record already holds the
+  cursor by then, so `acknowledge` would give the plan of the first page
+  although the plan of `clone_kernel_from` was never given.
 - **The root's private pages.** The pages of the memory of the root's RW
   segments and of its stack count in its item of private pages of loaded
   images, as the private pages of a child count in its own; the page of the
   boot information, like the pages of the boot bundle, counts in no item.
-  The root's starting limit of the item is the root's limit of the loading
-  part, which the
+  `RootPlan::private_pages` gives the pages of the private allocation, that
+  page among them, so the boot charges one page less. The root's starting
+  limit of the item is the second limit of the arguments, and check 4 keeps
+  it at least as large as the charge, so the charge, which follows
+  `start_root` in the first write set, cannot fail; the
   [check of the loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration)
-  at boot keeps at least these
-  pages, so the charge cannot fail. The pages stay with the
-  owner identity `OWNER_ROOT_PAGES` for the whole boot, since the root is
-  never destroyed ([the root](../lifecycle/contract.md#the-root)).
+  is to keep the same bound for the record (planned). The pages stay with
+  the owner identity `OWNER_ROOT_PAGES` for the whole boot, since the root
+  is never destroyed ([the root](../lifecycle/contract.md#the-root)).
 - **The root's capabilities.** Their slots are fixed: the root's process at
-  `PROCESS_SLOT` and its thread at `THREAD_SLOT`, which the boot
-  information names by the handles `0@1` and `1@1`, as the
-  [determinism](../capabilities/contract.md#determinism) of the
-  capabilities component states for the root. The root holds CREATE on
-  itself and CONTROL on itself; whoever holds CONTROL on the root can stop
-  the system, as the
-  [lifecycle](../lifecycle/contract.md#the-root) component states.
+  `PROCESS_SLOT` and its thread at `THREAD_SLOT`, with the handles `0@1` and
+  `1@1`, as the [determinism](../capabilities/contract.md#determinism) of
+  the capabilities component states for the root; the boot information is to
+  name them by these handles (planned). The root holds CREATE on itself and
+  CONTROL on itself; whoever holds CONTROL on the root can stop the system,
+  as the [lifecycle](../lifecycle/contract.md#the-root) component states.
 
 ## Errors
 
@@ -994,16 +1096,16 @@ boot CPU, the page pool and the kernel root.
 | `NotStaged` | A call whose caller has no creation staged, or whose staging record holds a cursor | `spawn_segment`, `spawn_grant`, `spawn_commit`, `spawn_abort` | Object state: for `spawn_commit` after `NotOwnProcess`, for the others first after the errors of the lookups |
 | `SlotTaken` | The slot of a grant that is a fixed slot or the slot of a staged grant | `spawn_grant` | Object state, after `NotStaged` |
 | `SlotOccupied`, `GenerationExhausted` of the capabilities component | A slot of the caller's table that holds a capability or has retired | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | Object state, last: the slot of the process before that of the thread, and for each `SlotOccupied` before `GenerationExhausted` |
-| `QuotaExceeded` of the objects component | A creation or a share beyond what the caller's limit leaves | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | The caller's quota, first |
+| `QuotaExceeded` of the objects component | A creation or a share beyond what the caller's limit leaves; a boot of the root whose private pages exceed the root's limit of them | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit`, `boot_root` | The caller's quota, first; for `boot_root`, at boot, after the root flag and the choice of the ASID |
 | `ImageShare` | Private pages of the image beyond the share of private pages | `spawn_commit` | The caller's quota, after the limit of the loading part |
 | `AdmissionRejected` of the scheduler | A class or a ceiling above the class of the creator's thread | `spawn_commit` | The caller's quota, after `ImageShare` |
-| `AdmissionRejected` of the budget-ledger component | An amount beyond the creator's holding of its class; a boot of the root whose root has been admitted already | `spawn_commit`, `boot_root` | The caller's quota, last; for `boot_root`, at boot, after `RootSlots` |
+| `AdmissionRejected` of the budget-ledger component | An amount beyond the creator's holding of its class; a boot of the root after the root has been admitted, by the root flag | `spawn_commit`, `boot_root` | The caller's quota, last; for `boot_root`, at boot, after `RootSlots` |
 | `GrantsFull` | A grant beyond `SPAWN_GRANTS` | `spawn_grant` | The caller's quota |
-| `PoolExhausted` of the objects component | No free slot of the ordinary class in the endpoint, notification, process or thread pool | `create_endpoint`, `create_notification`, `spawn_commit` | Shared capacity: the process pool, then the thread pool |
-| `Exhausted`, `GenerationExhausted` of the address-space component | No ASID that can be taken | `spawn_commit` | Shared capacity, after the pools |
+| `PoolExhausted` of the objects component | No free slot in the endpoint, notification, process or thread pool, of the ordinary class or, for the boot of the root, of the control class | `create_endpoint`, `create_notification`, `spawn_commit`, `boot_root` | Shared capacity: the process pool, then the thread pool; for `boot_root`, at boot, after the root's limit of private pages |
+| `Exhausted`, `GenerationExhausted` of the address-space component | No ASID that can be taken | `spawn_commit`, `boot_root` | Shared capacity, after the pools; for `boot_root`, at boot, after the root flag |
 | `OutOfPages` of the VM component | Fewer free frames than the private pages of the image | `spawn_commit` | Shared capacity, after the ASIDs |
 | `DepthExceeded` of the capabilities component | A grant whose copy would have a path longer than `MAX_DEPTH` | `spawn_grant`, `spawn_commit` | Shared capacity, last |
-| `InvalidState` | An `acknowledge` whose process has no cursor, a call that no composer makes | `acknowledge` | Object state |
+| `InvalidState` | An `acknowledge` whose process does not resolve or has no cursor, or a call whose `Segments` does not hold the segment of the process slot; calls that no composer makes | `acknowledge`, `boot_root` | Object state; for `boot_root`, at boot, last |
 
 The errors of `loader::validate` for a segment and a commit are those of
 the [loading component](../../runtime-sdk/dispatch/contract.md#errors),
@@ -1038,20 +1140,31 @@ at the places that its order gives, and
   its write set and the staging record included, gives no plan and writes
   no counter; a composing operation that meets an error discards its
   buffer, so the kernel state after any failed operation equals the state
-  before it. There is no exception. The settlements before the operation in
+  before it. The one exception is an error of `boot_root` after its first
+  write-back, which its checks and its caller exclude (Totality, below).
+  The settlements before the operation in
   its transition are transactions of their own and stay. The result
   registers of a failed system call follow the
   [observable outputs](../../../security.md#observable-outputs) of the
   security model, and the errors of shared capacity are outside the output
   sources there.
-- **Totality.** `InvalidState` of `acknowledge`, and the errors of the
-  entries of other components that the checks of this page exclude before
-  the first write, among them `WrongPool` of `init_endpoint`, `OutOfTables`
-  and `AlreadyMapped` of `map_page` and `OutOfPages` of `Pool::take`,
-  answer calls that no composer makes, and change nothing. A `boot_root`
-  with the same capacities after one that has written back its write set,
-  which the boot wiring never makes, is refused with `AdmissionRejected` by
-  the check of the root flag.
+- **Totality.** `InvalidState`, and the errors of the entries of other
+  components that the checks of this page exclude before the first write,
+  among them `WrongPool` of `init_endpoint`, `OutOfTables` and
+  `AlreadyMapped` of `map_page` and `OutOfPages` of `Pool::take`, answer
+  calls that no composer makes, and change nothing. The boot of the root has
+  calls of this kind after its first write-back: the two admissions,
+  `clone_kernel_from` and, in `acknowledge`, `map_page`. Its checks, its
+  first write set, the root plan and the values that the boot wiring gives,
+  the lower kernel set, the segments and the physical bases among them,
+  exclude every error of theirs. If one came all the same, the entry would
+  discard the write set in progress with its copies and return the error,
+  neither panicking nor going on; the write sets before it would stay
+  written, so the boot wiring stops the boot at any error of `boot_root` and
+  of `acknowledge` ([the boot of the root](#the-boot-of-the-root)). A
+  `boot_root` with the same capacities after one that has written back its
+  write sets, which the boot wiring never makes, is refused with
+  `AdmissionRejected` by the check of the root flag.
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory.
 
@@ -1079,7 +1192,7 @@ its spawn controller refused a request in nine ways. Here:
 ## Check and execute
 
 Every write entry of this page makes all its checks before its first write,
-then changes only the copies in the write set of its caller
+then changes only the copies in its write set
 ([write-set transactions](../objects/contract.md#write-set-transactions)),
 and its writes outside write sets and its plans follow the write-back. The
 items of this page are the process slots, which hold the staging records,
@@ -1092,10 +1205,36 @@ which the write sets below never reach, and the fault-injection points of
 test builds, each of which discards the buffer and leaves the state from
 before the entry, before any write outside the write set and any plan.
 `acknowledge` has no fault-injection point, since it follows a plan that has
-been executed; nor have the write sets of 1 item that follow the take of
-an ASID or of frames, in which a commit and the boot of the root write the
+been executed; nor have the write sets that follow the first of an entry:
+the admission of the root, and the write sets of 1 item after the take of an
+ASID or of frames, in which a commit and the boot of the root write the
 record of the address space and a commit the frame of its first private
 page into its cursor.
+
+`boot_root` and `acknowledge` end each of their write sets themselves:
+`WriteSet::commit` of the buffer; then, for the parts that the write set
+changed, `Tables::write_counts`, `Ledger::commit`, `RunQueues::commit` and
+the rows of the tables of the kernel root. Only the first of these can
+refuse, at a fault-injection point, and the entry then drops the buffer, the
+counts and the copies of the ledger and of the scheduler.
+
+The copy of a slot in the buffer holds its state, its generation and its
+quota record. The other records of a slot that this page writes, the process
+of a thread, the record of an address space and a staging record, count as
+the item of their slot: the entry stages the key of the slot, keeps the new
+value beside the buffer and writes it into the tables of the kernel root
+after `WriteSet::commit`, in the order above. A saved context, of 816 bytes,
+is never kept in a copy, which has 744 bytes at most: the last `acknowledge`
+keeps the thread, its entry and the top of its stack, and writes
+`Context::new` of them into the row of the thread once the write set has
+been written back.
+
+One write of `acknowledge` comes before its write-back. `map_page` records
+the tables that its plan takes in the table set itself, of which a write set
+holds no copy. So `acknowledge` forms the next cursor and stages it first,
+then calls `map_page`, and writes back only when `map_page` has given its
+plan; were `map_page` to refuse, it would have changed nothing, and the
+write set would be discarded.
 
 | Entry | Checks before the first write | Write set | Writes after the write-back |
 | --- | --- | --- | --- |
@@ -1106,8 +1245,8 @@ page into its cursor.
 | `spawn_grant` | The rights and the slot, the lookup of the source, the staging record, the slot of the child, the number of grants, the depth | 1: the caller's process slot | None |
 | `spawn_abort` | The staging record | 1: the caller's process slot | None |
 | `spawn_commit` | Those of [the commit](#child-processes), with those of `validate` for a commit, the rechecks of the staging record among them | At most 31, listed below | The take of the ASID, then the record of the address space of the child in a write set of 1 item, its process slot; the table set; the take of each private frame, in the reverse of the order of their plans, and then the frame of the first private page in the cursor, in a write set of 1 item, the creator's process slot; then the first plan |
-| `acknowledge` | A cursor | 1: the process slot that holds the cursor, with, after the plan that maps a private page of a commit, the frame of the next one, `Pool::next` of the frame of that page; at the last step 2, with the thread slot of the new thread for its initial context | The next plan, with the table record that `map_page` writes, or nothing |
-| `boot_root` | `capability_slots`, the root flag of the ledger | 10, below, and the items of the capability to the device directory that the device-authority rules add (planned) | The take of ASID 1, then the record of the root's address space in a write set of 1 item, its process slot; the table set; then the first plan |
+| `acknowledge` | The reference of the process, a cursor, the segment of the process slot | 1: the process slot that holds the cursor, with, after the plan that maps a private page of a commit, the frame of the next one, `Pool::next` of the frame of that page; at the last step 2, with the thread slot of the new thread, whose initial context is written after the write-back | The next plan, whose record of tables `map_page` writes before the write-back; or, at the last step, the initial context, and no plan |
+| `boot_root` | `capability_slots`, the root flag of the ledger, the ASID, the root's limit of private pages, the process slot and the thread slot, the segment of the process slot | Two write sets, of 7 and of 3 items, below; the root's VM head (planned) and the items of the capability to the device directory that the device-authority rules add (planned) are further items of the first | The take of ASID 1, then the record of the root's address space in a write set of 1 item, its process slot; then the first plan, with the record of tables that `clone_kernel_from` writes |
 
 **The write set of a commit.** Its items, each counted once, by the items of
 the [objects](../objects/contract.md#write-set-transactions) and of the
@@ -1133,13 +1272,17 @@ So a commit writes at most 31 items, within $W$ = 64 of the objects
 contract; a commit without a grant, a former last child process or a
 `requeue` writes fewer.
 
-**The write set of the boot of the root.** The root's process slot and
-thread slot, the counts of the process and of the thread pool, the record
-of the kernel domain, the entries `PROCESS_SLOT` and `THREAD_SLOT` of the
-root's table, the unallocated holdings of the ledger with its root flag,
-the scheduler record of the boot CPU, whose queue of control is empty, and
-the root's VM head: 10 items, beside those of the capability to the device
-directory.
+**The write set of the boot of the root.** The boot writes the root in two
+write sets before it takes the ASID
+([the boot of the root](#the-boot-of-the-root)). The first has 7 items: the
+root's process slot and thread slot, the counts of the process and of the
+thread pool, the record of the kernel domain, and the entries `PROCESS_SLOT`
+and `THREAD_SLOT` of the root's table; the root's VM head is to be its
+eighth (planned), and those of the capability to the device directory come
+beside them (planned). The second has 3: the root's thread slot again, the
+unallocated holdings of the ledger with its root flag, and the scheduler
+record of the boot CPU, whose queue of control is empty. The two hold 9
+different items, 10 with the VM head.
 
 - The fault-injection points of a test build in the first write phase of
   each entry but `acknowledge` leave the state from before the entry: the
@@ -1148,7 +1291,8 @@ directory.
   frame or plan taken.
 - A refused operation gives no plan and changes no table, no frame and no
   metadata. So after any failed entry of this page the state equals the
-  state before it, the staging record included; there is no exception.
+  state before it, the staging record included, but for the one exception of
+  the boot of the root ([Errors](#errors)), which its caller never meets.
 
 ## Work bounds
 
@@ -1189,9 +1333,10 @@ directory.
 - `acknowledge` writes 1 or 2 items, reads the frame of the next private
   page with `Pool::next` in a fixed number of steps, and gives at most one
   plan.
-- `boot_root` writes 10 items and, after the take of ASID 1, 1 more; it maps
-  at most the pages of the root block and of the bundle window, one
-  `map_page` each, at boot
+- `boot_root` scans at most 255 ASIDs and the capacities of the process and
+  the thread pool; it writes 7 items and then 3 and, after the take of
+  ASID 1, 1 more; the calls of `acknowledge` after it map at most the pages
+  of the root block and of the bundle window, one `map_page` each, at boot
   ([work bounds](../../memory/address-space/contract.md#work-bounds)).
 - **No long operation.** The component has no long operation: a commit and
   the boot of the root run to their result without a preemption point, and
@@ -1262,7 +1407,7 @@ The component leaves no other choice open.
 
 | Field | Class | Lock or owner | Linearization point | Publication |
 | --- | --- | --- | --- | --- |
-| The staging record of each process: the two slots of the creator's table, the masks, the shares, the image, its plan and the grants, and, from the write-back of a commit or of the boot of the root to its result, the cursor | Per-process | The token of the process of the slot; with one CPU, the executing CPU | The write-back of the write set that changes it | Under the token of the process |
+| The staging record of each process: the two slots of the creator's table, the masks, the shares, the image, its plan and the grants, and, from the first write-back of a commit or of the boot of the root to its result, the cursor | Per-process | The token of the process of the slot; with one CPU, the executing CPU | The write-back of the write set that changes it | Under the token of the process |
 | The chain of the children of each process: the first and the last child of each process, and the previous and the next sibling of each child, in their process slots | Shared | The tokens of the process slots that a change of a link joins: a creation holds those of the creator, the child and the former last child, and a reap those of the owner, the child and its siblings | The write-back of the creation that links a child, and of the reap that unlinks it | Under the tokens, by the release of the locks that provide them once CPUs share them |
 | The process of each thread: the reference of the process, in its thread slot | Shared, read-only after the creation of the thread | The token of the thread pool, which the creation holds in the write set that occupies the slot; with one CPU, the executing CPU | The write-back of that write set | Under the token, by the release of the lock that provides it once CPUs share it |
 
@@ -1288,10 +1433,12 @@ the child.
 
 ## Testing obligations
 
-- The host tests of the module `creation` (planned) replay every line of the
-  vector file that [Legacy test vectors](#legacy-test-vectors) names,
-  with its expected output, and write their results for the comparison with
-  the specification
+- The host tests of the module `creation` replay the cases `cx-12.1` and
+  `cx-12.2` of the vector file that
+  [Legacy test vectors](#legacy-test-vectors) names, the boot of the root
+  and its initial context, with their expected outputs. Once the operations
+  exist, they replay every line of the file and write their results for the
+  comparison with the specification (planned)
   ([host results](../../../formal-verification.md#host-results)).
 - Errors: each error of [Errors](#errors) through a call that gives it,
   compared field by field before and after, the staging record included,
@@ -1358,9 +1505,21 @@ the child.
   creator.
 - The boot of the root: the record of the kernel domain with a control
   usage of 1; the root's limits for records of several values; the root's
-  usage of private pages, the pages of its RW segments and its stack; its
-  first capabilities at `0@1` and `1@1` with their rights; and a record
-  with `capability_slots` 1, which stops the boot with `RootSlots`.
+  usage of private pages, the pages of its RW segments and its stack and not
+  the page of the boot information; its first capabilities at `0@1` and
+  `1@1` with their rights; its thread admitted in the class control; the
+  plans in their number and their order; and its initial context. A record
+  with `capability_slots` 1 stops the boot with `RootSlots`, a limit of
+  private pages one below the charge with `QuotaExceeded` and a second boot
+  with `AdmissionRejected`, each with the state as it was; so does a fault
+  at each fault-injection point of the first write set. The first two write
+  sets have 7 and 3 items. After the first write-back, a `clone_kernel_from`
+  that refuses a segment overlapping the lower kernel set, an admission that
+  the scheduler refuses, and a `map_page` that finds no free table, since no
+  plan was executed, give their errors and no plan, and leave the write-set
+  buffer and the copies of the ledger and of the scheduler empty; the other
+  errors of the calls there are excluded as Totality ([Errors](#errors))
+  states.
 - QEMU tests on QEMU virt, from EL0, once the operations exist: the root
   creates an endpoint and a notification and a child from an image of the
   boot bundle with a grant of SEND on an endpoint of its own; the child
@@ -1376,7 +1535,12 @@ the child.
 The module `creation` has no `unsafe` code, no assembly and no MMIO, and
 its entries are those that the [specification](specification.md) of the
 component covers and the planned target `creation` of its
-[proof path](proof.md) is to prove. The effects of a creation on
+[proof path](proof.md) is to prove. The rows of the two paths of the module
+cover the functions that `boot_root` and `acknowledge` reach until the
+refinement proof of the target proves them. The crate root of the core, with
+the functions of the [kernel root](#extractability) and of its groups of
+tables, has a row of its own, which the composition carries. The effects of
+a creation on
 the state of other components that the specification of this component
 does not describe are open obligations: the initialization of an endpoint
 by the IPC component and the reading of the state of a process of the
@@ -1403,9 +1567,12 @@ lends ([objects](../objects/contract.md#extractability)).
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
 | `kernel/src/creation.rs#create_endpoint` (planned) | `code` | Reads and writes (composes `lifecycle::is_alive` and `ipc::init_endpoint` with the occupation, the charge and the installation of the new endpoint) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/creation.rs#spawn_commit` (planned) | `code` | Reads and writes (composes `ledger::admit`, `scheduler::admit` and `scheduler::requeue`, `lifecycle::init`, `Regions::new`, `Pool::free` and `Pool::take`, `Asids::choose` and `Asids::take`, `Space::new`, `Tables::new` and the plans of the mapping of the image, with the occupation, the splits, the charges, the installations and the reservations of the creation) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/creation.rs#acknowledge` (planned) | `code` | Reads and writes (gives the next plan of a commit or of the boot of the root, with `Pool::next` for the frame of each next private page of a commit, and writes the initial context of `Context::new` as the saved context of the new thread) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/creation.rs#boot_root` (planned) | `code` | Reads and writes (composes `QuotaRecord::start_root`, `ledger::admit`, `scheduler::admit`, `lifecycle::init`, `Regions::new`, `Asids::take`, `Space::new`, `Tables::new` and the plans of the mapping of the root, with the occupation, the charges and the installations of the root's first capabilities) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/creation.rs#spawn_commit` (planned) | `code` | Reads and writes (composes `ledger::admit`, `scheduler::admit` and `scheduler::requeue`, `lifecycle::init`, `Regions::new`, `Pool::free` and `Pool::take`, `Asids::choose` and `Asids::take`, `Space::new` and the plans of the mapping of the image, with the occupation, the splits, the charges, the installations and the reservations of the creation) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/creation.rs#acknowledge` | `code` | Reads and writes (gives the next plan of the boot of the root and, planned, of a commit, with `Pool::next` for the frame of each next private page of a commit, and writes the initial context of `Context::new` as the saved context of the new thread) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/creation.rs#boot_root` | `code` | Reads and writes (composes `QuotaRecord::start_root`, `ledger::admit`, `scheduler::admit`, `Asids::take`, `Space::new` and the plans of the mapping of the root, and, planned, `lifecycle::init` and `Regions::new`, with the occupation, the charges and the installations of the root's first capabilities) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/creation.rs` | `code` | - | The refinement proof of the target creation | `0.1` |
+| `kernel/src/creation` | `code` | - | The refinement proof of the target creation | `0.1` |
+| `kernel/src/lib.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 
