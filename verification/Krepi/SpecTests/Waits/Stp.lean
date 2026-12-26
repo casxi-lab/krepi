@@ -202,7 +202,8 @@ def WAIT : Step := wt T 0 10 1
 signal, a timeout, a peer closure and a kill": each ends T's wait once, with
 the bits, `Timeout`, `PeerClosed` and no result, and makes T ready but for the
 kill. A call whose delivery is refused, since the object of its transfer has
-been released, completes with that error. -/
+been released, completes with that error.
+Feature: `krepi.kernel.waits`. -/
 def CompletionsAccepted : Prop :=
   ENDS.map (fun e => obs F [WAIT, e] (get fun s => (rec T s, res T s, run T s))) =
       [.ok ((.none, 1), bits 1, .ready), .ok ((.none, 1), only .timeout, .ready),
@@ -214,7 +215,8 @@ def CompletionsAccepted : Prop :=
 /-- **WAIT-R01, rejected.** Criterion: "a second completion and a completion of
 the previous generation change nothing": after each of the four ends of T's
 wait, and while T's next wait is pending, a completion of the first generation
-with the bits 4 gives no thread and leaves the state as it was. -/
+with the bits 4 gives no thread and leaves the state as it was.
+Feature: `krepi.kernel.waits`. -/
 def CompletionsRejected : Prop :=
   ENDS.map (fun e => obs F [WAIT, e] (kept (·.complete (TR T) 1 (.success (.bits 4))))) =
       List.replicate 4 (.ok (true, none)) ∧
@@ -233,7 +235,8 @@ succeeds": T's wait does, and after it a wait on the word 2 returns at once with
 the bits 2 and takes no generation. A sleep, a wait on a wait set and a call block
 with that last generation as well. The wait, the sleep and the wait on a wait
 set that block take the generation 1, with their source, their entries, their
-deadline and the form of their results, alone in every queue. -/
+deadline and the form of their results, alone in every queue.
+Feature: `krepi.kernel.waits`. -/
 def GenerationsAccepted : Prop :=
   obs F (LAST.take 2) (get (rec T)) = .ok (.notification, 18446744073709551615) ∧
     obs F LAST (get (res T)) = .ok (bits 1) ∧
@@ -253,7 +256,8 @@ def GenerationsAccepted : Prop :=
 
 /-- **WAIT-R02, rejected.** Criterion: "the next wait that would block is
 refused": after the generation $2^{64} - 1$, T's wait on N, its sleep, its wait
-on a wait set and the beginning of a call are `GenerationExhausted`. -/
+on a wait set and the beginning of a call are `GenerationExhausted`.
+Feature: `krepi.kernel.waits`. -/
 def GenerationsRejected : Prop :=
   obs F LAST (fun s => ret (waitBy s T (h 0 1) 0 3)) = .error (.waits .generationExhausted) ∧
     obs F LAST (fun s => ret (sleepBy s T 4 3)) = .error (.waits .generationExhausted) ∧
@@ -267,7 +271,8 @@ def GenerationsRejected : Prop :=
 /-- **WAIT-R03, accepted.** Criterion: "the signals 1, 1, 4 and $2^{63}$ before a
 wait give it $2^{63} + 5$; a signal after a wait that blocked completes it; a
 signal after a completed wait is taken by the next wait": the first wait clears
-the word, and the result of a completed wait stays. -/
+the word, and the result of a completed wait stays.
+Feature: `krepi.kernel.waits`. -/
 def SignalsAccepted : Prop :=
   obs F [sg T 0 1 1, sg T 0 1 1, ks 0 4, ks 0 9223372036854775808]
       (fun s => (waitBy s T (h 0 1) 0 2).map fun (s', r) => (r, word 0 s')) =
@@ -280,7 +285,8 @@ def SignalsAccepted : Prop :=
 /-- **WAIT-R03, rejected.** "A signal of a nonzero set of bits, through a
 capability with SIGNAL", and "A wait through a capability with WAIT": the bits 0
 are `InvalidBits`, a signal through a capability with WAIT alone and a wait
-through one with SIGNAL alone are `PermissionDenied`, and the word stays 1. -/
+through one with SIGNAL alone are `PermissionDenied`, and the word stays 1.
+Feature: `krepi.kernel.waits`. -/
 def SignalsRejected : Prop :=
   obs F [ks 0 1] (fun s => ret (signalBy s T (h 0 1) 0 2)) = .error (.waits .invalidBits) ∧
     obs F [ks 0 1, ins T 8 0 2] (fun s => ret (signalBy s T (h 8 1) 2 2)) =
@@ -297,7 +303,8 @@ leaves its bits for the next wait", "a kill at the deadline finds the wait timed
 out; and three waits whose deadlines pass together time out in the order of the
 rule": the kill at 10 ends nothing; and of the waits of T2 until 8, T1 until 5,
 T0 until 8 and T3 until 9, begun in this order, the expiry at 8 settles T1, T2
-and T0, and T3 keeps waiting. -/
+and T0, and T3 keeps waiting.
+Feature: `krepi.kernel.waits`. -/
 def DeadlinesAccepted : Prop :=
   obs F [WAIT, ex 10, ks 0 4]
       (fun s => (waitBy s T (h 0 1) 0 10).map fun (s', r) => (r, res T s')) =
@@ -310,7 +317,8 @@ def DeadlinesAccepted : Prop :=
 
 /-- **WAIT-R04, rejected.** Criterion: "a wait with the deadline 6 at 6 times out
 with the word 1 kept": it returns at once with `Timeout`, consumes nothing and
-begins no wait. -/
+begins no wait.
+Feature: `krepi.kernel.waits`. -/
 def DeadlinesRejected : Prop :=
   obs F [ks 0 1] (fun s => (waitBy s T (h 0 1) 6 6).map fun (s', r) => (r, word 0 s', rec T s')) =
     .ok (.results (.only .timeout), 1, .none, 0)
@@ -320,7 +328,8 @@ def DeadlinesRejected : Prop :=
 /-- **WAIT-R05, accepted.** Criterion: "sleeps until 0, until the time of the
 call and until one tick later behave as the rule states": T's sleep until 6 at 5
 blocks, still at 5, and the expiry at 6 ends it with success and makes T
-ready. -/
+ready.
+Feature: `krepi.kernel.waits`. -/
 def SleepsAccepted : Prop :=
   (sleepBy F T 6 5).map (·.2) = .ok .blocked ∧
     obs F [sl T 6 5, ex 5] (get fun s => (rec T s, run T s)) = .ok ((.sleep, 1), .blocked) ∧
@@ -329,7 +338,8 @@ def SleepsAccepted : Prop :=
 
 /-- **WAIT-R05, rejected.** "A sleep until a time not later than the time of its
 call, 0 among them, returns at once without blocking": sleeps until 0, 4 and 5
-at 5 give success and begin no wait. -/
+at 5 give success and begin no wait.
+Feature: `krepi.kernel.waits`. -/
 def SleepsRejected : Prop :=
   [0, 4, 5].map (fun d => (sleepBy F T d 5).map fun (s, r) => (r, rec T s)) =
     List.replicate 3 (.ok (.results (.only .success), .none, 0))
@@ -340,7 +350,8 @@ def SleepsRejected : Prop :=
 position": U registers N2 through `0@1` and E, whose bound thread it is, through
 `1@1`, each at each position. "A registration stays across waits until it is
 removed": after a wait on the wait set that a signal ends, both registrations
-stay, and the removal of one leaves the other; and a removal at each position. -/
+stay, and the removal of one leaves the other; and a removal at each position.
+Feature: `krepi.kernel.waits`. -/
 def RegistrationsAccepted : Prop :=
   [0, 1, 2, 3].map (fun p => obs F [ad U p 0] (get (regs U))) =
       [.ok [some (NR 1), none, none, none], .ok [none, some (NR 1), none, none],
@@ -364,7 +375,8 @@ the removal of a free one `PositionEmpty`; T's registration of E, bound to U,
 through a capability with RECEIVE `NotReceiver`; and U's of E through one with SEND
 alone and of N2 through one with SIGNAL alone, where the requirement says "a
 notification through a capability with WAIT, or an endpoint through a capability with
-RECEIVE", `PermissionDenied`. -/
+RECEIVE", `PermissionDenied`.
+Feature: `krepi.kernel.waits`. -/
 def RegistrationsRejected : Prop :=
   (addSourceBy F U 4 (h 0 1)).map (·.2) = .error (.waits .invalidPosition) ∧
     (removeSourceBy F U 4).map (·.2) = .error (.waits .invalidPosition) ∧
@@ -390,7 +402,8 @@ ready; N3 released during the wait is reported removed; and after the report of
 a signal of 4 a wait takes the bits 4. E0 released before the wait is none of the
 endpoints of `sources`, and position 1 is reported removed and cleared; and so is
 N1 at position 1, registered through a copy of a capability of T1 whose revocation
-is pending, and through a capability of its own that T0 has closed. -/
+is pending, and through a capability of its own that T0 has closed.
+Feature: `krepi.kernel.waits`. -/
 def ReportsAccepted : Prop :=
   obs F4 (SET ++ [rl 3, ks 0 1])
       (fun s => (waitSetWaitBy s T0 0 2).map fun (s', r) => (r, regs T0 s', word 0 s')) =
@@ -416,7 +429,8 @@ def ReportsAccepted : Prop :=
 /-- **WAIT-R07, rejected.** "A wait set without a registration is refused", with
 `EmptyWaitSet`; and a wait whose deadline has passed, when it is made or while
 it blocks, ends with `Timeout` and no report, the registrations as they
-were. -/
+were.
+Feature: `krepi.kernel.waits`. -/
 def ReportsRejected : Prop :=
   (waitSetWaitBy F4 T0 0 1).map (·.2) = .error (.waits .emptyWaitSet) ∧
     obs F4 (SET ++ [rl 3, ks 0 1])
@@ -437,7 +451,8 @@ notification, the first that began to wait directly, and only when no thread
 waits on it directly the first of its wait-set waiters; of a call queued on an
 endpoint, its bound thread when that waits on its wait set": three signals of
 N3 complete T2, T1 and T0, the last with a report that keeps the word; and T3's
-call to E0 completes T0. -/
+call to E0 completes T0.
+Feature: `krepi.kernel.waits`. -/
 def WinnersAccepted : Prop :=
   obs F4 QUEUE (fun s => ret (kernelSignal s (NR 3) 1)) = .ok (some (TR T2)) ∧
     obs F4 (QUEUE ++ [ks 3 1]) (fun s => ret (kernelSignal s (NR 3) 2)) = .ok (some (TR T1)) ∧
@@ -453,7 +468,8 @@ def WinnersAccepted : Prop :=
 /-- **WAIT-R08, rejected.** "Each event completes at most one waiter", and "The
 other waiters keep waiting": after the first signal, T0 and T1 wait on N3 as
 before, in their order, with no result, and the word is 0; and a call to E0
-does not end a wait of T0 on N0. -/
+does not end a wait of T0 on N0.
+Feature: `krepi.kernel.waits`. -/
 def WinnersRejected : Prop :=
   obs F4 (QUEUE ++ [ks 3 1]) (get fun s => (rec T0 s, res T0 s, word 3 s)) =
       .ok ((.waitSet, 1), none, 0) ∧
@@ -473,7 +489,8 @@ def BLOCKED : List (List Step) :=
 /-- **WAIT-R09, accepted.** Criterion: "the kill of a thread blocked in each kind
 of wait leaves no queue naming it": the kill at 2 ends the wait, writes no
 result and leaves T0 blocked and in no queue of this component or of an
-endpoint. -/
+endpoint.
+Feature: `krepi.kernel.waits`. -/
 def CancellationsAccepted : Prop :=
   BLOCKED.map (fun l => obs F4 (l ++ [kl T0 2])
       (get fun s => (rec T0 s, res T0 s, run T0 s, named T0 s))) =
@@ -482,7 +499,8 @@ def CancellationsAccepted : Prop :=
 /-- **WAIT-R09, rejected.** "A timeout whose deadline passes in the transition of
 the kill wins against the kill", which then has no effect, in each kind of wait,
 a sleep with success; and `cancel` of a thread without a wait changes nothing,
-and the kill of a paused thread clears its pause and keeps its outcome. -/
+and the kill of a paused thread clears its pause and keeps its outcome.
+Feature: `krepi.kernel.waits`. -/
 def CancellationsRejected : Prop :=
   BLOCKED.map (fun l => obs F4 (l ++ [ex 10]) (fun s => (kill s T0 10).map fun (s', b) =>
       (b, (res T0 s').map (·.results.status), rec T0 s'))) =
@@ -520,7 +538,8 @@ the pause and its end at its step hold": the pending transition ends T0's wait
 as revoked and T2's with position 1 reported removed, each paused; the step
 that removes the two copies makes both ready with their results; a call through
 a copy of a capability to E1 ends and pauses in the same way; and so does T0's
-receive on E0 through a copy, which the next step makes ready. -/
+receive on E0 through a copy, which the next step makes ready.
+Feature: `krepi.kernel.waits`. -/
 def RevocationsAccepted : Prop :=
   [T0, T2].map (fun i => obs F4 REVOKED (get (paused i))) =
       [.ok ⟨only .revoked, some (cap T0 8), .blocked⟩,
@@ -539,7 +558,8 @@ def RevocationsAccepted : Prop :=
 /-- **WAIT-R10, rejected.** Only "every wait through a capability of its subtree
 settles": T3's wait on N1, through a capability outside the subtree, stays
 pending; and T0's pause ends only with the capability that it names: `unpause`
-with another one gives no thread and changes nothing. -/
+with another one gives no thread and changes nothing.
+Feature: `krepi.kernel.waits`. -/
 def RevocationsRejected : Prop :=
   obs F4 REVOKED (get fun s => (rec T3 s, s.waits.queue (.waiters 1))) =
       .ok ((.notification, 1), [T3]) ∧
@@ -554,7 +574,8 @@ registration": the release of N3 with the waiters of `QUEUE` ends the waits of
 T0, T2 and T1 in this order, T0's with position 3 reported removed and the
 direct ones with `PeerClosed`. The release of E0 ends the wait of T0, its bound
 thread, on `SET`: position 1 is reported removed and alone cleared, and T0 is
-ready. -/
+ready.
+Feature: `krepi.kernel.waits`. -/
 def ReleasesAccepted : Prop :=
   obs F4 QUEUE (fun s => ret (releaseNotification s (NR 3))) = .ok [T0, T2, T1] ∧
     obs F4 (QUEUE ++ [rl 3]) (get fun s => (res T0 s, res T2 s, res T1 s)) =
@@ -568,7 +589,8 @@ bound thread U waits on a wait set without it, give none and change nothing;
 and "after its release a capability to it fails its lookup, and its word
 is cleared": after the release of N with the word 1, a signal and a wait through
 T's capability and a signal by the reference are `StaleReference`, and the word
-is 0. -/
+is 0.
+Feature: `krepi.kernel.waits`. -/
 def ReleasesRejected : Prop :=
   obs F [ks 0 1] (kept (·.drain (.notification (NR 0)))) = .ok (true, none) ∧
     obs F [ad U 0 0, sw U 0 1] (kept (·.drain (.endpoint (ER 0) (TR U)))) = .ok (true, none) ∧
@@ -586,7 +608,8 @@ def ReleasesRejected : Prop :=
 the same results": T's wait with the deadline 10 at 9 leaves the same state of
 this component after calls at 1 and at 8 that begin no wait, so only its own
 time counts; and the deadline $2^{64} - 1$ blocks at the last time, $2^{63} -
-1$, whose expiry does not reach it. -/
+1$, whose expiry does not reach it.
+Feature: `krepi.kernel.waits`. -/
 def TimesAccepted : Prop :=
   obs F [sl T 0 1, wt T 0 10 9] (get (·.waits)) = obs F [sl T 0 8, wt T 0 10 9] (get (·.waits)) ∧
     obs F [sl T 0 1, wt T 0 10 9] (get (rec T)) = .ok (.notification, 1) ∧
@@ -596,7 +619,8 @@ def TimesAccepted : Prop :=
 /-- **WAIT-R12, rejected.** "Every entry that depends on time takes the time of
 its transition as an argument": with the deadline 10, a wait, a sleep and a wait
 on a wait set block at 9 and return at once at 10, with `Timeout` but for the
-sleep, and the beginning of a call is refused at 10. -/
+sleep, and the beginning of a call is refused at 10.
+Feature: `krepi.kernel.waits`. -/
 def TimesRejected : Prop :=
   [9, 10].map (fun t => (waitBy F T (h 0 1) 10 t).map (·.2)) =
       [.ok .blocked, .ok (.results (.only .timeout))] ∧
@@ -619,7 +643,8 @@ def refused (i : Nat) : List Step :=
 /-- **WAIT-R13, accepted.** Criterion: "a call that gives it leaves every field
 compared before and after unchanged": the refused calls of T and of U leave the
 fixture as it was, and T's wait after those of T and its completion after those
-of U are as without them. -/
+of U are as without them.
+Feature: `krepi.kernel.waits`. -/
 def NoChangeAccepted : Prop :=
   obs F (refused T ++ refused U) (get fun s => decide (s = F)) = .ok true ∧
     obs F (refused T ++ [WAIT] ++ refused U ++ [ks 0 1])
@@ -629,7 +654,8 @@ def NoChangeAccepted : Prop :=
 that gives it": each gives its error and no state, in the order of the error
 table; those of WAIT-R02, WAIT-R06 and WAIT-R07 are in their tests. The
 capability `8@1` of T0 descends from one of T1 whose revocation is pending, and
-that of T is the source of a pending move. -/
+that of T is the source of a pending move.
+Feature: `krepi.kernel.waits`. -/
 def NoChangeRejected : Prop :=
   (signalBy F T (h 0 1) 0 1).map (·.2) = .error (.waits .invalidBits) ∧
     (waitBy F T (h 12 1) 0 1).map (·.2) = .error (.waits .invalidHandle) ∧
