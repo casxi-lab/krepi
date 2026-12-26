@@ -1,7 +1,9 @@
 //! The sources of the core that may reach the words of an entry, read as
 //! text: the modules other than `objects` and `capabilities` name none of
 //! the functions by which a write set replaces a copy or a count changes in
-//! place, and no word of an entry. The compiler cannot refuse this: the
+//! place, and no word of an entry, except that `creation` replaces the copy
+//! of a quota record, for the limits and the charges of a new process. The
+//! compiler cannot refuse this: the
 //! objects component keeps the entries without a meaning and `capabilities`
 //! gives them theirs, so what lies between the two is visible in the whole
 //! crate.
@@ -12,7 +14,8 @@ use super::*;
 use std::path::Path;
 use std::string::{String, ToString};
 
-/// The names that only the two modules use, each as the tokens of its use: a
+/// The names that only the two modules use, `set_record` also `creation`,
+/// each as the tokens of its use: a
 /// method call or a path of its type, the field, or the type of an entry.
 const NAMES: [&[&str]; 8] = [
     &["set_entry"],
@@ -24,6 +27,10 @@ const NAMES: [&[&str]; 8] = [
     &[".", "words"],
     &["CapabilityEntry"],
 ];
+
+/// The one of the names that `creation` uses as well: the method call that
+/// replaces the copy of a quota record.
+const OF_CREATION: &[&str] = NAMES[2];
 
 /// The tokens of a source without its comments and its literals: each
 /// identifier or number, and each other character that is not a space. It
@@ -85,6 +92,19 @@ fn names(tokens: &[String], name: &[&str]) -> bool {
     tokens.windows(name.len()).any(|window| window == name)
 }
 
+/// The module of the source at the path below `kernel/src`.
+fn module(path: &str) -> &str {
+    path.split(['/', '.']).next().expect("a module")
+}
+
+/// The first of the names that the source at the path, of a module other than
+/// the two, holds and may not use.
+fn refused(path: &str, tokens: &[String]) -> Option<String> {
+    let allowed = |name| module(path) == "creation" && name == OF_CREATION;
+    let mut used = NAMES.into_iter().filter(|name| names(tokens, name));
+    used.find(|name| !allowed(*name)).map(|name| name.concat())
+}
+
 /// The production sources below the directory: every Rust file but a test
 /// module, by its path below `kernel/src`.
 fn sources(root: &Path, below: &str, found: &mut Vec<(String, String)>) {
@@ -108,19 +128,20 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut found = Vec::new();
     sources(&root, "", &mut found);
-    let (own, others): (Vec<_>, Vec<_>) = found.into_iter().partition(|(path, _)| {
-        let module = path.split(['/', '.']).next();
-        ["objects", "capabilities"].map(Some).contains(&module)
-    });
-    // The sources of every other module, such as these two, were read.
-    for path in ["lib.rs", "ledger/copies.rs", "scheduler/copies.rs"] {
+    let (own, others): (Vec<_>, Vec<_>) = found
+        .into_iter()
+        .partition(|(path, _)| ["objects", "capabilities"].contains(&module(path)));
+    // The sources of every other module, such as these, were read.
+    for path in [
+        "lib.rs",
+        "ledger/copies.rs",
+        "scheduler/copies.rs",
+        "creation/root.rs",
+    ] {
         assert!(others.iter().any(|(other, _)| other == path), "{path}");
     }
     for (path, text) in &others {
-        let tokens = tokens_of(path, text);
-        for name in NAMES {
-            assert!(!names(&tokens, name), "{path} names {}", name.concat());
-        }
+        assert_eq!(refused(path, &tokens_of(path, text)), None, "{path}");
     }
     // The names are those of the two modules, so a new name is not missed.
     let mut tokens_of_own = Vec::new();
@@ -132,6 +153,35 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
         assert!(names(&tokens_of_own, &[".", function, "("]), "{function}");
     }
     assert!(names(&tokens_of_own, &["pub", "(", "crate", ")", "words"]));
+}
+
+/// `creation` may replace the copy of a quota record by the method call, and
+/// may use no other name; no other module may use that one either.
+#[test]
+fn only_creation_may_replace_a_record() {
+    let refused = |path: &str, source: &str| {
+        let tokens = tokens(source).expect("no refusal");
+        refused(path, &tokens)
+    };
+    let record = "buffer.set_record(key, r)";
+    for path in ["creation.rs", "creation/root.rs"] {
+        assert_eq!(refused(path, record), None, "{path}");
+        for source in [
+            "b.set_entry(p, s, e)",
+            "t.set_capability_count(p, s, n)",
+            "WriteSet::set_record(b, key, r)",
+            "t.entries()",
+            "ObjectTable::entries(t)",
+            "e.words",
+            "CapabilityEntry",
+        ] {
+            let both = std::format!("{record}; {source}");
+            assert!(refused(path, &both).is_some(), "{path}: {source}");
+        }
+    }
+    for path in ["lib.rs", "ledger/creation.rs", "creations.rs", "vm.rs"] {
+        assert_eq!(refused(path, record).as_deref(), Some(".set_record"));
+    }
 }
 
 #[test]
