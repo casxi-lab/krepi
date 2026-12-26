@@ -27,9 +27,9 @@ use super::qualify::{self, conclusion, lake};
 use super::receipt::{Command, Role};
 use super::registry::{self, Target, declared_axioms};
 use super::run::{self, Gate, Phase, Request};
-use super::toolchain::sha256;
 use super::{inventory, merge, premises, waiver};
-use crate::repo::{Entry, Tree};
+use crate::common::digest::sha256;
+use crate::common::repo::{Entry, Tree};
 
 /// The name of the phase, and the first part of the name of its units.
 pub const PHASE: &str = "base";
@@ -1660,9 +1660,9 @@ pub(crate) mod tests {
         let staged = fs::read_to_string(stage(&done).join("KrepiGen/Qual/Arithmetic/Funs.lean"));
         assert_eq!(staged.expect("the generated file"), native);
         // The scan reads only the checkout, which has no native decision.
-        let tree = crate::repo::Tree::load(fixture.root()).expect("the checkout");
+        let tree = crate::common::repo::Tree::load(fixture.root()).expect("the checkout");
         assert_eq!(
-            crate::check::lean_problems(&tree, &LAYOUT),
+            crate::formal::lean::lean_problems(&tree, &LAYOUT),
             Vec::<String>::new()
         );
     }
@@ -3062,7 +3062,7 @@ pub(crate) mod tests {
         fixture.write(&at("Cargo.toml"), manifest);
         fixture.write(&at("src/lib.rs"), "#![no_std]\n");
         let manifest = fixture.root().join(at("Cargo.toml"));
-        let locked = Command::new(crate::check::cargo())
+        let locked = Command::new(crate::common::command::cargo())
             .args(["generate-lockfile", "--offline", "--manifest-path"])
             .arg(&manifest)
             .status();

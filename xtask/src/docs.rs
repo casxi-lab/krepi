@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::COMMANDS;
-use crate::repo::{self, Tree};
+use crate::common::repo::{self, Tree};
 
 /// The marker that exempts a mention of a command that does not exist yet.
 pub const PLANNED: &str = "(planned)";

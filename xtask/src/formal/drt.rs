@@ -28,8 +28,9 @@ use walkdir::WalkDir;
 use super::outcome::{self, Site::BaseBuild};
 use super::toolchain::environment::{self, RunDirs, Tool::LakeEnvLean};
 use super::{Layout, base, lean, process, registry, run, toolchain};
-use crate::check::{GATE_FLAGS, REPLAYED, cargo};
-use crate::repo::Tree;
+use crate::common::command::{GATE_FLAGS, REPLAYED, cargo};
+use crate::common::digest;
+use crate::common::repo::Tree;
 use report::Source;
 use wire::{Answer, Request, Response};
 
@@ -138,7 +139,7 @@ impl Options {
 /// of the comparison, or `FAILED` and why it could not compare, and exits
 /// with 1 unless the comparison passed.
 pub fn command(root: &Path, matches: &ArgMatches) -> ExitCode {
-    process::init();
+    crate::common::process::init();
     let options = Options::of(matches);
     let given = |name: &str| matches.get_one::<PathBuf>(name).cloned();
     let passed = match given("kernel").zip(given("mutant")) {
@@ -213,7 +214,7 @@ fn outer(root: &Path, options: &Options, image: bool) -> Result<bool, String> {
     // A stop signal kills the client and removes the container, as in the
     // formal step of `cargo xtask check`.
     let status = loop {
-        if process::stop_signal().is_some() {
+        if crate::common::process::stop_signal().is_some() {
             let _ = client.kill();
             let _ = client.wait();
             let _ = remove();
@@ -560,7 +561,7 @@ fn inner(
         <[_; 2]>::try_from(sides).map_err(|_| "two sides")?;
     let compared = report::Compared {
         sequences: &made,
-        sha256: toolchain::sha256(text.as_bytes()),
+        sha256: digest::sha256(text.as_bytes()),
         positive: report::differences(&made, &spec, &kernel, &source),
         negatives: [
             report::differences(&made, &spec, &mutant, &source),

@@ -2,6 +2,7 @@
 //! `cargo xtask <command>`.
 
 mod check;
+mod common;
 mod docs;
 mod formal;
 mod image;
@@ -9,9 +10,6 @@ mod manifests;
 mod receipt;
 mod record;
 mod release;
-mod repo;
-#[cfg(test)]
-mod scratch;
 mod subset;
 mod suite;
 mod toolchain;
@@ -20,12 +18,8 @@ mod workflows;
 
 use std::process::ExitCode;
 
-/// A command of `cargo xtask`, possibly with subcommands of its own.
-pub struct Command {
-    pub name: &'static str,
-    pub about: &'static str,
-    pub subcommands: &'static [Command],
-}
+use common::command::Command;
+use common::repo;
 
 /// Every command that `cargo xtask` provides. The documentation check
 /// accepts a `cargo xtask` mention only when it names one of these.

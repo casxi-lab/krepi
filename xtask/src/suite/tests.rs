@@ -8,7 +8,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::AtomicI32;
 
 use super::*;
-use crate::scratch::Scratch;
+use crate::common::scratch::Scratch;
 use krepi_tools::qemu_boot;
 
 /// The test image's line, written by hand.
@@ -80,7 +80,8 @@ fn boot_suite(name: &str) -> String {
 
 #[test]
 fn the_manifest_holds_the_suites_of_the_test_image_and_of_the_qemu_boot_suite() {
-    let text = fs::read_to_string(crate::repo::root().join(MANIFEST)).expect("the manifest");
+    let text =
+        fs::read_to_string(crate::common::repo::root().join(MANIFEST)).expect("the manifest");
     let suites = load(&text).expect("the manifest keeps the rules");
     let test_elf = Suite {
         name: "test-elf".to_string(),
@@ -380,7 +381,8 @@ fn each_line_runs_its_cases() {
     // The manifest of the repository: the slow case runs only with --slow,
     // and the QEMU boot suite runs all its cases for a change of the kernel
     // or of the host tools and on main, and none for one of the docs.
-    let text = fs::read_to_string(crate::repo::root().join(MANIFEST)).expect("the manifest");
+    let text =
+        fs::read_to_string(crate::common::repo::root().join(MANIFEST)).expect("the manifest");
     let manifest = load(&text).expect("the manifest");
     let boot: Vec<String> = (qemu_boot::CASES.iter())
         .map(|boot| boot.name.to_string())
@@ -455,7 +457,7 @@ fn the_changed_paths_are_those_since_the_merge_base() {
 
 /// Writes the test image into `dir` with a commit.
 fn images(dir: &Path) -> Record {
-    let root = crate::repo::root();
+    let root = crate::common::repo::root();
     image::write(&root, dir, &[image::TEST_ELF], &"0".repeat(40)).expect("write the images")
 }
 

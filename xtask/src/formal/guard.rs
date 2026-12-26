@@ -22,8 +22,8 @@ use super::paths::{self, Files, Git, tree_records};
 use super::qualify::is_module;
 use super::registry::{self, Mutant, Target};
 use super::run::Phase;
-use super::toolchain::is_hex;
-use crate::manifests::USER;
+use crate::common::digest::is_hex;
+use crate::common::workspace::USER;
 
 /// `verification/statements.json`: the statement hash and the statements.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -448,7 +448,7 @@ pub fn load_statements(text: &str, layout: &Layout) -> Result<Statements, String
 /// the Lean files of that project, but of those of its own layout.
 pub fn in_calibration(path: &str, layout: &Layout) -> bool {
     let calibration = Layout::CALIBRATION.project;
-    layout.project != calibration && crate::repo::is_within(path, calibration)
+    layout.project != calibration && crate::common::repo::is_within(path, calibration)
 }
 
 /// Whether the repository path `path` lies on the statement side: a Lean
@@ -607,7 +607,7 @@ fn check(git: &mut dyn Git, text: &str, layout: &Layout, work: &Path) -> Result<
         record.proofs.extend(proof.then(|| path.to_string()));
         record.sources.extend(source.then(|| path.to_string()));
         let pin = [layout.toolchain, layout.extraction].contains(&path)
-            || crate::repo::is_within(path, layout.tooling);
+            || crate::common::repo::is_within(path, layout.tooling);
         record.pins.extend(pin.then(|| path.to_string()));
         let registry = registries.contains(&path);
         if !(side || proof || statements || registry) {

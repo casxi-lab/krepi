@@ -10,8 +10,8 @@
 use yaml_rust2::{Yaml, YamlLoader};
 
 use super::Lane;
-use crate::repo::Tree;
-use crate::scratch::Scratch;
+use crate::common::repo::Tree;
+use crate::common::scratch::Scratch;
 
 /// The workflow files of the lines and of the record workflow.
 const LINES: [&str; 5] = [
@@ -35,7 +35,7 @@ const SUMMARY: &str = "check summary";
 
 /// The tracked workflow files with their YAML documents.
 fn workflows() -> Vec<(String, Yaml)> {
-    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
     (tree.texts())
         .filter(|(path, _)| crate::workflows::is_workflow(path))
         .map(|(path, text)| (path.to_string(), parse(text)))
@@ -430,7 +430,7 @@ fn qemu_boot_problems(document: &Yaml) -> Vec<String> {
 
 #[test]
 fn the_qemu_boot_suite_runs_in_a_job_of_its_own_that_the_summary_waits_for() {
-    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
     let text = tree.text(LINES[0]).expect("tracked");
     assert_eq!(qemu_boot_problems(&parse(text)), Vec::<String>::new());
     // A summary that does not wait for the job.
@@ -511,7 +511,7 @@ fn formal_job_problems(document: &Yaml) -> Vec<String> {
 
 #[test]
 fn the_formal_step_runs_in_a_job_of_its_own_and_each_lane_in_one_job() {
-    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
     let text = tree.text(LINES[0]).expect("tracked");
     assert_eq!(formal_job_problems(&parse(text)), Vec::<String>::new());
     // The job uploads its receipt and its ledger by the names that the
@@ -1202,7 +1202,7 @@ fn limits_step(registry: &str, event: &str, mutants: &str) -> (Option<i32>, Stri
         "Compute the limits from the registered budgets",
     );
     let script = step["run"].as_str().expect("a script");
-    let scratch = crate::scratch::Scratch::temporary("limits");
+    let scratch = crate::common::scratch::Scratch::temporary("limits");
     scratch.write("verification/targets.json", registry);
     scratch.write("verification/lanes.json", r#"{"schema": 1, "lanes": []}"#);
     scratch.write("step.sh", script);
@@ -1870,7 +1870,7 @@ fn the_calibration_checks_that_the_comparator_rejects_its_fixed_challenges() {
         ("3.stderr", format!("note\nerror: {ILLEGAL_AXIOM}\n")),
     ];
     let judge = |receipt: &str, logs: &[(&str, String)]| {
-        let scratch = crate::scratch::Scratch::temporary("challenges");
+        let scratch = crate::common::scratch::Scratch::temporary("challenges");
         scratch.write("script.sh", script);
         scratch.write(
             "artifacts/formal/runs/q/receipt.json",
@@ -2315,7 +2315,7 @@ fn a_re_run_of_an_older_run_of_a_pull_request_fails_the_six_checks() {
     }
     // With bash and a stand-in of gh that records its arguments and prints
     // the newest run of the head, or fails.
-    let scratch = crate::scratch::Scratch::temporary("re-run");
+    let scratch = crate::common::scratch::Scratch::temporary("re-run");
     let gh =
         "printf '%s\\n' \"$*\" > \"$GH_ARGS\"\n[ -z \"$GH_FAIL\" ] || exit 1\necho \"$NEWEST\"\n";
     let path = stand_in(&scratch, "bin/gh", gh);
@@ -2716,7 +2716,7 @@ fn the_scoped_jobs_run_the_affected_planned_targets_alone() {
         return;
     }
     let decide = |impact: Option<&str>| {
-        let scratch = crate::scratch::Scratch::temporary("decision");
+        let scratch = crate::common::scratch::Scratch::temporary("decision");
         if let Some(impact) = impact {
             scratch.write("artifacts/formal/impact.txt", impact);
         }
@@ -2972,7 +2972,7 @@ fn every_main_command_of_the_lines_runs_under_its_deadline() {
     assert_eq!(count, 13);
     // The script passes both stop signals on to `timeout`, which it starts
     // with SIGINT not ignored, and waits for the command.
-    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
     let script = tree.text(DEADLINE).expect("the script is tracked");
     for text in [
         "trap 'forward INT' INT",
@@ -3117,7 +3117,7 @@ fn the_deadline_script_passes_on_a_stop_signal_and_waits_for_the_command() {
     }
     // A command that, on SIGINT, takes a second to write a file and then
     // exits with 3.
-    let scratch = crate::scratch::Scratch::temporary("deadline");
+    let scratch = crate::common::scratch::Scratch::temporary("deadline");
     scratch.write(
         "command.sh",
         "trap 'sleep 1; echo stopped > \"$1\"; exit 3' INT\necho started > \"$2\"\n\
@@ -3129,7 +3129,7 @@ fn the_deadline_script_passes_on_a_stop_signal_and_waits_for_the_command() {
     let mut script = Command::new("env")
         .arg("--default-signal=INT")
         .arg("bash")
-        .arg(crate::repo::root().join(DEADLINE))
+        .arg(crate::common::repo::root().join(DEADLINE))
         .args(["30s", "5s", "bash"])
         .args([path("command.sh"), path("stopped"), path("started")])
         .stdin(Stdio::null())
@@ -3160,10 +3160,10 @@ fn the_deadline_script_writes_the_status_of_the_command_when_asked() {
         eprintln!("skipped: GNU env and GNU timeout are not on the path");
         return;
     }
-    let scratch = crate::scratch::Scratch::temporary("deadline-status");
+    let scratch = crate::common::scratch::Scratch::temporary("deadline-status");
     let run = |args: &[&str]| {
         let output = Command::new("bash")
-            .arg(crate::repo::root().join(DEADLINE))
+            .arg(crate::common::repo::root().join(DEADLINE))
             .args(args)
             .current_dir(&scratch.0)
             .stdin(Stdio::null())
@@ -3723,7 +3723,7 @@ fn the_measure_scripts_run_with_the_flags_of_the_runner() {
     );
     // The wrapper fails with the status of the first command of the body
     // that fails, behind the `tee` of its log, and keeps what came before.
-    let scratch = crate::scratch::Scratch::temporary("measure");
+    let scratch = crate::common::scratch::Scratch::temporary("measure");
     let wrapped = wrapper.trim_matches('\'');
     for (body, code, log) in [
         ("echo a\nfalse\necho b\n", Some(1), "a\n"),
@@ -3769,13 +3769,13 @@ pub(super) fn skip_formal_problems(files: &[(&str, &str)]) -> Vec<String> {
 /// The tracked files below `.github/` with their texts.
 pub(super) fn github(tree: &Tree) -> Vec<(&str, &str)> {
     (tree.texts())
-        .filter(|(path, _)| crate::repo::is_within(path, ".github"))
+        .filter(|(path, _)| crate::common::repo::is_within(path, ".github"))
         .collect()
 }
 
 #[test]
 fn no_workflow_passes_skip_formal() {
-    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
     let files = github(&tree);
     assert!(files.iter().any(|(path, _)| *path == LINES[0]), "{files:?}");
     assert!(files.iter().any(|(path, _)| *path == DEADLINE), "{files:?}");
@@ -3890,7 +3890,7 @@ fn the_lines_pull_the_pinned_image_and_require_the_formal_step() {
         Some("steps.cargo.outputs.cache-hit != 'true'")
     );
     // The pull names the fields of the pin.
-    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
     let pin = tree.text(crate::formal::Layout::PRODUCTION.image_pin);
     let pinned = crate::formal::toolchain::image_pin(pin.expect("the pin"));
     assert!(pinned.is_some());
@@ -3988,7 +3988,7 @@ fn drt_step_problems(documents: &[Yaml]) -> Vec<String> {
 fn the_differential_random_tests_replay_the_corpus_and_run_each_night() {
     let lines = LINES.map(workflow);
     assert_eq!(drt_step_problems(&lines), Vec::<String>::new());
-    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
     let texts = [0, 1, 2].map(|at| tree.text(LINES[at]).expect("tracked"));
     let run = format!("exec bash {DEADLINE} 1m 30s {} --replay {CORPUS}", DRT.1);
     let step = format!(
@@ -4029,8 +4029,8 @@ fn the_differential_random_tests_replay_the_corpus_and_run_each_night() {
 
 #[test]
 fn the_gate_flags_of_the_formal_step_are_those_of_the_workflows() {
-    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
-    let expected = format!("GATE_FLAGS: \"{}\"", crate::check::GATE_FLAGS);
+    let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
+    let expected = format!("GATE_FLAGS: \"{}\"", crate::common::command::GATE_FLAGS);
     let mut files = Vec::new();
     for (path, text) in (tree.texts()).filter(|(path, _)| crate::workflows::is_workflow(path)) {
         for line in text
@@ -4180,7 +4180,7 @@ fn the_caches_are_restored_by_the_lines_and_saved_only_from_main() {
     );
     assert_eq!(deadline_problems(&cache, false), (1, Vec::new()));
     // A push that changes a file of a key builds the caches again.
-    let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+    let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
     let locks: Vec<String> = (crate::check::WORKSPACES.iter())
         .map(|workspace| format!("{workspace}/Cargo.lock"))
         .collect();

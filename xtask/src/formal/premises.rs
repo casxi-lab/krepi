@@ -1398,8 +1398,8 @@ pub(crate) mod tests {
     use std::fs;
 
     use super::*;
-    use crate::formal::toolchain::sha256;
-    use crate::repo::{self, Tree};
+    use crate::common::digest::sha256;
+    use crate::common::repo::{self, Tree};
 
     const LAYOUT: Layout = Layout::PRODUCTION;
 

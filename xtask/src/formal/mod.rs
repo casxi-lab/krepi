@@ -41,7 +41,7 @@ use std::process::ExitCode;
 use clap::builder::NonEmptyStringValueParser;
 use clap::{Arg, ArgAction, ArgMatches, value_parser};
 
-use crate::Command;
+use crate::common::command::Command;
 
 /// The paths and names of the repository that the formal commands use.
 #[derive(Debug, Clone, Copy)]
@@ -113,8 +113,8 @@ pub struct Layout {
 impl Layout {
     /// The layout of the production kernel.
     pub const PRODUCTION: Layout = Layout {
-        kernel: crate::manifests::KERNEL,
-        package: crate::manifests::KERNEL_PACKAGE,
+        kernel: crate::common::workspace::KERNEL,
+        package: crate::common::workspace::KERNEL_PACKAGE,
         qualification: "verification/qualification",
         cases: "verification/qualification/cases.json",
         extraction: "verification/extraction.toml",
@@ -345,8 +345,8 @@ pub fn run(root: &Path, args: &[&str]) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifests;
-    use crate::repo::{self, Tree};
+    use crate::common::repo::{self, Tree};
+    use crate::common::workspace;
 
     fn read(args: &[&str]) -> Result<ArgMatches, clap::Error> {
         cli().try_get_matches_from(std::iter::once("formal").chain(args.iter().copied()))
@@ -726,7 +726,7 @@ mod tests {
                 "{file}"
             );
         }
-        let package = manifests::root_package(tree.text(&manifest).expect("the manifest"));
+        let package = workspace::root_package(tree.text(&manifest).expect("the manifest"));
         assert_eq!(package, Ok(Some(layout.package.to_string())));
         assert_ne!(layout.package, production.package);
         let shared = |layout: &Layout| {

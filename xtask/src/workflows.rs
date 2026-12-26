@@ -59,8 +59,7 @@
 use yaml_rust2::parser::{Event, Parser};
 use yaml_rust2::scanner::Marker;
 
-/// The directory that GitHub reads workflows from.
-pub const DIR: &str = ".github/workflows";
+use crate::common::repo::WORKFLOWS as DIR;
 
 /// The trigger that rule 1 rejects.
 const PULL_REQUEST_TARGET: &str = "pull_request_target";

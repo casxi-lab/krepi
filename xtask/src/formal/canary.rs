@@ -33,7 +33,8 @@ use super::outcome::{self, Status};
 use super::receipt::{BASE_RECORD, Receipt};
 use super::toolchain::{self, HOSTS, Sources};
 use super::{Layout, comparator, lanes, merge, qualify, registry, run};
-use crate::Command;
+use crate::common::command::Command;
+use crate::common::digest;
 
 /// The directory of the canary's own files, below the repository root: the
 /// trees of Aeneas main and of its Charon, the downloads, the exit statuses
@@ -394,7 +395,7 @@ fn trees(root: &Path, layout: &Layout) -> Result<BTreeMap<&'static str, String>,
     let [linux, darwin] = HOSTS.map(url);
     Ok(BTreeMap::from([
         ("/aeneas/commit", sources.aeneas_commit.clone()),
-        ("/aeneas/lake_manifest_sha256", toolchain::sha256(lock)),
+        ("/aeneas/lake_manifest_sha256", digest::sha256(lock)),
         ("/aeneas/mathlib_commit", mathlib),
         ("/lean/toolchain", lean.to_string()),
         ("/lean/version", version.to_string()),
@@ -455,7 +456,7 @@ fn downloads(
     let dir = root.join(DIR);
     let read = |name: &str| fs::read(dir.join(name)).map_err(|error| io(&dir.join(name), error));
     let archive = |host| read(&format!("lean-{host}.tar.zst"));
-    let [linux, darwin] = HOSTS.map(|host| archive(host).map(|bytes| toolchain::sha256(&bytes)));
+    let [linux, darwin] = HOSTS.map(|host| archive(host).map(|bytes| digest::sha256(&bytes)));
     let (linux, darwin) = (linux?, darwin?);
     let line = read("lean-version.txt")?;
     let line = String::from_utf8_lossy(&line);
@@ -463,7 +464,7 @@ fn downloads(
     let version = (line.strip_prefix("Lean (version ")).and_then(|rest| rest.split_once(','));
     let commit = (line.split_once(", commit ")).and_then(|(_, rest)| rest.split_once(','));
     let release = version.is_some_and(|(version, _)| version == fields["/lean/version"]);
-    let commit = commit.filter(|(commit, _)| release && toolchain::is_hex(commit, 40));
+    let commit = commit.filter(|(commit, _)| release && digest::is_hex(commit, 40));
     let why = format!("the Lean archive reports `{line}`");
     let commit = commit.ok_or_else(|| found(Finding::Defect, why))?.0;
     let channel = read("channel-rust-nightly.toml")?;
@@ -477,14 +478,14 @@ fn downloads(
         return Err(found(Finding::Defect, why));
     }
     let rustc = (table.as_ref()).and_then(|t| t.get("pkg")?.get("rustc")?.get("git_commit_hash"));
-    let rustc = (rustc.and_then(toml::Value::as_str)).filter(|c| toolchain::is_hex(c, 40));
+    let rustc = (rustc.and_then(toml::Value::as_str)).filter(|c| digest::is_hex(c, 40));
     let none = "the channel manifest names no rustc commit";
     let rustc = rustc.ok_or_else(|| found(Finding::Defect, none))?;
     Ok(BTreeMap::from([
         ("/hosts/linux-aarch64/lean/sha256", linux),
         ("/hosts/darwin-arm64/lean/sha256", darwin),
         ("/lean/commit", commit.to_string()),
-        ("/rust/manifest_sha256", toolchain::sha256(&channel)),
+        ("/rust/manifest_sha256", digest::sha256(&channel)),
         ("/rust/rustc_commit", rustc.to_string()),
     ]))
 }
@@ -621,7 +622,7 @@ pub fn patch(root: &Path, layout: &Layout) -> Record {
 /// `versions`, which must hold a SHA-256.
 pub fn built(manifest: &Value, versions: &Value) -> Result<Value, String> {
     let export = (versions.pointer("/opam/switch_export_sha256")).and_then(Value::as_str);
-    let export = export.filter(|digest| toolchain::is_hex(digest, 64));
+    let export = export.filter(|digest| digest::is_hex(digest, 64));
     let export = export.ok_or("the image's versions.json gives no SHA-256 of the switch export")?;
     let mut manifest = manifest.clone();
     let missing = || format!("the manifest has no {BUILT}");
@@ -1001,10 +1002,10 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+    use crate::common::scratch::Scratch;
     use crate::formal::fixture::{self, Fixture};
     use crate::formal::receipt::{self, Failure, Unit};
     use crate::formal::toolchain::environment::SYSTEM_PATH;
-    use crate::scratch::Scratch;
 
     const COMMITTED: &str = include_str!("../../../verification/toolchain.json");
     const PATCH: &[u8] =
@@ -1136,9 +1137,7 @@ mod tests {
     /// What the trees and downloads of [`upstream`] give.
     fn resolved(root: &Path) -> BTreeMap<&'static str, String> {
         let head = |tree: &str| git(&root.join(DIR).join(tree), &["rev-parse", "HEAD"]);
-        let (text, digest) = (str::to_string, |text: &str| {
-            toolchain::sha256(text.as_bytes())
-        });
+        let (text, digest) = (str::to_string, |text: &str| digest::sha256(text.as_bytes()));
         let lock = AENEAS_LOCK.replace(MATHLIB, OTHER_MATHLIB);
         let lean = "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0";
         let linux = format!("{lean}-linux_aarch64.tar.zst");
@@ -1350,7 +1349,7 @@ mod tests {
     #[test]
     fn the_lake_project_follows_the_aeneas_lock() {
         let manifest = toolchain::parse(COMMITTED).expect("the manifest");
-        let digest = toolchain::sha256(AENEAS_LOCK.as_bytes());
+        let digest = digest::sha256(AENEAS_LOCK.as_bytes());
         assert_eq!(digest, manifest.aeneas.lake_manifest_sha256);
         let (committed, aeneas) = (value(LAKE_LOCK), value(AENEAS_LOCK));
         assert_eq!(lake_lock(&committed, &aeneas), Ok(committed.clone()));

@@ -34,7 +34,7 @@ use super::paths::Git;
 use super::receipt;
 use super::run::tests::Done;
 use super::toolchain::environment::SYSTEM_PATH;
-use crate::scratch::Scratch;
+use crate::common::scratch::Scratch;
 
 /// The committed tool manifest.
 const MANIFEST: &str = include_str!("../../../verification/toolchain.json");

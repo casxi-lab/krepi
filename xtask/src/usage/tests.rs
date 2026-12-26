@@ -3,7 +3,7 @@
 //! escaping of the summary, the input and the command.
 
 use super::*;
-use crate::scratch::Scratch;
+use crate::common::scratch::Scratch;
 
 /// The start of the period: 2026-11-01T00:00:00Z.
 const START: u64 = 1_793_491_200;

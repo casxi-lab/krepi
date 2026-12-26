@@ -17,7 +17,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::Layout;
 use super::comparator;
-use super::inventory::{self, Inventory};
 use super::lean;
 use super::outcome::{self, Class, Conclusion, Site, Status, Verdict, word};
 use super::paths::{self, Files, Git, Snapshot};
@@ -27,10 +26,13 @@ use super::registry::{self, State, Target};
 use super::toolchain::environment::{self, Installation, RunDirs, Tool};
 use super::toolchain::{self, Manifest};
 use super::{
-    base, classify, externals, extract, guard, merge, mutants, premises, qualify, storage, waiver,
+    base, classify, externals, extract, guard, inventory, merge, mutants, premises, qualify,
+    storage, waiver,
 };
-use crate::manifests;
-use crate::repo::{self, Entry, Tree};
+use crate::common::digest;
+use crate::common::repo::{self, Entry, Tree};
+use crate::common::sources::{self, Inventory};
+use crate::common::workspace;
 
 /// The two phases of 3,600 s that the gate runs, from the start of a run.
 pub const GATE_BUDGET: Duration = Duration::from_secs(7_200);
@@ -766,7 +768,7 @@ fn qualification(gate: &mut Gate, dir: &Path, part: Option<(usize, usize)>) -> R
     let found = Vec::from_iter(found.filter_map(|entry| {
         let bytes = fs::read(entry.path()).ok()?;
         let read = serde_json::from_slice::<Receipt>(&bytes).ok()?;
-        (read.shard.as_deref() == Some(qualify::PHASE)).then(|| (toolchain::sha256(&bytes), read))
+        (read.shard.as_deref() == Some(qualify::PHASE)).then(|| (digest::sha256(&bytes), read))
     }));
     let attempt = |r: &Receipt| (r.trigger.attempt.as_ref()).and_then(|a| a.parse::<u64>().ok());
     let later =
@@ -1027,7 +1029,7 @@ fn check_kernel(
             }
         }
     }
-    let rejected = manifests::kernel_dependency_problems(source, files.keys(), gate.layout.kernel)?;
+    let rejected = workspace::kernel_dependency_problems(source, files.keys(), gate.layout.kernel)?;
     if !found.is_empty() || !rejected.is_empty() {
         for problem in found {
             gate.fail(Status::ToolFailure, problem);
@@ -1042,7 +1044,7 @@ fn check_kernel(
             site: Site::CargoMetadata,
             tool: Tool::CargoMetadata,
             program: "cargo",
-            args: &manifests::kernel_metadata_args(gate.layout.kernel),
+            args: &workspace::kernel_metadata_args(gate.layout.kernel),
             cwd: source,
             stdin: None,
         })
@@ -1052,7 +1054,7 @@ fn check_kernel(
         })
         .map_err(|error| format!("cannot resolve the kernel workspace: {error}"))?;
     let (dir, kernel) = (gate.layout.kernel, source.join(gate.layout.kernel));
-    for problem in manifests::check_kernel_metadata(&metadata, &kernel, [dir, gate.layout.package])
+    for problem in workspace::check_kernel_metadata(&metadata, &kernel, [dir, gate.layout.package])
     {
         gate.fail(Status::Rejected, problem);
     }
@@ -1064,13 +1066,13 @@ fn check_kernel(
             let text = fs::read(source.join(path)).map_err(|error| format!("{path}: {error}"))?;
             tree.insert(path, Entry::File(text));
         }
-        let roots = inventory::roots(&metadata, dir)?;
-        gate.inventory = Some(inventory::inventory(&tree, &roots, dir));
+        let roots = sources::roots(&metadata, dir)?;
+        gate.inventory = Some(sources::inventory(&tree, &roots, dir));
     }
     let path = format!("{}/Cargo.toml", gate.layout.kernel);
     let root = fs::read_to_string(source.join(&path))
         .map_err(|error| format!("cannot read {path}: {error}"))?;
-    let package = manifests::root_package(&root).map_err(|error| format!("{path}: {error}"))?;
+    let package = workspace::root_package(&root).map_err(|error| format!("{path}: {error}"))?;
     if extracts && package.as_deref() != Some(gate.layout.package) {
         gate.fail(
             Status::Rejected,
@@ -1702,7 +1704,7 @@ pub fn command(
     (keep, comparator): (bool, bool),
     shard: Option<&str>,
 ) -> ExitCode {
-    process::init();
+    crate::common::process::init();
     let lane = shard.and_then(merge::lane);
     if comparator && lane.is_none() {
         eprintln!("--comparator runs the comparator of a lane, --shard lane/<name>");
@@ -2307,7 +2309,7 @@ pub(crate) mod tests {
         let done = gate(&fixture, &[], Vec::new());
         assert_eq!(done.written().status, Status::Rejected);
         assert_eq!(done.failures(), [problem]);
-        assert_eq!(manifests::check_kernel_workspace(fixture.root()), [problem]);
+        assert_eq!(workspace::check_kernel_workspace(fixture.root()), [problem]);
     }
 
     /// A fixture with the Lake project and the stand-ins of the
@@ -2933,7 +2935,7 @@ pub(crate) mod tests {
         fixture.write(&at("Cargo.toml"), manifest);
         fixture.write(&at("src/lib.rs"), "#![no_std]\n");
         let manifest = fixture.root().join(at("Cargo.toml"));
-        let locked = Command::new(crate::check::cargo())
+        let locked = Command::new(crate::common::command::cargo())
             .args(["generate-lockfile", "--offline", "--manifest-path"])
             .arg(&manifest)
             .status();
@@ -3172,7 +3174,7 @@ pub(crate) mod tests {
         change(&mut receipt);
         let text = receipt::render(&receipt);
         fixture.write(&format!("{QUALIFIED}/runs/{name}/receipt.json"), &text);
-        toolchain::sha256(text.as_bytes())
+        digest::sha256(text.as_bytes())
     }
 
     /// Whether `done`, a run of `formal mutants`, ran no phase and no mutant
@@ -3536,7 +3538,7 @@ pub(crate) mod tests {
         let bytes = fs::read(job.run.path.join(receipt::BASE_RECORD)).expect("the record");
         assert_eq!(
             (read.sha256, read.run),
-            (toolchain::sha256(&bytes), job.run.id.clone())
+            (digest::sha256(&bytes), job.run.id.clone())
         );
         assert_eq!(
             (read.started, read.seconds),
@@ -4518,9 +4520,9 @@ pub(crate) mod tests {
         // `formal check` in the production layout reads its own registry
         // alone: a calibration registry that it would refuse changes nothing.
         let mut tree = Tree::load(&repo::root()).expect("the repository");
-        let roots = manifests::kernel_metadata(&repo::root(), manifests::KERNEL)
+        let roots = workspace::kernel_metadata(&repo::root(), workspace::KERNEL)
             .expect("the kernel workspace");
-        let roots = inventory::roots(&roots, manifests::KERNEL).expect("the roots");
+        let roots = sources::roots(&roots, workspace::KERNEL).expect("the roots");
         let before = inventory::check(&tree, &roots, &Layout::PRODUCTION);
         tree.insert(
             Layout::CALIBRATION.registry,
@@ -4739,7 +4741,7 @@ pub(crate) mod tests {
         if let Some(root) = std::env::var_os(STOPPED) {
             // The gate that the test stops: its two commands, which run
             // side by side, write the numbers of their groups and wait.
-            process::init();
+            crate::common::process::init();
             let root = PathBuf::from(root);
             let script = |group: &str| {
                 let group = root.join("artifacts").join(group);
@@ -4779,7 +4781,7 @@ pub(crate) mod tests {
                 .stdout(Stdio::null())
                 .stderr(fs::File::create(&log).expect("create the log"));
             // Under `nohup`, the gate would inherit SIGHUP ignored.
-            process::tests::with_hangup(&mut command, libc::SIG_DFL);
+            crate::common::process::tests::with_hangup(&mut command, libc::SIG_DFL);
             let mut child = command.spawn().expect("start the test executable");
             let said = || fs::read_to_string(&log).unwrap_or_default();
             // A bound for a gate that hangs before its command, not a
@@ -4803,7 +4805,7 @@ pub(crate) mod tests {
             assert_eq!(status.signal(), Some(signal), "{}", said());
             // The leader of a group that the gate did not collect may take a
             // moment to be collected by another process.
-            let gone = |group| process::tests::probe(group) == Some(libc::ESRCH);
+            let gone = |group| crate::common::process::tests::probe(group) == Some(libc::ESRCH);
             for group in groups {
                 let failed = format!("the group {group} of a command was left behind");
                 fixture::wait_until(|| gone(group), &failed);
@@ -5285,7 +5287,7 @@ pub(crate) mod tests {
             for log in [&command.stdout, &command.stderr] {
                 let log = log.as_ref().expect("the output is kept");
                 let bytes = fs::read(done.run.path.join(&log.path)).expect("the log is kept");
-                assert_eq!(toolchain::sha256(&bytes), log.sha256);
+                assert_eq!(digest::sha256(&bytes), log.sha256);
                 assert_eq!(bytes.len() as u64, log.bytes);
             }
         }
@@ -5735,7 +5737,7 @@ pub(crate) mod tests {
         stopped_by_the_image(&done, &failure);
         let image = done.receipt.image.as_ref().expect("the image is recorded");
         assert_eq!(image.versions.as_deref(), Some(versions.as_str()));
-        let digest = toolchain::sha256(versions.as_bytes());
+        let digest = digest::sha256(versions.as_bytes());
         assert_eq!(image.versions_sha256, Some(digest));
         // The published version manifest passes.
         fixture.write("artifacts/formal/tools/versions.json", fixture::VERSIONS);

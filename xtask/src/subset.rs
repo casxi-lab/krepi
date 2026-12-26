@@ -11,10 +11,11 @@ use syn::ext::IdentExt;
 use syn::visit::{self, Visit};
 use syn::{Attribute, Ident, UseTree};
 
-use crate::check::{self, Facts};
-use crate::formal::inventory;
-use crate::manifests::{self, KERNEL};
-use crate::repo::{self, Entry, Tree};
+use crate::check::Facts;
+use crate::common::command::cargo;
+use crate::common::repo::{self, Entry, Tree};
+use crate::common::sources;
+use crate::common::workspace::{self, KERNEL};
 
 /// The interior-mutability types by name, and the `core` modules of others.
 const CELLS: [&str; 4] = ["Cell", "RefCell", "UnsafeCell", "OnceCell"];
@@ -72,7 +73,7 @@ impl<'ast> Visit<'ast> for Scan {
     // The allowlist: `#[cfg(test)]` in exactly this form on a module, whose
     // content is test code; the module's other attributes are checked.
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
-        let allowed = |attr: &&Attribute| inventory::is_test(std::slice::from_ref(*attr));
+        let allowed = |attr: &&Attribute| sources::is_test(std::slice::from_ref(*attr));
         if !item.attrs.iter().any(|attr| allowed(&attr)) {
             return visit::visit_item_mod(self, item);
         }
@@ -108,7 +109,7 @@ impl<'ast> Visit<'ast> for Scan {
     }
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
         let tokens = TokenBuffer::new2(mac.tokens.clone());
-        if inventory::finds(tokens.begin(), held) {
+        if sources::finds(tokens.begin(), held) {
             let what = "a macro holds a refused name".to_string();
             self.0.push((mac.bang_token.spans[0].start().line, what));
         }
@@ -121,7 +122,7 @@ impl<'ast> Visit<'ast> for Scan {
 /// kernel targets, each `<path>:<line>: <what>`, and the number of files.
 pub fn check(tree: &Tree, roots: &[(String, bool)]) -> (usize, Vec<String>) {
     let (files, mut problems) = listed(tree);
-    let reached = inventory::inventory(tree, roots, KERNEL).0.reached;
+    let reached = sources::inventory(tree, roots, KERNEL).0.reached;
     let files = Vec::from_iter(files.iter().filter(|f| reached.get(*f) != Some(&false)));
     for file in &files {
         let text = (tree.text(file)).ok_or("not a UTF-8 regular file".to_string());
@@ -176,7 +177,7 @@ pub fn build(tree: &Tree, ws: &str, case: Option<&Case>, work: &Path) -> Result<
     let _ = fs::remove_dir_all(work);
     let output = copy(tree, ws, case, work).and_then(|()| {
         let args = "check --locked --offline --color never --workspace --manifest-path".split(' ');
-        let mut cargo = std::process::Command::new(check::cargo());
+        let mut cargo = std::process::Command::new(cargo());
         (cargo.args(args).arg(format!("{ws}/Cargo.toml"))).args(["--target-dir", "target"]);
         (cargo.current_dir(work).output()).map_err(|error| format!("cannot run cargo: {error}"))
     });
@@ -198,7 +199,7 @@ pub fn build(tree: &Tree, ws: &str, case: Option<&Case>, work: &Path) -> Result<
 pub fn run(root: &Path, facts: &mut Facts) -> Result<(), String> {
     let tree = Tree::load(root)?;
     let metadata =
-        || manifests::kernel_metadata(root, KERNEL).and_then(|m| inventory::roots(&m, KERNEL));
+        || workspace::kernel_metadata(root, KERNEL).and_then(|m| sources::roots(&m, KERNEL));
     let roots = (!listed(&tree).0.is_empty()).then(metadata).transpose()?;
     let (files, mut problems) = check(&tree, &roots.unwrap_or_default());
     let case = |p: &&str| p.ends_with(".toml") && repo::parent(p).ends_with("/compile-fail");
@@ -523,7 +524,7 @@ mod tests {
 
     #[test]
     fn deriving_clone_for_a_guarded_handle_fails_the_build() {
-        let scratch = crate::scratch::Scratch::new("compile-fail");
+        let scratch = crate::common::scratch::Scratch::new("compile-fail");
         let work = scratch.0.join("copy");
         let (guarded, case) = (workspace(true), clone_case("E0283"));
         assert_eq!(build(&guarded, "fixture", None, &work), Ok(()));
@@ -543,7 +544,7 @@ mod tests {
 
     #[test]
     fn the_error_code_must_head_a_diagnostic_of_the_build() {
-        let scratch = crate::scratch::Scratch::new("compile-fail-code");
+        let scratch = crate::common::scratch::Scratch::new("compile-fail-code");
         let work = scratch.0.join("copy");
         let tree = workspace(true);
         // A change that fails the build for another reason on a line that
@@ -572,7 +573,7 @@ mod tests {
 
     #[test]
     fn a_case_that_cannot_be_applied_fails() {
-        let scratch = crate::scratch::Scratch::new("compile-fail-case");
+        let scratch = crate::common::scratch::Scratch::new("compile-fail-case");
         let work = scratch.0.join("copy");
         let tree = workspace(true);
         let file = "fixture/src/lib.rs";
@@ -607,7 +608,7 @@ mod tests {
         // Cargo configuration above the copy names it, as `CARGO_TARGET_DIR`
         // would, since setting the variable would change the environment of
         // every test of the process.
-        let scratch = crate::scratch::Scratch::new("compile-fail-target");
+        let scratch = crate::common::scratch::Scratch::new("compile-fail-target");
         scratch.write(".cargo/config.toml", "[build]\ntarget-dir = \"taken\"\n");
         scratch.write("taken", "not a directory\n");
         let (work, tree) = (scratch.0.join("copy"), workspace(true));
@@ -621,7 +622,7 @@ mod tests {
     /// kernel workspace, below the build directory, so that the pinned
     /// toolchain builds it.
     fn step(files: &[(&str, &str)]) -> (Facts, Result<(), String>) {
-        let scratch = crate::scratch::Scratch::new("subset-step");
+        let scratch = crate::common::scratch::Scratch::new("subset-step");
         files
             .iter()
             .for_each(|(path, text)| scratch.write(path, text));

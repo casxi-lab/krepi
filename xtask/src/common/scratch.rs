@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::check;
+use super::command::cargo;
 
 pub struct Scratch(pub PathBuf);
 
@@ -52,7 +52,7 @@ impl Scratch {
 
     /// Writes `Cargo.lock` for the kernel workspace, offline.
     pub fn lock(&self) {
-        let output = Command::new(check::cargo())
+        let output = Command::new(cargo())
             .args([
                 "generate-lockfile",
                 "--offline",

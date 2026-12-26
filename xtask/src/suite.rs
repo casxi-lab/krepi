@@ -100,7 +100,7 @@ use krepi_tools::timing::Timing;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::formal::toolchain::sha256;
+use crate::common::digest::sha256;
 use crate::image::{self, Origin, Record};
 
 /// The suite manifest at the repository root.

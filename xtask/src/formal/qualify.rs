@@ -27,7 +27,7 @@ use super::registry::declared_axioms;
 use super::run::{self, Gate, Phase};
 use super::storage;
 use super::toolchain::environment::Tool;
-use super::toolchain::sha256;
+use crate::common::digest::sha256;
 
 /// The name of the phase, and the first part of the name of its units.
 pub const PHASE: &str = "qualification";
@@ -1831,7 +1831,7 @@ mod tests {
                 .join("KrepiGen/Qual/SharedPointers/FunsExternal_Template.lean"),
         )
         .expect("the template");
-        let scratch = crate::scratch::Scratch::new("reviewed");
+        let scratch = crate::common::scratch::Scratch::new("reviewed");
         let directory = "verification/externals/Qual/SharedPointers";
         let cases = json!([{
             "name": "shared-pointers", "module": "Qual.SharedPointers",
@@ -2439,9 +2439,9 @@ mod tests {
 
     #[test]
     fn the_qualification_crate_is_a_workspace_of_one_package() {
-        let root = crate::repo::root();
+        let root = crate::common::repo::root();
         let layout = Layout::PRODUCTION;
-        let output = std::process::Command::new(crate::check::cargo())
+        let output = std::process::Command::new(crate::common::command::cargo())
             .args(["metadata", "--offline", "--locked", "--format-version", "1"])
             .arg("--manifest-path")
             .arg(root.join(layout.qualification).join("Cargo.toml"))
