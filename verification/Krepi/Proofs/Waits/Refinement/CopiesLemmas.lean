@@ -117,15 +117,15 @@ theorem setLinks (i : U32) (l : waits.Links) : P (ViewLemmas.setLinks S c q i l)
       · exact hs.set nofun _ _ _ h
     · exact hs.put _ _ _ h
 
-theorem setNext (p n : Option U32) : P (ViewLemmas.setNext S c q p n) := by
-  cases p with
-  | none => exact hs.setEnds h _
-  | some => exact hs.setLinks h _ _
+theorem setNext (p n : Option U32) : P (ViewLemmas.setNext S c q p n) :=
+  match p with
+  | none => hs.setEnds h _
+  | some _ => hs.setLinks h _ _
 
-theorem setPrev (n p : Option U32) : P (ViewLemmas.setPrev S c q n p) := by
-  cases n with
-  | none => exact hs.setEnds h _
-  | some => exact hs.setLinks h _ _
+theorem setPrev (n p : Option U32) : P (ViewLemmas.setPrev S c q n p) :=
+  match n with
+  | none => hs.setEnds h _
+  | some _ => hs.setLinks h _ _
 
 theorem splice (p n u v : Option U32) (t : U32) (l : waits.Links) :
     P (ViewLemmas.splice S c q p n u v t l) :=
@@ -139,10 +139,25 @@ end One
 
 /-- The beginning of a wait writes its record and the deadline table. -/
 theorem start (hs : Stable S P .Deadlines) (h : P c) (x : waits.Wait)
-    (place : Option waits.Links) : P (ViewLemmas.start S c x place) := by
-  cases place with
-  | none => exact hs.put _ _ _ (hs.put _ _ _ h)
-  | some => exact hs.join (hs.put _ _ _ (hs.put _ _ _ h)) _ _
+    (place : Option waits.Links) : P (ViewLemmas.start S c x place) :=
+  match place with
+  | none => hs.put _ _ _ (hs.put _ _ _ h)
+  | some _ => hs.join (hs.put _ _ _ (hs.put _ _ _ h)) _ _
+
+/-- The queues of a source are left before the deadline table. -/
+theorem leaveBoth (hs : Stable S P .Deadlines) {x : waits.Wait}
+    (hc : P (ViewLemmas.leaveCells S c x)) : P (ViewLemmas.leaveQueues S c x) := by
+  unfold ViewLemmas.leaveQueues
+  split
+  · exact hc
+  · exact hs.leave hc _
+
+/-- The end of a wait, for a `P` that its queues of a source and its removed positions keep. -/
+theorem finish (hs : Stable S P .Deadlines) (hd : ∀ c o, P c → P (S.putDone c o))
+    {x : waits.Wait} {e : waits.Ending} (hc : P (ViewLemmas.leaveCells S c x))
+    (hr : ∀ c, P c → P (ViewLemmas.clear S c x.thread e.removed (List.range 4))) :
+    P (ViewLemmas.finish S c x e) :=
+  hd _ _ (hs.put _ _ _ (hr _ (hs.leaveBoth hc)))
 
 section All
 
@@ -160,20 +175,15 @@ theorem leaveAt (r : objects.ObjectRef) (p : Nat) : P (ViewLemmas.leaveAt S c r 
   · exact (hs _).leave h _
 
 theorem leaveSources (r : objects.ObjectRef) (ps : List Nat) :
-    P (ViewLemmas.leaveSources S c r ps) := by
-  induction ps generalizing c with
-  | nil => exact h
-  | cons p ps ih => exact ih (leaveAt hs h r p)
+    P (ViewLemmas.leaveSources S c r ps) :=
+  List.foldlRecOn ps _ h fun _ h p _ => leaveAt hs h r p
 
 theorem clear (r : objects.ObjectRef) (a : Std.Array Bool 4#usize) (ps : List Nat) :
     P (ViewLemmas.clear S c r a ps) := by
-  induction ps generalizing c with
-  | nil => exact h
-  | cons p ps ih =>
-    refine ih (c := if marked a p then _ else c) ?_
-    split
-    · exact putHeld hs h r p none
-    · exact h
+  refine List.foldlRecOn ps _ h fun c h p _ => ?_
+  split
+  · exact putHeld hs h r p none
+  · exact h
 
 theorem leaveCells (x : waits.Wait) : P (ViewLemmas.leaveCells S c x) := by
   unfold ViewLemmas.leaveCells
@@ -182,24 +192,10 @@ theorem leaveCells (x : waits.Wait) : P (ViewLemmas.leaveCells S c x) := by
   · exact leaveSources hs h _ _
   · exact h
 
-theorem leaveQueues (x : waits.Wait) : P (ViewLemmas.leaveQueues S c x) := by
-  unfold ViewLemmas.leaveQueues
-  split
-  · exact leaveCells hs h x
-  · exact (hs _).leave (leaveCells hs h x) _
+theorem leaveQueues (x : waits.Wait) : P (ViewLemmas.leaveQueues S c x) :=
+  (hs _).leaveBoth (leaveCells hs h x)
 
 end All
-
-/-- The end of a wait, for a `P` that its queues of a source and its removed positions keep. -/
-theorem finish (hs : Stable S P .Deadlines) (hd : ∀ c o, P c → P (S.putDone c o))
-    {x : waits.Wait} {e : waits.Ending} (hc : P (ViewLemmas.leaveCells S c x))
-    (hr : ∀ c, P c → P (ViewLemmas.clear S c x.thread e.removed (List.range 4))) :
-    P (ViewLemmas.finish S c x e) := by
-  refine hd _ _ (hs.put _ _ _ (hr _ ?_))
-  unfold ViewLemmas.leaveQueues
-  split
-  · exact hc
-  · exact hs.leave hc _
 
 end Stable
 
@@ -334,39 +330,35 @@ theorem wait_of_eq (r : objects.ObjectRef) :
     decide_eq_true_eq]
   split <;> rfl
 
-omit h in
-/-- The write of an item at the place that a slot has taken. -/
-theorem write_taken (h : WaitsShaped wc) {i : U32} (hp : HasPlace wc.index wc.len.val i.val)
-    (x : waits.WaitRecord) :
-    Array.index_mut_usize (withWait wc i x).records
-        (scalarOf .Usize (placeTo wc.index wc.len.val i.val)) =
-      ok (x, fun y => (withWait wc i y).records) := by
-  have hk := placeTo_lt h.1 hp
-  have hk' : scalarOf .Usize (placeTo wc.index wc.len.val i.val) < 64#usize :=
-    show (scalarOf .Usize (placeTo wc.index wc.len.val i.val)).val < 64 by
-      rw [place_val (by omega)]; exact hk
-  rw [index_mut_eq _ hk' x]
-  simp only [withWait, set_getD, hk', and_self, ↓reduceIte]
-  exact congrArg (fun f => ok (x, f)) (funext fun y => set_set _ _ _ _)
-
-/-- `set_queue`: the links of a slot in the queue of its source, the rest of its record as the code
-reads it. -/
-theorem set_queue_eq (i : U32) (l : waits.Links) : waits.copies.WaitCopies.set_queue wc w i l =
-    ok ((copies w).put wc i { (viewOf w wc).wait i.val with queue := l }) := by
-  unfold waits.copies.WaitCopies.set_queue
+/-- The write of a part of a record through the copy that its slot has or takes. -/
+theorem write_eq (i : U32) (f : waits.WaitRecord → waits.WaitRecord) :
+    (do
+      let (o, c) ← waits.copies.copy_of w wc i
+      match o with
+      | none => ok c
+      | some k =>
+        let (x, back) ← Array.index_mut_usize c.records k
+        ok { c with records := back (f x) }) =
+      ok ((copies w).put wc i (f ((viewOf w wc).wait i.val))) := by
   rw [copy_of_eq, copies_put]
   by_cases hp : HasPlace wc.index wc.len.val i.val
-  · simp only [ite_eq_left hp, bind_ok, uncurry_apply_pair, write_taken h hp]; rfl
+  · have hk := placeTo_lt h.1 hp
+    have hk' : scalarOf .Usize (placeTo wc.index wc.len.val i.val) < 64#usize :=
+      show (scalarOf .Usize (placeTo wc.index wc.len.val i.val)).val < 64 by
+        rw [place_val (by omega)]; exact hk
+    simp only [ite_eq_left hp, bind_ok, uncurry_apply_pair, withWait,
+      index_mut_eq _ hk' noWait, set_getD, hk', and_self, ↓reduceIte, set_set]
   · simp only [ite_eq_right hp, bind_ok, uncurry_apply_pair]
+
+/-- `set_queue`: the links of a slot in the queue of its source. -/
+theorem set_queue_eq (i : U32) (l : waits.Links) : waits.copies.WaitCopies.set_queue wc w i l =
+    ok ((copies w).put wc i { (viewOf w wc).wait i.val with queue := l }) :=
+  write_eq h i fun x => { x with queue := l }
 
 /-- `set_wait`: the wait of a slot, its links in the queue of its source as they were. -/
 theorem set_wait_eq (i : U32) (x : waits.Wait) : waits.copies.set_wait w wc i x =
-    ok ((copies w).put wc i { (viewOf w wc).wait i.val with wait := x }) := by
-  unfold waits.copies.set_wait
-  rw [copy_of_eq, copies_put]
-  by_cases hp : HasPlace wc.index wc.len.val i.val
-  · simp only [ite_eq_left hp, bind_ok, uncurry_apply_pair, write_taken h hp]; rfl
-  · simp only [ite_eq_right hp, bind_ok, uncurry_apply_pair]
+    ok ((copies w).put wc i { (viewOf w wc).wait i.val with wait := x }) :=
+  write_eq h i fun y => { y with wait := x }
 
 end Records
 
@@ -395,33 +387,28 @@ theorem set_notification_all (n : waits.Notification) :
     waits.notifications.set_notification wc n =
       if placeOf wc.notifications.index n.object.slot.val ≤ 64 then
         ok ((copies w).putNotice wc n) else fail .arrayOutOfBounds := by
-  obtain ⟨i, hn⟩ : ∃ i, i = n.object.slot := ⟨_, rfl⟩
   unfold waits.notifications.set_notification
-  simp only [copies_putNotice, withNotice, waits_notifications_eq, waits_stage_eq, lift, bind_ok,
-    ← hn]
+  simp only [copies_putNotice, withNotice, waits_notifications_eq, waits_stage_eq, lift, bind_ok]
+  generalize n.object.slot = i, wc.notifications = c
   by_cases hi : i.val < 256
   · have hg : ¬UScalar.cast .Usize i ≥ 256#usize := Nat.not_le.2 (ix_lt hi)
     simp only [hg, ↓reduceIte, index_place _ hi, bind_ok, bne_iff_ne, ne_eq, place_zero,
       hi, true_and, HasPlace]
-    by_cases h0 : placeOf wc.notifications.index i.val = 0
-    · by_cases hl : wc.notifications.len < 64#usize
-      · have hl' : wc.notifications.len.val < 64 := hl
-        have hr : scalarOf .Usize wc.notifications.len.val = wc.notifications.len :=
-          (eq_scalarOf rfl).symm
+    by_cases h0 : placeOf c.index i.val = 0
+    · by_cases hl : c.len < 64#usize
+      · have hl' : c.len.val < 64 := hl
+        have hr : scalarOf .Usize c.len.val = c.len := (eq_scalarOf rfl).symm
         simp only [h0, not_true_eq_false, ↓reduceIte, hl, hl', or_true, Nat.zero_le,
-          update_eq _ hl, update_eq _ (ix_lt hi), bind_ok,
-          next_eq (show wc.notifications.len.val < 256 by omega), new_entry hl', takeIndex,
-          takeLen, placeTo, hr]
-      · have hl' : ¬wc.notifications.len.val < 64 := hl
+          update_eq _ hl, update_eq _ (ix_lt hi), bind_ok, new_entry hl',
+          next_eq (show c.len.val < 256 by omega), takeIndex, takeLen, placeTo, hr]
+      · have hl' : ¬c.len.val < 64 := hl
         simp only [h0, not_true_eq_false, ↓reduceIte, hl, hl', or_self, Nat.zero_le]
     · obtain ⟨x, hx, hc⟩ := place_sub h0
-      have hm : placeOf wc.notifications.index i.val < 256 :=
-        (wc.notifications.index.val.getD i.val 0#u8).hmax
-      have hv := place_val (k := placeOf wc.notifications.index i.val - 1) (by omega)
-      have hk : scalarOf .Usize (placeOf wc.notifications.index i.val - 1) < 64#usize ↔
-          placeOf wc.notifications.index i.val ≤ 64 :=
-        show (scalarOf .Usize (placeOf wc.notifications.index i.val - 1)).val < 64 ↔ _ by
-          rw [hv]; omega
+      have hm : placeOf c.index i.val < 256 := (c.index.val.getD i.val 0#u8).hmax
+      have hv := place_val (k := placeOf c.index i.val - 1) (by omega)
+      have hk : scalarOf .Usize (placeOf c.index i.val - 1) < 64#usize ↔
+          placeOf c.index i.val ≤ 64 :=
+        show (scalarOf .Usize (placeOf c.index i.val - 1)).val < 64 ↔ _ by rw [hv]; omega
       simp only [h0, not_false_eq_true, ↓reduceIte, hx, bind_ok, hc, true_or, update_total, hk,
         takeIndex, takeLen, placeTo]
       split
@@ -429,8 +416,7 @@ theorem set_notification_all (n : waits.Notification) :
       · exact bind_fail _ _
   · have hg : UScalar.cast .Usize i ≥ 256#usize :=
       show 256 ≤ (ix i).val from ix_val i ▸ Nat.not_lt.1 hi
-    have h0 : placeOf wc.notifications.index i.val = 0 :=
-      Decidable.byContradiction fun hn => hi (placeOf_lt hn)
+    have h0 : placeOf c.index i.val = 0 := Decidable.byContradiction fun hn => hi (placeOf_lt hn)
     simp only [hg, h0, ↓reduceIte, hi, HasPlace, false_and, Nat.zero_le]
 
 variable {w wc} (h : WaitsShaped wc)
