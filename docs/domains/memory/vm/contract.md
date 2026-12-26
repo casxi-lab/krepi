@@ -624,11 +624,14 @@ for all its regions and its loaded frames at once.
   the return of the frame to the pool with the credit of one page to the
   item of its kind, committed VM pages or private pages of loaded images.
   It gives no write plan and reads no table. A step ends:
-  - with completion, when the chain is empty: the call writes `Regions::new()`
-    into the VM head of the process, which frees every row, pending ones
-    included, and gives its result;
-  - otherwise with `Again`, at a preemption point of the destruction, whose
-    progress is the chain itself.
+  - with completion, when the call finds the chain empty: it writes
+    `Regions::new()` into the VM head of the process, which frees every
+    row, pending ones included, and gives its result;
+  - otherwise with `Again`, at the `acknowledge` of its last zero plan, a
+    preemption point of the destruction, whether an interrupt is pending or
+    not. That `acknowledge` gives `Again` also when it has emptied the
+    chain, so the next call completes the revocation. The progress is the
+    chain itself.
 - After the completion the process holds no frame, and its usages of
   committed VM pages and of private pages of loaded images are 0, which the
   [reaping](../../objects-capabilities/lifecycle/contract.md#reaping) of
@@ -655,22 +658,24 @@ for all its regions and its loaded frames at once.
 - The core sets no callback and never writes a frame. An entry gives a
   step; the
   [dispatch of the core](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans)
-  hands a plan to `el0_dispatch`
-  as one of the results of a transition: the return to EL0, a write plan,
-  the release plan of an ASID, a frame plan or the halt of the system.
-  `el0_dispatch` executes a write plan with `krepi_arch::mmu::apply` and a
-  frame plan with `krepi_arch::frames::apply`, and then enters the dispatch
-  of the core again, which calls `acknowledge` of the process
-  whose VM head holds the cursor.
-- One plan is executed before the next is given, and no other entry runs
-  on the lower tables or the VM head of the process in between
+  hands a plan to `el0_dispatch` as one of the results of a transition: the
+  return to EL0 or, when the CPU has no thread to run, its wait; a write
+  plan; the release plan of an ASID; a frame plan; or the halt of the
+  system. `el0_dispatch` executes a write plan with
+  `krepi_arch::mmu::apply` and a frame plan with
+  `krepi_arch::frames::apply`, and then enters the dispatch of the core
+  again, which calls `acknowledge` of the process whose VM head holds the
+  cursor.
+- One plan is executed before the next is given, and no other entry runs on
+  the lower tables or the VM head of the process in between
   ([write plans](../page-tables/contract.md#write-plans-and-publication)):
-  an operation of the process and `revoke_step` refuse with `InvalidState`
-  while a plan is in flight in its VM head, a call that no composer makes.
-  The entries of other processes may take and return frames in between,
-  since no plan in flight needs a free frame: the frames of a commit leave
-  the free stack before its first plan, and a frame that a zero plan names
-  stays on the committed chain until the `acknowledge` of that plan.
+  while a plan is in flight in its VM head, an operation of the process
+  whose earlier checks pass and `revoke_step` refuse with `InvalidState`,
+  calls that no composer makes. The entries of other processes may take and
+  return frames in between, since no plan in flight needs a free frame: the
+  frames of a commit leave the free stack before its first plan, and a
+  frame that a zero plan names stays on the committed chain until the
+  `acknowledge` of that plan.
 - The cursor is empty between transitions: a commit, a decommit and an
   `mprotect` run to their result in one transition, and a step of a release
   or of a revocation ends with its cursor empty and its progress in the row
@@ -703,13 +708,13 @@ gives the next step:
   one requested, or the result;
 - after the unmap plan of a decommit or of a release: the zero plan of the
   frame that `unmap_page` gave;
-- after a zero plan: the frame leaves the committed chain and goes on top
-  of the free stack, and one page of the item of its kind is credited to
-  the process, in one write set of at most 5 items, the process slot and
-  the VM head and, for a decommit or a release, the row, whose count falls
-  by one, and, at the completion of a release, the neighbours of the row in
-  address order; then the plan of the next page, the end of the step, or
-  the result;
+- after a zero plan: one page of the item of the kind of the frame is
+  credited to the process, in one write set of at most 5 items, the process
+  slot and the VM head and, for a decommit or a release, the row, whose
+  count falls by one, and, at the completion of a release, the neighbours
+  of the row in address order; after the write-back the frame leaves the
+  committed chain and goes on top of the free stack; then the plan of the
+  next page, the end of the step, or the result;
 - with no plan in flight: `InvalidState`, a call that no composer makes,
   which changes nothing.
 
@@ -717,11 +722,13 @@ gives the next step:
 its holder, only after the unmap of its page with the acknowledgement of
 its invalidation, or the invalidation of the ASID and the reset of the
 tables of a destroyed process, and after its zeroing; the frame and its
-quota return together, in one write set. So a free frame is zero, no frame
-is reused while a translation of it may remain in a TLB, and a quota is
-never credited for a frame that is not back. A plan that has been given and
-is not acknowledged keeps its frame off the pool and its page in the quota
-of its holder.
+quota return together, in one `acknowledge`: the credit is in its write
+set, and the frame leaves the chain in the writes that follow the
+write-back. So a free frame is zero, no frame is reused while a translation
+of it may remain in a TLB, and after that `acknowledge` no quota is
+credited for a frame that is not back. A plan that has been given and is
+not acknowledged keeps its frame off the pool and its page in the quota of
+its holder.
 
 ## Tables and extents
 
@@ -781,10 +788,10 @@ of its holder.
 - **Committed VM pages.** A commit checks the item of its caller with
   `QuotaRecord::check` and charges `pages` in its write set; each frame
   that returns from a decommit, a release or a revocation is credited, one
-  page, in the write set that returns it. Every charge and credit of this
-  component, of committed VM pages and of private pages of loaded images, is
-  of the ordinary class. The root's limit of the item is
-  `root_vm_pages`, which the boot of the root passes to `root_limits`; a
+  page, in the write set of the `acknowledge` that returns it. Every charge
+  and credit of this component, of committed VM pages and of private pages
+  of loaded images, is of the ordinary class. The root's limit of the item
+  is `root_vm_pages`, which the boot of the root passes to `root_limits`; a
   child's limit is the share that its creator splits to it from its own
   limit (planned)
   ([splitting limits](../../objects-capabilities/objects/contract.md#metadata-quotas)).
@@ -809,18 +816,19 @@ of its holder.
   `RegionTableFull`, which depends only on the caller.
 - **Counting.** For the
   [conservation](../../objects-capabilities/objects/contract.md#metadata-quotas)
-  of the objects component, this component counts as the committed VM
-  pages of a process the committed frames of its chain, together with the
-  pages that a commit of the process has charged at its write-back and not
-  yet taken; and as its private pages of loaded images the loaded frames of
-  its chain, together with the pages that the creation of the process in
-  progress has charged and not yet taken, and, for the root, the pages of
-  the memory of its RW segments and of its stack in its private allocation
-  at boot, which the
+  of the objects component, this component counts as the committed VM pages
+  of a process the committed frames of its chain, but one that an
+  `acknowledge` has credited at its write-back and not yet returned to the
+  pool, together with the pages that a commit of the process has charged at
+  its write-back and not yet taken; and as its private pages of loaded
+  images the loaded frames of its chain, with the same exception, together
+  with the pages that the creation of the process in progress has charged
+  and not yet taken, and, for the root, the pages of the memory of its RW
+  segments and of its stack in its private allocation at boot, which the
   [boot of the root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)
   charges to the item and which are not frames of the pool. Every charge
-  and credit of these items is in the write set that changes these
-  counts, so both statements of conservation hold after every write-back.
+  and credit of these items is in the write set that changes these counts,
+  so both statements of conservation hold after every write-back.
 
 ## Errors
 
@@ -990,11 +998,11 @@ follow plans that have been executed: the plans of an operation, and for
   `lookup_page`, each at most three entries; `decommit` gives at most
   `MAX_CALL_PAGES` write plans of two steps and as many zero plans of 4096
   bytes, and `mprotect` at most twice `MAX_CALL_PAGES` write plans.
-- `release` walks the rows to find its region and, in one step, reads at
-  most `RELEASE_BATCH` leaves and gives at most `RELEASE_BATCH` write plans
-  and zero plans. A release of a region of $n$ pages takes at most
-  $\lceil n / \mathtt{RELEASE\_BATCH} \rceil$ steps, the last of which
-  completes it.
+- `release` walks the rows to find its region, at most `vm_regions`, and,
+  in one step, reads at most `RELEASE_BATCH` leaves and gives at most
+  `RELEASE_BATCH` write plans and zero plans. A release of a region of $n$
+  pages takes at most $\lceil n / \mathtt{RELEASE\_BATCH} \rceil$ steps,
+  the last of which completes it.
 - `revoke_step` gives at most `RELEASE_BATCH` zero plans in one step; the
   revocation of a process with $m$ frames takes at most
   $\lceil m / \mathtt{RELEASE\_BATCH} \rceil + 1$ steps.
@@ -1004,8 +1012,9 @@ follow plans that have been executed: the plans of an operation, and for
   that are not committed, each at most three entries; it writes a fixed
   number of fields, since a frame leaves the committed chain, which is
   linked in both directions, in a fixed number of steps; and it gives at
-  most one plan. `krepi_arch::frames::apply` writes or copies at most 4096
-  bytes.
+  most one plan. It walks no row: the cursor names the row of its
+  operation, and that row names its neighbours.
+  `krepi_arch::frames::apply` writes or copies at most 4096 bytes.
 - **Long operations.** The release of a region and the revocation at the
   destruction of a process are the long operations of this page. A step
   ends at a preemption point; the progress of a release is in its row, and
@@ -1133,8 +1142,8 @@ of a process, are fields of the
   `decommit` and `mprotect` in the region are `Pending` and a `reserve`
   over it is `Overlap`; a host test that holds an unmap plan and then a
   zero plan without `acknowledge`, during which the frame is off the pool
-  and its page in the usage of the process, an operation of the process on
-  a range outside the region and `revoke_step` of the process are
+  and its page in the usage of the process, an operation of the process in
+  another region, a `reserve` and `revoke_step` of the process are
   `InvalidState`, and a commit of another process takes its frames from the
   pool.
 - Revocation: a process with committed and loaded frames and a pending
@@ -1275,7 +1284,7 @@ the events of a region become the plans of each of its pages.
 | `vm-failures-1` | 3 | `partial_mapping_failure_retires_the_prefix_and_releases_exact_charge` | A map of 2 pages whose backend maps a prefix and fails is `err=Backend`; the events are `zero`, `map`, `unmap`, `invalidate` and `scrub`; no mapping remains, and the charged pages, the free bytes and the regions are those from before | No case: a commit makes all its checks before its first write and none of its plans fails, so there is no partial map to retire |
 | `vm-failures-2` | 20 | `failed_map_retirement_is_retained_even_without_a_published_receipt` | A map of 2 pages whose backend fails to map and then to invalidate is `err=Retirement`: 2 pages and 1 retiring region remain, with 6 charged pages and 2 mapping obligations; a further map is `err=Busy`; nothing has been scrubbed; a retry with a working backend leaves no region | `release` of a region of 2 committed pages whose first unmap plan a host test holds without `acknowledge`: the region is pending, no zero plan has been given, the frames are off the pool and the usage of committed VM pages stays 2; the prototype's further map lies after the region: here a `reserve` there while the plan is held is `err=InvalidState`, and a `commit` in the region `err=Pending`; after the `acknowledge` of every plan and the calls that continue the release, the region is gone, `ok`, and the frames are in the pool. A failed retirement has no case: a held plan is one not yet acknowledged, and no plan fails |
 | `vm-failures-3` | 45 | `failed_unmap_or_invalidation_keeps_pages_and_prevents_process_reaping` | For a failing invalidation and then a failing unmap: the unmap of a region of 2 pages filled with `0xde` is `err=Retirement`, nothing is scrubbed, the pages keep `0xde` and 2 pages stay mapped, and the destruction of the domain is `err=ReferencesOutstanding`; with a working backend the unmap and the close succeed | `release` of a region of 2 pages filled with `0xde`, with its first unmap plan executed and held before its `acknowledge`, and then with it held before its execution: in both, no zero plan has been given, the frames keep `0xde` and stay off the pool, and the usage of committed VM pages stays 2; after the `acknowledge` of every plan the release completes, `ok`. That the process does not reach Dead before its frames return is a gate of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#reaping) component |
-| `vm-failures-4` | 70 | `owner_fault_closes_authority_but_keeps_retirement_and_peer_independent` | Domain a maps 2 pages and domain b 1 page, filled with `0xf3`; a's execution ends by a fault and its space is closed; with a failing invalidation, the close of a's grant is `err=Retirement`, the grant is no longer open, 3 pages are mapped and the destruction of a is `err=ReferencesOutstanding`; with a working backend, the close and the destruction succeed, and b's page keeps `0xf3` | After the fault of process a, whose destruction is the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component's, `revoke_step` of a after the invalidation of its ASID and the reset of its tables, with its first zero plan held: a's 2 frames stay off the pool and its usage of committed VM pages stays 2; after the `acknowledge` of every plan, the revocation completes, a holds no frame, and b's frame keeps `0xf3`. The grant and its close have no case |
+| `vm-failures-4` | 70 | `owner_fault_closes_authority_but_keeps_retirement_and_peer_independent` | Domain a maps 2 pages and domain b 1 page, filled with `0xf3`; a's execution ends by a fault and its space is closed; with a failing invalidation, the close of a's grant is `err=Retirement`, the grant is no longer open, 3 pages are mapped and the destruction of a is `err=ReferencesOutstanding`; with a working backend, the close and the destruction succeed, and b's page keeps `0xf3` | After the fault of process a, whose destruction is the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component's, `revoke_step` of a after the invalidation of its ASID and the reset of its tables, with its first zero plan held: a's 2 frames stay off the pool and its usage of committed VM pages stays 2; after the `acknowledge` of every plan, the next `revoke_step` completes the revocation, a holds no frame, and b's frame keeps `0xf3`. The grant and its close have no case |
 | `vm-failures-5` | 102 | `active_cpu_blocks_mapping_and_closure_without_callback_or_state_change` | While domain a runs on the execution manager, a map and the close of the grant of domain b are each `err=Execution(Busy)`; b's grant stays open, the backend has no event and the registry is unchanged | No case: an operation acts only on the address space of the calling thread, the one thread of its process, and an entry runs to completion, so no operation meets another address space or one that runs |
 | `vm-failures-6` | 126 | `generation_exhaustion_never_reissues_a_region_identifier` | With the next region identifier at `0xffffffffffffffff`, a map gives that identifier and its unmap succeeds; the next map is `err=GenerationExhausted` | No case: a region has no identifier and no generation in release 0.1 ([VM window and regions](#vm-window-and-regions)) |
 
