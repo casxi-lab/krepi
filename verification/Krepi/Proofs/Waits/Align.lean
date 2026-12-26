@@ -20,30 +20,29 @@ write (`Krepi.Proofs.Waits.WaitEntryLemmas`) and as steps
 (`Krepi.Proofs.Waits.WaitStepLemmas`). No proof module imports this one;
 lemmas that several proof modules share go into modules of their own that hold
 no registered theorem. Mathlib is imported so that the gate counts the
-heartbeats of each theorem. The feature document of the component covers the
-waits of calls and receives alone, so the theorems name no feature ID.
+heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Waits.Align
 
 open Krepi.SpecProperties.Waits
 
-/-- Proves `BeginAligned`. -/
+/-- Proves `BeginAligned`. Feature: `krepi.kernel.waits`. -/
 public theorem beginAligned : BeginAligned := WaitAlignLemmas.beginAligned
 
-/-- Proves `DeliverAligned`. -/
+/-- Proves `DeliverAligned`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverAligned : DeliverAligned := WaitAlignLemmas.deliverAligned
 
-/-- Proves `CompleteAligned`. -/
+/-- Proves `CompleteAligned`. Feature: `krepi.kernel.waits`. -/
 public theorem completeAligned : CompleteAligned := WaitAlignLemmas.completeAligned
 
-/-- Proves `SourceReadyAligned`. -/
+/-- Proves `SourceReadyAligned`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadyAligned : SourceReadyAligned := WaitAlignLemmas.sourceReadyAligned
 
-/-- Proves `DeadlinesAligned`. -/
+/-- Proves `DeadlinesAligned`. Feature: `krepi.kernel.waits`. -/
 public theorem deadlinesAligned : DeadlinesAligned := WaitAlignLemmas.deadlinesAligned
 
-/-- Proves `OwnEntriesAligned`. -/
+/-- Proves `OwnEntriesAligned`. Feature: `krepi.kernel.waits`. -/
 public theorem ownEntriesAligned : OwnEntriesAligned := WaitAlignLemmas.ownEntriesAligned
 
 end Krepi.Proofs.Waits.Align
