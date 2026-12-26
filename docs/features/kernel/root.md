@@ -258,7 +258,7 @@ it gives `InvalidConfiguration`.
   `cargo xtask check`. They compare the whole state after the boot with a model
   written from the contract, field by field; make each check fail alone, and
   each pair of checks together, for the order; count the items of every write
-  set; inject a fault at each fault-injection point of the first write set; and
+  set; inject a fault at the fault-injection point of the first write set; and
   refuse a call after the first write-back, for the write sets that stay. They
   replay the cases `cx-12.1` and `cx-12.2` of the [vector
   file](../../domains/objects-capabilities/creation/contract.md#legacy-test-vectors);

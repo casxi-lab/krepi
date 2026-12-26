@@ -1205,8 +1205,8 @@ sequential refinement:
     16 GB of a CI runner. The object table may be lent so: most of its fields
     borrow, so the tool writes each step as an update of what the call gives
     back and repeats nothing. Alternative: only the entry takes the structure,
-    and it lends its parts apart, once and in one call; every other function
-    takes the parts that it uses
+    and it lends its parts apart, once and in one call; every function below
+    it takes the parts that it uses
     ([rule 3](#3-flat-relations-and-one-kernel-root)). So written, the two
     entries of `creation` took 1.5 GB. Qualification: `root-lent-in-parts`
     (translated).
