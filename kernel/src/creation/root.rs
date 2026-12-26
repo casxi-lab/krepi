@@ -15,15 +15,15 @@ use super::{
     Buffers, CreationError, PROCESS_SLOT, Process, RootBoot, Segments, Step, THREAD_SLOT, plans,
     staging,
 };
-use crate::KernelRoot;
-use crate::address_space::{AsidChoice, RootPlan, Space};
-use crate::capabilities::Rights;
-use crate::ledger::{self, Admitter, Amounts, Class, Ledger};
+use crate::SlotTables;
+use crate::address_space::{AsidChoice, Asids, RootPlan, Space, TablePool};
+use crate::capabilities::{self, CapabilityError, Handle, Rights};
+use crate::ledger::{self, Admitter, Amounts, Class, Ledger, LedgerError};
 use crate::objects::{
-    AllocClass, FaultPoint, Limits, ObjectError, ObjectKind, ObjectOwner, ObjectRef, Pool,
-    QuotaItem, QuotaRecord, WriteKey, WriteSet,
+    AllocClass, Capacities, FaultPoint, Limits, ObjectError, ObjectKind, ObjectOwner, ObjectRef,
+    ObjectTable, Pool, QuotaItem, QuotaRecord, WriteKey, WriteSet,
 };
-use crate::scheduler::{self, RunQueues};
+use crate::scheduler::{self, RunQueues, SchedulerError};
 
 /// The fixed slots of the root, which its capability table must have.
 const ROOT_SLOTS: u32 = 2;
@@ -61,11 +61,18 @@ pub(super) struct Checked {
     base: u64,
 }
 
-/// The body of [`super::boot_root`], whose first write set has the
-/// fault-injection point `point`. The first plan is made after the last
-/// write-back, when no write set is in progress, so its error discards nothing.
+/// The body of [`super::boot_root`] on the parts of the root, whose first
+/// write set has the fault-injection point `point`. The first plan is made
+/// after the last write-back, when no write set is in progress, so its error
+/// discards nothing.
 pub(super) fn boot<'s>(
-    root: &mut KernelRoot<'_>,
+    objects: &mut ObjectTable<'_>,
+    capacities: Capacities,
+    first_pool: u64,
+    capabilities: &mut capabilities::Tables,
+    asids: &mut Asids,
+    tables: TablePool,
+    slots: &mut SlotTables,
     ledger: &mut Ledger,
     queues: &mut RunQueues,
     buffers: &mut Buffers,
@@ -73,12 +80,29 @@ pub(super) fn boot<'s>(
     boot: RootBoot,
     point: FaultPoint,
 ) -> Result<(Process, Step<'s>), CreationError> {
-    let checked = check(root, ledger, segments.segments.len(), &boot)?;
+    let lent = segments.segments.len();
+    let checked = check(
+        objects, capacities, first_pool, asids, tables, ledger, lent, &boot,
+    )?;
     let base = checked.base;
-    let reference = match write(root, ledger, queues, buffers, checked, &boot, point) {
+    let written = write(
+        objects,
+        capacities,
+        first_pool,
+        capabilities,
+        asids,
+        slots,
+        ledger,
+        queues,
+        buffers,
+        checked,
+        &boot,
+        point,
+    );
+    let reference = match written {
         Ok(reference) => reference,
         Err(error) => {
-            discard(root, ledger, queues, &mut buffers.buffer);
+            discard(capabilities, ledger, queues, &mut buffers.buffer);
             return Err(error);
         }
     };
@@ -91,19 +115,23 @@ pub(super) fn boot<'s>(
 /// The checks of the boot, in the order of the contract, which write nothing:
 /// `segments` is the number of segments that the caller lends.
 pub(super) fn check(
-    root: &mut KernelRoot<'_>,
+    objects: &mut ObjectTable<'_>,
+    capacities: Capacities,
+    first_pool: u64,
+    asids: &Asids,
+    tables: TablePool,
     ledger: &Ledger,
     segments: usize,
     boot: &RootBoot,
 ) -> Result<Checked, CreationError> {
-    if root.capacities.capability_slots() < ROOT_SLOTS {
+    if capacities.capability_slots() < ROOT_SLOTS {
         return Err(CreationError::RootSlots);
     }
     match ledger::check_root_flag(ledger) {
         Ok(()) => {}
         Err(error) => return Err(CreationError::Ledger(error)),
     }
-    let asid = match root.asids.choose() {
+    let asid = match asids.choose() {
         Ok(asid) => asid,
         Err(error) => return Err(CreationError::AddressSpace(error)),
     };
@@ -111,17 +139,16 @@ pub(super) fn check(
     if pages > boot.loaded {
         return Err(CreationError::Object(ObjectError::QuotaExceeded));
     }
-    let number = root.first_pool;
-    let process = match root.objects.choose(number, AllocClass::Control) {
+    let process = match objects.choose(first_pool, AllocClass::Control) {
         Ok(slot) => slot,
         Err(error) => return Err(CreationError::Object(error)),
     };
     // The number of the thread pool follows that of the process pool.
-    let thread = match root.objects.choose(number + 1, AllocClass::Control) {
+    let thread = match objects.choose(first_pool + 1, AllocClass::Control) {
         Ok(slot) => slot,
         Err(error) => return Err(CreationError::Object(error)),
     };
-    let base = plans::segment(root.tables, segments, process)?;
+    let base = plans::segment(tables, segments, process)?;
     Ok(Checked {
         asid,
         pages,
@@ -143,7 +170,12 @@ fn loaded_pages(plan: &RootPlan) -> u64 {
 /// ASID is taken, the address space. It gives the process, or an error, whose
 /// write set the caller discards; the write sets before it stay.
 fn write(
-    root: &mut KernelRoot<'_>,
+    objects: &mut ObjectTable<'_>,
+    capacities: Capacities,
+    first_pool: u64,
+    capabilities: &mut capabilities::Tables,
+    asids: &mut Asids,
+    slots: &mut SlotTables,
     ledger: &mut Ledger,
     queues: &mut RunQueues,
     buffers: &mut Buffers,
@@ -151,16 +183,26 @@ fn write(
     boot: &RootBoot,
     point: FaultPoint,
 ) -> Result<ObjectRef, CreationError> {
-    let (process, thread) = create(root, &mut buffers.buffer, &checked, boot)?;
-    write_back(root, ledger, queues, buffers, point)?;
-    staging::set_process(root.slots, thread.slot, process);
-    staging::set_cursor(root.slots, process.slot, staging::first(boot, thread));
-    admit(root, ledger, queues, &mut buffers.buffer, thread, boot.now)?;
-    write_back(root, ledger, queues, buffers, FaultPoint::NONE)?;
-    let space = Space::new(root.asids.take(checked.asid));
-    stage_space(root, &mut buffers.buffer, process.slot)?;
-    plans::write_back(root, buffers, FaultPoint::NONE)?;
-    staging::set_space(root.slots, process.slot, space);
+    let (process, thread) = create(
+        objects,
+        capacities,
+        first_pool,
+        capabilities,
+        &mut buffers.buffer,
+        &checked,
+        boot,
+    )?;
+    write_back(objects, capabilities, ledger, queues, buffers, point)?;
+    staging::set_process(slots, thread.slot, process);
+    staging::set_cursor(slots, process.slot, staging::first(boot, thread));
+    let buffer = &mut buffers.buffer;
+    admit(objects, ledger, queues, buffer, thread, boot.now)?;
+    let none = FaultPoint::NONE;
+    write_back(objects, capabilities, ledger, queues, buffers, none)?;
+    let space = Space::new(asids.take(checked.asid));
+    stage_space(objects, &mut buffers.buffer, process.slot)?;
+    plans::write_back(objects, capabilities, buffers, none)?;
+    staging::set_space(slots, process.slot, space);
     Ok(process)
 }
 
@@ -172,45 +214,77 @@ fn write(
 /// thread and the cursor belong to the items of the two slots, and the caller
 /// writes them after the write-back.
 pub(super) fn create(
-    root: &mut KernelRoot<'_>,
+    objects: &mut ObjectTable<'_>,
+    capacities: Capacities,
+    first_pool: u64,
+    capabilities: &mut capabilities::Tables,
     buffer: &mut WriteSet,
     checked: &Checked,
     boot: &RootBoot,
 ) -> Result<(ObjectRef, ObjectRef), CreationError> {
-    let number = root.first_pool;
-    let process = occupy(root, buffer, Pool::Process, number, checked.process)?;
-    let thread = occupy(root, buffer, Pool::Thread, number + 1, checked.thread)?;
+    let number = first_pool;
+    let process = occupy(objects, buffer, Pool::Process, number, checked.process)?;
+    let number = number + 1;
+    let thread = occupy(objects, buffer, Pool::Thread, number, checked.thread)?;
     let key = WriteKey::Kernel;
     let item = QuotaItem::ChildProcesses;
-    plans::stage(root, buffer, key)?;
+    plans::stage(objects, buffer, key)?;
     charge(buffer, key, item, 1, AllocClass::Control)?;
     let key = WriteKey::Slot(Pool::Process, process.slot);
     let item = QuotaItem::LoadedPages;
-    let limits = root.capacities.root_limits(boot.committed, boot.loaded);
+    let limits = capacities.root_limits(boot.committed, boot.loaded);
     start(buffer, key, limits)?;
     charge(buffer, key, item, checked.pages, AllocClass::Ordinary)?;
     let kind = ObjectKind::Process;
     let slot = PROCESS_SLOT;
-    install(root, buffer, process, slot, kind, process, PROCESS_RIGHTS)?;
+    install(
+        objects,
+        capabilities,
+        buffer,
+        process,
+        slot,
+        kind,
+        process,
+        PROCESS_RIGHTS,
+    )?;
     let kind = ObjectKind::Thread;
     let slot = THREAD_SLOT;
-    install(root, buffer, process, slot, kind, thread, THREAD_RIGHTS)?;
+    install(
+        objects,
+        capabilities,
+        buffer,
+        process,
+        slot,
+        kind,
+        thread,
+        THREAD_RIGHTS,
+    )?;
     Ok((process, thread))
 }
 
 /// Occupies the slot of the pool, whose number is `number`, for the kernel
-/// domain, and gives the reference of the new object.
+/// domain, and gives the reference of the new object. Without the copies of
+/// the slot and of the counts, `ObjectTable::occupy` changes nothing.
 fn occupy(
-    root: &mut KernelRoot<'_>,
+    objects: &ObjectTable<'_>,
     buffer: &mut WriteSet,
     pool: Pool,
     number: u64,
     slot: u32,
 ) -> Result<ObjectRef, CreationError> {
-    plans::stage(root, buffer, WriteKey::Slot(pool, slot))?;
-    plans::stage(root, buffer, WriteKey::Counts(pool))?;
-    let owner = ObjectOwner::Kernel;
-    match root.objects.occupy(buffer, number, slot, owner) {
+    let first = plans::stage(objects, buffer, WriteKey::Slot(pool, slot));
+    let second = plans::stage(objects, buffer, WriteKey::Counts(pool));
+    let occupied = objects.occupy(buffer, number, slot, ObjectOwner::Kernel);
+    reference_of(plans::both(first, second), occupied)
+}
+
+/// The reference that an occupation gives, once its items are staged.
+fn reference_of(
+    staged: Result<(), CreationError>,
+    occupied: Result<ObjectRef, ObjectError>,
+) -> Result<ObjectRef, CreationError> {
+    staged?;
+    match occupied {
         Ok(reference) => Ok(reference),
         Err(error) => Err(CreationError::Object(error)),
     }
@@ -249,7 +323,8 @@ fn record_of(buffer: &WriteSet, key: WriteKey) -> Result<QuotaRecord, CreationEr
 /// Installs a capability to the object of the reference, with the rights of
 /// the mask, into the slot of the table of the process.
 fn install(
-    root: &mut KernelRoot<'_>,
+    objects: &ObjectTable<'_>,
+    capabilities: &mut capabilities::Tables,
     buffer: &mut WriteSet,
     process: ObjectRef,
     slot: u64,
@@ -257,9 +332,13 @@ fn install(
     reference: ObjectRef,
     rights: u64,
 ) -> Result<(), CreationError> {
-    let table = &root.objects;
-    let tables = &mut root.capabilities;
-    match tables.install(table, buffer, process, slot, kind, reference, rights, 0) {
+    let handle = capabilities.install(objects, buffer, process, slot, kind, reference, rights, 0);
+    installed(handle)
+}
+
+/// The result of an installation, whose handle the slot fixes.
+fn installed(handle: Result<Handle, CapabilityError>) -> Result<(), CreationError> {
+    match handle {
         Ok(_) => Ok(()),
         Err(error) => Err(CreationError::Capability(error)),
     }
@@ -268,26 +347,38 @@ fn install(
 /// The second write set of the boot on the copies, 3 items: the admission of
 /// the thread of the root by the kernel domain, in the class control, by the
 /// ledger and then by the scheduler, which reads the copies of the ledger.
+/// After an error of the ledger the scheduler still changes no more than the
+/// buffer and its copies, which the caller discards with the others.
 pub(super) fn admit(
-    root: &mut KernelRoot<'_>,
+    objects: &ObjectTable<'_>,
     ledger: &mut Ledger,
     queues: &mut RunQueues,
     buffer: &mut WriteSet,
     thread: ObjectRef,
     now: u64,
 ) -> Result<(), CreationError> {
-    let table = &root.objects;
     let (kernel, level) = (Admitter::Kernel, Class::Control);
     let amounts = NO_AMOUNTS;
-    match ledger::admit(
-        ledger, table, buffer, kernel, thread, level, amounts, level, now,
-    ) {
+    let recorded = ledger::admit(
+        ledger, objects, buffer, kernel, thread, level, amounts, level, now,
+    );
+    let queued = scheduler::admit(
+        queues, ledger, objects, buffer, kernel, thread, level, level, now,
+    );
+    admitted(recorded, queued)
+}
+
+/// The result of the two admissions: the error of the ledger before that of
+/// the scheduler.
+fn admitted(
+    recorded: Result<(), LedgerError>,
+    queued: Result<(), SchedulerError>,
+) -> Result<(), CreationError> {
+    match recorded {
         Ok(()) => {}
         Err(error) => return Err(CreationError::Ledger(error)),
     }
-    match scheduler::admit(
-        queues, ledger, table, buffer, kernel, thread, level, level, now,
-    ) {
+    match queued {
         Ok(()) => Ok(()),
         Err(error) => Err(CreationError::Scheduler(error)),
     }
@@ -296,11 +387,11 @@ pub(super) fn admit(
 /// The third write set of the boot, 1 item: the process slot, whose address
 /// space the caller keeps beside the buffer and writes after the write-back.
 pub(super) fn stage_space(
-    root: &mut KernelRoot<'_>,
+    objects: &ObjectTable<'_>,
     buffer: &mut WriteSet,
     slot: u32,
 ) -> Result<(), CreationError> {
-    plans::stage(root, buffer, WriteKey::Slot(Pool::Process, slot))
+    plans::stage(objects, buffer, WriteKey::Slot(Pool::Process, slot))
 }
 
 /// Writes the write set in progress back: the buffer first, at `point`, then
@@ -308,13 +399,14 @@ pub(super) fn stage_space(
 /// fault-injection point it writes nothing, and the copies stay for their
 /// discard.
 pub(super) fn write_back(
-    root: &mut KernelRoot<'_>,
+    objects: &mut ObjectTable<'_>,
+    capabilities: &mut capabilities::Tables,
     ledger: &mut Ledger,
     queues: &mut RunQueues,
     buffers: &mut Buffers,
     point: FaultPoint,
 ) -> Result<(), CreationError> {
-    plans::write_back(root, buffers, point)?;
+    plans::write_back(objects, capabilities, buffers, point)?;
     ledger.commit();
     queues.commit();
     Ok(())
@@ -323,13 +415,13 @@ pub(super) fn write_back(
 /// Discards the write set in progress: the buffer, the changed counts and the
 /// copies of the ledger and of the run queues.
 fn discard(
-    root: &mut KernelRoot<'_>,
+    capabilities: &mut capabilities::Tables,
     ledger: &mut Ledger,
     queues: &mut RunQueues,
     buffer: &mut WriteSet,
 ) {
     buffer.discard();
-    root.capabilities.drop_counts();
+    capabilities.drop_counts();
     ledger.discard();
     queues.discard();
 }

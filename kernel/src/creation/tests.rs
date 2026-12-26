@@ -292,3 +292,94 @@ fn the_acknowledgements_map_each_page_and_then_end_the_boot() {
     assert_eq!(context.spsr, USER_PSTATE);
     assert_eq!(fixture.acknowledge(4).err(), absent);
 }
+
+/// Fills the empty buffer with items of no component until `room` more fit.
+fn fill(objects: &ObjectTable<'_>, buffer: &mut WriteSet, room: u64) {
+    for item in 0..64 - room {
+        let staged = buffer.stage(objects, WriteKey::Other(item));
+        staged.expect("room in the buffer");
+    }
+}
+
+/// The functions that make every call before they look at a result give the
+/// error of the first that failed, and what a later one did is only on the
+/// copies: with room for no item or for one, an occupation and the end give
+/// the error of the buffer; without a place for the cursor no plan of the page
+/// is made; and a ledger that has admitted a root gives its error although the
+/// scheduler admits the thread, which the discard undoes.
+#[test]
+fn the_first_error_is_given_and_what_follows_it_is_discarded() {
+    let mut fixture = Fixture::new();
+    let boot = RootBoot::new(plan(), PRIVATE, BUNDLE, 256, 510, 0).expect("the arguments");
+    let KernelRoot {
+        objects,
+        capacities,
+        capabilities,
+        asids,
+        tables: pool,
+        ..
+    } = &mut fixture.root;
+    let (ledger, queues) = (&mut fixture.ledger, &mut fixture.queues);
+    let buffers = &mut fixture.buffers;
+    let checked = root::check(objects, *capacities, POOL, asids, *pool, ledger, 4, &boot);
+    let checked = checked.ok().expect("the checks pass");
+    let full = CreationError::Object(ObjectError::WriteSetFull);
+    for room in 0..2 {
+        let buffer = &mut buffers.buffer;
+        fill(objects, buffer, room);
+        let made = root::create(
+            objects,
+            *capacities,
+            POOL,
+            capabilities,
+            buffer,
+            &checked,
+            &boot,
+        );
+        assert_eq!(made, Err(full), "{room}");
+        buffer.discard();
+        fill(objects, buffer, room);
+        assert_eq!(plans::stage_end(objects, buffer, 3, 7), Err(full), "{room}");
+        buffer.discard();
+    }
+    let (address, physical, kind) = pages()[0];
+    let base = SEGMENTS + 3 * 0x2_1000;
+    let expected = tables().map_page(address, physical, kind, base, BITS);
+    fill(objects, &mut buffers.buffer, 0);
+    for result in [Err(full), expected.map_err(CreationError::Table)] {
+        let page = plans::next_page(staging::first(&boot, THREAD)).expect("a page");
+        let segments = Segments::new(&mut fixture.segments, &fixture.kernel, KERNEL, BITS);
+        let buffer = &mut buffers.buffer;
+        let plan = plans::stage_page(objects, buffer, segments, 3, base, page);
+        assert_eq!(plan, result);
+        buffer.discard();
+    }
+    let buffer = &mut buffers.buffer;
+    let made = root::create(
+        objects,
+        *capacities,
+        POOL,
+        capabilities,
+        buffer,
+        &checked,
+        &boot,
+    );
+    assert_eq!(made, Ok((ROOT, THREAD)));
+    let none = FaultPoint::NONE;
+    let written = root::write_back(objects, capabilities, ledger, queues, buffers, none);
+    assert_eq!(written, Ok(()));
+    let mut booted = Fixture::new();
+    assert!(booted.boot().is_ok());
+    let ledger = &mut booted.ledger;
+    let before = (ledger.snapshot(), queues.snapshot());
+    let refused = root::admit(objects, ledger, queues, &mut buffers.buffer, THREAD, 0);
+    let rejected = CreationError::Ledger(LedgerError::AdmissionRejected);
+    assert_eq!(refused, Err(rejected));
+    assert!(
+        queues.snapshot() != before.1,
+        "the scheduler was not called"
+    );
+    ledger.discard();
+    queues.discard();
+    assert!((ledger.snapshot(), queues.snapshot()) == before);
+}

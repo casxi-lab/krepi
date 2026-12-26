@@ -10,9 +10,12 @@
 
 use super::staging::{self, Cursor};
 use super::{Buffers, CreationError, PAGE_SIZE, Segments, Step};
-use crate::KernelRoot;
+use crate::SlotTables;
 use crate::address_space::{Access, PageSource, ROOT_STACK_TOP, TablePool};
-use crate::objects::{FaultPoint, ObjectError, ObjectKind, ObjectRef, Pool, WriteKey, WriteSet};
+use crate::capabilities;
+use crate::objects::{
+    FaultPoint, ObjectError, ObjectKind, ObjectRef, ObjectTable, Pool, WriteKey, WriteSet,
+};
 use crate::page_tables::{Kind, WritePlan};
 
 /// A page of the root to map, with the cursor after it.
@@ -48,24 +51,34 @@ pub(super) fn carried(result: Result<(), ObjectError>) -> Result<(), CreationErr
     }
 }
 
+/// The error of the first of two results, or that of the second.
+pub(super) fn both(
+    first: Result<(), CreationError>,
+    second: Result<(), CreationError>,
+) -> Result<(), CreationError> {
+    first?;
+    second
+}
+
 /// Stages the item of the key.
 pub(super) fn stage(
-    root: &mut KernelRoot<'_>,
+    objects: &ObjectTable<'_>,
     buffer: &mut WriteSet,
     key: WriteKey,
 ) -> Result<(), CreationError> {
-    carried(buffer.stage(&root.objects, key))
+    carried(buffer.stage(objects, key))
 }
 
 /// Writes the buffer back, at `point`, and then the changed counts.
 pub(super) fn write_back(
-    root: &mut KernelRoot<'_>,
+    objects: &mut ObjectTable<'_>,
+    capabilities: &mut capabilities::Tables,
     buffers: &mut Buffers,
     point: FaultPoint,
 ) -> Result<(), CreationError> {
     let audit = &mut buffers.audit;
-    carried(buffers.buffer.commit(&mut root.objects, audit, point))?;
-    root.capabilities.write_counts(&mut root.objects);
+    carried(buffers.buffer.commit(objects, audit, point))?;
+    capabilities.write_counts(objects);
     Ok(())
 }
 
@@ -92,27 +105,41 @@ pub(super) fn clone_kernel(
 /// The body of [`super::acknowledge`]: the three checks, whose error is the
 /// same, and then the mapping of the next page or the end.
 pub(super) fn acknowledge<'s>(
-    root: &mut KernelRoot<'_>,
+    objects: &mut ObjectTable<'_>,
+    capabilities: &mut capabilities::Tables,
+    tables: TablePool,
+    slots: &mut SlotTables,
     buffers: &mut Buffers,
     segments: Segments<'s>,
     process: ObjectRef,
 ) -> Result<Step<'s>, CreationError> {
-    match root.objects.resolve(process, ObjectKind::Process) {
+    match objects.resolve(process, ObjectKind::Process) {
         Ok(_) => {}
         Err(_) => return Err(CreationError::InvalidState),
     }
     let slot = process.slot;
-    let cursor = match staging::cursor_at(root.slots, slot) {
+    let cursor = match staging::cursor_at(slots, slot) {
         Some(cursor) => cursor,
         None => return Err(CreationError::InvalidState),
     };
-    let base = segment(root.tables, segments.segments.len(), slot)?;
+    let base = segment(tables, segments.segments.len(), slot)?;
     match next_page(cursor) {
-        Some(page) => match map(root, buffers, segments, slot, base, page) {
-            Ok(plan) => Ok(Step::MapPage(plan)),
-            Err(error) => Err(refused(buffers, error)),
-        },
-        None => match finish(root, buffers, slot, cursor) {
+        Some(page) => {
+            match map(
+                objects,
+                capabilities,
+                slots,
+                buffers,
+                segments,
+                slot,
+                base,
+                page,
+            ) {
+                Ok(plan) => Ok(Step::MapPage(plan)),
+                Err(error) => Err(refused(buffers, error)),
+            }
+        }
+        None => match finish(objects, capabilities, slots, buffers, slot, cursor) {
             Ok(()) => Ok(Step::Complete),
             Err(error) => Err(refused(buffers, error)),
         },
@@ -167,7 +194,9 @@ fn kind_of(access: Access) -> Kind {
 /// Maps the page in the segment of the process slot, whose physical base is
 /// `base`, writes the cursor after it and gives the plan.
 fn map(
-    root: &mut KernelRoot<'_>,
+    objects: &mut ObjectTable<'_>,
+    capabilities: &mut capabilities::Tables,
+    slots: &mut SlotTables,
     buffers: &mut Buffers,
     segments: Segments<'_>,
     slot: u32,
@@ -175,24 +204,38 @@ fn map(
     page: Page,
 ) -> Result<WritePlan, CreationError> {
     let next = page.next;
-    let plan = stage_page(root, &mut buffers.buffer, segments, slot, base, page)?;
-    write_back(root, buffers, FaultPoint::NONE)?;
-    staging::set_cursor(root.slots, slot, next);
+    let plan = stage_page(objects, &mut buffers.buffer, segments, slot, base, page)?;
+    write_back(objects, capabilities, buffers, FaultPoint::NONE)?;
+    staging::set_cursor(slots, slot, next);
     Ok(plan)
 }
 
 /// The write set of a page, 1 item: the process slot, for the cursor after the
-/// page, which the caller writes after the write-back. Then it makes the plan
-/// of the page, whose refusal changes nothing in the set.
+/// page, which the caller writes after the write-back; and then the plan of
+/// the page.
 pub(super) fn stage_page(
-    root: &mut KernelRoot<'_>,
+    objects: &ObjectTable<'_>,
     buffer: &mut WriteSet,
     segments: Segments<'_>,
     slot: u32,
     base: u64,
     page: Page,
 ) -> Result<WritePlan, CreationError> {
-    stage(root, buffer, WriteKey::Slot(Pool::Process, slot))?;
+    let staged = stage(objects, buffer, WriteKey::Slot(Pool::Process, slot));
+    plan_page(staged, segments, slot, base, page)
+}
+
+/// The plan of the page in the segment of the process slot, once its write set
+/// is staged: the plan takes effect in the record of the set, so none is made
+/// after the error `staged`. A refusal changes nothing in the set.
+fn plan_page(
+    staged: Result<(), CreationError>,
+    segments: Segments<'_>,
+    slot: u32,
+    base: u64,
+    page: Page,
+) -> Result<WritePlan, CreationError> {
+    staged?;
     let set = &mut segments.segments[slot as usize].tables;
     match set.map_page(page.address, page.physical, page.kind, base, segments.bits) {
         Ok(plan) => Ok(plan),
@@ -204,16 +247,18 @@ pub(super) fn stage_page(
 /// stack ends at [`ROOT_STACK_TOP`], and empties the staging record of the
 /// process slot.
 fn finish(
-    root: &mut KernelRoot<'_>,
+    objects: &mut ObjectTable<'_>,
+    capabilities: &mut capabilities::Tables,
+    slots: &mut SlotTables,
     buffers: &mut Buffers,
     slot: u32,
     cursor: Cursor,
 ) -> Result<(), CreationError> {
     let thread = cursor.thread.slot;
-    stage_end(root, &mut buffers.buffer, slot, thread)?;
-    write_back(root, buffers, FaultPoint::NONE)?;
-    staging::set_context(root.slots, thread, cursor.plan.entry(), ROOT_STACK_TOP);
-    staging::clear(root.slots, slot);
+    stage_end(objects, &mut buffers.buffer, slot, thread)?;
+    write_back(objects, capabilities, buffers, FaultPoint::NONE)?;
+    staging::set_context(slots, thread, cursor.plan.entry(), ROOT_STACK_TOP);
+    staging::clear(slots, slot);
     Ok(())
 }
 
@@ -221,11 +266,12 @@ fn finish(
 /// is emptied, and the thread slot, which gets its context, both after the
 /// write-back.
 pub(super) fn stage_end(
-    root: &mut KernelRoot<'_>,
+    objects: &ObjectTable<'_>,
     buffer: &mut WriteSet,
     process: u32,
     thread: u32,
 ) -> Result<(), CreationError> {
-    stage(root, buffer, WriteKey::Slot(Pool::Process, process))?;
-    stage(root, buffer, WriteKey::Slot(Pool::Thread, thread))
+    let first = stage(objects, buffer, WriteKey::Slot(Pool::Process, process));
+    let second = stage(objects, buffer, WriteKey::Slot(Pool::Thread, thread));
+    both(first, second)
 }

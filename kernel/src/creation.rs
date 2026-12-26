@@ -14,7 +14,9 @@
 //! take the kernel root by `&mut`; the ledger, the run queues and the
 //! [`Buffers`] of the executing CPU are arguments beside it, and so are the
 //! [`Segments`], the storage of the lower tables, which the caller lends for
-//! one call. The checks of an entry come before its first write. Each write
+//! one call. An entry does no more with the root than lend its parts, once
+//! and in one call; every other function takes the parts that it uses, never
+//! the root. The checks of an entry come before its first write. Each write
 //! set is written back by this module, the buffer first and then the counts of
 //! the capability tables, the copies of the ledger and of the scheduler and
 //! the tables of the root, or discarded with every copy.
@@ -32,15 +34,24 @@
 //! The module follows the provable Rust subset
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the
 //! component's proof path
-//! (`docs/domains/objects-capabilities/creation/proof.md`). The entries are
-//! defined in this file at the paths of the roots of the target; the
-//! submodules hold their bodies.
+//! (`docs/domains/objects-capabilities/creation/proof.md`). The root has three
+//! fields that borrow for one lifetime, so in the translation of a function
+//! that lends the whole root again and again, what gives the borrows back
+//! grows threefold with each call; that is why the entries alone take it. A
+//! function that branches takes the object table by `&mut` also where it only
+//! lends it by `&`, since the pinned tools reject a branch in a function that
+//! takes it by `&`, and changes nothing in it but by a write-back. A function
+//! without a branch takes it by `&`: it makes its calls, the later ones also
+//! after one that failed, and gives their results to a function that takes no
+//! table and gives the first error. The entries are defined in this file at
+//! the paths of the roots of the target; the submodules hold their bodies.
 
 // The code shapes of the proof path write a `match` where Clippy suggests a
 // combinator, `is_some`, the `?` of an `Option` or `if let`, a comparison
 // where it suggests `saturating_sub` and a remainder where it suggests
 // `is_multiple_of`: each of those would reach a library function without a
-// model or a shape that the pinned tools reject.
+// model or a shape that the pinned tools reject. The functions take the parts
+// of the root and the arguments of their rules one by one.
 #![allow(
     clippy::implicit_saturating_sub,
     clippy::manual_is_multiple_of,
@@ -48,7 +59,8 @@
     clippy::match_like_matches_macro,
     clippy::question_mark,
     clippy::redundant_pattern_matching,
-    clippy::single_match
+    clippy::single_match,
+    clippy::too_many_arguments
 )]
 
 mod plans;
@@ -295,8 +307,21 @@ pub fn boot_root<'s>(
     segments: Segments<'s>,
     boot: RootBoot,
 ) -> Result<(Process, Step<'s>), CreationError> {
-    let point = FaultPoint::NONE;
-    root::boot(root, ledger, run_queues, buffers, segments, boot, point)
+    root::boot(
+        &mut root.objects,
+        root.capacities,
+        root.first_pool,
+        &mut root.capabilities,
+        &mut root.asids,
+        root.tables,
+        root.slots,
+        ledger,
+        run_queues,
+        buffers,
+        segments,
+        boot,
+        FaultPoint::NONE,
+    )
 }
 
 /// `acknowledge(process)`: after the caller has executed the plan in flight of
@@ -313,5 +338,13 @@ pub fn acknowledge<'s>(
     segments: Segments<'s>,
     process: Process,
 ) -> Result<Step<'s>, CreationError> {
-    plans::acknowledge(root, buffers, segments, process.reference)
+    plans::acknowledge(
+        &mut root.objects,
+        &mut root.capabilities,
+        root.tables,
+        root.slots,
+        buffers,
+        segments,
+        process.reference,
+    )
 }
