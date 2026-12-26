@@ -1,5 +1,6 @@
 //! The host tests of the kernel root: the bytes of its types and of their
-//! fields, and the premises that `KernelRoot::new` checks, at their limits.
+//! fields, the empty tables of the slots, and the premises that
+//! `KernelRoot::new` checks, at their limits.
 //!
 //! Feature: krepi.kernel.root
 //!
@@ -9,10 +10,12 @@
 extern crate std;
 
 use super::*;
+use crate::address_space::{Access, RootPlan};
 use crate::capabilities::Tables;
 use crate::creation::Staging;
 use crate::objects::{CapabilityEntry, ObjectSlot, ProcessSlot, Storage, validate_capacities};
 use std::boxed::Box;
+use std::format;
 use std::vec::Vec;
 
 /// The number of the process pool.
@@ -35,14 +38,12 @@ fn capacities(pools: [u32; 4]) -> Capacities {
     validate_capacities(&bytes, u64::MAX, 33, 1, 0).expect("a valid record")
 }
 
-/// A root of an object table of the pools `pools`, whose first pool is
-/// [`POOL`], with the capacities of the pools `stated` and the first pool
-/// number `first_pool`; or the error of `KernelRoot::new`.
-fn root(
-    pools: [u32; 4],
-    stated: [u32; 4],
-    first_pool: u64,
-) -> Result<KernelRoot<'static>, ObjectError> {
+/// The error of `KernelRoot::new`, if any, for an object table of the pools
+/// `pools`, whose first pool is [`POOL`], with the capacities of the pools
+/// `stated` and the first pool number `first_pool`. It checks that the tables
+/// of the slots stay empty.
+fn error(pools: [u32; 4], stated: [u32; 4], first_pool: u64) -> Option<ObjectError> {
+    let mut tables = Box::new(SlotTables::empty());
     let capacity = capacities(pools);
     let slots = |count: u32| -> &'static mut [ObjectSlot] {
         std::vec![ObjectSlot::UNWRITTEN; count as usize].leak()
@@ -57,16 +58,47 @@ fn root(
         device_grants: slots(1),
         capability_tables: entries,
     };
-    KernelRoot::new(
+    let root = KernelRoot::new(
         ObjectTable::new(capacity, POOL, storage).expect("the object table"),
         capacities(stated),
         first_pool,
         capabilities,
         Asids::new(255, 255).expect("the ASIDs"),
         TablePool::new(0x8000_0000, 255),
-        Box::leak(Box::new(SlotTables::empty())),
+        &mut tables,
         Box::leak(Box::new(CallTables::empty())),
-    )
+    );
+    let error = root.err();
+    assert_empty(&tables);
+    error
+}
+
+/// Checks that no slot has a context, an address space or a process: every
+/// register is 0 and the others are none.
+fn assert_empty(tables: &SlotTables) {
+    for context in &tables.contexts {
+        let c = context;
+        assert_eq!((c.x, c.q), ([0; 31], [0; 32]));
+        let others = [c.sp, c.elr, c.spsr, c.tpidr, c.tpidrro, c.fpcr, c.fpsr];
+        assert_eq!(others, [0; 7]);
+    }
+    assert!(tables.spaces.iter().all(|space| space.is_none()));
+    assert!(tables.processes.iter().all(|process| process.is_none()));
+}
+
+/// The tables of the slots start empty; the tests of the module `creation`
+/// check that no staging record has a cursor. The plan of an empty record has
+/// every number 0, the first access and the first source, so that the tables
+/// lie in zeroed storage, which the linked image shows.
+#[test]
+fn the_tables_of_the_slots_start_empty() {
+    assert_empty(&Box::new(SlotTables::empty()));
+    let mapping = "RootMapping { address: 0, pages: 0, source: Bundle(0), access: ReadExecute }";
+    let mappings = [mapping; 11].join(", ");
+    let plan = format!("private_pages: 0, mappings: [{mappings}], count: 0, entry: 0");
+    let empty = format!("{:?}", RootPlan::EMPTY);
+    assert_eq!(empty, format!("RootPlan {{ {plan} }}"));
+    assert_eq!(Access::ReadExecute as u8, 0);
 }
 
 /// The bytes of the three types, of their 14 fields and of a staging record.
@@ -95,13 +127,13 @@ fn the_root_and_its_tables_have_their_sizes() {
 /// which the root has rows is refused.
 #[test]
 fn a_root_takes_as_many_slots_as_its_tables_have_rows() {
-    assert!(root(LARGEST, LARGEST, POOL).is_ok());
+    assert_eq!(error(LARGEST, LARGEST, POOL), None);
     // A record has at least as many threads as processes, so 256 processes
     // are refused with 256 threads, the most that the root takes.
     for pool in 0..4 {
         let mut pools = LARGEST;
         pools[pool] += 1;
-        let refused = root(pools, pools, POOL).err();
+        let refused = error(pools, pools, POOL);
         assert_eq!(refused, Some(ObjectError::InvalidConfiguration), "{pool}");
     }
 }
@@ -111,10 +143,10 @@ fn a_root_takes_as_many_slots_as_its_tables_have_rows() {
 #[test]
 fn a_root_refuses_capacities_and_a_pool_number_of_another_table() {
     let pools = [4, 6, 3, 2];
-    assert!(root(pools, pools, POOL).is_ok());
+    assert_eq!(error(pools, pools, POOL), None);
     let refused = Some(ObjectError::InvalidConfiguration);
-    assert_eq!(root(pools, [5, 6, 3, 2], POOL).err(), refused);
-    assert_eq!(root(pools, [3, 6, 3, 2], POOL).err(), refused);
-    assert_eq!(root(pools, pools, POOL + 1).err(), refused);
-    assert_eq!(root(pools, pools, POOL - 1).err(), refused);
+    assert_eq!(error(pools, [5, 6, 3, 2], POOL), refused);
+    assert_eq!(error(pools, [3, 6, 3, 2], POOL), refused);
+    assert_eq!(error(pools, pools, POOL + 1), refused);
+    assert_eq!(error(pools, pools, POOL - 1), refused);
 }
