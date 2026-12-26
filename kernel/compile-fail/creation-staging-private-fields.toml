@@ -1,0 +1,7 @@
+# The field of a staging record is private to the module of the records: a
+# struct literal of `Staging` in another module does not compile, so only the
+# entries of `creation` write a cursor.
+file = "kernel/src/lib.rs"
+find = "pub mod creation;"
+replace = "pub mod creation;\n\n/// A record that no entry of the module wrote.\npub(crate) fn forged(record: creation::Staging) -> creation::Staging {\n    creation::Staging { ..record }\n}"
+error = "E0451"

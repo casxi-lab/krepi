@@ -1,0 +1,7 @@
+# The tables of the slots are neither `Clone` nor `Copy`: once `SlotTables`
+# derives `Clone`, the assertion of rule 6 on it is ambiguous, so no slot has
+# two contexts or two address spaces.
+file = "kernel/src/lib.rs"
+find = "pub struct SlotTables {"
+replace = "#[derive(Clone)]\npub struct SlotTables {"
+error = "E0283"
