@@ -1115,6 +1115,22 @@
       "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
     },
     {
+      "item": "kernel/src/creation",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target creation",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/creation/contract.md"
+    },
+    {
+      "item": "kernel/src/creation.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target creation",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/creation/contract.md"
+    },
+    {
       "item": "kernel/src/creation.rs#acknowledge",
       "kind": "code",
       "verified_state": "reads and writes",
@@ -1371,6 +1387,14 @@
       "contract": "docs/domains/scheduling/budget-ledger/contract.md"
     },
     {
+      "item": "kernel/src/ledger.rs#check_root_flag",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
       "item": "kernel/src/ledger/copies.rs#discard",
       "kind": "code",
       "verified_state": null,
@@ -1385,6 +1409,14 @@
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
       "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/lib.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/creation/contract.md"
     },
     {
       "item": "kernel/src/lifecycle.rs#acknowledge",

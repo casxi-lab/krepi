@@ -27,10 +27,10 @@ waits, dispatch and creation components, with their statements, all proved.
 The waits component has a planned target, `waits`, which extracts its code,
 and planned statements state its refinement. The dispatch component has two
 planned targets, `dispatch` and `loader`, whose three roots do not exist yet,
-and the creation component one, `creation`, whose nine roots do not exist yet
-([specifications](#specifications)). The planned target `address-space`
-extracts the code of the address-space component, which has no specification
-yet. Seven formal targets, `fdt`,
+and the creation component one, `creation`, of whose nine roots `boot_root` and
+`acknowledge` exist ([specifications](#specifications)). The planned target
+`address-space` extracts the code of the address-space component, which has no
+specification yet. Seven formal targets, `fdt`,
 `page-tables`, `objects`, `context`, `budget-ledger`, `capabilities` and
 `ipc`, refine the code of the first seven components against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
@@ -5240,7 +5240,12 @@ a wait chooses (`links-by-wait-kind`), the fields of elements in an array
 of records and in their copies (`fields-of-nested-elements`), a record made
 from a constant by a structure update (`record-from-constant`), an element
 of a mutable slice lent to a method (`slice-element-by-mut`) and a `match`
-on a pair with a `Result` in it (`match-on-pairs`). One more case
+on a pair with a `Result` in it (`match-on-pairs`), and those of the kernel
+root and the creation of processes: a structure with a field that borrows
+another structure by `&mut` (`borrowed-structure-in-field`), a structure
+with three fields that borrow for one lifetime, whose parts an entry lends
+apart once (`root-lent-in-parts`), and a plan that borrows from an element
+of a mutable slice (`plan-from-slice-element`). One more case
 records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do

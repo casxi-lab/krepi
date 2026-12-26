@@ -483,7 +483,8 @@ the thread, which has the count 1.
 
 ## Limitations
 
-- No operation composes the entries: the creation, lifecycle and dispatch
+- No operation composes the entries: of the creation component only the boot
+  of the root exists, the lifecycle and dispatch
   components are not implemented, and no operation reaches the module `ipc`,
   which composes the entries of a transfer and of a reply capability. For an
   image only the test compositions `capabilities_rig` and `ipc_rig` compose

@@ -376,6 +376,22 @@ impl Ledger {
         let current = copies::class_at(self, class);
         (current.spent, current.stamp)
     }
+
+    /// The class, the ceiling and the holdings of the record of each thread
+    /// slot, the unallocated holdings and the root flag, as the last
+    /// write-back left them, which the tests of the module `creation` compare
+    /// with their model. Only this test module defines it.
+    pub(crate) fn admitted(&self) -> (Vec<(Class, Class, Amounts)>, Amounts, bool) {
+        let records = self.records.iter();
+        let records = records.map(|record| (record.class, record.ceiling, record.holdings));
+        (records.collect(), self.unallocated, self.root)
+    }
+
+    /// Whether the copies are empty, as between two write sets. Only this test
+    /// module defines it.
+    pub(crate) fn settled(&self) -> bool {
+        committed(self) == view(self) && self.copies.len == 0
+    }
 }
 
 /// What the tests of the module `ipc` read of a budget record.

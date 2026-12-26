@@ -332,7 +332,7 @@ as-13.3	asids=2 pool=0x1000,2 do=choose;take call=segment(0)	ok base=0x1000
 as-15.1	asids=3 pool=0x1000,3 do=- call=allocate	ok token=1:0x1
 as-15.2	asids=3 pool=0x1000,3 do=allocate call=allocate	ok token=2:0x1
 as-15.3	asids=3 pool=0x1000,3 do=allocate*2 call=segment(0)	ok base=0x1000
-as-15.4	asids=3 pool=0x1000,3 do=allocate*2;segment(0) call=segment(1)	ok base=0x21000
+as-15.4	asids=3 pool=0x1000,3 do=allocate*2;segment(0) call=segment(1)	ok base=0x22000
 as-15.5	asids=3 pool=0x1000,3 do=allocate*2;segment(0);segment(1) call=release(1:0x1)	ok
 as-15.6	asids=3 pool=0x1000,3 do=allocate*2;segment(0);segment(1);release(1:0x1) call=allocate	ok token=1:0x2
 as-15.7	asids=3 pool=0x1000,3 do=allocate*2;segment(0);segment(1);release(1:0x1);allocate call=segment(0)	ok base=0x1000
@@ -453,9 +453,9 @@ as-20.2	asids=4 pool=0x1000,4 do=allocate call=allocate	ok token=2:0x1
 as-20.3	asids=4 pool=0x1000,4 do=allocate*2 call=allocate	ok token=3:0x1
 as-20.4	asids=4 pool=0x1000,4 do=allocate*3 call=allocate	ok token=4:0x1
 as-20.5	asids=4 pool=0x1000,4 do=allocate*4 call=segment(0)	ok base=0x1000
-as-20.6	asids=4 pool=0x1000,4 do=allocate*4;segment(0) call=segment(1)	ok base=0x21000
-as-20.7	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1) call=segment(2)	ok base=0x41000
-as-20.8	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2) call=segment(3)	ok base=0x61000
+as-20.6	asids=4 pool=0x1000,4 do=allocate*4;segment(0) call=segment(1)	ok base=0x22000
+as-20.7	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1) call=segment(2)	ok base=0x43000
+as-20.8	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2) call=segment(3)	ok base=0x64000
 as-20.9	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2);segment(3) call=choose	err=Exhausted
 as-20.10	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2);segment(3);choose call=release(1:0x1)	ok
 as-20.11	asids=4 pool=0x1000,4 do=allocate*4;segment(0);segment(1);segment(2);segment(3);choose;release(1:0x1) call=release(2:0x1)	ok
@@ -469,7 +469,7 @@ as-21.4	asids=4 pool=0x1000,4 do=allocate*3 call=allocate	ok token=4:0x1
 as-21.5	asids=4 pool=0x1000,4 do=allocate*4 call=plan(2:0x1)	ok asid=2 cpus=0x0
 as-21.6	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1) call=release(2:0x1)	ok
 as-21.7	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1) call=allocate	ok token=2:0x2
-as-21.8	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate call=segment(1)	ok base=0x21000
+as-21.8	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate call=segment(1)	ok base=0x22000
 as-21.9	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate;segment(1) call=release(2:0x1)	err=InvalidToken
 as-21.10	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate;segment(1);release(2:0x1) call=release(1:0x1)	ok
 as-21.11	asids=4 pool=0x1000,4 do=allocate*4;plan(2:0x1);release(2:0x1);allocate;segment(1);release(2:0x1);release(1:0x1) call=release(2:0x2)	ok

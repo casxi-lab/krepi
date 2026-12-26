@@ -70,8 +70,8 @@ thread, its wait record, its completion and the deadline table, is in the
 module `waits` ([Waits](waits.md)).
 
 The module is kernel state in EL1, and no program can use it yet. No
-operation of the ABI reaches it, since the modules that compose the entries
-into operations do not exist: the creation of an endpoint, the dispatch of a
+operation of the ABI reaches it, since what composes the entries into
+operations does not exist: the creation of an endpoint, the dispatch of a
 system call and the destruction of a process. The test composition `ipc_rig`
 of the core composes five of the nine entries of `ipc` for a test image of
 QEMU virt, which makes one call with its reply at EL1, and seven entries of
@@ -89,7 +89,8 @@ No ABI operation exists yet. Every item of the module `ipc` of the core crate
 
 The entries are the rows of the
 [IPC contract](../../domains/ipc-waits/ipc/contract.md#entry-points). Their
-callers, the modules `dispatch`, `creation` and `lifecycle`, are planned:
+callers, operations of the modules `dispatch`, `creation` and `lifecycle`,
+are planned:
 
 - `ipc::init_endpoint(endpoint, thread)`: a new endpoint, bound to `thread`,
   the one thread that receives from it.

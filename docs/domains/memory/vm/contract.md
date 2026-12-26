@@ -122,11 +122,11 @@ the page pool and the revocation at the destruction of a process,
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `vm::VM_START`, `VM_END`, `MAX_REGIONS`, `MAX_CALL_PAGES`, `RELEASE_BATCH`, `MAX_POOL_PAGES`, `OWNER_PAGE_POOL` and `OWNER_PAGE_FRAMES` (planned) | Constants, host-testable | The entries of this page; the boot wiring; the objects component, for `MAX_REGIONS` in its check of the capacity record; the composers, for the layout of the EL0 window (planned) | None | [VM window and regions](#vm-window-and-regions), [Configuration and the page pool](#configuration-and-the-page-pool), [Work bounds](#work-bounds) |
-| `vm::check_config` (planned), with the value type `vm::Config` | Function that writes nothing, host-testable | The boot wiring, once, after check 1 of the capacity record, its framing, and before check 2, `objects::validate_capacities`, and before it carves any storage; the boot of the root, `creation::boot_root` (planned), reads the root's limit of committed VM pages from the `Config` that it gives | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
+| `vm::check_config` (planned), with the value type `vm::Config` | Function that writes nothing, host-testable | The boot wiring, once, after check 1 of the capacity record, its framing, and before check 2, `objects::validate_capacities`, and before it carves any storage; the boot of the root, `creation::boot_root`, takes the root's limit of committed VM pages, which its caller is to read from the `Config` that this gives | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
 | `Pool::new` (planned), with the value type `vm::Pool` | Write entry, host-testable | The boot wiring, once, after it has carved the page pool and its metadata | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
 | `Pool::free` and `Pool::take` (planned) | A read entry and a write entry outside write sets, host-testable | `creation::spawn_commit` (planned): `free` in its checks; `take` after its write-back, once for each private page of the image that it loads | None | [Configuration and the page pool](#configuration-and-the-page-pool), [Quotas](#quotas) |
-| `Pool::next` (planned) | Read entry outside write sets, host-testable, that writes nothing | `creation::acknowledge` (planned), in the continuation of a commit of `creation::spawn_commit`, to name the frame of each next private page in turn | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
-| `Regions::new` (planned), with the value type `vm::Regions` | Function that writes nothing, host-testable | `creation::spawn_commit` and `creation::boot_root` (planned), for the write set of the creation of a process and of the boot of the root | None | [VM window and regions](#vm-window-and-regions) |
+| `Pool::next` (planned) | Read entry outside write sets, host-testable, that writes nothing | `creation::acknowledge`, in the continuation of a commit of `creation::spawn_commit` (planned), to name the frame of each next private page in turn | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
+| `Regions::new` (planned), with the value type `vm::Regions` | Function that writes nothing, host-testable | `creation::spawn_commit` (planned) and `creation::boot_root`, for the write set of the creation of a process and the first write set of the boot of the root | None | [VM window and regions](#vm-window-and-regions) |
 | `vm::reserve` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reserve` | `reserve` | [VM window and regions](#vm-window-and-regions) |
 | `vm::commit` (planned), with the value types `vm::Step` and `vm::FramePlan` | Write entry on the copies of a write set, host-testable; gives write plans | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `commit` | `commit` | [Commit](#commit), [Quotas](#quotas), [Tables and extents](#tables-and-extents) |
 | `vm::decommit` (planned) | Write entry on the copies of a write set, host-testable; gives write plans and frame plans | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `decommit` | `decommit` | [Decommit](#decommit), [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
@@ -148,8 +148,8 @@ process and the acknowledgement of plans. It is in layer 5 of the
 to `objects`, for write sets, quota records and references, and to
 `address_space`, for the EL0 window and the table pool, both of layer 1; to
 `page_tables` of layer 2, for the entries of the lower tables of a process
-and their write plans; and to the kernel root, which holds the page pool
-and the region tables. It refers to no module of its own layer, `waits` and
+and their write plans. It works on the page pool and the region tables of
+the kernel root. It refers to no module of its own layer, `waits` and
 `scheduler`, or above it: `ipc`, `lifecycle`, `creation` and `dispatch`. It
 reads no state of a process beyond its region table, its quota record, its
 lower tables and its frames; whether a process is alive is the state of
@@ -163,7 +163,7 @@ the architecture crate take and return, `Config`, `Pool`, `FramePlan` and
 the error type, and the constants of the first row that the boot wiring
 uses, `MAX_POOL_PAGES`, `OWNER_PAGE_POOL` and `OWNER_PAGE_FRAMES`
 ([provable core](../../../architecture.md#the-provable-core)). The write
-entries receive the one kernel root by `&mut`
+entries take by `&mut` the parts of the kernel root that they change
 ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root))
 and the write-set buffer of the executing CPU by an explicit `&mut`
 argument

@@ -11,10 +11,10 @@ capabilities of each object. The objects that capabilities name, with
 their references, owners and quotas, and the write-set transactions
 through which the entries of this page change kernel state belong to the
 [objects](../objects/contract.md) component; the creation of objects and
-the lifetimes of processes and threads belong to the modules `creation`
-and `lifecycle` (planned); the messages that carry capabilities belong to
-the module `ipc`. The observable behaviour that these rules serve, with its
-evidence, is in the [requirements](requirements.md). The
+the lifetimes of processes and threads belong to the operations of the
+module `creation` and to `lifecycle` (planned); the messages that carry
+capabilities belong to the module `ipc`. The observable behaviour that these
+rules serve, with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
 [proof path](proof.md) gives the proof of the code against it.
 
@@ -84,12 +84,12 @@ them.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Tables::new` | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
-| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc` and `waits`, and `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
+| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc` and `waits`, and, planned, `vm`, `lifecycle`, the operations of `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
 | `Tables::derive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::copy` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability, in the write set of its reply | `close` | [Close](#close), [Capability counts](#capability-counts) |
 | `Tables::revoke` | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
-| `Tables::install` | Write entry on the copies of a write set, host-testable | `ipc`, for the reply capability of a received call; `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
+| `Tables::install` | Write entry on the copies of a write set, host-testable | `ipc`, for the reply capability of a received call; `creation`, for the first capability of a new object (planned); the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
 | `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, in the write set of its delivery; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
 | `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` of the capability that a message carries, in the write set of its `reserve`; `creation` (planned): `commit` of each initial capability of a child, in the write set of its `reserve`. No composer of this release calls `abort`: neither `ipc` nor `creation` keeps a reservation beyond a write set | None | [Transfer](#transfer) |
 | `Tables::teardown_step` | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
@@ -103,7 +103,8 @@ them.
 
 The rows of lines 97 to 101 of this page are no entries of the component.
 They are the functions of the module `capabilities_rig` of `krepi-kernel`, a
-test composition: while `creation` and `dispatch` do not exist, they compose
+test composition: while `creation` has the boot of the root alone and
+`dispatch` does not exist, they compose
 entries of the [objects](../objects/contract.md#entry-points) component and
 of this page for a test image of QEMU virt, and they go with the module once
 these two compose the entries.
@@ -127,9 +128,9 @@ refers to the module `objects`, for the references, the resolution of
 objects, the quota records and the write sets, and to no module of its own
 layer, such as `ledger`, or above.
 
-The core has no kernel root yet, so the entries take the state that they
-read and write as arguments of their own in place of the one kernel root
-by `&mut` of
+An entry of this page does not receive the one kernel root, which only the
+composers above it take by `&mut`; it takes the state that it reads and
+writes as arguments of its own, parts of the root among them, by
 [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root):
 every entry other than `Tables::new` receives the tables, by `&mut` for a
 write entry and by `&` for a read entry, and by `&` the object table whose
@@ -192,10 +193,10 @@ entry reference; `check_depth` makes that of the length of the new path for
 such a reference (`DepthExceeded`); and `check_slot` makes those of the
 target slot, which `install` makes as well (`InvalidSlot`, `SlotOccupied`
 and `GenerationExhausted`). The module `ipc` makes them among the checks of
-a call and of a receive, before its first write. The module `creation`
-(planned) makes that of the target slot at each creation of an object
-([endpoints](../creation/contract.md#endpoints)) and the other two for the
-capabilities that a creator gives to a child
+a call and of a receive, before its first write. The operations of the
+module `creation` (planned) make that of the target slot at each creation of
+an object ([endpoints](../creation/contract.md#endpoints)) and the other two
+for the capabilities that a creator gives to a child
 ([initial capabilities](../creation/contract.md#initial-capabilities)).
 
 `in_subtree` takes the entry references of a target and of an entry, and

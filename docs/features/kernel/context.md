@@ -73,9 +73,9 @@ Its entries are those of the component's
 
 Every entry is `pub`, with the value types that it takes and returns: the
 architecture crate takes the offsets, and the test images of the board
-crates call the entries for the threads that they create and run, as the
-boot of the board crates is to do for the root, until the modules of the
-core above it do. The test images that run processes at EL0 create each
+crates call the entries for the threads that they create and run, until the
+modules of the core above it do; for the root's thread the module `creation`
+calls `Context::new`. The test images that run processes at EL0 create each
 thread with `Context::new`, write its first argument and the results of
 its calls with `set_return_values`, or with `set_return_registers` in the
 case of the number that `context-switch` gives a process and of the fault
@@ -271,8 +271,10 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
 
 ## Limitations
 
-- No operation composes the entries: the creation and dispatch components
-  are not implemented, the modules `waits` and `ipc` write results with them
+- No operation composes the entries: of the creation component only the boot
+  of the root exists, which writes the initial context of the root's thread
+  with `Context::new`, the dispatch component is not implemented, the modules
+  `waits` and `ipc` write results with them
   only for composers that do not exist yet, and only the returns that the
   test images compose run `validate`.
 - One CPU: the handover of a saved context between CPUs is not covered.

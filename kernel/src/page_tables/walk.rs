@@ -133,7 +133,7 @@ impl<const N: usize, const UPPER: bool> Tables<N, UPPER> {
     }
 
     /// The number of tables in use.
-    // Called by the modules vm and creation of the core, which are planned.
+    // Called by the module vm of the core, which is planned.
     #[allow(dead_code)]
     pub(crate) fn used(&self) -> usize {
         self.used
@@ -196,7 +196,7 @@ impl<const N: usize, const UPPER: bool> Tables<N, UPPER> {
 
     /// The page descriptor of `va` in the set whose pool is at `base`, of
     /// physical width `bits`.
-    // Called by the modules vm and creation of the core, which are planned.
+    // Called by the module vm of the core, which is planned.
     #[allow(dead_code)]
     pub(crate) fn lookup_page(&self, va: u64, base: u64, bits: u8) -> Result<u64, TableError> {
         check_entry(UPPER, N, va, PAGE_SIZE, base, bits)?;
@@ -207,7 +207,7 @@ impl<const N: usize, const UPPER: bool> Tables<N, UPPER> {
     /// The block descriptor at the block slot `va`; `NotMapped` when its
     /// level 2 entry is not a block. It reads the root entry and the level 2
     /// entry only.
-    // Called by the modules vm and creation of the core, which are planned.
+    // Called by the module vm of the core, which is planned.
     #[allow(dead_code)]
     pub(crate) fn lookup_block(&self, va: u64, base: u64, bits: u8) -> Result<u64, TableError> {
         check_entry(UPPER, N, va, BLOCK_SIZE, base, bits)?;

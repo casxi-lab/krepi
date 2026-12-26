@@ -325,7 +325,10 @@ root reaches, is a row of the contract as well. No root reaches
 `ledger::check_loan_depth` either, with the functions of `charging.rs` and
 `lending.rs` that only they reach; the target
 [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget), whose entries
-reach them, proves them, so no row covers them. For a charge, `charge_if`
+reach them, proves them, so no row covers them. No root of any target
+reaches `ledger::check_root_flag`, the check of the root flag that the boot
+of the root makes before its first write; it is a row of the contract.
+For a charge, `charge_if`
 runs the function of `charging.rs` that holds the body of the root
 `ledger::charge`, which this target proves; that `charge_if` itself refines
 the charge of the specification is the statement `LedgerChargeIf` of that
@@ -440,9 +443,9 @@ qualification cases that record the outcome of the shape in
    and the time alone; `replenish` takes an enumeration of a thread
    reference and a class. Every entry but `Ledger::new` takes the ledger
    of the executing CPU, by `&mut` for a write entry and by `&` for a read
-   entry, and the object table by `&`, in place of the kernel root of
-   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root),
-   which the core does not have yet; the write entries also take the
+   entry, and the object table by `&`, not the kernel root, which by
+   [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)
+   only a composer receives; the write entries also take the
    write-set buffer by `&mut`
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
    and the times are `u64` arguments. An entry that takes the object table

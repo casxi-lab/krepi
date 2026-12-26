@@ -19,7 +19,7 @@ use super::{
 impl QuotaRecord {
     /// `check(item, n)`: `QuotaExceeded` when the ordinary usage of the item
     /// plus `n` exceeds its limit. It writes nothing.
-    // Called by the module creation, which is planned.
+    // Called by the operations of the module creation, which are planned.
     #[allow(dead_code)]
     pub(crate) fn check(&self, item: QuotaItem, n: u64) -> Result<(), ObjectError> {
         if within(self.items[item_index(item)], n) {
@@ -112,7 +112,7 @@ impl QuotaRecord {
     /// and no usage of this record. It refuses with `QuotaExceeded` when the
     /// share exceeds this record's limit less its ordinary usage, and then
     /// when the child's limit would not fit 64 bits.
-    // Called by the module creation, which is planned.
+    // Called by the operations of the module creation, which are planned.
     #[allow(dead_code)]
     pub(crate) fn split(
         &mut self,
@@ -203,8 +203,6 @@ impl QuotaRecord {
     /// split items into the record, after `occupy` has set its starting
     /// state. It refuses with `InvalidState` unless the limit and both usages
     /// of each of the five items are 0.
-    // Called by the boot of the root, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn start_root(&mut self, limits: Limits) -> Result<(), ObjectError> {
         if !split_items_clear(self) {
             return Err(ObjectError::InvalidState);
@@ -219,7 +217,8 @@ impl QuotaRecord {
 
     /// `usage(item)`: the limit, the ordinary usage and the control usage of
     /// the item. It writes nothing.
-    // Called by the modules creation and lifecycle, which are planned.
+    // Called by the operations of the module creation and by the module
+    // lifecycle, which are planned.
     #[allow(dead_code)]
     pub(crate) fn usage(&self, item: QuotaItem) -> ItemQuota {
         self.items[item_index(item)]
