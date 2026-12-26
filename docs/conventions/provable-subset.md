@@ -84,7 +84,7 @@ records the violation of [rule 7](#7-no-shape-changing-cfg), and
 `const-generic` a const generic parameter.
 [Code shapes](../formal-verification.md#code-shapes-and-the-provable-subset)
 of the formal verification page lists these and the other cases that krepi
-adds to those of the CAS project, among them the cases that the last three
+adds to those of the CAS project, among them the cases that the last four
 points of
 [constructs the tools do not support](#constructs-the-tools-do-not-support)
 name. A case expects what the pinned tools give; an item whose outcome comes
@@ -692,11 +692,17 @@ pub fn create_endpoint(
 Objects refer to each other only by `(pool, slot, generation)` indices.
 Structural invariants are statements quantified over whole tables, and every
 operation has a lemma that it preserves well-formedness, separate from its
-functional theorem. Every handler entry receives the one `&mut` reference to
-the kernel root, and the listed modules use no `static mut`. Atmosphere
-keeps the permissions of a subsystem in one flat table in the same way and
-proves a preservation lemma for each operation apart from the functional
-proof (Chen et al. 2025).
+functional theorem. An entry that composes the entries of several
+components, one of `creation`, `lifecycle` or `dispatch`, receives the one
+`&mut` reference to the kernel root. It only lends the parts that its work
+needs, once and in one call, to a function that holds its body; no other
+function takes the root, neither by `&mut` nor by `&`
+([constructs the tools do not support](#constructs-the-tools-do-not-support)).
+An entry of one component takes by reference only the parts of the state that
+it reads and writes, each an argument of its own, which its composer passes
+on. The listed modules use no `static mut`. Atmosphere keeps the permissions
+of a subsystem in one flat table in the same way and proves a preservation
+lemma for each operation apart from the functional proof (Chen et al. 2025).
 
 **Violation.**
 
@@ -737,8 +743,16 @@ pub fn exit_thread(
     root: &mut KernelRoot,
     thread: ObjectRef,
 ) -> Result<(), Error> {
-    let process = root.threads.get(thread)?.process; // checks the generation
-    let entry = root.processes.get_mut(process)?;
+    exit(&root.threads, &mut root.processes, thread)
+}
+
+fn exit(
+    threads: &Threads,
+    processes: &mut Processes,
+    thread: ObjectRef,
+) -> Result<(), Error> {
+    let process = threads.get(thread)?.process; // checks the generation
+    let entry = processes.get_mut(process)?;
     entry.live_threads -= 1;
     Ok(())
 }
@@ -933,8 +947,9 @@ pub struct Ledger {
     pub charged: u64,
 }
 
-/// A handler entry in the proof target: it receives the kernel root, as
-/// rule 3 states, and the ledger of the executing CPU.
+/// An entry that composes several components, in the proof target: it
+/// receives the kernel root, as rule 3 states, and the ledger of the
+/// executing CPU.
 pub fn tick(root: &mut KernelRoot, ledger: &mut Ledger, amount: u64) {
     root.ticks += 1;
     ledger.charged += amount;
@@ -997,7 +1012,7 @@ sequential refinement:
 
 - This convention covers the constructs of the list, the shape rules
   stated above, such as the loop shapes, and the constructs of the last
-  three points below. They are coding rules: new code avoids the listed
+  four points below. They are coding rules: new code avoids the listed
   constructs and follows the shape rules, code taken from the prototype
   tree is brought to them in the change that ports it, and merged code is
   brought to them as the next two points state.
@@ -1176,6 +1191,32 @@ sequential refinement:
     that takes the slice, reborrowed shared, in place of the structure holds
     the loop. Qualification: `shared-table-loop` (rejected) and
     `link-walk-through-tables` (translated).
+- Two constructs came under it in this way when the kernel root was written.
+  Both concern a structure that composes the state of several components. The
+  alternative of the first changes the private functions below an entry, and
+  that of the second the order of the fields of a structure; neither changes
+  an entry or a value:
+  - A structure with several fields that borrow for one lifetime, as the
+    kernel root has, lent whole by `&mut` again and again in one function.
+    Aeneas reports nothing: the definition that gives the borrows back grows
+    with each call by a factor of the number of such fields, three for the
+    kernel root, until the extraction runs out of memory. A function with four
+    such calls took 817 MB, and an extraction with a function of six passed the
+    16 GB of a CI runner; one that lends the object table alone in this way
+    took 0.17 GB. Alternative: only the entry takes the structure, and it
+    lends its parts apart, once and in one call; every other function takes
+    the parts that it uses
+    ([rule 3](#3-flat-relations-and-one-kernel-root)). Qualification:
+    `root-lent-in-parts` (translated).
+  - A field of a structure with the name of a module of the crate, before a
+    field whose type comes from that module. In the generated structure the
+    name of a field stands for the field in the types of the fields after it,
+    so there it hides the namespace of the module, and `Types.lean` does not
+    type-check (`Invalid field`). Aeneas renames parameters and locals that
+    would clash, so they need no care. Alternative: every field whose type
+    comes from the module stands before the field with its name, as
+    `capacities` stands before `objects` in `KernelRoot`. No qualification
+    case records it; the extraction of the target `creation` met it.
 
 ## Mechanical checks
 
