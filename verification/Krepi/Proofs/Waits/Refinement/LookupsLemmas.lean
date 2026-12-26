@@ -192,11 +192,11 @@ theorem loop_lent {σ τ β γ : Type} {body : τ → Result (ControlFlow τ β)
 section Scan
 
 variable (hU : Usize64) (h : Caps.Stored T t s.caps) (g : capabilities.EntryRef)
-  (es : Std.Array (Option capabilities.EntryRef) 6#usize)
 include hU h
 
 /-- The loop of `scan` from the entry `i` on. -/
-theorem scan_loop_eq (back) (a : Std.Array Bool 6#usize) (i : Usize) :
+theorem scan_loop_eq (es : Std.Array (Option capabilities.EntryRef) 6#usize) (back)
+    (a : Std.Array Bool 6#usize) (i : Usize) :
     waits.scan_loop back T t g es a i = ok (t.capacities, t.first, t.processes, t.threads,
       t.endpoints, t.notifications, t.device_grants, t.capability_tables, t.directory, t.counts,
       t.kernel, fill a i.val fun k => withinIn s g (es.val.getD k none),
@@ -221,7 +221,8 @@ theorem scan_loop_eq (back) (a : Std.Array Bool 6#usize) (i : Usize) :
   · have hl : ¬i < 6#usize := Nat.not_lt.2 hi
     simp only [waits.scan_loop.body, waits_scanned_eq, hl, bind_ok, ↓reduceIte]
 
-theorem scan_eq : let f := fun k => withinIn s g (es.val.getD k none)
+theorem scan_eq (es : Std.Array (Option capabilities.EntryRef) 6#usize) :
+    let f := fun k => withinIn s g (es.val.getD k none)
     waits.scan T t g es =
       ok (Std.Array.make 6#usize [f 0, f 1, f 2, f 3, f 4, f 5], t, putBack t) := by
   intro f

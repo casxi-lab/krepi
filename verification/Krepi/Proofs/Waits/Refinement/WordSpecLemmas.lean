@@ -139,8 +139,6 @@ section Signal
 
 variable {x : SignalTarget}
 
-theorem signal_zero : s.signal x 0 = .error .invalidBits := rfl
-
 theorem signal_refused (hb : b ≠ 0) (hr : s.resolveSignal x = .error y) :
     s.signal x b = .error y := by
   change (if (b == 0) = true then _ else _) = _

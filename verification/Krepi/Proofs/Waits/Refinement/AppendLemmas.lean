@@ -62,11 +62,6 @@ theorem Wrote.trans (g : Wrote w wc wc₁ t ws ws₁ s s₁ ks)
   · rw [h]; exact (a i).2.2
   · rw [g₂, g₁, List.mem_append, or_assoc]
 
-/-- The keys of an entry are compared as a set. -/
-theorem Wrote.congr (g : Wrote w wc wc₁ t ws ws₁ s s₁ ks) (h : ∀ k, k ∈ ks ↔ k ∈ ks') :
-    Wrote w wc wc₁ t ws ws₁ s s₁ ks' :=
-  ⟨g.1, g.2.1, g.2.2.1, fun k => (g.2.2.2 k).trans (or_congr_right (h k))⟩
-
 /-- After a step with the keys `ks` of an entry that has room for all its keys `K` there is room
 for those of the next step, and the buffer holds the keys `ks` beside those that it held. -/
 theorem Wrote.room (g : Wrote w wc wc₁ t ws ws₁ s s₁ ks) (h : StateRepr w wc t ws B s)

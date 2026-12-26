@@ -4,7 +4,6 @@ public import Krepi.Statements.Waits.Release
 public import Krepi.Statements.Waits.WaitSets
 public import Krepi.Proofs.Waits.Refinement.BlocksLemmas
 public import Krepi.Proofs.Waits.Refinement.LookupsLemmas
-import all Krepi.Proofs.Waits.Refinement.LookupsLemmas
 import Krepi.Proofs.Waits.Refinement.WordSpecLemmas
 import Mathlib.Util.CountHeartbeats
 
@@ -15,8 +14,7 @@ import Mathlib.Util.CountHeartbeats
 equation of its code on every path (`drained_eq`, `drain_code_eq` and the like). `drained_spec`
 relates the wait that `drain` ends to `State.drained`; `entries_waited` and `positions_waited`
 relate the six entries that `revoked` asks about, and the positions among them, to those of the
-specification. `LookupsLemmas` is read with `import all`: the type of `scan_eq` names a proof of
-that module that is not exported.
+specification.
 -/
 
 @[expose] public section
