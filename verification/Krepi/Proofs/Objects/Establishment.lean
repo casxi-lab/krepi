@@ -18,8 +18,9 @@ Every theorem here is proved, as a restatement of a lemma of
 `Krepi.Proofs.Objects.InitLemmas` or `Krepi.Proofs.Objects.QuotaLemmas`. No
 proof module imports this one; lemmas that several proof modules share go
 into modules of their own that hold no registered theorem. Mathlib is
-imported so that the gate counts the heartbeats of each theorem. No feature
-document covers the component, so the theorems name no feature ID.
+imported so that the gate counts the heartbeats of each theorem. The list
+`theorems` of the feature document `krepi.kernel.object-table` does not hold
+these theorems, so they name no feature ID.
 -/
 
 namespace Krepi.Proofs.Objects.Establishment

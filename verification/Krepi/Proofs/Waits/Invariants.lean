@@ -25,500 +25,499 @@ wait (`Krepi.Proofs.Waits.WaitEndLemmas`), its beginning
 (`Krepi.Proofs.Waits.WaitSmallLemmas`). No proof module imports this one; lemmas
 that several proof modules share go into modules of their own that hold no
 registered theorem. Mathlib is imported so that the gate counts the heartbeats
-of each theorem. The feature document of the component covers the waits of calls
-and receives alone, so the theorems name no feature ID.
+of each theorem.
 -/
 
 namespace Krepi.Proofs.Waits.Invariants
 
 open Krepi.SpecProperties.Waits WaitBootLemmas WaitStepLemmas
 
-/-- Proves `BootWellFormed`. -/
+/-- Proves `BootWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem bootWellFormed : BootWellFormed := fun _ => boot_wellFormed
 
-/-- Proves `BootWaiterQueuesLinked`. -/
+/-- Proves `BootWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem bootWaiterQueuesLinked : BootWaiterQueuesLinked := fun _ h => (boot_holds h).1
 
-/-- Proves `BootDirectQueuesLinked`. -/
+/-- Proves `BootDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem bootDirectQueuesLinked : BootDirectQueuesLinked := fun _ h => (boot_holds h).2.1
 
-/-- Proves `BootDeadlinesLinked`. -/
+/-- Proves `BootDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem bootDeadlinesLinked : BootDeadlinesLinked := fun _ h => (boot_holds h).2.2.1
 
-/-- Proves `BootRegistrationsLinked`. -/
+/-- Proves `BootRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem bootRegistrationsLinked : BootRegistrationsLinked :=
   fun _ h => (boot_holds h).2.2.2.1
 
-/-- Proves `BootKindsMatch`. -/
+/-- Proves `BootKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem bootKindsMatch : BootKindsMatch := fun _ h => (boot_holds h).2.2.2.2.1
 
-/-- Proves `BootSourcesDistinct`. -/
+/-- Proves `BootSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem bootSourcesDistinct : BootSourcesDistinct := fun _ h => (boot_holds h).2.2.2.2.2.1
 
-/-- Proves `BootDirectWaitsOnZero`. -/
+/-- Proves `BootDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem bootDirectWaitsOnZero : BootDirectWaitsOnZero :=
   fun _ h => (boot_holds h).2.2.2.2.2.2.1
 
-/-- Proves `BootPausesSettled`. -/
+/-- Proves `BootPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem bootPausesSettled : BootPausesSettled := fun _ h => (boot_holds h).2.2.2.2.2.2.2
 
-/-- Proves `SignalWellFormed`. -/
+/-- Proves `SignalWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem signalWellFormed : SignalWellFormed := fun _ _ hw hs h => (signal_holds hw hs h).1
 
-/-- Proves `SignalWaiterQueuesLinked`. -/
+/-- Proves `SignalWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem signalWaiterQueuesLinked : SignalWaiterQueuesLinked :=
   fun _ _ hw hs h => (signal_holds hw hs h).2.1
 
-/-- Proves `SignalDirectQueuesLinked`. -/
+/-- Proves `SignalDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem signalDirectQueuesLinked : SignalDirectQueuesLinked :=
   fun _ _ hw hs h => (signal_holds hw hs h).2.2.1
 
-/-- Proves `SignalDeadlinesLinked`. -/
+/-- Proves `SignalDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem signalDeadlinesLinked : SignalDeadlinesLinked :=
   fun _ _ hw hs h => (signal_holds hw hs h).2.2.2.1
 
-/-- Proves `SignalRegistrationsLinked`. -/
+/-- Proves `SignalRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem signalRegistrationsLinked : SignalRegistrationsLinked :=
   fun _ _ hw hs h => (signal_holds hw hs h).2.2.2.2.1
 
-/-- Proves `SignalKindsMatch`. -/
+/-- Proves `SignalKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem signalKindsMatch : SignalKindsMatch :=
   fun _ _ hw hs h => (signal_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `SignalSourcesDistinct`. -/
+/-- Proves `SignalSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem signalSourcesDistinct : SignalSourcesDistinct :=
   fun _ _ hw hs h => (signal_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `SignalDirectWaitsOnZero`. -/
+/-- Proves `SignalDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem signalDirectWaitsOnZero : SignalDirectWaitsOnZero :=
   fun _ _ hw hs h => (signal_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `SignalPausesSettled`. -/
+/-- Proves `SignalPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem signalPausesSettled : SignalPausesSettled :=
   fun _ _ hw hs h => (signal_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `WaitWellFormed`. -/
+/-- Proves `WaitWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem waitWellFormed : WaitWellFormed := fun _ _ hw hs h => (wait_holds hw hs h).1
 
-/-- Proves `WaitWaiterQueuesLinked`. -/
+/-- Proves `WaitWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitWaiterQueuesLinked : WaitWaiterQueuesLinked :=
   fun _ _ hw hs h => (wait_holds hw hs h).2.1
 
-/-- Proves `WaitDirectQueuesLinked`. -/
+/-- Proves `WaitDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitDirectQueuesLinked : WaitDirectQueuesLinked :=
   fun _ _ hw hs h => (wait_holds hw hs h).2.2.1
 
-/-- Proves `WaitDeadlinesLinked`. -/
+/-- Proves `WaitDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitDeadlinesLinked : WaitDeadlinesLinked :=
   fun _ _ hw hs h => (wait_holds hw hs h).2.2.2.1
 
-/-- Proves `WaitRegistrationsLinked`. -/
+/-- Proves `WaitRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitRegistrationsLinked : WaitRegistrationsLinked :=
   fun _ _ hw hs h => (wait_holds hw hs h).2.2.2.2.1
 
-/-- Proves `WaitKindsMatch`. -/
+/-- Proves `WaitKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem waitKindsMatch : WaitKindsMatch :=
   fun _ _ hw hs h => (wait_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `WaitSourcesDistinct`. -/
+/-- Proves `WaitSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSourcesDistinct : WaitSourcesDistinct :=
   fun _ _ hw hs h => (wait_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `WaitDirectWaitsOnZero`. -/
+/-- Proves `WaitDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem waitDirectWaitsOnZero : WaitDirectWaitsOnZero :=
   fun _ _ hw hs h => (wait_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `WaitPausesSettled`. -/
+/-- Proves `WaitPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem waitPausesSettled : WaitPausesSettled :=
   fun _ _ hw hs h => (wait_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `SleepWellFormed`. -/
+/-- Proves `SleepWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem sleepWellFormed : SleepWellFormed := fun _ _ hw hs h => (sleep_holds hw hs h).1
 
-/-- Proves `SleepWaiterQueuesLinked`. -/
+/-- Proves `SleepWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem sleepWaiterQueuesLinked : SleepWaiterQueuesLinked :=
   fun _ _ hw hs h => (sleep_holds hw hs h).2.1
 
-/-- Proves `SleepDirectQueuesLinked`. -/
+/-- Proves `SleepDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem sleepDirectQueuesLinked : SleepDirectQueuesLinked :=
   fun _ _ hw hs h => (sleep_holds hw hs h).2.2.1
 
-/-- Proves `SleepDeadlinesLinked`. -/
+/-- Proves `SleepDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem sleepDeadlinesLinked : SleepDeadlinesLinked :=
   fun _ _ hw hs h => (sleep_holds hw hs h).2.2.2.1
 
-/-- Proves `SleepRegistrationsLinked`. -/
+/-- Proves `SleepRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem sleepRegistrationsLinked : SleepRegistrationsLinked :=
   fun _ _ hw hs h => (sleep_holds hw hs h).2.2.2.2.1
 
-/-- Proves `SleepKindsMatch`. -/
+/-- Proves `SleepKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem sleepKindsMatch : SleepKindsMatch :=
   fun _ _ hw hs h => (sleep_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `SleepSourcesDistinct`. -/
+/-- Proves `SleepSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem sleepSourcesDistinct : SleepSourcesDistinct :=
   fun _ _ hw hs h => (sleep_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `SleepDirectWaitsOnZero`. -/
+/-- Proves `SleepDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem sleepDirectWaitsOnZero : SleepDirectWaitsOnZero :=
   fun _ _ hw hs h => (sleep_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `SleepPausesSettled`. -/
+/-- Proves `SleepPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem sleepPausesSettled : SleepPausesSettled :=
   fun _ _ hw hs h => (sleep_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `WaitSetAddWellFormed`. -/
+/-- Proves `WaitSetAddWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetAddWellFormed : WaitSetAddWellFormed :=
   fun _ _ hw hs h => (waitSetAdd_holds hw hs h).1
 
-/-- Proves `WaitSetAddWaiterQueuesLinked`. -/
+/-- Proves `WaitSetAddWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetAddWaiterQueuesLinked : WaitSetAddWaiterQueuesLinked :=
   fun _ _ hw hs h => (waitSetAdd_holds hw hs h).2.1
 
-/-- Proves `WaitSetAddDirectQueuesLinked`. -/
+/-- Proves `WaitSetAddDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetAddDirectQueuesLinked : WaitSetAddDirectQueuesLinked :=
   fun _ _ hw hs h => (waitSetAdd_holds hw hs h).2.2.1
 
-/-- Proves `WaitSetAddDeadlinesLinked`. -/
+/-- Proves `WaitSetAddDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetAddDeadlinesLinked : WaitSetAddDeadlinesLinked :=
   fun _ _ hw hs h => (waitSetAdd_holds hw hs h).2.2.2.1
 
-/-- Proves `WaitSetAddRegistrationsLinked`. -/
+/-- Proves `WaitSetAddRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetAddRegistrationsLinked : WaitSetAddRegistrationsLinked :=
   fun _ _ hw hs h => (waitSetAdd_holds hw hs h).2.2.2.2.1
 
-/-- Proves `WaitSetAddKindsMatch`. -/
+/-- Proves `WaitSetAddKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetAddKindsMatch : WaitSetAddKindsMatch :=
   fun _ _ hw hs h => (waitSetAdd_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `WaitSetAddSourcesDistinct`. -/
+/-- Proves `WaitSetAddSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetAddSourcesDistinct : WaitSetAddSourcesDistinct :=
   fun _ _ hw hs h => (waitSetAdd_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `WaitSetAddDirectWaitsOnZero`. -/
+/-- Proves `WaitSetAddDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetAddDirectWaitsOnZero : WaitSetAddDirectWaitsOnZero :=
   fun _ _ hw hs h => (waitSetAdd_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `WaitSetAddPausesSettled`. -/
+/-- Proves `WaitSetAddPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetAddPausesSettled : WaitSetAddPausesSettled :=
   fun _ _ hw hs h => (waitSetAdd_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `WaitSetRemoveWellFormed`. -/
+/-- Proves `WaitSetRemoveWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetRemoveWellFormed : WaitSetRemoveWellFormed :=
   fun _ _ hw hs h => (waitSetRemove_holds hw hs h).1
 
-/-- Proves `WaitSetRemoveWaiterQueuesLinked`. -/
+/-- Proves `WaitSetRemoveWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetRemoveWaiterQueuesLinked : WaitSetRemoveWaiterQueuesLinked :=
   fun _ _ hw hs h => (waitSetRemove_holds hw hs h).2.1
 
-/-- Proves `WaitSetRemoveDirectQueuesLinked`. -/
+/-- Proves `WaitSetRemoveDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetRemoveDirectQueuesLinked : WaitSetRemoveDirectQueuesLinked :=
   fun _ _ hw hs h => (waitSetRemove_holds hw hs h).2.2.1
 
-/-- Proves `WaitSetRemoveDeadlinesLinked`. -/
+/-- Proves `WaitSetRemoveDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetRemoveDeadlinesLinked : WaitSetRemoveDeadlinesLinked :=
   fun _ _ hw hs h => (waitSetRemove_holds hw hs h).2.2.2.1
 
-/-- Proves `WaitSetRemoveRegistrationsLinked`. -/
+/-- Proves `WaitSetRemoveRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetRemoveRegistrationsLinked : WaitSetRemoveRegistrationsLinked :=
   fun _ _ hw hs h => (waitSetRemove_holds hw hs h).2.2.2.2.1
 
-/-- Proves `WaitSetRemoveKindsMatch`. -/
+/-- Proves `WaitSetRemoveKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetRemoveKindsMatch : WaitSetRemoveKindsMatch :=
   fun _ _ hw hs h => (waitSetRemove_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `WaitSetRemoveSourcesDistinct`. -/
+/-- Proves `WaitSetRemoveSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetRemoveSourcesDistinct : WaitSetRemoveSourcesDistinct :=
   fun _ _ hw hs h => (waitSetRemove_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `WaitSetRemoveDirectWaitsOnZero`. -/
+/-- Proves `WaitSetRemoveDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetRemoveDirectWaitsOnZero : WaitSetRemoveDirectWaitsOnZero :=
   fun _ _ hw hs h => (waitSetRemove_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `WaitSetRemovePausesSettled`. -/
+/-- Proves `WaitSetRemovePausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetRemovePausesSettled : WaitSetRemovePausesSettled :=
   fun _ _ hw hs h => (waitSetRemove_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `WaitSetWaitWellFormed`. -/
+/-- Proves `WaitSetWaitWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetWaitWellFormed : WaitSetWaitWellFormed :=
   fun _ _ hw hs h => (waitSetWait_holds hw hs h).1
 
-/-- Proves `WaitSetWaitWaiterQueuesLinked`. -/
+/-- Proves `WaitSetWaitWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetWaitWaiterQueuesLinked : WaitSetWaitWaiterQueuesLinked :=
   fun _ _ hw hs h => (waitSetWait_holds hw hs h).2.1
 
-/-- Proves `WaitSetWaitDirectQueuesLinked`. -/
+/-- Proves `WaitSetWaitDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetWaitDirectQueuesLinked : WaitSetWaitDirectQueuesLinked :=
   fun _ _ hw hs h => (waitSetWait_holds hw hs h).2.2.1
 
-/-- Proves `WaitSetWaitDeadlinesLinked`. -/
+/-- Proves `WaitSetWaitDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetWaitDeadlinesLinked : WaitSetWaitDeadlinesLinked :=
   fun _ _ hw hs h => (waitSetWait_holds hw hs h).2.2.2.1
 
-/-- Proves `WaitSetWaitRegistrationsLinked`. -/
+/-- Proves `WaitSetWaitRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetWaitRegistrationsLinked : WaitSetWaitRegistrationsLinked :=
   fun _ _ hw hs h => (waitSetWait_holds hw hs h).2.2.2.2.1
 
-/-- Proves `WaitSetWaitKindsMatch`. -/
+/-- Proves `WaitSetWaitKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetWaitKindsMatch : WaitSetWaitKindsMatch :=
   fun _ _ hw hs h => (waitSetWait_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `WaitSetWaitSourcesDistinct`. -/
+/-- Proves `WaitSetWaitSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetWaitSourcesDistinct : WaitSetWaitSourcesDistinct :=
   fun _ _ hw hs h => (waitSetWait_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `WaitSetWaitDirectWaitsOnZero`. -/
+/-- Proves `WaitSetWaitDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetWaitDirectWaitsOnZero : WaitSetWaitDirectWaitsOnZero :=
   fun _ _ hw hs h => (waitSetWait_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `WaitSetWaitPausesSettled`. -/
+/-- Proves `WaitSetWaitPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem waitSetWaitPausesSettled : WaitSetWaitPausesSettled :=
   fun _ _ hw hs h => (waitSetWait_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `BeginWellFormed`. -/
+/-- Proves `BeginWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem beginWellFormed : BeginWellFormed := fun _ _ hw hs h => (begin_holds hw hs h).1
 
-/-- Proves `BeginWaiterQueuesLinked`. -/
+/-- Proves `BeginWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem beginWaiterQueuesLinked : BeginWaiterQueuesLinked :=
   fun _ _ hw hs h => (begin_holds hw hs h).2.1
 
-/-- Proves `BeginDirectQueuesLinked`. -/
+/-- Proves `BeginDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem beginDirectQueuesLinked : BeginDirectQueuesLinked :=
   fun _ _ hw hs h => (begin_holds hw hs h).2.2.1
 
-/-- Proves `BeginDeadlinesLinked`. -/
+/-- Proves `BeginDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem beginDeadlinesLinked : BeginDeadlinesLinked :=
   fun _ _ hw hs h => (begin_holds hw hs h).2.2.2.1
 
-/-- Proves `BeginRegistrationsLinked`. -/
+/-- Proves `BeginRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem beginRegistrationsLinked : BeginRegistrationsLinked :=
   fun _ _ hw hs h => (begin_holds hw hs h).2.2.2.2.1
 
-/-- Proves `BeginKindsMatch`. -/
+/-- Proves `BeginKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem beginKindsMatch : BeginKindsMatch :=
   fun _ _ hw hs h => (begin_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `BeginSourcesDistinct`. -/
+/-- Proves `BeginSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem beginSourcesDistinct : BeginSourcesDistinct :=
   fun _ _ hw hs h => (begin_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `BeginDirectWaitsOnZero`. -/
+/-- Proves `BeginDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem beginDirectWaitsOnZero : BeginDirectWaitsOnZero :=
   fun _ _ hw hs h => (begin_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `BeginPausesSettled`. -/
+/-- Proves `BeginPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem beginPausesSettled : BeginPausesSettled :=
   fun _ _ hw hs h => (begin_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `DeliverWellFormed`. -/
+/-- Proves `DeliverWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverWellFormed : DeliverWellFormed := fun _ _ hw hs h => (deliver_holds hw hs h).1
 
-/-- Proves `DeliverWaiterQueuesLinked`. -/
+/-- Proves `DeliverWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverWaiterQueuesLinked : DeliverWaiterQueuesLinked :=
   fun _ _ hw hs h => (deliver_holds hw hs h).2.1
 
-/-- Proves `DeliverDirectQueuesLinked`. -/
+/-- Proves `DeliverDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverDirectQueuesLinked : DeliverDirectQueuesLinked :=
   fun _ _ hw hs h => (deliver_holds hw hs h).2.2.1
 
-/-- Proves `DeliverDeadlinesLinked`. -/
+/-- Proves `DeliverDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverDeadlinesLinked : DeliverDeadlinesLinked :=
   fun _ _ hw hs h => (deliver_holds hw hs h).2.2.2.1
 
-/-- Proves `DeliverRegistrationsLinked`. -/
+/-- Proves `DeliverRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverRegistrationsLinked : DeliverRegistrationsLinked :=
   fun _ _ hw hs h => (deliver_holds hw hs h).2.2.2.2.1
 
-/-- Proves `DeliverKindsMatch`. -/
+/-- Proves `DeliverKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverKindsMatch : DeliverKindsMatch :=
   fun _ _ hw hs h => (deliver_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `DeliverSourcesDistinct`. -/
+/-- Proves `DeliverSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverSourcesDistinct : DeliverSourcesDistinct :=
   fun _ _ hw hs h => (deliver_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `DeliverDirectWaitsOnZero`. -/
+/-- Proves `DeliverDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverDirectWaitsOnZero : DeliverDirectWaitsOnZero :=
   fun _ _ hw hs h => (deliver_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `DeliverPausesSettled`. -/
+/-- Proves `DeliverPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem deliverPausesSettled : DeliverPausesSettled :=
   fun _ _ hw hs h => (deliver_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `CompleteWellFormed`. -/
+/-- Proves `CompleteWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem completeWellFormed : CompleteWellFormed :=
   fun _ _ hw hs h => (complete_holds hw hs h).1
 
-/-- Proves `CompleteWaiterQueuesLinked`. -/
+/-- Proves `CompleteWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem completeWaiterQueuesLinked : CompleteWaiterQueuesLinked :=
   fun _ _ hw hs h => (complete_holds hw hs h).2.1
 
-/-- Proves `CompleteDirectQueuesLinked`. -/
+/-- Proves `CompleteDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem completeDirectQueuesLinked : CompleteDirectQueuesLinked :=
   fun _ _ hw hs h => (complete_holds hw hs h).2.2.1
 
-/-- Proves `CompleteDeadlinesLinked`. -/
+/-- Proves `CompleteDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem completeDeadlinesLinked : CompleteDeadlinesLinked :=
   fun _ _ hw hs h => (complete_holds hw hs h).2.2.2.1
 
-/-- Proves `CompleteRegistrationsLinked`. -/
+/-- Proves `CompleteRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem completeRegistrationsLinked : CompleteRegistrationsLinked :=
   fun _ _ hw hs h => (complete_holds hw hs h).2.2.2.2.1
 
-/-- Proves `CompleteKindsMatch`. -/
+/-- Proves `CompleteKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem completeKindsMatch : CompleteKindsMatch :=
   fun _ _ hw hs h => (complete_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `CompleteSourcesDistinct`. -/
+/-- Proves `CompleteSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem completeSourcesDistinct : CompleteSourcesDistinct :=
   fun _ _ hw hs h => (complete_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `CompleteDirectWaitsOnZero`. -/
+/-- Proves `CompleteDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem completeDirectWaitsOnZero : CompleteDirectWaitsOnZero :=
   fun _ _ hw hs h => (complete_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `CompletePausesSettled`. -/
+/-- Proves `CompletePausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem completePausesSettled : CompletePausesSettled :=
   fun _ _ hw hs h => (complete_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `SourceReadyWellFormed`. -/
+/-- Proves `SourceReadyWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadyWellFormed : SourceReadyWellFormed :=
   fun _ _ hw hs h => (sourceReady_holds hw hs h).1
 
-/-- Proves `SourceReadyWaiterQueuesLinked`. -/
+/-- Proves `SourceReadyWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadyWaiterQueuesLinked : SourceReadyWaiterQueuesLinked :=
   fun _ _ hw hs h => (sourceReady_holds hw hs h).2.1
 
-/-- Proves `SourceReadyDirectQueuesLinked`. -/
+/-- Proves `SourceReadyDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadyDirectQueuesLinked : SourceReadyDirectQueuesLinked :=
   fun _ _ hw hs h => (sourceReady_holds hw hs h).2.2.1
 
-/-- Proves `SourceReadyDeadlinesLinked`. -/
+/-- Proves `SourceReadyDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadyDeadlinesLinked : SourceReadyDeadlinesLinked :=
   fun _ _ hw hs h => (sourceReady_holds hw hs h).2.2.2.1
 
-/-- Proves `SourceReadyRegistrationsLinked`. -/
+/-- Proves `SourceReadyRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadyRegistrationsLinked : SourceReadyRegistrationsLinked :=
   fun _ _ hw hs h => (sourceReady_holds hw hs h).2.2.2.2.1
 
-/-- Proves `SourceReadyKindsMatch`. -/
+/-- Proves `SourceReadyKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadyKindsMatch : SourceReadyKindsMatch :=
   fun _ _ hw hs h => (sourceReady_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `SourceReadySourcesDistinct`. -/
+/-- Proves `SourceReadySourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadySourcesDistinct : SourceReadySourcesDistinct :=
   fun _ _ hw hs h => (sourceReady_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `SourceReadyDirectWaitsOnZero`. -/
+/-- Proves `SourceReadyDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadyDirectWaitsOnZero : SourceReadyDirectWaitsOnZero :=
   fun _ _ hw hs h => (sourceReady_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `SourceReadyPausesSettled`. -/
+/-- Proves `SourceReadyPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem sourceReadyPausesSettled : SourceReadyPausesSettled :=
   fun _ _ hw hs h => (sourceReady_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `DrainWellFormed`. -/
+/-- Proves `DrainWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem drainWellFormed : DrainWellFormed := fun _ _ hw hs h => (drain_holds hw hs h).1
 
-/-- Proves `DrainWaiterQueuesLinked`. -/
+/-- Proves `DrainWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem drainWaiterQueuesLinked : DrainWaiterQueuesLinked :=
   fun _ _ hw hs h => (drain_holds hw hs h).2.1
 
-/-- Proves `DrainDirectQueuesLinked`. -/
+/-- Proves `DrainDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem drainDirectQueuesLinked : DrainDirectQueuesLinked :=
   fun _ _ hw hs h => (drain_holds hw hs h).2.2.1
 
-/-- Proves `DrainDeadlinesLinked`. -/
+/-- Proves `DrainDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem drainDeadlinesLinked : DrainDeadlinesLinked :=
   fun _ _ hw hs h => (drain_holds hw hs h).2.2.2.1
 
-/-- Proves `DrainRegistrationsLinked`. -/
+/-- Proves `DrainRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem drainRegistrationsLinked : DrainRegistrationsLinked :=
   fun _ _ hw hs h => (drain_holds hw hs h).2.2.2.2.1
 
-/-- Proves `DrainKindsMatch`. -/
+/-- Proves `DrainKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem drainKindsMatch : DrainKindsMatch :=
   fun _ _ hw hs h => (drain_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `DrainSourcesDistinct`. -/
+/-- Proves `DrainSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem drainSourcesDistinct : DrainSourcesDistinct :=
   fun _ _ hw hs h => (drain_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `DrainDirectWaitsOnZero`. -/
+/-- Proves `DrainDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem drainDirectWaitsOnZero : DrainDirectWaitsOnZero :=
   fun _ _ hw hs h => (drain_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `DrainPausesSettled`. -/
+/-- Proves `DrainPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem drainPausesSettled : DrainPausesSettled :=
   fun _ _ hw hs h => (drain_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `UnpauseWellFormed`. -/
+/-- Proves `UnpauseWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem unpauseWellFormed : UnpauseWellFormed := fun _ _ hw hs h => (unpause_holds hw hs h).1
 
-/-- Proves `UnpauseWaiterQueuesLinked`. -/
+/-- Proves `UnpauseWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem unpauseWaiterQueuesLinked : UnpauseWaiterQueuesLinked :=
   fun _ _ hw hs h => (unpause_holds hw hs h).2.1
 
-/-- Proves `UnpauseDirectQueuesLinked`. -/
+/-- Proves `UnpauseDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem unpauseDirectQueuesLinked : UnpauseDirectQueuesLinked :=
   fun _ _ hw hs h => (unpause_holds hw hs h).2.2.1
 
-/-- Proves `UnpauseDeadlinesLinked`. -/
+/-- Proves `UnpauseDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem unpauseDeadlinesLinked : UnpauseDeadlinesLinked :=
   fun _ _ hw hs h => (unpause_holds hw hs h).2.2.2.1
 
-/-- Proves `UnpauseRegistrationsLinked`. -/
+/-- Proves `UnpauseRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem unpauseRegistrationsLinked : UnpauseRegistrationsLinked :=
   fun _ _ hw hs h => (unpause_holds hw hs h).2.2.2.2.1
 
-/-- Proves `UnpauseKindsMatch`. -/
+/-- Proves `UnpauseKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem unpauseKindsMatch : UnpauseKindsMatch :=
   fun _ _ hw hs h => (unpause_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `UnpauseSourcesDistinct`. -/
+/-- Proves `UnpauseSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem unpauseSourcesDistinct : UnpauseSourcesDistinct :=
   fun _ _ hw hs h => (unpause_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `UnpauseDirectWaitsOnZero`. -/
+/-- Proves `UnpauseDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem unpauseDirectWaitsOnZero : UnpauseDirectWaitsOnZero :=
   fun _ _ hw hs h => (unpause_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `UnpausePausesSettled`. -/
+/-- Proves `UnpausePausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem unpausePausesSettled : UnpausePausesSettled :=
   fun _ _ hw hs h => (unpause_holds hw hs h).2.2.2.2.2.2.2.2
 
-/-- Proves `CancelWellFormed`. -/
+/-- Proves `CancelWellFormed`. Feature: `krepi.kernel.waits`. -/
 public theorem cancelWellFormed : CancelWellFormed := fun _ _ hw hs h => (cancel_holds hw hs h).1
 
-/-- Proves `CancelWaiterQueuesLinked`. -/
+/-- Proves `CancelWaiterQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem cancelWaiterQueuesLinked : CancelWaiterQueuesLinked :=
   fun _ _ hw hs h => (cancel_holds hw hs h).2.1
 
-/-- Proves `CancelDirectQueuesLinked`. -/
+/-- Proves `CancelDirectQueuesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem cancelDirectQueuesLinked : CancelDirectQueuesLinked :=
   fun _ _ hw hs h => (cancel_holds hw hs h).2.2.1
 
-/-- Proves `CancelDeadlinesLinked`. -/
+/-- Proves `CancelDeadlinesLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem cancelDeadlinesLinked : CancelDeadlinesLinked :=
   fun _ _ hw hs h => (cancel_holds hw hs h).2.2.2.1
 
-/-- Proves `CancelRegistrationsLinked`. -/
+/-- Proves `CancelRegistrationsLinked`. Feature: `krepi.kernel.waits`. -/
 public theorem cancelRegistrationsLinked : CancelRegistrationsLinked :=
   fun _ _ hw hs h => (cancel_holds hw hs h).2.2.2.2.1
 
-/-- Proves `CancelKindsMatch`. -/
+/-- Proves `CancelKindsMatch`. Feature: `krepi.kernel.waits`. -/
 public theorem cancelKindsMatch : CancelKindsMatch :=
   fun _ _ hw hs h => (cancel_holds hw hs h).2.2.2.2.2.1
 
-/-- Proves `CancelSourcesDistinct`. -/
+/-- Proves `CancelSourcesDistinct`. Feature: `krepi.kernel.waits`. -/
 public theorem cancelSourcesDistinct : CancelSourcesDistinct :=
   fun _ _ hw hs h => (cancel_holds hw hs h).2.2.2.2.2.2.1
 
-/-- Proves `CancelDirectWaitsOnZero`. -/
+/-- Proves `CancelDirectWaitsOnZero`. Feature: `krepi.kernel.waits`. -/
 public theorem cancelDirectWaitsOnZero : CancelDirectWaitsOnZero :=
   fun _ _ hw hs h => (cancel_holds hw hs h).2.2.2.2.2.2.2.1
 
-/-- Proves `CancelPausesSettled`. -/
+/-- Proves `CancelPausesSettled`. Feature: `krepi.kernel.waits`. -/
 public theorem cancelPausesSettled : CancelPausesSettled :=
   fun _ _ hw hs h => (cancel_holds hw hs h).2.2.2.2.2.2.2.2
 

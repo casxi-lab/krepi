@@ -26,36 +26,35 @@ take each write entry as one of the steps of
 from `Krepi.Proofs.Waits.WaitEntryLemmas`. No proof module imports this one;
 lemmas that several proof modules share go into modules of their own that hold
 no registered theorem. Mathlib is imported so that the gate counts the
-heartbeats of each theorem. The feature document of the component covers the
-waits of calls and receives alone, so the theorems name no feature ID.
+heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Waits.Properties
 
 open Krepi.SpecProperties.Waits
 
-/-- Proves `OneResult`. -/
+/-- Proves `OneResult`. Feature: `krepi.kernel.waits`. -/
 public theorem oneResult : OneResult := WaitResultLemmas.oneResult
 
-/-- Proves `SingleWinner`. -/
+/-- Proves `SingleWinner`. Feature: `krepi.kernel.waits`. -/
 public theorem singleWinner : SingleWinner := WaitOrderLemmas.singleWinner
 
-/-- Proves `ExpiryFirst`. -/
+/-- Proves `ExpiryFirst`. Feature: `krepi.kernel.waits`. -/
 public theorem expiryFirst : ExpiryFirst := WaitExpiryLemmas.expiryFirst
 
-/-- Proves `ExpiryOrdered`. -/
+/-- Proves `ExpiryOrdered`. Feature: `krepi.kernel.waits`. -/
 public theorem expiryOrdered : ExpiryOrdered := WaitExpiryLemmas.expiryOrdered
 
-/-- Proves `BitsDeliveredOnce`. -/
+/-- Proves `BitsDeliveredOnce`. Feature: `krepi.kernel.waits`. -/
 public theorem bitsDeliveredOnce : BitsDeliveredOnce := WaitOrderLemmas.bitsDeliveredOnce
 
-/-- Proves `DrainInOrder`. -/
+/-- Proves `DrainInOrder`. Feature: `krepi.kernel.waits`. -/
 public theorem drainInOrder : DrainInOrder := WaitOrderLemmas.drainInOrder
 
-/-- Proves `PausesNamed`. -/
+/-- Proves `PausesNamed`. Feature: `krepi.kernel.waits`. -/
 public theorem pausesNamed : PausesNamed := WaitPauseLemmas.pausesNamed
 
-/-- Proves `WritesWithinKeys`. -/
+/-- Proves `WritesWithinKeys`. Feature: `krepi.kernel.waits`. -/
 public theorem writesWithinKeys : WritesWithinKeys := WaitKeysLemmas.writesWithinKeys
 
 end Krepi.Proofs.Waits.Properties
