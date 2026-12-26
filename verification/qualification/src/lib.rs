@@ -14505,12 +14505,14 @@ pub mod match_on_pairs {
 /// A structure with a field that borrows another structure by `&mut`, not a
 /// slice of one, as the kernel root borrows the tables of the records that it
 /// keeps by slot: `Root::new` checks a value and stores the reference, and
-/// `start` and `advance` take the root by `&mut`, branch while they hold it
-/// and reach the tables through the field. They lend them by `&` to a function
-/// that reads an element by value and by `&mut` to one that writes an element,
-/// and `advance` also writes a field of an element of an array in place. The
-/// elements of one table are optional references, and those of the other are
-/// not `Copy`. In `table-of-mut-slices` every borrowed field is a slice.
+/// `start` and `advance` take the root by `&mut` and only lend the tables
+/// through the field, in one call, to the function that holds their body. It
+/// takes the tables by `&mut` and branches while it holds them; it lends them
+/// by `&` to a function that reads an element by value and by `&mut` to one
+/// that writes an element, and that of `advance` also writes a field of an
+/// element of an array in place. The elements of one table are optional
+/// references, and those of the other are not `Copy`. In
+/// `table-of-mut-slices` every borrowed field is a slice.
 pub mod borrowed_structure_in_field {
     /// The slots of each table.
     pub const SLOTS: usize = 4;
@@ -14596,177 +14598,236 @@ pub mod borrowed_structure_in_field {
 
     /// Gives an idle slot below the limit an owner and a cursor.
     pub fn start(root: &mut Root<'_>, slot: u32, owner: Reference) -> Result<(), Error> {
-        if slot >= root.limit {
+        start_in(root.rows, root.limit, slot, owner)
+    }
+
+    /// The body of [`start`].
+    fn start_in(rows: &mut Rows, limit: u32, slot: u32, owner: Reference) -> Result<(), Error> {
+        if slot >= limit {
             return Err(Error::Beyond);
         }
-        let cursor = cursor_at(root.rows, slot);
+        let cursor = cursor_at(rows, slot);
         if cursor.active {
             return Err(Error::Busy);
         }
-        set_owner(root.rows, slot, owner);
+        set_owner(rows, slot, owner);
         let first = Cursor {
             active: true,
             place: 0,
         };
-        set_cursor(root.rows, slot, first);
+        set_cursor(rows, slot, first);
         Ok(())
     }
 
     /// Moves the cursor of an active slot on, or ends its work at the place
     /// `last`; the owner while the work goes on.
     pub fn advance(root: &mut Root<'_>, slot: u32, last: u64) -> Result<Option<Reference>, Error> {
+        advance_in(root.rows, slot, last)
+    }
+
+    /// The body of [`advance`].
+    fn advance_in(rows: &mut Rows, slot: u32, last: u64) -> Result<Option<Reference>, Error> {
         let index = slot as usize;
         if index >= SLOTS {
             return Err(Error::Beyond);
         }
-        let cursor = cursor_at(root.rows, slot);
+        let cursor = cursor_at(rows, slot);
         if !cursor.active {
             return Err(Error::Idle);
         }
         if cursor.place >= last {
-            root.rows.records[index].cursor.active = false;
+            rows.records[index].cursor.active = false;
             return Ok(None);
         }
-        root.rows.records[index].cursor.place = cursor.place + 1;
-        Ok(root.rows.owners[index])
+        rows.records[index].cursor.place = cursor.place + 1;
+        Ok(rows.owners[index])
     }
 }
 
-/// A structure that holds by value a table on borrowed storage beside another
-/// component, as the kernel root holds the object table beside the capability
-/// tables: the entry `raise` takes the whole structure by `&mut`, branches
-/// while it holds it and passes it on whole. The functions that it calls lend
-/// its fields one by one, two of them in one call: the component by `&mut`
-/// with the table by `&`, and then with the table by `&mut`; the buffer of the
-/// write set is an argument beside the root. A refused write-back drops the
-/// copies of both. In `components-in-one-write-set` the table and each
-/// component are arguments of their own.
+/// A structure whose three fields borrow for one lifetime, as those of the
+/// kernel root do, a table on borrowed storage by value and two structures by
+/// `&mut`, beside a component by value. The entry `raise_thrice` takes the
+/// structure by `&mut` and only lends its parts apart, once and in one call;
+/// every other function takes the parts that it uses. `write` branches after
+/// each of seven calls, of which four lend the table by `&mut` and three by
+/// `&`, so it takes the table by `&mut`, as `check` does, which branches and
+/// only lends it by `&`. `stage` has no branch and takes the table by `&`: it
+/// makes its two calls, the second also after a first that failed, and gives
+/// both results to a function that takes no table and gives the first error.
+/// In `components-in-one-write-set` no structure holds the table and the
+/// components. When such a structure is lent whole again and again, the
+/// definition that gives its borrows back grows threefold with each call.
 pub mod root_lent_in_parts {
-    /// The errors of the entry: an item beyond the table, one whose value is
-    /// at the limit, and an armed point.
+    /// The errors of the entry: an item beyond the table, a count at the
+    /// limit, and an empty buffer.
     #[derive(Clone, Copy)]
     pub enum Error {
         Beyond,
         Limit,
-        Fault,
+        Empty,
     }
 
-    /// A value for each item, and a count, on storage that the caller gives.
+    /// A value for each item, and the count of the write sets.
     pub struct Table<'a> {
         values: &'a mut [u64],
         count: u64,
     }
 
-    /// The copy of the item that a write set changes, or none.
+    /// The item that a write set raises, or none, and its copy.
     pub struct Buffer {
         item: Option<usize>,
         copy: u64,
     }
 
-    /// The count of the table as the write set leaves it, or none.
+    /// The count of the table as the write set leaves it.
     pub struct Counts {
-        changed: Option<u64>,
+        changed: u64,
     }
 
-    /// The root: a limit, the table and the component by value.
+    /// The copy that a write set has written last.
+    pub struct Row {
+        pub last: u64,
+    }
+
+    /// The root: a limit, the table, the component, and the two structures
+    /// that it borrows, of which the entry lends one.
     pub struct Root<'a> {
         limit: u64,
         table: Table<'a>,
         counts: Counts,
+        row: &'a mut Row,
+        pub other: &'a mut Row,
     }
 
     impl<'a> Table<'a> {
-        /// The value of the item, or none beyond the table.
-        fn value(&self, item: usize) -> Option<u64> {
+        /// The value of the item, or `Beyond`.
+        fn value(&self, item: usize) -> Result<u64, Error> {
             value_in(self.values, item)
         }
     }
 
     /// The body of [`Table::value`].
-    fn value_in(values: &[u64], item: usize) -> Option<u64> {
+    fn value_in(values: &[u64], item: usize) -> Result<u64, Error> {
         if item < values.len() {
-            Some(values[item])
+            Ok(values[item])
         } else {
-            None
+            Err(Error::Beyond)
         }
     }
 
     impl Buffer {
-        /// Writes the copy back and empties the buffer, or fails at an armed
-        /// point and only empties it.
-        fn commit(&mut self, table: &mut Table<'_>, armed: bool) -> Result<(), Error> {
-            let item = self.item;
-            self.item = None;
-            if armed {
-                return Err(Error::Fault);
-            }
-            match item {
+        /// Writes the copy back and empties the buffer, or refuses an empty
+        /// one.
+        fn commit(&mut self, table: &mut Table<'_>) -> Result<(), Error> {
+            match self.item {
                 Some(item) => {
                     if item < table.values.len() {
                         table.values[item] = self.copy;
                     }
+                    self.item = None;
+                    Ok(())
                 }
-                None => {}
+                None => Err(Error::Empty),
             }
-            Ok(())
         }
     }
 
     impl Counts {
-        /// Copies the item with the value into the buffer, and counts it.
-        fn add(&mut self, table: &Table<'_>, buffer: &mut Buffer, item: usize, value: u64) {
-            buffer.item = Some(item);
-            buffer.copy = value;
-            self.changed = Some(table.count.wrapping_add(1));
+        /// Raises the count by one, below the limit.
+        fn add(&mut self, count: u64, limit: u64) -> Result<(), Error> {
+            if count >= limit {
+                return Err(Error::Limit);
+            }
+            self.changed = count + 1;
+            Ok(())
         }
 
         /// Writes the changed count into the table.
         fn write(&mut self, table: &mut Table<'_>) {
-            match self.changed {
-                Some(count) => table.count = count,
-                None => {}
-            }
-            self.changed = None;
+            table.count = self.changed;
         }
     }
 
-    /// The check of the entry, which gives the value raised by one.
-    fn check(root: &mut Root<'_>, item: usize) -> Result<u64, Error> {
-        let value = match root.table.value(item) {
-            Some(value) => value,
-            None => return Err(Error::Beyond),
-        };
-        if value >= root.limit {
-            return Err(Error::Limit);
-        }
-        Ok(value + 1)
-    }
-
-    /// Ends the write set: the buffer, then the count; at an armed point the
-    /// changed count is dropped.
-    fn write_back(root: &mut Root<'_>, buffer: &mut Buffer, armed: bool) -> Result<(), Error> {
-        match buffer.commit(&mut root.table, armed) {
-            Ok(()) => {}
-            Err(error) => {
-                root.counts.changed = None;
-                return Err(error);
-            }
-        }
-        root.counts.write(&mut root.table);
+    /// The check of the entry: the item is in the table.
+    fn check(table: &mut Table<'_>, item: usize) -> Result<(), Error> {
+        table.value(item)?;
         Ok(())
     }
 
-    /// Raises the value of the item by one and gives it.
-    pub fn raise(
+    /// A write set on the copies: the item raised by one, and the count.
+    fn stage(
+        table: &Table<'_>,
+        counts: &mut Counts,
+        buffer: &mut Buffer,
+        limit: u64,
+        item: usize,
+    ) -> Result<(), Error> {
+        let value = table.value(item);
+        let counted = counts.add(table.count, limit);
+        raise(buffer, item, value, counted)
+    }
+
+    /// Puts the raised value into the buffer, or gives the first error.
+    fn raise(
+        buffer: &mut Buffer,
+        item: usize,
+        value: Result<u64, Error>,
+        counted: Result<(), Error>,
+    ) -> Result<(), Error> {
+        let value = value?;
+        counted?;
+        buffer.item = Some(item);
+        buffer.copy = value.wrapping_add(1);
+        Ok(())
+    }
+
+    /// Ends the write set: the buffer, then the count.
+    fn write_back(
+        table: &mut Table<'_>,
+        counts: &mut Counts,
+        buffer: &mut Buffer,
+    ) -> Result<(), Error> {
+        buffer.commit(table)?;
+        counts.write(table);
+        Ok(())
+    }
+
+    /// The body of [`raise_thrice`] on the parts of the root.
+    fn write(
+        table: &mut Table<'_>,
+        counts: &mut Counts,
+        row: &mut Row,
+        limit: u64,
+        buffer: &mut Buffer,
+        item: usize,
+    ) -> Result<u64, Error> {
+        check(table, item)?;
+        stage(table, counts, buffer, limit, item)?;
+        write_back(table, counts, buffer)?;
+        row.last = buffer.copy;
+        stage(table, counts, buffer, limit, item)?;
+        write_back(table, counts, buffer)?;
+        stage(table, counts, buffer, limit, item)?;
+        write_back(table, counts, buffer)?;
+        row.last = buffer.copy;
+        Ok(buffer.copy)
+    }
+
+    /// Raises the value of the item by one in each of three write sets and
+    /// gives it.
+    pub fn raise_thrice(
         root: &mut Root<'_>,
         buffer: &mut Buffer,
         item: usize,
-        armed: bool,
     ) -> Result<u64, Error> {
-        let value = check(root, item)?;
-        root.counts.add(&root.table, buffer, item, value);
-        write_back(root, buffer, armed)?;
-        Ok(value)
+        write(
+            &mut root.table,
+            &mut root.counts,
+            root.row,
+            root.limit,
+            buffer,
+            item,
+        )
     }
 }
 
@@ -14778,7 +14839,8 @@ pub mod root_lent_in_parts {
 /// which borrows for `'s`, in one variant of an enumeration, beside a
 /// reference that borrows nothing, in a pair in a `Result`. `resume` has the
 /// same argument and the same enumeration with its lifetime, but gives only
-/// the variants that borrow nothing, after a write of the element. In
+/// the variants that borrow nothing: it passes the segments on by value to
+/// `store`, which writes the element and gives a plan without a borrow. In
 /// `plan-iterator-from-mut` the two sets are arguments, and the plan is the
 /// whole result.
 pub mod plan_from_slice_element {
@@ -14908,9 +14970,14 @@ pub mod plan_from_slice_element {
             Some(value) => value,
             None => return Ok(Step::Complete),
         };
-        match segments.segments[index].set.take(value) {
+        match store(segments, index, value) {
             Ok(plan) => Ok(Step::Store(plan)),
             Err(error) => Err(error),
         }
+    }
+
+    /// The plan of one entry with the value in the segment at the index.
+    fn store(segments: Segments<'_>, index: usize, value: u64) -> Result<WritePlan, Error> {
+        segments.segments[index].set.take(value)
     }
 }
