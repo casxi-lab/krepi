@@ -25,12 +25,12 @@ open KrepiGen.Waits
 open Krepi.Spec.Objects (WriteSet)
 open Krepi.Spec.Waits
 open Krepi.Statements Krepi.Statements.Waits
-open Krepi.Statements.Waits.Objects (refOf tableOf)
+open Krepi.Statements.Waits.Objects (refOf)
 open Krepi.Proofs.Objects.Refinement (spec_iff word64_toNat)
 open Krepi.Proofs.Waits.WaitStateLemmas Krepi.Proofs.Waits.WaitQueueLemmas
 open Krepi.Proofs.Waits.WaitBeginLemmas
-open Krepi.Proofs.Waits.Refinement.CapsLemmas Krepi.Proofs.Waits.Refinement.CodeLemmas
-open Krepi.Proofs.Waits.Refinement.CopiesLemmas Krepi.Proofs.Waits.Refinement.NoticesLemmas
+open Krepi.Proofs.Waits.Refinement.CodeLemmas Krepi.Proofs.Waits.Refinement.CopiesLemmas
+open Krepi.Proofs.Waits.Refinement.NoticesLemmas
 open Krepi.Proofs.Waits.Refinement.ObjectsLemmas Krepi.Proofs.Waits.Refinement.ShowsLemmas
 open Krepi.Proofs.Waits.Refinement.SpecLemmas Krepi.Proofs.Waits.Refinement.ViewLemmas
 
