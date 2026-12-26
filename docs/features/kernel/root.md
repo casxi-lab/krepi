@@ -125,9 +125,10 @@ each made with its `empty` function. These three types are in
   and the record of the tables stay as they were.
 - **Errors after the first write.** The checks and the values that the boot
   wiring gives exclude them. If one comes all the same, the write set in
-  progress is discarded, and those that were written back stay. The boot wiring
-  must then stop the boot; it calls neither entry again, since a second call
-  can occupy a second pair of slots or skip the copy of the kernel tables.
+  progress is discarded, and those that were written back stay. So at any error
+  of either entry, also one of a check, the boot wiring stops the boot and calls
+  neither again: a second call could occupy a second pair of slots or skip the
+  copy of the kernel tables.
 - **Kernel root.** `KernelRoot::new` refuses, with `InvalidConfiguration`, an
   object table with more than 255 processes or more than 256 threads, endpoints
   or notifications; capacities with another number of processes than the object
@@ -200,10 +201,13 @@ it gives `InvalidConfiguration`.
   need this shape: they run out of memory on a function that lends the whole
   root again and again ([provable
   subset](../../conventions/provable-subset.md#constructs-the-tools-do-not-support)).
-- **Tables behind the root.** The root itself has 5,768 bytes. The contexts,
-  address spaces and staging records, 359,888 bytes, and the records of the
-  waits and calls, 235,536 bytes, are two structures that it borrows by `&mut`.
-  An image keeps them in statics, since each is larger than the boot stack.
+- **Tables behind the root.** The root itself has 5,768 bytes. It borrows two
+  structures by `&mut`: the context and the process of each thread with the
+  address space and the staging record of each process, 359,888 bytes, and the
+  records of the waits and calls, 235,536 bytes. An image is to keep them in
+  statics (planned), since each is larger than the boot stack. They are two
+  since the empty first one is zero in every byte, so that its static takes no
+  room in the image file, and the second is not.
 - **Occupied, then admitted.** The budget ledger and the scheduler look the new
   thread up in the object table as the last write-back left it. So the first
   write set occupies the slots, and a second one admits the thread. The checks
@@ -283,9 +287,9 @@ it gives `InvalidConfiguration`.
   `plan-from-slice-element`.
 - **What the tests cannot tell.** The write-back of a write set has four parts:
   the buffer, the counts of the capability tables, the ledger and the run
-  queues. Only the first can fail, and where a test makes it fail the ledger
-  and the run queues have nothing to write. So no test shows that they are
-  written after the buffer, nor the order of the last three.
+  queues. Only the first can fail, and the tests show that none of the others
+  is then written. They do not show the order of the last three, nor which slot
+  the write set of the address space holds, which only another CPU could see.
 
 ## Limitations
 

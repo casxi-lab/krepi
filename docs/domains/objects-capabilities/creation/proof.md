@@ -189,6 +189,10 @@ checks](../../../conventions/provable-subset.md#mechanical-checks)):
    twice or an initial context written into a thread that already runs, or a
    discarded staging be put back. The case derives `Clone` for the type and
    expects the assertion of rule 6 to fail the build with `E0283`.
+3. **No duplication of the kernel root.** `KernelRoot`, `SlotTables` and
+   `CallTables` are not `Copy` or `Clone`: the theorems speak of one state of
+   each slot, and a copy would be a second. A case for each type derives
+   `Clone` for it and expects `E0283` in the same way.
 
 A `Step` needs no guard: no entry takes one back, so no theorem rests on where
 one came from.
@@ -226,6 +230,7 @@ theorem, is settled when its proofs are written.
 | Capabilities | `Tables::check_source`, `check_depth`, `check_slot` and `write_counts` | The formal target `ipc` ([unclosed dependencies](../capabilities/proof.md#unclosed-dependencies)) |
 | [Budget ledger](../../scheduling/budget-ledger/proof.md) | `ledger::admit` and `available`; the charge that `scheduler::requeue` makes | The formal target `budget-ledger` for the two entries and for `charge` |
 | Budget ledger | `ledger::charge_if` and `Ledger::commit` | The formal target `ipc` |
+| Budget ledger | `ledger::check_root_flag` | None: an [open obligation](../../scheduling/budget-ledger/contract.md#open-obligations) of that component |
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
 | [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate` (planned) | None: the planned target `loader` is to prove them |
@@ -511,17 +516,16 @@ that record the outcome of the shape in
    4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)). No
    loop walks the plans of a creation: each `acknowledge` works out the one
    that follows from the staged plan and the cursor.
-7. **A record of fixed size.** A `Staging` holds the fields of the registers,
-   the plan, an array of four grants with their number (planned) and the cursor,
-   with no collection ([rule
+7. **A record of fixed size.** A `Staging` holds the cursor. What is staged is
+   to be a second field beside it, as in the specification (planned): the fields
+   of the registers, the plan and an array of four grants with their number,
+   which starts from a grant of zeros by a repeat expression
+   (`const-array-repeat`); the state of the record is then a `match` on the two
+   by value (`element-enum-by-value`). The record has no collection ([rule
    2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time)), no
-   reference and no array of `Option`; the array starts from a grant of zeros
-   by a repeat expression (`const-array-repeat`). What is staged and the cursor
-   are two fields side by side, as in the specification, and the state of the
-   record is a `match` on the two by value (`element-enum-by-value`). Whether a
-   cursor is held is a field of its own beside the root plan, and an empty
-   record is zero in every byte, so that the table of the records lies in
-   zeroed storage of the image.
+   reference and no array of `Option`. Whether a cursor is held is a field of
+   its own beside the root plan, and an empty record is zero in every byte, so
+   that the table of the records lies in zeroed storage of the image.
 8. **The order of the writes of a creation.** The writes of the first write set
    of a creation are made on the copies, so their order is free where an entry
    reads what another has written, and the specification fixes the state after
@@ -560,8 +564,8 @@ that record the outcome of the shape in
     that of the segments and of the lower kernel set, which a call receives
     together; the borrow ends before `acknowledge` is called, and the entry
     forms the plan that follows from the state alone. `acknowledge` stages the
-    next cursor before it calls `map_page`, which records the tables that it
-    takes in the set itself, and writes back after it.
+    process slot for the next cursor before it calls `map_page`, which records
+    the tables that it takes in the set itself, and writes back after it.
 11. **One shape for every board.** The capacities and the limits of loading are
     values, not a `cfg` ([rule
     7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),

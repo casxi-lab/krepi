@@ -6,6 +6,7 @@
 //! [`boot_root`] creates the root process with its thread and gives the first
 //! plan of its lower tables; the caller executes each plan and calls
 //! [`acknowledge`], which gives the next one and, after the last, the result.
+//! At any error of either the caller stops the boot and calls neither again.
 //! Between two calls the staging record of the process holds the cursor, the
 //! page whose plan comes next. The operations of the page that create a child,
 //! an endpoint or a notification are planned.

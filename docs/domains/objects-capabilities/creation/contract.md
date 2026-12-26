@@ -77,11 +77,11 @@ of the code against it.
   boot to its result. The last `acknowledge` empties the whole record.
 - **Cursor.** The field of the staging record that holds, from the first
   write-back of a commit or of the boot of the root to its result, the
-  child or the root, the entry of its thread, the step of the creation in
-  progress and, for a commit, the frame of the private page whose plans are
-  in flight or come next, or, for the boot of the root, the root plan and
-  the bases of the root's private allocation and of the boot bundle. It is
-  empty between transitions.
+  step of the creation in progress and, for a commit, the child, the entry
+  of its thread and the frame of the private page whose plans are in flight
+  or come next, or, for the boot, whose record is that of the root's slot,
+  the root's thread, the root plan with the entry, and the bases of the
+  private allocation and of the bundle. It is empty between transitions.
 - **Plan.** What an entry of this page gives the architecture crate to
   execute: a write plan of the
   [page-tables](../../memory/page-tables/contract.md#write-plans-and-publication)
