@@ -3,6 +3,7 @@ module
 public import Krepi.Proofs.Waits.Refinement.ShowsLemmas
 public import Krepi.Proofs.Waits.Refinement.MovedLemmas
 public import Krepi.Proofs.Waits.Refinement.EndingLemmas
+public import Krepi.Proofs.Waits.Refinement.RegistrationsLemmas
 import Krepi.Proofs.Waits.WaitKeysLemmas
 import Krepi.Proofs.Waits.WaitOrderLemmas
 import Mathlib.Util.CountHeartbeats
@@ -45,6 +46,16 @@ structure EndsAs (e : waits.Ending) (r : Option Results) (p : Option EntryRef) (
   pause : e.pause.map entryRefOf = p
   removed : ∀ i, i ∈ gone ↔ i ∈ positionsOf e.removed
 
+/-- The marks that `single` of the code gives for position `p`. -/
+theorem mem_oneMark {p : Nat} (hp : p < 4) (i : Nat) :
+    i ∈ [p] ↔ i ∈ positionsOf (CodeLemmas.oneMark p) := by
+  match p, hp with
+  | 0, _ | 1, _ | 2, _ | 3, _ => exact Iff.rfl
+
+/-- The registers of a report depend on which positions it names alone. -/
+theorem maskOf_congr {l l' : List Nat} (h : ∀ p < 4, p ∈ l ↔ p ∈ l') : maskOf l = maskOf l' := by
+  simp only [maskOf, h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide)]
+
 namespace Shows
 
 variable {a : ObjectTable} {V₀ V : View} {s : State} {t : Nat} {r : objects.ObjectRef}
@@ -66,10 +77,8 @@ theorem queuesOf (h : Shows a V₀ V s) (hs : Settled s) (hn : NoticesCurrent s)
   obtain rfl := h.table
   obtain ⟨hp, hv, -⟩ := h.waiting hk
   have e1 : waitKindOf (V.wait t).wait.kind = (s.waitAt t).kind := congrArg WaitRecord.kind hv
-  have e2 : (V.wait t).wait.source.map refOf = (s.waitAt t).source :=
-    congrArg WaitRecord.source hv
-  have e3 : word64 (V.wait t).wait.deadline = (s.waitAt t).deadline :=
-    congrArg WaitRecord.deadline hv
+  have e2 : (V.wait t).wait.source.map refOf = (s.waitAt t).source := congrArg (·.source) hv
+  have e3 : word64 (V.wait t).wait.deadline = (s.waitAt t).deadline := congrArg (·.deadline) hv
   clear hv
   generalize (V.wait t).wait = x at *
   have h0 : (s.waitAt t).deadline = 0 ↔ x.deadline = 0#u64 := by
@@ -86,10 +95,8 @@ theorem queuesOf (h : Shows a V₀ V s) (hs : Settled s) (hn : NoticesCurrent s)
     by_cases hd : x.deadline = 0#u64
     · rw [ite_eq_left hd, List.append_nil, ite_eq_left (beq_iff_eq.2 (h0.2 hd))]
       exact ⟨h1, h2⟩
-    · rw [ite_eq_right hd, ite_eq_right (mt (fun e => h0.1 (beq_iff_eq.1 e)) hd), List.map_append,
-        h1]
-      exact ⟨rfl, fun q hq => (List.mem_append.1 hq).elim (h2 q)
-        fun hq => List.mem_singleton.1 hq ▸ trivial⟩
+    · rw [ite_eq_right hd, ite_eq_right (mt (fun e => h0.1 (beq_iff_eq.1 e)) hd), ← h1]
+      exact ⟨List.map_append, List.forall_mem_append.2 ⟨h2, List.forall_mem_singleton.2 trivial⟩⟩
   unfold View.queuesOf View.sourceCells
   cases hx : x.kind with
   | None => rw [hx] at e1; exact absurd e1.symm hk
@@ -107,13 +114,9 @@ theorem queuesOf (h : Shows a V₀ V s) (hs : Settled s) (hn : NoticesCurrent s)
       rw [ho] at e2
       have hi : ((s.waitAt t).source.map (·.slot.toNat)).getD 0 = o.slot.val := by
         rw [← e2]; exact word32_toNat _
-      have hr : Present s.table .notification o.slot.val o :=
-        present_of_isOk (p := .notification) rfl (hl.1 e1.symm (refOf o) e2.symm)
-      refine tail [.Waiters o, .Direct o] _ (by simp only [← e1, waitKindOf, hi]; rfl)
-        fun q hq => ?_
-      rcases List.mem_cons.1 hq with rfl | hq
-      · exact hr
-      · cases List.mem_singleton.1 hq; exact hr
+      have hr := present_of_isOk (p := .notification) rfl (hl.1 e1.symm (refOf o) e2.symm)
+      exact tail [.Waiters o, .Direct o] _ (by simp only [← e1, waitKindOf, hi]; rfl)
+        (List.forall_mem_cons.2 ⟨hr, List.forall_mem_singleton.2 hr⟩)
   | WaitSet =>
     rw [hx] at e1
     refine tail (((List.range 4).map (V.queueAt x.thread)).filterMap id) _ ?_ fun q hq => ?_
@@ -281,10 +284,6 @@ theorem readyAt (h : Shows a V₀ V s) (hr : Present a .thread t r) (p : Nat) (b
         have hx : V.readyAt (some ⟨⟨.Notification, o, e⟩, l⟩) b false =
           (b || decide ((V.noticeOf o).word ≠ 0#u64)) := rfl
         rw [hx, hs]; rfl
-
-/-- The registers of a report depend on which positions it names alone. -/
-theorem maskOf_congr {l l' : List Nat} (h : ∀ p < 4, p ∈ l ↔ p ∈ l') : maskOf l = maskOf l' := by
-  simp only [maskOf, h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide)]
 
 /-- The report of the code has the registers of that of the specification, when the notifications
 at the positions that are not removed are live. -/
