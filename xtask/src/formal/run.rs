@@ -3914,6 +3914,34 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_files_of_a_mutant_are_removed_once_it_is_concluded_unless_the_run_keeps_them() {
+        // The build of the second mutant of the first worker, `next`, records
+        // whether the directory of the first, m0, is there, and fails as that
+        // of every mutant in the theorem that it names.
+        let failed = "error: Krepi/Proofs/T.lean:3:0: unsolved goals";
+        let failing = fixture::failing("Krepi.Proofs.T", &[failed], 1);
+        let next = format!("m{}", merge::WORKERS);
+        let script = format!(
+            "case $PWD in\n  */mutants/{next}/*) [ -d ../../../{next}/stage ] || exit 2\n\
+             [ -e ../../../m0 ] && echo kept > \"$lake/m0\" || echo removed > \"$lake/m0\";;\n\
+             esac\ncase $PWD in */mutants/*) {failing};; esac\n"
+        );
+        for (keep, left) in [(false, "removed\n"), (true, "kept\n")] {
+            let fixture = with_targets(
+                &format!("mutant-files-{keep}"),
+                &two_targets(1_800, merge::WORKERS + 1),
+            );
+            fixture::lake_script(&fixture, "+Krepi", &script);
+            let phases = target_run(&fixture, &[]);
+            let done = gate_as(&fixture, &[], phases, keep, plenty);
+            let failures = done.failures();
+            assert_eq!(done.receipt.status, Status::Verified, "{failures:?}");
+            let seen = fs::read_to_string(fixture.root().join("artifacts/lake/m0"));
+            assert_eq!(seen.expect("the build of the next mutant"), left);
+        }
+    }
+
+    #[test]
     fn a_mutant_starts_from_the_build_of_its_target_which_must_not_change() {
         let fixture = with_targets("seeded", &two_targets(1_800, 2));
         // Aeneas writes other definitions for a mutant than for its target.
