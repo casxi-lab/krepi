@@ -98,7 +98,7 @@ fn ex2_the_two_fixed_handles_name_the_root_and_its_thread() {
         found(THREAD_SLOT, process, 1),
         Err(CapabilityError::WrongType)
     );
-    for slot in [2, 15] {
+    for slot in 2..16 {
         let empty = Err(CapabilityError::NoCapability);
         assert_eq!(found(slot, process, 1), empty);
     }

@@ -77,6 +77,25 @@ fn ex4_the_end_writes_the_context_of_the_thread_and_empties_the_record() {
     fixture.settled();
 }
 
+/// The largest object table of a kernel root gives the root and its thread the
+/// last rows of the tables of the slots; the default record of the boards gives
+/// the thread the last row too.
+#[test]
+fn the_boot_reaches_the_last_rows_of_the_tables() {
+    let mut fixture = Fixture::of([255, 256, 8, 8, 1, 2, 1, 1, 1, 0, 0, 0]);
+    let root = fixture.boots().expect("the root");
+    assert_eq!(root.slot, 254);
+    assert_eq!(fixture.root.slots.processes[255], Some(root));
+    assert!(fixture.root.slots.spaces[254].is_some());
+    for _ in 0..29 {
+        fixture.segments[254].tables = tables();
+        assert!(matches!(fixture.acknowledge(root), Ok(Step::MapPage(_))));
+    }
+    assert!(matches!(fixture.acknowledge(root), Ok(Step::Complete)));
+    assert_eq!(fixture.root.slots.contexts[255].elr, ENTRY);
+    assert!(staging::cursor_at(fixture.root.slots, 254).is_none());
+}
+
 /// Only a process that is live and has a cursor is acknowledged: not the root
 /// before its boot or after its end, nor, during it, a reference of another
 /// generation or of another pool.

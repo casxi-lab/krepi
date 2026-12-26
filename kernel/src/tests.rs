@@ -89,7 +89,7 @@ fn assert_empty(tables: &SlotTables) {
 /// The tables of the slots start empty; the tests of the module `creation`
 /// check that no staging record has a cursor. The plan of an empty record has
 /// every number 0, the first access and the first source, so that the tables
-/// lie in zeroed storage, which the linked image shows.
+/// can lie in zeroed storage; no image has them yet.
 #[test]
 fn the_tables_of_the_slots_start_empty() {
     assert_empty(&Box::new(SlotTables::empty()));

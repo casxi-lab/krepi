@@ -56,13 +56,12 @@ impl Fixture {
         root::admit(objects, ledger, queues, buffer, THREAD, self.now)
     }
 
-    /// Writes the write set in progress back.
-    fn write_back(&mut self) {
+    /// Writes the write set in progress back, at `point`.
+    fn write_back(&mut self, point: FaultPoint) -> Result<(), CreationError> {
         let (objects, capabilities) = (&mut self.root.objects, &mut self.root.capabilities);
         let (ledger, queues) = (&mut self.ledger, &mut self.queues);
-        let (buffers, none) = (&mut self.buffers, FaultPoint::NONE);
-        let written = root::write_back(objects, capabilities, ledger, queues, buffers, none);
-        assert_eq!(written, Ok(()));
+        let buffers = &mut self.buffers;
+        root::write_back(objects, capabilities, ledger, queues, buffers, point)
     }
 
     /// Stages the keys on top of the items in the buffer, counts the items
@@ -145,7 +144,7 @@ fn the_admission_has_3_items_and_shares_1_with_the_pair() {
     for (keys, count) in [(&PAIR[1..2], 3), (&PAIR[..], 9)] {
         let mut fixture = Fixture::new();
         assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
-        fixture.write_back();
+        assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(()));
         assert_eq!(fixture.admit(), Ok(()));
         assert_eq!(fixture.items_with(keys), count);
     }
@@ -170,6 +169,39 @@ fn the_write_sets_after_the_admission_have_1_item_and_the_last_2() {
         assert_eq!(plans::stage_end(objects, buffer, 3, 7), Ok(()));
         assert_eq!(fixture.items_with(keys), 2);
     }
+}
+
+/// The last acknowledgement stages both slots itself: with one of them in the
+/// full buffer already the other has no room, and with room for it the boot
+/// ends.
+#[test]
+fn the_end_holds_the_slots_of_the_root_and_of_its_thread() {
+    let mut fixture = Fixture::booted();
+    for _ in 0..29 {
+        assert!(fixture.step().is_ok());
+    }
+    for key in &PAIR[..2] {
+        fixture.fill(Some(*key), 0);
+        assert_eq!(fixture.step().err(), Some(FULL), "{key:?}");
+    }
+    fixture.fill(Some(PAIR[0]), 1);
+    assert!(matches!(fixture.step(), Ok(Step::Complete)));
+}
+
+/// A fault writes neither the ledger nor the run queues, which follow the
+/// buffer: here in the write-back of the admission, which changes both.
+#[test]
+fn a_fault_leaves_the_ledger_and_the_run_queues_as_they_were() {
+    let mut fixture = Fixture::new();
+    assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
+    assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(()));
+    let cpu = (fixture.ledger.snapshot(), fixture.queues.snapshot());
+    assert_eq!(fixture.admit(), Ok(()));
+    assert_eq!(fixture.write_back(FaultPoint::armed()), Err(FAULT));
+    assert!(!fixture.ledger.settled() && !fixture.queues.settled());
+    fixture.ledger.discard();
+    fixture.queues.discard();
+    assert!((fixture.ledger.snapshot(), fixture.queues.snapshot()) == cpu);
 }
 
 /// The fault-injection point of the first write set leaves the state from
@@ -268,7 +300,7 @@ fn a_page_without_room_for_its_cursor_takes_no_table() {
 fn the_error_of_the_ledger_comes_before_the_scheduler() {
     let mut fixture = Fixture::new();
     assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
-    fixture.write_back();
+    assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(()));
     fixture.ledger = Fixture::booted().ledger;
     let cpu = (fixture.ledger.snapshot(), fixture.queues.snapshot());
     let rejected = CreationError::Ledger(LedgerError::AdmissionRejected);
