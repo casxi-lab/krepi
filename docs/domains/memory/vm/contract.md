@@ -82,10 +82,14 @@ the component.
   that of a revocation is given only at its completion, so the lifecycle
   component writes its next sub-step in the same write set.
 - **Cursor.** The field of the VM head that holds the operation in
-  progress with its row, the next page, its end and the frame of the plan
-  in flight; it
-  is empty between transitions. A plan is in flight from the entry that
-  gives it to its `acknowledge`.
+  progress and what its next plans follow from. For an operation on a
+  region: its row; the next page and the end of its range or, for a
+  release, of its step; for an `mprotect`, the requested kind; the frame of
+  the page whose plans are in flight; and which plan of that page is in
+  flight. For a revocation: the frame of the zero plan in flight and the
+  number of frames that its step may still take. It is empty between
+  transitions. A plan is in flight from the entry that gives it to its
+  `acknowledge`.
 - **Pending and completed.** A region is pending from the transaction that
   starts its release to the end of its release, which completes it; a
   completed region no longer exists.
@@ -121,7 +125,14 @@ specification and the proof of the component (planned) take in two groups:
 the five operations and `acknowledge`, 6 entries; and the configuration,
 the page pool and the revocation at the destruction of a process,
 `check_config`, `Pool::new`, `Pool::free`, `Pool::take`, `Pool::next`,
-`Regions::new` and `revoke_step`, 7 entries.
+`Regions::new` and `revoke_step`, 7 entries. The five operations take,
+beside the arguments of the call, the reference of the process of the
+calling thread, which the dispatch passes and no register carries.
+`acknowledge`, `revoke_step` and `Pool::take` take the reference of the
+process whose VM head or committed chain they use. Each of these eight
+entries resolves that reference, an operation after the form of its
+arguments and before its other checks, the other three before any other
+check ([Errors](#errors)).
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -806,6 +817,7 @@ of its holder.
 | `Length` | A count of pages of 0; for `commit`, `decommit` and `mprotect`, above `MAX_CALL_PAGES` | `reserve`, `commit`, `decommit`, `mprotect` | The form of the register arguments, after `Alignment` |
 | `Window` | A range that wraps or does not lie in the VM window; for `reserve` with the address 0, more pages than the window holds; for `release`, an address outside the window | `reserve`, `commit`, `decommit`, `mprotect`, `release` | The form of the register arguments, after `Length` |
 | `Protection` | A protection with a bit above bit 2, or without bit 0 | `mprotect` | The form of the register arguments, after `Window` |
+| `WrongPool` and `StaleReference` of the objects component | A reference that does not resolve: one of another pool than the process pool, `WrongPool`; one whose slot number the pool does not have, or whose slot is not allocated or has another generation, `StaleReference`; calls that no composer makes | `reserve`, `commit`, `decommit`, `mprotect`, `release`, `acknowledge`, `revoke_step`, `Pool::take` | Handle resolution: the pool, then the slot and its generation, before the region that the address names |
 | `NoRegion` | An address in no region of the caller; for `release`, one at which no region starts | `commit`, `decommit`, `mprotect`, `release` | Handle resolution: the region that the address names |
 | `RegionBounds` | A range that goes beyond the end of the region of its first page | `commit`, `decommit`, `mprotect` | Handle resolution, after `NoRegion` |
 | `ExecuteDenied` | A protection with the execute bit | `mprotect` | Rights |
@@ -836,7 +848,14 @@ of its holder.
   [dispatch contract](../../runtime-sdk/dispatch/contract.md#order-of-errors).
   An operation of this page takes no handle: the region that its address
   names takes the place of handle resolution, and only the execute bit of
-  `mprotect` has a place among the rights.
+  `mprotect` has a place among the rights. The reference of a process that
+  an entry takes is resolved in the place of handle resolution as well,
+  before the region: after the form of the arguments for the five
+  operations, and first of all checks for `acknowledge`, `revoke_step` and
+  `Pool::take`, which have no form to check; the rule sections leave this
+  check out. It asks whether the reference resolves, not whether the
+  process is Alive: `revoke_step` takes the reference of a process that has
+  left Alive.
 - **No change on failure.** No error changes state: an entry that returns
   an error leaves every field of the kernel state as it was, the copies in
   its write set included, gives no plan and writes no counter; a composing
@@ -855,8 +874,8 @@ of its holder.
 - **Totality.** `AlreadyMapped` and `NotMapped` of the page-tables
   component do not reach the operations: the checks of this page find
   every page free or mapped as its plan needs before the first write.
-  `InvalidState` and `OutOfPages` of `Pool::take` answer calls that no
-  composer makes.
+  `WrongPool`, `StaleReference` and `InvalidState`, and `OutOfPages` of
+  `Pool::take`, answer calls that no composer makes.
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory. `ExecuteDenied` is
   the refusal at the place of rights: no capability is resolved, so it is
@@ -920,7 +939,9 @@ follow plans that have been executed: the plans of an operation, and for
 | `revoke_step` | No plan in flight; the chain | 1: the VM head, with the cursor, or with `Regions::new()` at the completion | The zero plan of the first frame of the step, if there is one |
 
 - `check_config`, `Pool::free`, `Pool::next` and `Regions::new` write
-  nothing; the other entries cannot fail after their checks.
+  nothing; the other entries cannot fail after their checks. The checks of
+  the eight entries that take the reference of a process hold its
+  resolution as well, which the table leaves out.
 - The composed write sets stay within $W$ = 64 items: an operation of this
   page is composed by the
   [dispatch of the core](../../runtime-sdk/dispatch/contract.md#operations)
