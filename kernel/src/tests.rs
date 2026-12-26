@@ -1,6 +1,6 @@
 //! The host tests of the kernel root: the bytes of its types and of their
-//! fields, the empty tables of the slots, and the premises that
-//! `KernelRoot::new` checks, at their limits.
+//! fields, the empty tables of the slots, the premises that `KernelRoot::new`
+//! checks, at their limits, and what the first return of a process gives.
 //!
 //! Feature: krepi.kernel.root
 //!
@@ -13,7 +13,10 @@ use super::*;
 use crate::address_space::{Access, RootPlan};
 use crate::capabilities::Tables;
 use crate::creation::Staging;
-use crate::objects::{CapabilityEntry, ObjectSlot, ProcessSlot, Storage, validate_capacities};
+use crate::objects::{
+    Audit, AuditCounts, CapabilityEntry, FaultPoint, ObjectOwner, ObjectSlot, ProcessSlot, Storage,
+    WriteKey, WriteSet, validate_capacities,
+};
 use std::boxed::Box;
 use std::format;
 use std::vec::Vec;
@@ -38,12 +41,23 @@ fn capacities(pools: [u32; 4]) -> Capacities {
     validate_capacities(&bytes, u64::MAX, 33, 1, 0).expect("a valid record")
 }
 
-/// The error of `KernelRoot::new`, if any, for an object table of the pools
-/// `pools`, whose first pool is [`POOL`], with the capacities of the pools
-/// `stated` and the first pool number `first_pool`. It checks that the tables
-/// of the slots stay empty.
+/// The error of [`root`], if any, which leaves the tables of the slots empty.
 fn error(pools: [u32; 4], stated: [u32; 4], first_pool: u64) -> Option<ObjectError> {
     let mut tables = Box::new(SlotTables::empty());
+    let error = root(pools, stated, first_pool, &mut tables).err();
+    assert_empty(&tables);
+    error
+}
+
+/// The result of `KernelRoot::new` for an object table of the pools `pools`,
+/// whose first pool is [`POOL`], with the capacities of the pools `stated` and
+/// the first pool number `first_pool`.
+fn root(
+    pools: [u32; 4],
+    stated: [u32; 4],
+    first_pool: u64,
+    tables: &mut SlotTables,
+) -> Result<KernelRoot<'_>, ObjectError> {
     let capacity = capacities(pools);
     let slots = |count: u32| -> &'static mut [ObjectSlot] {
         std::vec![ObjectSlot::UNWRITTEN; count as usize].leak()
@@ -58,19 +72,16 @@ fn error(pools: [u32; 4], stated: [u32; 4], first_pool: u64) -> Option<ObjectErr
         device_grants: slots(1),
         capability_tables: entries,
     };
-    let root = KernelRoot::new(
+    KernelRoot::new(
         ObjectTable::new(capacity, POOL, storage).expect("the object table"),
         capacities(stated),
         first_pool,
         capabilities,
         Asids::new(255, 255).expect("the ASIDs"),
         TablePool::new(0x8000_0000, 255),
-        &mut tables,
+        tables,
         Box::leak(Box::new(CallTables::empty())),
-    );
-    let error = root.err();
-    assert_empty(&tables);
-    error
+    )
 }
 
 /// Checks that no slot has a context, an address space or a process: every
@@ -149,4 +160,78 @@ fn a_root_refuses_capacities_and_a_pool_number_of_another_table() {
     assert_eq!(error(pools, [3, 6, 3, 2], POOL), refused);
     assert_eq!(error(pools, pools, POOL + 1), refused);
     assert_eq!(error(pools, pools, POOL - 1), refused);
+}
+
+/// A root with the live processes 2, which has thread 4 alone, and 3, for which
+/// the tables of the slots hold what a creation leaves at its end: ASID 1 as its
+/// address space and thread 5 with an initial context; with process 3.
+fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, ObjectRef) {
+    let pools = [4, 6, 3, 2];
+    let mut root = root(pools, pools, POOL, tables).expect("a root");
+    let counts = AuditCounts {
+        occupied: 0,
+        released: 0,
+    };
+    let mut audit = Audit { pools: [counts; 6] };
+    let mut buffer = WriteSet::empty();
+    let kind = Pool::Process;
+    let [other, process] = [2, 3].map(|slot| {
+        for key in [WriteKey::Slot(kind, slot), WriteKey::Counts(kind)] {
+            buffer.stage(&root.objects, key).expect("room");
+        }
+        let made = (root.objects).occupy(&mut buffer, POOL, slot, ObjectOwner::Kernel);
+        made.expect("a free slot")
+    });
+    let written = buffer.commit(&mut root.objects, &mut audit, FaultPoint::NONE);
+    written.expect("the write-back");
+    let asid = root.asids.choose().expect("a free ASID");
+    root.slots.spaces[3] = Some(Space::new(root.asids.take(asid)));
+    root.slots.processes[4] = Some(other);
+    root.slots.processes[5] = Some(process);
+    root.slots.contexts[5] = Context::new(0x40_0000_1000, 0x40_0020_0000);
+    (root, process)
+}
+
+/// The first return gives the base of the segment of process slot 3 with ASID
+/// 1 above bit 47 and the saved context of the thread of the process, and the
+/// CPU joins the address space.
+#[test]
+fn the_first_return_gives_the_tables_and_the_context_and_joins_the_cpu() {
+    let mut tables = Box::new(SlotTables::empty());
+    let (mut root, process) = created(&mut tables);
+    for (cpu, cpus) in [(0, "cpus: 1 "), (3, "cpus: 9 ")] {
+        let first = first_return(&mut root.objects, root.tables, root.slots, process, cpu);
+        let first = first.expect("a first return");
+        assert_eq!(first.ttbr0, (1 << 48) + 0x8000_0000 + 3 * 0x2_1000);
+        assert_eq!(first.context.elr, 0x40_0000_1000);
+        let space = format!("{:?}", root.slots.spaces[3]);
+        assert!(space.contains(cpus), "{space}");
+    }
+}
+
+/// No first return, and no CPU in an address space, for a reference of another
+/// generation, even one that a thread still names, or of another pool, and for
+/// a live process without an address space, a thread or a segment.
+#[test]
+fn a_process_that_cannot_return_gives_none_and_changes_nothing() {
+    let changes: [fn(&mut KernelRoot<'_>, &mut ObjectRef); 6] = [
+        |root, process| {
+            process.generation = 2;
+            root.slots.processes[5] = Some(*process);
+        },
+        |_, process| process.pool = POOL + 1,
+        |_, process| process.slot = 2,
+        |root, _| root.slots.processes[5] = None,
+        |root, _| root.slots.spaces[3] = None,
+        |root, _| root.tables = TablePool::new(0x8000_0000, 3),
+    ];
+    for (index, change) in changes.into_iter().enumerate() {
+        let mut tables = Box::new(SlotTables::empty());
+        let (mut root, mut process) = created(&mut tables);
+        change(&mut root, &mut process);
+        let before = format!("{:?}", root.slots.spaces);
+        let first = first_return(&mut root.objects, root.tables, root.slots, process, 0);
+        assert!(first.is_none(), "{index}");
+        assert_eq!(format!("{:?}", root.slots.spaces), before, "{index}");
+    }
 }

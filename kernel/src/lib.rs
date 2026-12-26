@@ -47,7 +47,7 @@ mod tests;
 
 use address_space::{Asids, MAX_ASIDS, Space, TablePool};
 use context::Context;
-use creation::Staging;
+use creation::{Process, Staging};
 use ipc::Ipc;
 use ledger::MAX_THREADS;
 use objects::{Capacities, Counts, ObjectError, ObjectKind, ObjectRef, ObjectTable, Pool};
@@ -112,6 +112,14 @@ pub struct CallTables {
     pub(crate) ipc: Ipc,
     /// The wait records, the wait sets, the notifications and the deadlines.
     pub(crate) waits: Waits,
+}
+
+/// What [`KernelRoot::first_return`] gives for the first return of a process.
+pub struct FirstReturn<'r> {
+    /// The value of `TTBR0_EL1` for the address space of the process.
+    pub ttbr0: u64,
+    /// The saved context of the thread of the process.
+    pub context: &'r mut Context,
 }
 
 /// The trait of the assertions of rule 6: `CHECK` is ambiguous for a type
@@ -228,5 +236,83 @@ impl<'a> KernelRoot<'a> {
             slots,
             calls,
         })
+    }
+
+    /// `first_return(process, cpu)`: adds the CPU `cpu`, which executes the
+    /// call, to the CPU record of the address space of the process, and gives
+    /// the value of `TTBR0_EL1` for that address space with the saved context
+    /// of the thread of the process, the one in the lowest slot. It gives none
+    /// and changes nothing for a reference that does not resolve, for a process
+    /// without an address space or a thread, as before the boot of the root,
+    /// and for one whose creation has not given its result. The boot wiring
+    /// composes the first return of the root with it; it is no entry of a
+    /// component, and it gives no other part of the root.
+    pub fn first_return(&mut self, process: Process, cpu: u32) -> Option<FirstReturn<'_>> {
+        let (pool, slot, generation) = process.parts();
+        let process = ObjectRef {
+            pool,
+            slot,
+            generation,
+        };
+        first_return(&mut self.objects, self.tables, self.slots, process, cpu)
+    }
+}
+
+/// The body of [`KernelRoot::first_return`] on the parts of the root. Every
+/// check comes before the one write.
+fn first_return<'r>(
+    objects: &mut ObjectTable<'_>,
+    tables: TablePool,
+    slots: &'r mut SlotTables,
+    process: ObjectRef,
+    cpu: u32,
+) -> Option<FirstReturn<'r>> {
+    match objects.resolve(process, ObjectKind::Process) {
+        Ok(_) => {}
+        Err(_) => return None,
+    }
+    let index = process.slot as usize;
+    let thread = thread_of(&slots.processes, process);
+    if index >= PROCESSES || thread >= THREADS || slots.staging[index].in_progress() {
+        return None;
+    }
+    let space = slots.spaces[index];
+    match (space, tables.segment(process.slot)) {
+        (Some(space), Some(base)) => {
+            let mut joined = space;
+            joined.join(cpu);
+            slots.spaces[index] = Some(joined);
+            Some(FirstReturn {
+                ttbr0: joined.ttbr0(base),
+                context: &mut slots.contexts[thread],
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The lowest thread slot whose thread is one of the process, or [`THREADS`]
+/// for a process without a thread.
+fn thread_of(processes: &[Option<ObjectRef>; THREADS], process: ObjectRef) -> usize {
+    let mut found = THREADS;
+    let mut index = THREADS;
+    while index > 0 {
+        index -= 1;
+        if names(processes[index], process) {
+            found = index;
+        }
+    }
+    found
+}
+
+/// Whether the process of a thread slot is the process.
+fn names(row: Option<ObjectRef>, process: ObjectRef) -> bool {
+    match row {
+        Some(row) => {
+            row.pool == process.pool
+                && row.slot == process.slot
+                && row.generation == process.generation
+        }
+        None => false,
     }
 }
