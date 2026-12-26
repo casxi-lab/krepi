@@ -205,7 +205,10 @@ not to `waits`: a new notification already has its initial state
   scheduler record, the write-set buffer and the copies of each CPU are not
   in it, nor are the page ownership table and the storage of the lower
   tables, which the boot wiring keeps. The groups have room for 256 threads,
-  endpoints and notifications each and for 255 processes. `KernelRoot::new`
+  endpoints and notifications each and for 255 processes. The root has 5,768
+  bytes, `SlotTables` 359,888, of which a staging record has 528, and
+  `CallTables` 235,536; the tests of the crate root assert each of these
+  sizes. `KernelRoot::new`
   refuses an object table with more of any of them, or with another number
   of processes than the capacities that it is given, or another number of
   its first pool than the one given (`InvalidConfiguration` of the objects
