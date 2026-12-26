@@ -172,7 +172,7 @@ fn the_write_sets_after_the_admission_have_1_item_and_the_last_2() {
 }
 
 /// The last acknowledgement stages both slots itself: with one of them in the
-/// full buffer already the other has no room, and with room for it the boot
+/// full buffer already the other has no room, and with both in it the boot
 /// ends.
 #[test]
 fn the_end_holds_the_slots_of_the_root_and_of_its_thread() {
@@ -185,6 +185,8 @@ fn the_end_holds_the_slots_of_the_root_and_of_its_thread() {
         assert_eq!(fixture.step().err(), Some(FULL), "{key:?}");
     }
     fixture.fill(Some(PAIR[0]), 1);
+    let (objects, buffer) = (&fixture.root.objects, &mut fixture.buffers.buffer);
+    buffer.stage(objects, PAIR[1]).expect("room in the buffer");
     assert!(matches!(fixture.step(), Ok(Step::Complete)));
 }
 
