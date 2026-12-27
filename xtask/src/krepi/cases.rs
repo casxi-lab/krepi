@@ -203,10 +203,13 @@ const NEW: [&str; 82] = [
     "flags-with-lent-table",
 ];
 
+/// The units of these cases: each case and each theorem of a case.
+const UNITS: usize = 188;
+
 const COMMITTED: &str = include_str!("../../../verification/qualification/cases.json");
 
 /// Checks that the cases of `text`, a `cases.json`, are [`KEPT`], then
-/// [`NEW`], and that they have the units of both.
+/// [`NEW`], and that they have [`UNITS`] units.
 fn check(text: &str) -> Result<(), String> {
     let cases = load_cases(text, &PRODUCTION)?;
     let names: Vec<&str> = cases.iter().map(|case| case.name.as_str()).collect();
@@ -218,8 +221,8 @@ fn check(text: &str) -> Result<(), String> {
         return Err(format!("case {place} is {name:?}, not {frozen:?}"));
     }
     match units(&cases).len() {
-        188 => Ok(()),
-        units => Err(format!("the cases have {units} units, not 188")),
+        UNITS => Ok(()),
+        units => Err(format!("the cases have {units} units, not {UNITS}")),
     }
 }
 
@@ -233,9 +236,14 @@ fn the_committed_case_list_is_frozen() {
 #[test]
 fn a_case_that_leaves_changes_its_name_or_loses_its_proof_fails() {
     type Edit = fn(&mut Vec<Value>);
-    let edits: [(Edit, &str); 3] = [
+    let fewer = format!("the cases have {} units, not {UNITS}", UNITS - 1);
+    let edits: [(Edit, &str); 4] = [
         (
             |cases| drop(cases.remove(1)),
+            "case 1 is Some(\"checked\"), not Some(\"arithmetic\")",
+        ),
+        (
+            |cases| cases.swap(1, 2),
             "case 1 is Some(\"checked\"), not Some(\"arithmetic\")",
         ),
         (
@@ -244,7 +252,7 @@ fn a_case_that_leaves_changes_its_name_or_loses_its_proof_fails() {
         ),
         (
             |cases| drop(cases[1].as_object_mut().expect("a case").remove("proof")),
-            "the cases have 187 units, not 188",
+            &fewer,
         ),
     ];
     for (edit, problem) in edits {
