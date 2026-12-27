@@ -1,13 +1,14 @@
 ---
 id: krepi.kernel.root
 title: Kernel root and the boot of the root
-status: partial
+status: implemented
 modules:
   - kernel/src/lib.rs
   - kernel/src/creation.rs
   - kernel/src/creation/plans.rs
   - kernel/src/creation/root.rs
   - kernel/src/creation/staging.rs
+  - kernel/boards/qemu-virt/src/root.rs
 tests:
   - kernel/src/creation/tests.rs
   - kernel/src/creation/tests/boot.rs
@@ -17,7 +18,8 @@ tests:
   - kernel/src/creation/tests/writes.rs
   - kernel/src/tests.rs
   - kernel/boards/qemu-virt/src/root/tests.rs
-suites: none
+suites:
+  - qemu-boot
 theorems: none
 related:
   - krepi.kernel.object-table
@@ -44,11 +46,12 @@ the plans of the lower page tables of the root, one at a time, and at the end
 writes the initial context of its thread.
 
 Both are kernel state and kernel code in EL1. No operation of the ABI reaches
-them. The feature is partial: the entries exist in the core and the host tests
-drive them, but no image calls them yet. The test images of QEMU virt still
-set up their first process themselves
-([user execution](user-execution.md)). The feature creates no other process,
-endpoint or notification, and does not start the thread that it creates.
+them. The boot wiring of QEMU virt uses both: the test image `root-boot` boots
+its root through the feature and enters it at EL0. The default images boot no
+root yet, and the other test images that run processes at EL0 set them up
+themselves ([user execution](user-execution.md)). The feature creates no other
+process, endpoint or notification, and starts no dispatch of the scheduler for
+the thread that it creates.
 
 ## Interface
 
@@ -88,8 +91,20 @@ Their value types are these:
 The boot wiring builds the root with `KernelRoot::new` from the object table,
 its capacities and the number of its first pool, the capability tables, the
 ASIDs, the table pool and two groups of tables, `SlotTables` and `CallTables`,
-each made with its `empty` function. These three types are in
-`kernel/src/lib.rs`.
+each made with its `empty` function. After the end of the boot it calls
+`KernelRoot::first_return(process, cpu)`, which adds the CPU to the CPU record
+of the address space of the process and gives the value of `TTBR0_EL1` and the
+saved context of its thread. These types are in `kernel/src/lib.rs`.
+
+On QEMU virt the boot wiring is the module `root` of the board crate
+`krepi-qemu-virt`, for an image that has built the kernel root:
+
+- `root::boot(root, buffers, parts, published)`: calls `boot_root`, executes
+  each plan and acknowledges it, and gives the root process. `parts` holds the
+  memory of the boot, the bundle with its directory and its root plan, and the
+  carved storage; `published` gets each range of published code.
+- `root::first_return(root, process)`: the pointer to the saved context of the
+  root's thread and the value of `TTBR0_EL1`, for the return to EL0.
 
 ## Semantics
 
@@ -119,6 +134,17 @@ each made with its `empty` function. These three types are in
   order of the directory, of the stack and of the boot bundle. At the end the
   context of the thread gets the entry of the root and the top of its stack,
   and the staging record is empty.
+- **What the boot wiring does between the plans.** It writes the private pages
+  of the root and the boot information after it has executed the copy of the
+  lower kernel set, before it acknowledges that copy. It publishes the code of
+  the root after the plan of the last page, before it acknowledges that one. It
+  knows the last page by the number of pages of the root plan, and a step of
+  another kind than the expected one stops the boot.
+- **First return.** `first_return` gives none and changes nothing for a process
+  that is not live, that has no address space or no thread, or whose creation
+  has not given its result. The image checks the context with
+  `Context::validate` before it enters EL0. The first return starts no dispatch
+  of the scheduler.
 - **Refused acknowledgements.** `acknowledge` gives `InvalidState` for a
   process that is not live or has no cursor, and when the caller has not lent
   the segment of the process. If the page tables refuse a mapping, the cursor
@@ -204,10 +230,11 @@ it gives `InvalidConfiguration`.
 - **Tables behind the root.** The root itself has 5,768 bytes. It borrows two
   structures by `&mut`: the context and the process of each thread with the
   address space and the staging record of each process, 359,888 bytes, and the
-  records of the waits and calls, 235,536 bytes. An image is to keep them in
-  statics (planned), since each is larger than the boot stack. They are two
-  since the empty first one is zero in every byte, so that its static takes no
-  room in the image file, and the second is not.
+  records of the waits and calls, 235,536 bytes. The image keeps the root and
+  both structures in statics: each structure is larger than the boot stack, and
+  the first return to EL0 abandons that stack. They are two since the empty
+  first one is zero in every byte, so that its static lies in `.bss` and takes
+  no room in the image file; the second is not and lies in `.data`.
 - **Occupied, then admitted.** The budget ledger and the scheduler look the new
   thread up in the object table as the last write-back left it. So the first
   write set occupies the slots, and a second one admits the thread. The checks
@@ -219,6 +246,10 @@ it gives `InvalidConfiguration`.
 - **Plans, one at a time.** The module writes no page table. It gives a plan to
   its caller, which executes it. The cursor in the staging record takes the
   place of a list of plans.
+- **Two addresses of a table.** The boot wiring writes a segment through the
+  direct map, while the descriptors, `TTBR0_EL1` and the checks of the core use
+  its physical base. It forms the slice of the segments anew for each call of an
+  entry, so no reference to them outlives the plan that borrows it.
 - **Several CPUs.** The kernel root is shared state under the tokens of its
   slots and pools. The ledger, the run queues and `Buffers` belong to one CPU
   and come in as arguments. With one CPU the executing CPU holds every token.
@@ -241,8 +272,8 @@ it gives `InvalidConfiguration`.
 
 ## Implementation
 
-- `kernel/src/lib.rs`: `KernelRoot` with `new`, and `SlotTables` and
-  `CallTables` with `empty`.
+- `kernel/src/lib.rs`: `KernelRoot` with `new` and `first_return`, and
+  `SlotTables` and `CallTables` with `empty`.
 - `kernel/src/creation.rs`: the entries `boot_root` and `acknowledge`, their
   value types and the error enumeration.
 - `kernel/src/creation/root.rs`: the checks of the boot, its write sets and
@@ -251,6 +282,10 @@ it gives `InvalidConfiguration`.
   the end of the boot.
 - `kernel/src/creation/staging.rs`: the staging record with its cursor, and
   the writes into the tables of the kernel root.
+- `kernel/boards/qemu-virt/src/root.rs`: the boot wiring of QEMU virt, `boot`
+  with the execution of the plans, and `first_return`. The test image
+  `kernel/boards/qemu-virt/examples/root-boot.rs` builds the kernel root, calls
+  them and enters EL0.
 
 ## Verification
 
@@ -266,16 +301,28 @@ it gives `InvalidConfiguration`.
   specification reads the results yet. The tests of the core execute no plan.
   A test of the board crate of QEMU virt executes them on host memory: the
   tables then map the kernel and the pages of the root, each with its kind, and
-  nothing else, and no page is writable and executable.
+  nothing else, and no page is writable and executable. The other tests of the
+  board crate show the place of the private pages and of the publication among
+  the plans, the stop at a step out of order, the text of each error, the
+  address at which a segment is written, and that there is no first return
+  before the end. Those of the crate root show what the first return gives and
+  each process for which it gives none.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds five
   compile-fail cases below `kernel/compile-fail/`: `kernel-root-no-clone`,
   `kernel-slot-tables-no-clone`, `kernel-call-tables-no-clone` and
   `creation-staging-no-clone`, which derive `Clone` for a type that must not
   have it, and `creation-staging-private-fields`, which builds a staging record
   in another module.
-- **QEMU and board.** None yet: no image calls the entries. Whether the
-  architecture crate executes these plans on a CPU, and whether the root then
-  runs, is not shown.
+- **QEMU.** The case `root-boot` of `cargo xtask qemu-boot` boots its test image
+  three times on QEMU virt with one CPU, with the MMU on and the caches off. The
+  image boots the root through the entries and enters EL0 on the tables that
+  the plans made. The transcript must show ASID 1, both capabilities of the root
+  at their handles, the five self-checks that the root makes at EL0, and that
+  the boot stack held at most 48 KiB
+  ([testing](../../conventions/testing.md#entry-points)). The case shows the
+  boot of one root from one small bundle; the limits, the charges and the
+  refusals are left to the host tests.
+- **Board.** None: no run on the Raspberry Pi 5 boots a root.
 - **Proofs.** The specification of the creation component and its statements
   are proved. That the code refines it is not: the target `creation` of
   `verification/targets.json` is planned, and two of its nine roots exist, the
@@ -293,14 +340,22 @@ it gives `InvalidConfiguration`.
 
 ## Limitations
 
-- No image boots its root through these entries. The boot wiring that builds
-  the kernel root, executes the plans and makes the first return to EL0 is
-  planned.
-- The caller chooses the limits of committed VM pages and of private pages of
-  loaded images. The parts of the capacity record that are to give them are
-  planned.
-- The thread of the root is ready but not dispatched: the core has no dispatch
-  yet.
+- Only the test image `root-boot` of QEMU virt boots its root through the
+  feature. The default images boot no root, and the Raspberry Pi 5 has no boot
+  wiring for it.
+- The root's thread stays in the run queue of the class control while it runs,
+  and no dispatch of the scheduler counts its time yet: no interval is charged
+  to it and no timer deadline is armed. The change that adds the dispatch
+  component is to start its dispatch before the first return (planned).
+- The boot wiring passes two constants as limits of the root, until the
+  capacity record has the parts that are to give them (planned). 256 committed
+  VM pages stand for `root_vm_pages` of the [VM
+  part](../../domains/memory/vm/contract.md#configuration-and-the-page-pool),
+  and 510 private pages of loaded images for `root_private_pages` of the
+  [loading
+  part](../../domains/runtime-sdk/dispatch/contract.md#loading-configuration).
+- The boot information names no capability yet: its capability table is empty.
+  It is to name the root's two capabilities by their fixed handles (planned).
 - The seven operations that create endpoints, notifications and child processes
   are planned. The records of the waits and calls in the kernel root have no
   reader until the dispatch exists.

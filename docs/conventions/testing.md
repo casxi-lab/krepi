@@ -1115,7 +1115,8 @@ InsufficientMemory`, its `CASXI_PANIC_LOCATION` and `CASXI_HALTED`, and when
 its record, the default record with 65,536 capability slots for each
 process, fails check 5 by the same computation. The case `root-boot` runs
 its test image three times on the runner's machine; the image boots the
-root program `root-boot` of the EL0 test harness from its boot bundle, as
+root program `root-boot` of the EL0 test harness from its boot bundle through
+the entries `boot_root` and `acknowledge` of the core, as
 the [first process](../domains/memory/address-space/contract.md#first-process-and-boot-information)
 of the address-space contract states. It passes when each run holds the
 start record, the publication record `CASXI_PUBLISH start=0x<16>
@@ -1124,9 +1125,14 @@ pages of that segment in the boot bundle, which starts at the link symbol
 `__boot_bundle_start` of the ELF file and whose directory the suite reads
 from it, the record `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with
 the root entry of that directory, in the range of the root's segments of
-the contract, the stack top `0x4000200000` and ASID 1, the self-checks
+the contract, the stack top `0x4000200000` and ASID 1, the self-check
+`root-capabilities` of the image with no failure, that `lookup` on the kernel
+root finds the root's process at the handle `0@1` (bit 0) and its thread at
+`1@1` (bit 1), each with every right of its kind, the self-checks
 `first-registers`, `boot-information`, `bundle-directory`, `root-segments`
-and `virtual-counter` of the root with no failure and `CASXI_RESUMED`, when
+and `virtual-counter` of the root with no failure, the self-check
+`stack-depth` of the image with no failure, that the boot stack held at most
+48 KiB, and `CASXI_RESUMED`, when
 the three transcripts are identical, and when the disassembly of
 `__el0_return` of the image, which the `llvm-objdump` of the pinned
 toolchain gives before the runs, writes `TTBR0_EL1`, ends in `ERET` and
@@ -1531,12 +1537,15 @@ the case in `krepi_tools::qemu_boot` and `suites.toml`, and registers the
 image in the image list of `xtask/src/image.rs` and the two counts of the
 xtask tests of the suite; the build of the bundles, the build script and
 the variable need no change. The image takes from `root-boot` its include
-of the bundle into `.boot_bundle`, the static of the root's lower tables
-and of its context, and the service of the check and end calls in its
-`el0_dispatch`; the boot from the wiring to the EL0 controls, the creation
-of a process from the root plan and the decoding of the calls are the
-functions of the module `examples/el0`, which each image that boots a root
-shares, and the image changes what its case needs.
+of the bundle into `.boot_bundle` and the service of the check and end calls
+in its `el0_dispatch`. `root-boot` boots its root through the core: its
+kernel root, the tables that it borrows and the write-set buffer are
+statics of the image, and the module `root` of the board crate executes the
+plans. An image whose processes the core does not create yet takes the lower
+tables and the context of each process as statics; its boot from the wiring
+to the EL0 controls, the creation of a process from the root plan and the
+decoding of the calls are the functions of the module `examples/el0`, which
+the images that boot a root share, and the image changes what its case needs.
 
 Each run writes a directory `<case>-<n>` with the files and the receipt of
 `cargo xtask qemu`, and the dumps of `boot-memory`, `object-table` and
