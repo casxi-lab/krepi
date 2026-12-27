@@ -5,8 +5,9 @@
 //! The check follows the `mod` declarations from `main.rs` and reads every
 //! token of a part, test code and macro bodies included. It resolves each
 //! path that starts at `crate`, `super` or `self`, through inline modules,
-//! `#[path]` attributes, groups, renames and globs, and refuses the others
-//! that it cannot follow: a path never passes because it was not understood.
+//! groups, renames and globs. It refuses a path that it cannot resolve and
+//! what would lead out of a part unseen, such as `#[path]`, `include!` or
+//! `extern crate`. It does not read the links of documentation comments.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,8 +17,9 @@ use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 /// at the crate root that it may name.
 const PARTS: [(&str, &[&str]); 2] = [("common", &["common"]), ("formal", &["common", "formal"])];
 
-/// The crates of this repository, which are no part of the common library.
-const CRATES: [&str; 1] = ["krepi_tools"];
+/// The names of krepi alone that no part may have: the other crate of this
+/// repository and the constants of `krepi/workspace.rs`.
+const KREPI: [&str; 5] = ["krepi_tools", "KERNEL", "KERNEL_PACKAGE", "USER", "ABI"];
 
 /// The sources by their paths below `xtask/src`.
 type Sources = BTreeMap<String, String>;
@@ -58,17 +60,9 @@ fn flatten(stream: TokenStream, tokens: &mut Vec<Token>) {
     }
 }
 
-/// The path `path` below the directory `dir`, without `.` and `..`.
+/// The path `path` below the directory `dir`, either of which may be empty.
 fn join(dir: &str, path: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    for part in dir.split('/').chain(path.split('/')) {
-        match part {
-            "" | "." => {}
-            ".." => drop(parts.pop()),
-            part => parts.push(part),
-        }
-    }
-    parts.join("/")
+    format!("{dir}/{path}").trim_matches('/').into()
 }
 
 struct Scan<'a> {
@@ -102,9 +96,33 @@ impl Scan<'_> {
         // The module at the token, and for each open delimiter whether it is
         // that of an inline module.
         let (mut here, mut open) = (module.to_vec(), Vec::new());
-        let (mut path, mut i) = (None, 0);
+        let mut i = 0;
         while i < tokens.len() {
             let (token, line) = &tokens[i];
+            let (before, after) = (at(i.wrapping_sub(1)), at(i + 1));
+            let refused = match token.as_str() {
+                // A second name of the crate, of a macro or of a file.
+                "cfg_attr" | "macro_use" => true,
+                "extern" => after == "crate",
+                "include" => ["!", "(", "as"].contains(&after),
+                "path" => before == "[" && after == "=",
+                // A macro that every module sees, and what a macro can put
+                // elsewhere: a module in its body or call, a lone `super`.
+                "macro_rules" => module.is_empty(),
+                "mod" => open.last() == Some(&false),
+                "super" => after != "::",
+                // A macro under a name that the caller gives, as `$m!(..)`.
+                "$" => at(i + 2) == "!" && at(i + 3) != "=",
+                // A path in an attribute, as in `#[serde(with = "crate::x")]`.
+                "=" if part.is_some() && ["(", ","].contains(&at(i.wrapping_sub(2))) => {
+                    after.starts_with("\"crate::") || after.starts_with("\"super::")
+                }
+                _ => false,
+            };
+            if refused {
+                self.problems
+                    .push(format!("{file}:{line}: `{token} {after}` is not followed"));
+            }
             let mut next = i + 1;
             match token.as_str() {
                 "mod" if at(i + 2) == "{" => {
@@ -116,22 +134,15 @@ impl Scan<'_> {
                     let name = at(i + 1);
                     let inline = here[module.len()..].join("/");
                     let dir = join(below, &inline);
-                    let target = match path.take() {
-                        Some(path) if inline.is_empty() => join(parent, path),
-                        Some(path) => join(&dir, path),
-                        None => [format!("{name}.rs"), format!("{name}/mod.rs")]
-                            .map(|path| join(&dir, &path))
-                            .into_iter()
-                            .find(|path| self.sources.contains_key(path))
-                            .unwrap_or_else(|| join(&dir, name)),
-                    };
+                    let target = [format!("{name}.rs"), format!("{name}/mod.rs")]
+                        .map(|path| join(&dir, &path))
+                        .into_iter()
+                        .find(|path| self.sources.contains_key(path))
+                        .unwrap_or_else(|| join(&dir, name));
                     let mut child = here.clone();
                     child.push(name.into());
                     self.file(&target, &child);
                     next = i + 3;
-                }
-                "path" if at(i.wrapping_sub(1)) == "[" && at(i.wrapping_sub(2)) == "#" => {
-                    path = Some(at(i + 2).trim_matches('"'));
                 }
                 "{" | "(" | "[" => open.push(false),
                 "}" | ")" | "]" => {
@@ -141,13 +152,9 @@ impl Scan<'_> {
                 }
                 "pub" if at(i + 1) == "(" && at(i + 3) == ")" => next = i + 4,
                 _ if part.is_none() => {}
-                "cfg_attr" | "include" if ["(", "!"].contains(&at(i + 1)) => {
+                name if KREPI.contains(&name) => {
                     self.problems
-                        .push(format!("{file}:{line}: {token} is not followed"));
-                }
-                name if CRATES.contains(&name) => {
-                    self.problems
-                        .push(format!("{file}:{line}: names the crate {name}"));
+                        .push(format!("{file}:{line}: names {name} of krepi"));
                 }
                 // `self` alone is a value.
                 start @ ("crate" | "super" | "self") if start != "self" || at(i + 1) == "::" => {
@@ -369,22 +376,10 @@ fn a_reference_against_the_direction_fails() {
             "#[cfg(test)]\nmod tests { use crate::krepi; }",
             "formal may not name crate::krepi",
         ),
-        // What the check does not follow, and another crate of the repository.
         (
             gate,
             "use super::super::super::x;",
             "cannot resolve super::super::super::x",
-        ),
-        (gate, "include!(\"x.rs\");", "include is not followed"),
-        (
-            gate,
-            "#[cfg_attr(test, path = \"x.rs\")] mod x;",
-            "cfg_attr is not followed",
-        ),
-        (
-            common,
-            "use krepi_tools::elf;",
-            "names the crate krepi_tools",
         ),
     ] {
         let found = with(file, text);
@@ -395,13 +390,31 @@ fn a_reference_against_the_direction_fails() {
             "{text}: {found:?}"
         );
     }
-    // A module whose file an attribute names is read as that module.
-    let found = with(
-        "main.rs",
-        "mod common;\n#[path = \"check.rs\"]\nmod formal;\n",
-    );
-    let named = "check.rs:2: formal may not name crate::krepi";
-    assert!(found.iter().any(|p| p == named), "{found:?}");
+    // What would lead out of a part unseen.
+    for (file, text) in [
+        ("main.rs", "extern crate self as x;"),
+        ("main.rs", "#[macro_use] mod formal;"),
+        ("main.rs", "macro_rules! m { () => { crate::check::x() } }"),
+        ("main.rs", "#[cfg_attr(test, path = \"x.rs\")] mod common;"),
+        ("main.rs", "#[path = \"check.rs\"] mod common;"),
+        (common, "include!(\"x.rs\");"),
+        (common, "use core::include as x;"),
+        (common, "macro_rules! m { ($m:ident) => { $m!() } }"),
+        (common, "m!(super, super, formal);"),
+        (common, "m! { mod a { use super::super::formal; } }"),
+        (common, "#[serde(with = \"crate::formal::x\")] struct S;"),
+    ] {
+        let found = with(file, text);
+        let refused = |p: &String| p.starts_with(file) && p.ends_with("is not followed");
+        assert!(found.iter().any(refused), "{text}: {found:?}");
+    }
+    // The names of krepi alone.
+    for name in ["krepi_tools", "KERNEL", "KERNEL_PACKAGE", "USER", "ABI"] {
+        for file in [common, gate] {
+            let found = with(file, &format!("use x::{name};"));
+            assert_eq!(found, [format!("{file}:1: names {name} of krepi")]);
+        }
+    }
     // A file that no module declares is not passed over.
     let found = with("formal/lost.rs", "use crate::check;");
     assert_eq!(found, ["formal/lost.rs: no module reaches it"]);
