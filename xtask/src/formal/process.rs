@@ -3,10 +3,9 @@
 //! it and kills its group before collecting it, so that the kill cannot reach
 //! a group that took over a freed number.
 //!
-//! `cargo xtask check` shares the module: it watches and kills the process
-//! groups of its commands in the same order, through [`leader_ended`],
-//! [`kill_group`] and [`group_ended`], and reads the stop signal that
-//! [`init`] lets in through [`stop_signal`] instead of ending by it.
+//! `cargo xtask check` watches and kills the process groups of its commands in
+//! the same order, through [`crate::common::process`], and reads the stop
+//! signal instead of ending by it.
 
 use std::fs::{self, File, OpenOptions};
 use std::os::fd::AsRawFd;

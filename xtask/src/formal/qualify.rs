@@ -683,11 +683,10 @@ pub fn lake<'a>(site: Site, args: &'a [String], project: &'a Path) -> run::Reque
             Tool::LakeEnvLean
         }
         Site::Leanchecker => Tool::Leanchecker,
-        Site::QualificationBuild | Site::IllTypedBuild | Site::BaseBuild | Site::TargetBuild => {
-            Tool::LakeBuild
-        }
-        // No command of Lake runs at these sites through this function.
-        Site::Charon | Site::Aeneas | Site::CargoCheck | Site::Comparator => Tool::LakeBuild,
+        Site::QualificationBuild | Site::IllTypedBuild | Site::BaseBuild => Tool::LakeBuild,
+        Site::TargetBuild | Site::Comparator => Tool::LakeBuild,
+        // No command of Lake runs at these sites.
+        Site::Charon | Site::Aeneas | Site::CargoCheck => Tool::LakeBuild,
         Site::Git | Site::CargoMetadata => Tool::LakeBuild,
     };
     run::Request {

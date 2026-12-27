@@ -2508,7 +2508,6 @@ pub(crate) mod tests {
     fn named_run(fixture: &Fixture, named: &[&str]) -> Done {
         let root = fixture.root();
         let context = Context {
-            edges: fixture::no_edges,
             budget: Some(merge::SHARD_MARGIN),
             ..shard_context(root, None, &no_variable, plenty)
         };
@@ -2532,7 +2531,6 @@ pub(crate) mod tests {
         let var = |name: &str| runs.clone().filter(|_| name == comparator::RUNS);
         let shard = format!("lane/{lane}");
         let context = Context {
-            edges: fixture::no_edges,
             layout,
             comparator: true,
             ..shard_context(fixture.root(), Some(&shard), &var, plenty)
@@ -2560,7 +2558,6 @@ pub(crate) mod tests {
     /// and writes its receipt.
     pub(crate) fn layout_shard(fixture: &Fixture, layout: &Layout, shard: &str) -> Done {
         let context = Context {
-            edges: fixture::no_edges,
             layout,
             ..shard_context(fixture.root(), Some(shard), &no_variable, plenty)
         };
@@ -3190,7 +3187,6 @@ pub(crate) mod tests {
             _ => None,
         };
         let context = Context {
-            edges: fixture::no_edges,
             budget: Some(mutants::RUN_BUDGET),
             mutants: Some(source),
             ..shard_context(fixture.root(), None, &var, plenty)
@@ -3270,7 +3266,6 @@ pub(crate) mod tests {
             part: Some((2, 3)),
         };
         let context = Context {
-            edges: fixture::no_edges,
             budget: Some(mutants::RUN_BUDGET),
             mutants: Some(&source),
             ..shard_context(fixture.root(), None, &no_variable, plenty)
@@ -3545,7 +3540,6 @@ pub(crate) mod tests {
         assert_eq!(names(&context), ["extraction", "base"]);
         assert_eq!(
             names(&Context {
-                edges: fixture::no_edges,
                 comparator: true,
                 ..context
             }),

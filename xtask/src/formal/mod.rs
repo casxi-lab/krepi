@@ -3,8 +3,8 @@
 //! The paths and names that the formal commands share are gathered in one
 //! [`Layout`]; the modules take them from there and never spell them out
 //! themselves. The gate inputs are defined once, in [`paths`], which takes
-//! the paths that other steps of `cargo xtask check` read from the constants
-//! of those steps. The command line is read with `clap`.
+//! the paths that other steps of `cargo xtask check` read from
+//! [`crate::common::repo`]. The command line is read with `clap`.
 
 pub mod base;
 pub mod canary;
@@ -742,6 +742,7 @@ mod tests {
         let package = workspace::root_package(tree.text(&manifest).expect("the manifest"));
         assert_eq!(package, Ok(Some(layout.package.to_string())));
         assert_ne!(layout.package, production.package);
+        assert_eq!(layout.user, production.user);
         let shared = |layout: &Layout| {
             let paths = [
                 layout.qualification,

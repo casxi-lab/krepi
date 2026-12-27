@@ -8,7 +8,7 @@ use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-/// How long [`run`] waits for the processes of a killed group to end.
+/// How long a caller waits for the processes of a killed group to end.
 pub const GROUP_END: Duration = Duration::from_secs(60);
 
 /// The pause between two looks at a command or a group.
@@ -17,7 +17,7 @@ pub(crate) const PAUSE: Duration = Duration::from_millis(10);
 /// The stop signal that reached the gate or `cargo xtask check`, or 0.
 static STOP: AtomicUsize = AtomicUsize::new(0);
 
-/// Restores the default disposition of `SIGCHLD`, which [`run`] needs, and
+/// Restores the default disposition of `SIGCHLD`, which the watch needs, and
 /// lets SIGINT and SIGTERM stop the gate, and SIGHUP unless it is ignored, as
 /// under `nohup`. Called once, before the gate starts any command, and by
 /// `cargo xtask check` before its first step: the signal then sets the flag

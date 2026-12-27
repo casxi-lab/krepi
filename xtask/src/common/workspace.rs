@@ -157,9 +157,9 @@ pub fn kernel_metadata(root: &Path, kernel: &str) -> Result<Json, String> {
 /// `kernel`, `workspace` with its root package: its root must be `kernel`,
 /// and every package must be a member of it, with its manifest and the
 /// sources of its targets inside `kernel`; and the problems of
-/// [`root_shape`] in its root manifest, and then those of `edges`. Paths are compared with symbolic links
-/// resolved; a path that cannot be resolved is a problem. Each problem
-/// names the directory of the workspace.
+/// [`root_shape`] in its root manifest, and then those of `edges`. Paths
+/// are compared with symbolic links resolved; a path that cannot be resolved
+/// is a problem. Each problem names the directory of the workspace.
 pub fn check_kernel_metadata(
     metadata: &Json,
     kernel: &Path,
