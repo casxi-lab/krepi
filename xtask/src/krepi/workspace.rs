@@ -560,6 +560,13 @@ mod tests {
     }
 
     #[test]
+    fn the_production_layout_of_the_gate_has_the_names_of_krepi() {
+        let layout = crate::formal::Layout::PRODUCTION;
+        let names = [layout.kernel, layout.package, layout.user];
+        assert_eq!(names, [KERNEL, KERNEL_PACKAGE, USER]);
+    }
+
+    #[test]
     fn edges_are_not_checked_in_the_calibration_layout() {
         // The calibration workspace: its root package depends on its member,
         // which is none of the four kinds of crate.
