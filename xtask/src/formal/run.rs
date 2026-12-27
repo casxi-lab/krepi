@@ -2221,7 +2221,7 @@ pub(crate) mod tests {
         let (shape, module) = (format!("artifacts/shapes/{name}"), name.to_uppercase());
         let from = fixture.root().join(&shape).display().to_string();
         fixture.write(&format!("artifacts/shapes/KrepiGen.{module}.from"), &from);
-        let translation = serde_json::json!({"types": [], "functions": [
+        let translation = serde_json::json!({"types": [], "globals": [], "trait_decls": [], "trait_impls": [], "functions": [
             {"rust_name": "krepi_kernel::f", "lean_name": format!("KrepiGen.{module}.f"),
              "lean_file": format!("KrepiGen/{module}/Funs.lean"), "is_local": true,
              "is_opaque": false, "source": {"file": "src/lib.rs"}}]});

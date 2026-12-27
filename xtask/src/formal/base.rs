@@ -2159,7 +2159,10 @@ pub(crate) mod tests {
                 "KrepiGen/P/FunsExternal_Template.lean",
                 "module\n\naxiom KrepiGen.P.ext : Nat\n",
             ),
-            ("translation.json", "{\"functions\": [], \"types\": []}\n"),
+            (
+                "translation.json",
+                "{\"functions\": [], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}\n",
+            ),
         ] {
             fixture.write(&format!("artifacts/shape-p/{file}"), text);
         }

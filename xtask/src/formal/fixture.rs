@@ -233,7 +233,7 @@ fn aeneas(root: &str) -> String {
          else\n  \
            : > \"$dest/$subdir/Types.lean\"\n  \
            : > \"$dest/$subdir/Funs.lean\"\n  \
-           echo '{{\"functions\": [], \"types\": []}}' > \"$dest/translation.json\"\n\
+           echo '{{\"functions\": [], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}}' > \"$dest/translation.json\"\n\
          fi\n\
          if [ -f \"$shape.log\" ]; then cat \"$shape.log\"; fi\n\
          if [ -f \"$shape.status\" ]; then exit \"$(cat \"$shape.status\")\"; fi"

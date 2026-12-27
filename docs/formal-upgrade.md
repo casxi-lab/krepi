@@ -108,7 +108,8 @@ on the statement side, and needs no label `spec`.
    expectations](porting/verification-qualification.md#revised-expectations)
    does for the cases taken from the CAS project. A changed outcome of a
    shape that a registered target uses reaches the proofs of that target
-   too.
+   too. Read again the names by which the new Aeneas refers to its Lean
+   library, `LIBRARY` in `xtask/src/formal/classify.rs`.
 6. **Repair the proofs, one at a time.** Take the units that are not
    `VERIFIED`, the `failures` and the logs in `logs/` of the run from the
    receipt ([receipt](formal-verification.md#receipt),

@@ -2245,7 +2245,9 @@ mod tests {
         let function = r#"{"rust_name": "krepi_kernel::f", "lean_name": "KrepiGen.T.f",
             "lean_file": "KrepiGen/T/Funs.lean", "is_local": true, "is_opaque": false,
             "source": {"file": "src/lib.rs"}}"#;
-        let translation = format!("{{\"functions\": [{function}], \"types\": []}}");
+        let translation = format!(
+            "{{\"functions\": [{function}], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}}"
+        );
         fixture.write("artifacts/shapes/t/translation.json", &translation);
         for file in ["Types", "Funs"] {
             fixture.write(&format!("artifacts/shapes/t/KrepiGen/T/{file}.lean"), "");
@@ -2347,7 +2349,9 @@ mod tests {
         let function = r#"{"rust_name": "krepi_kernel::f", "lean_name": "KrepiGen.T.f",
             "lean_file": "KrepiGen/T/Funs.lean", "is_local": true, "is_opaque": false,
             "source": {"file": "src/lib.rs"}}"#;
-        let translation = format!("{{\"functions\": [{function}], \"types\": []}}");
+        let translation = format!(
+            "{{\"functions\": [{function}], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}}"
+        );
         fixture.write("artifacts/shapes/t/translation.json", &translation);
         for file in ["Types", "Funs"] {
             fixture.write(&format!("artifacts/shapes/t/KrepiGen/T/{file}.lean"), "");
@@ -2511,7 +2515,7 @@ mod tests {
         first(
             r#"for a in "$@"; do
                  [ "$d" = -dest ] && mkdir -p "$a" &&
-                   echo '{"functions": [], "types": []}' > "$a/translation.json"
+                   echo '{"functions": [], "types": [], "globals": [], "trait_decls": [], "trait_impls": []}' > "$a/translation.json"
                  d=$a
                done
                exit 0"#,

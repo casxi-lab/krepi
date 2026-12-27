@@ -1833,8 +1833,9 @@ failure. Aeneas writes `translation.json` at the end of every run; after
 any other exit, a missing one is no translation. Of `translation.json` the
 gate reads `rust_name`, `lean_name`, `lean_file`, `is_local`, `is_opaque`,
 `source.file` and `loop.is_body` of each function, and `rust_name`,
-`lean_name` and `lean_file` of each type; every one of them but `loop` must
-be there, and other fields are not read.
+`lean_name`, `lean_file` and `is_local` of each type, global, trait
+declaration and trait implementation; every one of them but `loop` must be
+there, and other fields are not read.
 
 What the extraction gives:
 
@@ -3720,6 +3721,19 @@ file, is ambiguous too: a Rust name does not say which number is its own,
 so every reached method of that key fails as not registered, even where
 only one of them is reached.
 
+The generated files write names without the namespace of the target, and in
+the body of `a.b.f` Lean looks a name up below `a.b` and `a`, then below the
+namespace of the target and last in the libraries. So a local item, a type,
+a global or a trait as much as a function, fails where the first segment of
+its Lean name is one by which generated code refers to the libraries, such
+as `core` in `core.f` or `Array`, except an implementation of a trait for a
+type of the libraries, and where its name ends with the whole name of
+another item of the extraction, as `a.b.f` with `b.f`, or with such a name
+of the libraries, as `a.ok` with `ok`: what the shorter name means in a body
+would depend on whether the target reaches the item. Of two such local
+items, the private function or type is renamed. `LIBRARY` in `classify.rs`
+lists the names of the libraries.
+
 A target extracts the production code itself. A hand-written mirror of the
 implementation, an unmatched extraction root, an unreviewed rewrite of
 execution semantics or an edited generated file is rejected.
@@ -5454,22 +5468,21 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   show whether a parameter is explicit, nor attributes such as
   `@[reducible]`, none of which changes the proposition, nor compiled code,
   on which only a native decision would rest. It takes generated declarations
-  of one name and type for one Rust item: a kernel item, of which there is
-  none, whose Lean name begins with a top-level name of the libraries, such
-  as `core` or `Array`, could pass for one of theirs, or be what that name
-  means in the body of another function. It refuses a faithful premise where
-  the statement reaches a definition of the other target that its text does
-  not name, such as an instance, a theorem of that target, a private
-  constructor of a copy, a generated function whose name begins with `_` or a
-  type that only one target cuts, where the statement declares a helper by
-  `where`, whose name begins with that of the statement, and where a copy uses
-  `panic!`, `unreachable!` or `assert!`, whose terms hold their line. A build
-  without a sandbox writes what the terms are read from, so a metaprogram
-  could tamper with it, as with the outputs of a lane below; no second tool
-  checks the printed lines. They do not show what Lean keeps beside a term in
-  memory, such as the hash of a name, which `unsafe` code can forge: the
-  comparator of the lane judges the proof on terms that it reads from an
-  export.
+  of one name and type for one Rust item, and one name in two bodies for one
+  declaration, which rests on the names that the check of the registration
+  refuses ([proof targets](#proof-targets)). It refuses a faithful premise
+  where the statement reaches a definition of the other target that its text
+  does not name, such as an instance, a theorem of that target, a private
+  constructor of a copy, a generated function whose name begins with `_` or
+  a type that only one target cuts, where the statement declares a helper by
+  `where`, whose name begins with that of the statement, and where a copy
+  uses `panic!`, `unreachable!` or `assert!`, whose terms hold their line. A
+  build without a sandbox writes what the terms are read from, so a
+  metaprogram could tamper with it, as with the outputs of a lane below; no
+  second tool checks the printed lines. They do not show what Lean keeps
+  beside a term in memory, such as the hash of a name, which `unsafe` code
+  can forge: the comparator of the lane judges the proof on terms that it
+  reads from an export.
 - The proof of a statement and the terms of a premise come from two builds of
   one text: the base round proves it in the stage of the lane, which
   `leanchecker` and the comparator judge, and the target prints the terms in

@@ -144,7 +144,7 @@ mod tests {
 
     use super::*;
     use crate::common::scratch::Scratch;
-    use crate::formal::extract::{Function, Source, Translation, Type};
+    use crate::formal::extract::{Function, Item, Source, Translation};
 
     const TEMPLATE: &str = "module\npublic import Aeneas\nopen KrepiGen.M\n\n\
         axiom core.f : Std.U32 → Result Std.U32\n\naxiom core.T : Type\n";
@@ -178,10 +178,11 @@ mod tests {
             },
             loop_info: None,
         };
-        let types = vec![Type {
+        let types = vec![Item {
             rust_name: "core::T".to_string(),
             lean_name: "core.T".to_string(),
             lean_file: "KrepiGen/M/TypesExternal_Template.lean".to_string(),
+            is_local: false,
         }];
         Extraction {
             complete: true,
@@ -194,6 +195,7 @@ mod tests {
             translation: Translation {
                 functions: vec![function],
                 types,
+                ..Translation::default()
             },
         }
     }
