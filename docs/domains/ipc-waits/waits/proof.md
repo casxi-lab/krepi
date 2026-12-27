@@ -578,18 +578,28 @@ have not run yet.
 
 ### Specification mutations
 
-Two changes of the specification check that the refinement theorems bind it,
-by hand, until a tool makes such changes. Each strengthens the frame of an
-entry where the contract fixes a write, so that the specification leaves an
-item as it was that the implementation writes, and is expected to make the
-refinement theorem of its function fail; when that theorem still holds, the
-specification is weaker than the implementation where the change lies, and
-that is recorded as a finding.
+Two changes of the specification check that the refinement theorems bind it, by
+hand, until a tool makes such changes. Each strengthens the frame of an entry
+where the contract fixes a write, so that the specification leaves an item as
+it was that the implementation writes, and must make the refinement theorem of
+its function fail; if that theorem still held, the specification would be
+weaker than the implementation where the change lies. Each also makes false
+three witnesses of the module `Witnesses` of the specification that state the
+old value, and the second one of the module `Witnesses` of the statements. Each
+was made in a copy of the sources, with the lemmas of the specification side
+that the refinement rests on proved again of the changed specification. The
+lemma of the refinement that a row names then failed and, once it was restated
+as well, the refinement theorem; and Lean modules outside the repository prove
+false of the changed specification the statement of that lemma, the registered
+statement that the row names, on the assumption that this statement takes, that
+`usize` has 64 bits, and the properties and the specification tests that the
+row names, but for three: `GenerationsAccepted`, `GenerationsRejected` and
+`NoChangeAccepted`, whose own proofs, by `decide`, evaluate them to false.
 
-| Change | Expected outcome |
+| Change | Outcome |
 | --- | --- |
-| The signal of `State.signal` with a direct waiter: the word is not set to 0 | The refinement theorem of `signal` fails on a notification with a direct waiter, whose word the implementation clears ([Notifications](contract.md#notifications)); so do the specification tests `SignalsAccepted` and `WinnersRejected`, which read the word 0 |
-| The report at once of `State.waitSetWait`: the removed registrations are not cleared | The refinement theorem of `wait_set_wait` fails on a wait set with a removed source, whose registration the implementation clears ([Wait sets](contract.md#wait-sets)); so do the property `OneResult` and the specification test `ReportsAccepted` |
+| The signal of `State.signal` with a direct waiter: the word is not set to 0 | `signal_eq` fails, on which the refinement theorem of `signal` rests, and the statement of `signal` is false on a notification with a direct waiter, whose word the implementation clears ([Notifications](contract.md#notifications)). So are the statement `SignalDirectWaitsOnZero` of the invariants, the property `BitsDeliveredOnce` and the specification tests `SignalsAccepted`, `WinnersAccepted`, `WinnersRejected`, `GenerationsAccepted`, `GenerationsRejected` and `NoChangeAccepted` |
+| The report at once of `State.waitSetWait`: the removed registrations are not cleared | `waitSetWait_eq` fails, on which the refinement theorem of `wait_set_wait` rests, and the statement of `wait_set_wait` is false on a wait set with a removed source, whose registration the implementation clears ([Wait sets](contract.md#wait-sets)). So are the property `OneResult` and the specification test `ReportsAccepted` |
 
 ## Qualification
 
