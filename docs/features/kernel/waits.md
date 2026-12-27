@@ -607,10 +607,11 @@ the thread, once. The next wait of the thread on its wait set blocks.
   one order of each of the 984 different sequences of calls of the entries, and
   400 orders of a fixed seed whole. `cargo xtask formal vectors` compares the
   results with the answers of the
-  [specification](../../domains/ipc-waits/waits/specification.md)
-  ([test vectors](../../formal-verification.md#test-vectors)). No vector has a
-  wait on a wait set that blocks, and none revokes the source of a copied
-  capability after its delivery: the tests above cover both.
+  [specification](../../domains/ipc-waits/waits/specification.md) ([test
+  vectors](../../formal-verification.md#test-vectors)). The one wait on a wait
+  set of the vectors is refused with `GenerationExhausted`, so none reports or
+  blocks, and none revokes the source of a copied capability after its
+  delivery: the tests above cover all three.
   The [porting record](../../porting/waits.md#tests-carried-over) gives the 32
   vectors without a case and what is left out of the 10 that are replayed in
   part.
