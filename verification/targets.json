@@ -1513,6 +1513,157 @@
         "Krepi.Spec.Creation.Witnesses.cursorInFlight",
         "Krepi.Spec.Creation.Witnesses.fixtureReached"
       ]
+    },
+    {
+      "module": "Krepi.Spec.Vm.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.Config",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.Pool",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.State",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.Checks",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.Operations",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.Acknowledge",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.Tokens",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.Composed",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.Witnesses.Fixture",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Vm.Witnesses.Pool",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Vm.Witnesses.checkConfigOk",
+        "Krepi.Spec.Vm.Witnesses.checkConfigInvalidConfiguration",
+        "Krepi.Spec.Vm.Witnesses.poolNewOk",
+        "Krepi.Spec.Vm.Witnesses.poolFreeOk",
+        "Krepi.Spec.Vm.Witnesses.poolTakeOk",
+        "Krepi.Spec.Vm.Witnesses.poolTakeBadReference",
+        "Krepi.Spec.Vm.Witnesses.poolTakeOutOfPages",
+        "Krepi.Spec.Vm.Witnesses.poolNextOk",
+        "Krepi.Spec.Vm.Witnesses.regionsNewOk"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Vm.Witnesses.Operations",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Vm.Witnesses.reserveOk",
+        "Krepi.Spec.Vm.Witnesses.commitOk",
+        "Krepi.Spec.Vm.Witnesses.decommitOk",
+        "Krepi.Spec.Vm.Witnesses.mprotectOk",
+        "Krepi.Spec.Vm.Witnesses.releaseOk",
+        "Krepi.Spec.Vm.Witnesses.reserveAlignment",
+        "Krepi.Spec.Vm.Witnesses.reserveLength",
+        "Krepi.Spec.Vm.Witnesses.reserveWindow",
+        "Krepi.Spec.Vm.Witnesses.reserveBadReference",
+        "Krepi.Spec.Vm.Witnesses.reserveInvalidState",
+        "Krepi.Spec.Vm.Witnesses.reserveOverlap",
+        "Krepi.Spec.Vm.Witnesses.reserveWindowFull",
+        "Krepi.Spec.Vm.Witnesses.reserveRegionTableFull",
+        "Krepi.Spec.Vm.Witnesses.commitAlignment",
+        "Krepi.Spec.Vm.Witnesses.commitLength",
+        "Krepi.Spec.Vm.Witnesses.commitWindow",
+        "Krepi.Spec.Vm.Witnesses.commitBadReference",
+        "Krepi.Spec.Vm.Witnesses.commitNoRegion",
+        "Krepi.Spec.Vm.Witnesses.commitRegionBounds",
+        "Krepi.Spec.Vm.Witnesses.commitPending",
+        "Krepi.Spec.Vm.Witnesses.commitInvalidState",
+        "Krepi.Spec.Vm.Witnesses.commitAlreadyCommitted",
+        "Krepi.Spec.Vm.Witnesses.commitQuotaExceeded",
+        "Krepi.Spec.Vm.Witnesses.commitCommitLimit",
+        "Krepi.Spec.Vm.Witnesses.commitOutOfTables",
+        "Krepi.Spec.Vm.Witnesses.commitOutOfPages",
+        "Krepi.Spec.Vm.Witnesses.decommitAlignment",
+        "Krepi.Spec.Vm.Witnesses.decommitLength",
+        "Krepi.Spec.Vm.Witnesses.decommitWindow",
+        "Krepi.Spec.Vm.Witnesses.decommitBadReference",
+        "Krepi.Spec.Vm.Witnesses.decommitNoRegion",
+        "Krepi.Spec.Vm.Witnesses.decommitRegionBounds",
+        "Krepi.Spec.Vm.Witnesses.decommitPending",
+        "Krepi.Spec.Vm.Witnesses.decommitInvalidState",
+        "Krepi.Spec.Vm.Witnesses.decommitNotCommitted",
+        "Krepi.Spec.Vm.Witnesses.mprotectAlignment",
+        "Krepi.Spec.Vm.Witnesses.mprotectLength",
+        "Krepi.Spec.Vm.Witnesses.mprotectWindow",
+        "Krepi.Spec.Vm.Witnesses.mprotectProtection",
+        "Krepi.Spec.Vm.Witnesses.mprotectBadReference",
+        "Krepi.Spec.Vm.Witnesses.mprotectNoRegion",
+        "Krepi.Spec.Vm.Witnesses.mprotectRegionBounds",
+        "Krepi.Spec.Vm.Witnesses.mprotectExecuteDenied",
+        "Krepi.Spec.Vm.Witnesses.mprotectPending",
+        "Krepi.Spec.Vm.Witnesses.mprotectInvalidState",
+        "Krepi.Spec.Vm.Witnesses.mprotectNotCommitted",
+        "Krepi.Spec.Vm.Witnesses.releaseAlignment",
+        "Krepi.Spec.Vm.Witnesses.releaseWindow",
+        "Krepi.Spec.Vm.Witnesses.releaseBadReference",
+        "Krepi.Spec.Vm.Witnesses.releaseNoRegion",
+        "Krepi.Spec.Vm.Witnesses.releaseInvalidState",
+        "Krepi.Spec.Vm.Witnesses.reserveErrorOrder",
+        "Krepi.Spec.Vm.Witnesses.commitErrorOrder",
+        "Krepi.Spec.Vm.Witnesses.decommitErrorOrder",
+        "Krepi.Spec.Vm.Witnesses.mprotectErrorOrder",
+        "Krepi.Spec.Vm.Witnesses.releaseErrorOrder",
+        "Krepi.Spec.Vm.Witnesses.commitArmed"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Vm.Witnesses.Steps",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Vm.Witnesses.acknowledgeOk",
+        "Krepi.Spec.Vm.Witnesses.revokeStepOk",
+        "Krepi.Spec.Vm.Witnesses.acknowledgeBadReference",
+        "Krepi.Spec.Vm.Witnesses.acknowledgeInvalidState",
+        "Krepi.Spec.Vm.Witnesses.revokeStepBadReference",
+        "Krepi.Spec.Vm.Witnesses.revokeStepInvalidState",
+        "Krepi.Spec.Vm.Witnesses.notAlwaysRejecting",
+        "Krepi.Spec.Vm.Witnesses.notAlwaysSucceeding",
+        "Krepi.Spec.Vm.Witnesses.pendingRegionsAlternate",
+        "Krepi.Spec.Vm.Witnesses.emptyRegionReleases",
+        "Krepi.Spec.Vm.Witnesses.tablesAtBound",
+        "Krepi.Spec.Vm.Witnesses.usageAboveLimit",
+        "Krepi.Spec.Vm.Witnesses.otherProcessInterleaves",
+        "Krepi.Spec.Vm.Witnesses.premisesDistinguish",
+        "Krepi.Spec.Vm.Witnesses.poolTakesToken",
+        "Krepi.Spec.Vm.Witnesses.configPublishedOnce",
+        "Krepi.Spec.Vm.Witnesses.fixtureReached"
+      ]
     }
   ],
   "targets": [
@@ -7727,6 +7878,28 @@
         "krepi_kernel::creation::spawn_abort",
         "krepi_kernel::creation::acknowledge",
         "krepi_kernel::creation::boot_root"
+      ]
+    },
+    {
+      "name": "vm",
+      "state": "planned",
+      "module": "Vm",
+      "feature": null,
+      "description": "The module vm of the provable core: the VM part of the capacity record; the page pool, with its free stack and the chain of the frames that each process holds; the empty region table of a new process; the five operations reserve, commit, decommit, mprotect and release, with which a process changes the regions and the pages of its own VM window; the acknowledgement of the plans that they give one at a time, which returns a frame with its quota only once its zero plan has been executed; and the steps of the revocation that returns every frame of a process at its destruction. The roots are the thirteen functions of the twelve rows of functions in the entry table of the component's contract; the value types and the constants are reached through them. Each root refines its specification below Krepi.Spec.Vm under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and an entry that fails writes nothing and gives no plan. The execution of the plans, the steps of the other components and the tokens of the fields are not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::vm::check_config",
+        "krepi_kernel::vm::Pool::new",
+        "krepi_kernel::vm::Pool::free",
+        "krepi_kernel::vm::Pool::take",
+        "krepi_kernel::vm::Pool::next",
+        "krepi_kernel::vm::Regions::new",
+        "krepi_kernel::vm::reserve",
+        "krepi_kernel::vm::commit",
+        "krepi_kernel::vm::decommit",
+        "krepi_kernel::vm::mprotect",
+        "krepi_kernel::vm::release",
+        "krepi_kernel::vm::acknowledge",
+        "krepi_kernel::vm::revoke_step"
       ]
     }
   ]
