@@ -4,6 +4,8 @@
 use crate::common::command::Command;
 use crate::formal::{self, Project, Subcommand};
 
+#[cfg(test)]
+mod cases;
 mod drt;
 pub mod layout;
 pub mod workspace;

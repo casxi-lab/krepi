@@ -162,7 +162,9 @@ Other new tests run the phase on fixtures with stand-ins for the tools:
 
 - `tests::a_qualification_of_every_kind_of_case_is_verified`, with a case of
   each expectation, reviewed declarations and a proof;
-- `tests::the_committed_case_list_is_frozen`;
+- `krepi::cases::the_committed_case_list_is_frozen` and
+  `krepi::cases::a_case_that_leaves_changes_its_name_or_loses_its_proof_fails`,
+  in `xtask/src/krepi/cases.rs`;
 - `tests::a_case_that_differs_from_its_expectation_rejects_the_run` and
   `tests::the_captured_extractions_are_as_their_cases_expect`;
 - `tests::a_killed_ill_typed_build_is_a_tool_failure_and_not_as_expected`,

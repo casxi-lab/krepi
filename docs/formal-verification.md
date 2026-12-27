@@ -168,8 +168,9 @@ never moved into the trusted boundary to close a gap.
 | `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context`, `budget-ledger`, `capabilities`, `ipc` and `waits` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
 | `verification/drt/` | The corpus of the differential random tests of each component that has them, `<component>/corpus.txt`: short sequences cut from seeds, each of which keeps an answer, a negative, a difference or a mutant that it shows ([corpus](#corpus)) | Present for `objects` |
+| `xtask/src/common/` | What the gate and the other commands of `xtask` share, such as the scan of the kernel sources and the handling of the stop signal and of process groups ([source layout](architecture.md#source-layout)) | Present |
 | `xtask/src/formal/` | The commands of `cargo xtask formal` but `drt` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
-| `xtask/src/krepi/` | What the gate takes from this repository: its layouts and edge rules, and the command `drt` | Present |
+| `xtask/src/krepi/` | What is of this repository alone: the layouts and edge rules that the gate takes, the names of the qualification cases, and the command `drt` | Present |
 
 Generated Lean, extraction outputs, logs and receipts go to the ignored
 `artifacts/formal/` directory, and the Lake build directory
@@ -878,7 +879,11 @@ reviewed external declarations in `externals.rs`, the shard plan, the
 disk guard and the removals in `storage.rs`, the lanes and their rules in
 `lanes.rs`, the shard limit, the parts
 of the gate and their merge in `merge.rs`, and the run, with the phases of
-the targets, in `run.rs`.
+the targets, in `run.rs`. The scan of the kernel sources that the inventory
+reads is in `xtask/src/common/sources.rs`. The layouts, which hold the
+paths and names that the gate takes from this repository, and the rules of
+the dependency edges between the crates of the kernel workspace reach the
+gate from `xtask/src/krepi/`.
 
 ### Gate inputs and snapshot
 
@@ -1911,7 +1916,11 @@ A field that is not in this table, and a case that does not follow it,
 stop the phase. The phase reads `cases.json` from the checkout at the start
 of the run, to register its units, and stops when the export's file is not
 the same. Its units are each case, `qualification/<case>`, and each theorem
-of a case, `qualification/<case>/<theorem>`.
+of a case, `qualification/<case>/<theorem>`. The unit tests in
+`xtask/src/krepi/cases.rs` hold the names of the committed cases, in their
+order, to the list there, and the numbers of the cases and of their units to
+the counts there, so a change that adds a case, or adds or removes a theorem
+of a case, updates that file too.
 
 Each case runs in a new directory of the run, `work/cases/<case>/`:
 

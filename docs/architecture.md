@@ -1316,6 +1316,22 @@ Cargo workspaces of their own, each in its own directory:
 | `verification/` | The Lean proof project and its registries, and the definition of the proof tools: their manifest, the reviewed patches and the recipe of the image that holds them, kept beside the proof project that the tools check ([formal verification](formal-verification.md#tools)) |
 | `xtask/` | The `cargo xtask` commands, a Cargo workspace of its own; it depends on the host tooling crate, which implements `cargo xtask serial-capture`, `cargo xtask qemu`, `cargo xtask qemu-boot` and `cargo xtask symbolize` |
 
+Three directories of `xtask/src/` draw lines inside the repository tasks:
+
+- `common/` is the library that the commands share;
+- `formal/` is the proof gate;
+- `krepi/` is what only this repository has: the layouts that the gate takes
+  from its caller, the names of the workspaces and of the root package of
+  the kernel workspace, the dependency edges that the
+  [kernel workspace crates](#kernel-workspace-crates) may have, the names of
+  the qualification cases and the differential random tests.
+
+The library refers to itself alone, the gate to the library and itself, and
+`krepi/` to those two and itself. The other modules, which hold the
+commands, may refer to all three. A unit test, in `xtask/src/parts.rs`,
+reads the three directories, tests and macro bodies included, and fails on
+a reference against this direction.
+
 Each workspace has its own `Cargo.lock`. Neither workspace directory contains
 the other or is the repository root, and `xtask` and host tool crates live
 outside both. Crates of the kernel workspace use no external crate
