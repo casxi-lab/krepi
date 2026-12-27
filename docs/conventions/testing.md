@@ -229,7 +229,9 @@ The steps are:
     `pull_request_target`, not even in a comment or through an escape; every
     job sets its own `permissions`; and in a workflow that runs on
     `pull_request`, no job requests write access and nothing outside `on`
-    references `secrets`. Besides these rules of `xtask/src/workflows.rs`,
+    references `secrets`; and no job or step has `continue-on-error`, though
+    a script with `|| true` or a step of a local action that hides a failure
+    is not seen. Besides these rules of `xtask/src/workflows.rs`,
     which is written to be copied unchanged into another repository, the
     step checks with `xtask/src/formal/toolchain.rs` that a workflow that
     runs on `pull_request` names the proof-tool image of
