@@ -25,12 +25,12 @@ use clap::{Arg, ArgMatches, value_parser};
 use serde_json::{Value, json};
 use walkdir::WalkDir;
 
-use super::outcome::{self, Site::BaseBuild};
-use super::toolchain::environment::{self, RunDirs, Tool::LakeEnvLean};
-use super::{Layout, base, lean, process, registry, run, toolchain};
 use crate::common::command::{GATE_FLAGS, REPLAYED, cargo};
 use crate::common::digest;
 use crate::common::repo::Tree;
+use crate::formal::outcome::{self, Site::BaseBuild};
+use crate::formal::toolchain::environment::{self, RunDirs, Tool::LakeEnvLean};
+use crate::formal::{Layout, base, lean, process, registry, run, toolchain};
 use report::Source;
 use wire::{Answer, Request, Response};
 

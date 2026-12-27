@@ -2,8 +2,9 @@
 //! takes from its caller, and the subcommands that krepi adds to it.
 
 use crate::common::command::Command;
-use crate::formal::{self, Project, Subcommand, drt};
+use crate::formal::{self, Project, Subcommand};
 
+mod drt;
 pub mod workspace;
 
 /// The differential random tests, `cargo xtask formal drt`.

@@ -10,7 +10,6 @@ pub mod base;
 pub mod canary;
 pub mod classify;
 pub mod comparator;
-pub mod drt;
 pub mod externals;
 pub mod extract;
 #[cfg(test)]
