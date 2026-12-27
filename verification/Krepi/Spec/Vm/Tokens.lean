@@ -22,6 +22,10 @@ transaction whose tokens do not cover one of them is not enabled and gives none.
 CPU the executing CPU holds every token, `Tokens.executing`, so every transaction is the
 entry itself. The quota records and the lower tables of a process belong to other
 components, whose specifications state their tokens.
+
+`Pool::free` and `Pool::next` write nothing and are no transactions here. The creation of
+a process calls the first in its checks, under the token of the page pool, and the second
+for a frame on the chain of its child, under the token of the child.
 -/
 
 @[expose] public section

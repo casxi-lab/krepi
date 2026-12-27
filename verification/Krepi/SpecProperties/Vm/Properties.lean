@@ -220,11 +220,13 @@ abbrev returnedAs (s s' : State) (i f : Nat) : Prop :=
 
 /-- What `Pool::take` for the process of slot `i` changes when it gives a physical address: the top
 frame of the free stack, which reads 0 and has that address, becomes the head of the chain, as a
-private page of a loaded image, one of those that the creation has charged and not yet taken. -/
+private page of a loaded image, one of those that the creation has charged and not yet taken. The
+VM head stays as it was. -/
 abbrev takenAs (s s' : State) (i : Nat) (address : UInt64) : Prop :=
   ∃ f ∈ s.pool.stack.head?, address.toNat = s.pool.base.toNat + 4096 * f ∧ s.contentAt f = 0 ∧
     s'.pool.stack = s.pool.stack.tail ∧ s'.pool.chainAt i = ⟨f, .loaded⟩ :: s.pool.chainAt i ∧
-    (s'.spaceAt i).untaken + 1 = (s.spaceAt i).untaken
+    (s'.spaceAt i).untaken + 1 = (s.spaceAt i).untaken ∧
+    (s'.spaceAt i).head = (s.spaceAt i).head
 
 /-- **A frame leaves the free stack from its top and returns with its zero plan alone**
 (`Configuration and the page pool`; `Acknowledgement and reclamation`, Reclamation; VM-R09). Before
@@ -310,7 +312,8 @@ def completes (process : ObjectRef) (call : State → Except Error (State × Ste
     | some ⟨_, .plan _, _⟩ | none => none
 
 /-- **Long operations complete in their steps** (`Two-phase release`, Steps; `Revocation at process
-destruction`, Steps; `Work bounds`; VM-R06, VM-R07). For a process without a plan in flight:
+destruction`, Steps; `Work bounds`; VM-R06, VM-R07). For a process without a plan in flight, by
+its calls without the steps of others in between:
 
 - a `release` of a region has the run that `releasedAs` states, and from its write-back on the
   region is pending. A region of $n$ pages that is live leaves the table within
@@ -325,9 +328,12 @@ destruction`, Steps; `Work bounds`; VM-R06, VM-R07). For a process without a pla
   that of private pages of loaded images when the creation of the process has taken every page that
   it charged and none is outside the pool.
 
-The calls are those of one process, without the steps of others in between. -/
+And in every state in which a step of a revocation has `left` frames still to return, whatever the
+other processes have taken from the pool or returned to it since the step began, the rest of the
+step gives the zero plans of the first `left` frames of the chain, in its order, and then `Again`,
+and leaves no plan in flight. -/
 def LongOperationsComplete : Prop :=
-  ∀ (s : State) (process : ObjectRef), s.Holds →
+  (∀ (s : State) (process : ObjectRef), s.Holds →
     let i := process.slot.toNat
     let x := s.spaceAt i
     x.head.cursor = none →
@@ -355,7 +361,15 @@ def LongOperationsComplete : Prop :=
         ∃ t ∈ completes process (·.revokeStep process) (calls + 1) s,
           t.pool.chainAt i = [] ∧ (t.spaceAt i).head = ⟨[], [], none⟩ ∧ committedUse t i = 0 ∧
             (x.untaken = 0 ∧ x.outside = 0 →
-              ((t.recordAt i).get .loadedPages).ordinary.toNat = 0))
+              ((t.recordAt i).get .loadedPages).ordinary.toNat = 0))) ∧
+  ∀ (s : State) (process : ObjectRef) (f left : Nat), s.Holds → s.Reset process →
+    let i := process.slot.toNat
+    let chain := (s.pool.chainAt i).map (·.frame)
+    (s.spaceAt i).head.cursor = some (.revoke f left) →
+      ∃ r ∈ runOf process MOST_PLANS (s, .plan (.zero f)),
+        r.plans = (chain.take left).map .zero ∧ r.last = .again ∧
+          (r.state.pool.chainAt i).map (·.frame) = chain.drop left ∧
+            (r.state.spaceAt i).head.cursor = none
 
 /-! ## 7. What a call leaves alone -/
 

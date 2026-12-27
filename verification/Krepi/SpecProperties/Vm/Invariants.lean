@@ -66,10 +66,10 @@ def framesFrom (chain : List Holding) : Nat → Nat → List Nat
   | f, n + 1 => f :: (before f chain).elim [] (framesFrom chain · n)
 
 /-- The frames that an operation has in transit while its plan is in flight, by its cursor: for a
-commit, that of the page in flight and those of its later pages, up to `stop`, which is above that
-page; the frame of the page whose zero plan is in flight, or the second plan of an `mprotect`; and
-none while an unmap is in flight, whose page is still mapped, or for a revocation, whose process
-maps no page. -/
+commit, that of the page in flight and those of its later pages, up to `stop`, which
+`State.CursorSettled` keeps above that page; the frame of the page whose zero plan is in flight, or
+the second plan of an `mprotect`; and none while an unmap is in flight, whose page is still mapped,
+or for a revocation, whose process maps no page. -/
 def Cursor.inTransit (chain : List Holding) : Cursor → List Nat
   | .commit w => framesFrom chain w.frame (w.stop - w.page)
   | .decommit w true | .release w true | .mprotect w _ true => [w.frame]

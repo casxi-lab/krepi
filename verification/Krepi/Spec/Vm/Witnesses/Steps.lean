@@ -235,24 +235,31 @@ theorem premisesDistinguish :
   decide +kernel
 
 /-- With every token, which the executing CPU holds with one CPU, a call under tokens is
-the entry itself. Without the token of the page pool, a take, a commit and the
-acknowledgement of a zero plan, which returns a frame, are not enabled; the first step of
-a decommit is, and its plan is a zero plan after one `acknowledge`, not before. -/
+the entry itself. Without the token of the process no entry is enabled. Without that of
+the page pool, a take, a commit and the acknowledgement of a zero plan, which returns a
+frame, are not enabled; the other entries and the acknowledgement of a map or an unmap
+need that of the process alone. The first step of a decommit gives an unmap plan, and its
+`acknowledge` a zero plan. -/
 theorem poolTakesToken (tok : Tokens) (s : State) (process : ObjectRef) (e : EntryPoint)
     (result : α) :
     Tokens.executing.run s process e result = some result ∧
+      (tok.process process.slot.toNat = false → tok.run s process e result = none) ∧
       (tok.pool = false →
         tok.run s process .take result = none ∧ tok.run s process .commit result = none ∧
           (s.returnsFrame process.slot.toNat = true →
             tok.run s process .acknowledge result = none)) ∧
       (tok.process process.slot.toNat = true →
-        tok.run s process .decommit result = some result) ∧
+        (∀ e ∈ [EntryPoint.reserve, .decommit, .mprotect, .release, .revokeStep],
+          tok.run s process e result = some result) ∧
+          (s.returnsFrame process.slot.toNat = false →
+            tok.run s process .acknowledge result = some result)) ∧
       (post (ONE_FULL.decommit P 0x4040000000 1 false)).returnsFrame 0 = false ∧
       (acknowledged (post (ONE_FULL.decommit P 0x4040000000 1 false)) 1).returnsFrame 0 =
         true := by
   refine ⟨ite_eq_left (List.all_eq_true.mpr fun k _ => by cases k <;> rfl), fun h => ?_,
-    fun h => ?_, by decide +kernel, by decide +kernel⟩ <;>
-    simp_all [Tokens.run, State.tokenKeys, Tokens.covers]
+    fun h => ?_, fun h => ?_, by decide +kernel, by decide +kernel⟩
+  · cases e <;> simp_all [Tokens.run, State.tokenKeys, Tokens.covers]
+  all_goals simp_all [Tokens.run, State.tokenKeys, Tokens.covers]
 
 /-- The boot publishes the `Config` that `check_config` gives, once: with one published,
 no other is; and a record of 63 bytes gives the error, and no `Config` is published. -/
