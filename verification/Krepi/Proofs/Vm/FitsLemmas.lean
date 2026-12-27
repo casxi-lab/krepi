@@ -11,10 +11,10 @@ Between two operations, and while an unmap is in flight, no frame is in transit;
 are then all that `Fits` says but for the cursor. For such a space this module proves:
 
 - a new row, a row that changes and a row that goes keep `Quiet`;
-- `Fits` holds with no cursor, and with the cursor of the next page of a decommit, of an `mprotect`
-  or of a step of a release, as `Space.next` finds it;
-- `Fits` holds at the end of a step of a release (`endRelease_fits`), whose row leaves the table when
-  its pages are examined or its count is 0.
+- `Fits` holds with no cursor, with the cursor of the next page of a decommit, of an `mprotect` or
+  of a step of a release, as `Space.next` finds it, and with that of a revocation;
+- `Fits` holds at the end of a step of a release (`endRelease_fits`), whose row leaves the table
+  when its pages are examined or its count is 0, and at the end of a revocation.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -72,18 +72,30 @@ theorem swept_of_fits (h : Fits rows x c) (hx : x.reset = false)
   · next he => exact absurd he (e _ _)
   all_goals exact this
 
-/-- The part of the invariants that does not read the cursor stays with another. -/
-theorem shape_withCursor (h : Shape rows x c) (o : Option Cursor) :
-    Shape rows (withCursor x o) c where
-  length := h.length
-  rows := h.rows
+/-- The part of the invariants that does not read the cursor, for another VM head with the same
+slots whose rows hold the leaves that a row held. -/
+theorem shape_head (h : Shape rows x c) {t : Regions} (es : t.slots = x.head.slots)
+    (hn : t.regions.length ≤ rows) (ht : Rows t.regions)
+    (hc : ∀ l ∈ x.leaves, ∀ r ∈ x.head.regions, r.contains (addressOf l.page) = true →
+      ∃ g ∈ t.regions, g.contains (addressOf l.page) = true) :
+    Shape rows { x with head := t } c where
+  length := hn
+  rows := ht
   chain := h.chain
   pages := h.pages
   frames := h.frames
-  held := h.held
+  held := fun l hl => by
+    rcases h.held l hl with ⟨h1, h2, h3, ⟨r, hr, hc'⟩, h4⟩ | h'
+    · exact .inl ⟨h1, h2, h3, hc l hl r hr hc', h4⟩
+    · exact .inr h'
   unmapped := h.unmapped
   root := h.root
-  counted := fun e => let k := h.counted e; ⟨k.nodup, k.small, k.mapped, k.used, k.bound⟩
+  counted := fun e => by
+    have k := h.counted e
+    refine ⟨es ▸ k.nodup, es ▸ k.small, es ▸ k.mapped, ?_, k.bound⟩
+    show (if t.slots.isEmpty then 0 else t.slots.length + 1) + 1 ≤ x.tables
+    rw [es]
+    exact k.used
 
 /-- A quiet space fits with a cursor that is settled and has no frame in transit. -/
 theorem fits_withCursor {o : Option Cursor} (q : Quiet rows x c)
@@ -91,7 +103,7 @@ theorem fits_withCursor {o : Option Cursor} (q : Quiet rows x c)
     (sw : x.reset = false → ∀ r ∈ x.head.regions, ∀ l ∈ x.leaves,
       r.contains (addressOf l.page) = true → (withCursor x o).head.sweptTo r ≤ l.page)
     (st : Settled (withCursor x o) c) : Fits rows (withCursor x o) c where
-  shape := shape_withCursor q.shape o
+  shape := shape_head q.shape rfl q.shape.length q.shape.rows fun _ _ r hr hc => ⟨r, hr, hc⟩
   mapped := fun e f hf => .inl (q.mapped e f hf)
   counts := fun e r hr => by
     show r.count = x.mappedIn r + _
@@ -103,6 +115,12 @@ theorem fits_withCursor {o : Option Cursor} (q : Quiet rows x c)
 theorem fits_idle (q : Quiet rows x c) (sw : x.reset = false → Swept x) :
     Fits rows (withCursor x none) c :=
   fits_withCursor q rfl (fun e r hr l hl hc => sw e r hr l hl hc) trivial
+
+/-- A quiet space that has no cursor fits. -/
+theorem fits_of_quiet (q : Quiet rows x c) (e : x.head.cursor = none)
+    (sw : x.reset = false → Swept x) : Fits rows x c := by
+  have := fits_idle q sw
+  rwa [withCursor_self e] at this
 
 /-! ## The rows of a quiet space -/
 
@@ -152,22 +170,13 @@ start and its pages. -/
 theorem shape_change (h : Shape rows x c) {v : Nat} {f : Region → Region}
     (hf : ∀ r ∈ x.head.regions, r.start = v → (f r).start = r.start ∧ (f r).pages = r.pages ∧
       (f r).count ≤ r.pages ∧ (f r).progress ≤ r.pages) :
-    Shape rows { x with head := x.head.change v f } c where
-  length := by simpa only [Regions.change, List.length_map] using h.length
-  rows := rows_change h.rows hf
-  chain := h.chain
-  pages := h.pages
-  frames := h.frames
-  held := fun l hl => by
-    rcases h.held l hl with ⟨h1, h2, h3, ⟨r, hr, hc⟩, h4⟩ | h'
-    · refine .inl ⟨h1, h2, h3, ⟨_, mem_change.2 ⟨r, hr, rfl⟩, ?_⟩, h4⟩
-      split
-      · next e => rw [contains_congr (hf r hr e).1 (hf r hr e).2.1]; exact hc
-      · exact hc
-    · exact .inr h'
-  unmapped := h.unmapped
-  root := h.root
-  counted := fun e => let k := h.counted e; ⟨k.nodup, k.small, k.mapped, k.used, k.bound⟩
+    Shape rows { x with head := x.head.change v f } c := by
+  refine shape_head h rfl ?_ (rows_change h.rows hf) fun l _ r hr hc => ?_
+  · simpa only [Regions.change, List.length_map] using h.length
+  · refine ⟨_, mem_change.2 ⟨r, hr, rfl⟩, ?_⟩
+    split
+    · next e => rw [contains_congr (hf r hr e).1 (hf r hr e).2.1]; exact hc
+    · exact hc
 
 /-- A quiet space stays quiet after a change of a row that keeps its start, its pages and its
 count. -/
@@ -195,24 +204,12 @@ theorem quiet_insert (q : Quiet rows x c) (hn : x.head.regions.length < rows)
       r.start + 4096 * r.pages ≤ VM_END ∧ r.count = 0 ∧ r.progress ≤ r.pages)
     (ha : ∀ q ∈ x.head.regions, q.stop ≤ r.start ∨ r.stop ≤ q.start) :
     Quiet rows { x with head := x.head.insert r } c where
-  shape :=
-    { length := by
-        have := length_insertRegion r x.head.regions
-        exact this ▸ hn
-      rows := rows_insert q.shape.rows ⟨hr.1, hr.2.1, by
-        simp only [Window.holds, Bool.and_eq_true, decide_eq_true_eq]
-        exact ⟨hr.2.2.1, hr.2.2.2.1⟩, by omega, hr.2.2.2.2.2⟩ ha
-      chain := q.shape.chain
-      pages := q.shape.pages
-      frames := q.shape.frames
-      held := fun l hl => by
-        rcases q.shape.held l hl with ⟨h1, h2, h3, ⟨g, hg, hc⟩, h4⟩ | h'
-        · exact .inl ⟨h1, h2, h3, ⟨g, mem_insertRegion.2 (.inr hg), hc⟩, h4⟩
-        · exact .inr h'
-      unmapped := q.shape.unmapped
-      root := q.shape.root
-      counted := fun e =>
-        let k := q.shape.counted e; ⟨k.nodup, k.small, k.mapped, k.used, k.bound⟩ }
+  shape := by
+    refine shape_head q.shape rfl (length_insertRegion r _ ▸ hn)
+      (rows_insert q.shape.rows ⟨hr.1, hr.2.1, ?_, by omega, hr.2.2.2.2.2⟩ ha)
+      fun l _ g hg hc => ⟨g, mem_insertRegion.2 (.inr hg), hc⟩
+    simp only [Window.holds, Bool.and_eq_true, decide_eq_true_eq]
+    exact ⟨hr.2.2.1, hr.2.2.2.1⟩
   mapped := q.mapped
   counts := fun e g hg => by
     rcases mem_insertRegion.1 hg with rfl | hg
@@ -224,22 +221,12 @@ theorem quiet_insert (q : Quiet rows x c) (hn : x.head.regions.length < rows)
 theorem quiet_remove (q : Quiet rows x c) (hr : r ∈ x.head.regions)
     (hl : ∀ l ∈ x.leaves, r.contains (addressOf l.page) = false) :
     Quiet rows { x with head := x.head.remove r.start } c where
-  shape :=
-    { length := Nat.le_trans (List.length_filter_le _ _) q.shape.length
-      rows := rows_remove q.shape.rows r.start
-      chain := q.shape.chain
-      pages := q.shape.pages
-      frames := q.shape.frames
-      held := fun l hm => by
-        rcases q.shape.held l hm with ⟨h1, h2, h3, ⟨g, hg, hc⟩, h4⟩ | h'
-        · refine .inl ⟨h1, h2, h3, ⟨g, mem_remove.2 ⟨hg, fun e => ?_⟩, hc⟩, h4⟩
-          rw [eq_of_start q.shape.rows hg hr e, hl l hm] at hc
-          exact absurd hc Bool.false_ne_true
-        · exact .inr h'
-      unmapped := q.shape.unmapped
-      root := q.shape.root
-      counted := fun e =>
-        let k := q.shape.counted e; ⟨k.nodup, k.small, k.mapped, k.used, k.bound⟩ }
+  shape := by
+    refine shape_head q.shape rfl (Nat.le_trans (List.length_filter_le _ _) q.shape.length)
+      (rows_remove q.shape.rows r.start) fun l hm g hg hc =>
+        ⟨g, mem_remove.2 ⟨hg, fun e => ?_⟩, hc⟩
+    rw [eq_of_start q.shape.rows hg hr e, hl l hm] at hc
+    exact absurd hc Bool.false_ne_true
   mapped := q.mapped
   counts := fun e g hg => q.counts e g (mem_remove.1 hg).1
 
@@ -270,6 +257,17 @@ theorem endRelease_fits (q : Quiet rows x c) (hx : x.reset = false) (hr : r ∈ 
       · exact mappedIn_eq_zero.1 ((q.counts hx r hr).symm.trans h)
     exact fits_idle (quiet_remove q hr none) fun _ g hg => sw g (mem_remove.1 hg).1
   · exact fits_idle q fun _ => sw
+
+/-- The end of a step of a release clears the cursor and changes the rows alone, of which it takes
+that of a region that is released. -/
+theorem ended_eq (r : Region) (x : Space) : (ended r x).head.cursor = none ∧
+    (ended r x).head.slots = x.head.slots ∧ (ended r x).leaves = x.leaves ∧
+    (ended r x).tables = x.tables ∧ (ended r x).reset = x.reset ∧
+    (ended r x).untaken = x.untaken ∧ (ended r x).outside = x.outside ∧
+    (ended r x).head.regions = if r.pages ≤ r.progress ∨ r.count = 0 then
+      x.head.regions.filter (·.start != r.start) else x.head.regions := by
+  unfold ended
+  split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ## The next page of an operation -/
 
@@ -353,5 +351,36 @@ theorem swept_of_next (q : Quiet rows x c) (hr : r ∈ x.head.regions) {page : N
     have := next_eq_none.1 e l.page this hlt l ((leafAt_eq_some q.shape.pages).2 ⟨hl, rfl⟩)
     simp at this
   · exact this
+
+/-! ## The revocation -/
+
+/-- After the reset of its tables a slot fits with the cursor of the frame at the head of its
+chain. -/
+theorem fits_revoke (q : Quiet rows x c) (hx : x.reset = true) {g : Holding} {rest : List Holding}
+    (hc : c = g :: rest) {left : Nat} (h1 : 1 ≤ left) (h2 : left ≤ RELEASE_BATCH) :
+    Fits rows (withCursor x (some (.revoke g.frame left))) c :=
+  fits_withCursor q rfl (fun e => by rw [hx] at e; cases e)
+    ⟨hx, ⟨g, rest, hc, rfl⟩, h1, h2⟩
+
+/-- After the reset of its tables a slot with an empty chain fits with a new VM head. -/
+theorem fits_revoked (h : Shape rows x []) (hx : x.reset = true) :
+    Fits rows { x with head := .new } [] := by
+  have hl := h.unmapped hx
+  have no {P : Prop} (e : x.reset = false) : P := by rw [hx] at e; cases e
+  exact
+    { shape :=
+        { length := Nat.zero_le _
+          rows := ⟨fun _ hr => absurd hr List.not_mem_nil, .nil⟩
+          chain := h.chain
+          pages := h.pages
+          frames := h.frames
+          held := fun l hm => by rw [show _ = _ from hl] at hm; exact absurd hm List.not_mem_nil
+          unmapped := h.unmapped
+          root := h.root
+          counted := no }
+      mapped := no
+      counts := no
+      swept := no
+      settled := trivial }
 
 end Krepi.Proofs.Vm.FitsLemmas
