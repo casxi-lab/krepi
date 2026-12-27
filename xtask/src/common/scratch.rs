@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::command::cargo;
+use super::command::{self, cargo};
 
 pub struct Scratch(pub PathBuf);
 
@@ -68,15 +68,12 @@ impl Scratch {
 }
 
 /// Git with `args` in the scratch repository `dir`, without the configuration
-/// of the host and the repository that a hook or `git rebase -x` names.
+/// of the host.
 fn git_command(dir: &Path, args: &[&str]) -> Command {
-    let mut command = Command::new("git");
-    command.args(args).current_dir(dir);
+    let mut command = command::git(dir);
+    command.args(args);
     command.env("GIT_CONFIG_NOSYSTEM", "1");
     command.env("GIT_CONFIG_GLOBAL", "/dev/null");
-    for name in ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"] {
-        command.env_remove(name);
-    }
     for name in ["GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"] {
         command.env(name, "a");
         command.env(name.replace("NAME", "EMAIL"), "a@example.com");
@@ -88,13 +85,6 @@ fn git_command(dir: &Path, args: &[&str]) -> Command {
 pub fn git(dir: &Path, args: &[&str]) {
     let status = git_command(dir, args).status().expect("run git");
     assert!(status.success(), "git {args:?}");
-}
-
-#[test]
-fn git_does_not_inherit_the_repository_of_its_caller() {
-    let command = git_command(Path::new("."), &["init"]);
-    let removed = |name: &str| command.get_envs().any(|e| e == (name.as_ref(), None));
-    assert!(removed("GIT_DIR") && removed("GIT_INDEX_FILE") && removed("GIT_WORK_TREE"));
 }
 
 impl Drop for Scratch {
