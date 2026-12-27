@@ -496,10 +496,15 @@ device grant, and records them in the address space. RW segments and stack
 pages are charged to the quota of their process. The fixed DMA region that
 EL1 holds is never mapped into EL0 and is not a VM object.
 
-The pages of a VM object return to the allocator, and their quota to the
-owner, only after its `release` has completed; the pages of a shared object
-only after its last mapping and reference, DMA included, are confirmed to
-have ended. A timeout is never taken as that confirmation.
+Each page of a private VM object returns to the allocator, and its quota to
+the owner, only after that page has been unmapped and its TLB invalidation
+acknowledged, or, at the destruction of its process, after the invalidation
+of the ASID and the reset of the tables, and after its references have been
+drained and its frame zeroed; the pages of a shared object only after its
+last mapping and reference, DMA included, are confirmed to have ended. A
+timeout is never taken as that confirmation. A `release` therefore returns
+the pages of a private object page by page, without waiting for the rest of
+its region.
 
 The execute right is a right of a VM object and comes with the full VM
 object model: at first no VM object carries it, and executable pages come

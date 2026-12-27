@@ -479,11 +479,16 @@ thread, or terminates its process.
 
 **Engineering notes.** The numbers of writable and of executable mappings of
 each object, on which W^X rests, follow from its mappings and are no field
-of its state ([protection and W^X](vm/contract.md#protection-and-wx)). The
-pages of an object return to the allocator, and its quota to the owner, only
-after its release has completed. The regions of an address space are
-per-process state and the pool of pages is shared state, classified in the
-[State fields](vm/contract.md#state-fields) of the vm contract.
+of its state ([protection and W^X](vm/contract.md#protection-and-wx)). Each
+page of a private object returns to the allocator, and its quota to the
+owner, only after its own unmapping with the acknowledgement of its TLB
+invalidation, or, at the destruction of its process, the invalidation of the
+ASID and the reset of the tables, and after its zeroing, without waiting for
+the rest of a release
+([reclamation](vm/contract.md#acknowledgement-and-reclamation)). The regions
+of an address space are per-process state and the pool of pages is shared
+state, classified in the [State fields](vm/contract.md#state-fields) of the
+vm contract.
 
 **Verification.** Invariants: regions of one address space are disjoint;
 the committed pages of a process stay within its limit; a released object
