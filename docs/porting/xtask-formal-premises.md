@@ -42,7 +42,9 @@ state for the tooling taken from the CAS project.
   is spread over several files. The check reads the declarations of every
   hand-written module once, finds each by its full name and refuses a
   name that is declared twice, but by private declarations of two modules. A
-  copy has the name of its original in the namespace of the premise.
+  copy has below the namespace of the premise the path that its original has
+  below that of the statement, since the definitions of a statement of krepi
+  may have one name in two namespaces.
 - The type of a theorem of krepi is its statement, a constant that
   `statements.json` names. The check compares the body of the premise with
   that of the statement, a `def` of the type `Prop` each, character by
@@ -62,9 +64,10 @@ state for the tooling taken from the CAS project.
   module, where the CAS project required one, so that the statement hash
   covers it; a proof module of the target imports it, so that the stage of
   the target holds it; it reaches the generated modules of the target alone;
-  it holds premises of one provider alone, and no two copies and parameters
-  of a premise share a name; and no copy may read a parameter, which only the
-  premise binds.
+  it holds premises of one provider alone; no two copies of a premise share
+  a full name, and a parameter shares its written name with no copy and no
+  other parameter; and no copy may read a parameter, which only the premise
+  binds.
 - The Lean text is read through the tokens of `lean.rs` in place of a
   scanner of its own, to which every line that starts with documentation, an
   attribute or `#` began a command. Here a line begins one only when it
@@ -122,8 +125,13 @@ the table names no other file.
 
 New are `a_copy_that_the_scan_cannot_follow_differs`,
 `the_premises_of_two_providers_are_in_two_modules`,
-`a_name_that_two_modules_declare_fails` and
-`each_committed_statement_is_found_by_its_name`, which reads the committed
+`a_name_that_two_modules_declare_fails`,
+`two_copies_of_one_name_keep_the_namespaces_of_their_originals`,
+`a_parameter_shares_its_name_with_no_copy_and_no_other_parameter`,
+`an_original_outside_the_namespace_of_the_statement_keeps_its_name`,
+`each_side_prints_the_copies_below_their_namespaces`,
+`each_committed_statement_is_found_by_its_name` and
+`each_committed_statement_has_a_faithful_premise`, which read the committed
 Lean project, `inventory::tests::the_text_of_a_premise_is_compared_in_the_check`,
 `base::tests::the_premises_are_compared_outside_the_lanes`,
 `base::tests::a_merge_without_the_conclusion_of_the_premises_is_not_verified`,

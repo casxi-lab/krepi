@@ -3520,7 +3520,7 @@ written as an object; a field that the table does not list is refused:
 | `unconstrained` | Rust names of the external functions and types the extraction reaches |
 | `models` | Optional directory of reviewed external declarations installed in place of the generated templates; `cargo xtask formal check` refuses it in every target for now ([legacy inventory and admission](#legacy-inventory-and-admission)) |
 | `trusted_axioms` | Further axioms the theorems may use, each with a reviewed reason |
-| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function that this target leaves in `unclosed` ([premises](#premises)); each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead |
+| `premises` | Hypotheses that restate, over this target's generated types, a registered theorem of another target about a function that this target leaves in `unclosed` ([premises](#premises)); each an object with its `definition`, the theorem that it `restates`, the `function`, the `copies`, the full names of the definitions of the other target that the statement reaches and the module of the premise repeats, and the `parameters`, those that the premise binds instead |
 | `proof_modules`, `obligations` | Lean modules, and the statements, each with its `id`, `statement` and the `theorems` that establish it |
 | `mutants` | Source edits, each with its `name`, the `file`, the text `find`, which occurs once in the file, its `replace` and the theorems `fails`, one of which the edit must make fail |
 
@@ -3731,7 +3731,16 @@ premise says what the other target proves:
   the qualification job: the body of the premise is that of the statement,
   and each definition of the other target that the statement reaches is a
   copy with the text of its original or a parameter of the premise
-  (`premises.rs`).
+  (`premises.rs`). A copy has below the namespace of the premise the path
+  that its original has below the namespace of the statement: for the
+  statement `Krepi.Statements.Ipc.Call` and a premise in the namespace
+  `Krepi.Statements.Reader`, the copy of
+  `Krepi.Statements.Ipc.Caps.StateRepr` is
+  `Krepi.Statements.Reader.Caps.StateRepr`. An original outside the
+  namespace of the statement keeps the name that it is written with. So two
+  copies may end with one name in two namespaces; a parameter, which the
+  premise binds by the name that its original is written with, shares that
+  name with no copy and no other parameter.
 - **The terms.** Where each of the two targets is judged, once its audit
   passed and before its mutants, `PremiseTerms.lean` in its stage prints what
   Lean made of its side: the body of the premise or of the statement; the
@@ -3757,6 +3766,20 @@ premise says what the other target proves:
   merge](#shards-and-merge)); a run without `--shard` that judges both
   targets compares them itself and is `REJECTED` where they differ, whatever
   its units conclude; a run that judges one of them compares nothing.
+
+The text of a copy is that of its original from its documentation comment to
+the next command, which asks this of the module of a premise:
+
+- it has a namespace of its own: two modules in one namespace could declare
+  a copy of one name twice, which the check and Lean refuse;
+- a copy is written as its original is: within `namespace Objects` and
+  `end Objects` where the original is, not as `def Objects.refOf`;
+- an `open` line stands right after a `namespace`, a `section` or an `end`:
+  after a declaration it counts to the text of that declaration, which then
+  differs from its original;
+- an original that names a definition of its target in full, from
+  `Krepi.Statements` or `KrepiGen` on, cannot be copied, since that name
+  means the same in every namespace.
 
 Generated functions are compared by their types alone: both targets are
 extracted from one commit with the same tools, which the merge requires.
