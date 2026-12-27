@@ -100,7 +100,7 @@ fn assert_empty(tables: &SlotTables) {
 /// The tables of the slots start empty; the tests of the module `creation`
 /// check that no staging record has a cursor. The plan of an empty record has
 /// every number 0, the first access and the first source, so that the tables
-/// can lie in zeroed storage; no image has them yet.
+/// can lie in zeroed storage, as in the image `root-boot`.
 #[test]
 fn the_tables_of_the_slots_start_empty() {
     assert_empty(&Box::new(SlotTables::empty()));
@@ -162,10 +162,9 @@ fn a_root_refuses_capacities_and_a_pool_number_of_another_table() {
     assert_eq!(error(pools, pools, POOL - 1), refused);
 }
 
-/// A root with the live processes 2, which has thread 4 alone, and 3, for which
-/// the tables of the slots hold what a creation leaves at its end: ASID 1 as its
-/// address space and thread 5 with an initial context; with process 3.
-fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, ObjectRef) {
+/// A root after the creation of process 3, with ASID 1 and thread 5, and the
+/// references of both; process 2 is live too and has thread 4 alone.
+pub(crate) fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, [ObjectRef; 2]) {
     let pools = [4, 6, 3, 2];
     let mut root = root(pools, pools, POOL, tables).expect("a root");
     let counts = AuditCounts {
@@ -174,12 +173,12 @@ fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, ObjectRef) {
     };
     let mut audit = Audit { pools: [counts; 6] };
     let mut buffer = WriteSet::empty();
-    let kind = Pool::Process;
-    let [other, process] = [2, 3].map(|slot| {
+    let (p, t) = ((Pool::Process, POOL), (Pool::Thread, POOL + 1));
+    let [other, process, thread] = [(p, 2), (p, 3), (t, 5)].map(|((kind, pool), slot)| {
         for key in [WriteKey::Slot(kind, slot), WriteKey::Counts(kind)] {
             buffer.stage(&root.objects, key).expect("room");
         }
-        let made = (root.objects).occupy(&mut buffer, POOL, slot, ObjectOwner::Kernel);
+        let made = (root.objects).occupy(&mut buffer, pool, slot, ObjectOwner::Kernel);
         made.expect("a free slot")
     });
     let written = buffer.commit(&mut root.objects, &mut audit, FaultPoint::NONE);
@@ -189,16 +188,15 @@ fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, ObjectRef) {
     root.slots.processes[4] = Some(other);
     root.slots.processes[5] = Some(process);
     root.slots.contexts[5] = Context::new(0x40_0000_1000, 0x40_0020_0000);
-    (root, process)
+    (root, [process, thread])
 }
 
-/// The first return gives the base of the segment of process slot 3 with ASID
-/// 1 above bit 47 and the saved context of the thread of the process, and the
-/// CPU joins the address space.
+/// The first return gives the segment of slot 3 with ASID 1 above bit 47 and
+/// the context of the process's thread, and the CPU joins the address space.
 #[test]
 fn the_first_return_gives_the_tables_and_the_context_and_joins_the_cpu() {
     let mut tables = Box::new(SlotTables::empty());
-    let (mut root, process) = created(&mut tables);
+    let (mut root, [process, _]) = created(&mut tables);
     for (cpu, cpus) in [(0, "cpus: 1 "), (3, "cpus: 9 ")] {
         let first = first_return(&mut root.objects, root.tables, root.slots, process, cpu);
         let first = first.expect("a first return");
@@ -227,7 +225,7 @@ fn a_process_that_cannot_return_gives_none_and_changes_nothing() {
     ];
     for (index, change) in changes.into_iter().enumerate() {
         let mut tables = Box::new(SlotTables::empty());
-        let (mut root, mut process) = created(&mut tables);
+        let (mut root, [mut process, _]) = created(&mut tables);
         change(&mut root, &mut process);
         let before = format!("{:?}", root.slots.spaces);
         let first = first_return(&mut root.objects, root.tables, root.slots, process, 0);

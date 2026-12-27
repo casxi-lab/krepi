@@ -166,3 +166,26 @@ fn a_refused_call_discards_the_write_set_and_its_counts() {
         assert_eq!(uses(t, o, process), (2, 2));
     }
 }
+
+#[test]
+fn each_fixed_handle_of_the_root_needs_every_right_of_its_capability() {
+    // Round 0 gives every right, and each other one takes one right away.
+    for round in 0..10 {
+        let mut slots = Box::new(crate::SlotTables::empty());
+        let (mut root, [caller, thread]) = crate::tests::created(&mut slots);
+        let (t, o, mut b) = (&mut root.capabilities, &mut root.objects, cpu().2);
+        let own = (0, ObjectKind::Process, caller, 31 & !(1 << round >> 1));
+        let other = (1, ObjectKind::Thread, thread, 15 & !(1 << round >> 6));
+        let made = [own, other].map(|(slot, kind, object, rights)| {
+            t.install(o, &mut b.buffer, caller, slot, kind, object, rights, 0)
+        });
+        finish(t, o, &mut b, made[0].and(made[1])).expect("the two capabilities");
+        let process = Process {
+            pool: caller.pool,
+            slot: caller.slot,
+            generation: caller.generation,
+        };
+        let found = lookup_root(&mut root, process);
+        assert_eq!(found, [own.3 == 31, other.3 == 15], "{round}");
+    }
+}
