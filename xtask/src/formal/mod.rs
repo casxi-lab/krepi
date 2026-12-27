@@ -119,6 +119,17 @@ pub struct Project {
     /// The dependency edges that the source layout of the kernel workspace
     /// forbids.
     pub edges: Edges,
+    /// The subcommands that the repository adds to those of [`COMMANDS`].
+    pub commands: &'static [Subcommand],
+}
+
+/// A subcommand of `cargo xtask formal` that the repository adds: its entry
+/// in the command table, its command line, given the text of that entry, and
+/// its entry point.
+pub struct Subcommand {
+    pub command: Command,
+    pub cli: fn(&'static str) -> clap::Command,
+    pub run: fn(&Path, &ArgMatches) -> ExitCode,
 }
 
 impl Layout {
@@ -172,8 +183,8 @@ impl Layout {
     };
 }
 
-/// The subcommands of `cargo xtask formal`.
-pub const COMMANDS: &[Command] = &[
+/// The subcommands of `cargo xtask formal` that the gate itself has.
+pub const COMMANDS: [Command; 10] = [
     Command {
         name: "run",
         about: "Run the proof gate on a snapshot of the gate inputs, with the qualification of the tools, the extraction of the targets, the base round, the targets and, on a pull request, the guard, and write its receipt; --target NAME, which may be repeated, runs only the part of the named targets, their extraction and the phase targets, --shard NAME only the qualification job, qualification, the base run of a lane, lane/<name>, whose comparator --comparator runs after it, or a part of a formal target, target/<name>/<i>, --calibration runs the calibration target, and --keep keeps the work directory of the run",
@@ -219,16 +230,12 @@ pub const COMMANDS: &[Command] = &[
         about: "Replay the test vectors of DOMAIN/COMPONENT, or of each component whose contract names a replay, through its specification with the pinned Lean, and compare the results line by line with those that its host tests wrote",
         subcommands: &[],
     },
-    Command {
-        name: "drt",
-        about: "Run the differential random tests of the object table: --sequences N, 200 by default, random sequences from the seed --seed S, 0 by default, made with the answers of the driver of its specification, answered by the host build of the kernel library, compared step by step, with an implementation and a specification mutant that must show; --image runs them in a container of the pinned image on the test executables built here",
-        subcommands: &[],
-    },
     canary::COMMAND,
 ];
 
-/// The command line of `cargo xtask formal`, with the texts of [`COMMANDS`].
-fn cli() -> clap::Command {
+/// The command line of `cargo xtask formal`, with the texts of [`COMMANDS`]
+/// and the subcommands of `project` before the canary.
+pub(crate) fn cli(project: &Project) -> clap::Command {
     let about = |name: &str| {
         COMMANDS
             .iter()
@@ -277,7 +284,7 @@ fn cli() -> clap::Command {
         .subcommand(merge::cli(about("merge")))
         .subcommand(receipt::cli(about("receipt")))
         .subcommand(vectors::cli(about("vectors")))
-        .subcommand(drt::cli(about("drt")))
+        .subcommands((project.commands.iter()).map(|own| (own.cli)(own.command.about)))
         .subcommand(canary::cli(about("canary")))
 }
 
@@ -304,14 +311,15 @@ fn targets(matches: &ArgMatches) -> BTreeSet<String> {
 /// `formal`. A usage error exits with 2; without a subcommand, the commands
 /// are listed.
 pub fn run(root: &Path, project: &Project, args: &[&str]) -> ExitCode {
-    let matches =
-        match cli().try_get_matches_from(std::iter::once("formal").chain(args.iter().copied())) {
-            Ok(matches) => matches,
-            Err(error) => {
-                let _ = error.print();
-                return ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2));
-            }
-        };
+    let matches = match cli(project)
+        .try_get_matches_from(std::iter::once("formal").chain(args.iter().copied()))
+    {
+        Ok(matches) => matches,
+        Err(error) => {
+            let _ = error.print();
+            return ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2));
+        }
+    };
     match matches.subcommand() {
         Some(("run", matches)) => {
             let flags = (matches.get_flag("keep"), matches.get_flag("comparator"));
@@ -346,10 +354,13 @@ pub fn run(root: &Path, project: &Project, args: &[&str]) -> ExitCode {
             inventory::command(root, layout(matches), matches.get_flag("write"))
         }
         Some(("vectors", matches)) => vectors::command(root, &Layout::PRODUCTION, matches),
-        Some(("drt", matches)) => drt::command(root, matches),
         Some(("canary", matches)) => canary::command(root, &Layout::PRODUCTION, matches),
-        _ => {
-            let _ = cli().print_help();
+        Some((name, matches)) => {
+            let own = (project.commands.iter()).find(|own| own.command.name == name);
+            (own.expect("a subcommand of the project").run)(root, matches)
+        }
+        None => {
+            let _ = cli(project).print_help();
             ExitCode::SUCCESS
         }
     }
@@ -362,7 +373,8 @@ mod tests {
     use crate::common::workspace;
 
     fn read(args: &[&str]) -> Result<ArgMatches, clap::Error> {
-        cli().try_get_matches_from(std::iter::once("formal").chain(args.iter().copied()))
+        cli(&fixture::PROJECT)
+            .try_get_matches_from(std::iter::once("formal").chain(args.iter().copied()))
     }
 
     #[test]
@@ -389,7 +401,7 @@ mod tests {
             let (_, matches) = matches.subcommand().expect("a subcommand");
             assert_eq!(matches.get_flag("keep"), keep, "{args:?}");
         }
-        let mut run = cli()
+        let mut run = cli(&fixture::PROJECT)
             .find_subcommand("run")
             .cloned()
             .expect("the run command");
@@ -573,8 +585,6 @@ mod tests {
             &["receipt", "a", "b"],
             &["receipt", "--calibration"],
             &["run", "--reuse"],
-            &["drt", "--kernel", "k"],
-            &["drt", "--image", "--kernel", "k", "--mutant", "m"],
         ] {
             let error = read(args).expect_err("a usage error");
             assert_eq!(error.exit_code(), 2, "{args:?}: {error}");

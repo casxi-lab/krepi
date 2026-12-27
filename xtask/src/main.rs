@@ -35,7 +35,7 @@ pub const COMMANDS: &[Command] = &[
     Command {
         name: "formal",
         about: "The proof tooling; without a subcommand, list its commands",
-        subcommands: formal::COMMANDS,
+        subcommands: krepi::COMMANDS,
     },
     Command {
         name: "help",

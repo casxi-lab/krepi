@@ -518,4 +518,7 @@ pub fn no_edges(_: &Value, _: &[Value], _: &Path, _: [&str; 2]) -> Vec<String> {
 }
 
 /// What a test gives the gate in place of its caller.
-pub const PROJECT: Project = Project { edges: no_edges };
+pub const PROJECT: Project = Project {
+    edges: no_edges,
+    commands: &[],
+};
