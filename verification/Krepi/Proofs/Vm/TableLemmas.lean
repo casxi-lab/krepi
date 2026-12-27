@@ -1,7 +1,6 @@
 module
 
 public import Krepi.SpecProperties.PageTables.Properties
-import Krepi.Proofs.Objects.TableLemmas
 import Krepi.Proofs.PageTables.AfterMapLemmas
 import Krepi.Proofs.PageTables.BitLemmas
 import Krepi.Proofs.PageTables.EntryLemmas

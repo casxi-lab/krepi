@@ -113,8 +113,8 @@ private theorem page_facts {q : Nat} (h1 : VM_START ≤ addressOf q) (h2 : addre
       (pageAddress q).toNat % PAGE_SIZE = 0 ∧ WINDOW.contains (pageAddress q).toNat = true ∧
       blk (pageAddress q) = slotAddress (slotOf q) ∧ gib (pageAddress q) = slotAddress 0 := by
   have e := toNat_page h2
-  refine ⟨?_, by rw [e]; exact Nat.mul_mod_right 4096 q, (window_iff _).2 (by rw [e]; exact ⟨h1, h2⟩),
-    ?_, ?_⟩
+  refine ⟨?_, by rw [e]; exact Nat.mul_mod_right 4096 q,
+    (window_iff _).2 (by rw [e]; exact ⟨h1, h2⟩), ?_, ?_⟩
   · refine decide_eq_true (Nat.lt_trans (e ▸ h2 : (pageAddress q).toNat < VM_END) (by decide))
   · unfold blk slotAddress
     rw [e]
@@ -312,8 +312,8 @@ theorem commit_stands {x' : Space} {w : Work} {a n : Nat} (H : Stands T base bit
     obtain ⟨⟨q, -, -, rfl⟩, h⟩ := mem_newSlots.1 hk
     rw [Bool.not_eq_true', Bool.eq_false_iff, ne_eq, has_p]
     exact fun hp => h (H.level3 _ (slotOf_lt q) hp)
-  refine ⟨H.formed, H.within, el ▸ H.leaf, el ▸ H.only, fun k hk h => ?_, fun k hk => ?_, fun h => ?_,
-    ?_⟩
+  refine ⟨H.formed, H.within, el ▸ H.leaf, el ▸ H.only, fun k hk h => ?_, fun k hk => ?_,
+    fun h => ?_, ?_⟩
   · exact es ▸ List.mem_append_left _ (H.level3 k hk h)
   · rw [es] at hk
     rcases List.mem_append.1 hk with hk | hk
