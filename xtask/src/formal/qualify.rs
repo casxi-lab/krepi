@@ -27,7 +27,7 @@ use super::registry::declared_axioms;
 use super::run::{self, Gate, Phase};
 use super::storage;
 use super::toolchain::environment::Tool;
-use super::toolchain::sha256;
+use crate::common::digest::sha256;
 
 /// The name of the phase, and the first part of the name of its units.
 pub const PHASE: &str = "qualification";
@@ -679,9 +679,15 @@ fn qualify_case(gate: &mut Gate, backend: &Path, case: &Case) -> Result<(), Stri
 /// stage.
 pub fn lake<'a>(site: Site, args: &'a [String], project: &'a Path) -> run::Request<'a> {
     let tool = match site {
-        Site::CaseAudit | Site::AxiomAudit | Site::DeclarationRanges => Tool::LakeEnvLean,
+        Site::CaseAudit | Site::AxiomAudit | Site::PremiseTerms | Site::DeclarationRanges => {
+            Tool::LakeEnvLean
+        }
         Site::Leanchecker => Tool::Leanchecker,
-        _ => Tool::LakeBuild,
+        Site::QualificationBuild | Site::IllTypedBuild | Site::BaseBuild => Tool::LakeBuild,
+        Site::TargetBuild | Site::Comparator => Tool::LakeBuild,
+        // No command of Lake runs at these sites.
+        Site::Charon | Site::Aeneas | Site::CargoCheck => Tool::LakeBuild,
+        Site::Git | Site::CargoMetadata => Tool::LakeBuild,
     };
     run::Request {
         site,
@@ -867,6 +873,25 @@ mod tests {
         }
         found.sort();
         found
+    }
+
+    /// The tool of each site is the one that it had when the sites that the
+    /// match did not name were builds, but for the terms of the premises,
+    /// which took the tool of the audit through its request.
+    #[test]
+    fn each_site_has_its_tool() {
+        let project = Path::new("p");
+        for site in super::super::outcome::conventions::SITES {
+            let tool = match site {
+                Site::PremiseTerms => Tool::LakeEnvLean,
+                Site::CaseAudit | Site::AxiomAudit | Site::DeclarationRanges => Tool::LakeEnvLean,
+                Site::Leanchecker => Tool::Leanchecker,
+                _ => Tool::LakeBuild,
+            };
+            let request = lake(site, &[], project);
+            assert_eq!((request.site, request.tool), (site, tool));
+            assert_eq!((request.program, request.cwd), ("lake", project));
+        }
     }
 
     #[test]
@@ -1834,7 +1859,7 @@ mod tests {
                 .join("KrepiGen/Qual/SharedPointers/FunsExternal_Template.lean"),
         )
         .expect("the template");
-        let scratch = crate::scratch::Scratch::new("reviewed");
+        let scratch = crate::common::scratch::Scratch::new("reviewed");
         let directory = "verification/externals/Qual/SharedPointers";
         let cases = json!([{
             "name": "shared-pointers", "module": "Qual.SharedPointers",
@@ -2442,9 +2467,9 @@ mod tests {
 
     #[test]
     fn the_qualification_crate_is_a_workspace_of_one_package() {
-        let root = crate::repo::root();
+        let root = crate::common::repo::root();
         let layout = Layout::PRODUCTION;
-        let output = std::process::Command::new(crate::check::cargo())
+        let output = std::process::Command::new(crate::common::command::cargo())
             .args(["metadata", "--offline", "--locked", "--format-version", "1"])
             .arg("--manifest-path")
             .arg(root.join(layout.qualification).join("Cargo.toml"))

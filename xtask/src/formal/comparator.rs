@@ -18,8 +18,8 @@ use super::outcome::{Site, Status, word};
 use super::qualify::{conclusion, lake};
 use super::receipt::{self, BASE_RECORD, BASE_SCHEMA, BaseRecord, Failure, Receipt};
 use super::run::{self, Gate, Phase};
-use super::toolchain::sha256;
 use super::{Layout, base, merge, registry};
+use crate::common::digest::sha256;
 
 /// The name of the phase, and the first part of its units.
 pub const PHASE: &str = "comparator";

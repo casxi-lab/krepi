@@ -173,8 +173,8 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
-    use crate::formal::{Layout, process, registry};
-    use crate::scratch::Scratch;
+    use crate::common::scratch::Scratch;
+    use crate::formal::{Layout, registry};
 
     /// The path of the plans of the tests.
     const PATH: &str = "P";
@@ -255,7 +255,7 @@ mod tests {
 
     #[test]
     fn the_plan_of_the_calibration_has_every_part_and_is_of_one_run() {
-        let (root, layout) = (crate::repo::root(), Layout::CALIBRATION);
+        let (root, layout) = (crate::common::repo::root(), Layout::CALIBRATION);
         let read = |path: &str| fs::read_to_string(root.join(path)).expect("a committed file");
         let plan = parse(&read(layout.shards)).expect("the plan").parts;
         let targets = registry::parse(&read(layout.registry)).expect("the registry");
@@ -310,13 +310,18 @@ mod tests {
             Some(100 - READS.fetch_add(1, Ordering::SeqCst).min(50))
         }
         let (stop, stopped) = mpsc::channel();
-        let thread = sample(PathBuf::from("."), free, process::PAUSE, stopped);
+        let thread = sample(
+            PathBuf::from("."),
+            free,
+            crate::common::process::PAUSE,
+            stopped,
+        );
         let thread = thread.expect("the thread starts");
         // A bound for a thread that hangs, not on how long a reading takes.
         let deadline = Instant::now() + Duration::from_secs(60);
         while READS.load(Ordering::SeqCst) < 3 {
             assert!(Instant::now() < deadline, "the thread reads no more");
-            thread::sleep(process::PAUSE);
+            thread::sleep(crate::common::process::PAUSE);
         }
         drop(stop);
         let least = thread.join().expect("the thread ends");

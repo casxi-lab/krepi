@@ -1,0 +1,27 @@
+//! What the commands of xtask share: the type of the command table, the Cargo
+//! that they run, the flags of the containers that they start and the line of
+//! libtest that they read.
+
+use std::ffi::OsString;
+
+/// A command of `cargo xtask`, possibly with subcommands of its own.
+pub struct Command {
+    pub name: &'static str,
+    pub about: &'static str,
+    pub subcommands: &'static [Command],
+}
+
+/// The flags of every container of the formal step and of the gate besides
+/// the user, the mount and the working directory.
+pub const GATE_FLAGS: &str = "--pull never --init --read-only --tmpfs /tmp --cap-drop ALL \
+                              --security-opt no-new-privileges --network none";
+
+/// The start of the line of libtest that the replay passed with: an exact
+/// filter that matches no test passes as well.
+pub const REPLAYED: &str = "test result: ok. 1 passed; 0 failed";
+
+/// The Cargo that the steps run: `CARGO`, which Cargo sets for the commands it
+/// runs, or else `cargo` from the search path.
+pub fn cargo() -> OsString {
+    std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
+}

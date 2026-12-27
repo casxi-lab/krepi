@@ -3,12 +3,12 @@ source: cas-project@f2d2fba26cbf09474e6df8e59650014ae58dec78
 paths:
   - xtask/src/formal/inventory.rs
 destination:
-  - xtask/src/formal/inventory.rs
+  - xtask/src/common/sources.rs
 treatment: redesigned
 features: none
 ---
 
-# Porting record: xtask/src/formal/inventory.rs
+# Porting record: xtask/src/common/sources.rs
 
 ## Summary
 
@@ -28,9 +28,10 @@ released under the MIT License as part of krepi, as the
 [porting conventions](../conventions/porting.md#licensing-of-ported-code)
 state for the tooling taken from the CAS project.
 
-Everything else in `xtask/src/formal/inventory.rs` is new code: the walk of
+Everything else in `xtask/src/common/sources.rs` is new code: the walk of
 the module files by the rules of rustc from the roots that `cargo metadata`
-reports, the numbering of keys, the tables of open obligations of the
+reports and the numbering of keys. So is the check of the inventory in
+`xtask/src/formal/inventory.rs`: the tables of open obligations of the
 contracts, `verification/open.json` and `cargo xtask formal check`.
 
 ## Changes
@@ -68,7 +69,7 @@ contracts, `verification/open.json` and `cargo xtask formal check`.
 | --- | --- | --- |
 | `tests::functions_are_found_with_owners`, lines 598 to 614, with its input `SOURCE` (lines 573 to 595) | `tests::functions_are_found_with_owners` | The names and the test module declaration unchanged; the line of a function is not recorded. The test also keys the functions in a crate of the fixture tree |
 | `tests::test_module_files_are_not_production`, lines 626 to 655 | `tests::test_module_files_are_not_production` | The keys unchanged, below the fixture crate `kernel/demo/`. The test also checks the three test module files and that all seven files are reached |
-| `tests::derives_name_the_methods_they_define`, lines 658 to 689 | `tests::derives_name_the_methods_they_define` | Unchanged. The last line of the input, `let s = "#[derive(Clone)] struct InString;";`, is not an item, which the lexical scan skipped and `syn` rejects; it is replaced by `const S: &str = "#[derive(Clone)] struct InString;";`. The unchanged input is that of `tests::a_file_that_does_not_parse_fails` |
+| `tests::derives_name_the_methods_they_define`, lines 658 to 689 | `tests::derives_name_the_methods_they_define` | Unchanged. The last line of the input, `let s = "#[derive(Clone)] struct InString;";`, is not an item, which the lexical scan skipped and `syn` rejects; it is replaced by `const S: &str = "#[derive(Clone)] struct InString;";`. The unchanged input is that of `a_file_that_does_not_parse_fails` of `xtask/src/formal/inventory.rs` |
 | `tests::default_methods_map_to_the_scanned_key`, the scan of lines 713 to 715 and 721 | `tests::default_methods_are_keyed_by_their_trait` | `src/f.rs#Ring::normalize`, below the fixture crate |
 | `tests::test_attributes_end_at_their_type`, lines 783 to 810 | `tests::test_attributes_end_at_their_type` | Unchanged |
 
@@ -79,7 +80,7 @@ The other tests of the module are new.
 - A file that is no UTF-8 regular file, does not parse, names `include` or
   is not reached fails the check. Tests:
   `tests::a_tracked_file_that_is_no_utf8_regular_file_fails`,
-  `tests::a_file_that_does_not_parse_fails`,
+  `a_file_that_does_not_parse_fails` of `xtask/src/formal/inventory.rs`,
   `tests::a_file_with_include_fails` and
   `tests::a_file_that_no_mod_reaches_fails`.
 - Functions in initializers are counted, and a production macro whose body

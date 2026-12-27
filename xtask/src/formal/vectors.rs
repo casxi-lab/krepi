@@ -10,10 +10,14 @@ use serde::Deserialize;
 use super::outcome::{self, Class, Site, Site::AxiomAudit, Site::BaseBuild, Site::TargetBuild};
 use super::toolchain::environment::{self, RunDirs, Tool::LakeEnvLean};
 use super::{Layout, base::read, guard::statement_side, lean, process, qualify, run, toolchain};
-use crate::repo::Tree;
+use crate::common::repo::Tree;
 
 /// The time that the commands of one `cargo xtask formal vectors` share.
 pub const BUDGET: Duration = Duration::from_secs(1_800);
+
+/// The test that the formal step runs in the image to replay the fixture of
+/// the test vectors with the pinned Lean.
+pub const FIXTURE: &str = "formal::vectors::tests::the_fixture_replays_with_the_pinned_lean";
 
 /// The problems of a comparison, or why it could not compare.
 pub type Found = Result<Vec<String>, String>;
@@ -235,7 +239,7 @@ fn report(root: &Path, layout: &Layout, named: Option<&String>, budget: Duration
 /// `FAILED` line for each problem, the seconds of the commands of several
 /// components and the counts, and exits with 1 on a problem.
 pub fn command(root: &Path, layout: &Layout, matches: &ArgMatches) -> std::process::ExitCode {
-    process::init();
+    crate::common::process::init();
     let lines = report(root, layout, matches.get_one("component"), BUDGET);
     let lines = lines.unwrap_or_else(|error| vec![format!("FAILED {error}")]);
     process::stop_if_asked();
@@ -254,9 +258,9 @@ mod tests {
     use std::process::{Command, ExitCode, Stdio};
 
     use super::*;
-    use crate::formal::fixture::Fixture;
+    use crate::common::scratch::Scratch;
+    use crate::formal::fixture::{Fixture, PROJECT};
     use crate::formal::toolchain::environment::Tool;
-    use crate::scratch::Scratch;
 
     /// The fixture component `fixture/sum`: its contract, its vector file,
     /// its replay module and its host results, by their paths below a root,
@@ -292,7 +296,7 @@ mod tests {
     /// The files of the fixture component with `contract`, and the Lake
     /// project files of this repository, by their paths below a root.
     fn component(contract: &str) -> Vec<(String, String)> {
-        let repository = crate::repo::root();
+        let repository = crate::common::repo::root();
         let mut files = Vec::from([CONTRACT, VECTORS, REPLAY].map(String::from))
             .into_iter()
             .zip([contract, SUM_VECTORS, SUM_REPLAY].map(String::from))
@@ -367,7 +371,7 @@ esac"#;
         let command = command.into_string().expect("a UTF-8 command");
         let mut args = command.split('\t');
         let root = PathBuf::from(args.next().expect("a root"));
-        let status = crate::formal::run(&root, &Vec::from_iter(args));
+        let status = crate::formal::run(&root, &PROJECT, &Vec::from_iter(args));
         let code = (0..=2).find(|code| ExitCode::from(*code) == status);
         std::process::exit(code.map_or(3, i32::from));
     }
@@ -971,9 +975,9 @@ esac"#;
             .split_once("::")
             .expect("a module path below the crate");
         let test = format!("{tests}::the_fixture_replays_with_the_pinned_lean");
-        assert_eq!(crate::check::FIXTURE, test);
+        assert_eq!(FIXTURE, test);
         assert_eq!(
-            crate::check::REPLAYED,
+            crate::common::command::REPLAYED,
             "test result: ok. 1 passed; 0 failed"
         );
         // The docs give the parts of the step in their order.
@@ -986,7 +990,7 @@ esac"#;
             .next()
             .expect("the section")
             .replace('\n', " ");
-        let replayed = format!("`{}`", crate::check::REPLAYED);
+        let replayed = format!("`{}`", crate::common::command::REPLAYED);
         let parts = [
             "`cargo xtask formal check`",
             "[fixture](#fixture)",
@@ -1012,7 +1016,7 @@ esac"#;
     #[ignore = "needs the pinned Lean"]
     fn the_fixture_replays_with_the_pinned_lean() {
         let scratch = Scratch::new("vectors-lean");
-        let repository = crate::repo::root();
+        let repository = crate::common::repo::root();
         let mut files = component(&contract(BLOCK));
         let manifest = fs::read_to_string(repository.join("verification/toolchain.json"));
         files.push((

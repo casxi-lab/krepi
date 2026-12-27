@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use super::lanes::{self, Stop};
 use super::{Cmd, Facts, SLOW, Status, WORKSPACES};
-use crate::formal::toolchain::is_hex;
+use crate::common::digest::is_hex;
 
 /// The ledger, at the root of the repository and outside the gate inputs.
 pub const PATH: &str = "known-failures.json";
@@ -340,7 +340,7 @@ mod tests {
     use super::super::lanes::run as run_steps;
     use super::super::{Action, Lane, Mode, Step};
     use super::*;
-    use crate::scratch::Scratch;
+    use crate::common::scratch::Scratch;
 
     const KNOWN: &str = "kernel/krepi_kernel/fdt::tests::known";
     const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -573,6 +573,6 @@ mod tests {
 
     #[test]
     fn the_committed_ledger_is_in_the_form_of_the_generator() {
-        assert!(load(&crate::repo::root()).is_ok());
+        assert!(load(&crate::common::repo::root()).is_ok());
     }
 }

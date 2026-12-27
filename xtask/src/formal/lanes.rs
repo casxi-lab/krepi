@@ -146,8 +146,8 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::common::repo::{self, Tree};
     use crate::formal::{Layout, guard, inventory, registry};
-    use crate::repo::{self, Tree};
 
     /// The path of the lanes of the tests.
     const PATH: &str = "L";

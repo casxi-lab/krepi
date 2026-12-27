@@ -20,8 +20,8 @@ use super::paths::{self, Git};
 use super::receipt::{self, Checks, Job, Merge, Part, Receipt, SCHEMA};
 use super::registry::{self, State, Target};
 use super::run::{self, Gate, Phase};
-use super::toolchain::sha256;
 use super::{base, comparator, guard, lean, mutants, premises, qualify, waiver};
+use crate::common::digest::sha256;
 
 /// The wall-clock limit of the gate, from the start of its first job to the
 /// end of its merge.

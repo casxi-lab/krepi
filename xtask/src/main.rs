@@ -2,16 +2,17 @@
 //! `cargo xtask <command>`.
 
 mod check;
+mod common;
 mod docs;
 mod formal;
 mod image;
+mod krepi;
 mod manifests;
+#[cfg(test)]
+mod parts;
 mod receipt;
 mod record;
 mod release;
-mod repo;
-#[cfg(test)]
-mod scratch;
 mod subset;
 mod suite;
 mod toolchain;
@@ -20,12 +21,8 @@ mod workflows;
 
 use std::process::ExitCode;
 
-/// A command of `cargo xtask`, possibly with subcommands of its own.
-pub struct Command {
-    pub name: &'static str,
-    pub about: &'static str,
-    pub subcommands: &'static [Command],
-}
+use common::command::Command;
+use common::repo;
 
 /// Every command that `cargo xtask` provides. The documentation check
 /// accepts a `cargo xtask` mention only when it names one of these.
@@ -136,7 +133,7 @@ fn main() -> ExitCode {
             // The command exits with 0, 2 or 120.
             ExitCode::from(u8::try_from(code).unwrap_or(2))
         }
-        ["formal", rest @ ..] => formal::run(&repo::root(), rest),
+        ["formal", rest @ ..] => formal::run(&repo::root(), &krepi::PROJECT, rest),
         ["image", rest @ ..] => image::command(&repo::root(), rest),
         ["known-failures", rest @ ..] => check::ledger::command(&repo::root(), rest),
         ["suite", rest @ ..] => suite::command(&repo::root(), rest),

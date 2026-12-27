@@ -16,7 +16,7 @@
 //! minute.
 
 use super::*;
-use crate::scratch::Scratch;
+use crate::common::scratch::Scratch;
 
 const MAIN: &str = include_str!("fixtures/input-42556330562.json");
 const CANCELLED: &str = include_str!("fixtures/input-42549850982.json");
@@ -487,7 +487,9 @@ fn the_deadline_rule_contains_the_limit_rule() {
 fn a_job_named_by_an_expression_takes_the_limit_of_its_template() {
     // The jobs of the formal workflows, as the record reads them and as the
     // committed files give them: a job of a matrix is named by its mode.
-    let read = |path: &str| fs::read_to_string(crate::repo::root().join(path)).expect("a workflow");
+    let read = |path: &str| {
+        fs::read_to_string(crate::common::repo::root().join(path)).expect("a workflow")
+    };
     let committed = read(".github/workflows/formal.yml");
     let measure = read(".github/workflows/formal-measure.yml");
     let measured = |comparator: Option<u64>| {

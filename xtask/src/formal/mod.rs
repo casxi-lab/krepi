@@ -3,8 +3,8 @@
 //! The paths and names that the formal commands share are gathered in one
 //! [`Layout`]; the modules take them from there and never spell them out
 //! themselves. The gate inputs are defined once, in [`paths`], which takes
-//! the paths that other steps of `cargo xtask check` read from the constants
-//! of those steps. The command line is read with `clap`.
+//! the paths that other steps of `cargo xtask check` read from
+//! [`crate::common::repo`]. The command line is read with `clap`.
 
 pub mod base;
 pub mod canary;
@@ -41,7 +41,8 @@ use std::process::ExitCode;
 use clap::builder::NonEmptyStringValueParser;
 use clap::{Arg, ArgAction, ArgMatches, value_parser};
 
-use crate::Command;
+use crate::common::command::Command;
+use crate::common::workspace::Edges;
 
 /// The paths and names of the repository that the formal commands use.
 #[derive(Debug, Clone, Copy)]
@@ -59,6 +60,8 @@ pub struct Layout {
     pub cases: &'static str,
     /// The extraction configuration, relative to the repository root.
     pub extraction: &'static str,
+    /// The user-space workspace, whose sources the guard counts too.
+    pub user: &'static str,
     /// The Lake project, relative to the repository root.
     pub project: &'static str,
     /// The Lake project whose Lean toolchain and Lake lock every stage takes,
@@ -110,11 +113,20 @@ pub struct Layout {
     pub waivers: &'static str,
 }
 
+/// What the caller gives the gate of its repository.
+#[derive(Clone, Copy)]
+pub struct Project {
+    /// The dependency edges that the source layout of the kernel workspace
+    /// forbids.
+    pub edges: Edges,
+}
+
 impl Layout {
     /// The layout of the production kernel.
     pub const PRODUCTION: Layout = Layout {
-        kernel: crate::manifests::KERNEL,
-        package: crate::manifests::KERNEL_PACKAGE,
+        kernel: "kernel",
+        package: "krepi-kernel",
+        user: "user",
         qualification: "verification/qualification",
         cases: "verification/qualification/cases.json",
         extraction: "verification/extraction.toml",
@@ -291,7 +303,7 @@ fn targets(matches: &ArgMatches) -> BTreeSet<String> {
 /// Entry point of `cargo xtask formal`, with the arguments that follow
 /// `formal`. A usage error exits with 2; without a subcommand, the commands
 /// are listed.
-pub fn run(root: &Path, args: &[&str]) -> ExitCode {
+pub fn run(root: &Path, project: &Project, args: &[&str]) -> ExitCode {
     let matches =
         match cli().try_get_matches_from(std::iter::once("formal").chain(args.iter().copied())) {
             Ok(matches) => matches,
@@ -304,7 +316,8 @@ pub fn run(root: &Path, args: &[&str]) -> ExitCode {
         Some(("run", matches)) => {
             let flags = (matches.get_flag("keep"), matches.get_flag("comparator"));
             let shard = matches.get_one::<String>("shard").map(String::as_str);
-            run::command(root, layout(matches), targets(matches), None, flags, shard)
+            let (targets, layout) = (targets(matches), layout(matches));
+            run::command(root, (layout, project), targets, None, flags, shard)
         }
         Some(("mutants", matches)) => {
             let target = matches.get_one::<String>("target").cloned().into_iter();
@@ -314,7 +327,7 @@ pub fn run(root: &Path, args: &[&str]) -> ExitCode {
             };
             run::command(
                 root,
-                layout(matches),
+                (layout(matches), project),
                 BTreeSet::from_iter(target),
                 Some(source),
                 (matches.get_flag("keep"), false),
@@ -345,8 +358,8 @@ pub fn run(root: &Path, args: &[&str]) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifests;
-    use crate::repo::{self, Tree};
+    use crate::common::repo::{self, Tree};
+    use crate::common::workspace;
 
     fn read(args: &[&str]) -> Result<ArgMatches, clap::Error> {
         cli().try_get_matches_from(std::iter::once("formal").chain(args.iter().copied()))
@@ -625,7 +638,7 @@ mod tests {
     #[test]
     fn a_run_with_an_unknown_argument_is_a_usage_error() {
         assert_eq!(
-            run(&repo::root(), &["run", "--frobnicate"]),
+            run(&repo::root(), &fixture::PROJECT, &["run", "--frobnicate"]),
             ExitCode::from(2)
         );
     }
@@ -726,9 +739,10 @@ mod tests {
                 "{file}"
             );
         }
-        let package = manifests::root_package(tree.text(&manifest).expect("the manifest"));
+        let package = workspace::root_package(tree.text(&manifest).expect("the manifest"));
         assert_eq!(package, Ok(Some(layout.package.to_string())));
         assert_ne!(layout.package, production.package);
+        assert_eq!(layout.user, production.user);
         let shared = |layout: &Layout| {
             let paths = [
                 layout.qualification,

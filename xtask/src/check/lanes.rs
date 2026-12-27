@@ -30,7 +30,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::{Action, Cmd, Facts, Lane, Mode, Outcome, Status, Step, ledger, signal_name};
-use crate::formal::process;
+use crate::common::process;
 
 /// What a run of the steps gives.
 pub struct Run {
@@ -398,8 +398,8 @@ pub(super) mod tests {
     use super::super::tests::ORDER;
     use super::super::{Check, failure, steps};
     use super::*;
-    use crate::formal::process::tests::probe;
-    use crate::scratch::Scratch;
+    use crate::common::process::tests::probe;
+    use crate::common::scratch::Scratch;
 
     /// The names of the internal steps that ran, in the order they ran.
     type Ran = Arc<Mutex<Vec<&'static str>>>;

@@ -52,8 +52,11 @@ use std::time::Duration;
 use clap::{Arg, ArgAction, value_parser};
 use yaml_rust2::YamlLoader;
 
-use crate::formal::{Layout, lean, process, toolchain as tools};
-use crate::repo::{Entry, Tree};
+use crate::common::command::cargo;
+use crate::common::process;
+use crate::common::repo::{Entry, Tree};
+use crate::formal::lean::lean_problems;
+use crate::formal::{Layout, toolchain as tools};
 use crate::{docs, manifests, receipt, subset, toolchain, workflows};
 
 /// The Cargo workspaces that the format, Clippy and test steps cover, as
@@ -75,19 +78,6 @@ pub const SLOW: &str = "slow_";
 /// The directory below the repository root in which each run creates the
 /// directory of its step logs.
 pub const LOGS: &str = "artifacts/check";
-
-/// The flags of every container of the formal step and of the gate besides
-/// the user, the mount and the working directory.
-pub const GATE_FLAGS: &str = "--pull never --init --read-only --tmpfs /tmp --cap-drop ALL \
-                              --security-opt no-new-privileges --network none";
-
-/// The test that the formal step runs in the image to replay the fixture of
-/// the test vectors with the pinned Lean.
-pub const FIXTURE: &str = "formal::vectors::tests::the_fixture_replays_with_the_pinned_lean";
-
-/// The start of the line of libtest that the replay passed with: an exact
-/// filter that matches no test passes as well.
-pub const REPLAYED: &str = "test result: ok. 1 passed; 0 failed";
 
 /// A command run in the repository root.
 #[derive(Debug, Clone)]
@@ -327,12 +317,6 @@ impl Report {
 pub fn signal_name(signal: i32) -> String {
     signal_hook::low_level::signal_name(signal)
         .map_or_else(|| format!("signal {signal}"), str::to_string)
-}
-
-/// The Cargo that the steps run: `CARGO`, which Cargo sets for the commands it
-/// runs, or else `cargo` from the search path.
-pub fn cargo() -> OsString {
-    std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
 }
 
 /// The same Cargo command for each of `workspaces`.
@@ -598,28 +582,6 @@ fn check_lean(root: &Path) -> Result<(), String> {
     } else {
         Err(problems.join("\n"))
     }
-}
-
-/// The problems of the source rules in the tracked Lean files of the Lake
-/// project in `tree`, each of which must be a UTF-8 regular file, with the
-/// items of its `tcb.json`, which must be read.
-pub fn lean_problems(tree: &Tree, layout: &Layout) -> Vec<String> {
-    let unread = || "it is not a tracked UTF-8 regular file".to_string();
-    let tcb = tree.text(layout.tcb).ok_or_else(unread);
-    let (items, mut problems) = match tcb.and_then(lean::load_tcb) {
-        Ok(items) => (items, Vec::new()),
-        Err(error) => (Vec::new(), vec![format!("{}: {error}", layout.tcb)]),
-    };
-    let project = format!("{}/", layout.project);
-    let own = |path: &str| !crate::formal::guard::in_calibration(path, layout);
-    let file = |path: &&str| path.starts_with(&project) && path.ends_with(".lean") && own(path);
-    for (path, _) in tree.entries().filter(|(path, _)| file(path)) {
-        match tree.text(path) {
-            Some(text) => problems.extend(lean::source_problems(path, text, &items, layout)),
-            None => problems.push(format!("{path}: {}", unread())),
-        }
-    }
-    problems
 }
 
 /// The first step in the order of the steps that failed or ended as a tool
@@ -910,8 +872,8 @@ mod tests {
     use syn::visit::Visit;
 
     use super::*;
-    use crate::formal::process::tests::{probe, with_hangup};
-    use crate::scratch::Scratch;
+    use crate::common::process::tests::{probe, with_hangup};
+    use crate::common::scratch::{self, Scratch};
 
     /// The steps in the order in which `--sequential` runs them.
     pub(super) const ORDER: [&str; 11] = [
@@ -934,7 +896,7 @@ mod tests {
 
     #[test]
     fn the_committed_workflows_pull_the_pinned_image() {
-        let mut tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+        let mut tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
         assert_eq!(image_problems(&tree), Vec::<String>::new());
         let pin = Layout::PRODUCTION.image_pin;
         let text = tree.text(pin).expect("the pin is tracked").to_string();
@@ -981,7 +943,7 @@ mod tests {
     fn the_workflows_step_checks_the_image_references() {
         // A repository that tracks the committed pin and the committed
         // workflow of the gate, which names the pinned image or a tag of it.
-        let root = crate::repo::root();
+        let root = crate::common::repo::root();
         let scratch = Scratch::temporary("workflows");
         let pin = Layout::PRODUCTION.image_pin;
         let text = std::fs::read_to_string(root.join(pin)).expect("the pin");
@@ -990,16 +952,7 @@ mod tests {
         let workflow = std::fs::read_to_string(root.join(path)).expect("the workflow");
         assert!(workflow.contains(&pinned), "{path} names {pinned}");
         scratch.write(pin, &text);
-        let git = |args: &[&str]| {
-            let status = Command::new("git")
-                .args(args)
-                .current_dir(&scratch.0)
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .status()
-                .expect("run git");
-            assert!(status.success(), "git {args:?}");
-        };
+        let git = |args: &[&str]| scratch::git(&scratch.0, args);
         git(&["init", "--quiet"]);
         let tag = format!("{repository}:latest");
         for image in [pinned.as_str(), tag.as_str()] {
@@ -1026,7 +979,7 @@ mod tests {
 
     #[test]
     fn cache_problems_reject_a_save_in_a_pull_request_workflow() {
-        let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+        let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
         assert_eq!(cache_problems(&tree), Vec::<String>::new());
         let path = ".github/workflows/a.yml";
         let sha = "0123456789abcdef0123456789abcdef01234567";
@@ -1109,7 +1062,7 @@ mod tests {
         // A repository with the committed pin and the committed workflow of
         // the gate, as in the test of the image references, and a workflow
         // that runs on pull requests and uses a cache.
-        let root = crate::repo::root();
+        let root = crate::common::repo::root();
         let scratch = Scratch::temporary("workflows-cache");
         let pin = Layout::PRODUCTION.image_pin;
         let formal = ".github/workflows/formal.yml";
@@ -1117,16 +1070,7 @@ mod tests {
             let text = std::fs::read_to_string(root.join(file)).expect("a committed file");
             scratch.write(file, &text);
         }
-        let git = |args: &[&str]| {
-            let status = Command::new("git")
-                .args(args)
-                .current_dir(&scratch.0)
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .status()
-                .expect("run git");
-            assert!(status.success(), "git {args:?}");
-        };
+        let git = |args: &[&str]| scratch::git(&scratch.0, args);
         git(&["init", "--quiet"]);
         let path = ".github/workflows/cache.yml";
         let sha = "0123456789abcdef0123456789abcdef01234567";
@@ -1606,11 +1550,11 @@ mod tests {
     #[test]
     fn slow_tests_follow_the_naming_rule() {
         // The tracked Rust sources of every workspace.
-        let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+        let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
         let mut problems = Vec::new();
         let mut files = 0;
         for (path, text) in tree.texts() {
-            let inside = (WORKSPACES.iter()).any(|ws| crate::repo::is_within(path, ws));
+            let inside = (WORKSPACES.iter()).any(|ws| crate::common::repo::is_within(path, ws));
             if inside && path.ends_with(".rs") {
                 files += 1;
                 problems.extend(slow_problems(path, text));
