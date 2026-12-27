@@ -24,13 +24,12 @@ The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it meets and its specification tests, 150 in
 all, are registered in
 [`verification/statements.json`](../../../../verification/statements.json) as
-planned: each is stated and its proof is not written. Their theorems are to be
-in the seven modules below
+proved, with their theorems in seven modules below
 [`verification/Krepi/Proofs/Vm/`](../../../../verification/Krepi/Proofs/Vm/)
 ([statements and
 proofs](../../../formal-verification.md#statements-and-proofs)), and
-[Statements of the specification](#statements-of-the-specification) plans them
-module by module. They are not obligations of the target: its refinement
+[Statements of the specification](#statements-of-the-specification) describes
+them module by module. They are not obligations of the target: its refinement
 theorems take the invariants that they need as hypotheses
 ([premises](#premises)).
 
@@ -272,19 +271,20 @@ Estimates for the budget:
   if a split is needed, `commit`, `release` and `acknowledge`, which reach the
   most, are a part of their own.
 - The lane `vm` holds the modules of the component, 22 modules of the statement
-  side, of about 6,450 lines, and the seven proof modules, with the budget of
-  2,400 s. Its modules import the specifications of the objects and page-tables
-  components and, for the alignment, those of the loading and creation
-  components, with the statement modules of the objects, page-tables and
-  loading components, and the builder of the tests of the first. The replay of
-  the 107 cases of the vector file is a separate run of
-  `cargo xtask formal vectors`, once the contract names it beside the file.
+  side, of about 6,450 lines, and its 28 proof modules, with the budget of
+  2,400 s. Its proof modules import lemma modules of the objects, page-tables
+  and loading proofs. Its modules import the specifications of the objects and
+  page-tables components and, for the alignment, those of the loading and
+  creation components, with the statement modules of the objects, page-tables
+  and loading components, and the builder of the tests of the first. The replay
+  of the 107 cases of the vector file is a separate run of `cargo xtask formal
+  vectors`, once the contract names it beside the file.
 
 ### Statements of the specification
 
-The 150 statements are to be proved in the lane, apart from the target. No
-proof module is to import one that holds a registered theorem; what several of
-them share goes into `*Lemmas` modules beside them.
+The 150 statements are proved in the lane, apart from the target. No proof
+module imports one that holds a registered theorem; what several of them share
+is in `*Lemmas` modules beside them.
 
 | Module | Statements | Plan |
 | --- | ---: | --- |

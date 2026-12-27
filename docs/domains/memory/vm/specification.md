@@ -48,7 +48,7 @@ The invariants, the properties and the alignment are stated in
 `Invariants`, `Errors`, `Properties`, `Align`, `AlignPages` and
 `AlignCreation`, and the specification tests in `Stp` below
 [`verification/Krepi/SpecTests/Vm/`](../../../../verification/Krepi/SpecTests/Vm/),
-all on the statement side. Each proposition that a theorem is to prove is a
+all on the statement side. Each proposition that a theorem proves is a
 definition there, registered in
 [`verification/statements.json`](../../../../verification/statements.json), 150
 in all: 111 of the invariants, 8 properties, 11 of the alignment and 20
