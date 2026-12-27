@@ -23,8 +23,8 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Eleven specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
-waits, dispatch and creation components, with their statements, all proved,
-and that of the vm component, with its planned statements. The dispatch
+waits, dispatch, creation and vm components, with their statements, all
+proved. The dispatch
 component has two planned targets, `dispatch` and `loader`, whose three roots
 do not exist yet, the creation component one, `creation`, of whose nine roots
 `boot_root` and `acknowledge` exist, and the vm component one, `vm`, whose
@@ -52,11 +52,10 @@ the definitions that they use, the specifications of the device tree, of
 the page tables, of the object table, of the context, of the budget ledger,
 of the capability tables, of the IPC component and of the waits component
 with their properties, their tests, the theorems that witness them and the
-refinement proofs of the eight targets, the specifications of the dispatch
-component and of the creation component with their properties, their tests,
-their witnesses and the proofs of their statements, and the specification of
-the vm component with its properties, its tests and its witnesses, whose
-planned theorems are built but not audited; and the targets, which build and
+refinement proofs of the eight targets, and the specifications of the
+dispatch component, of the creation component and of the vm component with
+their properties, their tests, their witnesses and the proofs of their
+statements; and the targets, which build and
 audit the proofs of each target in a stage of its own and then build each of
 its registered [mutants](#mutants) in a stage of its own, which its proofs must
 reject. On a pull request, a first phase records the [guard](#guard), which
