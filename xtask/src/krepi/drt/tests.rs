@@ -503,18 +503,17 @@ fn the_mutants_change_their_files_once() {
     assert_eq!(patched("a b a", "b", "c"), Ok("a c a".to_string()));
     assert!(patched("a b a", "a", "c").is_err() && patched("a", "b", "c").is_err());
     let root = crate::common::repo::root();
-    let registry =
-        registry::parse(&base::read(&root.join(Layout::PRODUCTION.registry)).expect("read"));
+    let registry = registry::parse(&base::read(&root.join(PRODUCTION.registry)).expect("read"));
     let registry = registry.expect("the target registry");
     let mutants = registry.targets.iter().flat_map(|target| &target.mutants);
     let found = Vec::from_iter(mutants.filter(|mutant| mutant.name == MUTANT));
     let [mutant] = found[..] else {
         panic!("not one mutant {MUTANT}")
     };
-    let table = base::read(&root.join(Layout::PRODUCTION.kernel).join(&mutant.file));
+    let table = base::read(&root.join(PRODUCTION.kernel).join(&mutant.file));
     assert!(patched(&table.expect("the table"), &mutant.find, &mutant.replace).is_ok());
     let (file, find, replace) = SPEC;
-    let stage = base::read(&root.join(Layout::PRODUCTION.project).join(file));
+    let stage = base::read(&root.join(PRODUCTION.project).join(file));
     assert!(patched(&stage.expect("the specification"), find, replace).is_ok());
     // The copy of a tree leaves out the entries named, and no copy
     // overwrites a tree.

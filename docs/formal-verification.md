@@ -168,7 +168,8 @@ never moved into the trusted boundary to close a gap.
 | `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context`, `budget-ledger`, `capabilities`, `ipc` and `waits` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
 | `verification/drt/` | The corpus of the differential random tests of each component that has them, `<component>/corpus.txt`: short sequences cut from seeds, each of which keeps an answer, a negative, a difference or a mutant that it shows ([corpus](#corpus)) | Present for `objects` |
-| `xtask/src/formal/` | The commands of `cargo xtask formal` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `drt`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
+| `xtask/src/formal/` | The commands of `cargo xtask formal` but `drt` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
+| `xtask/src/krepi/` | What the gate takes from this repository: its layouts and edge rules, and the command `drt` | Present |
 
 Generated Lean, extraction outputs, logs and receipts go to the ignored
 `artifacts/formal/` directory, and the Lake build directory

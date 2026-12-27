@@ -10,7 +10,6 @@ pub mod base;
 pub mod canary;
 pub mod classify;
 pub mod comparator;
-pub mod drt;
 pub mod externals;
 pub mod extract;
 #[cfg(test)]
@@ -45,7 +44,7 @@ use crate::common::command::Command;
 use crate::common::workspace::Edges;
 
 /// The paths and names of the repository that the formal commands use.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
     /// The kernel workspace, the input of extraction, relative to the
     /// repository root.
@@ -64,6 +63,9 @@ pub struct Layout {
     pub user: &'static str,
     /// The Lake project, relative to the repository root.
     pub project: &'static str,
+    /// The Lake project of the calibration, which lies inside that of
+    /// production and is no part of it.
+    pub calibration: &'static str,
     /// The Lake project whose Lean toolchain and Lake lock every stage takes,
     /// with the proofs of the qualification cases: that of production.
     pub root_project: &'static str,
@@ -94,6 +96,13 @@ pub struct Layout {
     /// The open obligations that the contracts list, relative to the
     /// repository root, or none for code that no contract describes.
     pub open: &'static str,
+    /// The description that `open` carries.
+    pub open_description: &'static str,
+    /// The latest release by which an open obligation may be closed or
+    /// lifted: the one after the release in work.
+    pub stage_limit: &'static str,
+    /// The directory of the contracts, `<domain>/<component>/contract.md`.
+    pub contracts: &'static str,
     /// The directory of the lists of survivors of the source mutants.
     pub mutants: &'static str,
     /// The shard plan, relative to the repository root.
@@ -116,64 +125,29 @@ pub struct Layout {
 /// What the caller gives the gate of its repository.
 #[derive(Clone, Copy)]
 pub struct Project {
+    /// The layout of the production kernel.
+    pub production: Layout,
+    /// The layout of the calibration target: its workspace, Lake project and
+    /// registries, with the qualification and the tools of production.
+    pub calibration: Layout,
     /// The dependency edges that the source layout of the kernel workspace
     /// forbids.
     pub edges: Edges,
+    /// The subcommands that the repository adds to those of [`COMMANDS`].
+    pub commands: &'static [Subcommand],
 }
 
-impl Layout {
-    /// The layout of the production kernel.
-    pub const PRODUCTION: Layout = Layout {
-        kernel: "kernel",
-        package: "krepi-kernel",
-        user: "user",
-        qualification: "verification/qualification",
-        cases: "verification/qualification/cases.json",
-        extraction: "verification/extraction.toml",
-        project: "verification",
-        root_project: "verification",
-        externals: "verification/externals",
-        namespace: "Krepi",
-        generated: "KrepiGen",
-        proofs: "Krepi.Proofs",
-        statements: "verification/statements.json",
-        axioms: "verification/axioms.json",
-        tcb: "verification/tcb.json",
-        triple: "aarch64-unknown-none",
-        registry: "verification/targets.json",
-        models: "verification/models.json",
-        open: "verification/open.json",
-        mutants: "verification/mutants",
-        shards: "verification/shards.json",
-        lanes: "verification/lanes.json",
-        toolchain: "verification/toolchain.json",
-        image_pin: "verification/image-pin.json",
-        tooling: "verification/tooling",
-        waivers: "verification/waivers.json",
-    };
-
-    /// The layout of the calibration target: its workspace, Lake project and
-    /// registries, with the qualification and the tools of production.
-    pub const CALIBRATION: Layout = Layout {
-        kernel: "verification/qualification/calibration",
-        package: "formal-calibration",
-        project: "verification/qualification/calibration",
-        statements: "verification/qualification/calibration/statements.json",
-        axioms: "verification/qualification/calibration/axioms.json",
-        tcb: "verification/qualification/calibration/tcb.json",
-        registry: "verification/qualification/calibration/targets.json",
-        models: "verification/qualification/calibration/models.json",
-        open: "",
-        mutants: "verification/qualification/calibration/mutants",
-        shards: "verification/qualification/calibration/shards.json",
-        lanes: "verification/qualification/calibration/lanes.json",
-        waivers: "",
-        ..Layout::PRODUCTION
-    };
+/// A subcommand of `cargo xtask formal` that the repository adds: its entry
+/// in the command table, its command line, given the text of that entry, and
+/// its entry point.
+pub struct Subcommand {
+    pub command: Command,
+    pub cli: fn(&'static str) -> clap::Command,
+    pub run: fn(&Path, &ArgMatches) -> ExitCode,
 }
 
-/// The subcommands of `cargo xtask formal`.
-pub const COMMANDS: &[Command] = &[
+/// The subcommands of `cargo xtask formal` that the gate itself has.
+pub const COMMANDS: [Command; 10] = [
     Command {
         name: "run",
         about: "Run the proof gate on a snapshot of the gate inputs, with the qualification of the tools, the extraction of the targets, the base round, the targets and, on a pull request, the guard, and write its receipt; --target NAME, which may be repeated, runs only the part of the named targets, their extraction and the phase targets, --shard NAME only the qualification job, qualification, the base run of a lane, lane/<name>, whose comparator --comparator runs after it, or a part of a formal target, target/<name>/<i>, --calibration runs the calibration target, and --keep keeps the work directory of the run",
@@ -219,16 +193,12 @@ pub const COMMANDS: &[Command] = &[
         about: "Replay the test vectors of DOMAIN/COMPONENT, or of each component whose contract names a replay, through its specification with the pinned Lean, and compare the results line by line with those that its host tests wrote",
         subcommands: &[],
     },
-    Command {
-        name: "drt",
-        about: "Run the differential random tests of the object table: --sequences N, 200 by default, random sequences from the seed --seed S, 0 by default, made with the answers of the driver of its specification, answered by the host build of the kernel library, compared step by step, with an implementation and a specification mutant that must show; --image runs them in a container of the pinned image on the test executables built here",
-        subcommands: &[],
-    },
     canary::COMMAND,
 ];
 
-/// The command line of `cargo xtask formal`, with the texts of [`COMMANDS`].
-fn cli() -> clap::Command {
+/// The command line of `cargo xtask formal`, with the texts of [`COMMANDS`]
+/// and the subcommands of `project` before the canary.
+pub(crate) fn cli(project: &Project) -> clap::Command {
     let about = |name: &str| {
         COMMANDS
             .iter()
@@ -277,7 +247,7 @@ fn cli() -> clap::Command {
         .subcommand(merge::cli(about("merge")))
         .subcommand(receipt::cli(about("receipt")))
         .subcommand(vectors::cli(about("vectors")))
-        .subcommand(drt::cli(about("drt")))
+        .subcommands((project.commands.iter()).map(|own| (own.cli)(own.command.about)))
         .subcommand(canary::cli(about("canary")))
 }
 
@@ -287,9 +257,9 @@ fn keep() -> Arg {
     clap::arg!(--keep "Keep the work directory of the run, with its export, stages and extractions")
 }
 
-/// The layout that `--calibration` selects.
-fn layout(matches: &ArgMatches) -> &'static Layout {
-    [&Layout::PRODUCTION, &Layout::CALIBRATION][usize::from(matches.get_flag("calibration"))]
+/// The layout of `project` that `--calibration` selects.
+fn layout<'a>(project: &'a Project, matches: &ArgMatches) -> &'a Layout {
+    [&project.production, &project.calibration][usize::from(matches.get_flag("calibration"))]
 }
 
 /// The targets that `cargo xtask formal run` was given, or that of its shard.
@@ -304,19 +274,21 @@ fn targets(matches: &ArgMatches) -> BTreeSet<String> {
 /// `formal`. A usage error exits with 2; without a subcommand, the commands
 /// are listed.
 pub fn run(root: &Path, project: &Project, args: &[&str]) -> ExitCode {
-    let matches =
-        match cli().try_get_matches_from(std::iter::once("formal").chain(args.iter().copied())) {
-            Ok(matches) => matches,
-            Err(error) => {
-                let _ = error.print();
-                return ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2));
-            }
-        };
+    let matches = match cli(project)
+        .try_get_matches_from(std::iter::once("formal").chain(args.iter().copied()))
+    {
+        Ok(matches) => matches,
+        Err(error) => {
+            let _ = error.print();
+            return ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2));
+        }
+    };
+    let production = &project.production;
     match matches.subcommand() {
         Some(("run", matches)) => {
             let flags = (matches.get_flag("keep"), matches.get_flag("comparator"));
             let shard = matches.get_one::<String>("shard").map(String::as_str);
-            let (targets, layout) = (targets(matches), layout(matches));
+            let (targets, layout) = (targets(matches), layout(project, matches));
             run::command(root, (layout, project), targets, None, flags, shard)
         }
         Some(("mutants", matches)) => {
@@ -327,29 +299,32 @@ pub fn run(root: &Path, project: &Project, args: &[&str]) -> ExitCode {
             };
             run::command(
                 root,
-                (layout(matches), project),
+                (layout(project, matches), project),
                 BTreeSet::from_iter(target),
                 Some(source),
                 (matches.get_flag("keep"), false),
                 None,
             )
         }
-        Some(("impact", matches)) => paths::command(root, &Layout::PRODUCTION, matches),
-        Some(("merge", matches)) => merge::command(root, layout(matches), matches),
-        Some(("receipt", matches)) => receipt::command(root, &Layout::PRODUCTION, matches),
-        Some(("guard", matches)) => guard::command(root, &Layout::PRODUCTION, matches),
+        Some(("impact", matches)) => paths::command(root, production, matches),
+        Some(("merge", matches)) => merge::command(root, layout(project, matches), matches),
+        Some(("receipt", matches)) => receipt::command(root, production, matches),
+        Some(("guard", matches)) => guard::command(root, production, matches),
         Some(("toolchain-check", matches)) => {
             let path = |name| matches.get_one::<PathBuf>(name).expect("a required option");
-            toolchain::command(root, &Layout::PRODUCTION, path("aeneas"), path("charon"))
+            toolchain::command(root, production, path("aeneas"), path("charon"))
         }
         Some(("check", matches)) => {
-            inventory::command(root, layout(matches), matches.get_flag("write"))
+            inventory::command(root, layout(project, matches), matches.get_flag("write"))
         }
-        Some(("vectors", matches)) => vectors::command(root, &Layout::PRODUCTION, matches),
-        Some(("drt", matches)) => drt::command(root, matches),
-        Some(("canary", matches)) => canary::command(root, &Layout::PRODUCTION, matches),
-        _ => {
-            let _ = cli().print_help();
+        Some(("vectors", matches)) => vectors::command(root, production, matches),
+        Some(("canary", matches)) => canary::command(root, production, matches),
+        Some((name, matches)) => {
+            let own = (project.commands.iter()).find(|own| own.command.name == name);
+            (own.expect("a subcommand of the project").run)(root, matches)
+        }
+        None => {
+            let _ = cli(project).print_help();
             ExitCode::SUCCESS
         }
     }
@@ -362,7 +337,8 @@ mod tests {
     use crate::common::workspace;
 
     fn read(args: &[&str]) -> Result<ArgMatches, clap::Error> {
-        cli().try_get_matches_from(std::iter::once("formal").chain(args.iter().copied()))
+        cli(&fixture::PROJECT)
+            .try_get_matches_from(std::iter::once("formal").chain(args.iter().copied()))
     }
 
     #[test]
@@ -378,6 +354,8 @@ mod tests {
             let matches = read(args).expect("a valid command line");
             let (_, matches) = matches.subcommand().expect("a subcommand");
             assert_eq!(matches.get_flag("calibration"), calibration);
+            let selected = [Layout::PRODUCTION, Layout::CALIBRATION][usize::from(calibration)];
+            assert_eq!(*layout(&fixture::PROJECT, matches), selected);
         }
         for (args, keep) in [
             (&["run"][..], false),
@@ -389,7 +367,7 @@ mod tests {
             let (_, matches) = matches.subcommand().expect("a subcommand");
             assert_eq!(matches.get_flag("keep"), keep, "{args:?}");
         }
-        let mut run = cli()
+        let mut run = cli(&fixture::PROJECT)
             .find_subcommand("run")
             .cloned()
             .expect("the run command");
@@ -573,8 +551,6 @@ mod tests {
             &["receipt", "a", "b"],
             &["receipt", "--calibration"],
             &["run", "--reuse"],
-            &["drt", "--kernel", "k"],
-            &["drt", "--image", "--kernel", "k", "--mutant", "m"],
         ] {
             let error = read(args).expect_err("a usage error");
             assert_eq!(error.exit_code(), 2, "{args:?}: {error}");
@@ -641,6 +617,26 @@ mod tests {
             run(&repo::root(), &fixture::PROJECT, &["run", "--frobnicate"]),
             ExitCode::from(2)
         );
+    }
+
+    #[test]
+    fn the_caller_adds_a_subcommand() {
+        const OWN: Subcommand = Subcommand {
+            command: Command {
+                name: "own",
+                about: "",
+                subcommands: &[],
+            },
+            cli: |about| clap::Command::new("own").about(about).arg(keep()),
+            run: |_, matches| ExitCode::from(7 + u8::from(matches.get_flag("keep"))),
+        };
+        let project = Project {
+            commands: &[OWN],
+            ..fixture::PROJECT
+        };
+        for (args, code) in [(&["own"][..], 7), (&["own", "--keep"], 8)] {
+            assert_eq!(run(&repo::root(), &project, args), ExitCode::from(code));
+        }
     }
 
     #[test]

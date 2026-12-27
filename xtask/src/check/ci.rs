@@ -3891,10 +3891,10 @@ fn the_lines_pull_the_pinned_image_and_require_the_formal_step() {
     );
     // The pull names the fields of the pin.
     let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
-    let pin = tree.text(crate::formal::Layout::PRODUCTION.image_pin);
+    let pin = tree.text(crate::krepi::layout::PRODUCTION.image_pin);
     let pinned = crate::formal::toolchain::image_pin(pin.expect("the pin"));
     assert!(pinned.is_some());
-    assert!(PULL.contains(crate::formal::Layout::PRODUCTION.image_pin));
+    assert!(PULL.contains(crate::krepi::layout::PRODUCTION.image_pin));
     // A job whose check is not after the pull.
     let check = format!("exec bash {DEADLINE} 13m 90s cargo xtask check {CHECK_RECEIPT}");
     let job = parse(&format!(

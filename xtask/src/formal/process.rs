@@ -132,7 +132,7 @@ fn stop_watching(watched: &[libc::pid_t]) {
 /// group and waits up to [`GROUP_END`] for the group to be empty. A failure
 /// to start the command, to watch it or to keep its output is an
 /// [`Ended::Failed`]; a command that did not start has no output files.
-pub(super) fn run(spec: &Spec) -> Ran {
+pub(crate) fn run(spec: &Spec) -> Ran {
     let paths = [log_path(spec, "stdout"), log_path(spec, "stderr")];
     let begin = spec.begin;
     // A stop signal ends the gate before the command starts, or finds its

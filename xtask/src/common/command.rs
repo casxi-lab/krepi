@@ -5,6 +5,7 @@
 use std::ffi::OsString;
 
 /// A command of `cargo xtask`, possibly with subcommands of its own.
+#[derive(Clone, Copy)]
 pub struct Command {
     pub name: &'static str,
     pub about: &'static str,

@@ -1,6 +1,7 @@
 //! The direction of the references between the parts of xtask: the common
 //! library names only itself, the proof gate only the common library and
-//! itself. The commands may name every part.
+//! itself, and what is of krepi alone those two and itself, no command. The
+//! commands may name every part.
 //!
 //! The check follows the `mod` declarations from `main.rs` and reads every
 //! token of a part, test code and macro bodies included. It resolves each
@@ -16,10 +17,15 @@ use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 
 /// Each part, by the module at the crate root that holds it, with the modules
 /// at the crate root that it may name.
-const PARTS: [(&str, &[&str]); 2] = [("common", &["common"]), ("formal", &["common", "formal"])];
+const PARTS: [(&str, &[&str]); 3] = [
+    ("common", &["common"]),
+    ("formal", &["common", "formal"]),
+    ("krepi", &["common", "formal", "krepi"]),
+];
 
-/// The names of krepi alone that no part may have: the crate of this
-/// repository that xtask depends on and the constants of `krepi/workspace.rs`.
+/// The names of krepi alone, which only a part that may name `krepi` has: the
+/// crate of this repository that xtask depends on and the constants of
+/// `krepi/workspace.rs`.
 const KREPI: [&str; 5] = ["krepi_tools", "KERNEL", "KERNEL_PACKAGE", "USER", "ABI"];
 
 /// The sources by their paths below `xtask/src`.
@@ -153,7 +159,9 @@ impl Scan<'_> {
                 }
                 "pub" if at(i + 1) == "(" && at(i + 3) == ")" => next = i + 4,
                 _ if part.is_none() => {}
-                name if KREPI.contains(&name) => {
+                name if KREPI.contains(&name)
+                    && part.is_some_and(|(_, may)| !may.contains(&"krepi")) =>
+                {
                     self.problems
                         .push(format!("{file}:{line}: names {name} of krepi"));
                 }
@@ -292,7 +300,10 @@ fn a_reference_against_the_direction_fails() {
                 "check.rs",
                 "use crate::formal::run;\nuse crate::krepi;\nuse krepi_tools::x;\n",
             ),
-            ("krepi.rs", ""),
+            (
+                "krepi/mod.rs",
+                "use crate::common::repo;\nuse crate::formal;\nuse krepi_tools::KERNEL;\n",
+            ),
             ("common/mod.rs", "pub mod repo;\n"),
             ("common/repo.rs", "pub(crate) fn root() {}\n"),
             (
@@ -309,8 +320,10 @@ fn a_reference_against_the_direction_fails() {
         sources.insert(file.into(), text.into());
         problems(&sources)
     };
-    assert_eq!(with("krepi.rs", ""), Vec::<String>::new());
-    let (common, gate) = ("common/repo.rs", "formal/run.rs");
+    let (common, gate, krepi) = ("common/repo.rs", "formal/run.rs", "krepi/mod.rs");
+    // Every source as it stands: what each part may name.
+    let own = "pub(crate) fn root() {}\n";
+    assert_eq!(with(common, own), Vec::<String>::new());
     for (file, text, problem) in [
         // The common library names the gate; the gate names what is only of krepi.
         (
@@ -333,6 +346,16 @@ fn a_reference_against_the_direction_fails() {
             gate,
             "use crate::Command;",
             "formal may not name crate::Command",
+        ),
+        (
+            krepi,
+            "use crate::check::ci;",
+            "krepi may not name crate::check::ci",
+        ),
+        (
+            krepi,
+            "use super::Command;",
+            "krepi may not name super::Command",
         ),
         // Through `super`, a group, a rename, a glob and an inline module.
         (

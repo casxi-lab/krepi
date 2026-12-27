@@ -1174,6 +1174,7 @@ fn whole<'a>(mut text: &'a str, form: &str) -> Option<Vec<&'a str>> {
 /// the reverse, two descriptions or definitions of one, of which its module is
 /// one, and a copy without a definition.
 fn entries<'a>(
+    layout: &Layout,
     premise: &Premise,
     lines: &'a [String],
 ) -> (BTreeMap<&'a str, &'a str>, Vec<String>) {
@@ -1197,11 +1198,7 @@ fn entries<'a>(
         let own = ["copy#", "generated", "const."];
         let own = own.iter().any(|of| name.starts_with(of));
         // Of a module of the repository each constant has lines of its own.
-        let ours = [
-            "",
-            Layout::PRODUCTION.namespace,
-            Layout::PRODUCTION.generated,
-        ];
+        let ours = ["", layout.namespace, layout.generated];
         let module = key
             .strip_prefix("module.")
             .filter(|rest| whole(rest, "C").is_some());
@@ -1268,13 +1265,14 @@ const SHOWN: usize = 8;
 /// its `premise`, `ours`, and those that `provider` printed, `theirs`: the
 /// lines of each side are whole ([`entries`]), and both have the same.
 fn differences(
+    layout: &Layout,
     premise: &Premise,
     (consumer, ours): (&Target, &[String]),
     (provider, theirs): (&Target, &[String]),
 ) -> Vec<String> {
     let mut found = Vec::new();
     let [ours, theirs] = [(consumer, ours), (provider, theirs)].map(|(target, lines)| {
-        let (entries, problems) = entries(premise, lines);
+        let (entries, problems) = entries(layout, premise, lines);
         found.extend(
             problems
                 .iter()
@@ -1320,6 +1318,7 @@ fn difference(a: &str, b: &str) -> String {
 /// problem, as are a premise that no other target proves, a side that is
 /// missing, not whole or there twice, and one of no premise.
 pub fn compared(
+    layout: &Layout,
     targets: &[Target],
     waived: &BTreeSet<String>,
     verified: &dyn Fn(&str) -> bool,
@@ -1374,7 +1373,7 @@ pub fn compared(
         } else if let ([ours], [theirs]) = (&ours[..], &theirs[..]) {
             if found.is_empty() {
                 let (ours, theirs) = ((consumer, &ours.lines[..]), (provider, &theirs.lines[..]));
-                found = differences(premise, ours, theirs);
+                found = differences(layout, premise, ours, theirs);
             }
         } else {
             let absent = given.iter().filter(|(_, sides)| sides.is_empty());
@@ -2265,7 +2264,7 @@ def abs (c : Nat) : Nat := kindOf c";
         let against = |name: &str, ours: &[String], theirs: &[String]| {
             let at = PREMISES.iter().position(|premise| *premise == name);
             let premise = &targets[1].premises[at.expect("a premise")];
-            differences(premise, (&targets[1], ours), (&targets[0], theirs))
+            differences(&LAYOUT, premise, (&targets[1], ours), (&targets[0], theirs))
         };
         let sides = |name: &str| {
             [PremiseSide::Consumer, PremiseSide::Provider].map(|side| printed(side, name).lines)
@@ -2402,7 +2401,8 @@ const.Nat[]|const.N-t[]|line 1 not whole or not in its place";
         let alone = "only q printed value copy#3 (Krepi.Statements.P.Agrees)".to_string();
         assert!(against("Adds", &adds, &adds[..adds.len() - 1]).contains(&alone));
         // A premise that no other target proves is a problem, not left out.
-        let (found, left) = super::compared(&targets[1..], &BTreeSet::new(), &|_| true, &[]);
+        let (found, left) =
+            super::compared(&LAYOUT, &targets[1..], &BTreeSet::new(), &|_| true, &[]);
         assert_eq!((found.len(), left.len()), (PREMISES.len(), 0));
         let more = against("Adds", &adds[..1], &adds);
         assert!(more.len() == SHOWN + 1 && more[SHOWN].ends_with(" more differences"));
