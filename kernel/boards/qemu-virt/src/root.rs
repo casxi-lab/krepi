@@ -61,7 +61,7 @@ pub const COMMITTED_PAGES: u64 = 256;
 
 /// The root's limit of private pages of loaded images, 510, the most that a
 /// root plan charges: the 494 pages of the range of its segments and the 16 of
-/// its stack; until the boot takes it from the loading part of that record.
+/// its stack; until the boot takes it from `root_private_pages` of that record.
 pub const LOADED_PAGES: u64 = (ROOT_IMAGE_END - ROOT_IMAGE_START) / PAGE_SIZE + ROOT_STACK_PAGES;
 
 /// The number of the boot CPU, which makes the first return.
@@ -451,7 +451,9 @@ pub struct Parts<'b> {
 /// # Panics
 ///
 /// Panics as [`stop_creation`] does at the first error of the core, with
-/// `per-CPU record missing` before `percpu::install`, and as its steps do.
+/// `root pages misaligned` when a physical base is off a page boundary or a
+/// page of the plan lies beyond 64 bits, with `per-CPU record missing` before
+/// `percpu::install`, and as its steps do.
 ///
 /// # Safety
 ///
@@ -499,7 +501,7 @@ pub unsafe fn boot(
         let info = BootInfo::new(parts.directory, &[]);
         // SAFETY: the MMU is on with the direct map, and the private allocation
         // of the plan is carved and unused, as the caller vouches; no plan
-        // reads or writes its pages, which no `TTBR` reaches yet.
+        // reads or writes its pages, which no lower tables map yet.
         unsafe { fill_private(parts.directory, plan, parts.bundle, private, &info) }
     };
     let publish = || publish_code(plan, bundle_base, published);
@@ -542,9 +544,9 @@ unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
 ///
 /// # Safety
 ///
-/// As for [`segments`], but for the references: `step` is the last that the
-/// core gave for the process in `slot`, and it holds the only one to a segment
-/// that is alive. No CPU has a translation of the segment.
+/// As for [`segments`]; `step` is the last that the core gave for the process
+/// in `slot`. No `TTBR0_EL1` holds the set of the segment, and no TLB holds a
+/// translation made from it.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
     let address = segment_address(range, slot);
@@ -556,10 +558,10 @@ unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
     // at a time, each through the one `Pool` that this function makes for it.
     // The pages belong to no allocation of the Rust program, so the stores need
     // the provenance of none.
-    // The plan of the copy holds the only live reference to the set and reads
-    // an entry only before its own steps write it, as `Pool::new` asks; that
-    // `mmu::apply` may store under it is the open question that the `SAFETY`
-    // comments of `krepi_arch::mmu` state. The plan of a page holds none.
+    // No reference to the set is alive while the steps store: the plan of the
+    // copy holds one to its source alone, the lower kernel set, and the plan of
+    // a page none. So the open question of `krepi_arch::mmu` about a plan that
+    // borrows the set that it writes does not arise here.
     let mut pool = unsafe { mmu::Pool::<KERNEL_TABLES>::new(address) };
     match step {
         Step::CloneKernel(plan) => {
