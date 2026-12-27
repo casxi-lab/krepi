@@ -248,14 +248,14 @@ theorem fits_mprotect_map {k : Kind} (h : Fits rows x c)
   obtain ⟨q, sw⟩ := quiet_map (l := ⟨w.page, w.frame, k⟩) h hr hm live h1
     (by simpa using Nat.lt_of_lt_of_le h2 h3) hp slot hk (by simp [hc, Cursor.region, e])
     (by simp [transit, hc, Cursor.inTransit]) tw (by simp [hc])
-  have at_ (u : Nat) (hu : w.page + 1 ≤ u) : (x.map ⟨w.page, w.frame, k⟩).leafAt u = x.leafAt u :=
+  have stays (u : Nat) (hu : w.page + 1 ≤ u) : (x.map ⟨w.page, w.frame, k⟩).leafAt u = x.leafAt u :=
     (leafAt_map ..).trans (ite_eq_right (by simp; omega))
-  rw [← next_congr (x := x.map ⟨w.page, w.frame, k⟩) fun u hu _ => at_ u hu]
+  rw [← next_congr (x := x.map ⟨w.page, w.frame, k⟩) fun u hu _ => stays u hu]
   cases hn : (x.map ⟨w.page, w.frame, k⟩).next (·.kind != k) w.region (w.page + 1) w.stop with
   | none => exact fits_idle q fun _ => sw
   | some w' =>
     exact next_mprotect_fits q hr sw hm live hk (Nat.le_succ_of_le h1) h3
-      (fun u hu hu' => (later u hu hu').imp fun _ hl => (at_ u hu).trans hl) (e ▸ hn)
+      (fun u hu hu' => (later u hu hu').imp fun _ hl => (stays u hu).trans hl) (e ▸ hn)
 
 /-! ## A page unmapped -/
 
@@ -263,7 +263,7 @@ theorem fits_mprotect_map {k : Kind} (h : Fits rows x c)
 it is that the cursor `cu` is settled. -/
 theorem fits_unmap (h : Fits rows x c) (hr : x.reset = false) (hm : r ∈ x.head.regions)
     (e : r.start = w.region) (h1 : pageOf r.start ≤ w.page)
-    (h2 : w.page < pageOf r.start + r.pages) (hl : x.leafAt w.page = some l)
+    (h2 : w.page < pageOf r.start + r.pages) (hat : x.leafAt w.page = some l)
     (hf : l.frame = w.frame) (ht : transit x c = []) {cu : Cursor}
     (hcu : cu.inTransit c = [w.frame]) (hcv : cu.region = some w.region)
     (sw : ∀ q ∈ x.head.regions,
@@ -273,7 +273,7 @@ theorem fits_unmap (h : Fits rows x c) (hr : x.reset = false) (hm : r ∈ x.head
     Fits rows (withCursor (x.unmap w.page) (some cu)) c := by
   have hin : r.contains (addressOf w.page) = true :=
     (contains_page (h.shape.rows.shape r hm).1 _).mpr ⟨h1, h2⟩
-  obtain ⟨hl, hlp⟩ := (leafAt_eq_some h.shape.pages).mp hl
+  obtain ⟨hl, hlp⟩ := (leafAt_eq_some h.shape.pages).mp hat
   have mem {m : Leaf} (hm : m ∈ (x.unmap w.page).leaves) : m ∈ x.leaves ∧ m.page ≠ w.page := by
     simpa [Space.unmap] using hm
   have new : transit (withCursor (x.unmap w.page) (some cu)) c = [w.frame] := hcu
@@ -307,13 +307,9 @@ theorem fits_unmap (h : Fits rows x c) (hr : x.reset = false) (hm : r ∈ x.head
     settled ⟨?_, ?_, others⟩⟩
   · rcases h.mapped hr f hc with ⟨m, hm, rfl⟩ | hn
     · by_cases hp : m.page = w.page
-      · refine .inr ?_
-        have : m = l := by
-          have := (leafAt_eq_some h.shape.pages).mpr ⟨hm, hp⟩
-          rw [(leafAt_eq_some h.shape.pages).mpr ⟨hl, hlp⟩] at this
-          exact (Option.some.inj this).symm
-        rw [new, this, hf]
-        exact List.mem_cons_self
+      · obtain rfl := Option.some.inj
+          (((leafAt_eq_some h.shape.pages).mpr ⟨hm, hp⟩).symm.trans hat)
+        exact .inr (by rw [new, hf]; exact List.mem_cons_self)
       · exact .inl ⟨m, by simpa [withCursor, Space.unmap] using ⟨hm, hp⟩, rfl⟩
     · rw [ht] at hn; exact absurd hn List.not_mem_nil
   · have old := h.counts hr q hq
@@ -469,11 +465,7 @@ theorem acknowledge_decommit_zero (h : s.Holds) (e : s.resolve p = .ok i)
   obtain ⟨-, ⟨r, hm, er, -⟩, ⟨-, hf, -⟩, -⟩ := hs
   obtain ⟨kernel, hk, hp⟩ := returnPage_eq h e hf hm er
   refine ⟨hf, kernel, hk, ?_⟩
-  have hn : (((returned s i w.frame kernel).changeSpace i (lowered w.region)).spaceAt i).next
-      (fun _ => true) w.region (w.page + 1) w.stop =
-        (s.spaceAt i).next (fun _ => true) w.region (w.page + 1) w.stop := by
-    rw [spaceAt_self (s := returned s i w.frame kernel) hl]; rfl
-  simp only [State.acknowledge, e, hc, bind, Except.bind, pure, Except.pure, hp, hn]
+  simp only [State.acknowledge, e, hc, bind, Except.bind, pure, Except.pure, hp, next_returned hl]
   cases (s.spaceAt i).next (fun _ => true) w.region (w.page + 1) w.stop <;>
     simp only [give_eq, settle_eq, changeSpace_changeSpace, Option.map_none, Option.map_some,
       stepOf]
@@ -501,11 +493,7 @@ theorem acknowledge_release_zero (h : s.Holds) (e : s.resolve p = .ok i)
   obtain ⟨-, ⟨r, hm, er, ⟨hr, hstop⟩, -⟩, -, hf, -⟩ := hs
   obtain ⟨kernel, hk, hp⟩ := returnPage_eq h e hf hm er
   refine ⟨hf, kernel, hk, r, hm, er, hr, hstop, ?_⟩
-  have hn : (((returned s i w.frame kernel).changeSpace i (lowered w.region)).spaceAt i).next
-      (fun _ => true) w.region (w.page + 1) w.stop =
-        (s.spaceAt i).next (fun _ => true) w.region (w.page + 1) w.stop := by
-    rw [spaceAt_self (s := returned s i w.frame kernel) hl]; rfl
-  simp only [State.acknowledge, e, hc, bind, Except.bind, pure, Except.pure, hp, hn]
+  simp only [State.acknowledge, e, hc, bind, Except.bind, pure, Except.pure, hp, next_returned hl]
   cases (s.spaceAt i).next (fun _ => true) w.region (w.page + 1) w.stop <;>
     simp only [give_eq, endRelease_eq, changeSpace_changeSpace, Cursor.plan]
 
@@ -529,9 +517,7 @@ theorem acknowledge_revoke {f left : Nat} (h : s.Holds) (e : s.resolve p = .ok i
     exact filter_frame (a := []) (by have := fits.shape.chain; rwa [hch] at this)
   simp only [State.acknowledge, e, hc, bind, Except.bind, pure, Except.pure, hr, hrest]
   match rest, left with
-  | [], _ => simp [settle_eq, revokeNext, stepOf]
-  | _ :: _, 0 => simp [settle_eq, revokeNext, stepOf]
-  | _ :: _, 1 => simp [settle_eq, revokeNext, stepOf]
+  | [], _ | _ :: _, 0 | _ :: _, 1 => simp [settle_eq, revokeNext, stepOf]
   | _ :: _, n + 2 => simp [give_eq, revokeNext, stepOf]
 
 /-! ## The invariants after `acknowledge` -/
@@ -595,8 +581,7 @@ theorem acknowledge_ok (h : s.Holds) (e : s.resolve p = .ok i) {cu : Cursor}
 theorem acknowledge_total (h : s.Holds) (e : s.resolve p = .ok i)
     (hc : (s.spaceAt i).head.inFlight = true) : ∃ s' step, s.acknowledge p = .ok (s', step) := by
   obtain ⟨cu, hc⟩ := Option.isSome_iff_exists.mp hc
-  obtain ⟨s', step, he, -⟩ := acknowledge_ok h e hc
-  exact ⟨s', step, he⟩
+  exact (acknowledge_ok h e hc).imp fun _ hs => hs.imp fun _ => And.left
 
 /-- An `acknowledge` that succeeds is one with a plan in flight, for a reference that resolves. -/
 theorem acknowledge_cursor {step : Step} (he : s.acknowledge p = .ok (s', step)) :
@@ -617,16 +602,8 @@ theorem acknowledge_holds (h : s.Holds) {step : Step} (he : s.acknowledge p = .o
   obtain ⟨rfl, -⟩ := Prod.mk.inj (Except.ok.inj (he.symm.trans ht))
   exact hold
 
-/-- A successful call of `acknowledge` keeps the invariants. -/
-theorem acknowledge_step (h : s.Holds) (hs : State.StepBy .acknowledge s s') : s'.Holds := by
-  obtain ⟨call, hcall, -, he⟩ := hs
-  cases call <;> simp only [Call.entry, reduceCtorEq] at hcall
-  next p =>
-    simp only [State.call] at he
-    cases ha : s.acknowledge p with
-    | error => simp [ha, Except.map] at he
-    | ok r =>
-      simp only [ha, Except.map, Except.ok.injEq] at he
-      exact he ▸ acknowledge_holds h ha
+/-- `acknowledge` keeps the invariants, as a call. -/
+theorem acknowledge_step (h : s.Holds) : State.StepBy .acknowledge s s' → s'.Holds
+  | ⟨.acknowledge _, _, _, e⟩ => (map_fst_ok.1 e).elim fun _ e => acknowledge_holds h e
 
 end Krepi.Proofs.Vm.AcknowledgeLemmas

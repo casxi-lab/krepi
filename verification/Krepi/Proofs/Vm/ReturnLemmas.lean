@@ -1,9 +1,7 @@
 module
 
-public import Krepi.Proofs.Vm.FitsLemmas
 public import Krepi.Proofs.Vm.KernelLemmas
 public import Krepi.Proofs.Vm.OperationLemmas
-public import Krepi.Proofs.Vm.PoolLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -20,7 +18,7 @@ the return leaves, for a state on which the invariants hold:
   each operation.
 
 It also holds what the entries that return a frame or take some share: the step that a cursor gives
-(`stepOf`), and what a step `count` writes (`only_count`).
+(`stepOf`), and what a step `count` writes (`only_count`) and leaves of the usages (`usage_count`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -73,9 +71,7 @@ theorem changeSpace_congr {g g' : Space → Space} (e : g (s.spaceAt i) = g' (s.
 theorem isOk_of_resolve (e : s.resolve p = .ok i) :
     (s.kernel.table.resolve p .process).isOk = true := by
   unfold State.resolve at e
-  split at e
-  · next h => rw [h]; rfl
-  · cases e
+  split at e <;> simp_all [Except.isOk, Except.toBool]
 
 /-- In a state with a process a step `count` is one of the composed layer. -/
 theorem apply_count (h : s.Holds) (ho : s.occupied i = true) (c : CountedItem) (n : UInt64)
@@ -97,6 +93,49 @@ theorem only_count (h : s.Holds) (e : s.resolve p = .ok i) {item : CountedItem} 
     fun j hj => (oth j hj).1, fun j hj => (oth j hj).2⟩
   · simp [State.changeSpace]
   · rw [spaceAt_changeSpace]; exact ite_eq_right fun hn => hj hn.1
+
+/-- **The usages after a step `count`** of the item of the frames of kind `k`, with a pool `q` whose
+chain holds as many frames of the kind more, or less, and as many of the other. -/
+theorem usage_count (h : s.Holds) (e : s.resolve p = .ok i) {k : FrameKind} {n : UInt64}
+    {d : Direction} (hc : s.kernel.count p k.item n d false = .ok kernel) {q : Pool}
+    {contents : List Nat} {g : Space → Space}
+    (same : ∀ j, j ≠ k → q.heldBy i j = s.pool.heldBy i j)
+    (moved : match d with
+      | .charge => q.heldBy i k = s.pool.heldBy i k + n.toNat
+      | .credit => q.heldBy i k + n.toNat = s.pool.heldBy i k)
+    (cap : q.heldBy i .committed ≤ s.config.vmPageCap.toNat)
+    (untaken : (g (s.spaceAt i)).untaken = (s.spaceAt i).untaken)
+    (outside : (g (s.spaceAt i)).outside = (s.spaceAt i).outside) :
+    Usage (State.changeSpace { s with kernel, pool := q, contents } i g) i := by
+  obtain ⟨rfl, ho, hl⟩ := resolve_ok h e
+  obtain ⟨-, -, -, own, -, -, ctl, oth, amount⟩ := count_effect (holds_iff.mp h).1.kernel hc
+  have key (j : FrameKind) (m : Nat)
+      (u : s.Uses p.slot.toNat j.item (s.pool.heldBy p.slot.toNat j + m)) :
+      ((recordIn kernel p.slot.toNat).get j.item.item).ordinary.toNat =
+          q.heldBy p.slot.toNat j + m ∧
+        ((recordIn kernel p.slot.toNat).get j.item.item).control.toNat = 0 ∧
+        (kernel.heldAt p.slot.toNat).get j.item = q.heldBy p.slot.toNat j + m := by
+    obtain ⟨u1, u2, u3⟩ := u
+    change ((recordIn s.kernel p.slot.toNat).get j.item.item).ordinary.toNat = _ at u1
+    by_cases hj : j = k
+    · subst hj
+      refine ⟨?_, (congrArg _ ctl).trans u2, ?_⟩ <;> cases d <;>
+        dsimp only at moved amount <;> omega
+    · obtain ⟨a, b⟩ := oth j.item (by cases j <;> cases k <;> simp_all [FrameKind.item])
+      rw [same j hj, a, b]
+      exact ⟨u1, u2, u3⟩
+  have hx := spaceAt_self (s := { s with kernel, pool := q, contents }) hl g
+  obtain ⟨u, -, v, o⟩ := ((holds_iff.mp h).2.2 _ hl).2
+  have own' : (State.changeSpace { s with kernel, pool := q, contents } p.slot.toNat g).ownerAt
+      p.slot.toNat = s.ownerAt p.slot.toNat := own _
+  unfold Usage
+  rw [hx, own']
+  change _ ∧ _ ∧ State.Uses _ _ _ (_ + (g (s.spaceAt p.slot.toNat)).untaken +
+    (g (s.spaceAt p.slot.toNat)).outside) ∧
+      if _ then (g (s.spaceAt _)).untaken = 0 else (g (s.spaceAt _)).outside = 0
+  rw [untaken, outside, Nat.add_assoc]
+  rw [Nat.add_assoc] at v
+  exact ⟨key .committed 0 u, cap, key .loaded _ v, o⟩
 
 /-! ## The state after the return -/
 
@@ -148,54 +187,20 @@ theorem usage_returned (h : s.Holds) (e : s.resolve p = .ok i) {k : FrameKind}
     (untaken : (g (s.spaceAt i)).untaken = (s.spaceAt i).untaken)
     (outside : (g (s.spaceAt i)).outside = (s.spaceAt i).outside) :
     Usage ((returned s i f kernel).changeSpace i g) i := by
-  obtain ⟨rfl, ho, hl⟩ := resolve_ok h e
-  have hx := spaceAt_self (s := returned s p.slot.toNat f kernel) hl g
+  obtain ⟨-, ho, hl⟩ := resolve_ok h e
   obtain ⟨a, b, hab⟩ := List.append_of_mem hf
   have hd := (fits_of_holds h hl ho).shape.chain
   rw [hab] at hd
-  have held (k' : FrameKind) : s.pool.heldBy p.slot.toNat k' =
-      ((returned s p.slot.toNat f kernel).changeSpace p.slot.toNat g).pool.heldBy p.slot.toNat k' +
-        if k = k' then 1 else 0 := by
-    change _ = ((returned s p.slot.toNat f kernel).pool.chainAt p.slot.toNat).countP _ + _
-    rw [chainAt_returned, Pool.heldBy, hab, filter_frame hd]
+  have held (j : FrameKind) : (s.pool.giveBack i f).heldBy i j + (if k = j then 1 else 0) =
+      s.pool.heldBy i j := by
+    rw [Pool.heldBy, (chainAt_giveBack s.pool i f i).trans (ite_eq_left rfl), Pool.heldBy, hab,
+      filter_frame hd]
     simp only [List.countP_append, List.countP_cons, beq_iff_eq]
     omega
-  obtain ⟨-, -, -, own, -, -, ctl, oth, -, ord, cnt⟩ :=
-    count_effect (holds_iff.mp h).1.kernel hc
-  obtain ⟨⟨u1, u2, u3⟩, cap, ⟨v1, v2, v3⟩, o⟩ := ((holds_iff.mp h).2.2 _ hl).2
-  have one : (1 : UInt64).toNat = 1 := rfl
-  have hc' := held .committed
-  have hl' := held .loaded
-  rw [one] at ord cnt
-  have own' : ((returned s p.slot.toNat f kernel).changeSpace p.slot.toNat g).ownerAt
-      p.slot.toNat = s.ownerAt p.slot.toNat := own _
-  unfold Usage
-  rw [hx, own']
-  change _ ∧ _ ∧ _ ∧ if _ then (g (s.spaceAt _)).untaken = 0 else (g (s.spaceAt _)).outside = 0
-  change _ ∧ _ ∧ State.Uses _ _ _
-    (_ + (g (s.spaceAt p.slot.toNat)).untaken + (g (s.spaceAt p.slot.toNat)).outside) ∧ _
-  rw [untaken, outside]
-  cases k
-  · obtain ⟨r, t⟩ := oth .loadedPages (by simp [FrameKind.item])
-    simp only [ite_true, reduceCtorEq, ite_false, Nat.add_zero] at hc' hl'
-    refine ⟨⟨?_, ?_, ?_⟩, ?_, ⟨?_, ?_, ?_⟩, o⟩
-    · exact Nat.add_right_cancel (ord.trans (u1.trans hc'))
-    · exact (congrArg _ ctl).trans u2
-    · exact cnt.trans (by rw [show FrameKind.committed.item = .committedPages from rfl]; omega)
-    · exact Nat.le_trans (by omega) cap
-    · exact (congrArg (·.ordinary.toNat) r).trans (hl' ▸ v1)
-    · exact (congrArg (·.control.toNat) r).trans v2
-    · exact t.trans (hl' ▸ v3)
-  · obtain ⟨r, t⟩ := oth .committedPages (by simp [FrameKind.item])
-    simp only [ite_true, reduceCtorEq, ite_false, Nat.add_zero] at hc' hl'
-    refine ⟨⟨?_, ?_, ?_⟩, ?_, ⟨?_, ?_, ?_⟩, o⟩
-    · exact (congrArg (·.ordinary.toNat) r).trans (hc' ▸ u1)
-    · exact (congrArg (·.control.toNat) r).trans u2
-    · exact t.trans (hc' ▸ u3)
-    · exact hc' ▸ cap
-    · exact Nat.add_right_cancel (ord.trans (v1.trans (by omega)))
-    · exact (congrArg _ ctl).trans v2
-    · exact cnt.trans (by rw [show FrameKind.loaded.item = .loadedPages from rfl]; omega)
+  refine usage_count (contents := s.contents.set f 0) h e hc
+    (fun j hj => (Nat.add_zero _).symm.trans ((congrArg _ (ite_eq_right hj.symm).symm).trans
+      (held j))) ((congrArg _ (ite_eq_left rfl).symm).trans (held k)) ?_ untaken outside
+  exact Nat.le_trans (Nat.le.intro (held .committed)) ((holds_iff.mp h).2.2 _ hl).2.2.1
 
 /-- **The invariants after the return of a frame** and a change of the space of its process that
 leaves no commit in progress and keeps the private pages to take and outside the pool: they hold
@@ -259,16 +264,20 @@ theorem returnPage_eq (h : s.Holds) (e : s.resolve p = .ok i) {k : FrameKind}
     | some r => pure _) = _
   rw [hs]
   refine congrArg Except.ok (Prod.ext (changeSpace_congr ?_) rfl)
-  have : (s.spaceAt i).head.regions.map
-      (fun q => if q.start = w.region then { r with count := r.count - 1 } else q) =
-      (s.spaceAt i).head.regions.map
-        (fun q => if q.start = w.region then { q with count := q.count - 1 } else q) := by
-    refine List.map_congr_left fun q hq => ?_
+  have (q : Region) (hq : q ∈ (s.spaceAt i).head.regions) :
+      (if q.start = w.region then { r with count := r.count - 1 } else q) =
+        if q.start = w.region then { q with count := q.count - 1 } else q := by
     split
     · next hs => rw [eq_of_start rows hq hr (hs.trans hw.symm)]
     · rfl
   exact congrArg (fun l => ({ s.spaceAt i with
-    head := { (s.spaceAt i).head with regions := l } } : Space)) this
+    head := { (s.spaceAt i).head with regions := l } } : Space)) (List.map_congr_left this)
+
+/-- The next page of an operation stays with the return of a frame, which changes no leaf. -/
+theorem next_returned (hl : i < s.spaces.length) {q : Leaf → Bool} {v region page stop : Nat} :
+    (((returned s i f kernel).changeSpace i (lowered v)).spaceAt i).next q region page stop =
+      (s.spaceAt i).next q region page stop := by
+  rw [spaceAt_self (s := returned s i f kernel) hl]; rfl
 
 /-- The shape of a space does not read its cursor. -/
 theorem shape_withCursor (h : Shape rows x c) (o : Option Cursor) : Shape rows (withCursor x o) c :=
