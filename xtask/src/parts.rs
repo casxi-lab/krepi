@@ -133,7 +133,7 @@ impl Scan<'_> {
                 "path" if at(i.wrapping_sub(1)) == "[" && at(i.wrapping_sub(2)) == "#" => {
                     path = Some(at(i + 2).trim_matches('"'));
                 }
-                "{" | "(" | "[" | "" if token != "" => open.push(false),
+                "{" | "(" | "[" => open.push(false),
                 "}" | ")" | "]" => {
                     if open.pop() == Some(true) {
                         here.pop();
@@ -149,25 +149,21 @@ impl Scan<'_> {
                     self.problems
                         .push(format!("{file}:{line}: names the crate {name}"));
                 }
-                start @ ("crate" | "super" | "self") => {
-                    // `self` alone is a value.
-                    if start != "self" || at(i + 1) == "::" {
-                        let mut paths = Vec::new();
-                        next = expand(&tokens, i, &[], &mut paths);
-                        let (name, may) = part.expect("a part");
-                        for path in paths {
-                            let written = path.join("::");
-                            let problem = match resolve(&here, &path) {
-                                Some(to)
-                                    if to.first().is_some_and(|m| may.contains(&m.as_str())) =>
-                                {
-                                    continue;
-                                }
-                                Some(_) => format!("{name} may not name {written}"),
-                                None => format!("cannot resolve {written}"),
-                            };
-                            self.problems.push(format!("{file}:{line}: {problem}"));
-                        }
+                // `self` alone is a value.
+                start @ ("crate" | "super" | "self") if start != "self" || at(i + 1) == "::" => {
+                    let mut paths = Vec::new();
+                    next = expand(&tokens, i, &[], &mut paths);
+                    let (name, may) = part.expect("a part");
+                    for path in paths {
+                        let written = path.join("::");
+                        let problem = match resolve(&here, &path) {
+                            Some(to) if to.first().is_some_and(|m| may.contains(&m.as_str())) => {
+                                continue;
+                            }
+                            Some(_) => format!("{name} may not name {written}"),
+                            None => format!("cannot resolve {written}"),
+                        };
+                        self.problems.push(format!("{file}:{line}: {problem}"));
                     }
                 }
                 _ => {}
