@@ -421,18 +421,21 @@ Its proofs and its budget:
   part is 1.5 times the most seconds that the part took in three runs on the
   standard runner, rounded up to a minute, at most 1,800 s and at least 1.25
   times those seconds, and the parts of a target have at most 7,200 s in all.
-  No run has measured the parts yet, so each has 1,800 s. The lane `waits`
-  holds the modules of the statement side of the component and of its proofs,
-  those of the refinement among them, with the budget of 2,400 s. It imports
-  the specifications, with their invariants, and lemma modules of the proofs
-  of the objects, capabilities, context and IPC components, and the fixtures
-  of the IPC specification tests; through those of the IPC component it
-  imports the specification of the budget-ledger component, with its
-  invariants, and lemma modules of its proofs as well. Its guards replay the
-  three vectors of a property over every order in about 30 s of its build on a
-  Darwin host, the largest single part of the statement side, and the replay
-  of the 799 cases of the vector file takes about 30 s there, a separate run
-  of `cargo xtask formal vectors`.
+  The number of parts is the least for which no part takes more than 1,440 s:
+  at the pace of these runs one part of all 30 would take 1,850 s to 2,360 s.
+  In the three runs part 1 took 844 s, 1,195 s and 1,276 s and part 2 1,188 s,
+  846 s and 1,282 s, so each has a budget of 1,800 s. The lane `waits` holds
+  the modules of the statement side of the component and of its proofs, those
+  of the refinement among them, with the budget of 2,400 s; in the same runs
+  it took 858 s to 900 s. It imports the specifications, with their
+  invariants, and lemma modules of the proofs of the objects, capabilities,
+  context and IPC components, and the fixtures of the IPC specification tests;
+  through those of the IPC component it imports the specification of the
+  budget-ledger component, with its invariants, and lemma modules of its
+  proofs as well. Its guards replay the three vectors of a property over every
+  order in about 30 s of its build on a Darwin host, the largest single part
+  of the statement side, and the replay of the 799 cases of the vector file
+  takes about 30 s there, a separate run of `cargo xtask formal vectors`.
 
 ## Trusted boundary
 
@@ -571,10 +574,20 @@ of its bits and not 0. The table describes the edits.
 | `cancel-direct-keys-missing` | 126 | The end of a direct wait stages the neighbours of the thread in the waiter queue in the place of those in the direct queue | Refinement of `cancel` |
 | `write-unused-registers` | - | A completion without values writes its code into the registers of the values, in the place of 0 | Refinement of `Completion::write` |
 
-The source mutants that `cargo xtask formal mutants` generates from the
-functions of the target with all nine operators
-([source mutants and survivors](../../../formal-verification.md#source-mutants-and-survivors))
-have not run yet.
+Of the source mutants that `cargo xtask formal mutants` generates from the
+functions of the target with all nine operators ([source mutants and
+survivors](../../../formal-verification.md#source-mutants-and-survivors)), 566
+in all, 553 are killed, none is untranslated, 13 do not build and none
+survives
+([`verification/mutants/waits.json`](../../../../verification/mutants/waits.json)).
+The 13 that do not build are 12 constants that index an array beyond its end
+and one that subtracts below 0, which the compiler refuses. Of the killed, 517
+fail with an error of a proof itself; 18 only because a proof uses up its
+heartbeats, 11 of them that of `Context::set_return_registers`, which shows
+that the proof does not finish and not that its theorem is false; and 18, the
+two for each of nine conditions, only because the function that the condition
+calls is then called nowhere and no longer generated, so that its own theorem
+does not build, which says nothing of the function that holds the condition.
 
 ### Specification mutations
 
