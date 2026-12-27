@@ -1069,9 +1069,7 @@ mod tests {
         );
         assert_eq!(
             open_json("The description.", &[]),
-            format!(
-                "{{\n  \"schema\": 1,\n  \"description\": \"The description.\",\n  \"entries\": []\n}}\n"
-            )
+            "{\n  \"schema\": 1,\n  \"description\": \"The description.\",\n  \"entries\": []\n}\n"
         );
         // Only the contracts of the components count.
         for path in [
