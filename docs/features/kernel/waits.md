@@ -29,7 +29,34 @@ tests:
   - kernel/src/waits/tests/writes.rs
 suites:
   - qemu-boot
-theorems: none
+theorems:
+  - Krepi.Proofs.Waits.Refinement.Notifications.signal
+  - Krepi.Proofs.Waits.Refinement.Notifications.wait
+  - Krepi.Proofs.Waits.Refinement.Deadlines.sleep
+  - Krepi.Proofs.Waits.Refinement.WaitSets.checkSource
+  - Krepi.Proofs.Waits.Refinement.WaitSets.waitSetAdd
+  - Krepi.Proofs.Waits.Refinement.WaitSets.waitSetRemove
+  - Krepi.Proofs.Waits.Refinement.WaitSets.sources
+  - Krepi.Proofs.Waits.Refinement.WaitSets.waitSetWait
+  - Krepi.Proofs.Waits.Refinement.Records.begin
+  - Krepi.Proofs.Waits.Refinement.Records.deliver
+  - Krepi.Proofs.Waits.Refinement.Records.complete
+  - Krepi.Proofs.Waits.Refinement.Deadlines.firstDeadline
+  - Krepi.Proofs.Waits.Refinement.Records.sourceReady
+  - Krepi.Proofs.Waits.Refinement.Release.drain
+  - Krepi.Proofs.Waits.Refinement.Release.revoked
+  - Krepi.Proofs.Waits.Refinement.Release.unpause
+  - Krepi.Proofs.Waits.Refinement.Release.cancel
+  - Krepi.Proofs.Waits.Refinement.Results.completionWrite
+  - Krepi.Proofs.Waits.Refinement.Provided.waitsBegin
+  - Krepi.Proofs.Waits.Refinement.Provided.waitsDeliver
+  - Krepi.Proofs.Waits.Refinement.Provided.waitsComplete
+  - Krepi.Proofs.Waits.Refinement.Provided.waitsSourceReady
+  - Krepi.Proofs.Waits.Refinement.Provided.completionWriteReturns
+  - Krepi.Proofs.Waits.Refinement.Settled.waitersSettled
+  - Krepi.Proofs.Waits.Refinement.Settled.waitSetsLinked
+  - Krepi.Proofs.Waits.Refinement.Notices.bootNoticesCurrent
+  - Krepi.Proofs.Waits.Refinement.Notices.stepNoticesCurrent
 related:
   - krepi.kernel.capabilities
   - krepi.kernel.context
@@ -66,9 +93,11 @@ at EL1. Host tests alone call the other seven: `sleep`, `wait_set_remove`,
 So the status is `implemented` for the module, whose
 [entries](../../domains/ipc-waits/waits/contract.md#entry-points) all exist and
 answer the frozen vectors of the component. Its composition in production
-belongs to the features of the modules that compose it, and the refinement of
-its code is not proved yet ([Verification](#verification)). The component
-belongs to the [domain](../../domains/ipc-waits/README.md) IPC and waits.
+belongs to the features of the modules that compose it. The refinement of its
+code is proved under the premises of the
+[proof path](../../domains/ipc-waits/waits/proof.md)
+([Verification](#verification)). The component belongs to the
+[domain](../../domains/ipc-waits/README.md) IPC and waits.
 
 ## Interface
 
@@ -576,10 +605,12 @@ the thread, once. The next wait of the thread on its wait set blocks.
   or the scheduler. Two vectors run every order of eight and of seven actions
   against a model of one wait, 90,720 orders in all; its file `orders.rs` makes
   one order of each of the 984 different sequences of calls of the entries, and
-  400 orders of a fixed seed whole. CI does not compare the results with the
-  answers of the [specification](../../domains/ipc-waits/waits/specification.md)
-  yet. No vector has a wait on a wait set that blocks, and none revokes the
-  source of a copied capability after its delivery: the tests above cover both.
+  400 orders of a fixed seed whole. `cargo xtask formal vectors` compares the
+  results with the answers of the
+  [specification](../../domains/ipc-waits/waits/specification.md)
+  ([test vectors](../../formal-verification.md#test-vectors)). No vector has a
+  wait on a wait set that blocks, and none revokes the source of a copied
+  capability after its delivery: the tests above cover both.
   The [porting record](../../porting/waits.md#tests-carried-over) gives the 32
   vectors without a case and what is left out of the 10 that are replayed in
   part.
@@ -592,21 +623,28 @@ the thread, once. The next wait of the thread on its wait set blocks.
   `DeadlineTable` and `Source` outside the module, which their private fields
   refuse, and a derive of `Clone` on `WaitRecord`, `WaitSet`, `Notifications`
   and `DeadlineTable`, which the guards of the module refuse.
-- **Proofs.** No theorem covers the 17 entries. The planned target `waits` of
-  `verification/targets.json` names them and `Completion::write` as its roots:
-  the pinned tools translate them, and Lean accepts the definitions without a
-  warning. The proof target `ipc` ([IPC](ipc.md#verification)) proves the
-  functions that read a wait and its links in the queue of an endpoint, write
-  these links, and write back and drop the copies, and
-  [assumes](../../domains/ipc-waits/ipc/proof.md#assumptions) what it needs of
-  `begin`, `deliver`, `complete`, `source_ready` and `Completion::write`. The
-  specification of the component and its statements are proved, and the
-  refinement of the 18 roots is stated in [planned
-  statements](../../domains/ipc-waits/waits/proof.md), whose proof is an open
-  obligation of the module. The qualification crate has cases for the [code
+- **Proofs.** The proof target `waits` of `verification/targets.json` has the
+  17 entries and `Completion::write` as its roots. For each root, a theorem
+  listed in `theorems` states that the function returns what the specification
+  gives, for a write entry the state of the copies after it and the keys that
+  it stages, or its error in the same order, and that a failure writes
+  nothing, for every input of its machine widths, under the premises of the
+  [proof path](../../domains/ipc-waits/waits/proof.md#premises). Five more
+  state of `begin`, `deliver`, `complete`, `source_ready` and
+  `Completion::write` what the proof target `ipc` ([IPC](ipc.md#verification))
+  [assumes](../../domains/ipc-waits/ipc/proof.md#assumptions) of its own
+  copies of them, two what the records of a state in which the invariants hold
+  read as, and two that a premise of seven entries holds after the boot and
+  after each write entry. The gate builds and audits the theorems and runs the
+  registered mutants of the target, which the proofs reject. The specification
+  of the component and its statements are proved. The target `ipc` proves the
+  function that reads a wait and those that write back and drop the copies. No
+  theorem covers the constructors of the state and of the copies, `Waits::new`
+  and `WaitCopies::new`; `Source::endpoint`; the functions of `ipc_rig`; or the
+  composition of the entries by their callers, which are open obligations. The
+  qualification crate has cases for the [code
   shapes](../../domains/ipc-waits/waits/proof.md#code-shapes) that the proof
-  path lists; a shape of the module that no case records gets one before the
-  target is registered as formal.
+  path lists.
 - **QEMU.** After its call ([IPC](ipc.md#verification)) the case
   `budget-schedule` of `cargo xtask qemu-boot` makes three waits of the same two
   threads on one notification at EL1, through the test composition: a signal
