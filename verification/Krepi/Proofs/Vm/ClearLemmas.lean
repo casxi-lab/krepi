@@ -9,8 +9,8 @@ import Mathlib.Util.CountHeartbeats
 A decommit and a step of a release work alike: for each page, its unmap and the zero plan of its
 frame, whose acknowledgement returns the frame. This module proves the two together:
 
-- `Cleared` says what the return of the frames of a list of leaves leaves of a state, whatever the
-  cursor; `cleared_trans` puts two such lists together;
+- `Cleared` relates a state to the one after the pages of a list of leaves have been unmapped and
+  their frames returned, whatever the cursors; `cleared_trans` puts two such lists together;
 - `clear_page`: the two acknowledgements of one page, and what the second gives: the next page of
   the operation, or its end (`Ending`);
 - `clear_run`: the run from any page whose unmap is in flight, by an induction on the pages left;

@@ -283,7 +283,7 @@ theorem next_returned (hl : i < s.spaces.length) {q : Leaf → Bool} {v region p
 theorem shape_withCursor (h : Shape rows x c) (o : Option Cursor) : Shape rows (withCursor x o) c :=
   shape_head h rfl h.length h.rows fun _ _ r hr hc => ⟨r, hr, hc⟩
 
-/-- The rows with a page less in the count of a region cover the pages that they covered. -/
+/-- A page less in the count of a region keeps `Swept` and `SweptFrom`, which read no count. -/
 theorem swept_lowered (h : Swept x) (v : Nat) : Swept (lowered v x) := by
   intro q hq l hl hc
   obtain ⟨r, hr, rfl⟩ := mem_change.1 hq
@@ -317,7 +317,7 @@ theorem shape_filter (h : Shape rows x c) (hf : ∀ l ∈ x.leaves, l.frame ≠ 
   counted := h.counted
 
 /-- **The space after the return of the frame in transit of a region**, whose count falls by one
-with it, has no frame in transit. -/
+with it, is quiet for the chain without the frame. -/
 theorem quiet_return (h : Fits rows x c) (hr : x.reset = false) {v : Nat} (ht : transit x c = [f])
     (hv : x.head.cursor.bind (·.region) = some v) (hf : ∀ l ∈ x.leaves, l.frame ≠ f) :
     Quiet rows (lowered v x) (c.filter (·.frame != f)) where

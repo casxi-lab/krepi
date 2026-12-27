@@ -605,8 +605,8 @@ theorem quiet_marked (q : Quiet rows x c) (hr : r ∈ x.head.regions) :
     obtain rfl := eq_of_start q.shape.rows hg hr e
     exact ⟨rfl, rfl, rfl, Nat.min_le_left _ _⟩
 
-/-- After the write-back of a step of a release, the pages of the region from its progress before
-the step on may have a leaf. -/
+/-- After the write-back of a step of a release, no page of the region before the progress that it
+had before the step has a leaf, and no page of another region before the progress of that one. -/
 theorem sweptFrom_marked (q : Quiet rows x c) (hr : r ∈ x.head.regions) (sw : Swept x) :
     SweptFrom (marked r x) r.start (pageOf r.start + r.progress) := by
   intro g' hg' l hl hc

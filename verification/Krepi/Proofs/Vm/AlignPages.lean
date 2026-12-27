@@ -164,7 +164,7 @@ public theorem plansApply : PlansApply := by
 
 /-! ## The steps without a plan of the tables -/
 
-/-- A step `count` leaves every slot with its owner. -/
+/-- A step `count` does not change whether a slot holds a process. -/
 private theorem occupied_count (h : s.Holds) {q : ObjectRef} {c : CountedItem} {n : UInt64}
     {d : Direction} (e : s.kernel.apply (.count q c n d false) = some (.ok s'.kernel)) :
     s'.occupied i = s.occupied i := by
@@ -176,7 +176,7 @@ private theorem occupied_count (h : s.Holds) {q : ObjectRef} {c : CountedItem} {
   rw [occupied_eq, occupied_eq]
   exact congrArg Option.isSome ((count_effect (holds_iff.1 h).1.kernel e).2.2.2.1 i)
 
-/-- A call leaves every slot with its owner. -/
+/-- A call does not change whether a slot holds a process. -/
 private theorem occupied_call {c : Call} (h : s.Holds)
     (e : (countOf s c).elim (some (.ok s.kernel)) s.kernel.apply = some (.ok s'.kernel)) :
     s'.occupied i = s.occupied i := by

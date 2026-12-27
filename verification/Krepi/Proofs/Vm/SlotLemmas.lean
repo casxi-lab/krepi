@@ -13,7 +13,8 @@ state, the frames of the pool and the usages read of a slot its space and its ch
 is what they say of an occupied slot, for its space `x` and its chain `c`, in the form in which a
 step uses it: a frame with its kind is a member of the chain, a leaf a member of the leaves, and
 `Settled` a case for each cursor. `holds_iff` splits the invariants into the parts `Base`,
-`Frames`, `Fits` for each slot and `Usage` for each slot, and `holds_of_only` puts them together
+`Frames`, `SlotOk` for each slot, which is `Fits` or an empty slot without a process, and `Usage`
+for each slot, and `holds_of_only` puts them together
 again after a step that writes for one process slot alone (`Only`), from what is new of that slot.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
@@ -522,7 +523,8 @@ theorem only_changeSpace (h : s.Holds) (f : Space → Space) : Only s (s.changeS
     fun _ _ => rfl, fun _ _ => rfl⟩
 
 /-- **The invariants after a change of the space of an occupied slot** that keeps its private pages
-to take and outside the pool. -/
+to take and outside the pool: they hold when the new space fits the chain and the frames that a
+commit has in transit in it read 0. -/
 theorem holds_changeSpace (h : s.Holds) (ho : s.occupied i = true) {f : Space → Space}
     (untaken : (f (s.spaceAt i)).untaken = (s.spaceAt i).untaken)
     (outside : (f (s.spaceAt i)).outside = (s.spaceAt i).outside)

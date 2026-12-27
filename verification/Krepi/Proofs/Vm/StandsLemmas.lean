@@ -58,7 +58,8 @@ structure Stands (T : Tables .lower 32) (base : UInt64) (bits : UInt8) (p : Pool
   level2 : T.G base (slotAddress 0) → ∃ k ∈ x.head.slots, T.P base (slotAddress k)
   used : T.usedTables + toBuild T base x.head = x.tables
 
-/-- A table set represents a process when it stands for its space. -/
+/-- `Represents` holds of a table set and a process slot exactly when the slot is occupied, its
+tables have not been reset, and the set stands for its space. -/
 theorem represents_iff : Represents T base bits s i ↔ s.occupied i = true ∧
     (s.spaceAt i).reset = false ∧ Stands T base bits s.pool (s.spaceAt i) :=
   ⟨fun ⟨h1, h2, a, b, c, d, e, f, g, h⟩ => ⟨h1, h2, a, b, c, d, e, f, g, h⟩,
@@ -182,8 +183,8 @@ private theorem unmapped (H : Stands T base bits p x) (sh : Shape rows x c) {q :
   exact leafAt_eq_none.1 hq l hl (page_inj (low sh l hl) h2 e.symm)
 
 /-- **The map of a page of the window without a leaf, in a recorded slot, to a frame of the pool**
-succeeds, and the set after its plan stands for the space with the leaf, when the page was the only
-one of its slot that a commit had still to map or another is left. -/
+succeeds, and the set after its plan stands for the space with the leaf, when each other slot in
+which a commit had a page still to map has one in that space too. -/
 theorem map_stands (H : Stands T base bits p x) (sh : Shape rows x c) (hx : x.reset = false)
     (ha : p.base.toNat % PAGE_SIZE = 0) {q f : Nat} (h1 : VM_START ≤ addressOf q)
     (h2 : addressOf q < VM_END) (hq : x.leafAt q = none) (hk : slotOf q ∈ x.head.slots)

@@ -40,7 +40,7 @@ variable {s s' : State} {i : Nat} {p : ObjectRef}
 /-! ## The commit of a creation -/
 
 /-- A process that the objects component creates with `pages` private pages waits for as many
-takes, and its creation leaves the pool. -/
+takes, and its creation does not change the pool. -/
 theorem spawn_awaits {creator : ObjectRef} {shares : Limits} {pages caps : UInt64} (h : s.Holds)
     (e : s.other (.kernel (.spawn creator shares pages caps false)) = some s') :
     s'.pool = s.pool ∧ ∃ child : ObjectRef,
@@ -153,9 +153,10 @@ theorem commit_counts {c c' : Creation.State} {decode : Creation.ClassDecoding}
 
 /-! ## The takes -/
 
-/-- **The takes of a creation**: for a process with `n` pages left to take and as many free frames,
-`n` takes succeed. They give the frames of the top of the stack in its order and link each at the
-head of the chain, and they change nothing else of the pool nor of the objects component. -/
+/-- **The takes of a creation**: for a process with `n` pages left to take and at least as many free
+frames, `n` takes succeed. They give the frames of the top of the stack in its order and link each
+at the head of the chain. No page is then left to take, and the other chains and the state of the
+objects component are as they were. -/
 theorem takes_ok {n : Nat} (h : s.Holds) (hr : s.Running p)
     (hc : (s.spaceAt p.slot.toNat).head.inFlight = false)
     (hu : (s.spaceAt p.slot.toNat).untaken = n) (hn : n ≤ s.pool.stack.length) :

@@ -208,7 +208,7 @@ theorem found_first (x : Space) (v q stop : Nat) :
     obtain ⟨m, e, h1, h2, h3, -, -, h4⟩ := this
     exact ⟨m, e, h1, h2, h4.trans (found_cons h2 h3).symm⟩
 
-/-- The plans of a run that has two for each leaf. -/
+/-- A run that has two plans for each leaf has twice as many plans as leaves. -/
 theorem length_pairs {α : Type} (l : List Leaf) (a b : Leaf → α) :
     (l.flatMap fun m => [a m, b m]).length = 2 * l.length := by
   simp [List.length_flatMap, List.map_const', Nat.mul_comm]
@@ -359,7 +359,7 @@ structure Rekinded (k : Kind) (q stop : Nat) (x y : Space) : Prop where
   rest : ∀ f : Nat → Bool, (∀ u, q ≤ u → u < stop → f u = false) →
     y.leaves.filter (f ·.page) = x.leaves.filter (f ·.page)
 
-/-- Nothing changes on no page. -/
+/-- For an empty range of pages the space is as it was. -/
 theorem rekinded_refl (k : Kind) (stop : Nat) (x : Space) : Rekinded k stop stop x x :=
   ⟨fun u => (ite_eq_right (by omega)).symm, fun _ _ => rfl⟩
 
@@ -404,7 +404,8 @@ theorem rekinded_step {m : Leaf} (hm : x.leafAt q = some m) (hq : q < stop)
     refine List.filter_congr fun l _ => ?_
     by_cases e : l.page = q <;> simp [e, hq]
 
-/-- The plans of an `mprotect` for the leaves of the pages from `q` below `stop`. -/
+/-- The plans of an `mprotect` to the kind `k` for the pages from `q` below `stop`: two for each
+leaf of another kind, its unmap and its map with the same frame. -/
 def rekinds (k : Kind) (x : Space) (q stop : Nat) : List Plan :=
   ((found x q stop).filter (·.kind != k)).flatMap fun l =>
     [.unmap (addressOf l.page), .map (addressOf l.page) l.frame k]
@@ -464,7 +465,8 @@ theorem mprotect_run {v : Nat} (h : s.Holds) (e : s.resolve p = .ok i) (hq : q �
       rw [hc, rekinds, a6, found_congr fun u hu _ => (stays u hu).2.symm]
       exact runs_plan e1 (runs_plan e2 b2 _) _
 
-/-- The kind that the statements read of a protection is that of the entry. -/
+/-- For a valid protection without the execute bit, the kind that the statements read of it is that
+of the entry. -/
 theorem kindAsked_eq {m : UInt64} (h1 : protectionValid m = true)
     (h2 : protectionExecutes m = false) : kindAsked m = protectionKind m := by
   simp only [protectionValid, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h1

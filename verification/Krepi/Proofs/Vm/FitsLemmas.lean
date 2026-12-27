@@ -7,8 +7,9 @@ import Mathlib.Util.CountHeartbeats
 # VM: what a change of the VM head keeps of the invariants of a slot
 
 `SlotLemmas.Fits` is what the invariants say of the space and the chain of an occupied process slot.
-Between two operations, and while an unmap is in flight, no frame is in transit; `Quiet` and `Swept`
-are then all that `Fits` says but for the cursor. For such a space this module proves:
+Between two operations, and while an unmap is in flight, no frame is in transit; `Quiet` is then
+what `Fits` says but for the cursor and the pages that a release has passed; of those pages it says
+`Swept` while no release is in progress. For such a space this module proves:
 
 - a new row, a row that changes and a row that goes keep `Quiet`;
 - `Fits` holds with no cursor, with the cursor of the next page of a decommit, of an `mprotect` or
@@ -97,7 +98,8 @@ theorem shape_head (h : Shape rows x c) {t : Regions} (es : t.slots = x.head.slo
     rw [es]
     exact k.used
 
-/-- A quiet space fits with a cursor that is settled and has no frame in transit. -/
+/-- A quiet space fits with a cursor that is settled and has no frame in transit, when no page that
+a release has passed, as the cursor gives it, is mapped. -/
 theorem fits_withCursor {o : Option Cursor} (q : Quiet rows x c)
     (ht : transit (withCursor x o) c = [])
     (sw : x.reset = false → ∀ r ∈ x.head.regions, ∀ l ∈ x.leaves,
@@ -111,12 +113,12 @@ theorem fits_withCursor {o : Option Cursor} (q : Quiet rows x c)
   swept := sw
   settled := st
 
-/-- A quiet space fits without a cursor. -/
+/-- A quiet and swept space fits without a cursor. -/
 theorem fits_idle (q : Quiet rows x c) (sw : x.reset = false → Swept x) :
     Fits rows (withCursor x none) c :=
   fits_withCursor q rfl (fun e r hr l hl hc => sw e r hr l hl hc) trivial
 
-/-- A quiet space that has no cursor fits. -/
+/-- A quiet and swept space that has no cursor fits. -/
 theorem fits_of_quiet (q : Quiet rows x c) (e : x.head.cursor = none)
     (sw : x.reset = false → Swept x) : Fits rows x c := by
   have := fits_idle q sw
@@ -258,8 +260,8 @@ theorem endRelease_fits (q : Quiet rows x c) (hx : x.reset = false) (hr : r ∈ 
     exact fits_idle (quiet_remove q hr none) fun _ g hg => sw g (mem_remove.1 hg).1
   · exact fits_idle q fun _ => sw
 
-/-- The end of a step of a release clears the cursor and changes the rows alone, of which it takes
-that of a region that is released. -/
+/-- The end of a step of a release clears the cursor and otherwise changes the rows alone: the row
+of the region leaves when its pages are all examined or its count is 0. -/
 theorem ended_eq (r : Region) (x : Space) : (ended r x).head.cursor = none ∧
     (ended r x).head.slots = x.head.slots ∧ (ended r x).leaves = x.leaves ∧
     (ended r x).tables = x.tables ∧ (ended r x).reset = x.reset ∧
@@ -271,8 +273,8 @@ theorem ended_eq (r : Region) (x : Space) : (ended r x).head.cursor = none ∧
 
 /-! ## The next page of an operation -/
 
-/-- A quiet space fits with the cursor of the next page of a decommit, whose later pages are
-committed. -/
+/-- A quiet and swept space fits with the cursor of the next page of a decommit in a live region,
+whose later pages are committed. -/
 theorem next_decommit_fits (q : Quiet rows x c) (hx : x.reset = false) (sw : Swept x)
     (hr : r ∈ x.head.regions) (hl : r.phase = .live) {page stop : Nat}
     (hp : pageOf r.start ≤ page) (hs : stop ≤ pageOf r.start + r.pages)
@@ -292,8 +294,8 @@ theorem slot_of_leaf (h : Shape rows x c) (hx : x.reset = false) (hr : r ∈ x.h
   have h2 := (contains_iff r _).1 hc
   exact (h.counted hx).mapped l hl (by omega) (by omega)
 
-/-- A quiet space fits with the cursor of the next page of an `mprotect`, whose later pages are
-committed. -/
+/-- A quiet and swept space fits with the cursor of the next page of an `mprotect` in a live region,
+whose later pages are committed. -/
 theorem next_mprotect_fits (q : Quiet rows x c) (hx : x.reset = false) (sw : Swept x)
     (hr : r ∈ x.head.regions) (hl : r.phase = .live) {kind : Kind}
     (hk : kind = .userReadWrite ∨ kind = .userReadOnly) {page stop : Nat}
@@ -318,7 +320,8 @@ def SweptFrom (x : Space) (v page : Nat) : Prop :=
   ∀ g ∈ x.head.regions, ∀ l ∈ x.leaves, g.contains (addressOf l.page) = true →
     (if v = g.start then page else pageOf g.start + g.progress) ≤ l.page
 
-/-- A quiet space fits with the cursor of the next page of a step of a release. -/
+/-- A quiet space fits with the cursor of the next page of a step of a release, when it is swept up
+to the page from which the step goes on (`SweptFrom`). -/
 theorem next_release_fits (q : Quiet rows x c) (hx : x.reset = false) (hr : r ∈ x.head.regions)
     (hp : r.isPending = true) {page : Nat} (sw : SweptFrom x r.start page)
     (h : pageOf r.start ≤ page) {w : Work}

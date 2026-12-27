@@ -57,7 +57,7 @@ theorem resolve_count {q : ObjectRef} {item : CountedItem} {n : UInt64} {d : Dir
 
 /-! ## The space of the process of a call -/
 
-/-- A change that leaves the space of the slot leaves the state. -/
+/-- A change that keeps the space of the slot as it was keeps the whole state as it was. -/
 theorem changeSpace_self {g : Space → Space} (e : g (s.spaceAt i) = s.spaceAt i) :
     s.changeSpace i g = s :=
   (changeSpace_congr (g' := id) e).trans (by simp [State.changeSpace])

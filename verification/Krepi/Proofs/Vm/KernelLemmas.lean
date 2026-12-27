@@ -50,7 +50,8 @@ def recordIn (k : Kernel) (i : Nat) : QuotaRecord :=
 /-- The two items that the `vm` component counts. -/
 def Paged (c : CountedItem) : Prop := c = .committedPages ∨ c = .loadedPages
 
-/-- A step from `k` to `k'` keeps the bounds of the layer. -/
+/-- After a step from `k` to `k'` the layer is well-formed and booted, and has the capacities
+of `k`. -/
 structure Stable (k k' : Kernel) : Prop where
   wellFormed : k'.WellFormed
   caps : k'.table.caps = k.table.caps
@@ -288,9 +289,11 @@ private theorem count_state {p : ObjectRef} {c : CountedItem} {n : UInt64} {d : 
   obtain ⟨x, r, audit, hx, hl, -, hf, e⟩ := count_ok h
   exact ⟨x, r, audit, hx, ((liveAt_iff _ _).1 hl).1, hf, by cases d <;> exact e⟩
 
-/-- What the step `count` leaves: the process is that of its slot; every other slot is as it was,
-and of this one the owner, the other items, and of the item its limit and its control usage; the
-ordinary usage and the abstract count of the item have the pages more, or less. -/
+/-- What a step `count` that succeeds leaves: a well-formed layer with its capacities, the owner of
+every slot, and the record and the abstract counts of every other slot. Of the slot of the process
+it leaves the other counted items, and of the item its limit and its control usage. The ordinary
+usage and the abstract count of the item have the pages more, within the limit, or less, at most
+the ordinary usage. -/
 theorem count_effect {p : ObjectRef} {c : CountedItem} {n : UInt64} {d : Direction}
     (hk : k.WellFormed) (h : k.count p c n d false = .ok k') :
     k'.WellFormed ∧ k'.table.caps = k.table.caps ∧ k'.booted = k.booted ∧
@@ -335,7 +338,7 @@ theorem count_effect {p : ObjectRef} {c : CountedItem} {n : UInt64} {d : Directi
       ⟨credit_ne hf (hne e he), (held_get_sub ..).trans (by rw [ite_eq_right he]; rfl)⟩, hle,
       by omega, (held_get_sub ..).trans (by rw [ite_eq_left rfl]; rfl)⟩
 
-/-- The step `count` keeps every reference that resolves, and makes no other resolve. -/
+/-- The step `count` keeps every reference that resolves to a process, and makes no other do so. -/
 theorem count_resolve {p r : ObjectRef} {c : CountedItem} {n : UInt64} {d : Direction} {a : Bool}
     (h : k.count p c n d a = .ok k') :
     (k'.table.resolve r .process).isOk = (k.table.resolve r .process).isOk := by
@@ -378,7 +381,7 @@ private theorem count_run {p : ObjectRef} {c : CountedItem} {n : UInt64} {d : Di
       WriteSet.commit, bind, Except.bind, pure, Except.pure, Bool.false_eq_true, ite_false] <;>
     exact ⟨_, rfl⟩
 
-/-- A charge within the limit succeeds. -/
+/-- A charge within the limit succeeds for a reference that resolves. -/
 theorem count_charge {p : ObjectRef} {c : CountedItem} {n : UInt64} (_hk : k.WellFormed)
     (hr : (k.table.resolve p .process).isOk = true)
     (hn : ((recordIn k p.slot.toNat).get c.item).ordinary.toNat + n.toNat ≤
@@ -387,7 +390,7 @@ theorem count_charge {p : ObjectRef} {c : CountedItem} {n : UInt64} (_hk : k.Wel
   obtain ⟨x, e, hx⟩ := slot_resolved hr
   exact count_run e hx (charge_ordinary_ok.2 ⟨record_slot hx ▸ hn, rfl⟩)
 
-/-- A credit of at most the ordinary usage succeeds. -/
+/-- A credit of at most the ordinary usage succeeds for a reference that resolves. -/
 theorem count_credit {p : ObjectRef} {c : CountedItem} {n : UInt64} (_hk : k.WellFormed)
     (hr : (k.table.resolve p .process).isOk = true)
     (hn : n.toNat ≤ ((recordIn k p.slot.toNat).get c.item).ordinary.toNat) :

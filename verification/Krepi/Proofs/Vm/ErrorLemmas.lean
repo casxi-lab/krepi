@@ -12,7 +12,9 @@ An entry and its table (`Krepi.SpecProperties.Vm.Errors`) are the same chain of 
 `check` and `guard` walk both at once, one check after the other: a check that fails gives the error
 of its first row that holds, and the rest of the table is for a call whose check has passed.
 
-- One lemma for each check, `<check>_rows` or `<check>_row`: its error is that of its rows.
+- One lemma, `<name>_rows` or `<name>_row`, for each check but two: its error is that of its rows.
+  The checks of the execute bit and of the region that starts at an address are in the lemmas of
+  `mprotect` and of `release`.
 - One lemma for each entry, `<entry>_rows`: its error is that of its table; and `mprotect_same` for
   an `mprotect` that changes no page.
 - `config_rows`: what `check_config` refuses and gives.

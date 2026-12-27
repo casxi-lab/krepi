@@ -9,8 +9,8 @@ import Mathlib.Util.CountHeartbeats
 
 - `commit_projects`: a commit is one charge;
 - `acknowledge_projects`: the acknowledgement of a zero plan is one credit and returns its frame to
-  the pool, and that of a map or of an unmap leaves the layer and the free frames;
-- `other_projects`: the other six entries leave the layer, on any state;
+  the pool, and that of a map or of an unmap changes neither the layer nor the free frames;
+- `other_projects`: the other six entries do not change the layer, on any state;
 - `entry_kernel`: so the layer after any call is the same or that of one more step.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.

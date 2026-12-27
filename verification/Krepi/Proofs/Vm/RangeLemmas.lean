@@ -37,7 +37,7 @@ theorem contains_iff (r : Region) (a : Nat) :
   rw [Region.contains, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq]
   rfl
 
-/-- The rows of the statements hold an address exactly when the region does. -/
+/-- `covers`, by which the statements say that a region holds an address, is `Region.contains`. -/
 theorem covers_eq (r : Region) (a : Nat) : covers r a = r.contains a := rfl
 
 /-- The pages of a region, by their numbers. -/

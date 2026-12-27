@@ -20,7 +20,9 @@ every reachable state.
 Every theorem here is proved. The invariants before the boot are in
 `InitLemmas`; that the entries keep them in `OperationLemmas`, `CommitLemmas`
 and `AcknowledgeLemmas`, and the steps of the other components in
-`OtherLemmas`, each for the eleven together, of which every theorem takes one.
+`OtherLemmas`, each for the eleven together, of which every theorem but the last
+takes one. The last, on the reachable states, takes them all, with what the
+entries do to the state of the objects component from `ProjectLemmas`.
 No proof module imports this one; lemmas that several proof modules share are
 in modules of their own that hold no registered theorem. Mathlib is imported so
 that the gate counts the heartbeats of each theorem. No feature document covers

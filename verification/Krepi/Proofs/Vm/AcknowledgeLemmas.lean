@@ -336,7 +336,7 @@ theorem fits_unmap (h : Fits rows x c) (hr : x.reset = false) (hm : r ∈ x.head
     · exact hf ▸ hh
     · rw [hlp] at hh; omega
 
-/-- The leaf of a later page stays with an unmap. -/
+/-- A later page that has a leaf still has one after the unmap of a page. -/
 theorem later_unmap {u : Nat} (hu : w.page < u) (h : ∃ l, x.leafAt u = some l) :
     ∃ l, (x.unmap w.page).leafAt u = some l :=
   h.imp fun _ hl => (leafAt_unmap ..).trans ((ite_eq_right (by omega)).trans hl)

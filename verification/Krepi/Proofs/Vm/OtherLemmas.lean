@@ -598,7 +598,7 @@ theorem other_keeps {o : Other} (h : s.Holds) (e : s.other o = some s')
     obtain ⟨-, rfl⟩ := other_reset e
     exact ⟨ho, (space_change hi _).trans (ite_eq_right (beq_eq_false_iff_ne.mp hw))⟩
 
-/-- A slot that a step occupies has the space of a new process, and had an empty chain. -/
+/-- A slot that a step occupies has the space of a new process and an empty chain. -/
 theorem other_creates (h : s.Holds) (e : s.other (.kernel a) = some s')
     (h0 : s.occupied i = false) (h1 : s'.occupied i = true) :
     s'.spaceAt i = .created a ∧ (∃ u v, Space.created a = ⟨.new, [], 1, false, u, v⟩) ∧
