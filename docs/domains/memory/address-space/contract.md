@@ -684,9 +684,11 @@ by the module named:
    directly; they are not VM objects
    ([address spaces](../../../architecture.md#address-spaces-and-vm-objects)).
 6. The boot wiring publishes the code of each RX segment with
-   `krepi_arch::cache::invalidate_code_to_pou` of its pages, through the
-   kernel's mapping of the image, before the root's first instruction; no
-   CPU has written these pages, so no clean is needed
+   `krepi_arch::cache::invalidate_code_to_pou` of its pages, at most 64 KiB
+   in one call
+   ([cache-line walks](../../boot-platform/boot/contract.md#cache-line-walks)),
+   through the kernel's mapping of the image, before the root's first
+   instruction; no CPU has written these pages, so no clean is needed
    ([cache and TLB maintenance](../../boot-platform/boot/contract.md#cache-and-tlb-maintenance)).
 7. The thread's initial context is `Context::new(root_entry, ROOT_STACK_TOP)`
    of the [context](../../boot-platform/context/contract.md#initial-context)

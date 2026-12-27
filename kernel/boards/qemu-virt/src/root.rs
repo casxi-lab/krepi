@@ -25,6 +25,7 @@
 //! run.
 
 use crate::{object_table, stop_install};
+use krepi_arch::cache_range::MAX_RANGE_BYTES;
 use krepi_arch::percpu::InstallError;
 use krepi_kernel::KernelRoot;
 use krepi_kernel::address_space::{
@@ -401,6 +402,15 @@ pub unsafe fn fill_private(
     };
 }
 
+/// The parts of the range of `pages` pages from `start`, each as its start and
+/// its bytes, in their order: one call of the cache maintenance by address
+/// walks at most `MAX_RANGE_BYTES`, and the code of a root may be longer.
+pub fn code_parts(start: u64, pages: u64) -> impl Iterator<Item = (u64, u64)> {
+    let bytes = pages * PAGE_SIZE;
+    let parts = (0..bytes).step_by(MAX_RANGE_BYTES as usize);
+    parts.map(move |at| (start + at, MAX_RANGE_BYTES.min(bytes - at)))
+}
+
 /// Publishes the code of each RX mapping of `plan` with
 /// `cache::invalidate_code_to_pou` of its pages of the bundle that starts at
 /// `bundle`, through the kernel's mapping of the image, and gives each
@@ -410,7 +420,9 @@ pub fn publish_code(plan: &RootPlan, bundle: u64, mut published: impl FnMut(u64,
     for mapping in plan.mappings() {
         if mapping.access == Access::ReadExecute {
             let start = physical_page(mapping, 0, bundle, 0);
-            cache::invalidate_code_to_pou(start, mapping.pages * PAGE_SIZE);
+            for (part, bytes) in code_parts(start, mapping.pages) {
+                cache::invalidate_code_to_pou(part, bytes);
+            }
             published(start, mapping.pages);
         }
     }

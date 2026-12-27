@@ -108,6 +108,19 @@ fn the_rw_segments_pair_with_their_private_pages_and_each_page_with_its_source()
     assert_eq!(kind(Access::ReadWrite), Kind::UserReadWrite);
 }
 
+/// The code of a mapping is published in parts of at most 64 KiB, 16 pages,
+/// that follow one another up to its last page.
+#[test]
+fn the_code_is_published_in_parts_of_at_most_64_kib() {
+    let parts = |pages| code_parts(START, pages).collect::<Vec<_>>();
+    assert_eq!(parts(1), [(START, 0x1000)]);
+    assert_eq!(parts(16), [(START, 0x1_0000)]);
+    let next = START + 0x1_0000;
+    assert_eq!(parts(17), [(START, 0x1_0000), (next, 0x1000)]);
+    assert_eq!(parts(494).len(), 31);
+    assert_eq!(parts(494).last(), Some(&(START + 0x1e_0000, 0xe000)));
+}
+
 /// A stop of the boot names the component and its error.
 #[test]
 #[should_panic(expected = "address-space: RootTables")]
