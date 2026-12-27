@@ -1321,9 +1321,10 @@ Three directories of `xtask/src/` draw lines inside the repository tasks:
 - `common/` is the library that the commands share;
 - `formal/` is the proof gate;
 - `krepi/` is what only this repository has: the layouts that the gate takes
-  from its caller, the names of the packages and the rules of the edges
-  between them, the names of the qualification cases and the differential
-  random tests.
+  from its caller, the names of the workspaces and of the root package of
+  the kernel workspace, the dependency edges that the
+  [kernel workspace crates](#kernel-workspace-crates) may have, the names of
+  the qualification cases and the differential random tests.
 
 The library refers to itself alone, the gate to the library and itself, and
 `krepi/` to those two and itself. The other modules, which hold the
