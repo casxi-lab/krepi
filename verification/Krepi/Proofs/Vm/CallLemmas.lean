@@ -59,6 +59,11 @@ theorem resolve_count {item : CountedItem} {n : UInt64} {d : Direction}
 
 /-! ## The space of the process of a call -/
 
+/-- A change that leaves the space of the slot leaves the state. -/
+theorem changeSpace_self {g : Space → Space} (e : g (s.spaceAt i) = s.spaceAt i) :
+    s.changeSpace i g = s :=
+  (changeSpace_congr (g' := id) e).trans (by simp [State.changeSpace])
+
 /-- What `WritesWithin` says of the space `x` of the process of the call `c` and of the space `y`
 after it. -/
 structure Moved (s : State) (c : Call) (x y : Space) : Prop where
@@ -360,9 +365,7 @@ theorem writes_within : WritesWithin := by
     · obtain ⟨o, m⟩ := changed (c := .mprotect p a n b) (withCursor · none) k.slot
         (moved_cursor ..)
       have e : s.changeSpace (processOf (.mprotect p a n b)).slot.toNat (withCursor · none) =
-          s' := by
-        refine (changeSpace_congr (g' := id) (withCursor_self k.idle)).trans ?_
-        simp [State.changeSpace, e]
+          s' := (changeSpace_self (withCursor_self k.idle)).trans e.symm
       rw [e] at o m
       subst e
       exact ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), rfl⟩
