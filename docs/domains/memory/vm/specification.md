@@ -1144,7 +1144,7 @@ column names. The carriers are these:
 | 3. The pages of one process never share a frame with another process | `State.OneHolder`, `State.LeavesHeld` | `otherProcessInterleaves` | `FramesAccepted` | `vm-1` | - |
 | 4. Criterion: a committed page reads zero and takes a write | `CommitMapsZeroPages` | `commitOk`, `premisesDistinguish` for a store | `CommitsAccepted` | `vm-1` | The read and the write at EL0: the QEMU tests |
 | 5. Criterion: two processes commit at the same addresses and get distinct frames | `CommitMapsZeroPages`, `State.OneHolder` | `otherProcessInterleaves` | `FramesAccepted` | `vm-1` | - |
-| 6. Criterion: a commit of 512 pages succeeds and one of 513 is refused | `ErrorsAsListed`, by which no row of the form refuses 512; `CommitMapsZeroPages` for its run | `commitLength`, `commitNoRegion` | `CommitsRejected` | `vm-2`, for the refusal | A commit of 512 pages by a run: the host tests |
+| 6. Criterion: a commit of 512 pages succeeds and one of 513 is refused | `ErrorsAsListed`, by which no row of the form refuses 512; `CommitMapsZeroPages` for its run | `commitLength`, `commitNoRegion` | `CommitsRejected`; a guard of the builder runs a commit of 512 pages to its result | `vm-2`, for the refusal | - |
 | 7. Criterion: the frozen vector of isolated zeroed regions | None: it is a case | None | None | `vm-1` | - |
 
 ### VM-R03

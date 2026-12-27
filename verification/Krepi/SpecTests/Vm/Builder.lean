@@ -295,6 +295,17 @@ private theorem holds_sound {s : State} (h : holds s = true) : s.Holds := by
 -- They follow the order of errors of the security model.
 #guard EntryPoint.all.all fun e => decide ((e.errors.map Error.place).Pairwise (· ≤ ·))
 
+-- A commit of 512 pages, the most of a call, runs to its result: a map for each page in address
+-- order, to the 512 lowest frames in theirs, and the usage of 512 pages.
+#guard
+  match toEnd P 512
+    ((reserved (start 513 2 513 513) 0x4040000000 512).commit P 0x4040000000 512 false) with
+  | .ok (plans, last, s) =>
+    plans == (List.range 512).map (fun k => .map (0x4040000000 + 0x1000 * k) k .userReadWrite) &&
+      last == .done && s.pool.stack == [512] &&
+      (s.recordAt 0).get .committedPages == ⟨513, 512, 0⟩
+  | .error _ => false
+
 /-! ### The states of the witnesses
 
 The states that the entries make for the witnesses of the specification, with their literal values:
