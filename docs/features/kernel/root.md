@@ -140,11 +140,11 @@ On QEMU virt the boot wiring is the module `root` of the board crate
   the root after the plan of the last page, before it acknowledges that one. It
   knows the last page by the number of pages of the root plan, and a step of
   another kind than the expected one stops the boot.
-- **First return.** `first_return` gives none and changes nothing for a process
-  that is not live, that has no address space or no thread, or whose creation
-  has not given its result. The image checks the context with
-  `Context::validate` before it enters EL0. The first return starts no dispatch
-  of the scheduler.
+- **First return.** `KernelRoot::first_return` gives none and changes nothing
+  for a process that is not live, that has no address space or no thread, or
+  whose creation has not given its result, and `root::first_return` then stops
+  the boot. The image checks the context with `Context::validate` before it
+  enters EL0. The first return starts no dispatch of the scheduler.
 - **Refused acknowledgements.** `acknowledge` gives `InvalidState` for a
   process that is not live or has no cursor, and when the caller has not lent
   the segment of the process. If the page tables refuse a mapping, the cursor
@@ -221,8 +221,9 @@ it gives `InvalidConfiguration`.
 
 ## Design
 
-- **One root, lent in parts.** The two entries alone take the root, and each
-  lends the parts that it needs once, in one call. The functions below take
+- **One root, lent in parts.** In the module `creation` the two entries alone
+  take the root. Each of them, like `KernelRoot::first_return`, lends the parts
+  that it needs once, in one call. The functions below take
   parts, so each names what it can change. The pinned extraction tools also
   need this shape: they run out of memory on a function that lends the whole
   root again and again ([provable
@@ -303,9 +304,10 @@ it gives `InvalidConfiguration`.
   tables then map the kernel and the pages of the root, each with its kind, and
   nothing else, and no page is writable and executable. The other tests of the
   board crate show the place of the private pages and of the publication among
-  the plans, the stop at a step out of order, the text of each error, the
-  address at which a segment is written, and that there is no first return
-  before the end. Those of the crate root show what the first return gives and
+  the plans, the stop at a step out of order, the texts of five of the stops at
+  an error, the parts in which long code is published, the address at which a
+  segment is written, and that there is no first return before the end. Those of
+  the crate root show what the first return gives and
   each process for which it gives none.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds five
   compile-fail cases below `kernel/compile-fail/`: `kernel-root-no-clone`,
@@ -337,6 +339,7 @@ it gives `InvalidConfiguration`.
   queues. Only the first can fail, and the tests show that none of the others
   is then written. They do not show the order of the last three, nor which slot
   the write set of the address space holds, which only another CPU could see.
+  Nor do they show that the CPU that the first return adds is the boot CPU.
 
 ## Limitations
 

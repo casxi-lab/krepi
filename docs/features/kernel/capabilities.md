@@ -340,7 +340,8 @@ the thread, which has the count 1.
   keeps the counts that a write set changes until the composer writes them
   in place after the commit, where nothing can fail, or drops them.
 - **A test composition.** `capabilities_rig` stands in for the composers of
-  the core until they exist. Its `root` occupies a process slot and installs
+  the core that do not exist yet. Its `root` occupies a process slot and
+  installs
   one capability in one write set; it is not the boot of the root of the
   creation contract, which among other steps makes the root's thread and
   writes its starting limits. The module goes once the creation and the
