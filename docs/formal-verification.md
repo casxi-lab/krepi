@@ -3538,8 +3538,9 @@ a tool, and each broken rule is a problem:
 - no two targets have the same name or module, and no theorem is registered
   twice, by the obligations of one target or of two, or by a target and a
   specification;
-- a target name is made of lowercase letters, digits and hyphens and
-  starts with a letter or a digit;
+- the name of a target or of a mutant is made of lowercase letters, digits
+  and hyphens and starts with a letter or a digit, and no two mutants of a
+  target have one name;
 - a target with a `module` has at least one root in `start_from`;
 - a formal target has at least one obligation and at least one mutant, and
   every obligation has at least one theorem; a planned target needs neither

@@ -312,8 +312,9 @@ pub fn premise_rules(targets: &[Target]) -> Vec<String> {
 }
 
 /// The static rules of the registry: names, modules and theorems are
-/// unique; a target name is made of lowercase letters, digits and hyphens
-/// and starts with a letter or a digit; a target with a module has a root
+/// unique, the name of a mutant in its target; the name of a target or a
+/// mutant, which names directories, is made of lowercase letters, digits and
+/// hyphens and starts with a letter or a digit; a target with a module has a root
 /// in `start_from`; a formal target has an obligation and a mutant, every
 /// obligation a theorem, every mutant a theorem of its target that is to
 /// fail; `proves`, `unclosed` and `derived` are disjoint; a cut point gives
@@ -339,13 +340,14 @@ pub fn rules(registry: &Registry) -> Vec<String> {
             theorem(name, place, &mut problems);
         }
     }
+    let first = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
+    let plain = |name: &str| name.starts_with(first) && name.chars().all(|c| first(c) || c == '-');
     for target in &registry.targets {
         let name = &target.name;
         if !names.insert(name) {
             problems.push(format!("two targets are named {name}"));
         }
-        let first = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
-        if !name.starts_with(first) || !name.chars().all(|c| first(c) || c == '-') {
+        if !plain(name) {
             problems.push(format!(
                 "target name {name:?} does not match [a-z0-9][a-z0-9-]*"
             ));
@@ -391,8 +393,19 @@ pub fn rules(registry: &Registry) -> Vec<String> {
                 "target {name}: {count} mutants, more than the {MUTANTS} that a target may register"
             ));
         }
+        let mut mutants = BTreeSet::new();
         for mutant in &target.mutants {
             let mutant_name = &mutant.name;
+            if !mutants.insert(mutant_name) {
+                problems.push(format!(
+                    "target {name}: two mutants are named {mutant_name}"
+                ));
+            }
+            if !plain(mutant_name) {
+                problems.push(format!(
+                    "target {name}: mutant name {mutant_name:?} does not match [a-z0-9][a-z0-9-]*"
+                ));
+            }
             if mutant.fails.is_empty() {
                 problems.push(format!(
                     "target {name}: mutant {mutant_name} names no theorem to fail"
@@ -868,6 +881,39 @@ pub(crate) mod tests {
     fn a_formal_target_without_a_mutant_fails() {
         let problems = broken(|registry| table(registry)["mutants"] = json!([]));
         assert_eq!(problems, ["target table: a formal target needs a mutant"]);
+    }
+
+    #[test]
+    fn a_mutant_name_outside_lowercase_letters_digits_and_hyphens_is_refused() {
+        for name in ["", "..", "/x", "a/b", "../table", "-bound", "Bound", "a_1"] {
+            let problems = broken(|registry| table(registry)["mutants"][0]["name"] = json!(name));
+            let problem =
+                format!("target table: mutant name {name:?} does not match [a-z0-9][a-z0-9-]*");
+            assert_eq!(problems, [problem], "{name}");
+        }
+        let problems = broken(|registry| table(registry)["mutants"][0]["name"] = json!("0-a"));
+        assert_eq!(problems, Vec::<String>::new());
+    }
+
+    #[test]
+    fn two_mutants_of_one_name_in_a_target_fail() {
+        let twice = |registry: &mut Value| {
+            let mutants = table(registry)["mutants"].as_array_mut().expect("a list");
+            mutants.push(mutants[0].clone());
+        };
+        assert_eq!(broken(twice), ["target table: two mutants are named bound"]);
+        // Another target may use the name.
+        let problems = broken(|registry| {
+            let mut mutants = table(registry)["mutants"].clone();
+            mutants[0]["fails"] = json!(["Krepi.Proofs.Slots.take"]);
+            let slots = &mut registry["targets"][1];
+            slots["obligations"] = json!([{
+                "id": "take", "statement": "Krepi.Statements.Slots.take",
+                "theorems": ["Krepi.Proofs.Slots.take"]
+            }]);
+            slots["mutants"] = mutants;
+        });
+        assert_eq!(problems, Vec::<String>::new());
     }
 
     #[test]
