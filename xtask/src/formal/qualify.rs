@@ -119,7 +119,7 @@ pub fn theorem_unit(case: &str, theorem: &str) -> String {
 }
 
 /// The units of `cases`, in their order: each case, then its theorems.
-fn units(cases: &[Case]) -> Vec<String> {
+pub fn units(cases: &[Case]) -> Vec<String> {
     let mut units = Vec::new();
     for case in cases {
         units.push(unit(&case.name));
