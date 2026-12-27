@@ -672,6 +672,7 @@ the thread, once. The next wait of the thread on its wait set blocks.
   `revoked`, `unpause` and `drain`, since the modules that are to compose them
   with the steps of a revocation and of a release are not implemented.
 - The tables are kept for a thread pool and a notification pool of at most 256
-  slots each; a slot beyond them reads as new or as cleared. No boot wiring
-  checks the notification pool against this bound.
+  slots each; a slot beyond them reads as new or as cleared. `KernelRoot::new`
+  refuses an object table with more of either ([kernel root](root.md)); a
+  wiring that does not build its tables with it checks no such bound.
 - One CPU: the order in which several CPUs take the tokens is not covered.

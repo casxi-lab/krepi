@@ -581,13 +581,14 @@ in all, 553 are killed, none is untranslated, 13 do not build and none
 survives
 ([`verification/mutants/waits.json`](../../../../verification/mutants/waits.json)).
 The 13 that do not build are 12 constants that index an array beyond its end
-and one that subtracts below 0, which the compiler refuses. Of the killed, 517
+and one that subtracts below 0, which the compiler refuses. Of the killed, 511
 fail with an error of a proof itself; 18 only because a proof uses up its
 heartbeats, 11 of them that of `Context::set_return_registers`, which shows
-that the proof does not finish and not that its theorem is false; and 18, the
-two for each of nine conditions, only because the function that the condition
-calls is then called nowhere and no longer generated, so that its own theorem
-does not build, which says nothing of the function that holds the condition.
+that the proof does not finish and not that its theorem is false; and 24, the
+two for each of twelve conditions, only because a function that the condition
+calls is then called nowhere and no longer generated, so that neither its own
+theorem nor one that uses that theorem builds, which says nothing of the
+function that holds the condition.
 
 ### Specification mutations
 
