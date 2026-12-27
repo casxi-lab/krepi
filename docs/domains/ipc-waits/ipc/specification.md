@@ -30,7 +30,8 @@ table of the objects specification below both, and the earlier modules of
 the component alone ([Dependencies](#dependencies)). The
 [proof path](proof.md) gives the proof of the code against this
 specification, the formal target `ipc`, whose theorems of six of the nine
-entries take [assumptions](proof.md#assumptions) that no theorem proves yet.
+entries take [assumptions](proof.md#assumptions) on functions of the waits
+and of the scheduler, which no theorem of that target proves.
 
 This page describes the modules of the state machine: the errors, the
 outcomes, the message and the results; the endpoint fields, the reply
@@ -660,8 +661,8 @@ state that a write entry which fails returns nothing else and writes
 nothing ([obligations](proof.md#ipc)), under premises that exclude the
 errors of its write phase
 ([errors after a write](proof.md#errors-after-a-write)) and, for six of the
-nine entries, under [assumptions](proof.md#assumptions) that no theorem
-proves yet.
+nine entries, under [assumptions](proof.md#assumptions) that no theorem of
+that target proves.
 
 ### Specification tests
 

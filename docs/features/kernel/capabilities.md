@@ -464,11 +464,12 @@ the thread, which has the count 1.
   `Tables::write_counts` with the function `write` of `counts.rs`, and the
   checks of a reservation made apart, `Tables::check_source`,
   `Tables::check_depth` and `Tables::check_slot`, with the functions of the
-  same names in `lookup.rs` and `placing.rs`. No theorem covers the discard of
-  the changed counts, `Tables::drop_counts`; the test of a subtree,
+  same names in `lookup.rs` and `placing.rs`; the proof target `waits`
+  ([Waits](waits.md#verification)) proves the test of a subtree,
   `Tables::in_subtree`, with the functions `in_subtree` and `holds` of
-  `reads.rs`; the functions of `capabilities_rig`; or the composition of the
-  entries by their callers, which are open obligations.
+  `reads.rs`. No theorem covers the discard of the changed counts,
+  `Tables::drop_counts`; the functions of `capabilities_rig`; or the
+  composition of the entries by their callers, which are open obligations.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three
   times. The image builds them on the default record, 64 processes with 256

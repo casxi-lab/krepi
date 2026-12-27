@@ -1079,18 +1079,19 @@ and its entries but `Tables::in_subtree` are those that the
 [specification](specification.md) of the component covers. The target
 `capabilities` of its [proof path](proof.md) proves them and lists the
 functions that it proves and reaches, so no row covers them.
-`Tables::in_subtree`, which only the entry `waits::revoked` reaches, has a
-row, and so have the two functions of `reads.rs` that only it reaches: the
+The target [`waits`](../../ipc-waits/waits/proof.md#cluster-and-budget)
+proves and lists `Tables::in_subtree`, which only the entry `waits::revoked`
+reaches, and the two functions of `reads.rs` that only it reaches; the
 [specification of the waits component](../../ipc-waits/waits/specification.md#release)
-states its rule, and the refinement proof of the target `waits` carries the
-three. The target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget)
-proves and lists those that its entries reach and no root of this one does,
-so no row covers these either: the three checks of a reservation made apart
-([Extractability](#extractability)), with the functions of `lookup.rs` and
-`placing.rs` that only they reach, and `Tables::write_counts`, with the
-function `write` of `counts.rs`, by the write-back that `ipc::receive` makes
-itself. `Tables::drop_counts`, which the composers call with the discard of
-their buffers and which no entry reaches, has a row. The rows of the test
+states its rule. The target
+[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) proves and lists
+those that its entries reach and no root of this one does: the three checks
+of a reservation made apart ([Extractability](#extractability)), with the
+functions of `lookup.rs` and `placing.rs` that only they reach, and
+`Tables::write_counts`, with the function `write` of `counts.rs`, by the
+write-back that `ipc::receive` makes itself. So no row covers these either.
+`Tables::drop_counts`, which the composers call with the discard of their
+buffers and which no entry reaches, has a row. The rows of the test
 composition, the functions of `capabilities_rig`, are removed with that
 module; it has no `unsafe` code, no assembly and no MMIO either. An entry
 that a later contract adds to the capability tables beyond the entries of
@@ -1151,9 +1152,6 @@ page:
 | `kernel/src/capabilities_rig.rs#reference` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#occupy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities.rs#Tables::in_subtree` | `code` | - | The refinement proof of the target waits | `0.1` |
-| `kernel/src/capabilities/reads.rs#in_subtree` | `code` | - | The refinement proof of the target waits | `0.1` |
-| `kernel/src/capabilities/reads.rs#holds` | `code` | - | The refinement proof of the target waits | `0.1` |
 
 ## Legacy test vectors
 

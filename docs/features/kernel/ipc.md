@@ -449,7 +449,9 @@ free slot 4 blocks.
   `receive`, `reply`, `settle`, `reply_deleted` and `drain_step` also take
   [assumptions](../../domains/ipc-waits/ipc/proof.md#assumptions) on the
   functions of the waits and of the scheduler that the entry calls, among
-  eight in all, which no theorem proves. The gate builds and audits the
+  eight in all, which no theorem of the target proves; the target `waits`
+  proves the propositions of the five on the waits of its own generated
+  definitions ([Waits](waits.md#verification)). The gate builds and audits the
   theorems and runs the registered mutants of the target, which the proofs
   reject. The specification of the component and its statements are proved. No
   theorem covers the end of a write set, `IpcCopies::finish` with the function

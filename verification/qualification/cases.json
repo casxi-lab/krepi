@@ -2721,6 +2721,46 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "update-from-call",
+      "module": "Qual.UpdateFromCall",
+      "start_from": [
+        "crate::update_from_call"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "update_from_call.report_of_loop src/lib.rs"
+      ]
+    },
+    {
+      "name": "queue-by-payload",
+      "module": "Qual.QueueByPayload",
+      "start_from": [
+        "crate::queue_by_payload"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "flags-with-lent-table",
+      "module": "Qual.FlagsWithLentTable",
+      "start_from": [
+        "crate::flags_with_lent_table"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "flags_with_lent_table.check_sources_loop src/lib.rs"
+      ]
     }
   ]
 }

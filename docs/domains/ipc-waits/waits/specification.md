@@ -30,8 +30,9 @@ validation of the context specification, and the earlier modules of the
 component. Two modules import one more: `Align` two modules of the
 specification of the `ipc` component, and `Witnesses` the transfers of the
 capabilities specification, for its inputs ([Dependencies](#dependencies)).
-The [proof path](proof.md) plans the proof of the code against this
-specification, as the planned target `waits`.
+The [proof path](proof.md) gives the proof of the code against this
+specification, the formal target `waits`, whose refinement theorems hold
+under the [premises](proof.md#premises) of their statements.
 
 This page describes the modules of the state machine: the errors, the
 outcomes, the results and the reports; the notifications, the wait records,
@@ -497,9 +498,10 @@ function of its state and its arguments
 ([WAIT-R12](requirements.md#wait-r12)). The keys of `WritesWithinKeys` are
 read on the state before the entry, so that the neighbours of a thread in
 one queue are those that it has when it leaves or joins the next rests on
-the invariants. In the code, that a failing function writes nothing is the
-part of the refinement theorems of the target `waits` that a failure returns
-nothing else and writes nothing ([obligations](proof.md#waits)).
+the invariants. In the code, the refinement theorems of the target `waits`
+state that a write entry which fails returns nothing else and writes nothing
+([obligations](proof.md#waits)), under the [premises](proof.md#premises) of
+their statements.
 
 ### Alignment statements
 
@@ -841,10 +843,9 @@ source of each vector and its number of cases. The replay module checks one
 case of each of the 61 vectors that are no properties and every case of the
 three that are, in guards, which add about 30 s to its build on a Darwin
 host; the whole file is replayed through the same `replay` by the driver of
-`cargo xtask formal vectors`. The contract names no `replay` yet: the host
-tests write their results
-([host results](../../../formal-verification.md#host-results)), and CI does
-not compare them with the answers.
+`cargo xtask formal vectors`, which compares each answer with the result
+that the host tests write
+([host results](../../../formal-verification.md#host-results)).
 
 ## Contract correspondence
 
