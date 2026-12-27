@@ -2353,7 +2353,8 @@ pub(crate) mod tests {
         let done = gate_with(&context, run, &none, Vec::new(), Box::new(io::sink()));
         assert_eq!(done.receipt.status, Status::Rejected);
         let shape = "kernel/Cargo.toml: the root manifest may not have profile.dev";
-        let edges = "1 of [\"kernel\", \"krepi-kernel\"], true";
+        // The members are the root package and `abi`.
+        let edges = "2 of [\"kernel\", \"krepi-kernel\"], true";
         assert_eq!(done.failures(), [shape, edges]);
     }
 
