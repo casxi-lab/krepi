@@ -48,19 +48,13 @@ theorem find_frame (hc : (c.map (·.frame)).Nodup) {h : Holding} :
       rcases List.mem_cons.mp hm with rfl | hm
       · simp
       · have hn : a.frame ≠ h.frame := fun e => hc.1 (List.mem_map.mpr ⟨h, hm, e.symm⟩)
-        rw [List.find?_cons_of_neg (by simpa using hn)]
-        exact ih hc.2 hm
+        exact (List.find?_cons_of_neg (by simpa using hn)).trans (ih hc.2 hm)
 
 /-- The kind of a frame of a chain is that with which the chain holds it. -/
 theorem kindOf_eq_some {p : Pool} {i : Nat} (hc : ((p.chainAt i).map (·.frame)).Nodup) :
     p.kindOf i f = some k ↔ ⟨f, k⟩ ∈ p.chainAt i := by
-  rw [Pool.kindOf, Option.map_eq_some_iff]
-  constructor
-  · rintro ⟨h, e, rfl⟩
-    obtain ⟨hm, rfl⟩ := (find_frame hc).mp e
-    exact hm
-  · intro hm
-    exact ⟨⟨f, k⟩, (find_frame hc).mpr ⟨hm, rfl⟩, rfl⟩
+  simp only [Pool.kindOf, Option.map_eq_some_iff, find_frame hc]
+  exact ⟨fun ⟨_, ⟨hm, hf⟩, hk⟩ => hf ▸ hk ▸ hm, fun hm => ⟨⟨f, k⟩, ⟨hm, rfl⟩, rfl⟩⟩
 
 /-- The other frames of a chain that holds `f` between `a` and `b`. -/
 private theorem others {a b : List Holding} (hc : ((a ++ ⟨f, k⟩ :: b).map (·.frame)).Nodup) :
@@ -77,11 +71,12 @@ theorem filter_frame {a b : List Holding} (hc : ((a ++ ⟨f, k⟩ :: b).map (·.
   rw [List.filter_append, List.filter_cons_of_neg (by simp),
     List.filter_eq_self.mpr (by simpa using ha), List.filter_eq_self.mpr (by simpa using hb)]
 
-private theorem before_eq_none : ∀ {c : List Holding}, (∀ h ∈ c, h.frame ≠ f) → before f c = none
-  | [], _ | [_], _ => rfl
-  | h :: g :: rest, hf => by
-    rw [before, ite_eq_right (hf g (by simp))]
-    exact before_eq_none fun x hx => hf x (List.mem_cons_of_mem _ hx)
+private theorem before_head : ∀ {c : List Holding} {h : Holding}, (∀ g ∈ c, g.frame ≠ f) →
+    before f (h :: c) = none
+  | [], _, _ => rfl
+  | g :: _, _, hf => by
+    rw [before, ite_eq_right (hf g List.mem_cons_self)]
+    exact before_head fun x hx => hf x (List.mem_cons_of_mem _ hx)
 
 /-- The frame linked before `f`, which the chain holds after `a`: the last of `a`. -/
 theorem before_eq {a b : List Holding} (hc : ((a ++ ⟨f, k⟩ :: b).map (·.frame)).Nodup) :
@@ -89,12 +84,7 @@ theorem before_eq {a b : List Holding} (hc : ((a ++ ⟨f, k⟩ :: b).map (·.fra
   obtain ⟨ha, hb⟩ := others hc
   clear hc
   induction a with
-  | nil =>
-    cases b with
-    | nil => rfl
-    | cons g rest =>
-      rw [List.nil_append, before, ite_eq_right (hb g List.mem_cons_self)]
-      exact before_eq_none hb
+  | nil => exact before_head hb
   | cons h a ih =>
     have ih := ih fun x hx => ha x (List.mem_cons_of_mem _ hx)
     cases a with
@@ -118,8 +108,8 @@ theorem after_eq {a b : List Holding} (hc : ((a ++ ⟨f, k⟩ :: b).map (·.fram
   induction a with
   | nil => cases b <;> simp [after]
   | cons h a ih =>
-    rw [List.cons_append, after_cons (ha h List.mem_cons_self)]
-    exact ih fun x hx => ha x (List.mem_cons_of_mem _ hx)
+    exact (after_cons (ha h List.mem_cons_self) _).trans
+      (ih fun x hx => ha x (List.mem_cons_of_mem _ hx))
 
 /-- No frame is linked after one that the chain does not hold. -/
 theorem after_eq_none (hf : f ∉ c.map (·.frame)) : after f c = none := by
@@ -127,8 +117,7 @@ theorem after_eq_none (hf : f ∉ c.map (·.frame)) : after f c = none := by
   | nil => rfl
   | cons h c ih =>
     rw [List.map_cons, List.mem_cons, not_or] at hf
-    rw [after_cons (Ne.symm hf.1)]
-    exact ih hf.2
+    exact (after_cons (Ne.symm hf.1) c).trans (ih hf.2)
 
 /-- The frames from `f` on towards the head, for the frame `f` that the chain holds after `a`. -/
 theorem framesFrom_eq {a b : List Holding} (hc : ((a ++ ⟨f, k⟩ :: b).map (·.frame)).Nodup)
@@ -186,9 +175,7 @@ theorem chainAt_giveBack (p : Pool) (i f j : Nat) : (p.giveBack i f).chainAt j =
   rw [Pool.giveBack, Pool.chainAt, getD_modify]
   by_cases h : j = i
   · subst h
-    by_cases hl : j < p.chains.length
-    · simp [hl, Pool.chainAt]
-    · simp [hl, Pool.chainAt]
+    by_cases hl : j < p.chains.length <;> simp [hl, Pool.chainAt]
   · simp [h, Pool.chainAt]
 
 end Krepi.Proofs.Vm.PoolLemmas

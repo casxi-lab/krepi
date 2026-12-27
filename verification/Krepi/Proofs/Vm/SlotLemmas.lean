@@ -172,30 +172,26 @@ private theorem chain_get (hi : i < s.pool.chains.length) :
 private theorem chain_none (hi : ¬ i < s.pool.chains.length) : s.pool.chainAt i = [] := by
   simp [Pool.chainAt, List.getD_eq_getElem?_getD, List.getElem?_eq_none (Nat.le_of_not_lt hi)]
 
-private theorem start_inj : ∀ {l : List Region}, Rows l → ∀ {a b : Region}, a ∈ l → b ∈ l →
-    a.start = b.start → a = b
-  | r :: l, hl, a, b, ha, hb, e => by
-    obtain ⟨h1, h2⟩ := List.pairwise_cons.mp hl.apart
-    have key : ∀ c ∈ l, r.start < c.start := fun c hc => by
-      have := h1 c hc
-      have := (hl.shape r List.mem_cons_self).2.1
-      simp only [Region.stop, PAGE_SIZE] at *
-      omega
-    rcases List.mem_cons.mp ha with ha | ha <;> rcases List.mem_cons.mp hb with hb | hb
-    · rw [ha, hb]
-    · have := key b hb
-      rw [ha] at e
-      omega
-    · have := key a ha
-      rw [hb] at e
-      omega
-    · exact start_inj ⟨fun c hc => hl.shape c (List.mem_cons_of_mem _ hc), h2⟩ ha hb e
+private theorem lt_of_mem {f : Nat} (hf : f ∈ (s.pool.chainAt i).map (·.frame)) :
+    i < s.pool.chains.length :=
+  Decidable.byContradiction fun hn => by simp [chain_none hn] at hf
+
+private theorem start_inj {l : List Region} (hl : Rows l) {a b : Region} (ha : a ∈ l) (hb : b ∈ l)
+    (e : a.start = b.start) : a = b := by
+  have h := List.pairwise_iff_getElem.mp hl.apart
+  have pa := (hl.shape a ha).2.1
+  have pb := (hl.shape b hb).2.1
+  obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp ha
+  obtain ⟨n, hn, rfl⟩ := List.mem_iff_getElem.mp hb
+  simp only [Region.stop, PAGE_SIZE] at h
+  rcases Nat.lt_trichotomy m n with o | o | o
+  · exact absurd (h m n hm hn o) (by omega)
+  · simp only [o]
+  · exact absurd (h n m hn hm o) (by omega)
 
 private theorem window_contains (a : Nat) :
     WINDOW.contains a = true ↔ VM_START ≤ a ∧ a < VM_END := by
-  unfold Window.contains
-  rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq]
-  rfl
+  rw [Window.contains, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq]; rfl
 
 private theorem leafHeld_iff (hc : ((s.pool.chainAt i).map (·.frame)).Nodup) (l : Leaf) :
     s.leafHeld i l = true ↔ LeafIn (s.spaceAt i) (s.pool.chainAt i) l := by
@@ -203,38 +199,20 @@ private theorem leafHeld_iff (hc : ((s.pool.chainAt i).map (·.frame)).Nodup) (l
   by_cases hw : WINDOW.contains (addressOf l.page) = true
   · have hv := (window_contains _).mp hw
     simp only [hw, ite_true, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, kindOf_eq_some hc,
-      Regions.regionAt, List.find?_isSome]
-    constructor
-    · rintro ⟨⟨h1, h2⟩, h3⟩
-      exact .inl ⟨hv.1, hv.2, h1, h2, h3⟩
-    · rintro (⟨-, -, h1, h2, h3⟩ | ⟨h, -⟩)
-      · exact ⟨⟨h1, h2⟩, h3⟩
-      · exact absurd hv.1 (Nat.not_le_of_lt h)
-  · simp only [hw, Bool.false_eq_true, ite_false, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
-      kindOf_eq_some hc]
-    constructor
-    · rintro ⟨⟨h1, h2⟩, h3⟩
-      exact .inr ⟨h1, h2, h3⟩
-    · rintro (⟨h1, h2, -⟩ | ⟨h1, h2, h3⟩)
-      · exact absurd ((window_contains _).mpr ⟨h1, h2⟩) hw
-      · exact ⟨⟨h1, h2⟩, h3⟩
+      Regions.regionAt, List.find?_isSome, hv, Nat.not_lt.mpr hv.1, true_and, false_and, or_false,
+      and_assoc]
+  · rw [or_iff_right fun h => hw ((window_contains _).mpr ⟨h.1, h.2.1⟩)]
+    simp only [hw, Bool.false_eq_true, ite_false, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
+      kindOf_eq_some hc, and_assoc]
+    rfl
 
 private theorem counted_iff (x : Space) : x.windowCounted = true ↔ Counted x := by
   unfold Space.windowCounted
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true,
-    Bool.not_eq_true', List.contains_eq_mem]
-  constructor
-  · rintro ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩
-    refine ⟨h1, h2, fun l hl ha hb => (h3 l hl).resolve_left fun h => ?_, h4, h5⟩
-    rw [(window_contains _).mpr ⟨ha, hb⟩] at h
-    cases h
-  · rintro ⟨h1, h2, h3, h4, h5⟩
-    refine ⟨⟨⟨⟨h1, h2⟩, fun l hl => ?_⟩, h4⟩, h5⟩
-    cases hw : WINDOW.contains (addressOf l.page) with
-    | false => exact .inl rfl
-    | true =>
-      have hv := (window_contains _).mp hw
-      exact .inr (h3 l hl hv.1 hv.2)
+    Bool.not_eq_true', List.contains_eq_mem, Decidable.or_iff_not_imp_left, Bool.not_eq_false,
+    window_contains, and_imp, and_assoc]
+  exact ⟨fun ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, h3, h4, h5⟩,
+    fun ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, h3, h4, h5⟩⟩
 
 private theorem works_iff {h : Regions} (hr : Rows h.regions) (w : Work) {q : Region → Bool}
     {p : Region → Prop} (hq : ∀ r, q r = true ↔ p r) : h.works w q = true ↔ Works h w p := by
@@ -267,10 +245,9 @@ private theorem pageInFlight_iff (hc : ((s.pool.chainAt i).map (·.frame)).Nodup
   · simp only [ite_true, Bool.and_eq_true, taken_iff hc, Bool.not_eq_true',
       Option.isSome_eq_false_iff, Option.isNone_iff_eq_none]
 
-private theorem later_iff (x : Space) (w : Work) :
-    (List.range' (w.page + 1) (w.stop - (w.page + 1))).all x.committed = true ↔
-      ∀ p, w.page < p → p < w.stop → ∃ l, x.leafAt p = some l := by
-  simp only [List.all_eq_true, List.mem_range'_1, Space.committed, Option.isSome_iff_exists]
+private theorem range_iff (a b : Nat) (q : Nat → Bool) :
+    (List.range' a (b - a)).all q = true ↔ ∀ p, a ≤ p → p < b → q p = true := by
+  simp only [List.all_eq_true, List.mem_range'_1]
   exact ⟨fun h p h1 h2 => h p ⟨h1, by omega⟩, fun h p hp => h p hp.1 (by omega)⟩
 
 private theorem phase_iff (r : Region) : (!r.isPending) = true ↔ r.phase = .live := by
@@ -284,41 +261,23 @@ private theorem settled_iff (hr : Rows (s.spaceAt i).head.regions)
   have pend := fun w : Work => works_iff hr w
     (q := fun r => r.isPending && w.stop == pageOf r.start + r.progress)
     (p := fun r => r.isPending = true ∧ w.stop = pageOf r.start + r.progress) (by simp)
-  have ht : s.inTransit i = transit (s.spaceAt i) (s.pool.chainAt i) := rfl
   unfold State.cursorSettled Settled
-  rw [ht]
+  rw [show s.inTransit i = transit (s.spaceAt i) (s.pool.chainAt i) from rfl]
   rcases e : (s.spaceAt i).head.cursor with _ | (w | ⟨w, b⟩ | ⟨w, k, b⟩ | ⟨w, b⟩ | ⟨f, n⟩) <;>
-    simp only [e]
-  · simp only [Bool.and_eq_true, Bool.not_eq_true', live, List.all_eq_true, List.mem_range'_1,
-      beq_iff_eq, taken_iff hc, List.contains_eq_mem, decide_eq_true_eq, Space.committed,
-      Option.isSome_eq_false_iff, Option.isNone_iff_eq_none]
-    constructor
-    · rintro ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩
-      exact ⟨h1, h2, fun p a b => h3 p ⟨a, by omega⟩, h4, h5⟩
-    · rintro ⟨h1, h2, h3, h4, h5⟩
-      exact ⟨⟨⟨⟨h1, h2⟩, fun p hp => h3 p hp.1 (by omega)⟩, h4⟩, h5⟩
-  · simp only [Bool.and_eq_true, Bool.not_eq_true', live, pageInFlight_iff hc, later_iff, and_assoc]
-  · simp only [Bool.and_eq_true, Bool.not_eq_true', live, pageInFlight_iff hc, later_iff,
-      Bool.or_eq_true, beq_iff_eq, List.contains_eq_mem, decide_eq_true_eq, Option.any_eq_true,
-      bne_iff_ne, and_assoc]
+    simp only [e, Bool.and_eq_true, Bool.not_eq_true', live, pend, range_iff, beq_iff_eq,
+      List.contains_eq_mem, decide_eq_true_eq, Space.committed, pageInFlight_iff hc, and_assoc]
+  · simp only [Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, List.all_eq_true,
+      taken_iff hc]
+  · simp only [Option.isSome_iff_exists]
+    rfl
+  · simp only [Option.isSome_iff_exists, Bool.or_eq_true, beq_iff_eq]
     refine and_congr_right fun _ => and_congr_right fun _ => and_congr_right fun h3 =>
       and_congr_right fun _ => and_congr_right fun _ => and_congr_right fun _ => ?_
-    constructor
-    · rintro (h | ⟨l, e1, h⟩) hb l' e2
-      · rw [h] at hb
-        cases hb
-      · rw [e1] at e2
-        cases e2
-        exact h
-    · intro h
-      cases b with
-      | true => exact .inl rfl
-      | false =>
-        obtain ⟨l, e1, -⟩ := h3
-        exact .inr ⟨l, e1, h rfl l e1⟩
-  · simp only [Bool.and_eq_true, Bool.not_eq_true', pend, pageInFlight_iff hc, and_assoc]
-  · simp only [Bool.and_eq_true, decide_eq_true_eq, Option.any_eq_true, beq_iff_eq, and_assoc]
-    refine and_congr_right fun _ => and_congr_left fun _ => ?_
+    cases b
+    · obtain ⟨l, e1, -⟩ := h3
+      simp [e1]
+    · simp
+  · refine and_congr_right fun _ => and_congr_left fun _ => ?_
     cases s.pool.chainAt i <;> simp
 
 /-! ### The frames of the chains -/
@@ -326,8 +285,7 @@ private theorem settled_iff (hr : Rows (s.spaceAt i).head.regions)
 private theorem flatMap_split : ∀ (l : List (List Holding)) (i : Nat), i < l.length →
     (l.flatMap (·.map (·.frame))).Perm
       ((l.getD i []).map (·.frame) ++ (l.eraseIdx i).flatMap (·.map (·.frame)))
-  | c :: l, 0, _ => by
-    rw [List.flatMap_cons, List.eraseIdx_cons_zero, List.getD_cons_zero]
+  | c :: l, 0, _ => by rw [List.flatMap_cons, List.eraseIdx_cons_zero, List.getD_cons_zero]
   | c :: l, i + 1, h => by
     rw [List.flatMap_cons, List.eraseIdx_cons_succ, List.flatMap_cons, List.getD_cons_succ]
     exact ((flatMap_split l i (Nat.lt_of_succ_lt_succ h)).append_left _).trans
@@ -341,13 +299,13 @@ private theorem nodup_split (h : Frames s) (hi : i < s.pool.chains.length) :
 private theorem chain_nodup (h : Frames s) (i : Nat) :
     ((s.pool.chainAt i).map (·.frame)).Nodup := by
   by_cases hi : i < s.pool.chains.length
-  · have hn := nodup_split h hi
-    rw [List.nodup_append, List.nodup_append] at hn
-    exact hn.2.1.1
-  · rw [chain_none hi]
-    exact List.nodup_nil
+  · exact (List.nodup_append.mp (List.nodup_append.mp (nodup_split h hi)).2.1).1
+  · simp [chain_none hi]
 
 /-! ### The invariants together -/
+
+private theorem or_iff {b : Bool} {p : Prop} : b = true ∨ p ↔ (b = false → p) := by
+  cases b <;> simp
 
 /-- The eleven invariants by their parts. -/
 theorem holds_iff {s : State} : s.Holds ↔
@@ -359,82 +317,53 @@ theorem holds_iff {s : State} : s.Holds ↔
     refine ⟨⟨w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12⟩, hf, fun i hi => ⟨?_, uc i hi⟩⟩
     have hc := chain_nodup hf i
     cases ho : s.occupied i with
-    | false =>
-      have hn : ¬ s.occupied i = true := by simp [ho]
-      exact .inr ⟨ho, (w13 i hi).resolve_left hn, (oh.2 i (by omega)).resolve_left hn⟩
+    | false => exact .inr ⟨ho, or_iff.mp (w13 i hi) ho, or_iff.mp (oh.2 i (by omega)) ho⟩
     | true =>
       obtain ⟨r1, r2, r3⟩ := rd _ (List.mem_of_getElem? (space_get hi))
       obtain ⟨l1, l2, l3, l4⟩ := lh i hi
       have ht := tc i hi ho
       have hr : Rows (s.spaceAt i).head.regions := ⟨r2, r3⟩
       refine .inl ⟨ho, ⟨⟨r1, hr, hc, l1, l2, fun l hl => (leafHeld_iff hc l).mp (l3 l hl), l4,
-        fun e => ?_, fun e => ?_⟩, fun e f hm => ?_, fun e => ?_, fun e => ?_,
-        (settled_iff hr hc).mp (cs i hi)⟩⟩
-      · simpa [e] using ht
-      · exact (counted_iff _).mp (by simpa [e] using ht)
-      · exact ((cm i hi).resolve_left (by simp [e]) _ hm rfl).imp_left
-          (by simp [Space.mapsFrame])
-      · exact (ce i hi).resolve_left (by simp [e])
-      · exact (ps i hi).resolve_left (by simp [e])
+        fun e => by simpa [e] using ht, fun e => (counted_iff _).mp (by simpa [e] using ht)⟩,
+        fun e f hm => (or_iff.mp (cm i hi) e _ hm rfl).imp_left (by simp [Space.mapsFrame]),
+        or_iff.mp (ce i hi), or_iff.mp (ps i hi), (settled_iff hr hc).mp (cs i hi)⟩⟩
   · rintro ⟨b, f, sl⟩
     refine ⟨⟨b.kernel, b.booted, b.spaces, b.chains, b.contents, b.frames, b.root, b.cap, b.least,
-      b.most, b.aligned, b.within, fun i hi => ?_⟩, fun x hx => ?_, ⟨f.perm, fun i hi => ?_⟩,
+      b.most, b.aligned, b.within, fun i hi => Or.imp (·.1) (·.2.1) (sl i hi).1⟩, fun x hx => ?_,
+      ⟨f.perm, fun i hi => Or.imp (·.1) (·.2.2) (sl i (b.spaces ▸ b.chains ▸ hi)).1⟩,
       ⟨f.stack, fun i hi hc => ?_⟩, fun i hi => ?_, fun i hi => ?_, fun i hi => ?_,
       fun i hi => (sl i hi).2, fun i hi ho => ?_, fun i hi => ?_, fun i hi => ?_⟩
-    · rcases (sl i hi).1 with ⟨o, -⟩ | ⟨-, e, -⟩
-      · exact .inl o
-      · exact .inr e
     · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hx
-      have e : s.spaces[i] = s.spaceAt i := by simp [State.spaceAt, List.getD_eq_getElem?_getD, hi]
-      rw [e]
+      rw [(List.getElem?_eq_some_iff.mp (space_get hi)).2]
       rcases (sl i hi).1 with ⟨-, h⟩ | ⟨-, e, -⟩
       · exact ⟨h.shape.length, h.shape.rows.shape, h.shape.rows.apart⟩
       · simp [e, Space.empty, Regions.new]
-    · rcases (sl i (by have := b.spaces; have := b.chains; omega)).1 with ⟨o, -⟩ | ⟨-, -, e⟩
-      · exact .inl o
-      · exact .inr e
     · obtain ⟨c, e, hc⟩ := (Option.any_eq_true _ _).mp hc
       cases c with
       | commit w => exact f.commit i hi w e
       | _ => cases hc
-    · rcases (sl i hi).1 with ⟨-, h⟩ | ⟨-, e, -⟩
-      · exact ⟨h.shape.pages, h.shape.frames,
-          fun l hl => (leafHeld_iff (chain_nodup f i) l).mpr (h.shape.held l hl), h.shape.unmapped⟩
-      · simp [e, Space.empty]
-    · rcases (sl i hi).1 with ⟨-, h⟩ | ⟨-, -, e⟩
-      · cases e : (s.spaceAt i).reset with
-        | true => exact .inl rfl
-        | false =>
-          refine .inr fun q hq hk => (h.mapped e q.frame (hk ▸ hq)).imp_left ?_
-          simp [Space.mapsFrame]
-      · simp [e]
-    · rcases (sl i hi).1 with ⟨-, h⟩ | ⟨-, e, -⟩
-      · cases e : (s.spaceAt i).reset with
-        | true => exact .inl rfl
-        | false => exact .inr (h.counts e)
-      · simp [e, Space.empty, Regions.new]
-    · rcases (sl i hi).1 with ⟨-, h⟩ | ⟨o, -⟩
-      · cases e : (s.spaceAt i).reset with
-        | true => simpa using h.shape.root e
-        | false => simpa using (counted_iff _).mpr (h.shape.counted e)
-      · rw [o] at ho
-        cases ho
-    · rcases (sl i hi).1 with ⟨-, h⟩ | ⟨-, e, -⟩
-      · cases e : (s.spaceAt i).reset with
-        | true => exact .inl rfl
-        | false => exact .inr (h.swept e)
-      · simp [e, Space.empty]
-    · rcases (sl i hi).1 with ⟨-, h⟩ | ⟨-, e, -⟩
-      · exact (settled_iff h.shape.rows (chain_nodup f i)).mpr h.settled
-      · simp [State.cursorSettled, e, Space.empty, Regions.new]
+    all_goals rcases (sl i hi).1 with ⟨-, h⟩ | ⟨o, e, c⟩
+    · exact ⟨h.shape.pages, h.shape.frames,
+        fun l hl => (leafHeld_iff (chain_nodup f i) l).mpr (h.shape.held l hl), h.shape.unmapped⟩
+    · simp [e, Space.empty]
+    · exact or_iff.mpr fun e q hq hk => (h.mapped e q.frame (hk ▸ hq)).imp_left
+        (by simp [Space.mapsFrame])
+    · simp [c]
+    · exact or_iff.mpr h.counts
+    · simp [e, Space.empty, Regions.new]
+    · cases e : (s.spaceAt i).reset with
+      | true => simpa using h.shape.root e
+      | false => simpa using (counted_iff _).mpr (h.shape.counted e)
+    · simp [o] at ho
+    · exact or_iff.mpr h.swept
+    · simp [e, Space.empty]
+    · exact (settled_iff h.shape.rows (chain_nodup f i)).mpr h.settled
+    · simp [State.cursorSettled, e, Space.empty, Regions.new]
 
 /-- What the invariants say of an occupied slot. -/
 theorem fits_of_holds (h : s.Holds) (hi : i < s.spaces.length) (ho : s.occupied i = true) :
     Fits s.rows (s.spaceAt i) (s.pool.chainAt i) := by
-  rcases ((holds_iff.mp h).2.2 i hi).1 with ⟨-, hf⟩ | ⟨hn, -⟩
-  · exact hf
-  · rw [ho] at hn
-    cases hn
+  exact Or.elim ((holds_iff.mp h).2.2 i hi).1 (·.2) fun e => by simp [ho] at e
 
 /-- A slot is occupied exactly when it has an owner. -/
 theorem occupied_eq (s : State) (i : Nat) : s.occupied i = (s.ownerAt i).isSome := by
@@ -467,9 +396,8 @@ theorem resolve_ok (h : s.Holds) {p : Krepi.Spec.Objects.ObjectRef} {j : Nat}
 /-- With a process there is a booted kernel. -/
 theorem booted_of_occupied (h : s.Holds) (ho : s.occupied i = true) : s.kernel.booted = true := by
   have b := (holds_iff.mp h).1
-  refine b.booted.resolve_right fun hn => ?_
-  rw [hn i (b.spaces ▸ (lt_of_occupied h ho).1)] at ho
-  cases ho
+  exact b.booted.resolve_right fun hn => by
+    simp [hn i (b.spaces ▸ (lt_of_occupied h ho).1)] at ho
 
 /-! ## The frames of the pool -/
 
@@ -477,18 +405,14 @@ theorem booted_of_occupied (h : s.Holds) (ho : s.occupied i = true) : s.kernel.b
 theorem frame_of_chain (h : Frames s) {f : Nat} (hf : f ∈ (s.pool.chainAt i).map (·.frame)) :
     f < s.pool.frames ∧ f ∉ s.pool.stack ∧
       ∀ j, j ≠ i → f ∉ (s.pool.chainAt j).map (·.frame) := by
-  have hi : i < s.pool.chains.length := Decidable.byContradiction fun hn => by
-    simp [chain_none hn] at hf
-  have hn := nodup_split h hi
+  have hn := nodup_split h (lt_of_mem hf)
   rw [List.nodup_append, List.nodup_append] at hn
   obtain ⟨-, ⟨-, -, hc⟩, hs⟩ := hn
   refine ⟨List.mem_range.mp (h.perm.mem_iff.mp (List.mem_append_right _ (List.mem_flatMap.mpr
-    ⟨_, List.mem_of_getElem? (chain_get hi), hf⟩))),
+    ⟨_, List.mem_of_getElem? (chain_get (lt_of_mem hf)), hf⟩))),
     fun hm => hs f hm f (List.mem_append_left _ hf) rfl, fun j hj hm => ?_⟩
-  have hl : j < s.pool.chains.length := Decidable.byContradiction fun hn => by
-    simp [chain_none hn] at hm
   exact hc f hf f (List.mem_flatMap.mpr
-    ⟨_, List.mem_eraseIdx_iff_getElem?.mpr ⟨j, hj, chain_get hl⟩, hm⟩) rfl
+    ⟨_, List.mem_eraseIdx_iff_getElem?.mpr ⟨j, hj, chain_get (lt_of_mem hm)⟩, hm⟩) rfl
 
 /-- A free frame is a frame of the pool, on no chain; and the stack holds each once. -/
 theorem frame_of_stack (h : Frames s) : s.pool.stack.Nodup ∧
@@ -532,12 +456,9 @@ theorem holds_of_only (h : s.Holds) (o : Only s s' i) (ho : s.occupied i = true)
       ∀ f ∈ transit (s'.spaceAt i) (s'.pool.chainAt i), s'.contentAt f = 0)
     (fits : Fits s.rows (s'.spaceAt i) (s'.pool.chainAt i)) (usage : Usage s' i) : s'.Holds := by
   obtain ⟨b, f, sl⟩ := holds_iff.mp h
-  have hc : s'.kernel.table.capacity .process = s.kernel.table.capacity .process := by
-    unfold Krepi.Spec.Objects.ObjectTable.capacity
-    rw [o.caps]
-  have hro : s'.rows = s.rows := by
-    unfold State.rows
-    rw [o.caps]
+  have hc : s'.kernel.table.capacity .process = s.kernel.table.capacity .process :=
+    congrArg (·.capacity .process) o.caps
+  have hro : s'.rows = s.rows := congrArg (·.record.vmRegions.toNat) o.caps
   have hoc : ∀ j, s'.occupied j = s.occupied j := fun j => by
     rw [occupied_eq, occupied_eq, o.owner]
   have hi := lt_of_occupied h ho
@@ -554,45 +475,31 @@ theorem holds_of_only (h : s.Holds) (o : Only s s' i) (ho : s.occupied i = true)
     split
     · exact get j (by omega)
     · exact get (j + 1) (by omega)
-  refine holds_iff.mpr ⟨⟨o.kernel, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, stack, ?_⟩, ?_⟩
-  · rw [o.booted, hc]
-    simp only [hoc]
-    exact b.booted
-  · rw [o.spaces, hc, b.spaces]
-  · rw [o.chains, hc, b.chains]
-  · rw [o.contents, o.frames, b.contents]
-  · rw [o.frames, o.config, b.frames]
-  · exact o.config ▸ b.root
-  · exact o.config ▸ b.cap
-  · exact o.config ▸ b.least
-  · exact o.config ▸ b.most
-  · exact o.base ▸ b.aligned
-  · rw [o.base, o.frames]
-    exact b.within
+  refine holds_iff.mpr ⟨⟨o.kernel, ?_, by rw [o.spaces, hc, b.spaces],
+    by rw [o.chains, hc, b.chains], by rw [o.contents, o.frames, b.contents],
+    by rw [o.frames, o.config, b.frames], o.config ▸ b.root, o.config ▸ b.cap,
+    o.config ▸ b.least, o.config ▸ b.most, o.base ▸ b.aligned,
+    by rw [o.base, o.frames]; exact b.within⟩, ⟨?_, stack, ?_⟩, ?_⟩
+  · simpa only [o.booted, hc, hoc] using b.booted
   · rw [o.frames]
-    refine .trans ?_ f.perm
-    refine (split'.append_left _).trans (.trans ?_ (split.append_left _).symm)
+    refine .trans ((split'.append_left _).trans (.trans ?_ (split.append_left _).symm)) f.perm
     rw [rest, ← List.append_assoc, ← List.append_assoc]
     exact perm.append_right _
   · intro j hj w e g hg
     by_cases hji : j = i
-    · subst hji
-      exact commit w e g hg
+    · exact commit w (hji ▸ e) g (hji ▸ hg)
     · rw [o.space j hji] at e hg
       rw [o.chain j hji] at hg
-      have hj' : j < s.spaces.length := o.spaces ▸ hj
-      rcases (sl j hj').1 with ⟨-, hf⟩ | ⟨-, he, -⟩
+      rcases (sl j (o.spaces ▸ hj)).1 with ⟨-, hf⟩ | ⟨-, he, -⟩
       · have hs := hf.settled
         simp only [Settled, e] at hs
         have hm := frame_of_chain f (List.mem_map.mpr ⟨_, (hs.2.2.2.2 g hg).1, rfl⟩)
         rw [bytes g hm.2.1 (hm.2.2 i (Ne.symm hji))]
-        exact f.commit j hj' w e g hg
-      · rw [he] at e
-        cases e
+        exact f.commit j (o.spaces ▸ hj) w e g hg
+      · simp [he, Space.empty, Regions.new] at e
   · intro j hj
     by_cases hji : j = i
-    · subst hji
-      exact ⟨.inl ⟨(hoc j).trans ho, hro ▸ fits⟩, usage⟩
+    · exact hji ▸ ⟨.inl ⟨(hoc i).trans ho, hro ▸ fits⟩, usage⟩
     · obtain ⟨h1, h2⟩ := sl j (o.spaces ▸ hj)
       unfold SlotOk Usage State.Uses Pool.heldBy at *
       rw [hoc, hro, o.space j hji, o.chain j hji, o.record j hji, o.held j hji, o.owner, o.config]
@@ -626,14 +533,10 @@ theorem holds_changeSpace (h : s.Holds) (ho : s.occupied i = true) {f : Space �
   have e : (s.changeSpace i f).spaceAt i = f (s.spaceAt i) := by
     rw [spaceAt_changeSpace, ite_eq_left ⟨rfl, hi⟩]
   obtain ⟨-, fr, sl⟩ := holds_iff.mp h
-  refine holds_of_only h (only_changeSpace h f) ho (.refl _) fr.stack (fun _ _ _ => rfl) ?_ ?_ ?_
-  · rw [e]
-    exact commit
-  · rw [e]
-    exact fits
-  · have hu := (sl i hi).2
-    unfold Usage at hu ⊢
-    rw [e, untaken, outside]
-    exact hu
+  refine holds_of_only h (only_changeSpace h f) ho (.refl _) fr.stack (fun _ _ _ => rfl)
+    (by rwa [e]) (by rwa [e]) ?_
+  have hu := (sl i hi).2
+  unfold Usage at hu ⊢
+  rwa [e, untaken, outside]
 
 end Krepi.Proofs.Vm.SlotLemmas
