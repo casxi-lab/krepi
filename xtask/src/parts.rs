@@ -6,8 +6,9 @@
 //! token of a part, test code and macro bodies included. It resolves each
 //! path that starts at `crate`, `super` or `self`, through inline modules,
 //! groups, renames and globs. It refuses a path that it cannot resolve and
-//! what would lead out of a part unseen, such as `#[path]`, `include!` or
-//! `extern crate`. It does not read the links of documentation comments.
+//! the usual ways out of a part that it would not see, such as `#[path]`,
+//! `include!` or `extern crate`. It does not read the links of documentation
+//! comments.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,8 +18,8 @@ use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 /// at the crate root that it may name.
 const PARTS: [(&str, &[&str]); 2] = [("common", &["common"]), ("formal", &["common", "formal"])];
 
-/// The names of krepi alone that no part may have: the other crate of this
-/// repository and the constants of `krepi/workspace.rs`.
+/// The names of krepi alone that no part may have: the crate of this
+/// repository that xtask depends on and the constants of `krepi/workspace.rs`.
 const KREPI: [&str; 5] = ["krepi_tools", "KERNEL", "KERNEL_PACKAGE", "USER", "ABI"];
 
 /// The sources by their paths below `xtask/src`.
@@ -104,7 +105,7 @@ impl Scan<'_> {
                 // A second name of the crate, of a macro or of a file.
                 "cfg_attr" | "macro_use" => true,
                 "extern" => after == "crate",
-                "include" => ["!", "(", "as"].contains(&after),
+                "include" => ["!", "as"].contains(&after),
                 "path" => before == "[" && after == "=",
                 // A macro that every module sees, and what a macro can put
                 // elsewhere: a module in its body or call, a lone `super`.
@@ -403,6 +404,10 @@ fn a_reference_against_the_direction_fails() {
         (common, "m!(super, super, formal);"),
         (common, "m! { mod a { use super::super::formal; } }"),
         (common, "#[serde(with = \"crate::formal::x\")] struct S;"),
+        (
+            common,
+            "#[serde(default, with = \"super::super::x\")] struct S;",
+        ),
     ] {
         let found = with(file, text);
         let refused = |p: &String| p.starts_with(file) && p.ends_with("is not followed");
