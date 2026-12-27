@@ -77,8 +77,8 @@ theorem staged_all (hU : Usize64) (ks : List objects.WriteKey) : ∀ {ws : objec
 
 /-! ## The end of a wait -/
 
-/-- `end_wait` on every path: the eleven keys are staged, also where the buffer is full, and the
-wait ends on the copies. -/
+/-- `end_wait` on every path: the eleven keys are each staged where the buffer has room, a full
+buffer stays as it is, and the wait ends on the copies. -/
 theorem end_wait_eq (hU : Usize64) (h : WaitsShaped wc) (x : waits.Wait) (e : waits.Ending) :
     waits.end_wait w wc t ws x e = ok (wokenIn x.thread e, finish (copies w) wc x e,
       ((viewOf w wc).endKeys x).foldl (stageOne t) ws) := by
@@ -147,8 +147,9 @@ theorem end_wait_spec (hU : Usize64) (h : StateRepr w wc t ws B s) (hw : s.WellF
 
 /-! ## The beginning of a wait -/
 
-/-- `start_wait` on every path: three keys are staged, also where the buffer is full, and the wait
-begins on the copies at the place found before; without a next generation the sum fails. -/
+/-- `start_wait` on every path: three keys are each staged where the buffer has room, a full buffer
+stays as it is, and the wait begins on the copies at the place found before; without a next
+generation the sum fails. -/
 theorem start_wait_eq (hU : Usize64) (h : WaitsShaped wc) (r : objects.ObjectRef)
     (k : waits.WaitKind) (src : Option objects.ObjectRef)
     (es : Std.Array (Option capabilities.EntryRef) 2#usize) (d : U64) :
