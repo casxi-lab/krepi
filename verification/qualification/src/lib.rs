@@ -14981,3 +14981,648 @@ pub mod plan_from_slice_element {
         segments.segments[index].set.take(value)
     }
 }
+
+/// A structure update whose base is the result of a call, as the waits module
+/// ends a wait: `ending` takes how a revoked wait on a wait set ends from
+/// `reported`, whose report a loop finds, and replaces its pause alone, and
+/// `finish` replaces the kind, an enumeration, and the pause, an `Option`, in
+/// the record that `wait_at` reads by slot number, a constant beyond the
+/// table, and writes it back. No `let` holds the base, whose other fields, an
+/// array and an `Option` of an enumeration with data among them, go into the
+/// new structure. In `record_from_constant` the base is a constant, and in
+/// `source_in_record_update` a parameter.
+pub mod update_from_call {
+    /// The slots of the table.
+    pub const SLOTS: usize = 4;
+
+    /// The positions of a wait set.
+    pub const POSITIONS: usize = 4;
+
+    /// A reference to an object: its slot and its generation.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The kind of a wait.
+    #[derive(Clone, Copy)]
+    pub enum Kind {
+        None,
+        Notification,
+        WaitSet,
+    }
+
+    /// The outcome of a wait: success with the reported positions, or a
+    /// revocation with its entry and the positions that it removes.
+    #[derive(Clone, Copy)]
+    pub enum Outcome {
+        Success([bool; POSITIONS]),
+        Timeout,
+        Revoked(Reference, [bool; POSITIONS]),
+    }
+
+    /// How a wait ends: its outcome, the pause of its thread and the positions
+    /// to clear.
+    #[derive(Clone, Copy)]
+    pub struct Ending {
+        pub outcome: Option<Outcome>,
+        pub pause: Option<Reference>,
+        pub removed: [bool; POSITIONS],
+    }
+
+    /// The record of a thread.
+    #[derive(Clone, Copy)]
+    pub struct Wait {
+        pub thread: Reference,
+        pub kind: Kind,
+        pub source: Option<Reference>,
+        pub generation: u64,
+        pub pause: Option<Reference>,
+    }
+
+    /// The records and the wait sets by the slot of their thread.
+    pub struct Table {
+        pub waits: [Wait; SLOTS],
+        pub sets: [[Option<Reference>; POSITIONS]; SLOTS],
+    }
+
+    /// The set of no position.
+    const NO_POSITION: [bool; POSITIONS] = [false; POSITIONS];
+
+    /// The record of a slot beyond the table.
+    const NEW: Wait = Wait {
+        thread: Reference {
+            slot: 0,
+            generation: 0,
+        },
+        kind: Kind::None,
+        source: None,
+        generation: 0,
+        pause: None,
+    };
+
+    /// The record of the slot, or `NEW` beyond the table.
+    fn wait_at(table: &Table, slot: u32) -> Wait {
+        let index = slot as usize;
+        if index >= SLOTS {
+            return NEW;
+        }
+        table.waits[index]
+    }
+
+    /// Writes the record of the slot; nothing beyond the table.
+    fn set_wait(table: &mut Table, slot: u32, wait: Wait) {
+        let index = slot as usize;
+        if index < SLOTS {
+            table.waits[index] = wait;
+        }
+    }
+
+    /// The source at the position of the wait set of the slot; none at a free
+    /// position and beyond the table.
+    fn held_at(table: &Table, slot: u32, position: usize) -> Option<Reference> {
+        let index = slot as usize;
+        if index >= SLOTS {
+            return None;
+        }
+        table.sets[index][position]
+    }
+
+    /// Whether the position holds a source and is among the removed ones.
+    fn is_removed(held: Option<Reference>, removed: bool) -> bool {
+        match held {
+            Some(_) => removed,
+            None => false,
+        }
+    }
+
+    /// The positions of `removed` at which the wait set of the slot holds a
+    /// source.
+    fn report_of(table: &Table, slot: u32, removed: [bool; POSITIONS]) -> [bool; POSITIONS] {
+        let mut report = NO_POSITION;
+        let mut position = 0;
+        while position < POSITIONS {
+            report[position] = is_removed(held_at(table, slot, position), removed[position]);
+            position += 1;
+        }
+        report
+    }
+
+    /// The end of a wait on a wait set by an event that removes the positions:
+    /// success with their report.
+    fn reported(table: &Table, thread: Reference, removed: [bool; POSITIONS]) -> Ending {
+        let report = report_of(table, thread.slot, removed);
+        Ending {
+            outcome: Some(Outcome::Success(report)),
+            pause: None,
+            removed,
+        }
+    }
+
+    /// How the wait ends with the outcome: a revocation pauses the thread, and
+    /// one of a wait on a wait set gives the report of its positions.
+    pub fn ending(table: &Table, wait: Wait, outcome: Outcome) -> Ending {
+        match (outcome, wait.kind) {
+            (Outcome::Revoked(entry, positions), Kind::WaitSet) => Ending {
+                pause: Some(entry),
+                ..reported(table, wait.thread, positions)
+            },
+            (Outcome::Revoked(entry, _), _) => Ending {
+                outcome: Some(outcome),
+                pause: Some(entry),
+                removed: NO_POSITION,
+            },
+            _ => Ending {
+                outcome: Some(outcome),
+                pause: None,
+                removed: NO_POSITION,
+            },
+        }
+    }
+
+    /// Ends the wait of the thread: its record has no wait and the pause of
+    /// `ending`, and the rest as before.
+    pub fn finish(table: &mut Table, thread: Reference, ending: Ending) {
+        let ended = Wait {
+            kind: Kind::None,
+            pause: ending.pause,
+            ..wait_at(table, thread.slot)
+        };
+        set_wait(table, thread.slot, ended);
+    }
+}
+
+/// An enumeration with data that chooses a place of storage, as the waits
+/// module names a queue: two variants carry the reference of a notification,
+/// whose record holds the ends of the queue, and the third, without data,
+/// names the deadline table, whose ends the state holds. `queue_at` gives it
+/// in an `Option` from an optional registration, and `leave_all` takes it out
+/// and passes it on; by it `links_in` and `ends_of` read the links of a thread
+/// and the ends of the queue, and `set_links` and `set_ends_of` write them back
+/// into the same place, in a record by a structure update; and
+/// `neighbour_keys` returns two keys, of an enumeration with data as well, by
+/// value in an array, which `leave_all` takes apart into a longer one. In
+/// `queue_neighbours_in_copies` the enumeration of the queues has no data, and
+/// in `loop_through_mut_table` that of the keys chooses only where a value is
+/// written, by a slot number.
+pub mod queue_by_payload {
+    /// The slots of the threads and of the notifications.
+    pub const SLOTS: usize = 4;
+
+    /// The number of the deadline table among the items without a slot.
+    const TABLE: u64 = 1;
+
+    /// A reference to an object: its slot and its generation.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The slots of the threads before and after a thread, or none.
+    #[derive(Clone, Copy)]
+    pub struct Links {
+        pub prev: Option<u32>,
+        pub next: Option<u32>,
+    }
+
+    /// The slots of the first and of the last thread of a queue, or none.
+    #[derive(Clone, Copy)]
+    pub struct Ends {
+        pub first: Option<u32>,
+        pub last: Option<u32>,
+    }
+
+    /// A queue: one of the two of a notification, or the deadline table.
+    #[derive(Clone, Copy)]
+    pub enum Queue {
+        Waiters(Reference),
+        Direct(Reference),
+        Deadlines,
+    }
+
+    /// The pool of a slot.
+    #[derive(Clone, Copy)]
+    pub enum Pool {
+        Thread,
+        Notification,
+    }
+
+    /// The key of an item: a slot of a pool, or the number of another item.
+    #[derive(Clone, Copy)]
+    pub enum Key {
+        Slot(Pool, u32),
+        Other(u64),
+    }
+
+    /// The record of a notification: its word and the ends of its queues.
+    #[derive(Clone, Copy)]
+    pub struct Notification {
+        pub object: Reference,
+        pub word: u64,
+        pub waiters: Ends,
+        pub direct: Ends,
+    }
+
+    /// The links of a thread in each queue.
+    #[derive(Clone, Copy)]
+    pub struct Wait {
+        pub waiters: Links,
+        pub direct: Links,
+        pub deadlines: Links,
+    }
+
+    /// The records by slot number and the ends of the deadline table.
+    pub struct State {
+        pub waits: [Wait; SLOTS],
+        pub notifications: [Notification; SLOTS],
+        pub deadlines: Ends,
+    }
+
+    /// The links of a thread in no queue.
+    const UNLINKED: Links = Links {
+        prev: None,
+        next: None,
+    };
+
+    /// The ends of a queue without a thread.
+    const EMPTY: Ends = Ends {
+        first: None,
+        last: None,
+    };
+
+    /// The record of the thread of the slot, one in no queue beyond the slots.
+    fn wait_at(state: &State, slot: u32) -> Wait {
+        let index = slot as usize;
+        if index < SLOTS {
+            state.waits[index]
+        } else {
+            Wait {
+                waiters: UNLINKED,
+                direct: UNLINKED,
+                deadlines: UNLINKED,
+            }
+        }
+    }
+
+    /// Writes the record of the thread of the slot; nothing beyond the slots.
+    fn set_wait(state: &mut State, slot: u32, wait: Wait) {
+        let index = slot as usize;
+        if index < SLOTS {
+            state.waits[index] = wait;
+        }
+    }
+
+    /// Whether two references name the same object.
+    fn same(one: Reference, other: Reference) -> bool {
+        one.slot == other.slot && one.generation == other.generation
+    }
+
+    /// The record of the notification, one without a signal or a thread when
+    /// that of its slot is of another notification and beyond the slots.
+    fn notification_of(state: &State, object: Reference) -> Notification {
+        let index = object.slot as usize;
+        if index < SLOTS && same(state.notifications[index].object, object) {
+            state.notifications[index]
+        } else {
+            Notification {
+                object,
+                word: 0,
+                waiters: EMPTY,
+                direct: EMPTY,
+            }
+        }
+    }
+
+    /// Writes the record into the slot of its notification; nothing beyond the
+    /// slots.
+    fn set_notification(state: &mut State, notification: Notification) {
+        let index = notification.object.slot as usize;
+        if index < SLOTS {
+            state.notifications[index] = notification;
+        }
+    }
+
+    /// The links of the thread of the slot in the queue.
+    fn links_in(state: &State, queue: Queue, slot: u32) -> Links {
+        match queue {
+            Queue::Waiters(_) => wait_at(state, slot).waiters,
+            Queue::Direct(_) => wait_at(state, slot).direct,
+            Queue::Deadlines => wait_at(state, slot).deadlines,
+        }
+    }
+
+    /// Writes the links of the thread of the slot in the queue.
+    fn set_links(state: &mut State, queue: Queue, slot: u32, links: Links) {
+        let wait = wait_at(state, slot);
+        match queue {
+            Queue::Waiters(_) => {
+                let waiters = links;
+                set_wait(state, slot, Wait { waiters, ..wait });
+            }
+            Queue::Direct(_) => {
+                let direct = links;
+                set_wait(state, slot, Wait { direct, ..wait });
+            }
+            Queue::Deadlines => {
+                let deadlines = links;
+                set_wait(state, slot, Wait { deadlines, ..wait });
+            }
+        }
+    }
+
+    /// The ends of the queue.
+    fn ends_of(state: &State, queue: Queue) -> Ends {
+        match queue {
+            Queue::Waiters(object) => notification_of(state, object).waiters,
+            Queue::Direct(object) => notification_of(state, object).direct,
+            Queue::Deadlines => state.deadlines,
+        }
+    }
+
+    /// Writes the ends of the queue.
+    fn set_ends_of(state: &mut State, queue: Queue, ends: Ends) {
+        match queue {
+            Queue::Waiters(object) => {
+                let notification = notification_of(state, object);
+                let waiters = ends;
+                set_notification(
+                    state,
+                    Notification {
+                        waiters,
+                        ..notification
+                    },
+                );
+            }
+            Queue::Direct(object) => {
+                let notification = notification_of(state, object);
+                let direct = ends;
+                set_notification(
+                    state,
+                    Notification {
+                        direct,
+                        ..notification
+                    },
+                );
+            }
+            Queue::Deadlines => state.deadlines = ends,
+        }
+    }
+
+    /// Writes `next` as the thread after `prev` in the queue, or as the first
+    /// for none.
+    fn set_next(state: &mut State, queue: Queue, prev: Option<u32>, next: Option<u32>) {
+        match prev {
+            Some(slot) => {
+                let prev = links_in(state, queue, slot).prev;
+                set_links(state, queue, slot, Links { prev, next });
+            }
+            None => {
+                let last = ends_of(state, queue).last;
+                set_ends_of(state, queue, Ends { first: next, last });
+            }
+        }
+    }
+
+    /// Writes `prev` as the thread before `next` in the queue, or as the last
+    /// for none.
+    fn set_prev(state: &mut State, queue: Queue, next: Option<u32>, prev: Option<u32>) {
+        match next {
+            Some(slot) => {
+                let next = links_in(state, queue, slot).next;
+                set_links(state, queue, slot, Links { prev, next });
+            }
+            None => {
+                let first = ends_of(state, queue).first;
+                set_ends_of(state, queue, Ends { first, last: prev });
+            }
+        }
+    }
+
+    /// Takes the thread of the slot out of the queue, wherever it is.
+    pub fn leave(state: &mut State, queue: Queue, slot: u32) {
+        let place = links_in(state, queue, slot);
+        set_next(state, queue, place.prev, place.next);
+        set_prev(state, queue, place.next, place.prev);
+        set_links(state, queue, slot, UNLINKED);
+    }
+
+    /// The key of a neighbour in the queue: its slot, or the item that holds
+    /// the ends of the queue where there is none.
+    fn neighbour_key(queue: Queue, neighbour: Option<u32>) -> Key {
+        match neighbour {
+            Some(slot) => Key::Slot(Pool::Thread, slot),
+            None => match queue {
+                Queue::Waiters(object) => Key::Slot(Pool::Notification, object.slot),
+                Queue::Direct(object) => Key::Slot(Pool::Notification, object.slot),
+                Queue::Deadlines => Key::Other(TABLE),
+            },
+        }
+    }
+
+    /// The keys of the two items that link to a thread at `place` in the queue.
+    fn neighbour_keys(queue: Queue, place: Links) -> [Key; 2] {
+        [
+            neighbour_key(queue, place.prev),
+            neighbour_key(queue, place.next),
+        ]
+    }
+
+    /// The keys of the two items that link to the thread of the slot in the
+    /// queue.
+    pub fn leave_keys(state: &State, queue: Queue, slot: u32) -> [Key; 2] {
+        neighbour_keys(queue, links_in(state, queue, slot))
+    }
+
+    /// The waiter queue of a registered notification, none for a free position.
+    fn queue_at(held: Option<Reference>) -> Option<Queue> {
+        match held {
+            Some(object) => Some(Queue::Waiters(object)),
+            None => None,
+        }
+    }
+
+    /// Takes the thread of the slot out of the waiter queue of its source and
+    /// of the deadline table, and gives the keys of its slot and of its
+    /// neighbours, its slot again for a free position.
+    pub fn leave_all(state: &mut State, slot: u32, held: Option<Reference>) -> [Key; 5] {
+        let own = Key::Slot(Pool::Thread, slot);
+        let b = leave_keys(state, Queue::Deadlines, slot);
+        leave(state, Queue::Deadlines, slot);
+        match queue_at(held) {
+            Some(queue) => {
+                let a = leave_keys(state, queue, slot);
+                leave(state, queue, slot);
+                [own, a[0], a[1], b[0], b[1]]
+            }
+            None => [own, own, own, b[0], b[1]],
+        }
+    }
+}
+
+/// A loop that writes an element of two arrays of `bool` in each turn and
+/// lends a table by `&mut` in the same turn, as the waits module checks the
+/// sources of a wait set: the arrays are the fields of a local structure, and
+/// the table, which holds two `&'a mut` slices beside a number, goes by `&mut`
+/// to a function that lends it by `&` to a lookup in an arm of a `match` and
+/// returns a `bool`. That `bool` is the element of the one array, and with the
+/// element of an array of `bool` taken by value it decides that of the other.
+/// The caller of the loop lends the table again. So the state of the loop is
+/// the table, the function that gives its loan back, the two arrays and the
+/// index. In `plan_loop_descent` a loop writes one array of a local structure
+/// and lends no table by `&mut`, and in `loop_through_mut_table` and
+/// `mut_table_lent_shared` one lends the table and writes no array of its own.
+pub mod flags_with_lent_table {
+    /// The positions of a wait set.
+    pub const SOURCES: usize = 4;
+
+    /// The set of no position.
+    const NO_POSITION: [bool; SOURCES] = [false; SOURCES];
+
+    /// A reference to an object: its slot and its generation.
+    #[derive(Clone, Copy)]
+    pub struct Reference {
+        pub slot: u32,
+        pub generation: u64,
+    }
+
+    /// The error of a lookup.
+    #[derive(Clone, Copy)]
+    pub enum LookupError {
+        Beyond,
+        Stale,
+        Denied,
+    }
+
+    /// The generations and the rights of the slots, on storage that the caller
+    /// gives, of which the first `used` have an object.
+    pub struct Table<'a> {
+        pub used: usize,
+        pub generations: &'a mut [u64],
+        pub rights: &'a mut [u64],
+    }
+
+    /// The copy of a slot that a write set changes.
+    pub struct Buffer {
+        pub slot: usize,
+        pub generation: u64,
+    }
+
+    /// The positions whose sources are ready and those that are removed.
+    #[derive(Clone, Copy)]
+    pub struct Report {
+        pub ready: [bool; SOURCES],
+        pub removed: [bool; SOURCES],
+    }
+
+    impl<'a> Table<'a> {
+        /// The rights to the object.
+        fn lookup(&self, object: Reference) -> Result<u64, LookupError> {
+            lookup(self.used, self.generations, self.rights, object)
+        }
+
+        /// Copies the slot into the buffer.
+        fn stage(&self, buffer: &mut Buffer, slot: u32) {
+            stage(self.generations, buffer, slot as usize);
+        }
+    }
+
+    /// The body of [`Table::lookup`].
+    fn lookup(
+        used: usize,
+        generations: &[u64],
+        rights: &[u64],
+        object: Reference,
+    ) -> Result<u64, LookupError> {
+        let index = object.slot as usize;
+        if index >= used || index >= generations.len() || index >= rights.len() {
+            return Err(LookupError::Beyond);
+        }
+        if generations[index] != object.generation {
+            return Err(LookupError::Stale);
+        }
+        if rights[index] == 0 {
+            return Err(LookupError::Denied);
+        }
+        Ok(rights[index])
+    }
+
+    /// The body of [`Table::stage`]; nothing beyond the slots.
+    fn stage(generations: &[u64], buffer: &mut Buffer, index: usize) {
+        if index < generations.len() {
+            buffer.slot = index;
+            buffer.generation = generations[index];
+        }
+    }
+
+    /// Whether a position holds a source on which a call is queued.
+    fn is_called(held: Option<Reference>, queued: bool) -> bool {
+        match held {
+            Some(_) => queued,
+            None => false,
+        }
+    }
+
+    /// Whether a report has a position with a queued call as ready: not when it
+    /// has it as removed.
+    fn is_ready(called: bool, removed: bool) -> bool {
+        if removed { false } else { called }
+    }
+
+    /// Whether the lookup of a source fails: not for a free position.
+    fn is_gone(table: &mut Table<'_>, held: Option<Reference>) -> bool {
+        match held {
+            Some(object) => match table.lookup(object) {
+                Ok(_) => false,
+                Err(_) => true,
+            },
+            None => false,
+        }
+    }
+
+    /// The report of the sources: those whose lookup fails as removed, and of
+    /// the others the ready ones, with `queued` whether a call is queued at
+    /// each position.
+    fn check_sources(
+        table: &mut Table<'_>,
+        sources: &[Option<Reference>; SOURCES],
+        queued: [bool; SOURCES],
+    ) -> Report {
+        let mut report = Report {
+            ready: NO_POSITION,
+            removed: NO_POSITION,
+        };
+        let mut position = 0;
+        while position < SOURCES {
+            let held = sources[position];
+            let called = is_called(held, queued[position]);
+            let gone = is_gone(table, held);
+            report.ready[position] = is_ready(called, gone);
+            report.removed[position] = gone;
+            position += 1;
+        }
+        report
+    }
+
+    /// Whether the set holds a position.
+    fn holds_any(positions: [bool; SOURCES]) -> bool {
+        positions[0] || positions[1] || positions[2] || positions[3]
+    }
+
+    /// The report of the sources of the thread of the slot, which is copied
+    /// into the buffer when a source is removed.
+    pub fn check(
+        table: &mut Table<'_>,
+        buffer: &mut Buffer,
+        slot: u32,
+        sources: &[Option<Reference>; SOURCES],
+        queued: [bool; SOURCES],
+    ) -> Report {
+        let report = check_sources(table, sources, queued);
+        if holds_any(report.removed) {
+            table.stage(buffer, slot);
+        }
+        report
+    }
+}
