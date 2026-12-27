@@ -195,7 +195,7 @@ pub fn read(path: &Path) -> Result<String, String> {
 }
 
 /// Writes `text` to `path`, with its directories.
-pub(super) fn write(path: &Path, text: &str) -> Result<(), String> {
+pub(crate) fn write(path: &Path, text: &str) -> Result<(), String> {
     let at = |error: std::io::Error| format!("{}: {error}", path.display());
     fs::create_dir_all(path.parent().unwrap_or(path)).map_err(at)?;
     fs::write(path, text).map_err(at)
