@@ -1,6 +1,7 @@
 module
 
 public import Krepi.SpecProperties.Vm.Properties
+import Krepi.Proofs.Vm.CallLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -26,8 +27,8 @@ namespace Krepi.Proofs.Vm.Properties
 open Krepi.SpecProperties.Vm
 
 /-- Proves `ReservePlaces`. -/
-public theorem reservePlaces : ReservePlaces := by
-  sorry
+public theorem reservePlaces : ReservePlaces :=
+  CallLemmas.reserve_places
 
 /-- Proves `CommitMapsZeroPages`. -/
 public theorem commitMapsZeroPages : CommitMapsZeroPages := by
@@ -38,19 +39,19 @@ public theorem rangesChangeAsAsked : RangesChangeAsAsked := by
   sorry
 
 /-- Proves `FramesReturnZeroed`. -/
-public theorem framesReturnZeroed : FramesReturnZeroed := by
-  sorry
+public theorem framesReturnZeroed : FramesReturnZeroed :=
+  CallLemmas.frames_return_zeroed
 
 /-- Proves `NeverExecutable`. -/
-public theorem neverExecutable : NeverExecutable := by
-  sorry
+public theorem neverExecutable : NeverExecutable :=
+  CallLemmas.never_executable
 
 /-- Proves `LongOperationsComplete`. -/
 public theorem longOperationsComplete : LongOperationsComplete := by
   sorry
 
 /-- Proves `WritesWithin`. -/
-public theorem writesWithin : WritesWithin := by
-  sorry
+public theorem writesWithin : WritesWithin :=
+  CallLemmas.writes_within
 
 end Krepi.Proofs.Vm.Properties
