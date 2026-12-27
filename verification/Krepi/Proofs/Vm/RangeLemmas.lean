@@ -9,7 +9,7 @@ import Mathlib.Util.CountHeartbeats
 
 What the checks and the walks of the operations find, as propositions on numbers and memberships:
 
-- the page of an address and the address of a page, and the pages of a region;
+- the addresses and the pages of a region, and the pages of a range;
 - the region that holds an address or starts at one, for rows that are regions apart
   (`SlotLemmas.Rows`), and the rows after an insertion, a change and a removal;
 - the checks of the form of the arguments and of the region of a range;
@@ -30,15 +30,6 @@ open Krepi.SpecProperties.Vm (covers inRange rangeSlots)
 open Krepi.Proofs.Vm.SlotLemmas
 
 /-! ## Pages -/
-
-/-- The page of the address of a page. -/
-theorem pageOf_addressOf (p : Nat) : pageOf (addressOf p) = p :=
-  Nat.mul_div_cancel_left p (by decide)
-
-/-- The address of the page of a multiple of 4096. -/
-theorem addressOf_pageOf {a : Nat} (h : a % PAGE_SIZE = 0) : addressOf (pageOf a) = a := by
-  simp only [addressOf, pageOf, PAGE_SIZE] at *
-  omega
 
 /-- An address in a region, as bounds. -/
 theorem contains_iff (r : Region) (a : Nat) :

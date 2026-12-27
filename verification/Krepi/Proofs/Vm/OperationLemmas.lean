@@ -594,10 +594,6 @@ section Marked
 
 variable {rows : Nat} {x : Space} {c : List Holding} {r : Region}
 
-/-- The progress of a region after the write-back of a step of its release. -/
-theorem begun_progress (r : Region) :
-    (begun r).progress = min r.pages (r.progress + RELEASE_BATCH) := rfl
-
 /-- The row of a region after the write-back of a step of its release. -/
 theorem mem_marked (hr : r ∈ x.head.regions) : begun r ∈ (marked r x).head.regions :=
   mem_change.2 ⟨r, hr, ite_eq_left rfl⟩

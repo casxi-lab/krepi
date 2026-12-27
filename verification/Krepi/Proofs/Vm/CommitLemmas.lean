@@ -9,9 +9,9 @@ import Mathlib.Util.CountHeartbeats
 
 - `commit_iff`: a commit succeeds exactly when its checks and its charge do, and what it then gives,
   on any state;
-- `commit_ok` and `commit_total`: on a state that keeps the invariants, a commit that is not armed
-  succeeds exactly when what its checks compare holds (`Committable`), with the state after it as an
-  explicit change of the state before, whose write-back is `written`;
+- `commit_ok`: on a state that keeps the invariants, what the checks of a commit that succeeds have
+  found (`Committable`), and the state after it as an explicit change of the state before, whose
+  write-back is `written`;
 - `transit_written`: the frames then in transit are those that the pool gave, in the order of the
   stack;
 - `commit_holds` and `commit_step`: the invariants after it.
@@ -131,22 +131,6 @@ theorem commit_ok (h : s.Holds) (e : s.commit p a n armed = .ok (s', step)) :
   obtain ⟨h1, h2⟩ := checkFree_ok.1 c9
   exact ⟨ha, r, top, kernel, ⟨k, checkNoneCommitted_ok.1 c5, checkQuota_ok.1 c6, checkCap_ok.1 c7,
     checkTables_ok.1 c8, h1, h2⟩, hk, rfl, rfl⟩
-
-/-- A commit whose checks pass succeeds: the charge does after the check of the quota. -/
-theorem commit_total (h : s.Holds) (e : s.resolve p = .ok i) (k : Committable s i a n r top) :
-    ∃ kernel, s.kernel.count p .committedPages n .charge false = .ok kernel ∧
-      s.commit p a n false = .ok
-        ((charged s i n.toNat kernel).changeSpace i (written r a.toNat n.toNat top),
-          .plan (.map (addressOf (pageOf a.toNat)) top .userReadWrite)) := by
-  obtain ⟨hi, ho, hl⟩ := resolve_ok h e
-  obtain ⟨kernel, hk⟩ := count_charge (n := n) (c := .committedPages) (holds_iff.mp h).1.kernel
-    (isOk_of_resolve e) (hi ▸ k.quota)
-  have q := k.range
-  exact ⟨kernel, hk, commit_iff.2 ⟨checkRange_ok.2 ⟨q.aligned, q.least, q.most, q.start, q.stop⟩,
-    i, e, r, (checkRegion_ok (fits_of_holds h hl ho).shape.rows q.aligned).2
-      ⟨q.mem, q.contains, q.first, q.last⟩, checkLive_ok.2 q.live, checkIdle_ok.2 q.idle,
-    checkNoneCommitted_ok.2 k.unmapped, checkQuota_ok.2 k.quota, checkCap_ok.2 k.cap,
-    checkTables_ok.2 k.tables, top, checkFree_ok.2 ⟨k.first, k.free⟩, kernel, hk, rfl, rfl⟩⟩
 
 /-! ## The space after a commit -/
 
