@@ -228,10 +228,26 @@ theorem otherProcessInterleaves :
 
 /-- The premises of the operations and of `revoke_step` each hold on a state and fail on
 another: before the reset of the tables of P only the first holds, after it only the
-second, and for a reference that does not resolve neither. -/
+second, and for a reference that does not resolve neither. The premises of the steps of
+other components hold on states as well: for the steps that lead to `F`, `fixtureReached`
+shows it; here, each with the state that it gives, for the write of bytes to a private frame
+that no page maps, for the map of that frame below the window, for a store of EL0 to a
+read-write page, and, once the tables of P are reset and its capability slots are credited,
+for the reap of P, which leaves its slot free and with the empty space. -/
 theorem premisesDistinguish :
     F.Running P ∧ ¬F.Reset P ∧ ¬(wasReset F).Running P ∧ (wasReset F).Reset P ∧
-      ¬F.Running STALE ∧ ¬(wasReset F).Reset STALE := by
+      ¬F.Running STALE ∧ ¬(wasReset F).Reset STALE ∧
+      LOADED.other (.copy P 0 7) = some { LOADED with contents := [7, 6, 0, 0, 0, 0, 0, 0, 0] } ∧
+      LOADED.other (.mapLoaded P 0x403FFFF 0) =
+        some (withSpace LOADED ⟨⟨[⟨0x4040000000, 1, 1, .live⟩], [0], none⟩,
+          [⟨0x403FFFF, 0, .userReadWrite⟩, ⟨0x4040000, 1, .userReadWrite⟩], 32, false, 0, 0⟩) ∧
+      ONE_FULL.other (.write P 0x4040000 9) =
+        some { ONE_FULL with contents := [9, 0, 0, 0, 0, 0, 0, 0, 0] } ∧
+      ([.reset P, .kernel (.count P .capabilitySlots 2 .credit false),
+          .kernel (.reap P THREAD .ordinary false)].foldlM State.other F).map
+          (fun s => (s.occupied 0, s.spaces, s.pool, s.contents)) =
+        some (false, [⟨⟨[], [], none⟩, [], 0, false, 0, 0⟩, CREATED,
+          ⟨⟨[], [], none⟩, [], 1, false, 0, 3⟩], F.pool, F.contents) := by
   decide +kernel
 
 /-- With every token, which the executing CPU holds with one CPU, a call under tokens is
