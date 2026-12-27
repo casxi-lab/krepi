@@ -379,7 +379,7 @@ reaped, only leaves fewer steps.
 | `kernel` with `spawn` | The write-back of the commit of a [child process](../../objects-capabilities/creation/contract.md#child-processes), of the creation component: the same for the child, whose private pages are charged and not yet taken | None of this component |
 | `kernel` with `reap` | The [reaping](../../objects-capabilities/lifecycle/contract.md#reaping) of a process, of the lifecycle component, which leaves the slot empty | The VM head is `Regions::new()`, as the completed revocation leaves it: the lifecycle component, whose order of the destruction has the revocation before the reaping |
 | `kernel` with `create`, `releaseObject` or a `count` of capability slots | The creations and releases of endpoints and notifications and the counts of capability slots, of the creation, capabilities and lifecycle components; they touch no field of this one | None of this component. A `count` of committed VM pages or of private pages of loaded images is no step here: the entries of this component make them |
-| `tables` | The plans of a creation that take tables of the segment: `clone_kernel_from`, and `map_page` of a page that is no frame of the pool | `State.Idle`, and the tables in use stay at most 32: the creation component. The [check of the loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration) at boot leaves every child the tables of its image, and the root plan refuses a bundle that needs more than its segment has left ([table pools](../address-space/contract.md#table-pools)) |
+| `tables` | The plans of a creation that take tables of the segment: `clone_kernel_from` and `map_page`, of which that of a page that is no frame of the pool is this step alone | `State.Idle`, and the tables in use stay at most 32: the creation component. The [check of the loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration) at boot leaves every child the tables of its image, and the root plan refuses a bundle that needs more than its segment has left ([table pools](../address-space/contract.md#table-pools)) |
 | `copy` | The frame plan `Copy` of a creation, of the bytes of a file into a private page | `State.Idle`, and a loaded frame of the process that no page maps: the creation component, whose plans copy a page before they map it |
 | `mapLoaded` | `map_page` of a private page of a creation, for writing | The same, a page below the VM window and a page without a leaf: the creation component, whose plans map each private page once |
 | `write` | A store of a thread at EL0 to a page | `State.Running`, and a leaf of the page with the kind `UserReadWrite`: the hardware, by the descriptors that the [page-tables](../page-tables/contract.md#descriptors-and-attributes) component writes |
@@ -494,14 +494,15 @@ page is mapped when the cursor is written.
 and
 [`Properties.lean`](../../../../verification/Krepi/SpecProperties/Vm/Properties.lean):
 eight properties of the entries. Each takes a state that keeps the invariants,
-but the first two clauses of `FramesReturnZeroed`, on what `State.init` gives and
-on the states before the boot, and the clause of `check_config`. The expected
-values are written from the contract, with its numbers, and not by the checks of
-the specification. The subject of several is the **run** of a call (`runOf`):
-the call, and then the execution and the `acknowledge` of each plan that it and
-its acknowledgements give, until one gives `Again` or a result, within
-`MOST_PLANS` = 1,024 plans, two for each page of a decommit or an `mprotect` of
-512 pages. A run has no step of another process between two of its plans.
+but the first two clauses of `FramesReturnZeroed`, on what `State.init` gives
+and on the states before the boot, and the clause of `check_config`. The
+expected values are written from the contract, with its numbers, and not by the
+checks of the specification. The subject of several is the **run** of a call
+(`runOf`): the call, and then the execution and the `acknowledge` of each plan
+that it and its acknowledgements give, until one gives `Again` or a result,
+within `MOST_PLANS` = 1,024 plans, two for each page of a decommit or an
+`mprotect` of 512 pages. A run has no step of another process between two of its
+plans.
 
 - `ErrorsAsListed`: for any reference and any arguments, `Pool::take` and each
   of the five operations give the error of the first row of their table whose
@@ -541,13 +542,13 @@ its acknowledgements give, until one gives `Again` or a result, within
   that kind, and no other plan; at the end every page of the range has its
   frame and the kind asked for, and nothing but these leaves has changed
   (`protectedAs`).
-- `FramesReturnZeroed`: `State.init` keeps the object table and the `Config` that
-  it is given, and its pool starts at the base that it is given and has as many
-  frames as `pool_pages` counts; before the boot of the root every frame is on
-  the stack, the lowest on top. With `State.Loading`, `Pool::take` gives the
-  address of the top frame, which reads 0 and becomes the head of the chain as a
-  loaded frame, one page less is charged and not yet taken, and the VM head
-  stays (`takenAs`). A call puts a frame on the free
+- `FramesReturnZeroed`: `State.init` keeps the state of the objects component
+  and the `Config` that it is given, and its pool starts at the base that it is
+  given and has as many frames as `pool_pages` counts; before the boot of the
+  root every frame is on the stack, the lowest on top. With `State.Loading`,
+  `Pool::take` gives the address of the top frame, which reads 0 and becomes the
+  head of the chain as a loaded frame, one page less is charged and not yet
+  taken, and the VM head stays (`takenAs`). A call puts a frame on the free
   stack exactly when it is the `acknowledge` of the zero plan of that frame: the
   process held it, no page of any process maps it, before or after, it reads 0,
   it leaves the chain, whose other frames keep their order, for the top of the
@@ -604,8 +605,8 @@ and
 [`AlignCreation.lean`](../../../../verification/Krepi/SpecProperties/Vm/AlignCreation.lean):
 the transactions projected to the composed layer of the [objects
 specification](../../objects-capabilities/objects/specification.md#kernel), what
-the steps of the other components leave of this one, two relations of constants
-with the [loading
+the steps of the other components write and leave of this one, two relations of
+constants with the [loading
 component](../../runtime-sdk/dispatch/specification.md#loader-validate), and the
 local abstractions aligned with the table set of the [page-tables
 specification](../page-tables/specification.md#tables) and with the commit of
@@ -631,16 +632,16 @@ specification](../../objects-capabilities/creation/specification.md#commit).
   one frame at most (`bytesBy`): a copy those of a loaded frame of its own
   process that no page maps, and a store those of the frame of a page of its own
   process that is mapped read-write. The space of each process is as before but
-  for what the step writes (`spaceBy`): `tables` adds the tables that it takes to
-  those in use; `mapLoaded` maps the frame that it names read-write at the page
-  that it names; `reset` leaves no leaf, the root table alone and the mark of the
-  reset, and the region table, its slots and its cursor as they were; and a step
-  of the objects component writes only the space of a process that it creates,
-  which has `Regions::new()`, no leaf and the root table alone, and that of a
-  slot that it frees, which has no table and no mark. And a root that the step
-  creates has the limit of committed VM pages `root_vm_pages` of the `Config`.
-  The pool stays by `FramesReturnZeroed`. What premises a step has is no part of
-  the statement ([Limits](#limits)).
+  for what the step writes (`spaceBy`): `tables` adds the tables that it takes
+  to those in use; `mapLoaded` maps the frame that it names read-write at the
+  page that it names; `reset` leaves no leaf, the root table alone and the mark
+  of the reset, and the region table, its slots and its cursor as they were; and
+  a step of the objects component writes only the space of a process that it
+  creates, which has `Regions::new()`, no leaf, the root table alone and no
+  mark, and that of a slot that it frees, which has no table and no mark. And a
+  root that the step creates has the limit of committed VM pages `root_vm_pages`
+  of the `Config`. The pool stays by `FramesReturnZeroed`. What premises a step
+  has is no part of the statement ([Limits](#limits)).
 - `WindowAboveImages`: the VM window starts at `IMAGE_END`, the end of the
   largest image window. For limits that the boot accepts, the image window of a
   child ends at or below that start, and so does every segment of a plan that
@@ -806,7 +807,7 @@ specification takes the reading below. None changes what the contract requires.
 | The rules on a window take it as an argument, and the entries pass the window of the contract; the cap, the pool and the rows are read from the state | [Work bounds](contract.md#work-bounds); [Configuration and the page pool](contract.md#configuration-and-the-page-pool) | The statements about the state hold for every `Config` that `check_config` gives and for every capacity record |
 | A region that is pending keeps its row, its count and its range, and a `release` continues it from its progress, also when other operations have run between two steps | [Two-phase release](contract.md#two-phase-release), Pending | One thread meets no pending region of its own, but a host test does |
 | A cursor is a state that any call can meet, and the plans of several processes may be in flight at once | Acknowledgement and reclamation, The round trip of plans | The contract gives the answer of every entry while a plan is in flight. That no cursor crosses a transition is a matter of the dispatch |
-| A new process has its root table in use from the step that creates it | Tables and extents, Tables | The segment that the carving leaves has the record 0 of tables in use, and `clone_kernel_from`, the first plan, writes the record; no entry of this component runs before it |
+| A new process has its root table in use from the step that creates it, and a slot without a process has no table in use | Tables and extents, Tables | The segment that the carving leaves has the record 0 of tables in use, and `clone_kernel_from`, the first plan, writes the record; no entry of this component runs before it. The reset before the reaping leaves the root table of the segment in use, and no entry reads the number of a slot without a process |
 | The steps of another component are at least as wide as what it does: a reset is admitted while a process has private pages to take, and a store while a plan is in flight | [Revocation at process destruction](contract.md#revocation-at-process-destruction); [State fields](contract.md#state-fields) | The invariants hold after these steps as well (`Other<Invariant>`), so a component that does less keeps them |
 
 ### Limits
@@ -874,19 +875,23 @@ carries it:
   a step that would then write what it does not give: a copy to a frame that a
   page maps; a store to a read-only page, which the test `ProtectionsAccepted`
   refuses as well; and the reap of a process whose region table has a row, which
-  `premisesRefuse` refuses as well ([Witnesses](#witnesses)). Two wider premises
-  are refused by nothing here: a copy after the reset of the tables, and tables
-  added while a plan of this component is in flight. No component makes such a
-  step: the commit of a child runs to its result in one transition ([child
+  `premisesRefuse` refuses as well ([Witnesses](#witnesses)). No statement
+  refuses a wider premise with which the step still writes what it gives and
+  keeps the invariants, and nothing else here refuses these: a copy after the
+  reset of the tables, and tables added, a copy or a map while a plan of this
+  component is in flight. No component makes such a step: the commit of a child
+  holds the token of the child and runs to its result in one transition ([child
   processes](../../objects-capabilities/creation/contract.md#child-processes),
   One transition), and the cursor is empty between transitions
-  ([Terms](contract.md#terms), Cursor). A premise narrower than that of the
-  component would leave out states that it reaches, of which `ReachableHolds`
-  would then say nothing. The table of [Composed](#composed) gives the rule
-  behind each premise, and `fixtureReached` and `premisesDistinguish` show that
-  each kind of step is possible with the result written there. That every
-  transaction of these components is such a step is to be stated by the
-  specification of the lifecycle component and with the composition.
+  ([Terms](contract.md#terms), Cursor). A reference that does not resolve but
+  names the slot of a process would give no step that the reference of that
+  process does not give. A premise narrower than that of the component would
+  leave out states that it reaches, of which `ReachableHolds` would then say
+  nothing. The table of [Composed](#composed) gives the rule behind each
+  premise, and `fixtureReached` and `premisesDistinguish` show that each kind of
+  step is possible with the result written there. That every transaction of
+  these components is such a step is to be stated by the specification of the
+  lifecycle component and with the composition.
 - **Reads.** `WritesWithin` states what an operation writes. That an operation
   reads no page and no frame of another process is no statement here: the
   entries compute their results from the resolution of the reference, the
@@ -1089,7 +1094,7 @@ The sections of the contract:
 | [Check and execute](contract.md#check-and-execute) | The checks before the write of each entry; the argument `armed`; `WritesWithin`. The items of a write set are not counted ([Limits](#limits)) |
 | [Work bounds](contract.md#work-bounds) | `MAX_CALL_PAGES` and `RELEASE_BATCH` in `checkRange`, `State.release` and `State.revokeStep`; the numbers of calls of `LongOperationsComplete`, and `MOST_PLANS`. The numbers of steps of the code are not stated |
 | [Determinism](contract.md#determinism) | Every definition is a function of the state and the arguments; `ReservePlaces` for the placement, `CommitMapsZeroPages` and `FramesReturnZeroed` for the order of the frames, `releasedAs` for that of the pages. The lowest free row is not in the state |
-| [State fields](contract.md#state-fields) | The table below; `Tokens.lean`; `WritesWithin` and `OthersWriteWithin`, for what a call and a step of another component leave alone |
+| [State fields](contract.md#state-fields) | The table below; `Tokens.lean`; `WritesWithin`, for what a call leaves alone, and `OthersWriteWithin`, for what a step of another component writes and leaves alone |
 | [Testing obligations](contract.md#testing-obligations) | The replay of the vectors through `Krepi.SpecTests.Vm.Replay`; the host tests and the QEMU tests are those of the implementation |
 | [Open obligations](contract.md#open-obligations) | None is stated as closed here |
 | [Legacy test vectors](contract.md#legacy-test-vectors) | The vector file, its [notation](#vector-notation) and its [disposition](#vector-disposition); `Krepi.SpecTests.Vm.Builder` for the fixture |
