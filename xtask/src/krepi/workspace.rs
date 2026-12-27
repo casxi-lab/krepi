@@ -196,6 +196,7 @@ mod tests {
     use crate::common::repo;
     use crate::common::scratch::Scratch;
     use crate::common::workspace::{kernel_dependency_problems, root_package, root_shape};
+    use crate::krepi::PROJECT;
 
     /// A path in this repository, which exists, as Cargo would print it.
     fn at(path: &str) -> Json {
@@ -418,7 +419,7 @@ mod tests {
                 &metadata,
                 &self.kernel(),
                 [KERNEL, KERNEL_PACKAGE],
-                edge_problems,
+                PROJECT.edges,
             )
         }
     }
@@ -596,7 +597,7 @@ mod tests {
         });
         let layout = [dir, "formal-calibration"];
         assert_eq!(
-            check_kernel_metadata(&metadata, &repo::root().join(dir), layout, edge_problems),
+            check_kernel_metadata(&metadata, &repo::root().join(dir), layout, PROJECT.edges),
             Vec::<String>::new()
         );
         // The same shape fails in the kernel workspace.
@@ -983,6 +984,17 @@ mod tests {
             problems[0].contains("package \"outside\" is not a member"),
             "{problems:?}"
         );
+    }
+
+    #[test]
+    fn cargo_finds_an_edge_that_the_source_layout_forbids() {
+        let scratch = repository("edge");
+        let arch = "[package]\nname = \"b\"\nedition = \"2024\"\n\n[dev-dependencies]\na = { path = \"../boards/a\" }\n";
+        scratch.write("kernel/arch/Cargo.toml", arch);
+        scratch.lock();
+        let edge = "kernel workspace: package \"b\" in kernel/arch has a development dependency on \
+                    package \"a\" in kernel/boards/a; the architecture crate depends only on the core";
+        assert_eq!(check_kernel_workspace(&scratch.0), [edge]);
     }
 
     #[test]
