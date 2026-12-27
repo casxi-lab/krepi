@@ -20,7 +20,7 @@ component, joins to a later release, and the binding and the acknowledgement
 of interrupts to the device-authority rules of the devices and DMA domain.
 The observable behaviour that these rules serve, with its evidence, is in
 the [requirements](requirements.md). The [specification](specification.md)
-states these rules in Lean, and the [proof path](proof.md) plans the proof
+states these rules in Lean, and the [proof path](proof.md) gives the proof
 of the code against it.
 
 ## Terms
@@ -1123,35 +1123,28 @@ here.
 
 The module `waits` has no `unsafe` code, no assembly and no MMIO, and its
 entries are those that the [specification](specification.md) of the
-component covers and the planned target `waits` of its
-[proof path](proof.md) is to prove, so they have no rows of their own: the
-rows of the two paths of the module cover them and the functions that they
-reach until the refinement proof of the target proves them. The functions
-that no entry reaches have rows of their own, but for those that the target
-`ipc` [proves and lists](../ipc/proof.md#unclosed-dependencies), since the
-entries of the module `ipc` reach them: the read of a wait, and the
-write-back and the drop of the copies, those of the wait sets and of the
-notifications among them, since a receive writes back the end of each queued
-call whose delivery is refused. That target also proves `Waits::queue` and
-`WaitCopies::set_queue`, which `complete` and `begin` reach as well. The
-refinement proof of the target `waits` is to carry `Completion::write`, the
-part of a completion that writes the results into the saved context, as a
-root of its own ([proof path](proof.md#waits)). The two
-constructors and `Source::endpoint`, which `dispatch` calls, are the
-composition's. An entry that a later contract adds to this component beyond
-the entries of this page is an open obligation of the contract that adds it,
+component covers. The target `waits` of its [proof path](proof.md) proves
+them, and `Completion::write`, the part of a completion that writes the
+results into the saved context, as a root of its own, and lists the
+functions that it proves and reaches, so no row covers them. The target
+`ipc` [proves and lists](../ipc/proof.md#unclosed-dependencies) those that
+its entries reach and no root of this one does, so no row covers these
+either: the read of a wait, and the write-back and the drop of the copies,
+those of the wait sets and of the notifications among them, since a receive
+writes back the end of each queued call whose delivery is refused. The three
+functions that no entry of the two reaches have rows, which the composition
+carries: the two constructors, and `Source::endpoint`, which `dispatch`
+calls. An entry that a later contract adds to this component beyond the
+entries of this page is an open obligation of the contract that adds it,
 carried by the proof of object lifetimes, waits and sequential composition,
 by release 0.2. The write-set buffer that the entries use is lent by the
 first composer of a write entry ([extractability](#extractability)).
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/waits.rs` | `code` | - | The refinement proof of the target waits | `0.1` |
-| `kernel/src/waits` | `code` | - | The refinement proof of the target waits | `0.1` |
 | `kernel/src/waits/copies.rs#Waits::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/waits/copies.rs#WaitCopies::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/waits.rs#Source::endpoint` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/waits/records.rs#Completion::write` | `code` | - | The refinement proof of the target waits | `0.1` |
 
 ## Legacy test vectors
 
@@ -1159,13 +1152,14 @@ The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 93 in all. Their
 expected outputs are those that the test bodies assert, written in the
 rules of this page. The vector file is the one that the block below
-names. It names no replay yet: the host tests write their results, and CI
-does not compare them with the answers of the
-[specification](specification.md)
+names. The replay module answers each line from the
+[specification](specification.md), and its answers are compared with the
+results that the host tests write
 ([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
 vectors = "verification/vectors/ipc-waits/waits.vectors"
+replay = "Krepi.SpecTests.Waits.Replay"
 ```
 
 | File | Vectors |
