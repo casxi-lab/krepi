@@ -1041,7 +1041,7 @@ mod tests {
                     models: "[]",
                     ..registries(&planned)
                 },
-                vec!["not a model registry of schema 1", unregistered],
+                vec!["models.json: schema null where 1 is expected", unregistered],
             ),
         ];
         for (registries, expected) in broken {

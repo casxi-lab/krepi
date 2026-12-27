@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 use walkdir::WalkDir;
 
 use super::Layout;
@@ -383,6 +384,24 @@ pub fn registry<T: DeserializeOwned>(text: &str, schema: fn(&T) -> u32) -> Resul
     let found = schema(&read);
     let read = (found == 1).then_some(read);
     read.ok_or(format!("schema {found} where 1 is expected"))
+}
+
+/// Reads the JSON `text` of a registry, `what`, into `T`, whose `schema` must
+/// be `schema`: the schema first, since a file of another schema may have
+/// other fields, and then the text again. A `Value` between the two would keep
+/// the last value of a key given twice, which a struct refuses.
+pub fn versioned<T: DeserializeOwned>(text: &str, schema: u32, what: &str) -> Result<T, String> {
+    #[derive(Deserialize)]
+    struct Versioned {
+        #[serde(default)]
+        schema: Value,
+    }
+    let not = |error: serde_json::Error| format!("not {what}: {error}");
+    let found = serde_json::from_str::<Versioned>(text).map_err(not)?.schema;
+    if found != schema {
+        return Err(format!("schema {found} where {schema} is expected"));
+    }
+    serde_json::from_str(text).map_err(not)
 }
 
 /// `verification/axioms.json`: the library axioms that targets may use.
@@ -1967,6 +1986,9 @@ mod tests {
         };
         assert_eq!(load_tcb(&text(source, "")), Ok(vec![item(source)]));
         assert!(load_tcb(&text(source, ", \"file\": \"f\"")).is_err());
+        // Nor may an item, which is read by its kind, give a field twice.
+        let twice = load_tcb(&text(source, ", \"reason\": \"Other.\"")).expect_err("two reasons");
+        assert!(twice.contains("duplicate field `reason`"), "{twice}");
         for outside in [
             "Krepi.Statements.P",
             "KrepiGen.P.Funs",

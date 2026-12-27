@@ -187,11 +187,9 @@ impl Registries {
         } else if path == layout.registry {
             self.targets = paths::targets(text)?;
         } else if path == layout.models {
-            let json: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
-            let models = json["models"].as_array().filter(|_| json["schema"] == 1);
             // A string as its text, any other value as JSON.
             let bare = |value: &Value| value.as_str().map_or_else(|| value.to_string(), From::from);
-            for model in models.ok_or("not a model registry of schema 1")? {
+            for model in registry::models(text)? {
                 let name = bare(&model["name"]);
                 let items = model["items"].as_array().into_iter().flatten();
                 let items = items.map(|item| format!("{} in {name}", bare(item)));

@@ -173,6 +173,13 @@ never moved into the trusted boundary to close a gap.
 | `xtask/src/formal/` | The commands of `cargo xtask formal` but `drt` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
 | `xtask/src/krepi/` | What is of this repository alone: the layouts and edge rules that the gate takes, the names of the qualification cases, and the command `drt` | Present |
 
+The registries `targets.json`, `shards.json`, `lanes.json`, `models.json`,
+`statements.json`, `axioms.json`, `tcb.json` and `waivers.json` have a
+`schema` and the fields that this page gives. One that has another schema, a
+field that is not among them or a field given twice, of which a reader of
+JSON may keep the last alone, is refused wherever it is read; of
+`models.json` this holds down to its list, which is empty for now.
+
 Generated Lean, extraction outputs, logs and receipts go to the ignored
 `artifacts/formal/` directory, and the Lake build directory
 `verification/.lake/` is ignored as well. Each run of the gate has a
