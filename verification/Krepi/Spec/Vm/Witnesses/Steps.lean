@@ -41,6 +41,16 @@ def LOADED : State :=
     contents := [5, 6, 0, 0, 0, 0, 0, 0, 0] }
 @[inherit_doc LOADED] def DYING : State := wasReset LOADED
 
+/-- P with two private pages, on the frames 0 and 1, and a region of 1 page, committed to
+frame 2, each frame with bytes of its own; and the same with frame 1 mapped below the
+window. -/
+def TWO_LOADED : State :=
+  { committed (reserved (takes (loading F 2) 2) 0x4040000000 1) 0x4040000000 1 with
+    contents := [5, 6, 7, 0, 0, 0, 0, 0, 0] }
+@[inherit_doc TWO_LOADED] def LOADED_MAPPED : State :=
+  withSpace TWO_LOADED ⟨⟨[⟨0x4040000000, 1, 1, .live⟩], [0], none⟩,
+    [⟨0x403FFF0, 1, .userReadWrite⟩, ⟨0x4040000, 2, .userReadWrite⟩], 32, false, 0, 0⟩
+
 /-- P after its reset with the 65 frames of a pool on its chain, frame 0 at the head. -/
 def LONG_CHAIN : State :=
   { wasReset F with
@@ -228,21 +238,27 @@ theorem otherProcessInterleaves :
 
 /-- The premises of the operations and of `revoke_step` each hold on a state and fail on
 another: before the reset of the tables of P only the first holds, after it only the
-second, and for a reference that does not resolve neither. The premises of the steps of
-other components hold on states as well: for the steps that lead to `F`, `fixtureReached`
-shows it; here, each with the state that it gives, for the write of bytes to a private frame
-that no page maps, for the map of that frame below the window, for a store of EL0 to a
-read-write page, and, once the tables of P are reset and its capability slots are credited,
-for the reap of P, which leaves its slot free and with the empty space. -/
+second, and for a reference that does not resolve neither. The steps of other components
+are possible as well: those that lead to `F` by `fixtureReached`, and here, each with what
+it gives, the write of bytes to a private frame that no page maps; the map of that frame
+below the window; a store of EL0 to that page and one to a page of the window; the creation
+of an endpoint and its release, which change nothing here; and, once the tables of P are
+reset and its capability slots are credited, the reap of P, which leaves its slot free and
+with the empty space. -/
 theorem premisesDistinguish :
     F.Running P ∧ ¬F.Reset P ∧ ¬(wasReset F).Running P ∧ (wasReset F).Reset P ∧
       ¬F.Running STALE ∧ ¬(wasReset F).Reset STALE ∧
-      LOADED.other (.copy P 0 7) = some { LOADED with contents := [7, 6, 0, 0, 0, 0, 0, 0, 0] } ∧
-      LOADED.other (.mapLoaded P 0x403FFFF 0) =
-        some (withSpace LOADED ⟨⟨[⟨0x4040000000, 1, 1, .live⟩], [0], none⟩,
-          [⟨0x403FFFF, 0, .userReadWrite⟩, ⟨0x4040000, 1, .userReadWrite⟩], 32, false, 0, 0⟩) ∧
-      ONE_FULL.other (.write P 0x4040000 9) =
-        some { ONE_FULL with contents := [9, 0, 0, 0, 0, 0, 0, 0, 0] } ∧
+      TWO_LOADED.other (.copy P 1 8) =
+        some { TWO_LOADED with contents := [5, 8, 7, 0, 0, 0, 0, 0, 0] } ∧
+      TWO_LOADED.other (.mapLoaded P 0x403FFF0 1) = some LOADED_MAPPED ∧
+      LOADED_MAPPED.other (.write P 0x403FFF0 9) =
+        some { LOADED_MAPPED with contents := [5, 9, 7, 0, 0, 0, 0, 0, 0] } ∧
+      LOADED_MAPPED.other (.write P 0x4040000 9) =
+        some { LOADED_MAPPED with contents := [5, 6, 9, 0, 0, 0, 0, 0, 0] } ∧
+      ([.kernel (.create R .endpoint .ordinary false),
+          .kernel (.releaseObject ⟨3, 0, 1⟩ .endpoint .ordinary none false)].foldlM State.other
+          F).map (fun s => (s.spaces, s.pool, s.contents)) =
+        some (F.spaces, F.pool, F.contents) ∧
       ([.reset P, .kernel (.count P .capabilitySlots 2 .credit false),
           .kernel (.reap P THREAD .ordinary false)].foldlM State.other F).map
           (fun s => (s.occupied 0, s.spaces, s.pool, s.contents)) =
