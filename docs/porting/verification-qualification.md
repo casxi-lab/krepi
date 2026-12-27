@@ -161,6 +161,11 @@ New in krepi, and not taken from the CAS project:
   shapes of the kernel root and of the
   [creation](../domains/objects-capabilities/creation/proof.md#code-shapes)
   module;
+- the 3 cases after `plan-from-slice-element` in `cases.json` and their modules
+  at the end of `src/lib.rs`: `update-from-call`, `queue-by-payload` and
+  `flags-with-lent-table`, which record further
+  [code shapes](../domains/ipc-waits/waits/proof.md#code-shapes) of the waits
+  module;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -281,6 +286,9 @@ New in krepi, and not taken from the CAS project:
   are appended after `match_on_pairs`: `borrowed_structure_in_field`,
   `root_lent_in_parts` and `plan_from_slice_element`. Each defines the types
   it uses.
+- The 3 further modules of the waits cases are appended after
+  `plan_from_slice_element`: `update_from_call`, `queue_by_payload` and
+  `flags_with_lent_table`. Each defines the types it uses.
 
 ### The cases
 
@@ -324,22 +332,22 @@ of its own:
 
 The other new cases record shapes of the device-tree, page-table,
 object-table, context, budget-ledger, capabilities, waits and IPC modules
-and of the kernel root with the creation module, and constructs that the
-tools reject in them, and `enum-in-two-parts` two extractions of one
-enumeration; `r8-variant-named-bool`, `r8-variant-named-result` and
-`r9-lean-keyword-binding` record items of the provable subset, and the 4
-after them the bounds of `option-slice-join`. But for
-`result-array-by-value`, `plan-loop-descent`, `enum-in-two-parts`,
-`record-from-constant`, `slice-element-by-mut`, `match-on-pairs`,
-`borrowed-structure-in-field`, `root-lent-in-parts` and
-`plan-from-slice-element`, their expectations are what the same tools gave
-on `darwin-arm64` for the extraction with the arguments of the gate: the
-diagnostics, the external items and the loops. Those nine were not extracted
-there: their expectations are what the qualification of the gate gives,
-which is the first to extract them and to build their generated code. It is
-also the first to extract `components-in-one-write-set` in its present form,
-since the tools rejected a branch of its first form, and the first to build
-the generated code of the device-tree cases that are translated; that of
+and of the kernel root with the creation module, and constructs that the tools
+reject in them, and `enum-in-two-parts` two extractions of one enumeration;
+`r8-variant-named-bool`, `r8-variant-named-result` and
+`r9-lean-keyword-binding` record items of the provable subset, and the 4 after
+them the bounds of `option-slice-join`. But for `result-array-by-value`,
+`plan-loop-descent`, `enum-in-two-parts`, `record-from-constant`,
+`slice-element-by-mut`, `match-on-pairs`, `borrowed-structure-in-field`,
+`root-lent-in-parts`, `plan-from-slice-element`, `update-from-call`,
+`queue-by-payload` and `flags-with-lent-table`, their expectations are what
+the same tools gave on `darwin-arm64` for the extraction with the arguments of
+the gate: the diagnostics, the external items and the loops. Those twelve were
+not extracted there: their expectations are what the qualification of the gate
+gives, which is the first to extract them and to build their generated code.
+It is also the first to extract `components-in-one-write-set` in its present
+form, since the tools rejected a branch of its first form, and the first to
+build the generated code of the device-tree cases that are translated; that of
 each page-table case, of each object-table case that is translated, of each
 context case, of the budget-ledger case, of each capabilities case up to
 `chained-plan-steps` that is translated and of the waits and IPC cases up to
@@ -421,6 +429,9 @@ type errors of `r8-variant-named-bool`, `r8-variant-named-result` and
 | `borrowed-structure-in-field` | A structure with a field that borrows another structure by `&mut`, as the kernel root borrows the tables of the records that it keeps by slot: its constructor checks a value and stores the reference; two entries take it by `&mut` and only lend the tables through the field, in one call, to a function that takes them by `&mut`, branches while it holds them, lends them by `&` to a function that reads an element by value and by `&mut` to functions that write one, and writes a field of an element of an array in place; the elements of one table are optional references and those of the other are not `Copy`; in `table-of-mut-slices` every borrowed field is a slice | Translated, without external items or loops |
 | `root-lent-in-parts` | A structure whose three fields borrow for one lifetime, a table on borrowed storage by value and two structures by `&mut`, beside a component by value, as those of the kernel root: the entry takes the structure by `&mut` and only lends its parts apart, once and in one call, and every other function takes the parts that it uses; one of them branches after each of seven calls, of which four lend the table by `&mut` and three by `&`; a function that branches takes the table by `&mut` also where it only lends it by `&`; one without a branch takes it by `&`, makes both of its calls and gives the two results to a function without the table, which gives the first error; in `components-in-one-write-set` no structure holds the table and the components | Translated, without external items or loops |
 | `plan-from-slice-element` | A plan that borrows from an element of a `&mut` slice, as the first step of the boot of the root copies tables into the segment of its process slot: a structure that borrows the slice and a source for one lifetime is taken by value, the index is checked, and the plan comes back in one variant of an enumeration whose other variants borrow nothing, in a pair with a reference in a `Result`; a second function of the same argument and the same enumeration gives only the variants that borrow nothing, and passes the structure on by value to a function that writes the element and gives a plan without a borrow; in `plan-iterator-from-mut` the two sets are arguments and the plan is the whole result | Translated, without external items or loops |
+| `update-from-call` | A structure update whose base is the result of a call, as the waits module ends a wait: a revocation of a wait on a wait set replaces the pause alone in the structure that another function returns, whose report a loop finds, and the end of any wait replaces an enumeration and an `Option` in the record that a function reads by slot number, a constant beyond the table, before it writes the record back; no `let` holds the base, and its other fields, an array and an `Option` of an enumeration with data among them, go into the new structure; in `record-from-constant` the base is a constant, and in `source-in-record-update` a parameter | Translated, without external items; the loop of the report |
+| `queue-by-payload` | An enumeration with data that chooses a place of storage, as the waits module names a queue: two variants carry the reference of a notification, whose record holds the ends of the queue, and the third, without data, names a table whose ends the state holds; one function gives the enumeration in an `Option` from an optional registration, and its caller takes it out and passes it on; by it a `match` reads the links of a thread and the ends of the queue and writes them back into the same place, in a record by a structure update; and the keys of two neighbours, of an enumeration with data as well, are returned by value in an array, which the caller takes apart into a longer one; in `queue-neighbours-in-copies` the enumeration of the queues has no data, and in `loop-through-mut-table` that of the keys chooses only where a value is written | Translated, without external items or loops |
+| `flags-with-lent-table` | A loop that writes an element of two arrays of `bool`, the fields of a local structure, and lends a table by `&mut` in the same turn, as the waits module checks the sources of a wait set: the table holds two `&'a mut` slices beside a number, and the function that takes it by `&mut` lends it by `&` to a lookup in an arm of a `match` and returns the `bool` that is the element of the one array and, with the element of an array of `bool` taken by value, decides that of the other; the caller of the loop lends the table again; in `plan-loop-descent` a loop writes one array of a local structure and lends no table by `&mut`, and in `loop-through-mut-table` and `mut-table-lent-shared` one lends the table and writes no array of its own | Translated, without external items; the loop of the check |
 
 `r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
 CAS project has: their `start_from` is empty and their `parts` list two

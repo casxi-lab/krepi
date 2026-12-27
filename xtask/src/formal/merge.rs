@@ -20,8 +20,8 @@ use super::paths::{self, Git};
 use super::receipt::{self, Checks, Job, Merge, Part, Receipt, SCHEMA};
 use super::registry::{self, State, Target};
 use super::run::{self, Gate, Phase};
-use super::toolchain::sha256;
 use super::{base, comparator, guard, lean, mutants, premises, qualify, waiver};
+use crate::common::digest::sha256;
 
 /// The wall-clock limit of the gate, from the start of its first job to the
 /// end of its merge.
@@ -473,7 +473,7 @@ pub fn merge(root: &Path, layout: &Layout, paths: &[PathBuf], job: Option<Durati
         unit.is_some_and(|unit| unit.status == Status::Verified)
     };
     let printed = Vec::from_iter(kept.iter().flat_map(|receipt| receipt.printed()));
-    let (found, left) = premises::compared(&targets, &waived, &verified, &printed);
+    let (found, left) = premises::compared(layout, &targets, &waived, &verified, &printed);
     let all = left.is_empty() && targets.iter().any(|target| !target.premises.is_empty());
     merged.checks.premises = (all || !found.is_empty()).then_some(found.is_empty());
     problems.extend(found);

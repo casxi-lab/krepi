@@ -24,17 +24,15 @@ The registries `verification/targets.json`, `verification/models.json` and
 ([waivers](#waivers)). Eleven specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits, dispatch and creation components, with their statements, all proved,
-and that of the vm component, with its planned statements. The waits
-component has a planned target, `waits`, which extracts its code, and planned
-statements state its refinement. The dispatch component has two planned
-targets, `dispatch` and `loader`, whose three roots do not exist yet, the
-creation component one, `creation`, of whose nine roots `boot_root` and
-`acknowledge` exist, and the vm component one, `vm`, whose thirteen roots do
-not exist yet ([specifications](#specifications)). The planned target
-`address-space` extracts the code of the address-space component, which has no
-specification yet. Seven formal targets, `fdt`,
-`page-tables`, `objects`, `context`, `budget-ledger`, `capabilities` and
-`ipc`, refine the code of the first seven components against theirs
+and that of the vm component, with its planned statements. The dispatch
+component has two planned targets, `dispatch` and `loader`, whose three roots
+do not exist yet, the creation component one, `creation`, of whose nine roots
+`boot_root` and `acknowledge` exist, and the vm component one, `vm`, whose
+thirteen roots do not exist yet ([specifications](#specifications)). The
+planned target `address-space` extracts the code of the address-space
+component, which has no specification yet. Eight formal targets, `fdt`,
+`page-tables`, `objects`, `context`, `budget-ledger`, `capabilities`, `ipc`
+and `waits`, refine the code of the first eight components against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
 or waiver is registered. The pinned tools exist: the tool manifest
 `verification/toolchain.json`, the reviewed Aeneas patch, the recipe of
@@ -47,21 +45,20 @@ the gate inputs, exports them, applies their rules, runs its phases and
 writes a receipt. Its phases are the [qualification](#qualification) of
 the tools on the code shapes of the qualification crate, with the three
 proofs about them; the extraction of the [proof targets](#proof-targets),
-the seven formal targets of the kernel; the [base round](#base-round), which
+the eight formal targets of the kernel; the [base round](#base-round), which
 builds, audits and replays krepi's own Lean, divided between the
 qualification job and the [lanes](#lanes): the qualification proofs and
 the definitions that they use, the specifications of the device tree, of
 the page tables, of the object table, of the context, of the budget ledger,
-of the capability tables and of the IPC component with their properties,
-their tests, the theorems that witness them and the refinement proofs of
-the seven targets, the specifications of the waits component, of the
-dispatch component and of the creation component with their properties,
-their tests, their witnesses and the proofs of their statements, and the
-refinement statements of the waits component and the specification of the
-vm component with its properties, its tests and its witnesses, whose planned
-theorems are built but not audited; and the targets, which build and audit
-the proofs of each target in a stage of its own and then build each of its
-registered [mutants](#mutants) in a stage of its own, which its proofs must
+of the capability tables, of the IPC component and of the waits component
+with their properties, their tests, the theorems that witness them and the
+refinement proofs of the eight targets, the specifications of the dispatch
+component and of the creation component with their properties, their tests,
+their witnesses and the proofs of their statements, and the specification of
+the vm component with its properties, its tests and its witnesses, whose
+planned theorems are built but not audited; and the targets, which build and
+audit the proofs of each target in a stage of its own and then build each of
+its registered [mutants](#mutants) in a stage of its own, which its proofs must
 reject. On a pull request, a first phase records the [guard](#guard), which
 `cargo xtask formal guard` runs on its own. With `--shard`, `cargo xtask formal run` runs one part of the gate,
 the qualification job, a lane, whose base run `--comparator` follows with
@@ -91,15 +88,15 @@ both, the second in the pinned image ([vectors in CI](#vectors-in-ci)).
 ([commands](#commands)). A weekly toolchain canary runs the gate with the
 tools of Aeneas main through the steps of `cargo xtask formal canary` and
 records what they would break ([toolchain canary](#toolchain-canary)). The
-seven targets prove that the code of the device-tree, page-tables, objects,
-context, budget-ledger, capabilities and ipc components refines their
+eight targets prove that the code of the device-tree, page-tables, objects,
+context, budget-ledger, capabilities, ipc and waits components refines their
 specifications, under the premises of their proof paths, and for six of the
 nine roots of ipc also under
 [assumptions](domains/ipc-waits/ipc/proof.md#assumptions) on the functions
-of the waits and scheduler components that they call, which no theorem
-proves. The cases taken from the CAS project expect what the pinned tools
-give; for 27 of them this differs from the expectation recorded with the
-earlier Charon and Aeneas, and each such change is explained
+of the waits and scheduler components that they call, which no theorem of
+that target proves. The cases taken from the CAS project expect what the
+pinned tools give; for 27 of them this differs from the expectation recorded
+with the earlier Charon and Aeneas, and each such change is explained
 ([qualification](#qualification)). CI runs the gate in the pinned image
 when the label `full-check` is added to a pull request to `main` whose
 change affects it, on a manual run of `main` and once a week, as the
@@ -112,7 +109,7 @@ job](#ci-job)). Everything else on this page is planned: further
 specifications and targets and the other commands of `cargo xtask formal`.
 They are set up by porting the tooling of the CAS project and the
 prototype tree, and this page changes with them. Of the kernel, only the
-code of those seven components is proved; the rest is open obligations
+code of those eight components is proved; the rest is open obligations
 ([legacy inventory and admission](#legacy-inventory-and-admission)).
 
 Proofs of the prototype are proofs about that code.
@@ -170,10 +167,12 @@ never moved into the trusted boundary to close a gap.
 | `verification/open.json` | The open obligations of the production code, generated from the `Open obligations` tables of the contracts of the components ([legacy inventory and admission](#legacy-inventory-and-admission)) | Present |
 | `verification/qualification/` | A small crate of code shapes and their expected tool outcomes (`cases.json`) | Present |
 | `verification/qualification/calibration/` | The [calibration target](#calibration-target): a workspace with a root package and a member, its Lake project with its statements and proofs, its registries, shard plan and lanes, and the lists of survivors of its source mutants in `mutants/` | Present |
-| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context`, `budget-ledger`, `capabilities` and `ipc` |
+| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context`, `budget-ledger`, `capabilities`, `ipc` and `waits` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
 | `verification/drt/` | The corpus of the differential random tests of each component that has them, `<component>/corpus.txt`: short sequences cut from seeds, each of which keeps an answer, a negative, a difference or a mutant that it shows ([corpus](#corpus)) | Present for `objects` |
-| `xtask/src/formal/` | The commands of `cargo xtask formal` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `drt`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
+| `xtask/src/common/` | What the gate and the other commands of `xtask` share, such as the scan of the kernel sources and the handling of the stop signal and of process groups ([source layout](architecture.md#source-layout)) | Present |
+| `xtask/src/formal/` | The commands of `cargo xtask formal` but `drt` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
+| `xtask/src/krepi/` | What is of this repository alone: the layouts and edge rules that the gate takes, the names of the qualification cases, and the command `drt` | Present |
 
 Generated Lean, extraction outputs, logs and receipts go to the ignored
 `artifacts/formal/` directory, and the Lake build directory
@@ -882,7 +881,11 @@ reviewed external declarations in `externals.rs`, the shard plan, the
 disk guard and the removals in `storage.rs`, the lanes and their rules in
 `lanes.rs`, the shard limit, the parts
 of the gate and their merge in `merge.rs`, and the run, with the phases of
-the targets, in `run.rs`.
+the targets, in `run.rs`. The scan of the kernel sources that the inventory
+reads is in `xtask/src/common/sources.rs`. The layouts, which hold the
+paths and names that the gate takes from this repository, and the rules of
+the dependency edges between the crates of the kernel workspace reach the
+gate from `xtask/src/krepi/`.
 
 ### Gate inputs and snapshot
 
@@ -1069,38 +1072,37 @@ The shard plan is `verification/shards.json`, and
 `verification/qualification/calibration/shards.json` for the
 [calibration target](#calibration-target). It has schema 1 and `parts`, an
 array with one entry for each part of the gate that a run of CI has
-measured: `qualification`, `lane/<name>` for a lane of the
-[lanes](#lanes), or `target/<name>/<i>` for a part of a registered target,
-each named as its receipt names its part. It is written by hand from the
-receipts of runs on a standard `ubuntu-24.04-arm` runner, never by a run.
-The entries are those of the runs that measured the parts. Those of
-`verification/shards.json` for the three parts of `ipc` come from two
-manual runs of the gate with the present limit on what the workers run at
-once, at the one commit of a measuring branch that let the gate run by hand
-on a branch other than `main`: each part from the run in which it took the
-most seconds, the first for `target/ipc/1` and `target/ipc/2` and the
-second for `target/ipc/3`. Those for `qualification` and its ten lanes come
-from three earlier manual runs, at the one commit of a measuring branch
-that gave each part of `ipc` a budget of 2,400 s, a third of what the parts
-of a target have at most: `qualification` from the second run, whose source
-mutants read its receipt, and each lane from the run in which it took the
-most seconds. The part of `capabilities`
-comes from the second of three earlier such runs, at the commit of a
-measuring branch that gave that part a budget of 3,300 s, the shard limit.
-The parts of `budget-ledger`,
-`context` and `objects` each come from an earlier manual run of the gate in
-three attempts, at the one commit of a measuring branch that gave that part
-a budget of 3,300 s and let the gate run by hand on a branch other than
-`main`, from the attempt in which it took the most seconds, the second for
-`context` and the third for `budget-ledger` and `objects`. The two parts of
-each of the targets `fdt` and `page-tables` come from three earlier whole
-runs of the gate by hand at the one commit of a measuring branch that gave
-each of those parts a budget of 3,300 s, each from the run in which it took
-the most seconds. The plan of the calibration target has `qualification`,
-the lanes `lane/calibration` and `lane/lease`, the three parts of
-`calibration`, `target/calibration/1` to `target/calibration/3`, and the
-part of `lease`, `target/lease/1`, all of one run; a unit test holds it to
-these parts and to one run. Each entry has these fields:
+measured: `qualification`, `lane/<name>` for a lane of the [lanes](#lanes),
+or `target/<name>/<i>` for a part of a registered target, each named as its
+receipt names its part. It is written by hand from the receipts of runs on a
+standard `ubuntu-24.04-arm` runner, never by a run. The entries are those of
+the runs that measured the parts. Those of `verification/shards.json` for
+`qualification`, its ten lanes and the two parts of `waits` come from three
+manual runs of the gate, at the one commit of a measuring branch that gave
+each part of `waits` a budget of 3,300 s, the shard limit, and let the gate
+run by hand on a branch other than `main`: `qualification` from the first
+run, whose source mutants read its receipt, and each lane and each part from
+the run in which it took the most seconds, the third for both parts. The
+three parts of `ipc` come from two earlier manual runs, at the one commit of
+another measuring branch and with the present limit on what the workers run
+at once, each part from the run in which it took the most seconds, the first
+for `target/ipc/1` and `target/ipc/2` and the second for `target/ipc/3`. The
+part of `capabilities` comes from the second of three earlier such runs, at
+the commit of a measuring branch that gave that part a budget of 3,300 s,
+the shard limit. The parts of `budget-ledger`, `context` and `objects` each
+come from an earlier manual run of the gate in three attempts, at the one
+commit of a measuring branch that gave that part a budget of 3,300 s and let
+the gate run by hand on a branch other than `main`, from the attempt in
+which it took the most seconds, the second for `context` and the third for
+`budget-ledger` and `objects`. The two parts of each of the targets `fdt`
+and `page-tables` come from three earlier whole runs of the gate by hand at
+the one commit of a measuring branch that gave each of those parts a budget
+of 3,300 s, each from the run in which it took the most seconds. The plan of
+the calibration target has `qualification`, the lanes `lane/calibration` and
+`lane/lease`, the three parts of `calibration`, `target/calibration/1` to
+`target/calibration/3`, and the part of `lease`, `target/lease/1`, all of
+one run; a unit test holds it to these parts and to one run. Each entry has
+these fields:
 
 | Field | Content |
 | --- | --- |
@@ -1916,7 +1918,11 @@ A field that is not in this table, and a case that does not follow it,
 stop the phase. The phase reads `cases.json` from the checkout at the start
 of the run, to register its units, and stops when the export's file is not
 the same. Its units are each case, `qualification/<case>`, and each theorem
-of a case, `qualification/<case>/<theorem>`.
+of a case, `qualification/<case>/<theorem>`. The unit tests in
+`xtask/src/krepi/cases.rs` hold the names of the committed cases, in their
+order, to the list there, and the numbers of the cases and of their units to
+the counts there, so a change that adds a case, or adds or removes a theorem
+of a case, updates that file too.
 
 Each case runs in a new directory of the run, `work/cases/<case>/`:
 
@@ -4332,8 +4338,8 @@ code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables, objects, context, budget-ledger,
-capabilities and ipc components name their vector files and their replay
-modules, and those of the address-space, waits, dispatch, creation and vm
+capabilities, ipc and waits components name their vector files and their
+replay modules, and those of the address-space, dispatch, creation and vm
 components name their vector files and no replay yet.
 
 ### Contract block
@@ -5242,13 +5248,17 @@ of optional registrations (`optional-registrations`), links that the kind of
 a wait chooses (`links-by-wait-kind`), the fields of elements in an array
 of records and in their copies (`fields-of-nested-elements`), a record made
 from a constant by a structure update (`record-from-constant`), an element
-of a mutable slice lent to a method (`slice-element-by-mut`) and a `match`
-on a pair with a `Result` in it (`match-on-pairs`), and those of the kernel
-root and the creation of processes: a structure with a field that borrows
-another structure by `&mut` (`borrowed-structure-in-field`), a structure
-with three fields that borrow for one lifetime, whose parts an entry lends
-apart once (`root-lent-in-parts`), and a plan that borrows from an element
-of a mutable slice (`plan-from-slice-element`). One more case
+of a mutable slice lent to a method (`slice-element-by-mut`), a `match` on a
+pair with a `Result` in it (`match-on-pairs`), a record made from the result
+of a call by a structure update (`update-from-call`), a queue whose links,
+ends and keys an enumeration with a reference in it chooses
+(`queue-by-payload`) and a loop that writes two arrays of flags and lends a
+table by `&mut` in each turn (`flags-with-lent-table`), and those of the
+kernel root and the creation of processes: a structure with a field that
+borrows another structure by `&mut` (`borrowed-structure-in-field`), a
+structure with three fields that borrow for one lifetime, whose parts an entry
+lends apart once (`root-lent-in-parts`), and a plan that borrows from an
+element of a mutable slice (`plan-from-slice-element`). One more case
 records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do
@@ -5390,17 +5400,19 @@ in a checkout are not evidence; only a run of the gate produces receipts.
 
 ## Limitations
 
-- Seven formal targets are registered, those of the device-tree,
-  page-tables, objects, context, budget-ledger, capabilities and ipc
+- Eight formal targets are registered, those of the device-tree,
+  page-tables, objects, context, budget-ledger, capabilities, ipc and waits
   components; the rest of the kernel, its boot and board code, its assembly
   and its `unsafe` sites among it, is unverified and listed as open
   obligations. No target of the kernel takes a premise that another one
   proves. The theorems of six of the nine roots of ipc hold if the
   [assumptions](domains/ipc-waits/ipc/proof.md#assumptions) that they take
   do, eight in all, on functions of the waits and scheduler components,
-  which no theorem proves and the gate does not check. The theorems of
-  page-tables assume of a boot memory map what the fdt entries establish,
-  and no check connects the two.
+  which the gate does not check: the target `waits` proves the propositions
+  of the five on the waits, but of its own generated definitions, which
+  nothing connects with those of ipc, and no theorem proves the three on the
+  scheduler. The theorems of page-tables assume of a boot memory map what the
+  fdt entries establish, and no check connects the two.
 - Proofs cover only registered targets. Code outside them, including code
   ported from the legacy tree, is unverified until a target proves it.
 - The check of the [premises](#premises) says that a registered premise and

@@ -144,8 +144,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::common::scratch::Scratch;
     use crate::formal::extract::{Function, Source, Translation, Type};
-    use crate::scratch::Scratch;
 
     const TEMPLATE: &str = "module\npublic import Aeneas\nopen KrepiGen.M\n\n\
         axiom core.f : Std.U32 → Result Std.U32\n\naxiom core.T : Type\n";

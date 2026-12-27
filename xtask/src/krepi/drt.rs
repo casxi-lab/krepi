@@ -25,11 +25,13 @@ use clap::{Arg, ArgMatches, value_parser};
 use serde_json::{Value, json};
 use walkdir::WalkDir;
 
-use super::outcome::{self, Site::BaseBuild};
-use super::toolchain::environment::{self, RunDirs, Tool::LakeEnvLean};
-use super::{Layout, base, lean, process, registry, run, toolchain};
-use crate::check::{GATE_FLAGS, REPLAYED, cargo};
-use crate::repo::Tree;
+use super::layout::PRODUCTION;
+use crate::common::command::{GATE_FLAGS, REPLAYED, cargo};
+use crate::common::digest;
+use crate::common::repo::Tree;
+use crate::formal::outcome::{self, Site::BaseBuild};
+use crate::formal::toolchain::environment::{self, RunDirs, Tool::LakeEnvLean};
+use crate::formal::{base, lean, process, registry, run, toolchain};
 use report::Source;
 use wire::{Answer, Request, Response};
 
@@ -138,7 +140,7 @@ impl Options {
 /// of the comparison, or `FAILED` and why it could not compare, and exits
 /// with 1 unless the comparison passed.
 pub fn command(root: &Path, matches: &ArgMatches) -> ExitCode {
-    process::init();
+    crate::common::process::init();
     let options = Options::of(matches);
     let given = |name: &str| matches.get_one::<PathBuf>(name).cloned();
     let passed = match given("kernel").zip(given("mutant")) {
@@ -166,11 +168,11 @@ fn outer(root: &Path, options: &Options, image: bool) -> Result<bool, String> {
     let begin = Instant::now();
     let run = run_dir(root)?;
     let (work, logs) = (run.path.join("work"), run.path.join("logs"));
-    let kernel = root.join(Layout::PRODUCTION.kernel);
+    let kernel = root.join(PRODUCTION.kernel);
     let manifest = kernel.join("Cargo.toml");
     let positive = build(root, &manifest, None, &logs.join("kernel-build.log"))?;
     process::stop_if_asked();
-    let registry = registry::parse(&base::read(&root.join(Layout::PRODUCTION.registry))?)?;
+    let registry = registry::parse(&base::read(&root.join(PRODUCTION.registry))?)?;
     let mutants = registry.targets.iter().flat_map(|target| &target.mutants);
     let found = Vec::from_iter(mutants.filter(|mutant| mutant.name == MUTANT));
     let [mutant] = found[..] else {
@@ -194,7 +196,7 @@ fn outer(root: &Path, options: &Options, image: bool) -> Result<bool, String> {
             "--image runs executables of the host in the image: it needs linux-aarch64".into(),
         );
     }
-    let pin = base::read(&root.join(Layout::PRODUCTION.image_pin))?;
+    let pin = base::read(&root.join(PRODUCTION.image_pin))?;
     let (_, image) = toolchain::image_pin(&pin).ok_or("the image pin pins no image")?;
     let owner = fs::metadata(root).map_err(|error| format!("{}: {error}", root.display()))?;
     let user = format!("{}:{}", owner.uid(), owner.gid());
@@ -213,7 +215,7 @@ fn outer(root: &Path, options: &Options, image: bool) -> Result<bool, String> {
     // A stop signal kills the client and removes the container, as in the
     // formal step of `cargo xtask check`.
     let status = loop {
-        if process::stop_signal().is_some() {
+        if crate::common::process::stop_signal().is_some() {
             let _ = client.kill();
             let _ = client.wait();
             let _ = remove();
@@ -288,7 +290,7 @@ fn build(
     let args = "test --locked --lib --no-run --message-format=json-render-diagnostics";
     command.current_dir(root).args(args.split(' '));
     command
-        .args(["--package", Layout::PRODUCTION.package, "--manifest-path"])
+        .args(["--package", PRODUCTION.package, "--manifest-path"])
         .arg(manifest);
     if let Some(target) = target {
         command.arg("--target-dir").arg(target);
@@ -457,7 +459,7 @@ fn inner(
     executables: [&Path; 2],
     options: &Options,
 ) -> Result<bool, String> {
-    let (layout, begin) = (&Layout::PRODUCTION, Instant::now());
+    let (layout, begin) = (&PRODUCTION, Instant::now());
     let host = run::host().ok_or("the tools are pinned for linux-aarch64 and darwin-arm64")?;
     let manifest = toolchain::parse(&base::read(&root.join(layout.toolchain))?)?;
     let backend = environment::installation(&manifest, host, root)?.backend();
@@ -560,7 +562,7 @@ fn inner(
         <[_; 2]>::try_from(sides).map_err(|_| "two sides")?;
     let compared = report::Compared {
         sequences: &made,
-        sha256: toolchain::sha256(text.as_bytes()),
+        sha256: digest::sha256(text.as_bytes()),
         positive: report::differences(&made, &spec, &kernel, &source),
         negatives: [
             report::differences(&made, &spec, &mutant, &source),

@@ -17,8 +17,11 @@ use std::time::Instant;
 use serde_json::Value;
 
 use super::lanes::{Stop, output};
-use super::{Cmd, FIXTURE, Facts, GATE_FLAGS, REPLAYED, Status, Supervisor, cargo, ledger};
-use crate::formal::{Layout, toolchain as tools};
+use super::{Cmd, Facts, Status, Supervisor, ledger};
+use crate::common::command::{GATE_FLAGS, REPLAYED, cargo};
+use crate::formal::toolchain as tools;
+use crate::formal::vectors::FIXTURE;
+use crate::krepi::layout::PRODUCTION;
 
 /// The programs that the step runs, xtask, Cargo and Docker, and whether the
 /// image runs executables of the host, as on linux-aarch64.
@@ -61,9 +64,9 @@ fn parts(
         return Err(Status::ToolFailure(host.to_string()));
     }
     let failed = |detail: String| Err(Status::Failed(detail));
-    let pin = fs::read_to_string(root.join(Layout::PRODUCTION.image_pin)).unwrap_or_default();
+    let pin = fs::read_to_string(root.join(PRODUCTION.image_pin)).unwrap_or_default();
     let Some((_, image)) = tools::image_pin(&pin) else {
-        return failed(format!("{} pins no image", Layout::PRODUCTION.image_pin));
+        return failed(format!("{} pins no image", PRODUCTION.image_pin));
     };
     let owner = fs::metadata(root).map_err(|error| Status::Failed(error.to_string()))?;
     let user = format!("{}:{}", owner.uid(), owner.gid());
@@ -155,8 +158,8 @@ mod tests {
     use super::super::lanes::{self, Run};
     use super::super::{Action, Lane, Mode, Options, Step, ci, options, run, steps};
     use super::*;
-    use crate::repo::Tree;
-    use crate::scratch::Scratch;
+    use crate::common::repo::Tree;
+    use crate::common::scratch::Scratch;
 
     /// The command of the probe in the image.
     const PROBE: &str = "/opt/krepi-formal/lean/bin/lake --version";
@@ -181,8 +184,8 @@ mod tests {
     /// each first appends its name, its arguments and the directory of the
     /// host results, when that is set, to `calls`.
     fn fakes(scratch: &Scratch, bodies: [&str; 3]) -> Programs {
-        let pin = Layout::PRODUCTION.image_pin;
-        let text = fs::read_to_string(crate::repo::root().join(pin)).expect("the pin");
+        let pin = PRODUCTION.image_pin;
+        let text = fs::read_to_string(crate::common::repo::root().join(pin)).expect("the pin");
         scratch.write(pin, &text);
         scratch.write(ledger::PATH, &ledger::render(&[]));
         let calls = scratch.0.join("calls").display().to_string();
@@ -223,7 +226,7 @@ mod tests {
     /// The calls of Docker for the part `part` that runs `args`: the removal
     /// of its container, its run and the removal again.
     fn in_image(scratch: &Scratch, part: &str, args: &str) -> [String; 3] {
-        let pin = fs::read_to_string(scratch.0.join(Layout::PRODUCTION.image_pin));
+        let pin = fs::read_to_string(scratch.0.join(PRODUCTION.image_pin));
         let (_, image) = tools::image_pin(&pin.expect("the pin")).expect("the pin reads");
         let owner = fs::metadata(&scratch.0).expect("the root");
         let root = scratch.0.display();
@@ -427,7 +430,7 @@ mod tests {
         assert!(!(formal.len() == 1 && formal[0]["status"] == "passed"));
         // No workflow passes the option, in any letter case, not even in a
         // comment.
-        let tree = Tree::load(&crate::repo::root()).expect("the tracked files");
+        let tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
         assert_eq!(
             ci::skip_formal_problems(&ci::github(&tree)),
             Vec::<String>::new()

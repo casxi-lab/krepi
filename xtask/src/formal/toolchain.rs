@@ -38,10 +38,10 @@ use std::process::ExitCode;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 use super::Layout;
 use super::receipt::Image;
+use crate::common::digest::{is_hex, sha256};
 
 /// The schema version of the manifest that this module reads.
 pub const SCHEMA: u32 = 1;
@@ -132,14 +132,6 @@ pub fn parse(text: &str) -> Result<Manifest, String> {
         ));
     }
     Ok(manifest)
-}
-
-/// The lowercase hexadecimal SHA-256 of `bytes`.
-pub fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
 
 /// The files that the checks compare with the manifest.
@@ -406,13 +398,6 @@ pub fn check_targets(manifest: &Manifest, layout: &Layout) -> Finding {
             manifest.rust.targets, layout.triple
         ))
     }
-}
-
-/// Whether `text` is `length` lowercase hexadecimal digits: 64 for a
-/// SHA-256, 40 for the name of a Git object.
-pub fn is_hex(text: &str, length: usize) -> bool {
-    let digit = |byte: u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte);
-    text.len() == length && text.bytes().all(digit)
 }
 
 /// Whether `prefix` names a directory without `.` or `..` components or
@@ -918,7 +903,7 @@ mod tests {
 
     use super::environment::{RunDirs, Tool, environment};
     use super::*;
-    use crate::scratch::Scratch;
+    use crate::common::scratch::Scratch;
 
     const COMMITTED: &str = include_str!("../../../verification/toolchain.json");
     const COMMITTED_PATCH: &[u8] =
@@ -1301,7 +1286,7 @@ mod tests {
 
     #[test]
     fn the_candidate_of_the_commit_passes_its_check() {
-        let candidate = crate::repo::root().join("verification/image/candidate");
+        let candidate = crate::common::repo::root().join("verification/image/candidate");
         if candidate.exists() {
             let text = fs::read_to_string(candidate.join("toolchain.json")).expect("a manifest");
             let manifest = parse(&text).expect("the manifest of the candidate parses");
@@ -1697,7 +1682,7 @@ mod tests {
     /// and the tool manifest `manifest`, as a user that cannot write the
     /// installation and without a reference.
     fn image_problems(versions: Option<&str>, manifest: &str) -> (Image, Vec<String>) {
-        let scratch = crate::scratch::Scratch::temporary("image");
+        let scratch = crate::common::scratch::Scratch::temporary("image");
         if let Some(versions) = versions {
             scratch.write("versions.json", versions);
         }

@@ -35,10 +35,10 @@ pub fn gate_inputs(layout: &Layout) -> [&'static str; 10] {
         "verification",
         "xtask",
         "tools",
-        crate::workflows::DIR,
+        crate::common::repo::WORKFLOWS,
         ".github/scripts",
-        crate::toolchain::RUST_TOOLCHAIN,
-        crate::toolchain::MANIFEST,
+        crate::common::repo::RUST_TOOLCHAIN,
+        crate::common::repo::TOOLCHAINS,
     ]
 }
 
@@ -199,7 +199,11 @@ impl Change {
     /// The changed paths that lie within one of `inputs`.
     pub fn within<'a>(&'a self, inputs: &[&str]) -> Vec<&'a str> {
         let paths = self.paths.iter().map(|(_, path)| path.as_str());
-        let within = |path: &&str| inputs.iter().any(|dir| crate::repo::is_within(path, dir));
+        let within = |path: &&str| {
+            inputs
+                .iter()
+                .any(|dir| crate::common::repo::is_within(path, dir))
+        };
         paths.filter(within).collect()
     }
 
@@ -393,8 +397,8 @@ fn compare(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::repo;
     use crate::formal::fixture::Fixture;
-    use crate::repo;
 
     const COMMIT: &str = "HEAD";
 
@@ -434,7 +438,7 @@ mod tests {
             read += 1;
             let manifest = fs::read_to_string(root.join(&dir).join("Cargo.toml"));
             let manifest: toml::Table = manifest.expect("a manifest").parse().expect("TOML");
-            for (_, path) in crate::manifests::dependency_paths(&manifest) {
+            for (_, path) in crate::common::workspace::dependency_paths(&manifest) {
                 let path = repo::join(&dir, &path).expect("a path in the repository");
                 if !crates.contains(&path) {
                     crates.push(path);

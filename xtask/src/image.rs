@@ -51,7 +51,7 @@ use clap::{Arg, value_parser};
 use krepi_tools::{bundle, qemu_boot};
 use serde::{Deserialize, Serialize};
 
-use crate::formal::toolchain::sha256;
+use crate::common::digest::sha256;
 
 /// The version of the record format.
 pub const FORMAT: u32 = 1;
@@ -586,8 +586,8 @@ pub fn command(root: &Path, args: &[&str]) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repo::root;
-    use crate::scratch::Scratch;
+    use crate::common::repo::root;
+    use crate::common::scratch::Scratch;
 
     /// The SHA-256 of the test image, from `shasum -a 256` of the file that
     /// `krepi_tools::test_elf::write` writes.

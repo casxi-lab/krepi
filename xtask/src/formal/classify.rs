@@ -12,9 +12,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::extract::Extraction;
-use super::inventory::{self, Inventory};
 use super::registry::Target;
-use crate::repo;
+use crate::common::repo;
+use crate::common::sources::{self, Inventory};
 
 /// A reached local function: its inventory key and its Rust name.
 type Local = (String, String);
@@ -356,7 +356,7 @@ pub fn is_derived_name(rust_name: &str) -> bool {
     let path = path.split('<').next().unwrap_or(path);
     let trait_name = path.rsplit("::").next().unwrap_or(path);
     let method = rust_name[close + 1..].trim_start_matches("::");
-    let mut pairs = inventory::DERIVED.split(' ');
+    let mut pairs = sources::DERIVED.split(' ');
     pairs.any(|pair| pair.split_once(':') == Some((trait_name, method)))
 }
 
@@ -407,9 +407,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::common::repo::Tree;
     use crate::formal::extract::Translation;
     use crate::formal::registry;
-    use crate::repo::Tree;
 
     /// The directory of the crate.
     const PACKAGE: &str = "kernel";
@@ -453,7 +453,7 @@ mod tests {
     fn crate_inventory() -> Inventory {
         let roots = [("kernel/src/lib.rs".to_string(), true)];
         let (inventory, problems) =
-            inventory::inventory(&Tree::from_files(&SOURCES), &roots, PACKAGE);
+            sources::inventory(&Tree::from_files(&SOURCES), &roots, PACKAGE);
         assert_eq!(problems, BTreeSet::new());
         inventory
     }

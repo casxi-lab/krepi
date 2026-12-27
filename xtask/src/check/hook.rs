@@ -6,7 +6,7 @@
 
 use std::process::Command;
 
-use crate::scratch::Scratch;
+use crate::common::scratch::Scratch;
 
 /// The hook, relative to the repository root.
 const HOOK: &str = ".githooks/commit-msg";
@@ -21,7 +21,7 @@ fn run(message: &str, locale: &str) -> (Option<i32>, String) {
     let scratch = Scratch::new("commit-msg");
     scratch.write("COMMIT_EDITMSG", message);
     let output = Command::new("/bin/sh")
-        .arg(crate::repo::root().join(HOOK))
+        .arg(crate::common::repo::root().join(HOOK))
         .arg(scratch.0.join("COMMIT_EDITMSG"))
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())

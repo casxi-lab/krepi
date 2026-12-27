@@ -13,7 +13,7 @@ use super::corpus::{self, Feature};
 use super::generate::{FILL, ILLEGAL, OWNERS, SIZES, STEPS, Sequence, SplitMix64, W};
 use super::report::{Compared, Difference, ENTRIES, NEGATIVES, Source, differences};
 use super::*;
-use crate::scratch::Scratch;
+use crate::common::scratch::Scratch;
 
 #[test]
 fn splitmix64_gives_its_reference_outputs() {
@@ -502,19 +502,18 @@ fn the_comparison_finds_the_first_difference_of_each_sequence_and_judges_it() {
 fn the_mutants_change_their_files_once() {
     assert_eq!(patched("a b a", "b", "c"), Ok("a c a".to_string()));
     assert!(patched("a b a", "a", "c").is_err() && patched("a", "b", "c").is_err());
-    let root = crate::repo::root();
-    let registry =
-        registry::parse(&base::read(&root.join(Layout::PRODUCTION.registry)).expect("read"));
+    let root = crate::common::repo::root();
+    let registry = registry::parse(&base::read(&root.join(PRODUCTION.registry)).expect("read"));
     let registry = registry.expect("the target registry");
     let mutants = registry.targets.iter().flat_map(|target| &target.mutants);
     let found = Vec::from_iter(mutants.filter(|mutant| mutant.name == MUTANT));
     let [mutant] = found[..] else {
         panic!("not one mutant {MUTANT}")
     };
-    let table = base::read(&root.join(Layout::PRODUCTION.kernel).join(&mutant.file));
+    let table = base::read(&root.join(PRODUCTION.kernel).join(&mutant.file));
     assert!(patched(&table.expect("the table"), &mutant.find, &mutant.replace).is_ok());
     let (file, find, replace) = SPEC;
-    let stage = base::read(&root.join(Layout::PRODUCTION.project).join(file));
+    let stage = base::read(&root.join(PRODUCTION.project).join(file));
     assert!(patched(&stage.expect("the specification"), find, replace).is_ok());
     // The copy of a tree leaves out the entries named, and no copy
     // overwrites a tree.
@@ -679,7 +678,7 @@ fn the_command_line_has_its_defaults_and_its_pairs() {
 
 #[test]
 fn the_sizes_and_owners_are_the_constants_of_the_core() {
-    let path = crate::repo::root().join("kernel/src/objects.rs");
+    let path = crate::common::repo::root().join("kernel/src/objects.rs");
     let source = base::read(&path).expect("the objects module");
     // Each `const NAME: TYPE = VALUE;` of the module, its value if a literal.
     let constants = BTreeMap::from_iter(source.lines().filter_map(|line| {
@@ -843,7 +842,7 @@ fn a_corpus_has_an_entry_of_each_feature_that_a_sequence_has() {
         assert_eq!(ok, name.starts_with("ok "), "{header}");
     }
     // The corpus of the repository keeps each feature in short entries.
-    let path = crate::repo::root().join("verification/drt/objects/corpus.txt");
+    let path = crate::common::repo::root().join("verification/drt/objects/corpus.txt");
     let entries = corpus::read(&fs::read_to_string(path).expect("the corpus")).expect("entries");
     let (mut names, mut long) = (BTreeSet::new(), 0);
     for entry in &entries {

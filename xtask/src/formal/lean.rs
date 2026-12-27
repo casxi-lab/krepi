@@ -20,6 +20,7 @@ use super::outcome::{self, Site};
 use super::process::Ran;
 use super::qualify;
 use super::run::Gate;
+use crate::common::repo::Tree;
 
 /// The axioms that every Lean development may use. Anything else that
 /// `#print axioms` reports for a theorem must be allowed for it by name.
@@ -1237,6 +1238,28 @@ pub fn listing_of(
     listing.ok_or(error)
 }
 
+/// The problems of the source rules in the tracked Lean files of the Lake
+/// project in `tree`, each of which must be a UTF-8 regular file, with the
+/// items of its `tcb.json`, which must be read.
+pub fn lean_problems(tree: &Tree, layout: &Layout) -> Vec<String> {
+    let unread = || "it is not a tracked UTF-8 regular file".to_string();
+    let tcb = tree.text(layout.tcb).ok_or_else(unread);
+    let (items, mut problems) = match tcb.and_then(load_tcb) {
+        Ok(items) => (items, Vec::new()),
+        Err(error) => (Vec::new(), vec![format!("{}: {error}", layout.tcb)]),
+    };
+    let project = format!("{}/", layout.project);
+    let own = |path: &str| !super::guard::in_calibration(path, layout);
+    let file = |path: &&str| path.starts_with(&project) && path.ends_with(".lean") && own(path);
+    for (path, _) in tree.entries().filter(|(path, _)| file(path)) {
+        match tree.text(path) {
+            Some(text) => problems.extend(source_problems(path, text, &items, layout)),
+            None => problems.push(format!("{path}: {}", unread())),
+        }
+    }
+    problems
+}
+
 #[cfg(test)]
 mod tests {
     //! The texts of `fixtures/base/` are what the pinned Lean 4.35.0 printed
@@ -1249,10 +1272,9 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::check::lean_problems;
+    use crate::common::repo::{self, Entry, Tree};
+    use crate::common::scratch::Scratch;
     use crate::formal::process::{Ended, Limit, LimitBy};
-    use crate::repo::{self, Entry, Tree};
-    use crate::scratch::Scratch;
 
     fn modules(names: &[&str]) -> Vec<String> {
         names.iter().map(|name| name.to_string()).collect()
@@ -1745,7 +1767,7 @@ mod tests {
         // of the project.
         assert!(problems("xtask/src/formal/fixtures/A.lean", "axiom a : False\n").is_empty());
         // The committed files keep the rules.
-        let tree = Tree::load(&crate::repo::root()).expect("the repository is readable");
+        let tree = Tree::load(&crate::common::repo::root()).expect("the repository is readable");
         assert_eq!(
             lean_problems(&tree, &Layout::PRODUCTION),
             Vec::<String>::new()

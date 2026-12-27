@@ -20,7 +20,8 @@ The proof paths that the requirements name are those of the formal target
 [premises](proof.md#premises) of its statement; those of `call`, `receive`,
 `reply`, `settle`, `reply_deleted` and `drain_step` also take
 [assumptions](proof.md#assumptions) on functions of the waits and of the
-scheduler, which no theorem proves yet.
+scheduler, which no theorem of this target proves; the target `waits` proves
+the propositions of those on the waits, of its own generated definitions.
 
 ## Sources
 

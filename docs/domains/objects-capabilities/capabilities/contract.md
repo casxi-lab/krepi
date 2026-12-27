@@ -99,14 +99,15 @@ them.
 | `capabilities_rig::derive` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it derives: `derive` with every right and no badge | None | [Derivation and badges](#derivation-and-badges) |
 | `capabilities_rig::close` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it closes: `close` | None | [Close](#close) |
 | `capabilities_rig::revoke` | Test composition of a write set, host-testable | The test image `object-table`, for each call of a revocation: `revoke` | None | [Revocation](#revocation) |
+| `capabilities_rig::lookup_root` | Test composition that writes nothing, host-testable | The test image `root-boot` of QEMU virt, once, after the boot of the root has given its result: on the kernel root, `lookup` of the handle `0@1` for a process with every right of the root's first capability and of the handle `1@1` for a thread with every right of its second | None | [Lookup](#lookup) |
 | `Tables::in_subtree` | Read entry, host-testable | `waits`, in `waits::revoked`, for each entry through which a thread waits | None | [Revocation](#revocation), [Derivation links](#derivation-links) |
 
-The rows of lines 97 to 101 of this page are no entries of the component.
+The rows of lines 97 to 102 of this page are no entries of the component.
 They are the functions of the module `capabilities_rig` of `krepi-kernel`, a
 test composition: while `creation` has the boot of the root alone and
 `dispatch` does not exist, they compose
 entries of the [objects](../objects/contract.md#entry-points) component and
-of this page for a test image of QEMU virt, and they go with the module once
+of this page for two test images of QEMU virt, and they go with the module once
 these two compose the entries.
 
 ## Extractability
@@ -119,9 +120,10 @@ teardown, the test of a subtree, the table side of transfer and the counts.
 Its items are `pub(crate)` except `Tables::new`, the row of the entry table
 that the boot wiring calls, with the value types that it takes and returns
 ([provable core](../../../architecture.md#the-provable-core)). The rows of
-`capabilities_rig` are `pub` for the test image, with value types of that
+`capabilities_rig` are `pub` for the test images, with value types of that
 module, integers for handles and slots and the error type of this page, so
-that no `pub(crate)` type of another module becomes `pub`. The module
+that no `pub(crate)` type of another module becomes `pub`; `lookup_root` also
+takes the kernel root, whose fields are `pub(crate)`. The module
 `capabilities` is in layer 4 of the
 [module order](../../../architecture.md#module-order-in-the-core): it
 refers to the module `objects`, for the references, the resolution of
@@ -217,11 +219,14 @@ The module `capabilities_rig` of the test composition, in
 `kernel/src/capabilities_rig.rs` and the files below
 `kernel/src/capabilities_rig`, is outside the roles of the subset's scope
 and keeps the mechanical checks of the subset. It takes layer 5, refers to
-`objects` and `capabilities`, and no module refers to it. Each of its
-functions that writes makes one write set and ends it as this page asks of
-a composer. Its `root` is not the
+`objects`, `capabilities` and the kernel root, and no module refers to it.
+Each of its functions that writes makes one write set and ends it as this
+page asks of a composer. Its `root` is not the
 [boot of the root](../creation/contract.md#the-boot-of-the-root) of the
-creation contract; its module documentation states what it leaves out. The
+creation contract; its module documentation states what it leaves out. Its
+`lookup_root` takes the kernel root by `&mut`, as a composer does, and a
+process by the numbers of its reference, and reads what that boot has
+installed. The
 source paths of the two modules:
 
 ```paths
@@ -1074,18 +1079,19 @@ and its entries but `Tables::in_subtree` are those that the
 [specification](specification.md) of the component covers. The target
 `capabilities` of its [proof path](proof.md) proves them and lists the
 functions that it proves and reaches, so no row covers them.
-`Tables::in_subtree`, which only the entry `waits::revoked` reaches, has a
-row, and so have the two functions of `reads.rs` that only it reaches: the
+The target [`waits`](../../ipc-waits/waits/proof.md#cluster-and-budget)
+proves and lists `Tables::in_subtree`, which only the entry `waits::revoked`
+reaches, and the two functions of `reads.rs` that only it reaches; the
 [specification of the waits component](../../ipc-waits/waits/specification.md#release)
-states its rule, and the refinement proof of the target `waits` carries the
-three. The target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget)
-proves and lists those that its entries reach and no root of this one does,
-so no row covers these either: the three checks of a reservation made apart
-([Extractability](#extractability)), with the functions of `lookup.rs` and
-`placing.rs` that only they reach, and `Tables::write_counts`, with the
-function `write` of `counts.rs`, by the write-back that `ipc::receive` makes
-itself. `Tables::drop_counts`, which the composers call with the discard of
-their buffers and which no entry reaches, has a row. The rows of the test
+states its rule. The target
+[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) proves and lists
+those that its entries reach and no root of this one does: the three checks
+of a reservation made apart ([Extractability](#extractability)), with the
+functions of `lookup.rs` and `placing.rs` that only they reach, and
+`Tables::write_counts`, with the function `write` of `counts.rs`, by the
+write-back that `ipc::receive` makes itself. So no row covers these either.
+`Tables::drop_counts`, which the composers call with the discard of their
+buffers and which no entry reaches, has a row. The rows of the test
 composition, the functions of `capabilities_rig`, are removed with that
 module; it has no `unsafe` code, no assembly and no MMIO either. An entry
 that a later contract adds to the capability tables beyond the entries of
@@ -1142,12 +1148,10 @@ page:
 | `kernel/src/capabilities_rig.rs#derive` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#close` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#revoke` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities_rig.rs#lookup_root` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#reference` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#occupy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities.rs#Tables::in_subtree` | `code` | - | The refinement proof of the target waits | `0.1` |
-| `kernel/src/capabilities/reads.rs#in_subtree` | `code` | - | The refinement proof of the target waits | `0.1` |
-| `kernel/src/capabilities/reads.rs#holds` | `code` | - | The refinement proof of the target waits | `0.1` |
 
 ## Legacy test vectors
 

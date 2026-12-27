@@ -26,9 +26,11 @@ use super::process::Ran;
 use super::receipt::{self, Receipt};
 use super::registry::{self, Mutant, Target};
 use super::run::{self, Gate, Request, RunDir};
-use super::toolchain::{environment::Tool, sha256};
+use super::toolchain::environment::Tool;
 use super::{externals, extract, inventory, merge, paths, qualify, storage};
-use crate::repo::Tree;
+use crate::common::digest::sha256;
+use crate::common::repo::Tree;
+use crate::common::sources;
 
 /// The budget of a run of `cargo xtask formal mutants`, in place of that of
 /// the gate and its targets.
@@ -1089,7 +1091,7 @@ struct Bodies<'ast> {
 
 impl<'ast> Bodies<'ast> {
     fn function(&mut self, attrs: &[syn::Attribute], ident: &syn::Ident, body: &'ast syn::Block) {
-        if !inventory::is_test(attrs) {
+        if !sources::is_test(attrs) {
             let prefix = self
                 .inline
                 .iter()
@@ -1110,7 +1112,7 @@ impl<'ast> Visit<'ast> for Bodies<'ast> {
             syn::Item::Trait(item) => &item.attrs,
             _ => return,
         };
-        if !inventory::is_test(attrs) {
+        if !sources::is_test(attrs) {
             visit::visit_item(self, item);
         }
     }
@@ -1120,7 +1122,7 @@ impl<'ast> Visit<'ast> for Bodies<'ast> {
         self.inline.pop();
     }
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
-        let outer = std::mem::replace(&mut self.owner, inventory::owner(&item.self_ty));
+        let outer = std::mem::replace(&mut self.owner, sources::owner(&item.self_ty));
         visit::visit_item_impl(self, item);
         self.owner = outer;
     }

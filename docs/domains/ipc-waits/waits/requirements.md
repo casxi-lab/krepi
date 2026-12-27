@@ -15,6 +15,10 @@ in the [contract](contract.md). The feature document
 [Waits](../../../features/kernel/waits.md) describes what krepi provides of
 the component.
 
+The proof paths that the requirements name are those of the formal target
+`waits`. Each of its refinement theorems holds under the
+[premises](proof.md#premises) of its statement.
+
 ## Sources
 
 - The word of pending bits that signals OR together and a wait consumes
@@ -98,7 +102,8 @@ generation change nothing, and the vectors of completion hold.
   [Single winner](contract.md#single-winner).
 - **Specification.** [WAIT-R01](specification.md#wait-r01) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#waits)); that a wait begins only by a call of the
   running thread and that the thread of a completion is made ready are those
   of the dispatch and the scheduler ([not proved](proof.md#not-proved)).
@@ -130,7 +135,8 @@ succeeds.
 - **Contract.** [Wait records](contract.md#wait-records).
 - **Specification.** [WAIT-R02](specification.md#wait-r02) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#waits)).
 - **Evidence.** The frozen vectors `waits-admission-5`, `notifications-12`
   and `notifications-cancellation-7` as host tests, with `objects-12` of the
@@ -159,7 +165,8 @@ and the vectors of signals hold.
 - **Contract.** [Notifications](contract.md#notifications).
 - **Specification.** [WAIT-R03](specification.md#wait-r03) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#waits)).
 - **Evidence.** The frozen vectors `notifications-1`, `notifications-3`,
   `notifications-11`, `notifications-quotas-2`, `waits-lifecycle-3`,
@@ -193,9 +200,10 @@ together time out in the order of the rule.
   [Determinism](contract.md#determinism).
 - **Specification.** [WAIT-R04](specification.md#wait-r04) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
-  ([proof path](proof.md#waits)); that every transition begins with the
-  expiry is the order of the dispatch ([not proved](proof.md#not-proved)).
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
+  ([proof path](proof.md#waits)); that every transition begins with the expiry
+  is the order of the dispatch ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `notifications-4`, `notifications-8`,
   `notifications-10`, `notifications-cancellation-5`,
   `waits-lifecycle-2`, `waits-budgets-6`, `abi-notification-7`,
@@ -218,7 +226,8 @@ states, and the vectors of sleeps of the scheduler hold.
 - **Contract.** [Deadlines and sleep](contract.md#deadlines-and-sleep).
 - **Specification.** [WAIT-R05](specification.md#wait-r05) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#waits)).
 - **Evidence.** The frozen vector `waits-lifecycle-1` as a host test, with
   `scheduler-6` of the
@@ -248,7 +257,8 @@ of these refusals, and a registration of each kind at each position, hold.
   [Errors](contract.md#errors).
 - **Specification.** [WAIT-R06](specification.md#wait-r06) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#waits)).
 - **Evidence.** The host tests of wait sets of the
   [contract](contract.md#testing-obligations); the refusal of a thread that
@@ -281,7 +291,8 @@ after which a wait takes the word.
   [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R07](specification.md#wait-r07) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#waits)); that the answers about queued calls are
   those of the IPC component is the composition of the dispatch
   ([not proved](proof.md#not-proved)).
@@ -308,9 +319,10 @@ against an independent model, and so do the vectors of orders of events.
 - **Contract.** [Single winner](contract.md#single-winner).
 - **Specification.** [WAIT-R08](specification.md#wait-r08) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
-  ([proof path](proof.md#waits)); that the IPC component calls
-  `source_ready` for every call that joins a queue is the composition
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
+  ([proof path](proof.md#waits)); that the IPC component calls `source_ready`
+  for every call that joins a queue is the composition
   ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `notifications-7`,
   `notifications-cancellation-6`, `verification-waits-1` and
@@ -336,10 +348,10 @@ and the vectors of kills hold.
 - **Contract.** [Cancellation](contract.md#cancellation).
 - **Specification.** [WAIT-R09](specification.md#wait-r09) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
-  ([proof path](proof.md#waits)); the kill itself, and that the killed
-  thread never runs again, are those of the lifecycle component and the
-  scheduler ([not proved](proof.md#not-proved)).
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of `waits::cancel` ([proof path](proof.md#waits)); the
+  kill itself, and that the killed thread never runs again, are those of the
+  lifecycle component and the scheduler ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `waits-lifecycle-4`, `notifications-9`,
   `execution-waits-4`, `execution-waits-5`, `waits-budgets-3` and
   `waits-budgets-4` as host tests; the kill itself is shown by the tests of
@@ -365,9 +377,10 @@ revocation hold.
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R10](specification.md#wait-r10) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
-  ([proof path](proof.md#waits)); the scan of the threads and the steps of
-  the revocation are the composition of the dispatch and the capabilities
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
+  ([proof path](proof.md#waits)); the scan of the threads and the steps of the
+  revocation are the composition of the dispatch and the capabilities
   component ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `waits-transfers-3` and
   `waits-transfers-4` as host tests, and the host tests of revocation of
@@ -392,9 +405,10 @@ completes them in the order of registration, and the vectors of release hold.
 - **Contract.** [Revocation and release](contract.md#revocation-and-release).
 - **Specification.** [WAIT-R11](specification.md#wait-r11) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
-  ([proof path](proof.md#waits)); the release and its order after the drains
-  are those of the lifecycle component ([not proved](proof.md#not-proved)).
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of `waits::drain` ([proof path](proof.md#waits)); the
+  release and its order after the drains are those of the lifecycle component
+  ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `notifications-6`,
   `notifications-quotas-6`, `execution-waits-1` and `abi-waits-7` as host
   tests, and the host tests of release of the
@@ -420,7 +434,8 @@ same results.
   [Determinism](contract.md#determinism).
 - **Specification.** [WAIT-R12](specification.md#wait-r12) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#waits)).
 - **Evidence.** Every frozen vector as a host test, with the times of the
   test, and the host tests of the
@@ -448,7 +463,8 @@ hold.
   [Check and execute](contract.md#check-and-execute).
 - **Specification.** [WAIT-R13](specification.md#wait-r13) of the
   specification.
-- **Proof path.** The target `waits`, registered as planned
+- **Proof path.** The formal target `waits`, whose obligations hold the
+  refinement theorem of each of these entry points
   ([proof path](proof.md#waits)).
 - **Evidence.** The frozen vectors `waits-admission-3`, `notifications-10`,
   `objects-wait-contract-3`, `waits-transfers-5`, `abi-notification-1`,

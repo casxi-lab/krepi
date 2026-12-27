@@ -8,6 +8,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// The directory of the workflows.
+pub const WORKFLOWS: &str = ".github/workflows";
+/// The manifest of exact tool versions, at the repository root.
+pub const TOOLCHAINS: &str = "toolchains.toml";
+/// The rustup toolchain file, at the repository root.
+pub const RUST_TOOLCHAIN: &str = "rust-toolchain.toml";
+
 /// The root of the repository: the parent of the xtask crate.
 pub fn root() -> PathBuf {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));

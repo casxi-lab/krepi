@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::process::{Ended, GROUP_END, LimitBy, Ran};
+use super::process::{Ended, LimitBy, Ran};
 use super::receipt;
+use crate::common::process::GROUP_END;
 
 /// A place in the gate that runs a command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -575,9 +576,9 @@ mod tests {
 
     use super::conventions::{self, KILLED_LEAN, SITES};
     use super::*;
+    use crate::common::scratch::Scratch;
     use crate::formal::process::{self, Limit, Spec};
     use crate::formal::toolchain::environment::{Environment, SYSTEM_PATH};
-    use crate::scratch::Scratch;
 
     const CAP: Limit = Limit {
         duration: Duration::from_secs(7_200),

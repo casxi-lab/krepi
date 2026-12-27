@@ -2,8 +2,8 @@
 //! input.
 
 use super::*;
-use crate::formal::toolchain::sha256;
-use crate::scratch::Scratch;
+use crate::common::digest::sha256;
+use crate::common::scratch::Scratch;
 
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 const IMAGE: &str = "an image";

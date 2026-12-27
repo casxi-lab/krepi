@@ -178,9 +178,9 @@ pub(crate) mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::common::scratch::Scratch;
     use crate::formal::fixture::Fixture;
     use crate::formal::registry;
-    use crate::scratch::Scratch;
 
     /// Writes the waiver record of `fixture` with a waiver of `target` until
     /// `expires`, and commits it.

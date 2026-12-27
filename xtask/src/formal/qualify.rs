@@ -27,7 +27,7 @@ use super::registry::declared_axioms;
 use super::run::{self, Gate, Phase};
 use super::storage;
 use super::toolchain::environment::Tool;
-use super::toolchain::sha256;
+use crate::common::digest::sha256;
 
 /// The name of the phase, and the first part of the name of its units.
 pub const PHASE: &str = "qualification";
@@ -119,7 +119,7 @@ pub fn theorem_unit(case: &str, theorem: &str) -> String {
 }
 
 /// The units of `cases`, in their order: each case, then its theorems.
-fn units(cases: &[Case]) -> Vec<String> {
+pub fn units(cases: &[Case]) -> Vec<String> {
     let mut units = Vec::new();
     for case in cases {
         units.push(unit(&case.name));
@@ -679,9 +679,15 @@ fn qualify_case(gate: &mut Gate, backend: &Path, case: &Case) -> Result<(), Stri
 /// stage.
 pub fn lake<'a>(site: Site, args: &'a [String], project: &'a Path) -> run::Request<'a> {
     let tool = match site {
-        Site::CaseAudit | Site::AxiomAudit | Site::DeclarationRanges => Tool::LakeEnvLean,
+        Site::CaseAudit | Site::AxiomAudit | Site::PremiseTerms | Site::DeclarationRanges => {
+            Tool::LakeEnvLean
+        }
         Site::Leanchecker => Tool::Leanchecker,
-        _ => Tool::LakeBuild,
+        Site::QualificationBuild | Site::IllTypedBuild | Site::BaseBuild => Tool::LakeBuild,
+        Site::TargetBuild | Site::Comparator => Tool::LakeBuild,
+        // No command of Lake runs at these sites.
+        Site::Charon | Site::Aeneas | Site::CargoCheck => Tool::LakeBuild,
+        Site::Git | Site::CargoMetadata => Tool::LakeBuild,
     };
     run::Request {
         site,
@@ -869,6 +875,25 @@ mod tests {
         found
     }
 
+    /// The tool of each site is the one that it had when the sites that the
+    /// match did not name were builds, but for the terms of the premises,
+    /// which took the tool of the audit through its request.
+    #[test]
+    fn each_site_has_its_tool() {
+        let project = Path::new("p");
+        for site in super::super::outcome::conventions::SITES {
+            let tool = match site {
+                Site::PremiseTerms => Tool::LakeEnvLean,
+                Site::CaseAudit | Site::AxiomAudit | Site::DeclarationRanges => Tool::LakeEnvLean,
+                Site::Leanchecker => Tool::Leanchecker,
+                _ => Tool::LakeBuild,
+            };
+            let request = lake(site, &[], project);
+            assert_eq!((request.site, request.tool), (site, tool));
+            assert_eq!((request.program, request.cwd), ("lake", project));
+        }
+    }
+
     #[test]
     fn a_qualification_of_every_kind_of_case_is_verified() {
         let mut models = shared_pointers();
@@ -1054,207 +1079,6 @@ mod tests {
                 "{case}"
             );
         }
-    }
-
-    #[test]
-    fn the_committed_case_list_is_frozen() {
-        // The 103 cases kept from the CAS project, in its order, then the
-        // new ones.
-        const KEPT: [&str; 103] = [
-            "str_from",
-            "arithmetic",
-            "checked",
-            "integer-conversions",
-            "option-combinators",
-            "single-loop",
-            "nested-loop",
-            "split-loop",
-            "loop-break-tail",
-            "loop-break-branch",
-            "iterator-adapters",
-            "index-loop",
-            "option-reference-eq",
-            "trim-by-index",
-            "vector-operations",
-            "closure-parameter",
-            "generic-trait",
-            "ordered-maps",
-            "shared-pointers",
-            "recursion",
-            "formatting",
-            "floats",
-            "binary64-bits",
-            "binary64-values",
-            "clock",
-            "atomics",
-            "observations",
-            "slices",
-            "field-interface",
-            "polynomial-interface",
-            "default-method",
-            "default-self-call",
-            "default-direct-call",
-            "checks-before-loop",
-            "return-before-loop",
-            "flag-before-loop",
-            "loop-in-branch",
-            "placement-before-loop",
-            "returns-then-helper",
-            "owned-before-loop",
-            "owned-then-helper",
-            "coefficient-map",
-            "registry-records",
-            "registry-static-reference",
-            "registry-str-names",
-            "const-str-names",
-            "static-str-table",
-            "string-match",
-            "string-literal-return",
-            "enum-index-cast",
-            "function-pointers",
-            "series-summer",
-            "error-conversion",
-            "map-iteration",
-            "map-reverse-iteration",
-            "map-next-back",
-            "map-entry",
-            "map-last",
-            "map-loop-charge",
-            "map-next-back-charge",
-            "term-walk",
-            "map-term-walk",
-            "carried-term-walk",
-            "view-map-loop",
-            "view-map-range",
-            "view-index-loop",
-            "view-value-join",
-            "view-borrowed-helper",
-            "view-map-helper",
-            "monomial-order",
-            "range-loop",
-            "literal-variant-match",
-            "registry-items",
-            "subtrait-loop",
-            "elimination-skeleton",
-            "shared-term",
-            "match-machine",
-            "match-machine-arc",
-            "term-layout-cut",
-            "match-search",
-            "strategy-data",
-            "strategy-recursive",
-            "strategy-loop",
-            "indexed-field-sum",
-            "collection-tree-copy",
-            "collection-tree-map",
-            "collection-tree-walk",
-            "collection-tree-frame-enum",
-            "string-bytes",
-            "string-chars",
-            "collection-tree-kinds",
-            "collection-hand-traits",
-            "collection-tree-keyed-frames",
-            "collection-value-instance",
-            "iterator-arena",
-            "iterator-owned-stack",
-            "generic-into-iterator-loop",
-            "generic-into-iterator-step",
-            "moving-if-join",
-            "moving-if-helper",
-            "unwrap-in-loop",
-            "unwrap-in-helper",
-            "division-walk",
-        ];
-        const NEW: [&str; 79] = [
-            "cfg-shape",
-            "const-generic",
-            "r1-function-item-value",
-            "r2-iterator-any",
-            "r3-iterator-flatten",
-            "r4-closure-callback",
-            "r5-stop-path-borrow-join",
-            "r6-same-enum-name",
-            "r7-private-enum",
-            "borrowed-view-by-value",
-            "own-iterator-next",
-            "slice-range-generic",
-            "byte-string-slice",
-            "const-array-repeat",
-            "option-slice-join",
-            "option-slice-arms",
-            "byte-string-return",
-            "const-bool-parameter",
-            "nested-array-index",
-            "plan-iterator-from-mut",
-            "iterator-in-iterator",
-            "iterator-driven-loop",
-            "or-chain-let",
-            "negation-flag",
-            "or-chain-helper",
-            "negation-in-condition",
-            "element-enum-match",
-            "element-enum-by-value",
-            "repr-c-array-field",
-            "capacity-at-new",
-            "slice-is-empty",
-            "nested-index-call",
-            "fallible-constant",
-            "negation-return",
-            "option-array-by-value",
-            "shared-table-read",
-            "shared-table-join",
-            "shared-storage-lengths",
-            "table-of-mut-slices",
-            "repr-c-enum-buffer",
-            "generation-handle",
-            "nested-enum-payload",
-            "loop-through-mut-table",
-            "u128-array-element",
-            "align-attribute",
-            "saved-context-frame",
-            "try-then-indexed-writes",
-            "u128-scaled-conversion",
-            "link-walk-through-tables",
-            "shared-table-loop",
-            "staged-plan-results",
-            "record-in-words",
-            "chained-plan-steps",
-            "sparse-copy-table",
-            "nested-class-field",
-            "source-in-record-update",
-            "mut-table-lent-shared",
-            "link-walk-with-mut-table",
-            "components-in-one-write-set",
-            "result-array-by-value",
-            "plan-loop-descent",
-            "enum-in-two-parts",
-            "queue-neighbours-in-copies",
-            "optional-registrations",
-            "links-by-wait-kind",
-            "fields-of-nested-elements",
-            "r8-variant-named-bool",
-            "r8-variant-named-result",
-            "r9-lean-keyword-binding",
-            "option-slice-call-in-value",
-            "option-slice-literal-check",
-            "option-slice-literal",
-            "option-slice-helper",
-            "record-from-constant",
-            "slice-element-by-mut",
-            "match-on-pairs",
-            "borrowed-structure-in-field",
-            "root-lent-in-parts",
-            "plan-from-slice-element",
-        ];
-        let text = include_str!("../../../verification/qualification/cases.json");
-        let cases = load_cases(text, &Layout::PRODUCTION).expect("the committed cases are valid");
-        let names: Vec<&str> = cases.iter().map(|case| case.name.as_str()).collect();
-        let frozen: Vec<&str> = KEPT.iter().chain(&NEW).copied().collect();
-        assert_eq!(names, frozen);
-        assert_eq!(names.len(), 182);
-        let unique: BTreeSet<&str> = frozen.iter().copied().collect();
-        assert_eq!(unique.len(), 182);
-        assert_eq!(units(&cases).len(), 185);
     }
 
     /// The extraction of the captured `shape`, of the case `module`, with
@@ -1831,7 +1655,7 @@ mod tests {
                 .join("KrepiGen/Qual/SharedPointers/FunsExternal_Template.lean"),
         )
         .expect("the template");
-        let scratch = crate::scratch::Scratch::new("reviewed");
+        let scratch = crate::common::scratch::Scratch::new("reviewed");
         let directory = "verification/externals/Qual/SharedPointers";
         let cases = json!([{
             "name": "shared-pointers", "module": "Qual.SharedPointers",
@@ -2439,9 +2263,9 @@ mod tests {
 
     #[test]
     fn the_qualification_crate_is_a_workspace_of_one_package() {
-        let root = crate::repo::root();
+        let root = crate::common::repo::root();
         let layout = Layout::PRODUCTION;
-        let output = std::process::Command::new(crate::check::cargo())
+        let output = std::process::Command::new(crate::common::command::cargo())
             .args(["metadata", "--offline", "--locked", "--format-version", "1"])
             .arg("--manifest-path")
             .arg(root.join(layout.qualification).join("Cargo.toml"))

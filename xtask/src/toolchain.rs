@@ -7,11 +7,7 @@ use std::process::Command;
 use toml::{Table, Value};
 
 use crate::check::Facts;
-
-/// The manifest of exact tool versions, at the repository root.
-pub const MANIFEST: &str = "toolchains.toml";
-/// The rustup toolchain file, at the repository root.
-pub const RUST_TOOLCHAIN: &str = "rust-toolchain.toml";
+use crate::common::repo::{RUST_TOOLCHAIN, TOOLCHAINS as MANIFEST};
 
 /// A tool pinned to an exact version and the command that runs it.
 #[derive(Debug, Clone, PartialEq, Eq)]

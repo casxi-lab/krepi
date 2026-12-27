@@ -1042,42 +1042,42 @@
     },
     {
       "module": "Krepi.Spec.Waits.Basic",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Waits.State",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Waits.Record",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Waits.Notification",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Waits.Deadline",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Waits.WaitSet",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Waits.Release",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": []
     },
     {
       "module": "Krepi.Spec.Waits.Tokens",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": [
         "Krepi.Spec.Waits.TokenWitnesses.executingEnables",
         "Krepi.Spec.Waits.TokenWitnesses.missingTokenDisables"
@@ -1085,7 +1085,7 @@
     },
     {
       "module": "Krepi.Spec.Waits.Align",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": [
         "Krepi.Spec.Waits.Align.endpointSourceAdded",
         "Krepi.Spec.Waits.Align.endpointSourceNotReceiver"
@@ -1093,7 +1093,7 @@
     },
     {
       "module": "Krepi.Spec.Waits.Witnesses",
-      "feature": null,
+      "feature": "krepi.kernel.waits",
       "theorems": [
         "Krepi.Spec.Waits.Witnesses.signalOk",
         "Krepi.Spec.Waits.Witnesses.waitOk",
@@ -6429,7 +6429,7 @@
       "name": "ipc",
       "module": "Ipc",
       "feature": "krepi.kernel.ipc",
-      "description": "The module ipc of the provable core: the endpoints with the receive thread that each binds, their queue of calls and their receiver, the reply record of each thread, call, receive and reply with the states of a call and of a receiver, the refusal of a call to oneself and of a call that closes a cycle of calls, the one-shot reply capability, the badge that a receiver sees, the composition of the transfer of a capability with its message, the times at which a budget loan is made and withdrawn, the settlement of a call by each of its outcomes, and the drain of an endpoint. The roots are the nine functions of the nine rows of the entry table of the component's contract; the value types are reached through them, and so are functions of the modules objects, capabilities, ledger, waits, scheduler and context. The target proves those of objects, capabilities and ledger on its own generated types, among them the functions that no root of another target reaches, such as Tables::check_source, Tables::check_depth, Tables::check_slot, Tables::write_counts, ledger::check_loan_depth, ledger::charge_if and Ledger::commit, and the functions of waits and scheduler that read a wait and its queue links, write these links and write the copies back or discard them. The other functions of waits and scheduler that the entries call, waits::begin, waits::deliver, waits::complete, waits::source_ready, scheduler::block, scheduler::enqueue and scheduler::requeue, and Completion::write, are in unclosed with the functions of waits, scheduler and context that the roots reach through these eight alone, but for scheduler::copies::record, which reads one field, has a theorem and is in proves: the extraction translates those in unclosed, and no theorem of the target opens the body of one. Four functions of the module are not part of the target, since no root reaches them: the constructors Ipc::new and IpcCopies::new, and IpcCopies::finish, by which a composer ends its write set, with the function discard of transaction.rs. Each root refines its specification below Krepi.Spec.Ipc: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths. check_receiver and has_call write nothing. A write entry that succeeds leaves copies and a buffer that stand, with the tables, for the state of the specification, and adds to the buffer the keys that the proof path states; one that fails leaves everything as it was, which rests on premises that exclude an error after its first write. receive also ends each queued call whose delivery its checks refuse, in a write set of its own that it writes back within the call, and drain_step refines one step of a drain. The results of a wait that ends are those that the entry hands to Completion::write; the registers of the saved context are not stated. The premises are those that the proof path states, each for the entries that need it: tables, copies and a write-set buffer that stand for a state of the specification, with room in the buffer for the keys of the call; references that resolve alike on the object table and on that of the state; a party whose thread runs and is that of the dispatch; invariants of the specifications of the ipc, capabilities and budget-ledger components; wait sets as the waits component links them; the rule, which the callers keep, that a shared field is written only under its token, which with one CPU the executing CPU holds; and a usize of 64 bits. The statements of the six entries that call one of the eight functions in unclosed also assume of each that they call what the entry needs of it: no theorem proves these assumptions, and the theorem of the entry holds where they do. ledger::charge_if and ledger::available, which the roots reach through the scheduler alone and whose results the assumptions on it name, have a refinement statement each, whose theorem is in the obligation of ipc::call, the first root that reaches them. The composed layer of the specification is not refined by the target. The refinement theorems are below Krepi.Proofs.Ipc.Refinement, one for each root and one for each of these two functions; beside them the obligations list, for each function in proves, a theorem that states its result on every path, under premises on its arguments where it needs them.",
+      "description": "The module ipc of the provable core: the endpoints with the receive thread that each binds, their queue of calls and their receiver, the reply record of each thread, call, receive and reply with the states of a call and of a receiver, the refusal of a call to oneself and of a call that closes a cycle of calls, the one-shot reply capability, the badge that a receiver sees, the composition of the transfer of a capability with its message, the times at which a budget loan is made and withdrawn, the settlement of a call by each of its outcomes, and the drain of an endpoint. The roots are the nine functions of the nine rows of the entry table of the component's contract; the value types are reached through them, and so are functions of the modules objects, capabilities, ledger, waits, scheduler and context. The target proves those of objects, capabilities and ledger on its own generated types, among them the functions that no root of another target reaches, such as Tables::check_source, Tables::check_depth, Tables::check_slot, Tables::write_counts, ledger::check_loan_depth, ledger::charge_if and Ledger::commit, and the functions of waits and scheduler that read a wait and its queue links, write these links and write the copies back or discard them. The other functions of waits and scheduler that the entries call, waits::begin, waits::deliver, waits::complete, waits::source_ready, scheduler::block, scheduler::enqueue and scheduler::requeue, and Completion::write, are in unclosed with the functions of waits, scheduler and context that the roots reach through these eight alone, but for scheduler::copies::record, which reads one field, has a theorem and is in proves: the extraction translates those in unclosed, and no theorem of the target opens the body of one. Four functions of the module are not part of the target, since no root reaches them: the constructors Ipc::new and IpcCopies::new, and IpcCopies::finish, by which a composer ends its write set, with the function discard of transaction.rs. Each root refines its specification below Krepi.Spec.Ipc: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths. check_receiver and has_call write nothing. A write entry that succeeds leaves copies and a buffer that stand, with the tables, for the state of the specification, and adds to the buffer the keys that the proof path states; one that fails leaves everything as it was, which rests on premises that exclude an error after its first write. receive also ends each queued call whose delivery its checks refuse, in a write set of its own that it writes back within the call, and drain_step refines one step of a drain. The results of a wait that ends are those that the entry hands to Completion::write; the registers of the saved context are not stated. The premises are those that the proof path states, each for the entries that need it: tables, copies and a write-set buffer that stand for a state of the specification, with room in the buffer for the keys of the call; references that resolve alike on the object table and on that of the state; a party whose thread runs and is that of the dispatch; invariants of the specifications of the ipc, capabilities and budget-ledger components; wait sets as the waits component links them; the rule, which the callers keep, that a shared field is written only under its token, which with one CPU the executing CPU holds; and a usize of 64 bits. The statements of the six entries that call one of the eight functions in unclosed also assume of each that they call what the entry needs of it: no theorem proves these assumptions, although the target waits proves propositions of the same text about its own generated definitions of waits::begin, waits::deliver, waits::complete, waits::source_ready and Completion::write, and the theorem of the entry holds where they do. ledger::charge_if and ledger::available, which the roots reach through the scheduler alone and whose results the assumptions on it name, have a refinement statement each, whose theorem is in the obligation of ipc::call, the first root that reaches them. The composed layer of the specification is not refined by the target. The refinement theorems are below Krepi.Proofs.Ipc.Refinement, one for each root and one for each of these two functions; beside them the obligations list, for each function in proves, a theorem that states its result on every path, under premises on its arguments where it needs them.",
       "start_from": [
         "krepi_kernel::ipc::init_endpoint",
         "krepi_kernel::ipc::call",
@@ -7816,10 +7816,9 @@
     },
     {
       "name": "waits",
-      "state": "planned",
       "module": "Waits",
-      "feature": null,
-      "description": "The module waits of the provable core: the wait record of each thread with its one pending wait and the generation of its waits, the completion of a wait and the results that it writes into the saved context, the notifications with the word of their pending bits, their signal and the wait on them, the deadline table with its first deadline and the sleep, the registrations of a wait set with its reports, the single winner of an event, the cancellation of a wait by the kill of its thread, the scan and the pauses of a pending revocation, and the drain of a notification or an endpoint before its release. The roots are the seventeen functions of the twelve rows of the entry table of the component's contract and Completion::write, which writes the results; the value types are reached through them. Each of the seventeen functions refines its specification below Krepi.Spec.Waits under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and a write entry that fails writes nothing. Completion::write refines the validation of a saved context and the write of its result registers of Krepi.Spec.Context, and leaves a context that the validation refuses as it is. The expiry of the deadline table, which the composers make from first_deadline and complete, and the alignment with the specification of the ipc component are not refined by the target. Planned: the refinement of the roots is stated and not proved yet.",
+      "feature": "krepi.kernel.waits",
+      "description": "The module waits of the provable core: the wait record of each thread with its one pending wait and the generation of its waits, the completion of a wait and the results that it writes into the saved context, the notifications with the word of their pending bits, their signal and the wait on them, the deadline table with its first deadline and the sleep, the registrations of a wait set with its reports, the single winner of an event, the cancellation of a wait by the kill of its thread, the scan and the pauses of a pending revocation, and the drain of a notification or an endpoint before its release. The roots are the seventeen functions of the twelve rows of the entry table of the component's contract and Completion::write, which writes the results; the value types are reached through them, and so are functions of the modules objects, capabilities and context. The target proves every function that it reaches, those of these three modules on its own generated types, among them the three that no root of another target reaches: Tables::in_subtree, reads::in_subtree and reads::holds. Twelve functions of the module are not part of the target, since no root reaches them: the constructors Waits::new and WaitCopies::new and the function Source::endpoint, which the composition is to prove, and Waits::waiting and the eight functions that write the copies back or drop them, which the target ipc proves. Each of the seventeen functions refines its specification below Krepi.Spec.Waits: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths. check_source, sources, first_deadline and revoked write nothing. A write entry that succeeds leaves copies and a buffer that stand, with the tables, for the state of the specification, and adds to the buffer the keys of the specification and no other; one that fails leaves everything as it was. An entry that ends a wait leaves in the copies the completion with the results of the specification, or none for a kill. Completion::write refines the validation of a saved context and the write of its result registers of Krepi.Spec.Context, and leaves a context that the validation refuses as it is. The premises are those that the proof path states, each for the entries that need it: tables, copies and a write-set buffer that stand for a state of the specification, with room in the buffer for the keys of the call; references that resolve alike on the object table and on that of the state; the invariants of the specification, and that every notification on which a thread waits is live; a caller that is live, and for an entry that may block one that runs; for the scan of a revocation a target that is not the empty reference; bounds of the EL0 window that are well-formed; the rule, which the callers keep, that a shared field is written only under its token, which with one CPU the executing CPU holds; and a usize of 64 bits. Five more statements, each in the obligation of the function that it is about, say of begin, deliver, complete, source_ready and Completion::write on the generated definitions of this target what the target ipc assumes of them on its own; they prove none of its assumptions. Four others, two of what the representation gives of a waiting thread and two of the specification alone, call no function of the code and are in no obligation. The expiry of the deadline table, which the composers make from first_deadline and complete, the registration of an endpoint by its receiver, which they make from ipc::check_receiver and wait_set_add, and the alignment with the specification of the ipc component are not refined by the target. The refinement theorems are below Krepi.Proofs.Waits.Refinement, one for each root and one for each of these five; beside them the obligations list, for each function in proves, a theorem that states its result on every path, under premises on its arguments where it needs them.",
       "start_from": [
         "krepi_kernel::waits::signal",
         "krepi_kernel::waits::wait",
@@ -7839,6 +7838,1030 @@
         "krepi_kernel::waits::unpause",
         "krepi_kernel::waits::cancel",
         "krepi_kernel::waits::Completion::write"
+      ],
+      "proves": [
+        "kernel/src/capabilities.rs#Tables::in_subtree",
+        "kernel/src/capabilities.rs#Tables::lookup",
+        "kernel/src/capabilities.rs#is_filled",
+        "kernel/src/capabilities.rs#is_none",
+        "kernel/src/capabilities.rs#kind_number",
+        "kernel/src/capabilities.rs#same_kind",
+        "kernel/src/capabilities.rs#same_reference",
+        "kernel/src/capabilities/entry.rs#cleared",
+        "kernel/src/capabilities/entry.rs#decode",
+        "kernel/src/capabilities/entry.rs#epoch",
+        "kernel/src/capabilities/entry.rs#kind_of",
+        "kernel/src/capabilities/entry.rs#mark_of",
+        "kernel/src/capabilities/entry.rs#path",
+        "kernel/src/capabilities/entry.rs#path_of",
+        "kernel/src/capabilities/entry.rs#reference",
+        "kernel/src/capabilities/entry.rs#standing",
+        "kernel/src/capabilities/entry.rs#state_of",
+        "kernel/src/capabilities/lookup.rs#generation",
+        "kernel/src/capabilities/lookup.rs#holds",
+        "kernel/src/capabilities/lookup.rs#is_usable",
+        "kernel/src/capabilities/lookup.rs#live",
+        "kernel/src/capabilities/lookup.rs#lookup",
+        "kernel/src/capabilities/lookup.rs#named",
+        "kernel/src/capabilities/lookup.rs#object_kind",
+        "kernel/src/capabilities/lookup.rs#reference_of",
+        "kernel/src/capabilities/lookup.rs#settled",
+        "kernel/src/capabilities/lookup.rs#slot_number",
+        "kernel/src/capabilities/reads.rs#as_seen",
+        "kernel/src/capabilities/reads.rs#holds",
+        "kernel/src/capabilities/reads.rs#in_subtree",
+        "kernel/src/capabilities/reads.rs#index_of",
+        "kernel/src/capabilities/reads.rs#is_live",
+        "kernel/src/capabilities/reads.rs#is_marked",
+        "kernel/src/capabilities/reads.rs#marked",
+        "kernel/src/capabilities/reads.rs#own",
+        "kernel/src/capabilities/reads.rs#removing",
+        "kernel/src/capabilities/reads.rs#standing_of",
+        "kernel/src/capabilities/reads.rs#stored",
+        "kernel/src/context.rs#Context::set_return_registers",
+        "kernel/src/context.rs#Context::set_return_values",
+        "kernel/src/context.rs#Context::validate",
+        "kernel/src/context.rs#pc_ok",
+        "kernel/src/context.rs#pstate_ok",
+        "kernel/src/context.rs#sp_ok",
+        "kernel/src/objects.rs#is_allocated",
+        "kernel/src/objects.rs#kind_pool",
+        "kernel/src/objects.rs#pool_index",
+        "kernel/src/objects.rs#same_pool",
+        "kernel/src/objects/table.rs#ObjectTable::entries",
+        "kernel/src/objects/table.rs#ObjectTable::resolve",
+        "kernel/src/objects/table.rs#ObjectTable::view",
+        "kernel/src/objects/table.rs#capacity",
+        "kernel/src/objects/table.rs#item",
+        "kernel/src/objects/table.rs#live_at",
+        "kernel/src/objects/table.rs#numbers",
+        "kernel/src/objects/table.rs#object_copy",
+        "kernel/src/objects/table.rs#object_slot",
+        "kernel/src/objects/table.rs#process_slot",
+        "kernel/src/objects/table.rs#resolve_in",
+        "kernel/src/objects/table.rs#slot_in",
+        "kernel/src/objects/write_set.rs#WriteSet::position",
+        "kernel/src/objects/write_set.rs#WriteSet::stage",
+        "kernel/src/objects/write_set.rs#WriteSet::stage_in",
+        "kernel/src/objects/write_set.rs#same_key",
+        "kernel/src/waits.rs#append",
+        "kernel/src/waits.rs#begin",
+        "kernel/src/waits.rs#cancel",
+        "kernel/src/waits.rs#check_source",
+        "kernel/src/waits.rs#check_sources",
+        "kernel/src/waits.rs#clear_removed",
+        "kernel/src/waits.rs#complete",
+        "kernel/src/waits.rs#deliver",
+        "kernel/src/waits.rs#drain",
+        "kernel/src/waits.rs#drained",
+        "kernel/src/waits.rs#end_wait",
+        "kernel/src/waits.rs#first_deadline",
+        "kernel/src/waits.rs#is_gone",
+        "kernel/src/waits.rs#is_within",
+        "kernel/src/waits.rs#join_source",
+        "kernel/src/waits.rs#live_endpoint",
+        "kernel/src/waits.rs#revoked",
+        "kernel/src/waits.rs#scan",
+        "kernel/src/waits.rs#signal",
+        "kernel/src/waits.rs#signalled",
+        "kernel/src/waits.rs#sleep",
+        "kernel/src/waits.rs#source_ready",
+        "kernel/src/waits.rs#sources",
+        "kernel/src/waits.rs#start_wait",
+        "kernel/src/waits.rs#unpause",
+        "kernel/src/waits.rs#wait",
+        "kernel/src/waits.rs#wait_set_add",
+        "kernel/src/waits.rs#wait_set_remove",
+        "kernel/src/waits.rs#wait_set_wait",
+        "kernel/src/waits/copies.rs#WaitCopies::set_queue",
+        "kernel/src/waits/copies.rs#Waits::queue",
+        "kernel/src/waits/copies.rs#copy_of",
+        "kernel/src/waits/copies.rs#ends",
+        "kernel/src/waits/copies.rs#same",
+        "kernel/src/waits/copies.rs#set_ends",
+        "kernel/src/waits/copies.rs#set_wait",
+        "kernel/src/waits/copies.rs#slot_key",
+        "kernel/src/waits/copies.rs#wait_at",
+        "kernel/src/waits/copies.rs#wait_of",
+        "kernel/src/waits/deadlines.rs#keys",
+        "kernel/src/waits/deadlines.rs#last_not_later",
+        "kernel/src/waits/deadlines.rs#place_in",
+        "kernel/src/waits/deadlines.rs#place_of",
+        "kernel/src/waits/notifications.rs#notification_at",
+        "kernel/src/waits/notifications.rs#notification_key",
+        "kernel/src/waits/notifications.rs#notification_of",
+        "kernel/src/waits/notifications.rs#set_notification",
+        "kernel/src/waits/notifications.rs#set_word",
+        "kernel/src/waits/queues.rs#after",
+        "kernel/src/waits/queues.rs#ends_of",
+        "kernel/src/waits/queues.rs#join",
+        "kernel/src/waits/queues.rs#leave",
+        "kernel/src/waits/queues.rs#leave_keys",
+        "kernel/src/waits/queues.rs#links_in",
+        "kernel/src/waits/queues.rs#neighbour_key",
+        "kernel/src/waits/queues.rs#neighbour_keys",
+        "kernel/src/waits/queues.rs#set_ends_of",
+        "kernel/src/waits/queues.rs#set_links",
+        "kernel/src/waits/queues.rs#set_next",
+        "kernel/src/waits/queues.rs#set_prev",
+        "kernel/src/waits/queues.rs#set_waiter_links",
+        "kernel/src/waits/queues.rs#tail",
+        "kernel/src/waits/queues.rs#waiter_links",
+        "kernel/src/waits/records.rs#Completion::write",
+        "kernel/src/waits/records.rs#begun",
+        "kernel/src/waits/records.rs#check_call",
+        "kernel/src/waits/records.rs#check_generation",
+        "kernel/src/waits/records.rs#check_start",
+        "kernel/src/waits/records.rs#clear_pause",
+        "kernel/src/waits/records.rs#completion_of",
+        "kernel/src/waits/records.rs#drop_transfer",
+        "kernel/src/waits/records.rs#end_keys",
+        "kernel/src/waits/records.rs#ending",
+        "kernel/src/waits/records.rs#finish",
+        "kernel/src/waits/records.rs#first_within",
+        "kernel/src/waits/records.rs#found",
+        "kernel/src/waits/records.rs#is_paused",
+        "kernel/src/waits/records.rs#is_paused_by",
+        "kernel/src/waits/records.rs#is_pending",
+        "kernel/src/waits/records.rs#is_wait",
+        "kernel/src/waits/records.rs#is_wrong_type",
+        "kernel/src/waits/records.rs#kind_of",
+        "kernel/src/waits/records.rs#leave_queues",
+        "kernel/src/waits/records.rs#leave_source",
+        "kernel/src/waits/records.rs#leave_sources",
+        "kernel/src/waits/records.rs#passed",
+        "kernel/src/waits/records.rs#refused",
+        "kernel/src/waits/records.rs#released",
+        "kernel/src/waits/records.rs#reported",
+        "kernel/src/waits/records.rs#resolution",
+        "kernel/src/waits/records.rs#revocation",
+        "kernel/src/waits/records.rs#same_entry",
+        "kernel/src/waits/records.rs#source_keys",
+        "kernel/src/waits/records.rs#start",
+        "kernel/src/waits/records.rs#woken",
+        "kernel/src/waits/registrations.rs#bit",
+        "kernel/src/waits/registrations.rs#bound_waiter",
+        "kernel/src/waits/registrations.rs#check_add",
+        "kernel/src/waits/registrations.rs#check_any",
+        "kernel/src/waits/registrations.rs#check_taken",
+        "kernel/src/waits/registrations.rs#clear",
+        "kernel/src/waits/registrations.rs#endpoint_at",
+        "kernel/src/waits/registrations.rs#entries_of",
+        "kernel/src/waits/registrations.rs#entry_at",
+        "kernel/src/waits/registrations.rs#first_waiter",
+        "kernel/src/waits/registrations.rs#handle_of",
+        "kernel/src/waits/registrations.rs#held_at",
+        "kernel/src/waits/registrations.rs#held_in",
+        "kernel/src/waits/registrations.rs#holds",
+        "kernel/src/waits/registrations.rs#holds_any",
+        "kernel/src/waits/registrations.rs#index_of",
+        "kernel/src/waits/registrations.rs#is_called",
+        "kernel/src/waits/registrations.rs#is_elsewhere",
+        "kernel/src/waits/registrations.rs#is_empty",
+        "kernel/src/waits/registrations.rs#is_ready",
+        "kernel/src/waits/registrations.rs#is_removed",
+        "kernel/src/waits/registrations.rs#is_signalled",
+        "kernel/src/waits/registrations.rs#is_taken",
+        "kernel/src/waits/registrations.rs#links_in",
+        "kernel/src/waits/registrations.rs#links_of",
+        "kernel/src/waits/registrations.rs#mask",
+        "kernel/src/waits/registrations.rs#position_of",
+        "kernel/src/waits/registrations.rs#queue_at",
+        "kernel/src/waits/registrations.rs#registers",
+        "kernel/src/waits/registrations.rs#report_of",
+        "kernel/src/waits/registrations.rs#set_held",
+        "kernel/src/waits/registrations.rs#set_links",
+        "kernel/src/waits/registrations.rs#single",
+        "kernel/src/waits/registrations.rs#source_in",
+        "kernel/src/waits/registrations.rs#source_of",
+        "kernel/src/waits/registrations.rs#use_of",
+        "kernel/src/waits/registrations.rs#values_of",
+        "kernel/src/waits/registrations.rs#waits_on",
+        "kernel/src/waits/registrations.rs#with_links",
+        "kernel/src/waits/registrations.rs#write_copy"
+      ],
+      "unclosed": [],
+      "derived": [
+        "kernel/src/capabilities.rs#EntryRef::clone",
+        "kernel/src/objects.rs#ItemQuota::clone"
+      ],
+      "unconstrained": [],
+      "proof_modules": [
+        "Krepi.Proofs.Waits.Refinement.AppendLemmas",
+        "Krepi.Proofs.Waits.Refinement.BeginsLemmas",
+        "Krepi.Proofs.Waits.Refinement.BesideLemmas",
+        "Krepi.Proofs.Waits.Refinement.BlockingLemmas",
+        "Krepi.Proofs.Waits.Refinement.BlocksLemmas",
+        "Krepi.Proofs.Waits.Refinement.BufferLemmas",
+        "Krepi.Proofs.Waits.Refinement.CapsLookupLemmas",
+        "Krepi.Proofs.Waits.Refinement.CapsReadsLemmas",
+        "Krepi.Proofs.Waits.Refinement.CapsValuesLemmas",
+        "Krepi.Proofs.Waits.Refinement.CapsWordsLemmas",
+        "Krepi.Proofs.Waits.Refinement.ContextResultsLemmas",
+        "Krepi.Proofs.Waits.Refinement.CopiesLemmas",
+        "Krepi.Proofs.Waits.Refinement.Deadlines",
+        "Krepi.Proofs.Waits.Refinement.DrainsLemmas",
+        "Krepi.Proofs.Waits.Refinement.EndingLemmas",
+        "Krepi.Proofs.Waits.Refinement.EndsLemmas",
+        "Krepi.Proofs.Waits.Refinement.LookupsLemmas",
+        "Krepi.Proofs.Waits.Refinement.MovedLemmas",
+        "Krepi.Proofs.Waits.Refinement.Notifications",
+        "Krepi.Proofs.Waits.Refinement.ObjectsLemmas",
+        "Krepi.Proofs.Waits.Refinement.PlacesLemmas",
+        "Krepi.Proofs.Waits.Refinement.Provided",
+        "Krepi.Proofs.Waits.Refinement.ProvidedLemmas",
+        "Krepi.Proofs.Waits.Refinement.QueuesLemmas",
+        "Krepi.Proofs.Waits.Refinement.Records",
+        "Krepi.Proofs.Waits.Refinement.RecordsLemmas",
+        "Krepi.Proofs.Waits.Refinement.RegistrationsLemmas",
+        "Krepi.Proofs.Waits.Refinement.Release",
+        "Krepi.Proofs.Waits.Refinement.ResolvedLemmas",
+        "Krepi.Proofs.Waits.Refinement.Results",
+        "Krepi.Proofs.Waits.Refinement.ScalarsLemmas",
+        "Krepi.Proofs.Waits.Refinement.SetsLemmas",
+        "Krepi.Proofs.Waits.Refinement.Settled",
+        "Krepi.Proofs.Waits.Refinement.SettledLemmas",
+        "Krepi.Proofs.Waits.Refinement.ShowsEndsLemmas",
+        "Krepi.Proofs.Waits.Refinement.ShowsLemmas",
+        "Krepi.Proofs.Waits.Refinement.ShowsWaitsLemmas",
+        "Krepi.Proofs.Waits.Refinement.ShowsWritesLemmas",
+        "Krepi.Proofs.Waits.Refinement.SignalsLemmas",
+        "Krepi.Proofs.Waits.Refinement.SmallLemmas",
+        "Krepi.Proofs.Waits.Refinement.StagedLemmas",
+        "Krepi.Proofs.Waits.Refinement.SubtreeLemmas",
+        "Krepi.Proofs.Waits.Refinement.TryLemmas",
+        "Krepi.Proofs.Waits.Refinement.ViewLemmas",
+        "Krepi.Proofs.Waits.Refinement.WaitSets",
+        "Krepi.Proofs.Waits.Refinement.WroteLemmas"
+      ],
+      "obligations": [
+        {
+          "id": "waits::signal",
+          "statement": "Signal: waits::signal returns what its specification gives, the thread to be made ready or none, and leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer and, when it ends a wait, the completion of that wait with its results, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Notifications.signal",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.as_seen_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.clearedIn_val",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.cleared_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.decode_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.epoch_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.generation_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.holds_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.index_of_cases",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.is_filled_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.is_live_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.is_marked_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.is_none_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.is_usable_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.kind_number_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.kind_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.live_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.lookup_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.mark_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.marked_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.marked_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.named_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.object_kind_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.ownIn_val",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.own_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.path_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.path_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.reads_max_depth",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.reads_tests",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.reference_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.reference_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.removing_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.same_kind_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.settled_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.slot_number_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.standing_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.standing_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.state_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.stored_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.tables_lookup_spec",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.bit_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.clear_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.clear_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.completion_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.copy_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.end_keys_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.ending_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.ends_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.ends_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.finish_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.found_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.held_at_all",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.held_at_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.held_in_all",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_ready_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_removed_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_signalled_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.keys_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.leave_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.leave_keys_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.leave_queues_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.leave_source_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.leave_sources_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.leave_sources_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.links_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.looked_up",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.mask_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.neighbour_key_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.neighbour_keys_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.notification_at_all",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.notification_at_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.notification_key_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.notification_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.place_in_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.position_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.position_of_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.queue_all",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.queue_at_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.queue_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.queue_links_in_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.queue_set_links_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.refused_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.reg_links_in_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.reg_set_links_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.registers_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.report_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.report_of_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.reported_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.resolution_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.same_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_ends_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_ends_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_held_all",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_held_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_next_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_notification_all",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_notification_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_prev_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_queue_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_wait_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_waiter_links_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.set_word_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.signalled_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.signalled_spec",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.slot_key_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.source_in_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.source_keys_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.splice_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.values_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.wait_at_all",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.wait_at_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waiter_links_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_cleared_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_new_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_no_position_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_notifications_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_records_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_sources_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_stage_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_table_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_unlinked_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.with_links_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.woken_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.write_copy_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.write_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.drained_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.end_wait_code",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.end_wait_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.end_wait_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.put_held_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.put_record_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.put_word_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.resolved",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.resolved_thread",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.signal_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.signal_end_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.signal_refines",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.stage_bind",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.stage_one",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.staged_all",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.capacity_spec",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.copyOf_copyIn",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.entries_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.item_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.itemsOf_pushItem",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.kind_pool_spec",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.live_at_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.numbers_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.object_copy_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.object_slot_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.pool_index_spec",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.process_slot_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.pushItem_len",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.recordOf_no_usage",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.resolve_in_spec",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.resolve_spec",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.same_key_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.same_pool_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.slotIn_map",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.slotOf_objectCopyOf",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.slot_in_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.slot_state_is_allocated_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.stage_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.stage_in_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.stage_staged_spec",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.view_spec",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.writeSetRepr_pushItem",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.write_set_capacity_eq",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.write_set_position_loop_spec",
+            "Krepi.Proofs.Waits.Refinement.ObjectsLemmas.write_set_position_spec",
+            "Krepi.Proofs.Waits.Refinement.ProvidedLemmas.end_own",
+            "Krepi.Proofs.Waits.Refinement.ProvidedLemmas.resolve_live"
+          ]
+        },
+        {
+          "id": "waits::wait",
+          "statement": "Wait: waits::wait returns what its specification gives, the results of a call that ends at once or that the caller blocks, and leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Notifications.wait",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.after_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.begun_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.check_generation_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.join_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.last_not_later_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.last_not_later_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.passed_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.place_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.start_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.tail_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.wait_of_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.append_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.append_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.block_wait_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.start_wait_code",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.start_wait_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.start_wait_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_refines"
+          ]
+        },
+        {
+          "id": "waits::sleep",
+          "statement": "Sleep: waits::sleep returns what its specification gives, a success for a time that has passed, for which it writes nothing, or that the caller blocks, and then leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Deadlines.sleep",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.sleep_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.sleep_refines"
+          ]
+        },
+        {
+          "id": "waits::check_source",
+          "statement": "CheckSource: waits::check_source returns the source that its specification gives, related by the representation of the value types, or fails with the error that it gives in the same order, and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.checkSource",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.index_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_wrong_type_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.source_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.useOf_use",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.use_of_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.check_source_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.check_source_refines"
+          ]
+        },
+        {
+          "id": "waits::wait_set_add",
+          "statement": "WaitSetAdd: waits::wait_set_add succeeds where its specification does and leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetAdd",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.check_add_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.holds_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_elsewhere_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_elsewhere_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_taken_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_set_add_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_set_add_refines"
+          ]
+        },
+        {
+          "id": "waits::wait_set_remove",
+          "statement": "WaitSetRemove: waits::wait_set_remove succeeds where its specification does and leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetRemove",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.check_taken_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_set_remove_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_set_remove_refines"
+          ]
+        },
+        {
+          "id": "waits::sources",
+          "statement": "Sources: waits::sources returns, for each position of the wait set of the caller, the endpoint that its specification gives or none, and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.sources",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.endpoint_at_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.live_endpoint_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.sources_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.sources_refines"
+          ]
+        },
+        {
+          "id": "waits::wait_set_wait",
+          "statement": "WaitSetWait: waits::wait_set_wait returns what its specification gives, the results of a call that ends at once, with the report of the ready and of the removed positions, or that the caller blocks, and leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetWait",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.check_any_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.check_any_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.handle_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.holds_any_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_called_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_empty_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_gone_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.bind_join_source",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.check_sources_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.check_sources_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.clear_removed_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.clear_removed_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.join_source_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.join_source_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.join_sources_spec",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_set_wait_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_set_wait_refines"
+          ]
+        },
+        {
+          "id": "waits::begin",
+          "statement": "Begin: waits::begin succeeds where its specification does and leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path; WaitsBegin: waits::begin does to the wait records, the copies and the buffer what the target ipc assumes of it, under the conditions that the proposition states",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Records.begin",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.check_start_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_paused_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_wait_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.kind_of_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.begin_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.begin_refines",
+            "Krepi.Proofs.Waits.Refinement.Provided.waitsBegin",
+            "Krepi.Proofs.Waits.Refinement.ProvidedLemmas.waits_begin"
+          ]
+        },
+        {
+          "id": "waits::deliver",
+          "statement": "Deliver: waits::deliver succeeds where its specification does and leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path; WaitsDeliver: waits::deliver does to the wait records, the copies and the buffer what the target ipc assumes of it, under the conditions that the proposition states",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Records.deliver",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.check_call_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.drop_transfer_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.deliver_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.deliver_refines",
+            "Krepi.Proofs.Waits.Refinement.Provided.waitsDeliver",
+            "Krepi.Proofs.Waits.Refinement.ProvidedLemmas.waits_deliver"
+          ]
+        },
+        {
+          "id": "waits::complete",
+          "statement": "Complete: waits::complete returns what its specification gives, the thread to be made ready or none, and, when the wait of the thread is pending with the generation given, leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer and the completion of the wait with its results, none for a kill, or writes nothing when it is not, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path; WaitsComplete: waits::complete does to the wait records, the copies and the buffer what the target ipc assumes of it, under the conditions that the proposition states",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Records.complete",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_pending_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.complete_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.complete_refines",
+            "Krepi.Proofs.Waits.Refinement.Provided.waitsComplete",
+            "Krepi.Proofs.Waits.Refinement.ProvidedLemmas.waits_complete"
+          ]
+        },
+        {
+          "id": "waits::first_deadline",
+          "statement": "FirstDeadline: waits::first_deadline returns the first wait of the deadline table that its specification gives, by its thread, its generation, its deadline and its kind, or none, and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Deadlines.firstDeadline",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.first_deadline_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.first_deadline_refines"
+          ]
+        },
+        {
+          "id": "waits::source_ready",
+          "statement": "SourceReady: waits::source_ready returns what its specification gives, the thread to be made ready or none, and, when the thread waits on its wait set with the endpoint registered, leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer and the completion of the wait with its report, or writes nothing when it does not, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path; WaitsSourceReady: waits::source_ready does to the wait records, the copies and the buffer what the target ipc assumes of it, under the conditions that the proposition states",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Records.sourceReady",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.single_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_on_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.source_ready_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.source_ready_refines",
+            "Krepi.Proofs.Waits.Refinement.Provided.waitsSourceReady",
+            "Krepi.Proofs.Waits.Refinement.ProvidedLemmas.waits_source_ready"
+          ]
+        },
+        {
+          "id": "waits::drain",
+          "statement": "Drain: waits::drain returns what its specification gives, the thread to be made ready or none: it ends one wait on the object and leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer and the completion of the wait with its results, or writes nothing when no such wait is left, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Release.drain",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.bound_waiter_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.first_waiter_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.released_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.drain_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.drain_refines",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.drained_eq"
+          ]
+        },
+        {
+          "id": "waits::revoked",
+          "statement": "Revoked: waits::revoked returns what its specification gives of the pending wait of the thread, its generation with its first entry in the subtree of the target and the positions of a wait set whose entries lie in it, or none, or fails with the error that it gives in the same order, and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Release.revoked",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.holds_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.path_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.reads_holds_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.reads_in_subtree_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.same_reference_eq",
+            "Krepi.Proofs.Waits.Refinement.CapsLemmas.tables_in_subtree_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.entries_of_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.entry_at_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.first_within_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.first_within_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_within_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.revocation_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.scan_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.scan_loop_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_entries_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.waits_scanned_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.revoked_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.revoked_refines"
+          ]
+        },
+        {
+          "id": "waits::unpause",
+          "statement": "Unpause: waits::unpause returns what its specification gives, the thread to be made ready when its pause names the entry, and then leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer, or gives none and writes nothing, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Release.unpause",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.clear_pause_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_paused_by_eq",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.same_entry_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.unpause_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.unpause_refines"
+          ]
+        },
+        {
+          "id": "waits::cancel",
+          "statement": "Cancel: waits::cancel ends the wait or the pause of the thread where its specification does and leaves copies and a buffer that stand, with the tables, for the state that it gives, with the keys of the specification and no other added to the buffer and without a completion when it ends a wait, or fails with the error that it gives in the same order and writes nothing, for every input of its machine widths under the premises of the proof path",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Release.cancel",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.cancel_code_eq",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.cancel_refines"
+          ]
+        },
+        {
+          "id": "waits::Completion::write",
+          "statement": "CompletionWrite: waits::Completion::write writes the code given and the values of the outcome into the result registers of the form, two or six, of a saved context that the validation of its specification accepts, with every other field as it was, and leaves one that the validation refuses as it is, for every input of its machine widths under the premises of the proof path; CompletionWriteReturns: waits::Completion::write returns, as the target ipc assumes of it, under the conditions that the proposition states",
+          "theorems": [
+            "Krepi.Proofs.Waits.Refinement.Results.completionWrite",
+            "Krepi.Proofs.Waits.Refinement.ContextLemmas.completion_write_returns",
+            "Krepi.Proofs.Waits.Refinement.ContextLemmas.completion_write_spec",
+            "Krepi.Proofs.Waits.Refinement.ContextLemmas.set_return_registers_spec",
+            "Krepi.Proofs.Waits.Refinement.ContextLemmas.set_return_values_spec",
+            "Krepi.Proofs.Waits.Refinement.ContextLemmas.validate_pc_ok_spec",
+            "Krepi.Proofs.Waits.Refinement.ContextLemmas.validate_pstate_ok_spec",
+            "Krepi.Proofs.Waits.Refinement.ContextLemmas.validate_sp_ok_spec",
+            "Krepi.Proofs.Waits.Refinement.ContextLemmas.validate_spec",
+            "Krepi.Proofs.Waits.Refinement.Provided.completionWriteReturns"
+          ]
+        }
+      ],
+      "mutants": [
+        {
+          "name": "signal-waiters-first",
+          "file": "src/waits.rs",
+          "find": "            let wait = copies::wait_at(waits, copies, slot);\n            let outcome = Outcome::Success([word, 0, 0, 0, 0]);\n",
+          "replace": "            let first = match notification.waiters.first {\n                Some(first) => first,\n                None => slot,\n            };\n            let wait = copies::wait_at(waits, copies, first);\n            let outcome = Outcome::Success([word, 0, 0, 0, 0]);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Notifications.signal",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.signal_code_eq"
+          ]
+        },
+        {
+          "name": "signal-keeps-word",
+          "file": "src/waits.rs",
+          "find": "            notifications::set_word(waits, copies, object, 0);\n",
+          "replace": "            notifications::set_word(waits, copies, object, word);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Notifications.signal",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.signal_code_eq"
+          ]
+        },
+        {
+          "name": "signal-replaces-word",
+          "file": "src/waits.rs",
+          "find": "    let word = notification.word | bits;\n",
+          "replace": "    let word = bits;\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Notifications.signal",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.signal_code_eq"
+          ]
+        },
+        {
+          "name": "wait-word-before-deadline",
+          "file": "src/waits.rs",
+          "find": "    if records::passed(deadline, now) {\n        return Ok(WaitReturn::Results(Outcome::Timeout));\n    }\n    let object = found.object;\n    let word = notifications::notification_of(waits, copies, object).word;\n    if word != 0 {\n        let _ = buffer.stage(table, notifications::notification_key(object.slot));\n        notifications::set_word(waits, copies, object, 0);\n        return Ok(WaitReturn::Results(Outcome::Success([word, 0, 0, 0, 0])));\n    }\n",
+          "replace": "    let object = found.object;\n    let word = notifications::notification_of(waits, copies, object).word;\n    if word != 0 {\n        let _ = buffer.stage(table, notifications::notification_key(object.slot));\n        notifications::set_word(waits, copies, object, 0);\n        return Ok(WaitReturn::Results(Outcome::Success([word, 0, 0, 0, 0])));\n    }\n    if records::passed(deadline, now) {\n        return Ok(WaitReturn::Results(Outcome::Timeout));\n    }\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Notifications.wait",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_code_eq"
+          ]
+        },
+        {
+          "name": "wait-one-queue",
+          "file": "src/waits.rs",
+          "find": "    let (waiters, direct) = (Queue::Waiters(object), Queue::Direct(object));\n    append(waits, copies, table, buffer, waiters, thread.slot);\n    append(waits, copies, table, buffer, direct, thread.slot);\n",
+          "replace": "    append(waits, copies, table, buffer, Queue::Waiters(object), thread.slot);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Notifications.wait",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_code_eq"
+          ]
+        },
+        {
+          "name": "wait-generation-kept",
+          "file": "src/waits/records.rs",
+          "find": "        generation: wait_of(waits, copies, thread).generation + 1,\n",
+          "replace": "        generation: wait_of(waits, copies, thread).generation,\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Notifications.wait",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.begun_eq"
+          ]
+        },
+        {
+          "name": "sleep-zero-blocks",
+          "file": "src/waits.rs",
+          "find": "    if deadline <= now {\n",
+          "replace": "    if records::passed(deadline, now) {\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Deadlines.sleep",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.sleep_code_eq"
+          ]
+        },
+        {
+          "name": "join-table-tail",
+          "file": "src/waits/deadlines.rs",
+          "find": "        if wait.deadline <= deadline {\n",
+          "replace": "        if wait.deadline <= deadline || true {\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Deadlines.sleep",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.last_not_later_loop_eq"
+          ]
+        },
+        {
+          "name": "check-source-endpoint-send",
+          "file": "src/waits.rs",
+          "find": "    let (kind, right) = registrations::use_of(SourceKind::Endpoint);\n",
+          "replace": "    let (kind, right) = (registrations::use_of(SourceKind::Endpoint).0, Rights::SEND);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.checkSource",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.check_source_code_eq"
+          ]
+        },
+        {
+          "name": "add-duplicate-unchecked",
+          "file": "src/waits/registrations.rs",
+          "find": "    if is_elsewhere(waits, copies, thread, position, object) {\n",
+          "replace": "    if is_elsewhere(waits, copies, thread, position, object) && false {\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetAdd",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.check_add_eq"
+          ]
+        },
+        {
+          "name": "remove-empty-accepted",
+          "file": "src/waits.rs",
+          "find": "    registrations::check_taken(registrations::held_at(waits, copies, thread, position))?;\n",
+          "replace": "    let _ = registrations::check_taken(registrations::held_at(waits, copies, thread, position));\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetRemove",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_set_remove_code_eq"
+          ]
+        },
+        {
+          "name": "sources-released",
+          "file": "src/waits.rs",
+          "find": "            Err(_) => None,\n",
+          "replace": "            Err(_) => Some(object),\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.sources",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.live_endpoint_eq"
+          ]
+        },
+        {
+          "name": "set-wait-keeps-removed",
+          "file": "src/waits.rs",
+          "find": "        clear_removed(waits, copies, table, buffer, thread, report.removed);\n",
+          "replace": "        clear_removed(waits, copies, table, buffer, thread, NO_POSITION);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetWait",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_set_wait_code_eq"
+          ]
+        },
+        {
+          "name": "set-wait-consumes",
+          "file": "src/waits.rs",
+          "find": "    if !registrations::is_empty(report) {\n",
+          "replace": "    if !registrations::is_empty(report) {\n        match registrations::queue_at(waits, copies, thread, 0) {\n            Some(Queue::Waiters(object)) => notifications::set_word(waits, copies, object, 0),\n            _ => {}\n        }\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetWait",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.wait_set_wait_code_eq"
+          ]
+        },
+        {
+          "name": "begin-pause-ignored",
+          "file": "src/waits/records.rs",
+          "find": "    if is_wait(wait.kind) || is_paused(wait.pause) {\n",
+          "replace": "    if is_wait(wait.kind) {\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Records.begin",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.check_start_eq"
+          ]
+        },
+        {
+          "name": "begin-stale-record",
+          "file": "src/waits/copies.rs",
+          "find": "    if same(wait.thread, thread) { wait } else { NEW }\n",
+          "replace": "    if same(wait.thread, thread) || true { wait } else { NEW }\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Records.begin",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.wait_of_eq"
+          ]
+        },
+        {
+          "name": "deliver-keeps-source",
+          "file": "src/waits/records.rs",
+          "find": "    let entries = [wait.entries[0], None];\n",
+          "replace": "    let entries = wait.entries;\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Records.deliver",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.drop_transfer_eq"
+          ]
+        },
+        {
+          "name": "complete-any-generation",
+          "file": "src/waits/records.rs",
+          "find": "    is_wait(wait.kind) && wait.generation == generation\n",
+          "replace": "    is_wait(wait.kind) && (wait.generation == generation || true)\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Records.complete",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_pending_eq"
+          ]
+        },
+        {
+          "name": "complete-revoked-wakes",
+          "file": "src/waits/records.rs",
+          "find": "        (Some(_), None) => Some(thread),\n",
+          "replace": "        (Some(_), _) => Some(thread),\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Records.complete",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.woken_eq"
+          ]
+        },
+        {
+          "name": "complete-keeps-deadline",
+          "file": "src/waits/records.rs",
+          "find": "    if wait.deadline != 0 {\n        leave(waits, copies, Queue::Deadlines, slot);\n",
+          "replace": "    if wait.deadline != 0 && false {\n        leave(waits, copies, Queue::Deadlines, slot);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Records.complete",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.leave_queues_eq"
+          ]
+        },
+        {
+          "name": "first-deadline-last",
+          "file": "src/waits.rs",
+          "find": "    let (first, _) = copies::ends(waits, copies);\n",
+          "replace": "    let (_, first) = copies::ends(waits, copies);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Deadlines.firstDeadline",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.first_deadline_code_eq"
+          ]
+        },
+        {
+          "name": "source-ready-any-set",
+          "file": "src/waits.rs",
+          "find": "    match registrations::waits_on(waits, copies, wait, SourceKind::Endpoint, endpoint) {\n",
+          "replace": "    let found = registrations::waits_on(waits, copies, wait, SourceKind::Endpoint, endpoint);\n    let found = match (found, wait.kind) {\n        (None, WaitKind::WaitSet) => Some(0),\n        _ => found,\n    };\n    match found {\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Records.sourceReady",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.source_ready_code_eq"
+          ]
+        },
+        {
+          "name": "drain-direct-first",
+          "file": "src/waits/registrations.rs",
+          "find": "    match notification_of(waits, copies, object).waiters.first {\n",
+          "replace": "    let notification = notification_of(waits, copies, object);\n    let first = match notification.direct.first {\n        Some(slot) => Some(slot),\n        None => notification.waiters.first,\n    };\n    match first {\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Release.drain",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.first_waiter_eq"
+          ]
+        },
+        {
+          "name": "drain-keeps-registration",
+          "file": "src/waits/records.rs",
+          "find": "    registrations::clear(waits, copies, thread, ending.removed);\n",
+          "replace": "    registrations::clear(waits, copies, thread, NO_POSITION);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Release.drain",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.finish_eq"
+          ]
+        },
+        {
+          "name": "revoked-target-only",
+          "file": "src/waits.rs",
+          "find": "        Some(entry) => tables.in_subtree(table, target, entry),\n",
+          "replace": "        Some(entry) => {\n            tables.in_subtree(table, target, entry) && records::is_paused_by(Some(target), entry)\n        }\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Release.revoked",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_within_eq"
+          ]
+        },
+        {
+          "name": "unpause-any-entry",
+          "file": "src/waits/records.rs",
+          "find": "        Some(pause) => same_entry(pause, entry),\n",
+          "replace": "        Some(pause) => same_entry(pause, entry) || true,\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Release.unpause",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.is_paused_by_eq"
+          ]
+        },
+        {
+          "name": "cancel-writes-result",
+          "file": "src/waits.rs",
+          "find": "            let ending = records::ending(waits, copies, wait, Outcome::Cancelled);\n",
+          "replace": "            let ending = records::ending(waits, copies, wait, Outcome::Timeout);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Release.cancel",
+            "Krepi.Proofs.Waits.Refinement.EntryLemmas.cancel_code_eq"
+          ]
+        },
+        {
+          "name": "cancel-first-source-only",
+          "file": "src/waits/records.rs",
+          "find": "        leave_source(waits, copies, thread, position);\n",
+          "replace": "        if position == 0 {\n            leave_source(waits, copies, thread, position);\n        }\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Release.cancel",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.leave_sources_loop_eq"
+          ]
+        },
+        {
+          "name": "cancel-direct-keys-missing",
+          "file": "src/waits/records.rs",
+          "find": "            let b = queues::leave_keys(waits, copies, Queue::Direct(object), slot);\n",
+          "replace": "            let b = queues::leave_keys(waits, copies, Queue::Waiters(object), slot);\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Release.cancel",
+            "Krepi.Proofs.Waits.Refinement.CodeLemmas.end_keys_eq"
+          ]
+        },
+        {
+          "name": "write-unused-registers",
+          "file": "src/waits/records.rs",
+          "find": "            _ => [0; VALUES],\n",
+          "replace": "            _ => [code; VALUES],\n",
+          "fails": [
+            "Krepi.Proofs.Waits.Refinement.Results.completionWrite",
+            "Krepi.Proofs.Waits.Refinement.ContextLemmas.completion_write_spec"
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "budget": 1800,
+          "mutants": [
+            "signal-waiters-first",
+            "signal-replaces-word",
+            "wait-one-queue",
+            "sleep-zero-blocks",
+            "check-source-endpoint-send",
+            "remove-empty-accepted",
+            "set-wait-keeps-removed",
+            "begin-pause-ignored",
+            "deliver-keeps-source",
+            "complete-revoked-wakes",
+            "first-deadline-last",
+            "drain-direct-first",
+            "revoked-target-only",
+            "cancel-writes-result",
+            "cancel-direct-keys-missing"
+          ]
+        },
+        {
+          "budget": 1800,
+          "mutants": [
+            "signal-keeps-word",
+            "wait-word-before-deadline",
+            "wait-generation-kept",
+            "join-table-tail",
+            "add-duplicate-unchecked",
+            "sources-released",
+            "set-wait-consumes",
+            "begin-stale-record",
+            "complete-any-generation",
+            "complete-keeps-deadline",
+            "source-ready-any-set",
+            "drain-keeps-registration",
+            "unpause-any-entry",
+            "cancel-first-source-only",
+            "write-unused-registers"
+          ]
+        }
       ]
     },
     {

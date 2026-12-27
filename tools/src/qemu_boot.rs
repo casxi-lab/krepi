@@ -107,8 +107,10 @@
 //! directory the suite reads from the ELF file, the record of the entry to
 //! EL0, `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the root entry
 //! of that directory, in the range of the root's segments of the
-//! address-space contract, the stack top of the root and ASID 1, the five
-//! self-checks of the root with no failure and `CASXI_RESUMED`, and the
+//! address-space contract, the stack top of the root and ASID 1, the
+//! self-check `root-capabilities` of the image, the five self-checks of the
+//! root and the self-check `stack-depth` of the image, each with no failure,
+//! and `CASXI_RESUMED`, and the
 //! three must be identical byte for byte. Before the runs the `llvm-objdump`
 //! of the pinned toolchain disassembles `__el0_return` of the image, which
 //! must write `TTBR0_EL1` and end in `ERET` without a `TLBI`, a call or a
@@ -863,16 +865,18 @@ pub const CASES: [Case; 22] = [
     },
     Case {
         name: "root-boot",
-        criterion: "Three cold boots of the test image that boots the root from a read-only boot bundle give identical transcripts, in which the kernel publishes the code of each RX segment before the first return, enters EL0 at the root entry with the stack top and ASID 1, and the root's self-checks of its first registers, boot information, bundle directory, segments and virtual counter hold, without serial input",
+        criterion: "Three cold boots of the test image that boots the root from a read-only boot bundle through the boot of the root of the core give identical transcripts, in which the kernel publishes the code of each RX segment before the first return, enters EL0 at the root entry with the stack top and ASID 1, finds the root's process and its thread at its two fixed handles, and the root's self-checks of its first registers, boot information, bundle directory, segments and virtual counter hold, and that the stack stayed within 48 KiB, without serial input",
         image: Image::Test("root-boot"),
         machine: Machine::Virt,
         runs: RUNS,
         judgment: Judgment::RootBoot(End::Resumed(&[
+            "root-capabilities",
             "first-registers",
             "boot-information",
             "bundle-directory",
             "root-segments",
             "virtual-counter",
+            "stack-depth",
         ])),
     },
     Case {
