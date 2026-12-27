@@ -14,7 +14,7 @@ proof can rely on, its trusted boundary, its mutants and what no theorem
 states. The module `waits` holds every root. The target is registered in
 `verification/targets.json` as a formal target, with its roots, the
 functions that it proves, its obligations, its proof modules and its
-mutants in three parts
+mutants in two parts
 ([proof targets](../../../formal-verification.md#proof-targets)), and the
 gate verifies it.
 
@@ -63,7 +63,7 @@ reaches.
 | Feature | `krepi.kernel.waits`, [Waits](../../../features/kernel/waits.md), whose `theorems` are the theorems of the 27 statements |
 | Entries | The 12 rows of the [entry table](contract.md#entry-points), lines 115 to 126 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO; the [open obligations](contract.md#open-obligations) of the contract that the target does not close are functions that no entry reaches |
 | Roots | 18: the 17 functions that the rows name, below, and `Completion::write` ([results](#waits)) |
-| Budget | Three parts, each with a budget of its own ([cluster and budget](#cluster-and-budget)) |
+| Budget | Two parts, each with a budget of its own ([cluster and budget](#cluster-and-budget)) |
 
 The roots are the full paths of the functions that the rows of the entry
 table name and of `Completion::write`, in the crate `krepi_kernel` of the
@@ -411,28 +411,28 @@ Its proofs and its budget:
   objects, capabilities and context components are proved in modules of their
   own. Six of the 52 modules, `Notices` among them, import no generated
   definitions and are no proof modules of the target.
-- The gate: the gate runs the 30 registered mutants of the target in three
+- The gate: the gate runs the 30 registered mutants of the target in two
   parts, each a job with its own budget ([shards and
   merge](../../../formal-verification.md#shards-and-merge)). The parts take
   the [mutants](#mutants) in turn, in the order of the registry, the first
-  into part 1, the second into part 2, the third into part 3, the fourth into
-  part 1 and so on, so that each takes ten. Each part extracts the target,
-  builds its proofs and then runs its mutants; part 1 also concludes the
-  target. The budget of a part is 1.5 times the most seconds that the part
-  took in three runs on the standard runner, rounded up to a minute, at most
-  1,800 s and at least 1.25 times those seconds, and the parts of a target
-  have at most 7,200 s in all. No run has measured the parts yet, so each has
-  1,800 s. The lane `waits` holds the modules of the statement side of the
-  component and of its proofs, those of the refinement among them, with the
-  budget of 2,400 s. It imports the specifications, with their invariants, and
-  lemma modules of the proofs of the objects, capabilities, context and IPC
-  components, and the fixtures of the IPC specification tests; through those
-  of the IPC component it imports the specification of the budget-ledger
-  component, with its invariants, and lemma modules of its proofs as well. Its
-  guards replay the three vectors of a property over every order in about 30 s
-  of its build on a Darwin host, the largest single part of the statement
-  side, and the replay of the 799 cases of the vector file takes about 30 s
-  there, a separate run of `cargo xtask formal vectors`.
+  into part 1, the second into part 2, the third into part 1 and so on, so
+  that each takes fifteen. Each part extracts the target, builds its proofs
+  and then runs its mutants; part 1 also concludes the target. The budget of a
+  part is 1.5 times the most seconds that the part took in three runs on the
+  standard runner, rounded up to a minute, at most 1,800 s and at least 1.25
+  times those seconds, and the parts of a target have at most 7,200 s in all.
+  No run has measured the parts yet, so each has 1,800 s. The lane `waits`
+  holds the modules of the statement side of the component and of its proofs,
+  those of the refinement among them, with the budget of 2,400 s. It imports
+  the specifications, with their invariants, and lemma modules of the proofs
+  of the objects, capabilities, context and IPC components, and the fixtures
+  of the IPC specification tests; through those of the IPC component it
+  imports the specification of the budget-ledger component, with its
+  invariants, and lemma modules of its proofs as well. Its guards replay the
+  three vectors of a property over every order in about 30 s of its build on a
+  Darwin host, the largest single part of the statement side, and the replay
+  of the 799 cases of the vector file takes about 30 s there, a separate run
+  of `cargo xtask formal vectors`.
 
 ## Trusted boundary
 

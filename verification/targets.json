@@ -8675,44 +8675,39 @@
           "budget": 1800,
           "mutants": [
             "signal-waiters-first",
-            "wait-word-before-deadline",
-            "sleep-zero-blocks",
-            "add-duplicate-unchecked",
-            "set-wait-keeps-removed",
-            "begin-stale-record",
-            "complete-revoked-wakes",
-            "source-ready-any-set",
-            "revoked-target-only",
-            "cancel-first-source-only"
-          ]
-        },
-        {
-          "budget": 1800,
-          "mutants": [
-            "signal-keeps-word",
+            "signal-replaces-word",
             "wait-one-queue",
-            "join-table-tail",
+            "sleep-zero-blocks",
+            "check-source-endpoint-send",
             "remove-empty-accepted",
-            "set-wait-consumes",
+            "set-wait-keeps-removed",
+            "begin-pause-ignored",
             "deliver-keeps-source",
-            "complete-keeps-deadline",
+            "complete-revoked-wakes",
+            "first-deadline-last",
             "drain-direct-first",
-            "unpause-any-entry",
+            "revoked-target-only",
+            "cancel-writes-result",
             "cancel-direct-keys-missing"
           ]
         },
         {
           "budget": 1800,
           "mutants": [
-            "signal-replaces-word",
+            "signal-keeps-word",
+            "wait-word-before-deadline",
             "wait-generation-kept",
-            "check-source-endpoint-send",
+            "join-table-tail",
+            "add-duplicate-unchecked",
             "sources-released",
-            "begin-pause-ignored",
+            "set-wait-consumes",
+            "begin-stale-record",
             "complete-any-generation",
-            "first-deadline-last",
+            "complete-keeps-deadline",
+            "source-ready-any-set",
             "drain-keeps-registration",
-            "cancel-writes-result",
+            "unpause-any-entry",
+            "cancel-first-source-only",
             "write-unused-registers"
           ]
         }
