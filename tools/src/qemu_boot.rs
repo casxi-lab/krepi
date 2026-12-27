@@ -107,8 +107,10 @@
 //! directory the suite reads from the ELF file, the record of the entry to
 //! EL0, `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the root entry
 //! of that directory, in the range of the root's segments of the
-//! address-space contract, the stack top of the root and ASID 1, the five
-//! self-checks of the root with no failure and `CASXI_RESUMED`, and the
+//! address-space contract, the stack top of the root and ASID 1, the
+//! self-check `root-capabilities` of the image, the five self-checks of the
+//! root and the self-check `stack-depth` of the image, each with no failure,
+//! and `CASXI_RESUMED`, and the
 //! three must be identical byte for byte. Before the runs the `llvm-objdump`
 //! of the pinned toolchain disassembles `__el0_return` of the image, which
 //! must write `TTBR0_EL1` and end in `ERET` without a `TLBI`, a call or a

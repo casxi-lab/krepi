@@ -1,21 +1,28 @@
 //! The boot of the root on QEMU virt: the steps of the first process that
-//! the address-space contract gives the boot wiring. They are the carving of
-//! the table pool and of the root's private allocation, the copy of the
-//! file bytes of the RW segments and of the boot information into the
-//! private pages, and the publication of the code of the RX segments.
+//! the address-space and creation contracts give the boot wiring. They are
+//! the carving of the table pool and of the root's private allocation, the
+//! calls of the module `creation` of the core with the execution of the plans
+//! that it gives, the copy of the file bytes of the RW segments and of the
+//! boot information into the private pages, the publication of the code of the
+//! RX segments, and what the first return to EL0 loads.
 //!
 //! Feature: krepi.kernel.user-execution
+//! Feature: krepi.kernel.root
 //!
 //! The rules are those of the section "First process and boot information"
-//! of `docs/domains/memory/address-space/contract.md`. The module `creation`
-//! of the core has the other steps: the process and the thread of the root,
-//! its ASID, its lower tables with their mappings, and its initial context.
-//! No image calls it yet (planned): a test image takes the parts of those
-//! steps that belong to the address space and to the initial context. The
-//! pairing of the RW segments with their private pages, the kinds of the
-//! mappings, the physical page of each page of a mapping and the stop of the
-//! boot are plain code, which the host tests run; the carving, the copy and
-//! the publication are compiled only for the bare-metal target.
+//! of `docs/domains/memory/address-space/contract.md` and of the section "The
+//! boot of the root" of
+//! `docs/domains/objects-capabilities/creation/contract.md`. The module
+//! `creation` creates the process and the thread of the root and gives the
+//! plans of its lower tables one at a time; this module executes each and
+//! acknowledges it. It writes the tables through the direct map, while the
+//! descriptors hold physical addresses. The first return starts no dispatch
+//! of the scheduler: the root's thread runs while it is in its run queue, and
+//! no budget is charged for it. A test image that creates processes of its own
+//! takes the steps of a creation itself. The carving, the calls of the core,
+//! the execution of the plans, the copy and the publication are compiled only
+//! for the bare-metal target; the rest is plain code, which the host tests
+//! run.
 
 use crate::{object_table, stop_install};
 use krepi_arch::percpu::InstallError;
@@ -275,7 +282,7 @@ pub fn round_trip(
 /// The first return of the root `process` on the boot CPU, which joins its
 /// address space: the saved context of its thread and the value of
 /// `TTBR0_EL1`, for `Context::validate` and `__el0_return`. The pointer is
-/// valid until something uses `root` again. No dispatch of the scheduler starts.
+/// valid until something uses `root` again. The scheduler starts no dispatch.
 ///
 /// # Panics
 ///
@@ -537,11 +544,10 @@ unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
     // at a time, each through the one `Pool` that this function makes for it.
     // The pages belong to no allocation of the Rust program, so the stores need
     // the provenance of none.
-    // The plan of the copy holds the only reference to the set that is alive and
-    // reads an entry only before its own steps write it, as `Pool::new` asks;
-    // that `mmu::apply` may store under it is the open question that the
-    // `SAFETY` comments of `krepi_arch::mmu` state. The plan of a page holds
-    // none.
+    // The plan of the copy holds the only live reference to the set and reads
+    // an entry only before its own steps write it, as `Pool::new` asks; that
+    // `mmu::apply` may store under it is the open question that the `SAFETY`
+    // comments of `krepi_arch::mmu` state. The plan of a page holds none.
     let mut pool = unsafe { mmu::Pool::<KERNEL_TABLES>::new(address) };
     match step {
         Step::CloneKernel(plan) => {

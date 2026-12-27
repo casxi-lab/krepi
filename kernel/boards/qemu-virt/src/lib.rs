@@ -2,8 +2,9 @@
 //! console, the wiring of the interrupt controller and the timer, the boot
 //! wiring of memory, which builds the boot memory map and the kernel tables
 //! and turns the MMU on, the boot wiring of the object table, which carves
-//! its storage, the steps of the boot of the root that the boot wiring
-//! takes, and the platform parameters of the machine, with those of the
+//! its storage, the boot of the root, which executes the plans of the module
+//! `creation` of the core and gives the first return,
+//! and the platform parameters of the machine, with those of the
 //! budget ledger and the scheduler, which the boot wiring passes to the
 //! per-CPU record of `krepi-arch`, and the stop of the boot when they are
 //! refused.

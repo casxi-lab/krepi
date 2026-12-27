@@ -4,19 +4,32 @@
 //! root makes at EL0.
 //!
 //! Feature: krepi.kernel.user-execution
+//! Feature: krepi.kernel.root
 //!
-//! After its start record, written with the MMU off, the image boots with
-//! one private allocation and creates the root as the module `el0` states,
-//! with ASID 1 and `x0` 0. It publishes the code of each RX segment,
-//! writing `CASXI_PUBLISH start=0x<16> pages=<n>` with the start of its
-//! pages in the bundle and their number, writes
-//! `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, and enters EL0 as the
-//! module `el0` composes a return, through `Context::validate` and
-//! `__el0_return`.
+//! After its start record, written with the MMU off, the image boots as the
+//! module `el0` states, with one private allocation. It installs the per-CPU
+//! record and builds the object table and the capability tables on the carved
+//! storage and the kernel root, which is a static of the image, as are the
+//! tables that the root borrows and the write-set buffer. It boots the root
+//! with the module `root` of the board crate: `creation::boot_root` and
+//! `creation::acknowledge` of the core give the plans, and the board crate
+//! executes them; the root has ASID 1 and `x0` 0. Before the last plan is
+//! acknowledged the code of each RX segment is published, and the image
+//! writes `CASXI_PUBLISH start=0x<16> pages=<n>` with the start of its
+//! pages in the bundle and their number. The image then looks up the two
+//! handles that the boot of the root installs, with the test composition
+//! `capabilities_rig` of the core, and takes the context and the value of
+//! `TTBR0_EL1` of the first return. It writes
+//! `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>` and its self-check
+//! `root-capabilities`, that the handles name the root's process (bit 0) and
+//! its thread (bit 1), and enters EL0 as the module `el0` composes a return,
+//! through `Context::validate` and `__el0_return`. It starts no dispatch of
+//! the scheduler.
 //!
 //! The root reports through the calls of the harness, which `el0_dispatch`
 //! of the image takes: a self-check is written as `CASXI_CHECK`, and the
-//! image returns to the root after the `SVC`; the end writes
+//! image returns to the root after the `SVC`; at the end the image writes its
+//! self-check `stack-depth`, that the boot stack held at most 48 KiB, and then
 //! `CASXI_RESUMED` and halts. Every other entry from EL0 is reported as an
 //! exception record from the saved context, with `CASXI_HALTED`. On the
 //! host the image is an empty program.

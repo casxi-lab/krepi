@@ -7,7 +7,7 @@
 //! else is `pub(crate)`. The
 //! modules `capabilities_rig`, `scheduling_rig` and `ipc_rig`, whose functions
 //! are rows of the tables of the capabilities, of the scheduler and of ipc,
-//! compose entries for a test image alone, until the composers of the core
+//! compose entries for test images alone, until the composers of the core
 //! do. The core defines no callback for a hardware action: an entry that
 //! changes hardware state returns a plan, which the architecture crate carries
 //! out.
@@ -18,8 +18,10 @@
 //! entries of the core share, with the two groups of tables that it borrows,
 //! [`SlotTables`] and [`CallTables`]. An entry that composes the entries of
 //! several components receives the root by `&mut`; every other entry takes
-//! parts of it by reference. Its fields are `pub(crate)`, so a board crate
-//! builds the root and passes it on but reads and writes nothing in it.
+//! parts of it by reference. Its fields are `pub(crate)`: a board crate
+//! builds the root and passes it on, and of its parts gets only what
+//! [`KernelRoot::first_return`] gives for the first return of the root to
+//! EL0, the saved context of a thread and a value of `TTBR0_EL1`.
 //!
 //! The core depends on no crate, forbids `unsafe` code and is `no_std`
 //! without a condition, so the same code builds for the host, where its

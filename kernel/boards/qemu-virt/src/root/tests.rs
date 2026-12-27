@@ -266,7 +266,7 @@ fn root_plan() -> RootPlan {
 /// The lower tables of the root in its segment of the table pool, zeroed at
 /// first, once each plan of its boot has been executed on them, their physical
 /// address, and what the round trip did after the copy, in its order. The root
-/// has no first return before the end, and there its context and its tables; its
+/// has no first return before the end, and there its context and tables; its
 /// two fixed handles name its process and its thread, for its reference alone.
 fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     let record = Record {

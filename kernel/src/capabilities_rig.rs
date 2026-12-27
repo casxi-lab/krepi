@@ -1,17 +1,20 @@
-//! The test composition of the capability tables: five functions that
-//! compose the entries of the objects and capabilities components for a test
-//! image of QEMU virt, a process with the capability to itself, the lookup,
+//! The test composition of the capability tables: six functions that
+//! compose the entries of the objects and capabilities components for test
+//! images of QEMU virt, a process with the capability to itself, the lookup,
 //! a derivation, the close and one call of a revocation, each write with the
-//! write-back or the discard of its write set.
+//! write-back or the discard of its write set, and the lookup of the two
+//! capabilities that the boot of the root installs, on the kernel root.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
-//! Only the test image of the object table calls the module, while the core
+//! Only the test images of the object table and of the boot of the root call
+//! the module, while the core
 //! composes these entries in the boot of the root alone; no production code
 //! calls it, and it is
 //! removed once the modules `creation` and `dispatch` compose them. The
-//! module is in layer 5 of the core: it refers to `objects` and
-//! `capabilities`. It is outside the roles of the provable Rust subset, and
+//! module is in layer 5 of the core: it refers to `objects`,
+//! `capabilities` and the kernel root. It is outside the roles of the
+//! provable Rust subset, and
 //! it keeps the mechanical checks of the subset, as every listed file does;
 //! its functions are rows of the capabilities contract's entry points and
 //! open obligations. Its value types are its own, a handle and a slot are

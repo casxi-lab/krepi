@@ -111,7 +111,7 @@ pub struct Boot<const N: usize> {
     /// The boot bundle.
     pub bundle: &'static [u8],
     /// The storage of the object table that the boot carved.
-    // Read by the test image that builds the object table on it.
+    // Read by the test images that build the object table on it.
     #[allow(dead_code)]
     pub carved: Carved,
     /// The table pool that the boot carved.
