@@ -109,7 +109,8 @@ translations of its earlier address space.
 ### ASP-R03
 
 **Table pools.** The lower tables of each process are the 32 tables of the
-segment of its process slot, in a pool that the boot carves once for the
+segment of its process slot, 33 pages with the record of the tables in use,
+in a pool that the boot carves once for the
 process capacity and that adds at most two extents to the page ownership
 table. A process creation and reclamation take and return no page; a
 mapping that would need more tables than the 32 less those of the copy of
@@ -272,7 +273,7 @@ instruction finds the initial context.
 
 - **Examples.** None of its own.
 - **Entry points.** `Directory::root_plan`, `BootInfo::new` and
-  `Space::new`, with the boot of the root (planned).
+  `Space::new`, with the boot of the root.
 - **Contract.** [First process and boot information](contract.md#first-process-and-boot-information).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.

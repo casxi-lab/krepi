@@ -111,7 +111,7 @@ fn the_cpu_profile_is_that_of_the_frozen_vectors() {
 /// The default record passes checks 2 to 5 on the 8 GB model with four
 /// CPUs, provides at least 64 processes and 256 threads, and gives the
 /// pages of the contract's computation for its allocations; check 5 counts
-/// a table pool of 32 pages for each process.
+/// a segment of the table pool, 33 pages, for each process.
 #[test]
 fn the_default_record_passes_its_checks_on_the_8_gb_model() {
     let record = DEFAULT_CAPACITIES;
@@ -124,7 +124,7 @@ fn the_default_record_passes_its_checks_on_the_8_gb_model() {
         allocations().map(|allocation| allocation.pages),
         DEFAULT_PAGES
     );
-    let needed = DEFAULT_PAGES.iter().sum::<u64>() + 32 * 64;
+    let needed = DEFAULT_PAGES.iter().sum::<u64>() + 33 * 64;
     assert_eq!(
         validate_capacities(&bytes, needed, TABLE_POOL, 4, OTHER_PAGES),
         Ok(capacities)

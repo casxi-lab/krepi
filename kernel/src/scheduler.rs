@@ -302,11 +302,9 @@ impl RunQueues {
 /// creator without a source is the effective class that `available` gives;
 /// that of a creator with a source, the class recorded at its admission.
 /// The credit is read through the ledger's copies, so after `ledger::admit`
-/// of the same write set. It stages the thread slot, the slot of the last
+/// of the same write set, which follows the write-back that occupied the slot
+/// of the thread. It stages the thread slot, the slot of the last
 /// thread of the queue and the record.
-// Called by the module creation and the boot of the root, which are
-// planned.
-#[allow(dead_code)]
 pub(crate) fn admit(
     queues: &mut RunQueues,
     ledger: &Ledger,

@@ -25,21 +25,22 @@ observable behaviour that these rules serve, with its evidence, is in the
 - **Address space.** What a process holds of its own translation: the table
   set of its lower tables, a `page_tables::Tables`, and its
   record `address_space::Space`, which holds its ASID token and
-  its CPU record. Both are fields of the process, kept in its process slot;
-  neither is an object of its own
-  ([records that are not objects](../../objects-capabilities/objects/contract.md#object-kinds-and-pools)).
+  its CPU record. The table set lies in the segment of its process slot, and
+  the record is a record of that slot; neither is an object of its own
+  ([records](../../objects-capabilities/objects/contract.md#object-kinds-and-pools)).
 - **Lower tables.** The table set of the lower region of a process, in the
   segment of its process slot: a private copy of the lower kernel set
   ([copying the kernel tables](../page-tables/contract.md#copying-the-kernel-tables)),
   with the pages that the process maps at EL0. Its root, table 0 of the
   segment, is what `TTBR0_EL1` holds while a thread of the process runs.
 - **Table pool.** The held pages, carved once at boot, that hold the lower
-  tables of every process: $P$ segments of $N$ tables, where $P$ is the
-  process capacity of the capacity record and $N$ is `TABLES_PER_SPACE`,
-  32.
-- **Segment.** The $N$ tables of the table pool that belong to process
-  slot $i$, from 0 to $P - 1$: those from `base` $+ 4096 N i$, where `base`
-  is the start of the pool.
+  tables of every process: $P$ segments of 33 pages, `SEGMENT_PAGES`, where
+  $P$ is the process capacity of the capacity record.
+- **Segment.** The 33 pages of the table pool that belong to process slot
+  $i$, from 0 to $P - 1$: those from `base` $+ 4096 \cdot 33 \cdot i$, where
+  `base` is the start of the pool. It holds one table set: $N$ tables, where
+  $N$ is `TABLES_PER_SPACE`, 32, in its first 32 pages, and in the last page
+  the record of the tables in use of the set, a `page_tables::Tables`.
 - **ASID.** The tag of the translations of an address space, which
   `TTBR0_EL1` carries with the root. ASID 0 is the kernel's, the tag with
   which the lower kernel set is loaded; processes take ASIDs from 1.
@@ -116,16 +117,16 @@ EL0, for which `el0.S` holds a weak default in the other images.
 
 | Entry point | Kind | Called by | Rules |
 | --- | --- | --- | --- |
-| `address_space::EL0_START`, `EL0_END`, `BOOT_INFO`, `ROOT_IMAGE_START`, `ROOT_IMAGE_END`, `ROOT_STACK_TOP`, `ROOT_STACK_PAGES`, `BUNDLE_WINDOW`, `BUNDLE_WINDOW_END`, `TABLES_PER_SPACE`, `MAX_ROOT_SEGMENTS`, `MAX_BOOT_CAPABILITIES`, `OWNER_TABLE_POOL` and `OWNER_ROOT_PAGES` | Constants, host-testable | The entries of this page; the boot wiring; the modules `creation` and `dispatch` of the core and the module `vm` of the [VM](../vm/contract.md#extractability) component (planned), for the layout | [EL0 address layout](#el0-address-layout), [Table pools](#table-pools), [First process and boot information](#first-process-and-boot-information) |
+| `address_space::EL0_START`, `EL0_END`, `BOOT_INFO`, `ROOT_IMAGE_START`, `ROOT_IMAGE_END`, `ROOT_STACK_TOP`, `ROOT_STACK_PAGES`, `BUNDLE_WINDOW`, `BUNDLE_WINDOW_END`, `TABLES_PER_SPACE`, `SEGMENT_PAGES`, `MAX_ROOT_SEGMENTS`, `MAX_BOOT_CAPABILITIES`, `OWNER_TABLE_POOL` and `OWNER_ROOT_PAGES` | Constants, host-testable | The entries of this page; the boot wiring; the module `creation` of the core, for the layout and the size of a segment; and the module `dispatch` of the core and the module `vm` of the [VM](../vm/contract.md#extractability) component (planned), for the layout | [EL0 address layout](#el0-address-layout), [Table pools](#table-pools), [First process and boot information](#first-process-and-boot-information) |
 | `address_space::asid_capacity`, `check_processes` and `check_kernel_ranges` | Functions that write nothing, host-testable | The boot wiring, once, before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids), [EL0 address layout](#el0-address-layout) |
-| `TablePool::new`, `TablePool::pages` and `TablePool::segment`, with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the boot of the root and the modules `creation` and `lifecycle` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) and [lifecycle](../../objects-capabilities/lifecycle/contract.md#entry-points) components | [Table pools](#table-pools) |
+| `TablePool::new`, `TablePool::pages` and `TablePool::segment`, with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the module `creation` of the core of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, for the root and, planned, for a child, and the module `lifecycle` (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#entry-points) component | [Table pools](#table-pools) |
 | `Asids::new`, with the value types `address_space::Asids` and `AsidToken` | Function that writes nothing, host-testable | The boot wiring, once, after the checks of the capacity record | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core (planned) of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, and the boot of the root (planned); until they exist, the test images `root-boot`, `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, for the root and, planned, for a child; until every process is created by it, the test images `root-boot`, `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
 | `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process; until that module exists, the test images `el0-processes`, `asid-reuse` and `context-validate` of QEMU virt, which reclaim one | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation` and the boot of the root (planned); `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned); until they exist, the test images `root-boot`, `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
+| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation`; `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and the boot wiring, for the first return of the root (planned); until they exist, the test images `root-boot`, `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
 | `address_space::check_range`, with the value types `address_space::Range` and `address_space::AddressSpaceError` | Function that writes nothing, host-testable | The user copies of the kernel and the system calls with buffer arguments (planned), in their checks | [EL0 address layout](#el0-address-layout) |
 | `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each entry from EL0; until that module exists, `el0_dispatch` of the test images of QEMU virt that enter EL0 | [Exception classes](#exception-classes), [User faults](#user-faults) |
-| `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot wiring of QEMU virt, which pairs the root's RW segments with their private pages, the boot of the root (planned), and `creation::spawn_begin` (planned) of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
+| `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot wiring of QEMU virt, which pairs the root's RW segments with their private pages, and `creation::spawn_begin` (planned) of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
 | `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | The boot of the root (planned); until it exists, the test images `root-boot`, `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
 | `__el0_entry` in `kernel/arch/src/el0.S` | Hardware entry, assembly | The CPU, through vectors 8 and 9 of the exception vectors, at an exception taken from EL0 | [Entry and return](#entry-and-return), [Kernel stacks and blocking](#kernel-stacks-and-blocking) |
 | `el0_dispatch` of a kernel image that enters EL0; `el0.S` holds a weak default for the other images, which masks every exception and waits forever | Rust entry, `extern "C" fn(u64, u64, u64) -> !` | `__el0_entry`, with the vector number, `ESR_EL1` and `FAR_EL1`, on the kernel stack and with every exception masked | [Entry and return](#entry-and-return) |
@@ -148,10 +149,10 @@ and refers to no other module of the core: it holds values, constants and
 the checks and computations that need no other module, and it names the
 kinds of mappings by an access of its own, which its callers turn into the
 kinds of `page_tables`. The operations that span several modules are
-composed above it: the lower tables of a process are built and reset by the
-modules `creation` and `lifecycle` with the entries of `page_tables`, the
-root by the boot wiring through `creation`, and each return to EL0 by
-`dispatch` (planned) of the
+composed above it: the lower tables of a process are built by the module
+`creation` and reset by the module `lifecycle` (planned), with the entries of
+`page_tables`, the root's by the boot wiring through `creation`, and each
+return to EL0 by `dispatch` (planned) of the
 [dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition)
 component, each step by the module that this page names. Its
 items are `pub(crate)` except the rows of the entry table that the
@@ -183,7 +184,7 @@ kernel/src/address_space
   table set of the segment of its process slot
   ([Table pools](#table-pools)), and their root is table 0 of the segment.
   The module `creation` builds them when it creates the process:
-  `Tables::new` on the segment and then `Tables::clone_kernel_from` with the
+  `Tables::clone_kernel_from` into the segment, whose pages are zero, with the
   lower kernel set as the source, with the plans that
   `krepi_arch::mmu::apply` executes. The pages that the process maps at
   EL0 are added afterwards, with the user kinds of the page-tables
@@ -358,24 +359,27 @@ kernel/src/address_space
 
 ## Table pools
 
-- **Capacity.** The table pool of every address space holds $N$ tables,
+- **Capacity.** The table set of every address space has $N$ tables,
   `TABLES_PER_SPACE`, $N = 32$: the capacity of the pool of the lower kernel
   set ([Table pool](../page-tables/contract.md#table-pool)), since
-  `clone_kernel_from` copies between two sets of one capacity.
-- **Carving at boot.** `TablePool::pages(processes)` gives $32 P$, the
+  `clone_kernel_from` copies between two sets of one capacity. A segment has
+  one page more, `SEGMENT_PAGES`, 33: a `page_tables::Tables` holds its record
+  of the tables in use after its tables, and an assertion of the module
+  `creation` at compile time keeps a segment the size of its storage type.
+- **Carving at boot.** `TablePool::pages(processes)` gives $33 P$, the
   pages of the pool for the process capacity $P$. The boot wiring carves the
   pool once, after the eight allocations of the
   [objects](../../objects-capabilities/objects/contract.md#storage-carved-at-boot)
   component, in one step of
   [zeroing before publication](../page-tables/contract.md#page-ownership):
-  `Ownership::choose` of $32 P$ pages at an alignment of one page and a low
+  `Ownership::choose` of $33 P$ pages at an alignment of one page and a low
   placement without a window, then `krepi_arch::mmu::zero_frames` of the
   chosen range, then `Ownership::assign` with the owner identity
   `OWNER_TABLE_POOL`, a nonzero constant distinct from the owner identity of
   every other holder. When the page ownership table finds no range, the
   boot stops with its error. `TablePool::new(base, processes)` gives the
   pool, and `TablePool::segment(slot)` the base of the segment of a process
-  slot, `base` $+ 4096 \cdot 32 \cdot \mathrm{slot}$, for a slot below
+  slot, `base` $+ 4096 \cdot 33 \cdot \mathrm{slot}$, for a slot below
   $P$, and none for any other slot or when that base would reach $2^{64}$,
   which a pool carved from the page ownership table never reaches.
 - **One holder.** The pool is one held range of one owner identity, so it
@@ -383,16 +387,21 @@ kernel/src/address_space
   the rest of the free extent that it splits, and at most one at a low
   placement and an alignment of one page; the 160 extents of the table
   ([capacity](../page-tables/contract.md#page-ownership)) need no change.
-  For $P = 64$ the pool holds 2,048 pages, 8 MiB; for $P = 255$, 8,160
+  For $P = 64$ the pool holds 2,112 pages, 8.25 MiB; for $P = 255$, 8,415
   pages.
 - **Fixed segments.** Segment $i$ belongs to process slot $i$ for the whole
   boot. The creation and the reclamation of a process take no page from the
-  page ownership table and return none: the zeroing at the carving and the
-  plans of `Tables::reset` keep every table that is not in use zero, as
-  `Tables::new` requires
-  ([zero storage](../page-tables/contract.md#table-pool)).
+  page ownership table and return none. The carving leaves a segment zero, its
+  record of tables in use with it, and such a set is a target of
+  `clone_kernel_from`
+  ([zero storage](../page-tables/contract.md#table-pool)), so the creation of
+  the first process of a slot calls neither `Tables::new` nor
+  `Tables::reset`. Before the slot is used again, the reclamation of its
+  process, in the module `lifecycle` (planned), empties the set with
+  `Tables::reset`, whose plan zeroes every table in use, so that every table
+  that is not in use stays zero.
 - **Quota.** The page-table pages of the quota record of a process count
-  the $N$ tables of its segment from the occupation of its process slot to
+  the 33 pages of its segment from the occupation of its process slot to
   its release, and no entry charges or credits them
   ([metadata quotas](../../objects-capabilities/objects/contract.md#metadata-quotas)).
 - **The tables of a process.** A process uses $K + |G| + |P_2|$ tables of
@@ -631,8 +640,9 @@ Abort, is bits 0 to 5 of the `ISS`.
 
 The boot wiring creates the root once, after it has checked the directory,
 the capacity record and the process capacity, carved the storage of the
-objects component and the table pool, and built the object table, the ASID
-allocator and the kernel root. Each step is taken by the module named:
+objects component and the table pool, and built the object table, the
+capability tables, the ASID allocator and the kernel root. Each step is taken
+by the module named:
 
 1. `Directory::root_plan`, with $K$, checks the root's segment entries of
    the directory with the tables that the root needs
@@ -647,20 +657,19 @@ allocator and the kernel root. Each step is taken by the module named:
    the memory of each RW segment, and `ROOT_STACK_PAGES`, 16, for the
    stack. It adds at most one extent to the page ownership table. When no
    range is found, the boot stops with the error of the page ownership
-   table. This page fixes the number of these pages; whether a quota item
-   of the root counts them, and which, is a rule of the
-   [objects](../../objects-capabilities/objects/contract.md#metadata-quotas)
-   component (planned). The boot wiring then carves the page pool and the
-   frame metadata of the
-   [VM](../vm/contract.md#configuration-and-the-page-pool) component
+   table. This page fixes the number of these pages; all but the page of the
+   boot information count in the root's item of private pages of loaded
+   images, by the rule of the
+   [creation](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)
+   component. The boot wiring then carves the page pool and the frame metadata
+   of the [VM](../vm/contract.md#configuration-and-the-page-pool) component
    (planned), before step 3.
-3. The module `creation` (planned) creates the root's process and thread
-   as the boot of the root of the
-   [objects](../../objects-capabilities/objects/contract.md#metadata-quotas)
-   component states, takes the first ASID with `Asids::choose` and
+3. The module `creation` creates the root's process and thread, by its
+   [boot of the root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root),
+   takes the first ASID with `Asids::choose` and
    `take`, ASID 1 of generation 1, gives its record with `Space::new`, and
    builds its lower tables in the segment of its process slot with
-   `Tables::new` and `clone_kernel_from`.
+   `clone_kernel_from`, whose target the carving has zeroed.
 4. The boot wiring copies the file bytes of each RW segment from the bundle
    into its private pages, through the direct map, and writes the boot
    information that `BootInfo::new` gives into its page; the rest of these
@@ -681,16 +690,19 @@ allocator and the kernel root. Each step is taken by the module named:
    ([cache and TLB maintenance](../../boot-platform/boot/contract.md#cache-and-tlb-maintenance)).
 7. The thread's initial context is `Context::new(root_entry, ROOT_STACK_TOP)`
    of the [context](../../boot-platform/context/contract.md#initial-context)
-   component, with the root entry of the directory header; `creation`
-   checks it with `validate`.
+   component, with the root entry of the directory header. `creation` writes
+   it after the last plan of step 5. The checks of the directory make it pass
+   `validate`, so `creation` does not check it
+   ([the boot of the root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root));
+   step 8 does, as at every return.
 8. The boot wiring calls `krepi_arch::el0::write_controls`, composes the
    first return as the composer of the return does, and calls
    `__el0_return`. The first return abandons the frames of the boot on the
    kernel stack.
 
-Until the module `creation` exists, the test image `root-boot` of QEMU
-virt takes the parts of steps 3, 5 and 7 that belong to the address space
-and to the initial context
+Until the boot wiring calls the module `creation` (planned), the test image
+`root-boot` of QEMU virt takes the parts of steps 3, 5 and 7 that belong to
+the address space and to the initial context
 ([QEMU boot suite](../../../conventions/testing.md#entry-points)): it
 creates no process or thread and no entry of the object table; it takes
 ASID 1, gives the record of the root's address space, holds the root's
@@ -795,7 +807,7 @@ fallback.
 | Root segment | 1 | A segment of the root's image, which the kernel maps directly at boot | The boot of the root ([First process and boot information](#first-process-and-boot-information)) |
 | Capacity record | 2 | The capacity record, whose fields belong to the objects component and to the VM and loading components | The boot wiring, with `Directory::capacity_record` ([capacity record](../../objects-capabilities/objects/contract.md#capacity-record)) |
 | Service manifest | 3 | The manifest of the services, whose format belongs to the root | The root |
-| Image | 4 | A static ELF image that the root reads and asks the kernel to load | The root, the module `creation` and the module `loader` of the [dispatch](../../runtime-sdk/dispatch/contract.md#load-validation) component (planned), which checks it again |
+| Image | 4 | A static ELF image that the root reads and asks the kernel to load | The root; `creation::spawn_begin` (planned), for its index; and the module `loader` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#load-validation) component, which checks it again |
 
 **Checks.** `Directory::parse(bundle, start)`, for the bytes `bundle` of the
 bundle, whose length is that of `bundle`, at the address `start`, checks,
@@ -1138,7 +1150,10 @@ TLB entries that an invalidation removes in those of the
   that needs one more.
 - A host test carves the table pool of 64 and of 255 processes from the
   page ownership table of the 8 GB Pi 5 and checks that it adds at most one
-  extent, and that `TablePool::segment` gives disjoint segments.
+  extent, and that `TablePool::segment` gives disjoint segments of 33 pages.
+  An assertion at compile time shows that the storage type of a segment, one
+  table set of 32 tables with its record, has that size, and a host test
+  copies a table set into a segment of zeroed memory without a `Zero` step.
 - On QEMU virt, a test image takes each class of
   [Exception classes](#exception-classes) but `SpAlignment` once from EL0:
   `Svc` by `svc #0`; `DataAbort` by a read of the guard of a stack;

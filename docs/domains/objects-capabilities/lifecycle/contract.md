@@ -97,8 +97,8 @@ observable behaviour that these rules serve, with its evidence, is in the
   of this page: `dispatch` (planned), for the operations, the user faults
   and the acknowledgement of plans, and for whether an endpoint is served
   ([dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition));
-  and `creation` (planned), for a new process and for the bound thread of a
-  new endpoint ([creation](../creation/contract.md#entry-points)).
+  and `creation`, for a new process and for the bound thread of a new
+  endpoint (planned) ([creation](../creation/contract.md#entry-points)).
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -117,7 +117,7 @@ constants.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `lifecycle::WATCH_SLOTS` and `SCAN_BATCH` (planned) | Constants, host-testable | The entries of this page | None | [Death notifications](#death-notifications), [Destruction](#destruction), [Work bounds](#work-bounds) |
-| `lifecycle::init` (planned) | Write entry on the copies of a write set, host-testable | `creation::spawn_commit` (planned), in the write set of the commit of a child process, after `ObjectTable::occupy` of its process slot; `creation::boot_root` (planned), in the write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
+| `lifecycle::init` (planned) | Write entry on the copies of a write set, host-testable | `creation::spawn_commit` (planned), in the write set of the commit of a child process, after `ObjectTable::occupy` of its process slot; `creation::boot_root`, in the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
 | `lifecycle::is_alive` (planned) | Read entry, host-testable | `creation::create_endpoint` (planned), for the process of the thread that a new endpoint binds; `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it passes to `ipc` as a value | None | [States and exit reasons](#states-and-exit-reasons) |
 | `lifecycle::exit` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `exit` | `exit` | [Exit](#exit), [The root](#the-root) |
 | `lifecycle::fault` (planned), with the value type `lifecycle::FaultRecord` | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a user fault that `address_space::classify` gives; `dispatch::compose_return` (planned), at a saved context that `validate` refuses at a return to EL0 | None | [Faults](#faults), [The root](#the-root) |
@@ -212,7 +212,7 @@ writes them for the new process.
 
 | From | Entry or event | To | Write set |
 | --- | --- | --- | --- |
-| A slot that `occupy` has just allocated | `init`, in the write set of the creation of the process or of the boot of the root | Alive, without a reason, a registration or children | The process slot and, for a child, the slots of its owner and of the former last child of its owner: at most 3 |
+| A slot that `occupy` has just allocated | `init`, in the write set of the creation of the process or in the first write set of the boot of the root | Alive, without a reason, a registration or children | The process slot and, for a child, the slots of its owner and of the former last child of its owner: at most 3 |
 | Alive | `exit(code)` by its thread | Dying, Exited with `code` | Phase 0, at most 5 items, and one transaction for each death notification |
 | Alive | A user fault of its thread: `fault` | Dying, Faulted with the fault record | Phase 0, at most 5 items, and the death notifications |
 | Alive | `kill` by a holder of CONTROL on it | Dying, Killed | Phase 0, at most 16 items, and the death notifications |

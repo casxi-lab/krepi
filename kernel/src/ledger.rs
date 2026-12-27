@@ -71,9 +71,10 @@
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the
 //! component's proof path (`docs/domains/scheduling/budget-ledger/proof.md`).
 //! The nine entries are defined in this file at the paths of the roots of
-//! the target, with `charge_if` and `check_loan_depth`, which the scheduler
-//! and the module `ipc` call and which are no roots of it; the
-//! submodules hold their bodies. The entries that take the
+//! the target, with `charge_if`, `check_loan_depth` and `check_root_flag`,
+//! which the scheduler and the modules `ipc` and `creation` call and which
+//! are no roots of it; the submodules hold the bodies, but for that of the
+//! last. The entries that take the
 //! object table by `&` hold no branch themselves, as those of the objects
 //! module do: they resolve their references, stage their keys and pass the
 //! results, as values, with the ledger to a function of a submodule that
@@ -178,8 +179,8 @@ pub enum LedgerError {
 
 /// The three priority classes, from the highest to the lowest, which the
 /// module compares by their level.
-// The variants are given by the composers of the admission, which are
-// planned.
+// The boot of the root gives `Control` alone; the other variants are given by
+// the creation of a child, which is planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Class {
@@ -318,8 +319,8 @@ pub struct Ledger {
 
 /// The first argument of `admit`: the kernel domain, which admits the root's
 /// thread, or the thread of the process that creates a new one.
-// The variants are given by the module creation and the boot of the root,
-// which are planned.
+// The variant `Creator` is given by the creation of a child in the module
+// creation, which is planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Admitter {
@@ -471,9 +472,6 @@ impl Ledger {
 /// `now`, `cpu` 0, no source, the effective class `class` and `pending` 0.
 /// It stages the thread slots of the creator, or the unallocated holdings,
 /// and of the child.
-// Called by the module creation and the boot of the root, which are
-// planned.
-#[allow(dead_code)]
 pub(crate) fn admit(
     ledger: &mut Ledger,
     table: &ObjectTable<'_>,
@@ -644,6 +642,17 @@ pub(crate) fn check_loan_depth(
 ) -> Result<(), LedgerError> {
     let lender_slot = table.resolve(lender, ObjectKind::Thread);
     lending::check_loan_depth(ledger, lender, lender_slot)
+}
+
+/// `check_root_flag()`: the check that `admit` makes for the root of the root
+/// flag, for a caller that makes it before its own first write: no root has
+/// been admitted (`AdmissionRejected`). It names no thread and writes
+/// nothing.
+pub(crate) fn check_root_flag(ledger: &Ledger) -> Result<(), LedgerError> {
+    if ledger.copies.root {
+        return Err(LedgerError::AdmissionRejected);
+    }
+    Ok(())
 }
 
 /// `withdraw(borrower)`, on the copies of `ledger`: it resolves the

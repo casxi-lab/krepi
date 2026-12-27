@@ -94,6 +94,11 @@ pub const BUNDLE_WINDOW_END: u64 = 0x40_2000_0000;
 /// kernel tables is made between two sets of one capacity.
 pub const TABLES_PER_SPACE: u64 = 32;
 
+/// The pages of the segment of each process slot in the table pool: its
+/// `TABLES_PER_SPACE` tables and, in the last page, the record of the tables
+/// in use, which `page_tables::Tables` holds after them.
+pub const SEGMENT_PAGES: u64 = TABLES_PER_SPACE + 1;
+
 /// The root's segments that a directory may hold.
 pub const MAX_ROOT_SEGMENTS: usize = 8;
 

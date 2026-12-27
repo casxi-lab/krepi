@@ -9,8 +9,8 @@
 //! Feature: krepi.kernel.ipc
 //! Feature: krepi.kernel.waits
 //!
-//! Only the test image `budget-schedule` calls the module, while the core has
-//! no composer of these entries; no production code calls it, and it is
+//! Only the test image `budget-schedule` calls the module, while no operation
+//! of the core composes these entries; no production code calls it, and it is
 //! removed once the modules `creation` and `dispatch` compose them. The module
 //! is in layer 7 of the core: it refers to `ipc` and to the modules below it.
 //! It is outside the roles of the provable Rust subset, and it keeps the

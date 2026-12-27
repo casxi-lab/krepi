@@ -9,8 +9,8 @@ write-set transactions through which the entries of the core change kernel
 state. The capability tables, which name objects to EL0, belong to the
 [capabilities](../capabilities/contract.md) component, the module
 `capabilities` of the core; the creation of objects and the
-lifetimes of processes and threads belong to the modules `creation` and
-`lifecycle` (planned), which compose the entries of this page. The
+lifetimes of processes and threads belong to the operations of `creation`
+and to `lifecycle` (planned), which compose the entries of this page. The
 observable behaviour that these rules serve, with its evidence, is in the
 [requirements](requirements.md), the other document of the component.
 
@@ -90,17 +90,18 @@ compose these entries.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `objects::validate_capacities`, `Capacities::allocations` and `Capacities::root_limits` | Read entries, host-testable | `validate_capacities` and `allocations`: the boot wiring, once, before the storage is carved; `root_limits`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned) | None | [Capacity record](#capacity-record), [Storage carved at boot](#storage-carved-at-boot), [Metadata quotas](#metadata-quotas) |
+| `objects::validate_capacities`, `Capacities::allocations` and `Capacities::root_limits` | Read entries, host-testable | `validate_capacities` and `allocations`: the boot wiring, once, before the storage is carved; `root_limits`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) | None | [Capacity record](#capacity-record), [Storage carved at boot](#storage-carved-at-boot), [Metadata quotas](#metadata-quotas) |
 | `ObjectTable::new` | Write entry, host-testable | The boot wiring, once, for the kernel root, on the slices of the carved storage that it forms | None | [Object kinds and pools](#object-kinds-and-pools), [Storage carved at boot](#storage-carved-at-boot) |
-| `ObjectTable::resolve` | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, `ledger`, `scheduler`, `waits` and `ipc`, and `vm`, `lifecycle`, `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned) | None | [Identities and generations](#identities-and-generations) |
-| `ObjectTable::choose` | Read entry, host-testable | The module `creation` and the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), in their checks | None | [Identities and generations](#identities-and-generations), [Determinism](#determinism) |
-| `ObjectTable::occupy` and `ObjectTable::release` | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation` and the boot of the root, `creation::boot_root` (planned); `release`: the module `lifecycle` (planned), for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
-| `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the module `creation` (planned); `credit` and `merge`: the module `lifecycle` (planned); `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas) (planned); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root) (planned), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
-| `WriteSet::stage`, `commit` and `discard` | Write entries on the write-set buffer of the executing CPU, host-testable | `stage`: every entry of the core that changes more than one item; `commit` and `discard`: the module `ipc`, at the end of a composer's write set and, `commit` alone, of each write set in which a receive ends a call that it refuses; and the operations that compose these entries (planned) | None | [Write-set transactions](#write-set-transactions) |
-| `ObjectTable::counts` and `QuotaRecord::usage` | Read entries, host-testable | `counts`: the module `ipc`, for the bounds of its loops over threads; both: the modules `creation` and `lifecycle` (planned), and the tests | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas) |
-| `ObjectTable::entry`, `entries`, `capability_count` and `set_capability_count`, `WriteSet::slot`, `entry`, `set_entry`, `record` and `set_record`, and `Capacities::processes` and `capability_slots` | Read entries and write entries in place and on the copies of a write set, host-testable | `ObjectTable::entry`: the tests; the others: the module `capabilities` | None | [Storage carved at boot](#storage-carved-at-boot), [Write-set transactions](#write-set-transactions) |
+| `ObjectTable::resolve` | Read entry, host-testable | Every module of the core that follows a reference: `capabilities`, `ledger`, `scheduler`, `waits`, `ipc` and `creation`, and `vm`, `lifecycle` and [`dispatch`](../../runtime-sdk/dispatch/contract.md) (planned); and `KernelRoot::new`, for the number of the first pool | None | [Identities and generations](#identities-and-generations) |
+| `ObjectTable::choose` | Read entry, host-testable | The module `creation`, in its checks: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), and, planned, its operations | None | [Identities and generations](#identities-and-generations), [Determinism](#determinism) |
+| `ObjectTable::occupy` and `ObjectTable::release` | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation`, in the boot of the root, `creation::boot_root`, and, planned, in its operations; `release`: the module `lifecycle` (planned), for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
+| `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the operations of the module `creation` (planned); `credit` and `merge`: the module `lifecycle` (planned); `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas) (planned); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
+| `WriteSet::stage`, `commit` and `discard` | Write entries on the write-set buffer of the executing CPU, host-testable | `stage`: every entry of the core that changes more than one item; `commit` and `discard`: the module `ipc`, at the end of a composer's write set and, `commit` alone, of each write set in which a receive ends a call that it refuses; the module `creation`, at the end of each write set of `boot_root` and of `acknowledge`; and the operations that compose these entries (planned) | None | [Write-set transactions](#write-set-transactions) |
+| `ObjectTable::counts` and `QuotaRecord::usage` | Read entries, host-testable | `counts`: the module `ipc`, for the bounds of its loops over threads, and `KernelRoot::new`, for the capacities of the pools; both: the operations of the module `creation` and the module `lifecycle` (planned), and the tests | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas) |
+| `ObjectTable::entry`, `entries`, `capability_count` and `set_capability_count`, `WriteSet::slot`, `entry`, `set_entry`, `record` and `set_record`, and `Capacities::processes` and `capability_slots` | Read entries and write entries in place and on the copies of a write set, host-testable | `ObjectTable::entry`: the tests; the others: the module `capabilities`; and `WriteSet::record` and `set_record`: the module `creation`, for the limits and the charges of a new process, and the two of `Capacities`: `creation` and `KernelRoot::new` | None | [Storage carved at boot](#storage-carved-at-boot), [Write-set transactions](#write-set-transactions) |
 
-While `creation`, `lifecycle` and `dispatch` do not exist, the test
+While `creation` has the boot of the root alone, and `lifecycle` and
+`dispatch` do not exist, the test
 compositions `scheduling_rig`, `capabilities_rig` and `ipc_rig` of the core
 also call `choose`, `occupy` and the entries of the write-set buffer,
 `scheduling_rig` calls `release` and `ipc_rig` calls `resolve` as well, for
@@ -163,18 +164,26 @@ that counts it, and a creator:
 | Process | The process pool | The child-process item of its owner, together with its thread | The kernel at boot for the root, owned by the kernel domain; afterwards the creation component, for a holder of the creation right, owned by that holder's process |
 | Thread | The thread pool | With its process, in the same item | Together with its process: a process has one thread, created with it |
 | Endpoint | The endpoint pool | The endpoint item of its owner | The creation component, for a holder of the creation right |
-| Reply | No pool: the reply record embedded in the slot of the calling thread | No item | The kernel, when a call is received (the IPC component) |
+| Reply | No pool: the reply record of the calling thread, a record of its slot | No item | The kernel, when a call is received (the IPC component) |
 | Notification | The notification pool | The notification item of its owner | The creation component, for a holder of the creation right |
 | VM region | No pool: a row of the VM region table of its process; no capability to it is issued | Its committed pages, in the committed-page item of its process | `reserve` (the VM component) |
 | Device directory | A pool of one slot, held in the object table itself | No item; owned by the kernel domain | The kernel at boot; only the root holds a capability to it |
 | Device grant | The device-grant pool | No item; owned by the root | The root, through its capability to the device directory (the device-authority rules of the devices and DMA domain) |
 
 - **Records that are not objects.** The capability table entries, the wait
-  records and wait-set registrations embedded in threads, the ASID records,
+  records and wait-set registrations of threads, the ASID records,
   the per-CPU records, the progress of revocation and of destruction, the
   quota records and the capacity record are kernel records: they have no
   pool and no quota item of their own, even where they carry a generation
   or progress.
+- **Records of a slot.** Where a contract of the kernel says that a record
+  or a field of a process or of a thread is in its process slot or in its
+  thread slot, the record is the row of that slot in a table by slot number,
+  which the kernel root holds, or, for the budget ledger and the scheduler,
+  the per-CPU record. The slot in the object table itself holds only what
+  [Slots](#object-kinds-and-pools), below, lists. In a write set such a
+  record counts as the item of its slot, under the key of the slot
+  ([write-set transactions](#write-set-transactions)).
 - **Pools.** The process, thread, endpoint, notification and device-grant
   pools have the capacities of the capacity record. The device directory
   has a pool of exactly one slot, which `ObjectTable::new` allocates at
@@ -224,7 +233,7 @@ requires.
 | Allocation | Holds | Owner identity |
 | --- | --- | --- |
 | Processes | The slots of the process pool, with their quota records | `objects::OWNER_PROCESSES` |
-| Threads | The slots of the thread pool, with their embedded wait and reply records | `objects::OWNER_THREADS` |
+| Threads | The slots of the thread pool | `objects::OWNER_THREADS` |
 | Endpoints | The slots of the endpoint pool | `objects::OWNER_ENDPOINTS` |
 | Notifications | The slots of the notification pool | `objects::OWNER_NOTIFICATIONS` |
 | Device grants | The slots of the device-grant pool | `objects::OWNER_DEVICE_GRANTS` |
@@ -244,13 +253,16 @@ requires.
 - The eight owner identities are nonzero 64-bit constants of the module,
   distinct from each other and from the owner identity of every other
   holder of the page ownership table.
-- The boot wiring takes the allocations, once, for the kernel root
-  (planned), which does not exist yet: the fields of the root hold the page
-  ownership table and the object table, which the boot wiring builds before
-  it, and `page_tables` runs at boot before the root, as the
+- The boot wiring takes the allocations, once, before the kernel root
+  exists: the object table is built on them, and `page_tables` runs at boot
+  before the root, as the
   [module order](../../../architecture.md#module-order-in-the-core)
-  states. On the page ownership table that it builds for the kernel root
-  with `Ownership::new`, the boot wiring takes the allocations in the order
+  states. The kernel root holds the object table. The page ownership table
+  of the kernel root, as this contract and others call it since the storage
+  behind the root is held in it, is no field of the root: no entry of the
+  core reads or writes it after boot, and it stays with the boot wiring, in
+  a static of the board crate. On this table, which the boot wiring builds
+  with `Ownership::new`, it takes the allocations in the order
   of the table, each in one step of
   [zeroing before publication](../../memory/page-tables/contract.md#page-ownership),
   where the caller zeroes: `Ownership::choose` at an alignment of one page
@@ -404,7 +416,8 @@ checks run in this order:
 
 `validate_capacities(bytes, free, table_pool, cpus, others)` makes checks
 2 to 5, in this order, on the bytes of the record, with the free pages of
-the page ownership table, the pages of the table pool of one address space,
+the page ownership table, the pages of the segment of one process slot in
+the table pool of the address spaces,
 the number of CPUs and the pages for other holders of check 5, a 64-bit
 count, which the boot wiring passes; the module `objects` imports neither
 `vm` nor `address_space`. Check 1 and `vm::check_config` come before it,
@@ -446,18 +459,18 @@ record.
 | Capability slots | The filled entries of the capability table of a process | The process of the table | `capability_slots`, the size of its table |
 | Committed VM pages | The pages committed in the VM regions of a process, which the VM component charges, counts and credits | The process of the address space | Split from the creator's limit |
 | Private pages of loaded images | The private pages of the images loaded into a process, which the creation component charges and the VM component counts and credits | The process of the address space | Split from the creator's limit |
-| Page-table pages | The tables of the table pool of the address space of a process, which the address-space component fixes per process | The process itself | The tables of one table pool |
+| Page-table pages | The pages of the segment of a process slot in the table pool, the [segment](../../memory/address-space/contract.md#table-pools) that the address-space component fixes for each process | The process itself | The pages of one segment |
 
 - **Starting state.** `occupy` of a process slot sets every limit and usage
   of its record to 0, except the capability slots, whose limit is
   `capability_slots`, and the page-table pages, whose limit and ordinary
-  usage are the tables of one table pool from the occupation of the slot to
+  usage are the pages of one segment from the occupation of the slot to
   its release. Neither of these two items is split from the creator or
   returned to it: the process's own fixed structures give them. The check
   of capability slots fails only when the table of the process has no free
   entry, a result of the process itself. The page-table pages are written
   only by `occupy` and `release` of the process slot; no entry checks,
-  charges or credits them, and which tables of its pool a process uses is
+  charges or credits them, and which tables of its segment a process uses is
   a rule of the address-space component.
 - **Order.** A creation checks the caller's own quota before the shared
   capacity, and checks the quota and the free slot before its first write;
@@ -496,9 +509,9 @@ record.
 - **The root.** The root's process and thread are a control allocation of
   the kernel domain, charged to the control usage of its child-process item.
   `ObjectTable::new` writes the record of the kernel domain with every limit
-  and usage 0. The boot of the root, in one write set, occupies the root's
-  process and thread slots, charges the pair to the kernel domain with
-  `charge(record of the kernel domain, child processes, 1, control)` and
+  and usage 0. The boot of the root, in the first of its write sets, occupies
+  the root's process and thread slots, charges the pair to the kernel domain
+  with `charge(record of the kernel domain, child processes, 1, control)` and
   writes the root's starting limits with `start_root`. From the write-back
   of that write set on, the record of the kernel domain has every limit and
   usage 0 but this control usage of 1, and the kernel domain creates
@@ -507,8 +520,9 @@ record.
   capacities of the process and the thread pool, the ordinary capacity of
   a pool being its capacity less its control reserve; for
   endpoints and notifications, the ordinary capacity of their pool; for
-  committed VM pages and private pages of loaded images, the values of the
-  VM and loading part of the capacity record, which its caller passes.
+  committed VM pages and private pages of loaded images, the two values that
+  its caller passes, those of the VM and loading part of the capacity record
+  (planned).
   `start_root(record, limits)` writes them into the root's record, in the
   write set that occupies the root's process slot, after `occupy` has set
   the starting state; it refuses with `InvalidState` unless the limits and
@@ -518,7 +532,7 @@ record.
   page limits of all processes together may exceed the free pages.
 - **Consequence.** `start_root` writes the root's starting limits once, and
   afterwards limits move only between a parent and its child. So from the
-  write-back of the boot of the root on, for each of the five split items
+  first write-back of the boot of the root on, for each of the five split items
   the limits of the live calling domains, the kernel domain with its limits
   of 0 among them, add up to the root's starting limit. For child
   processes, endpoints and notifications they therefore never exceed the
@@ -544,14 +558,14 @@ record.
 kernel, also while processes are destroyed:
 
 1. The usages of different calling domains never overlap: every slot,
-   entry, page or table that the item counts is counted in the usage of
+   entry or page that the item counts is counted in the usage of
    exactly one calling domain, its owner.
 2. The usages of all calling domains, ordinary and control together, add up
    to what is allocated for the item: the allocated process slots, the
    allocated endpoint slots, the allocated notification slots, the filled
    capability entries of all tables, the committed and the loaded private
-   pages as the VM component counts them, and the tables of the
-   table pools of all allocated process slots.
+   pages as the VM component counts them, and the pages of the
+   segments of all allocated process slots.
 
 The entries of the kernel are `ObjectTable::new`, the boot of the root and
 the operations that compose the entries of this page. `ObjectTable::new`
@@ -562,7 +576,7 @@ root the kernel domain for the root's process with its thread; and a process
 slot, whose release clears its record, is released only once that record
 counts no usage but its page-table pages, which leave with the slot. So both
 statements hold in every state that these entries reach, without exception.
-The root's own table pool counts for the root. `occupy` and `release` charge
+The root's own segment counts for the root. `occupy` and `release` charge
 and credit nothing themselves: a host test that calls them without `charge`
 and `credit`, as the [Legacy test vectors](#legacy-test-vectors) do, builds
 tables that the entries of the kernel do not reach, and Conservation is not

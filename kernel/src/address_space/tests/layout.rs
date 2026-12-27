@@ -32,7 +32,8 @@ fn the_window_and_the_boot_ranges_have_their_values() {
     assert_eq!(guard + PAGE, stack);
     assert_eq!(BUNDLE_WINDOW, 0x40_0020_0000);
     assert_eq!(BUNDLE_WINDOW_END - BUNDLE_WINDOW, 0x1fe0_0000);
-    assert_eq!((TABLES_PER_SPACE, MAX_ROOT_SEGMENTS), (32, 8));
+    assert_eq!((TABLES_PER_SPACE, SEGMENT_PAGES), (32, 33));
+    assert_eq!(MAX_ROOT_SEGMENTS, 8);
     assert_eq!(MAX_BOOT_CAPABILITIES, 16);
 }
 

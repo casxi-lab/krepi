@@ -341,7 +341,8 @@ a second gives `QuotaExceeded` before any write.
   `CPU nodes rejected`. That of the Raspberry Pi 5 requires PSCI over SMC
   with four CPUs, and stops the boot with `CPU nodes rejected` otherwise,
   and carves a write-set buffer for each, while only CPU 0 runs.
-- No operation composes these entries yet: the creation, lifecycle and
+- No operation composes these entries yet: of the creation component only
+  the boot of the root exists, and the lifecycle and
   dispatch components are not implemented, so nothing lends the buffer that
   the boot carves for each CPU. Only the test compositions `scheduling_rig`,
   `capabilities_rig` and `ipc_rig` of the core occupy slots and commit write

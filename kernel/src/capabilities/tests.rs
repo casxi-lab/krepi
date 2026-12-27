@@ -66,6 +66,15 @@ const POOLS: [(Pool, ObjectKind); 6] = [
 /// 3 endpoints, 2 notifications and one device grant, without a reserve.
 const RECORD: [u32; 12] = [4, 6, 3, 2, 1, 20, 1, 0, 0, 0, 0, 0];
 
+impl Tables {
+    /// Whether no changed count waits for a write-back, as between two write
+    /// sets, for the tests of the module `creation`. Only this test module
+    /// defines it.
+    pub(crate) fn settled(&self) -> bool {
+        self.changes.len == 0
+    }
+}
+
 /// The capacities of a record of twelve fields in the order of the objects
 /// component, checked against more pages than any record needs.
 fn capacities(record: [u32; 12]) -> Capacities {

@@ -15,8 +15,8 @@ of the class and the ceiling belong to the
 the core, which reads the dispatch credit that this page gives;
 when a loan is made and withdrawn belongs to the
 [IPC](../../ipc-waits/ipc/contract.md) component, the module `ipc`;
-the creation and the reap of the thread of a process belong to the modules
-`creation` and `lifecycle` (planned), which compose the admission and the
+the creation and the reap of the thread of a process belong to `creation` (for
+a child, planned) and `lifecycle` (planned), which compose the admission and the
 release of this page. The observable behaviour that these rules serve,
 with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
@@ -92,7 +92,7 @@ of the lifecycle component.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Ledger::new`, with the value types `ledger::Parameters` and `ledger::LedgerError` | Function that writes nothing but the ledger it returns, host-testable | The boot wiring of each board crate, once for each CPU that it starts, with the platform parameters of the board and the value of `CNTFRQ_EL0`, before any entry from EL0 | None | [Classes](#classes), [Replenishment](#replenishment) |
-| `ledger::admit` | Write entry on the copies of a write set, host-testable | The module `creation` (planned), in the write set that occupies the thread slot of a new process, with the [admission](../scheduler/contract.md#admission) of the scheduler, whose checks it makes with those of this entry in the order of errors; the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root), once, for the root's thread | None | [Admission and release](#admission-and-release), [Budget records](#budget-records) |
+| `ledger::admit` | Write entry on the copies of a write set, host-testable | The module `creation`, with the [admission](../scheduler/contract.md#admission) of the scheduler, after the write-back that occupies the thread slot of the new thread: the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root), once, for the root's thread; and, planned, the commit of a child, which makes the checks of the scheduler and those of this entry before its first write, in the order of errors | None | [Admission and release](#admission-and-release), [Budget records](#budget-records) |
 | `ledger::release` | Write entry on the copies of a write set, host-testable | The module `lifecycle` (planned), in the write set that reaps a process and releases its thread slot | None | [Admission and release](#admission-and-release) |
 | `ledger::charge` | Write entry on the copies of a write set, host-testable | The tests. The [scheduler](../scheduler/contract.md#entry-points) makes this charge through `ledger::charge_if` ([Extractability](#extractability)), when the dispatch of the current thread stops, by its preemption, yield, block or removal, and when `requeue` charges the current dispatch up to a change of its context or of the record of the owner of its context, with the start of the dispatch or its last charge and the owner of its context | None | [Charging and debt](#charging-and-debt), [CPU time](#cpu-time) |
 | `ledger::replenish` | Write entry on the copies of a write set, host-testable | The write entries of this page, for each record and class ledger that they change, before they change it; and the tests. The scheduler needs no call of its own, since `available` gives the credit as brought up to date | None | [Replenishment](#replenishment) |
@@ -122,9 +122,9 @@ thread references and the write sets, and to no module of its own layer,
 such as `capabilities`, or above, such as `scheduler`, `waits`, `ipc`,
 `lifecycle` and `creation`.
 
-The core has no kernel root yet, so the entries take the state of the
-specification, the ledger with its record table and the object table, as
-arguments of their own in place of the one kernel root by `&mut` of
+An entry of this page does not receive the one kernel root, which only the
+composers above it take by `&mut`; it takes the state of the specification,
+the ledger with its record table and the object table, as arguments, by
 [rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root):
 every entry other than `Ledger::new` receives the ledger of the executing
 CPU, by `&mut` for a write entry and by `&` for a read entry, and the
@@ -152,8 +152,8 @@ a call, the creation and the reap of a process are composed by the
 scheduler and by `ipc`, `creation` and `lifecycle`, and each entry of this
 page gives only the checks and the writes of its own part.
 
-Two functions of `ledger.rs` that other modules call are no entries, and no
-roots of the target. `ledger::charge_if` takes a `ledger::Charge`, the
+Three functions of `ledger.rs` that other modules call are no entries, and
+no roots of the target. `ledger::charge_if` takes a `ledger::Charge`, the
 thread that ran, the owner of the context of its dispatch and the start of
 the interval, or none: for a charge it has the checks, the writes and the
 items of `charge`, and for none it stages one key, which its caller gives
@@ -162,7 +162,11 @@ outcomes whose checks pass, so this function lets it hold no branch while it
 holds the object table. `ledger::check_loan_depth` resolves a lender and
 makes the check of `lend` on the depth of a new loan (`LoanDepth`), without
 a borrower and without a write: the module `ipc` makes it among the checks
-of a delivery.
+of a delivery. `ledger::check_root_flag` makes the check of `admit` of the
+root on the root flag (`AdmissionRejected`), without a thread and without a
+write: the boot of the root makes it before its first write
+([the boot of the root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)).
+`admit` keeps its own comparison of the flag.
 
 The ledger of each CPU is in the per-CPU record of the architecture crate.
 Finding the record of the executing CPU and masking its
@@ -903,7 +907,9 @@ with the functions `commit` and `write_back` of `copies.rs`, by the
 write-back that `ipc::receive` makes itself. `Ledger::discard`, which the
 composers call with the discard of their buffers and which no entry reaches,
 has a row, and so do the functions `discard` and `forget` of `copies.rs`
-that only it reaches; the composition carries the three. An
+that only it reaches; the composition carries the three.
+`ledger::check_root_flag`, which the boot of the root calls and no entry
+reaches, has a row that the composition carries as well. An
 entry that a later contract adds to the ledger beyond the entries of this
 page is an open obligation of the contract that adds it, carried by the
 proof of object lifetimes, waits and sequential composition, by release 0.2.
@@ -919,6 +925,7 @@ for that record, and the lending of the ledger is the row below.
 | `kernel/src/ledger.rs#Ledger::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger/copies.rs#forget` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger.rs#check_root_flag` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/arch/src/percpu.rs#Cpu::ledger_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 
 ## Legacy test vectors

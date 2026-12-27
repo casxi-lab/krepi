@@ -74,8 +74,6 @@ impl Capacities {
     /// loading part of the record that the caller passes. The ordinary
     /// capacity of a pool is its capacity less its control reserve. It writes
     /// nothing.
-    // Called by the boot of the root, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn root_limits(&self, committed: u64, loaded: u64) -> Limits {
         let processes = ordinary(self.processes, self.reserved_processes);
         let threads = ordinary(self.threads, self.reserved_threads);
@@ -128,10 +126,10 @@ impl Capacities {
             && self.reserved_device_grants <= self.device_grants
     }
 
-    /// The pages of check 5: those of the eight allocations, of a table pool
-    /// for each slot of the process pool and `others` for other holders,
-    /// together; none when the sum does not fit 64 bits, which then exceeds
-    /// every count of free pages.
+    /// The pages of check 5: those of the eight allocations, of a segment of
+    /// the table pool for each slot of the process pool and `others` for other
+    /// holders, together; none when the sum does not fit 64 bits, which then
+    /// exceeds every count of free pages.
     pub(super) fn required_pages(&self, others: u64) -> Option<u64> {
         let processes = self.processes as u64;
         let total = add(pages_of(processes, PROCESS_SLOT_BYTES), others);
@@ -163,7 +161,8 @@ impl Capacities {
 
 /// The capacities of the object part of a record of at least 48 bytes, the
 /// twelve unsigned 32-bit little-endian fields in the order of the field
-/// table, with the pages of one table pool and the number of CPUs.
+/// table, with the pages of one segment of the table pool and the number of
+/// CPUs.
 pub(super) fn decode(bytes: &[u8], table_pool: u64, cpus: u64) -> Capacities {
     Capacities {
         processes: le32(bytes, 0),

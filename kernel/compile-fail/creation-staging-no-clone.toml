@@ -1,0 +1,7 @@
+# A staging record is neither `Clone` nor `Copy`: once `Staging` derives
+# `Clone`, the assertion of rule 6 on it is ambiguous, so no two cursors of
+# one creation diverge and give a plan twice.
+file = "kernel/src/creation/staging.rs"
+find = "pub(crate) struct Staging {"
+replace = "#[derive(Clone)]\npub(crate) struct Staging {"
+error = "E0283"

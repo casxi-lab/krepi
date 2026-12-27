@@ -1,0 +1,7 @@
+# The kernel root is neither `Clone` nor `Copy`: once `KernelRoot` derives
+# `Clone`, the assertion of rule 6 on it is ambiguous, so no second root holds
+# another state of the kernel.
+file = "kernel/src/lib.rs"
+find = "pub struct KernelRoot<'a> {"
+replace = "#[derive(Clone)]\npub struct KernelRoot<'a> {"
+error = "E0283"

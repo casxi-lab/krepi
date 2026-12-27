@@ -62,29 +62,29 @@ fn pi5() -> Ownership<EXTENTS, EXCLUSION_RECORDS> {
     Ownership::new(1, &banks, &exclusions).unwrap()
 }
 
-/// $32 P$ pages: 2,048 for 64 processes, 8 MiB, and 8,160 for 255.
+/// $33 P$ pages: 2,112 for 64 processes, 8.25 MiB, and 8,415 for 255.
 #[test]
-fn the_pool_holds_32_tables_for_each_process() {
-    assert_eq!(TablePool::pages(1), 32);
-    assert_eq!(TablePool::pages(64), 2_048);
-    assert_eq!(TablePool::pages(64) * PAGE, 8 << 20);
-    assert_eq!(TablePool::pages(255), 8_160);
+fn the_pool_holds_33_pages_for_each_process() {
+    assert_eq!(TablePool::pages(1), 33);
+    assert_eq!(TablePool::pages(64), 2_112);
+    assert_eq!(TablePool::pages(64) * PAGE, 33 << 18);
+    assert_eq!(TablePool::pages(255), 8_415);
     assert_eq!(TablePool::pages(0), 0);
-    assert_eq!(TablePool::pages(u32::MAX), u32::MAX as u64 * 32);
+    assert_eq!(TablePool::pages(u32::MAX), 141_733_920_735);
 }
 
-/// The segment of slot $i$ starts $4096 \cdot 32 \cdot i$ bytes after the
+/// The segment of slot $i$ starts $4096 \cdot 33 \cdot i$ bytes after the
 /// base, for every slot below the process capacity and for no other.
 #[test]
-fn a_segment_is_the_32_tables_of_its_slot() {
+fn a_segment_is_the_33_pages_of_its_slot() {
     let pool = TablePool::new(0x8000_0000, 3);
     assert_eq!(pool.segment(0), Some(0x8000_0000));
-    assert_eq!(pool.segment(1), Some(0x8002_0000));
-    assert_eq!(pool.segment(2), Some(0x8004_0000));
+    assert_eq!(pool.segment(1), Some(0x8002_1000));
+    assert_eq!(pool.segment(2), Some(0x8004_2000));
     assert_eq!(pool.segment(3), None);
     assert_eq!(pool.segment(u32::MAX), None);
-    let high = TablePool::new(u64::MAX - 0x2_0000 + 1, 2);
-    assert_eq!(high.segment(0), Some(u64::MAX - 0x1_ffff));
+    let high = TablePool::new(u64::MAX - 0x2_1000 + 1, 2);
+    assert_eq!(high.segment(0), Some(u64::MAX - 0x2_0fff));
     assert_eq!(high.segment(1), None);
 }
 
@@ -110,7 +110,7 @@ fn the_pools_of_64_and_255_processes_carve_from_the_8_gb_pi5() {
         for slot in 0..processes {
             let base = pool.segment(slot).unwrap();
             assert_eq!(base, next, "{processes} {slot}");
-            next = base + TABLES_PER_SPACE * PAGE;
+            next = base + SEGMENT_PAGES * PAGE;
         }
         assert_eq!(next, range.start() + range.size());
         assert_eq!(pool.segment(processes), None);

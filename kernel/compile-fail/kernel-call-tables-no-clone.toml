@@ -1,0 +1,7 @@
+# The records of the waits and of the calls are neither `Clone` nor `Copy`:
+# once `CallTables` derives `Clone`, the assertion of rule 6 on it is
+# ambiguous, so no wait is recorded twice.
+file = "kernel/src/lib.rs"
+find = "pub struct CallTables {"
+replace = "#[derive(Clone)]\npub struct CallTables {"
+error = "E0283"

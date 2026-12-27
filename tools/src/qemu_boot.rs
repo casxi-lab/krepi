@@ -1296,9 +1296,9 @@ const ALLOCATIONS: [&str; 8] = [
 /// endpoint, notification and device-grant pools, an entry of a capability
 /// table, a row of a VM region table and the write-set buffer of a CPU.
 const ITEM_BYTES: [u64; 8] = [224, 56, 56, 56, 56, 736, 64, 48_648];
-/// The pages of the table pool of one address space, which check 5 counts
-/// for each process.
-const TABLE_POOL: u64 = 32;
+/// The pages of the segment of one process slot in the table pool, which
+/// check 5 counts for each process.
+const TABLE_POOL: u64 = 33;
 /// The CPUs of the runner's machine.
 const CPUS: u64 = 1;
 /// The panic message of the objects component for a record that does not
@@ -1354,8 +1354,8 @@ fn free_ranges(symbols: &[(String, u64)], tree: u64) -> Result<[(u64, u64); 2], 
 
 /// Whether the capacity record `record` passes check 5 of the objects
 /// contract on the free ranges `free`: the pages of its eight allocations
-/// and of a table pool for each process, with no pages for other holders,
-/// are at most the free pages.
+/// and of a segment of the table pool for each process, with no pages for
+/// other holders, are at most the free pages.
 fn record_fits(record: [u64; 12], free: &[(u64, u64); 2]) -> bool {
     let needed = allocation_pages(record).iter().sum::<u64>() + TABLE_POOL * record[0];
     let available: u64 = free.iter().map(|(start, end)| (end - start) / PAGE).sum();
