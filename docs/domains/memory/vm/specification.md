@@ -872,25 +872,30 @@ carries it:
   `Other<Invariant>` that it keeps the invariants. No statement says that such a
   step has exactly the premises of what its component does. A premise wider than
   that leaves more to prove in these statements, and `OthersWriteWithin` refuses
-  a step that would then write what it does not give: a copy to a frame that a
-  page maps; a store to a read-only page, which the test `ProtectionsAccepted`
-  refuses as well; and the reap of a process whose region table has a row, which
-  `premisesRefuse` refuses as well ([Witnesses](#witnesses)). No statement
-  refuses a wider premise with which the step still writes what it gives and
-  keeps the invariants, and nothing else here refuses these: a copy after the
+  a step that would then write what it does not give, among others: a copy to a
+  frame that a page maps; a store to a read-only page, which the test
+  `ProtectionsAccepted` refuses as well; and the boot of the root with another
+  limit of committed pages and the reap of a process whose region table has a
+  row, which `premisesRefuse` refuses as well ([Witnesses](#witnesses)). None of
+  the statements on the invariants, the properties and the alignment refuses a
+  wider premise with which the step still writes what `OthersWriteWithin` gives
+  and keeps the invariants, and nothing here refuses these: a copy after the
   reset of the tables, and tables added, a copy or a map while a plan of this
   component is in flight. No component makes such a step: the commit of a child
   holds the token of the child and runs to its result in one transition ([child
   processes](../../objects-capabilities/creation/contract.md#child-processes),
-  One transition), and the cursor is empty between transitions
-  ([Terms](contract.md#terms), Cursor). A reference that does not resolve but
-  names the slot of a process would give no step that the reference of that
-  process does not give. A premise narrower than that of the component would
-  leave out states that it reaches, of which `ReachableHolds` would then say
-  nothing. The table of [Composed](#composed) gives the rule behind each
-  premise, and `fixtureReached` and `premisesDistinguish` show that each kind of
-  step is possible with the result written there. That every transaction of
-  these components is such a step is to be stated by the specification of the
+  One transition), the cursor is empty between transitions
+  ([Terms](contract.md#terms), Cursor), and the plans of the boot of the root
+  are acknowledged before the first return of the root ([the boot of the
+  root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root),
+  After the second write-back). A reference that does not resolve but names the
+  slot of a process would give no step that the reference of that process does
+  not give. A premise narrower than that of the component would leave out states
+  that it reaches, of which `ReachableHolds` would then say nothing. The table
+  of [Composed](#composed) gives the rule behind each premise, and
+  `fixtureReached` and `premisesDistinguish` show that each kind of step is
+  possible with the result written there. That every transaction of these
+  components is such a step is to be stated by the specification of the
   lifecycle component and with the composition.
 - **Reads.** `WritesWithin` states what an operation writes. That an operation
   reads no page and no frame of another process is no statement here: the
