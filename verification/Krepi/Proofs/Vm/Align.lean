@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Vm.Align
 import Krepi.Proofs.Vm.ImageLemmas
+import Krepi.Proofs.Vm.OtherLemmas
 import Krepi.Proofs.Vm.ProjectLemmas
 import Mathlib.Util.CountHeartbeats
 
@@ -15,20 +16,19 @@ objects component; a step of another component writes what is its own; the VM
 window starts where the images end; and an accepted child keeps the tables of
 its first commit.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved, from `ProjectLemmas` for the entries,
+`OtherLemmas` for the steps of the other components and `ImageLemmas` for the
+images. No proof module imports this one; lemmas that several proof modules
+share are in modules of their own that hold no registered theorem. Mathlib is
+imported so that the gate counts the heartbeats of each theorem. No feature
+document covers the component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Vm.Align
 
 open Krepi.Spec.Vm
 open Krepi.SpecProperties.Vm
-open Krepi.Proofs.Vm.ImageLemmas Krepi.Proofs.Vm.ProjectLemmas
+open Krepi.Proofs.Vm.ImageLemmas Krepi.Proofs.Vm.OtherLemmas Krepi.Proofs.Vm.ProjectLemmas
 
 /-- Proves `CommitProjects`. -/
 public theorem commitProjects : CommitProjects :=
@@ -50,8 +50,8 @@ public theorem othersProject : OthersProject :=
   fun _ _ _ hc e => other_projects hc e
 
 /-- Proves `OthersWriteWithin`. -/
-public theorem othersWriteWithin : OthersWriteWithin := by
-  sorry
+public theorem othersWriteWithin : OthersWriteWithin :=
+  others_write_within
 
 /-- Proves `WindowAboveImages`. -/
 public theorem windowAboveImages : WindowAboveImages := by

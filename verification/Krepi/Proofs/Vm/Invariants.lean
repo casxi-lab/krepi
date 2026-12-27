@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Vm.Invariants
 import Krepi.Proofs.Vm.InitLemmas
+import Krepi.Proofs.Vm.OtherLemmas
 import Krepi.Proofs.Vm.ProjectLemmas
 import Mathlib.Util.CountHeartbeats
 
@@ -16,13 +17,14 @@ write the state keeps each of them, on a state where all eleven hold; that
 the steps of the other components keep them; and that all of them hold of
 every reachable state.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved. The invariants before the boot are in
+`InitLemmas`; that the entries keep them in `OperationLemmas`, `CommitLemmas`
+and `AcknowledgeLemmas`, and the steps of the other components in
+`OtherLemmas`, each for the eleven together, of which every theorem takes one.
+No proof module imports this one; lemmas that several proof modules share are
+in modules of their own that hold no registered theorem. Mathlib is imported so
+that the gate counts the heartbeats of each theorem. No feature document covers
+the component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Vm.Invariants
@@ -30,7 +32,7 @@ namespace Krepi.Proofs.Vm.Invariants
 open Krepi.Spec.Vm
 open Krepi.SpecProperties.Vm
 open Krepi.Proofs.Vm.AcknowledgeLemmas Krepi.Proofs.Vm.CommitLemmas Krepi.Proofs.Vm.InitLemmas
-open Krepi.Proofs.Vm.OperationLemmas Krepi.Proofs.Vm.ProjectLemmas
+open Krepi.Proofs.Vm.OperationLemmas Krepi.Proofs.Vm.OtherLemmas Krepi.Proofs.Vm.ProjectLemmas
 
 /-- Proves `InitWellFormed`. -/
 public theorem initWellFormed : InitWellFormed :=
@@ -429,48 +431,48 @@ public theorem revokeStepCursorSettled : RevokeStepCursorSettled :=
   fun _ _ h e => (revokeStep_step h e).2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `OtherWellFormed`. -/
-public theorem otherWellFormed : OtherWellFormed := by
-  sorry
+public theorem otherWellFormed : OtherWellFormed :=
+  fun _ _ h e => (other_holds h e).1
 
 /-- Proves `OtherRegionsDisjoint`. -/
-public theorem otherRegionsDisjoint : OtherRegionsDisjoint := by
-  sorry
+public theorem otherRegionsDisjoint : OtherRegionsDisjoint :=
+  fun _ _ h e => (other_holds h e).2.1
 
 /-- Proves `OtherOneHolder`. -/
-public theorem otherOneHolder : OtherOneHolder := by
-  sorry
+public theorem otherOneHolder : OtherOneHolder :=
+  fun _ _ h e => (other_holds h e).2.2.1
 
 /-- Proves `OtherFreeFramesZero`. -/
-public theorem otherFreeFramesZero : OtherFreeFramesZero := by
-  sorry
+public theorem otherFreeFramesZero : OtherFreeFramesZero :=
+  fun _ _ h e => (other_holds h e).2.2.2.1
 
 /-- Proves `OtherLeavesHeld`. -/
-public theorem otherLeavesHeld : OtherLeavesHeld := by
-  sorry
+public theorem otherLeavesHeld : OtherLeavesHeld :=
+  fun _ _ h e => (other_holds h e).2.2.2.2.1
 
 /-- Proves `OtherCommittedMapped`. -/
-public theorem otherCommittedMapped : OtherCommittedMapped := by
-  sorry
+public theorem otherCommittedMapped : OtherCommittedMapped :=
+  fun _ _ h e => (other_holds h e).2.2.2.2.2.1
 
 /-- Proves `OtherCountsExact`. -/
-public theorem otherCountsExact : OtherCountsExact := by
-  sorry
+public theorem otherCountsExact : OtherCountsExact :=
+  fun _ _ h e => (other_holds h e).2.2.2.2.2.2.1
 
 /-- Proves `OtherUsageCounted`. -/
-public theorem otherUsageCounted : OtherUsageCounted := by
-  sorry
+public theorem otherUsageCounted : OtherUsageCounted :=
+  fun _ _ h e => (other_holds h e).2.2.2.2.2.2.2.1
 
 /-- Proves `OtherTablesCounted`. -/
-public theorem otherTablesCounted : OtherTablesCounted := by
-  sorry
+public theorem otherTablesCounted : OtherTablesCounted :=
+  fun _ _ h e => (other_holds h e).2.2.2.2.2.2.2.2.1
 
 /-- Proves `OtherPendingSwept`. -/
-public theorem otherPendingSwept : OtherPendingSwept := by
-  sorry
+public theorem otherPendingSwept : OtherPendingSwept :=
+  fun _ _ h e => (other_holds h e).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `OtherCursorSettled`. -/
-public theorem otherCursorSettled : OtherCursorSettled := by
-  sorry
+public theorem otherCursorSettled : OtherCursorSettled :=
+  fun _ _ h e => (other_holds h e).2.2.2.2.2.2.2.2.2.2
 
 /-- Every entry keeps the eleven invariants. -/
 private theorem entry_holds {s s' : State} (h : s.Holds) :
@@ -495,6 +497,12 @@ public theorem reachableHolds : ReachableHolds := by
     obtain hk | ⟨a, ha⟩ := entry_kernel ih.2 q
     · exact hk ▸ ih.1
     · exact .step ih.1 ⟨a, ha⟩
-  | other _ q ih => sorry
+  | other _ q ih =>
+    refine ⟨?_, other_holds ih.2 q⟩
+    obtain ⟨o, q⟩ := q
+    have hk := (others_write_within _ _ o ih.2 q).2.1
+    cases o with
+    | kernel a => exact .step ih.1 ⟨a, hk⟩
+    | _ => exact Except.ok.inj (Option.some.inj hk) ▸ ih.1
 
 end Krepi.Proofs.Vm.Invariants
