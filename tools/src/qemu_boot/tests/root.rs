@@ -11,13 +11,16 @@ use super::*;
 const PUBLISH: &[u8] = b"CASXI_PUBLISH start=0x0000000040291000 pages=2";
 /// The record of the entry to EL0 of a good run.
 const EL0: &[u8] = b"CASXI_EL0 entry=0x0000004000001000 stack=0x0000004000200000 asid=1";
-/// The self-checks of the root.
-const NAMES: [&str; 5] = [
+/// The self-checks of the image: its lookup of the two fixed handles before the
+/// first entry to EL0, those of the root and the depth of the stack.
+const NAMES: [&str; 7] = [
+    "root-capabilities",
     "first-registers",
     "boot-information",
     "bundle-directory",
     "root-segments",
     "virtual-counter",
+    "stack-depth",
 ];
 /// The disassembly of a return to EL0 without a TLB invalidation.
 const DISASSEMBLY: &str = "0000000040206020 <__el0_return>:\n\
@@ -26,7 +29,7 @@ const DISASSEMBLY: &str = "0000000040206020 <__el0_return>:\n\
                            4020608c:      \teret\n";
 
 /// The transcript of a run with the records `publish` and `el0` and the
-/// self-checks of the root with no failure.
+/// self-checks of the image with no failure.
 fn transcript(publish: &[u8], el0: &[u8]) -> Vec<u8> {
     let checks = NAMES.map(|name| format!("CASXI_CHECK name={name} failures=0x{:016x}", 0));
     let mut records: Vec<&[u8]> = vec![b"CASXI_TEST image=root-boot", publish, el0];
@@ -77,11 +80,13 @@ fn three_identical_runs_that_enter_the_root_pass() {
             "run 1 transcript",
             "run 1 publication",
             "run 1 root entry",
+            "run 1 root-capabilities",
             "run 1 first-registers",
             "run 1 boot-information",
             "run 1 bundle-directory",
             "run 1 root-segments",
             "run 1 virtual-counter",
+            "run 1 stack-depth",
             "runs",
             "identical transcripts",
             "switch without TLB invalidation",
@@ -155,6 +160,29 @@ fn the_order_the_identity_and_the_switch_are_required() {
     for disassembly in [None, Some(invalidated.as_str())] {
         let checks = judged(&[good.as_slice(); 3], disassembly);
         assert_eq!(failed(&checks), ["switch without TLB invalidation"]);
+    }
+}
+
+/// A handle that does not name the process, bit 0, or its thread, bit 1, and a
+/// depth of 0, bit 0, or above the limit, bit 1, each fail their check, and so
+/// does a transcript without the record or with it after the end of the root.
+#[test]
+fn the_two_handles_and_the_depth_of_the_stack_are_required() {
+    let good = String::from_utf8(transcript(PUBLISH, EL0)).expect("ASCII");
+    for name in ["root-capabilities", "stack-depth"] {
+        let record = format!("CASXI_CHECK name={name} failures=0x{:016x}\r\n", 0);
+        assert!(good.contains(&record));
+        for bits in 1..4 {
+            let wrong = format!("CASXI_CHECK name={name} failures=0x{bits:016x}\r\n");
+            let failed = thrice(good.replace(&record, &wrong).as_bytes());
+            assert_eq!(failed, format!("run 1 {name}, run 2 {name}, run 3 {name}"));
+        }
+        let missing = good.replace(&record, "");
+        for transcript in [missing.clone(), missing + &record] {
+            let failed = thrice(transcript.as_bytes());
+            assert!(failed.starts_with("run 1 transcript, "), "{failed}");
+            assert!(failed.contains(&format!("run 1 {name}, ")), "{failed}");
+        }
     }
 }
 

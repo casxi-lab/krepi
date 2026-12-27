@@ -49,6 +49,12 @@ const _: () = <Staging as AmbiguousIfClone<_>>::CHECK;
 impl Staging {
     /// The empty record: no creation is in progress. Every field is 0.
     pub(crate) const EMPTY: Staging = Staging { cursor: IDLE };
+
+    /// Whether a creation is in progress in the process slot, which has not
+    /// given its result.
+    pub(crate) fn in_progress(&self) -> bool {
+        self.cursor.active
+    }
 }
 
 /// The cursor of an empty record.

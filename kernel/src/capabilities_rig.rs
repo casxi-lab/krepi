@@ -1,17 +1,20 @@
-//! The test composition of the capability tables: five functions that
-//! compose the entries of the objects and capabilities components for a test
-//! image of QEMU virt, a process with the capability to itself, the lookup,
+//! The test composition of the capability tables: six functions that
+//! compose the entries of the objects and capabilities components for test
+//! images of QEMU virt, a process with the capability to itself, the lookup,
 //! a derivation, the close and one call of a revocation, each write with the
-//! write-back or the discard of its write set.
+//! write-back or the discard of its write set, and the lookup of the two
+//! capabilities that the boot of the root installs, on the kernel root.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
-//! Only the test image of the object table calls the module, while the core
+//! Only the test images of the object table and of the boot of the root call
+//! the module, while the core
 //! composes these entries in the boot of the root alone; no production code
 //! calls it, and it is
 //! removed once the modules `creation` and `dispatch` compose them. The
-//! module is in layer 5 of the core: it refers to `objects` and
-//! `capabilities`. It is outside the roles of the provable Rust subset, and
+//! module is in layer 5 of the core: it refers to `objects`,
+//! `capabilities` and the kernel root. It is outside the roles of the
+//! provable Rust subset, and
 //! it keeps the mechanical checks of the subset, as every listed file does;
 //! its functions are rows of the capabilities contract's entry points and
 //! open obligations. Its value types are its own, a handle and a slot are
@@ -44,6 +47,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::KernelRoot;
 use crate::capabilities::{CapabilityError, Handle, RevokeResult, Rights, Tables};
 use crate::objects::{
     AllocClass, Audit, FaultPoint, ObjectKind, ObjectOwner, ObjectRef, ObjectTable, Pool, WriteKey,
@@ -53,6 +57,14 @@ use crate::objects::{
 /// Every right of a capability to a process: OBSERVE, CONTROL, GRANT, REVOKE
 /// and CREATE.
 const EVERY_RIGHT: u64 = 31;
+
+/// The handles of the two capabilities that the boot of the root installs:
+/// `0@1`, that of the root to itself, with every right to a process, and
+/// `1@1`, that to its thread, with every right to a thread, those but CREATE.
+const ROOT_HANDLES: [(u64, ObjectKind, u8); 2] = [
+    (1 << 16, ObjectKind::Process, 31),
+    ((1 << 16) | 1, ObjectKind::Thread, 15),
+];
 
 /// The write-set buffer and the audit counters of the CPU, which the test
 /// image lends to the functions of this module. Its fields are private, and
@@ -155,6 +167,24 @@ pub fn revoke(
     let buffer = &mut buffers.buffer;
     let revoked = tables.revoke(table, buffer, reference(caller), Handle(handle));
     finish(tables, table, buffers, revoked).map(|result| result == RevokeResult::Complete)
+}
+
+/// `lookup_root(root, process)`: on the kernel root, whether each of the two
+/// handles that the boot of the root fixes names the capability of that boot in
+/// the table of the process: `0@1` one to the process itself, with every right
+/// to a process, and `1@1` one to a thread of the process, with every right to
+/// a thread. It writes nothing.
+pub fn lookup_root(root: &mut KernelRoot<'_>, process: Process) -> [bool; 2] {
+    let caller = reference(process);
+    let [own, thread] = ROOT_HANDLES.map(|(handle, kind, rights)| {
+        let (handle, rights) = (Handle(handle), Rights(rights));
+        let found = root
+            .capabilities
+            .lookup(&root.objects, caller, handle, kind, rights);
+        found.ok().map(|found| found.object)
+    });
+    let owner = thread.and_then(|thread| root.slots.processes[thread.slot as usize]);
+    [own == Some(caller), owner == Some(caller)]
 }
 
 /// The reference of the process.

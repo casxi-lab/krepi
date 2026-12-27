@@ -91,8 +91,8 @@ operations that they call (planned).
 ## Hardware evidence to re-obtain
 
 The prototype ran its bootstrap diagnostic on QEMU virt, on its own execution
-manager. No image of krepi boots its root through this module yet: a boot on
-QEMU virt and one on the 8 GB Raspberry Pi 5 are still to be shown.
+manager. The test image `root-boot` of krepi boots its root through this module
+on QEMU virt, in CI; a boot on the 8 GB Raspberry Pi 5 is still to be shown.
 
 ## Not carried over
 

@@ -205,10 +205,13 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 - `kernel/arch/src/el0.S` and `kernel/arch/src/el0.rs`: `__el0_entry`,
   `__el0_return`, the weak default `el0_dispatch`, `write_controls`,
   `load_kernel_tables`, `invalidate_asid` and `asid_fields`.
-- `kernel/boards/qemu-virt/src/root.rs`: the boot of the root on QEMU virt,
-  its storage, the copy of its RW segments and boot information and the
-  publication of its code; the board's boot check of the process capacity
-  is in `object_table.rs`.
+- `kernel/boards/qemu-virt/src/root.rs`: the boot of the root on QEMU virt:
+  the carving of its storage, the calls of the module `creation` of the core
+  with the execution of the plans that it gives
+  ([kernel root and the boot of the root](root.md)), the copy of its RW
+  segments and boot information and the publication of its code, and the
+  context and the value of `TTBR0_EL1` of its first return; the board's boot
+  check of the process capacity is in `object_table.rs`.
 
 ## Verification
 
@@ -243,7 +246,9 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   QEMU virt three times. It boots the root program of the EL0 test harness
   from its boot bundle; each transcript must show the publication of the
   pages of the RX segment that the directory of the bundle gives, the entry
-  to EL0 at its root entry with the stack top and ASID 1, and the root's five self-checks with no failure, and
+  to EL0 at its root entry with the stack top and ASID 1, the root's five
+  self-checks and the two of the image, `root-capabilities` and
+  `stack-depth`, with no failure, and
   the three must be identical. The suite also requires the disassembly of
   `__el0_return` to switch the tables without a TLB invalidation. The test
   image `el0-processes` runs processes in two address spaces with the same
