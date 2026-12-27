@@ -837,6 +837,15 @@ carries it:
   does what decides whether a call that ended with `Again` is made again, a
   matter of the
   [dispatch](../../runtime-sdk/dispatch/contract.md#execution-again).
+- **The steps of the other components.** No statement says that a step of
+  `State.other` has exactly the premises of what its component does. A premise
+  wider than that only leaves more to prove in `Other<Invariant>`; one narrower
+  would leave out states that the component reaches, of which `ReachableHolds`
+  would then say nothing. The table of [Composed](#composed) gives the rule
+  behind each premise, and `fixtureReached` and `premisesDistinguish` show that
+  each kind of step is possible with the result written there. That every
+  transaction of these components is such a step is to be stated by the
+  specification of the lifecycle component and with the composition.
 - **Reads.** `WritesWithin` states what an operation writes. That an operation
   reads no page and no frame of another process is no statement here: the
   entries compute their results from the resolution of the reference, the
