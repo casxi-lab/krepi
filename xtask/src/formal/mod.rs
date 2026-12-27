@@ -98,7 +98,8 @@ pub struct Layout {
     pub open: &'static str,
     /// The description that `open` carries.
     pub open_description: &'static str,
-    /// The latest release by which an open obligation may be closed.
+    /// The latest release by which an open obligation may be closed or
+    /// lifted: the one after the release in work.
     pub stage_limit: &'static str,
     /// The directory of the contracts, `<domain>/<component>/contract.md`.
     pub contracts: &'static str,
@@ -353,6 +354,8 @@ mod tests {
             let matches = read(args).expect("a valid command line");
             let (_, matches) = matches.subcommand().expect("a subcommand");
             assert_eq!(matches.get_flag("calibration"), calibration);
+            let selected = [Layout::PRODUCTION, Layout::CALIBRATION][usize::from(calibration)];
+            assert_eq!(*layout(&fixture::PROJECT, matches), selected);
         }
         for (args, keep) in [
             (&["run"][..], false),
@@ -614,6 +617,26 @@ mod tests {
             run(&repo::root(), &fixture::PROJECT, &["run", "--frobnicate"]),
             ExitCode::from(2)
         );
+    }
+
+    #[test]
+    fn the_caller_adds_a_subcommand() {
+        const OWN: Subcommand = Subcommand {
+            command: Command {
+                name: "own",
+                about: "",
+                subcommands: &[],
+            },
+            cli: |about| clap::Command::new("own").about(about).arg(keep()),
+            run: |_, matches| ExitCode::from(7 + u8::from(matches.get_flag("keep"))),
+        };
+        let project = Project {
+            commands: &[OWN],
+            ..fixture::PROJECT
+        };
+        for (args, code) in [(&["own"][..], 7), (&["own", "--keep"], 8)] {
+            assert_eq!(run(&repo::root(), &project, args), ExitCode::from(code));
+        }
     }
 
     #[test]

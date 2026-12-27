@@ -16,8 +16,7 @@ use crate::common::repo::{self, Tree};
 use crate::common::sources::{Inventory, Problems, inventory, roots};
 use crate::common::workspace;
 
-/// The columns and kinds of open obligations, the words of verified states,
-/// the latest stage, the release after the one in work, and `open.json`.
+/// The columns and kinds of open obligations and the words of verified states.
 const COLUMNS: [&str; 5] = ["Obligation", "Kind", "Verified state", "Carrier", "Stage"];
 const KINDS: [&str; 5] = ["code", "unsafe", "assembly", "mmio", "register-state"];
 const STATES: [&str; 4] = ["Reads and writes", "Reads", "Writes", "Neither"];
@@ -969,6 +968,22 @@ mod tests {
     }
 
     #[test]
+    fn the_layout_gives_the_contracts_and_the_latest_stage() {
+        let layout = Layout {
+            contracts: "specs",
+            stage_limit: "0.1",
+            ..LAYOUT
+        };
+        let contract = contract(&[
+            "| `kernel/demo/src/lib.rs#f` | `code` | - | The planned target demo-entry | 0.2 |",
+        ]);
+        let tree = tree(&[("specs/memory/demo/contract.md", &contract)]);
+        let problems = check(&tree, &roots(&[]), &layout).1;
+        let late = "kernel/demo/src/lib.rs#f: stage 0.2, later than 0.1";
+        assert!(problems.contains(late), "{problems:?}");
+    }
+
+    #[test]
     fn an_open_json_that_differs_from_the_contracts_fails() {
         let contract = contract(&[
             "| `kernel/demo/src/lib.rs#f` | `code` | - | The planned target demo-entry | 0.2 |",
@@ -1076,6 +1091,7 @@ mod tests {
             "docs/domains/contract.md",
             "docs/domains/ipc/contract.md",
             "docs/domains/ipc/channel/x/contract.md",
+            "docs/domains-old/ipc/channel/contract.md",
         ] {
             assert_eq!(
                 obligations_of(&[(path, &demo)]).0,

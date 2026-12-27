@@ -66,7 +66,8 @@ mod tests {
 
     #[test]
     fn the_layouts_of_the_tests_of_the_gate_are_those_of_krepi() {
-        assert_eq!(Layout::PRODUCTION, PRODUCTION);
-        assert_eq!(Layout::CALIBRATION, CALIBRATION);
+        let project = crate::krepi::PROJECT;
+        assert_eq!(Layout::PRODUCTION, project.production);
+        assert_eq!(Layout::CALIBRATION, project.calibration);
     }
 }
