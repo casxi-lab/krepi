@@ -229,13 +229,18 @@ abbrev takenAs (s s' : State) (i : Nat) (address : UInt64) : Prop :=
     (s'.spaceAt i).head = (s.spaceAt i).head
 
 /-- **A frame leaves the free stack from its top and returns with its zero plan alone**
-(`Configuration and the page pool`; `Acknowledgement and reclamation`, Reclamation; VM-R09). Before
-the boot of the root every frame is on the stack, the lowest on top. `Pool::take` changes what
-`takenAs` states, and a commit takes frames from the top as well. A call puts a frame on the free
-stack exactly when it is the `acknowledge` of the zero plan of that frame, which changes what
-`returnedAs` states; so the frame and its quota return together, and only after its unmap or the
-reset of the tables. No other call and no step of another component changes the pool. -/
+(`Configuration and the page pool`; `Acknowledgement and reclamation`, Reclamation; VM-R09). The
+pool of the boot has the frames from the base that the carving gives, as many as `pool_pages`
+counts, and before the boot of the root every one of them is on the stack, the lowest on top.
+`Pool::take` changes what `takenAs` states, and a commit takes frames from the top as well. A call
+puts a frame on the free stack exactly when it is the `acknowledge` of the zero plan of that frame,
+which changes what `returnedAs` states; so the frame and its quota return together, and only after
+its unmap or the reset of the tables. No other call and no step of another component changes the
+pool. -/
 def FramesReturnZeroed : Prop :=
+  (∀ (kernel : Objects.Kernel) (config : Config) (base : UInt64) (contents : List Nat),
+    let pool := (State.init kernel config base contents).pool
+    pool.base = base ∧ pool.frames = config.poolPages.toNat) ∧
   (∀ s : State, s.Initial → s.pool.stack = List.range s.pool.frames) ∧
   (∀ (s s' : State) (process : ObjectRef) (address : UInt64), s.Holds → s.Loading process →
     s.take process = .ok (s', address) → takenAs s s' process.slot.toNat address) ∧
@@ -315,8 +320,9 @@ def completes (process : ObjectRef) (call : State → Except Error (State × Ste
 destruction`, Steps; `Work bounds`; VM-R06, VM-R07). For a process without a plan in flight, by
 its calls without the steps of others in between:
 
-- a `release` of a region has the run that `releasedAs` states, and from its write-back on the
-  region is pending. A region of $n$ pages that is live leaves the table within
+- a `release` of a region has the run that `releasedAs` states, and from its write-back on, before
+  the first of its plans is executed, the region is pending with its progress at the end of the
+  pages of the step. A region of $n$ pages that is live leaves the table within
   $\lceil n / 64 \rceil$ calls, one whose release has begun within those of the pages after its
   progress, and at least one; then no page of its range is mapped, the usage of committed VM pages
   is lower by exactly the count that the region had, and the other regions and mapped pages are as
@@ -328,10 +334,10 @@ its calls without the steps of others in between:
   that of private pages of loaded images when the creation of the process has taken every page that
   it charged and none is outside the pool.
 
-And in every state in which a step of a revocation has `left` frames still to return, whatever the
-other processes have taken from the pool or returned to it since the step began, the rest of the
-step gives the zero plans of the first `left` frames of the chain, in its order, and then `Again`,
-and leaves no plan in flight. -/
+And in every state in which a step of a revocation may still take `left` frames, whatever the other
+processes have taken from the pool or returned to it since the step began, the rest of the step
+gives the zero plans of the first `left` frames of the chain, or of all of them when it has fewer,
+in its order, and then `Again`, and leaves no plan in flight. -/
 def LongOperationsComplete : Prop :=
   (∀ (s : State) (process : ObjectRef), s.Holds →
     let i := process.slot.toNat
@@ -343,7 +349,8 @@ def LongOperationsComplete : Prop :=
           | .live => 0
           | .pending n => n
         (∃ given ∈ (s.release process address false).toOption,
-          (∀ q ∈ (given.1.spaceAt i).head.regions, q.start = region.start → q.phase ≠ .live) ∧
+          (∀ q ∈ (given.1.spaceAt i).head.regions, q.start = region.start →
+            q.phase = .pending (min region.pages (done + 64))) ∧
             ∃ r ∈ runOf process MOST_PLANS given, releasedAs s i region done r) ∧
         ∀ calls : Nat, 1 ≤ calls → region.pages ≤ done + 64 * calls →
           ∃ t ∈ completes process (·.release process address false) calls s,
@@ -410,8 +417,9 @@ they were, and the bytes of every frame but that of an acknowledged zero plan. O
   take, but for `Pool::take`;
 - only an `acknowledge` changes the leaf of a page, and only that of the page in flight;
 - a region stays as it is unless it holds the address at which the call works; none has another
-  start or other pages than before, but that of a `reserve`; and only the `revoke_step` that finds
-  an empty chain frees every row;
+  start or other pages than before, but that of a `reserve`; only a `release` changes the phase of
+  one, so no acknowledgement moves its progress; and only the `revoke_step` that finds an empty
+  chain frees every row;
 - the slots and the number of tables change only with a commit, and the slots at the end of a
   revocation;
 - the pool changes only with `Pool::take`, a commit and the acknowledgement of a zero plan, and the
@@ -438,7 +446,8 @@ def WritesWithin : Prop :=
     (c.entry = .revokeStep ∧ s.pool.chainAt i = [] ∨
       (∀ r ∈ x.head.regions, r ∉ y.head.regions → (placeOf s c).any (covers r) = true) ∧
       (∀ r ∈ y.head.regions, c.entry = .reserve ∨ ∃ q ∈ x.head.regions, q.start = r.start ∧
-        q.pages = r.pages ∧ (q = r ∨ (placeOf s c).any (covers q) = true)) ∧
+        q.pages = r.pages ∧ (c.entry = .release ∨ q.phase = r.phase) ∧
+        (q = r ∨ (placeOf s c).any (covers q) = true)) ∧
       (c.entry = .commit ∨ y.head.slots = x.head.slots)) ∧
     (c.entry = .commit ∨ y.tables = x.tables) ∧
     (c.entry = .take ∨ c.entry = .commit ∨ returns.isSome = true ∨ s'.pool = s.pool) ∧

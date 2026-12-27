@@ -110,7 +110,9 @@ def ACROSS : Except Error (List Plan × Step × State) :=
 on the two sides of a 2 MiB boundary. The commit gives one map plan for each page, writable and not
 executable, to the two lowest frames of a new pool, and then `ok`; the frames read 0; the VM head
 records the slots 0 and 1; and 3 tables more are in use, the level 2 table of the window and the
-level 3 table of each slot. A store to the second page then writes its frame alone. -/
+level 3 table of each slot. A store to the second page then writes its frame alone. And "a commit of
+512 pages succeeds": it gives the map of its first page to the lowest frame, takes 512 of 513 frames
+and charges 512 pages. -/
 def CommitsAccepted : Prop :=
   left ACROSS =
       .ok ⟨[.map 0x40401FF000 0 .userReadWrite, .map 0x4040200000 1 .userReadWrite], .done,
@@ -119,7 +121,10 @@ def CommitsAccepted : Prop :=
         ⟨9, 2, 0⟩,
         ⟨0x100000, 9, [2, 3, 4, 5, 6, 7, 8], [[⟨1, .committed⟩, ⟨0, .committed⟩], [], []]⟩,
         [0, 0, 0, 0, 0, 0, 0, 0, 0]⟩ ∧
-    (stepped (ended ACROSS) (.write P 0x4040200 0xa5)).contents = [0, 0xa5, 0, 0, 0, 0, 0, 0, 0]
+    (stepped (ended ACROSS) (.write P 0x4040200 0xa5)).contents = [0, 0xa5, 0, 0, 0, 0, 0, 0, 0] ∧
+    ((reserved (start 513 2 513 513) 0x4040000000 512).commit P 0x4040000000 512 false).map
+        (fun (s, step) => (step, s.pool.stack, (s.recordAt 0).get .committedPages)) =
+      .ok (.plan (.map 0x4040000000 0 .userReadWrite), [512], ⟨513, 512, 0⟩)
 
 /-- **VM-R02, rejected.** Criterion: "one of 513 is refused", here in a region of 1024 pages, with
 `Length`. And the rule of the requirement that a commit "refuses and changes nothing" when it does
@@ -144,12 +149,17 @@ def toBound (s : State) : Except Error (Step × ItemQuota × Except Error Step) 
 refused with its error": a commit of 3 pages with a limit of 3 pages, with a cap of 3, with 2 free
 tables, which are the two that it needs, and with 3 free frames, each of the four with room by the
 other three; and then of one page more, `QuotaExceeded`, `CommitLimit`, `OutOfTables` and
-`OutOfPages`. -/
+`OutOfPages`. And the rule of the requirement on where the limits come from, here with a capacity
+record of 8 pages for the root and a cap of 7: the `Config` has both; P, created with a share of 3,
+has the limit 3; and the root has the 2 that the shares of P and Q leave it. -/
 def LimitsAccepted : Prop :=
   [start 9 2 9 3, start 9 2 3 9, stepped (start 9 2 9 9) (.tables P 29), start 3 2 9 9].map
       toBound =
     [.ok (.done, ⟨3, 3, 0⟩, .error .quotaExceeded), .ok (.done, ⟨9, 3, 0⟩, .error .commitLimit),
-      .ok (.done, ⟨9, 3, 0⟩, .error .outOfTables), .ok (.done, ⟨9, 3, 0⟩, .error .outOfPages)]
+      .ok (.done, ⟨9, 3, 0⟩, .error .outOfTables), .ok (.done, ⟨9, 3, 0⟩, .error .outOfPages)] ∧
+    ((start 9 2 7 3).config.rootVmPages, (start 9 2 7 3).config.vmPageCap) = (8, 7) ∧
+    [0, 2].map (fun i => ((start 9 2 7 3).recordAt i).get .committedPages) =
+      [⟨3, 0, 0⟩, ⟨2, 0, 0⟩]
 
 /-- **VM-R03, rejected.** Criterion: "a commit that breaks two limits gets the error of the
 earlier", here of 3 pages: beyond a limit and a cap of 2, `QuotaExceeded`; beyond a cap of 2 with

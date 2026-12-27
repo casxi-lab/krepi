@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hash": "93b2beda48d2b1a707124402c5caafc22ff60f87",
+  "hash": "7cd837c751307bf86e655262e193f59538e87c51",
   "statements": [
     {
       "name": "Krepi.SpecProperties.Fdt.CheckFdtWellFormed",
@@ -8711,6 +8711,12 @@
     {
       "name": "Krepi.SpecProperties.Vm.OthersProject",
       "theorem": "Krepi.Proofs.Vm.Align.othersProject",
+      "module": "Krepi.Proofs.Vm.Align",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OthersWriteWithin",
+      "theorem": "Krepi.Proofs.Vm.Align.othersWriteWithin",
       "module": "Krepi.Proofs.Vm.Align",
       "state": "planned"
     },

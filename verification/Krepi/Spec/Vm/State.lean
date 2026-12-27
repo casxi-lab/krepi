@@ -110,7 +110,7 @@ structure Work where
 - an `mprotect`, whose page has two as well: its unmap, and its map with the kind `kind`,
   which is in flight when `mapping`;
 - a step of a revocation, with the frame of the zero plan in flight, the head of the
-  chain, and the number `left` of the frames that the step still returns, that one among
+  chain, and the number `left` of the frames that the step may still take, that one among
   them. -/
 inductive Cursor where
   | commit (work : Work)

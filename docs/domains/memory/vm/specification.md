@@ -50,14 +50,14 @@ The invariants, the properties and the alignment are stated in
 [`verification/Krepi/SpecTests/Vm/`](../../../../verification/Krepi/SpecTests/Vm/),
 all on the statement side. Each proposition that a theorem is to prove is a
 definition there, registered in
-[`verification/statements.json`](../../../../verification/statements.json), 149
-in all: 111 of the invariants, 8 properties, 10 of the alignment and 20
+[`verification/statements.json`](../../../../verification/statements.json), 150
+in all: 111 of the invariants, 8 properties, 11 of the alignment and 20
 specification tests. Its theorem below
 [`verification/Krepi/Proofs/Vm/`](../../../../verification/Krepi/Proofs/Vm/)
 has the name of the statement with a small first letter ([statements and
 proofs](../../../formal-verification.md#statements-and-proofs)). The 83
 witnesses that the specification is not vacuous are proved in the three modules
-`Pool`, `Operations` and `Steps` below `Witnesses`, and four more beside the
+`Pool`, `Operations` and `Steps` below `Witnesses`, and five more beside the
 specification tests ([Witnesses](#witnesses)).
 [`Krepi.SpecTests.Vm.Replay`](../../../../verification/Krepi/SpecTests/Vm/Replay.lean)
 replays the cases of the [vector
@@ -207,7 +207,7 @@ operation in progress, and `Cursor.plan` the plan in flight that follows from
 it: a commit, a decommit, an `mprotect` or a step of a release with its `Work`,
 the region, the page in flight, the end of its pages and the frame of that
 page; or a step of a revocation with the frame in flight and the number of the
-frames that it still returns.
+frames that it may still take.
 
 Each of these fields is a **local abstraction**, as much of the state of
 another component as the rules of this one read or write. The component named
@@ -302,9 +302,10 @@ region falls by one, it leaves the chain for the top of the free stack and the
 cursor moves on, all in one step of the state, so that no state has a page
 credited and its frame not back.
 
-`State.revokeStep` gives the zero plan of the head of the chain, the first of
-at most `RELEASE_BATCH` frames; the acknowledgement of the last of them gives
-`Again`, also when the chain is then empty. With an empty chain it writes
+`State.revokeStep` gives the zero plan of the head of the chain, the first of at
+most `RELEASE_BATCH` frames, the number that it writes into the cursor whatever
+the length of the chain; the acknowledgement of the last of them gives `Again`,
+also when the chain is then empty. With an empty chain it writes
 `Regions::new()` into the VM head and gives the result. Neither entry has a
 fault-injection point, since both follow plans that have been executed.
 
@@ -390,7 +391,8 @@ start is a multiple of 4096, whose end is within the physical addresses and
 whose frames are zero. `State.Reachable` holds of the states that successful
 calls of the entries and steps of other components reach from them, in any
 order. `fixtureReached` and `premisesDistinguish` give, for every kind of step
-of another component, a state on which it is enabled ([Witnesses](#witnesses)).
+of another component, a state on which it is enabled, and `premisesRefuse` two
+that a premise refuses ([Witnesses](#witnesses)).
 The specifications of the lifecycle component and of the composition are to
 align their transactions with these steps. The steps that make up a creation or
 a destruction are not composed here into one operation; that composition
@@ -470,8 +472,8 @@ build such a state.
 - A step of a release has its pages in a pending region, up to its progress,
   and its page has the frame in flight.
 - A step of a revocation is that of a process whose tables have been reset: its
-  frame heads the chain, and the step returns at least that one, at most
-  `RELEASE_BATCH` and no more than the chain has.
+  frame heads the chain, and the number of the frames that it may still take is
+  at least that one and at most `RELEASE_BATCH`. The chain can have fewer.
 
 The slot of an `mprotect` is a clause of its own because, between its two
 plans, its page is not mapped: `State.TablesCounted` then says nothing of it,
@@ -490,14 +492,14 @@ page is mapped when the cursor is written.
 and
 [`Properties.lean`](../../../../verification/Krepi/SpecProperties/Vm/Properties.lean):
 eight properties of the entries. Each takes a state that keeps the invariants,
-but the first clause of `FramesReturnZeroed`, on the states before the boot,
-and the clause of `check_config`. The expected values are written from the
-contract, with its numbers, and not by the checks of the specification. The
-subject of several is the **run** of a call (`runOf`): the call, and then the
-execution and the `acknowledge` of each plan that it and its acknowledgements
-give, until one gives `Again` or a result, within `MOST_PLANS` = 1,024 plans,
-two for each page of a decommit or an `mprotect` of 512 pages. A run has no
-step of another process between two of its plans.
+but the first two clauses of `FramesReturnZeroed`, on the start of the pool and
+on the states before the boot, and the clause of `check_config`. The expected
+values are written from the contract, with its numbers, and not by the checks of
+the specification. The subject of several is the **run** of a call (`runOf`):
+the call, and then the execution and the `acknowledge` of each plan that it and
+its acknowledgements give, until one gives `Again` or a result, within
+`MOST_PLANS` = 1,024 plans, two for each page of a decommit or an `mprotect` of
+512 pages. A run has no step of another process between two of its plans.
 
 - `ErrorsAsListed`: for any reference and any arguments, `Pool::take` and each
   of the five operations give the error of the first row of their table whose
@@ -537,18 +539,19 @@ step of another process between two of its plans.
   that kind, and no other plan; at the end every page of the range has its
   frame and the kind asked for, and nothing but these leaves has changed
   (`protectedAs`).
-- `FramesReturnZeroed`: before the boot of the root every frame is on the
-  stack, the lowest on top. With `State.Loading`, `Pool::take` gives the
-  address of the top frame, which reads 0 and becomes the head of the chain as
-  a loaded frame, one page less is charged and not yet taken, and the VM head
-  stays (`takenAs`). A call puts a frame on the free stack exactly when it is
-  the `acknowledge` of the zero plan of that frame: the process held it, no
-  page of any process maps it, before or after, it reads 0, it leaves the
-  chain, whose other frames keep their order, for the top of the stack, and the
-  ordinary usage of the item of its kind falls by one page, with the limits,
-  the control usages and the other item as they were (`returnedAs`). A take and
-  a commit take frames from the top alone; every other call, and every step of
-  another component, leaves the pool as it was.
+- `FramesReturnZeroed`: the pool of `State.init` starts at the base that it is
+  given and has as many frames as `pool_pages` counts, and before the boot of
+  the root every frame is on the stack, the lowest on top. With `State.Loading`,
+  `Pool::take` gives the address of the top frame, which reads 0 and becomes the
+  head of the chain as a loaded frame, one page less is charged and not yet
+  taken, and the VM head stays (`takenAs`). A call puts a frame on the free
+  stack exactly when it is the `acknowledge` of the zero plan of that frame: the
+  process held it, no page of any process maps it, before or after, it reads 0,
+  it leaves the chain, whose other frames keep their order, for the top of the
+  stack, and the ordinary usage of the item of its kind falls by one page, with
+  the limits, the control usages and the other item as they were (`returnedAs`).
+  A take and a commit take frames from the top alone; every other call, and
+  every step of another component, leaves the pool as it was.
 - `NeverExecutable`: no page of a process maps a frame of the pool with a kind
   that executes at EL0 or EL1; no plan that a call gives maps a frame with such
   a kind; and an `mprotect` with the execute bit is refused, with
@@ -559,7 +562,8 @@ step of another process between two of its plans.
   next 64 at most, in address order, and then the result, without the region,
   when its pages are all examined or its count is 0, and otherwise `Again`, the
   region pending at the new progress with the count of the frames left. From
-  its write-back on the region is not live. A region of $n$ pages, of which $d$
+  its write-back on, before the first of its plans is executed, the region is
+  pending at that progress. A region of $n$ pages, of which $d$
   have been examined, leaves the table within $\lceil (n - d) / 64 \rceil$
   calls, and at least one; then no page of its range is mapped, the usage is
   lower by exactly the count that it had, and the other regions and pages are
@@ -569,17 +573,18 @@ step of another process between two of its plans.
   calls: it holds no frame, its VM head is empty and its usage of committed VM
   pages is 0, and so is that of private pages of loaded images when it has no
   page to take and none outside the pool ([Limits](#limits)). And in every
-  state in which a step of a revocation has `left` frames still to return,
-  whatever other processes have taken or returned since the step began, the
-  rest of the step gives the zero plans of the first `left` frames of the chain
-  and then `Again`, and leaves no cursor.
+  state in which a step of a revocation may still take `left` frames, whatever
+  other processes have taken or returned since the step began, the rest of the
+  step gives the zero plans of the first `left` frames of the chain, or of all
+  of them when it has fewer, and then `Again`, and leaves no cursor.
 - `WritesWithin`: a call that succeeds under its premise leaves the `Config`,
   the range of the pool and, of every other process, the space, the chain, the
   quota record and the abstract counts as they were, and the bytes of every
   frame but that of an acknowledged zero plan. Of its own process, only an
-  `acknowledge` changes a leaf, that of the page in flight alone; a region
-  stays as it is unless it holds the address at which the call works, none has
-  another start or other pages than before but that of a `reserve`, and only
+  `acknowledge` changes a leaf, that of the page in flight alone; a region stays
+  as it is unless it holds the address at which the call works, none has another
+  start or other pages than before but that of a `reserve`, only a `release`
+  changes the phase of one, so no acknowledgement moves its progress, and only
   the `revoke_step` that finds an empty chain frees every row; the slots change
   only with a commit and at the end of a revocation, and the number of tables
   only with a commit; the reset and the pages outside the pool stay, and those
@@ -595,10 +600,11 @@ step of another process between two of its plans.
 and
 [`AlignCreation.lean`](../../../../verification/Krepi/SpecProperties/Vm/AlignCreation.lean):
 the transactions projected to the composed layer of the [objects
-specification](../../objects-capabilities/objects/specification.md#kernel), two
-relations of constants with the [loading
-component](../../runtime-sdk/dispatch/specification.md#loader-validate), and
-the local abstractions aligned with the table set of the [page-tables
+specification](../../objects-capabilities/objects/specification.md#kernel), what
+the steps of the other components leave of this one, two relations of constants
+with the [loading
+component](../../runtime-sdk/dispatch/specification.md#loader-validate), and the
+local abstractions aligned with the table set of the [page-tables
 specification](../page-tables/specification.md#tables) and with the commit of
 the [creation
 specification](../../objects-capabilities/creation/specification.md#commit).
@@ -616,6 +622,20 @@ specification](../../objects-capabilities/creation/specification.md#commit).
 - `OthersProject`: on every state, `Pool::take`, `reserve`, `decommit`,
   `mprotect`, a step of `release` and one of `revoke_step` leave the state of
   the objects component as it was.
+- `OthersWriteWithin`: on a state that keeps the invariants, a step of
+  `State.other` leaves the `Config`, changes the state of the objects component
+  only by the action that it is (`kernelBy`), and the bytes only of the frame
+  that it copies to or stores to (`filledBy`). The space of each process is as
+  before but for the fields that the kind of step writes (`spaceBy`): the
+  tables in use with `tables`; the leaf of the page mapped with `mapLoaded`;
+  the leaves, the tables and the mark of the reset with `reset`, which leaves
+  the region table, its slots and its cursor; and with a step of the objects
+  component only the space of a process that it creates, which has
+  `Regions::new()`, no leaf and the root table alone, and that of a slot that
+  it frees, which is empty. And a root that the step creates has the limit of
+  committed VM pages `root_vm_pages` of the `Config`. What the step writes in
+  those fields is its definition ([Composed](#composed)); the pool stays by
+  `FramesReturnZeroed`.
 - `WindowAboveImages`: the VM window starts at `IMAGE_END`, the end of the
   largest image window. For limits that the boot accepts, the image window of a
   child ends at or below that start, and so does every segment of a plan that
@@ -695,9 +715,9 @@ compare no states there.
 | --- | --- | --- |
 | `RegionsAccepted` | VM-R01 | With regions on the pages 0 to 1 and 5 to 8 of the window, a `reserve` at 0 of 3 pages starts at page 2, one of 4 pages at page 9; one of the last page of the window fills the fourth and last row; each adds its region alone |
 | `RegionsRejected` | VM-R01 | 2 pages from the last page, and the page before the window, are `Window`; a range that meets a pending region in one page is `Overlap`; and a third region in a table of 2 rows is `RegionTableFull` |
-| `CommitsAccepted` | VM-R02 | A commit of two pages on the two sides of a 2 MiB boundary: one map for each, read-write, on the two lowest frames, which read 0; the slots 0 and 1 and 3 tables more; and a store to the second page writes its frame alone |
+| `CommitsAccepted` | VM-R02 | A commit of two pages on the two sides of a 2 MiB boundary: one map for each, read-write, on the two lowest frames, which read 0; the slots 0 and 1 and 3 tables more; and a store to the second page writes its frame alone. A commit of 512 pages gives its first plan, takes the 512 lowest frames of 513 and charges 512 pages |
 | `CommitsRejected` | VM-R02 | 513 pages are `Length`; 3 pages of which the last alone is committed are `AlreadyCommitted` |
-| `LimitsAccepted` | VM-R03 | A commit of 3 pages that exactly fills the limit, the cap, the free tables or the free frames, each in turn, succeeds, and one page more is `QuotaExceeded`, `CommitLimit`, `OutOfTables` or `OutOfPages` |
+| `LimitsAccepted` | VM-R03 | A commit of 3 pages that exactly fills the limit, the cap, the free tables or the free frames, each in turn, succeeds, and one page more is `QuotaExceeded`, `CommitLimit`, `OutOfTables` or `OutOfPages`. From a record with 8 pages for the root and a cap of 7, the `Config` has both, a child with a share of 3 has the limit 3 and the root what its shares leave |
 | `LimitsRejected` | VM-R03 | Of two limits broken together, the limit and the cap, the cap and the tables, and the tables and the frames, the earlier decides |
 | `DecommitsAccepted` | VM-R04 | The decommit of the middle one of 3 pages, whose frame holds bytes: its unmap and the zero plan; the frame on top of the stack at 0, the usage lower by one, the region and the other pages as before; no store reaches the page; and the next commit takes the same frame, which reads 0 |
 | `DecommitsRejected` | VM-R04 | 3 pages of which the last is not committed, and a second decommit of a page, are `NotCommitted`; one page beyond the region is `RegionBounds` |
@@ -748,14 +768,18 @@ With `fixtureReached`, `premisesDistinguish` shows that every kind of step of
 another component has a state on which it is enabled, so no premise of
 `State.other` excludes a step altogether.
 
-Four more theorems at the end of
-[`Builder.lean`](../../../../verification/Krepi/SpecTests/Vm/Builder.lean) need
-the invariants, which the modules of the specification do not import; they are
-not registered as witnesses. `commitInFlightHolds`, `mprotectBetweenPlansHolds`
+Five more theorems at the end of
+[`Builder.lean`](../../../../verification/Krepi/SpecTests/Vm/Builder.lean) are
+not registered as witnesses. Four need the invariants, which the modules of the
+specification do not import: `commitInFlightHolds`, `mprotectBetweenPlansHolds`
 and `resetCountHolds` show that the states between two plans of a commit,
 between the two plans of an `mprotect`, and after a reset with a count above 0
 keep the invariants; and `propertiesApply` that the premises of each property
-hold together with a call of which its conclusion speaks.
+hold together with a call of which its conclusion speaks. The fifth,
+`premisesRefuse`, shows two steps that the objects component allows and a
+premise of `State.other` refuses: the boot of the root with a limit of committed
+pages that is not `root_vm_pages`, one more and one less, and the reap of a
+process whose region table still has a row.
 
 ## Design decisions
 
@@ -837,15 +861,17 @@ carries it:
   does what decides whether a call that ended with `Again` is made again, a
   matter of the
   [dispatch](../../runtime-sdk/dispatch/contract.md#execution-again).
-- **The steps of the other components.** No statement says that a step of
-  `State.other` has exactly the premises of what its component does. A premise
-  wider than that only leaves more to prove in `Other<Invariant>`; one narrower
-  would leave out states that the component reaches, of which `ReachableHolds`
-  would then say nothing. The table of [Composed](#composed) gives the rule
-  behind each premise, and `fixtureReached` and `premisesDistinguish` show that
-  each kind of step is possible with the result written there. That every
-  transaction of these components is such a step is to be stated by the
-  specification of the lifecycle component and with the composition.
+- **The steps of the other components.** `OthersWriteWithin` states what a step
+  of `State.other` leaves alone, and the statements `Other<Invariant>` that it
+  keeps the invariants. No statement says that such a step has exactly the
+  premises of what its component does. A premise wider than that only leaves
+  more to prove in `Other<Invariant>`; one narrower would leave out states that
+  the component reaches, of which `ReachableHolds` would then say nothing. The
+  table of [Composed](#composed) gives the rule behind each premise, and
+  `fixtureReached` and `premisesDistinguish` show that each kind of step is
+  possible with the result written there. That every transaction of these
+  components is such a step is to be stated by the specification of the
+  lifecycle component and with the composition.
 - **Reads.** `WritesWithin` states what an operation writes. That an operation
   reads no page and no frame of another process is no statement here: the
   entries compute their results from the resolution of the reference, the
@@ -992,10 +1018,10 @@ criterion of [VM-R01](#vm-r01) names the other rejections.
 | The pool that `Pool::new` gives | `FramesReturnZeroed`, `InitOneHolder` | `poolNewOk` | `ConfigurationsAccepted` | `vm-1`, by the frames that its commits take |
 | The number of `Pool::free`; the frame of `Pool::next` | `TakesMatchCreation`; `PrivatePagesInOrder` | `poolFreeOk`; `poolNextOk` | None | `vm-1`, for the number |
 | The address that `Pool::take` gives, and the private pages to take | `FramesReturnZeroed` with `takenAs`, `TakesMatchCreation` | `poolTakeOk` | `RevocationsAccepted`, for the frame | None |
-| The empty VM head | `LongOperationsComplete`, at a completion; the invariants of a new process, `Other<Invariant>` | `regionsNewOk` | `RevocationsAccepted` | None |
+| The empty VM head | `LongOperationsComplete`, at a completion; `OthersWriteWithin`, for a new process | `regionsNewOk` | `RevocationsAccepted` | None |
 | The start of a region, and its row | `ReservePlaces` | `reserveOk` | `RegionsAccepted` | `vm-1`, `vm-authority-5` |
 | The count of a row | `State.CountsExact`; `CommitMapsZeroPages`, `RangesChangeAsAsked`, `LongOperationsComplete` | `commitOk`, `decommitOk`, `releaseOk` | `CommitsAccepted`, `DecommitsAccepted`, `ReleasesAccepted` | `vm-failures-2` |
-| The phase and the progress of a row, and the end of the region | `LongOperationsComplete`, `State.PendingSwept` | `releaseOk`, `pendingRegionsAlternate`, `emptyRegionReleases` | `ReleasesAccepted`, `ReleasesRejected` | `vm-failures-2`, `vm-failures-3` |
+| The phase and the progress of a row, and the end of the region | `LongOperationsComplete`, `WritesWithin`, `State.PendingSwept` | `releaseOk`, `pendingRegionsAlternate`, `emptyRegionReleases` | `ReleasesAccepted`, `ReleasesRejected` | `vm-failures-2`, `vm-failures-3` |
 | The 2 MiB slots and the tables in use | `CommitMapsZeroPages`, `State.TablesCounted`, `WritesWithin`; `PlansApply`, `OthersKeepTables` | `commitOk`, `tablesAtBound` | `CommitsAccepted`, `LimitsAccepted` | None |
 | The cursor | `State.CursorSettled`; the runs of `CommitMapsZeroPages`, `RangesChangeAsAsked` and `LongOperationsComplete`, whose second part is about the steps of a revocation; `FramesReturnZeroed` for a take | `acknowledgeOk`, `revokeStepOk` | `ReleasesRejected` | `vm-1`, `vm-failures-2` |
 | The plans, `Again` and the result | The same runs; `PlansApply` | `acknowledgeOk` and the successes of the operations | `CommitsAccepted`, `DecommitsAccepted`, `ProtectionsAccepted`, `ReleasesAccepted`, `RevocationsAccepted` | `vm-1`, `vm-failures-4` |
@@ -1003,7 +1029,7 @@ criterion of [VM-R01](#vm-r01) names the other rejections.
 | The bytes of a frame | `State.FreeFramesZero`, `FramesReturnZeroed`, `CommitMapsZeroPages`, `RangesChangeAsAsked`, `WritesWithin` | `commitOk`, `decommitOk` | `DecommitsAccepted`, `FramesAccepted`, `RevocationsRejected` | `vm-1`, `vm-4`, `vm-failures-3`, `vm-failures-4` |
 | The free stack and the chains | `FramesReturnZeroed`, `CommitMapsZeroPages`, `RangesChangeAsAsked`, `LongOperationsComplete`, `State.OneHolder` | `commitOk`, `decommitOk`, `revokeStepOk` | `CommitsAccepted`, `ReleasesAccepted`, `RevocationsAccepted` | `vm-1`, `vm-failures-4` |
 | The usages of the two items, and the rest of the quota record | `CommitProjects`, `AcknowledgeProjects`, `OthersProject`; `State.UsageCounted`; `WritesWithin` with `countOf` | `commitOk`, `decommitOk`, `revokeStepOk` | `LimitsAccepted`, `ReleasesAccepted`, `RevocationsAccepted` | `vm-1`, `vm-4`, `vm-failures-2`, `vm-failures-3`, `vm-failures-4` |
-| The fields of the other processes | `WritesWithin` | `otherProcessInterleaves` | `RevocationsRejected`, `FramesAccepted` | `vm-1`, `vm-failures-4` |
+| The fields of the other processes, and those of every process after a step of another component | `WritesWithin`; `OthersWriteWithin` | `otherProcessInterleaves`; `premisesDistinguish` | `RevocationsRejected`, `FramesAccepted` | `vm-1`, `vm-failures-4` |
 
 ## Contract correspondence
 
@@ -1043,12 +1069,12 @@ The sections of the contract:
 | [Revocation at process destruction](contract.md#revocation-at-process-destruction) | `State.revokeStep`, the branch of a revocation in `State.acknowledge`; the premise `State.Reset`; `LongOperationsComplete` |
 | [Acknowledgement and reclamation](contract.md#acknowledgement-and-reclamation) | `Cursor.plan`, `State.give`, `State.settle`, `State.acknowledge`, `State.returnFrame`, `State.returnPage`; `State.CursorSettled`, `FramesReturnZeroed`, `PlansApply`. The execution of a plan and the plan `Copy` are not in the entries |
 | [Tables and extents](contract.md#tables-and-extents) | `slotOf`, `Regions.newSlots`, `Regions.newTables`, `TABLES_PER_SPACE`; `State.TablesCounted`, `PlansApply` with `toBuild`, `ChildKeepsTables`. The extents belong to the page ownership table |
-| [Quotas](contract.md#quotas) | `State.count`, `FrameKind.item`, `State.checkQuota`, `State.checkCap`; `State.UsageCounted`, `CommitProjects`, `AcknowledgeProjects`, `OthersProject`; `State.admits` for the limit of the root |
+| [Quotas](contract.md#quotas) | `State.count`, `FrameKind.item`, `State.checkQuota`, `State.checkCap`; `State.UsageCounted`, `CommitProjects`, `AcknowledgeProjects`, `OthersProject`; `State.admits` and `OthersWriteWithin` for the limit of the root |
 | [Errors](contract.md#errors) | `Error`, `Error.name`, `Error.place`, `EntryPoint.errors`; `ErrorsAsListed`; the table below. The prototype's names have no definition |
 | [Check and execute](contract.md#check-and-execute) | The checks before the write of each entry; the argument `armed`; `WritesWithin`. The items of a write set are not counted ([Limits](#limits)) |
 | [Work bounds](contract.md#work-bounds) | `MAX_CALL_PAGES` and `RELEASE_BATCH` in `checkRange`, `State.release` and `State.revokeStep`; the numbers of calls of `LongOperationsComplete`, and `MOST_PLANS`. The numbers of steps of the code are not stated |
 | [Determinism](contract.md#determinism) | Every definition is a function of the state and the arguments; `ReservePlaces` for the placement, `CommitMapsZeroPages` and `FramesReturnZeroed` for the order of the frames, `releasedAs` for that of the pages. The lowest free row is not in the state |
-| [State fields](contract.md#state-fields) | The table below; `Tokens.lean` |
+| [State fields](contract.md#state-fields) | The table below; `Tokens.lean`; `WritesWithin` and `OthersWriteWithin`, for what a call and a step of another component leave alone |
 | [Testing obligations](contract.md#testing-obligations) | The replay of the vectors through `Krepi.SpecTests.Vm.Replay`; the host tests and the QEMU tests are those of the implementation |
 | [Open obligations](contract.md#open-obligations) | None is stated as closed here |
 | [Legacy test vectors](contract.md#legacy-test-vectors) | The vector file, its [notation](#vector-notation) and its [disposition](#vector-disposition); `Krepi.SpecTests.Vm.Builder` for the fixture |
@@ -1144,7 +1170,7 @@ column names. The carriers are these:
 | 3. The pages of one process never share a frame with another process | `State.OneHolder`, `State.LeavesHeld` | `otherProcessInterleaves` | `FramesAccepted` | `vm-1` | - |
 | 4. Criterion: a committed page reads zero and takes a write | `CommitMapsZeroPages` | `commitOk`, `premisesDistinguish` for a store | `CommitsAccepted` | `vm-1` | The read and the write at EL0: the QEMU tests |
 | 5. Criterion: two processes commit at the same addresses and get distinct frames | `CommitMapsZeroPages`, `State.OneHolder` | `otherProcessInterleaves` | `FramesAccepted` | `vm-1` | - |
-| 6. Criterion: a commit of 512 pages succeeds and one of 513 is refused | `ErrorsAsListed`, by which no row of the form refuses 512; `CommitMapsZeroPages` for its run | `commitLength`, `commitNoRegion` | `CommitsRejected`; a guard of the builder runs a commit of 512 pages to its result | `vm-2`, for the refusal | - |
+| 6. Criterion: a commit of 512 pages succeeds and one of 513 is refused | `ErrorsAsListed`, by which no row of the form refuses 512; `CommitMapsZeroPages` for its run | `commitLength`, `commitNoRegion` | `CommitsAccepted`, `CommitsRejected`; a guard of the builder runs a commit of 512 pages to its result | `vm-2`, for the refusal | - |
 | 7. Criterion: the frozen vector of isolated zeroed regions | None: it is a case | None | None | `vm-1` | - |
 
 ### VM-R03
@@ -1154,9 +1180,9 @@ column names. The carriers are these:
 | Sentence | Governed by | Witnesses | Tests | Vectors | Carried elsewhere |
 | --- | --- | --- | --- | --- | --- |
 | 1. A commit beyond the limit of its item, the cap, the tables of the caller or the free frames is refused before any write, in this order | `ErrorsAsListed` with `commitTable`; the type of a result; `State.UsageCounted`, `State.TablesCounted` | `commitQuotaExceeded`, `commitCommitLimit`, `commitOutOfTables`, `commitOutOfPages`, `commitErrorOrder`, `usageAboveLimit` | `LimitsAccepted`, `LimitsRejected` | `vm-2`, `vm-3`, `vm-4` | That the code checks before it writes: the refinement |
-| 2. The limit of the root and the cap of each process come from the capacity record | `ErrorsAsListed`, the clause of `check_config`; `State.admits` for the root | `checkConfigOk`, `fixtureReached` | `ConfigurationsAccepted` | None | That the boot passes the `Config`: the boot wiring |
+| 2. The limit of the root and the cap of each process come from the capacity record | `ErrorsAsListed`, the clause of `check_config`; `OthersWriteWithin` for the root | `checkConfigOk`, `fixtureReached`, `premisesRefuse` | `ConfigurationsAccepted`, `LimitsAccepted` | None | That the boot passes the `Config`: the boot wiring |
 | 3. They are at least 1 MiB in the default record of every board | None | None | None | None | The host tests of the default records |
-| 4. The limit of a child is its share | None here: the step `spawn` of the [objects specification](../../objects-capabilities/objects/specification.md#kernel) splits it | `fixtureReached`, by the shares of P and Q | None | None | The shares of a creation: the creation specification, `CreationCharged` |
+| 4. The limit of a child is its share | None here: the step `spawn` of the [objects specification](../../objects-capabilities/objects/specification.md#kernel) splits it | `fixtureReached`, by the shares of P and Q | `LimitsAccepted` | None | The shares of a creation: the creation specification, `CreationCharged` |
 | 5. Criterion: commits at each limit succeed, and one page beyond each is refused with its error | `ErrorsAsListed` | `commitOk`, `tablesAtBound` | `LimitsAccepted` | `vm-2`, `vm-3`, `vm-4` | - |
 | 6. Criterion: a commit that breaks two limits gets the error of the earlier | `ErrorsAsListed` | `commitErrorOrder` | `LimitsRejected`, `RefusalsAccepted` | None | - |
 | 7. Criterion: the frozen vectors of quota and exhaustion | None: they are cases | None | None | `vm-2`, `vm-3`, `vm-4` | - |
@@ -1240,9 +1266,9 @@ column names. The carriers are these:
 | 1. Every frame has exactly one holder at any time, the pool or one process | `State.OneHolder` with its statements, `ReachableHolds` | `poolNewOk`, `commitOk`, `poolTakeOk` | `FramesAccepted` | `vm-1` | - |
 | 2. A frame that a process holds is mapped at most once at EL0, by that process | `State.LeavesHeld`; `LookupMatchesLeaves`, `PlansApply` for the tables | `commitOk` | `FramesAccepted` | None | That the tables of the process are those of its segment: the composition |
 | 3. It reaches another holder only after it has been unmapped or its tables reset, and zeroed | `FramesReturnZeroed` with `returnedAs`, `State.FreeFramesZero` | `decommitOk`, `releaseOk`, `revokeStepOk` | `FramesAccepted`, `RevocationsAccepted` | `vm-1`, `vm-failures-3` | The execution of the plans |
-| 4. No operation of one process changes the pages or the frames of another | `WritesWithin` | `otherProcessInterleaves` | `FramesAccepted`, `RevocationsRejected` | `vm-1`, `vm-failures-4` | - |
+| 4. No operation of one process changes the pages or the frames of another | `WritesWithin`; `OthersWriteWithin`, for a step of another component | `otherProcessInterleaves` | `FramesAccepted`, `RevocationsRejected` | `vm-1`, `vm-failures-4` | - |
 | 5. No operation of one process reads the pages or the frames of another | None: no statement speaks of a read. An operation computes its result from the resolution of its reference, the space, the chain and the quota record of its process, the capacities, the `Config` and the pool, of whose other frames it sees only whether enough are free (`OutOfPages`) | None | `FramesRejected`, by an address where the other alone has a region | None | That the code gives the result of these functions: the refinement |
-| 6. Criterion: the property test finds, after every step, one holder and at most one mapping for every frame, every free frame zero, and the bytes of a process unchanged by the operations of another | `ReachableHolds`, `WritesWithin` | None | `FramesAccepted` | None | The property test: the host tests |
+| 6. Criterion: the property test finds, after every step, one holder and at most one mapping for every frame, every free frame zero, and the bytes of a process unchanged by the operations of another | `ReachableHolds`, `WritesWithin`, `OthersWriteWithin` | None | `FramesAccepted` | None | The property test: the host tests |
 | 7. Criterion: the frozen vectors of isolation | None: they are cases | None | None | `vm-1`, `vm-4`, `vm-failures-4` | - |
 
 ### VM-R10

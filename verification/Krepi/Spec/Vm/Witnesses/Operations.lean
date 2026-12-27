@@ -167,8 +167,10 @@ theorem mprotectOk :
 /-- `release` of a region of 65 pages whose page 64 is committed: the first step finds
 none of its 64 pages committed, so it gives `Again` with the region pending and its
 progress at 64, and no plan; the second gives the unmap of page 64, the zero plan of its
-frame and the result, and leaves no region and no page charged. A region without a
-committed page goes in one step. -/
+frame and the result, and leaves no region and no page charged. With page 0 committed as
+well, the region is pending with the progress 64 as soon as the first step has given the
+unmap of page 0, and stays so when that is acknowledged. A region without a committed page
+goes in one step. -/
 theorem releaseOk :
     LAST_PAGE.release P 0x4040000000 false =
         .ok (world 1 [1, 2, 3, 4, 5, 6, 7, 8] [⟨0, .committed⟩]
@@ -177,6 +179,11 @@ theorem releaseOk :
       run (PENDING.release P 0x4040000000 false) 3 =
         ([.plan (.unmap 0x4040040000), .plan (.zero 0), .done],
           world 0 [0, 1, 2, 3, 4, 5, 6, 7, 8] [] ⟨[], [0], none⟩ [] 32) ∧
+      [(committed LAST_PAGE 0x4040000000 1).release P 0x4040000000 false,
+          (post ((committed LAST_PAGE 0x4040000000 1).release P 0x4040000000 false)).acknowledge
+            P].map (·.map fun (s, step) => ((s.spaceAt 0).head.regions, step)) =
+        [.ok ([⟨0x4040000000, 65, 2, .pending 64⟩], .plan (.unmap 0x4040000000)),
+          .ok ([⟨0x4040000000, 65, 2, .pending 64⟩], .plan (.zero 1))] ∧
       ONE.release P 0x4040000000 false = .ok (F, .done) := by
   decide +kernel
 

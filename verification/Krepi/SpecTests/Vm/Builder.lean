@@ -34,8 +34,9 @@ memory does not follow.
 The `#guard`s compare the fixture, the states of the witnesses that the entries make, the errors of
 each entry and a revocation that another process interrupts with literals worked out from the
 contract. The theorems at the end witness that states between two plans of an operation keep the
-invariants, and that the premises of the properties of the component hold together on states where
-their conclusions say something.
+invariants, that the premises of two steps of other components refuse what the objects component
+allows, and that the premises of the properties of the component hold together on states where their
+conclusions say something.
 -/
 
 @[expose] public section
@@ -446,10 +447,31 @@ theorem resetCountHolds :
     RESET.Holds ∧ RESET_RETURNED.Holds ∧
       RESET.spaceAt 0 = ⟨⟨[⟨0x4040000000, 2, 2, .live⟩], [0], none⟩, [], 1, true, 0, 0⟩ ∧
       RESET_RETURNED.spaceAt 0 =
-        ⟨⟨[⟨0x4040000000, 2, 2, .live⟩], [0], some (.revoke 1 2)⟩, [], 1, true, 0, 0⟩ ∧
+        ⟨⟨[⟨0x4040000000, 2, 2, .live⟩], [0], some (.revoke 1 63)⟩, [], 1, true, 0, 0⟩ ∧
       RESET_RETURNED.pool.chainAt 0 = [⟨1, .committed⟩, ⟨0, .loaded⟩] ∧
       RESET_RETURNED.pool.stack = [2, 3, 4, 5, 6, 7, 8] :=
   ⟨holds_sound (by decide +kernel), holds_sound (by decide +kernel), by decide +kernel⟩
+
+/-! ## The premises of the other components -/
+
+/-- Two premises of the steps of other components refuse what the composed layer of the objects
+component allows. The boot of the root is possible with the limit of committed pages of the
+`Config`, here 20, and with no other; the root then has that limit and no usage, and its space is
+`Regions::new()`, the root table alone and its 3 private pages. And the reap of P, whose tables have
+been reset and whose capability slots are credited, is not possible while the region table still has
+a row, here without a committed page; it is once `revoke_step` has freed it. -/
+theorem premisesRefuse :
+    let start := State.init (Kernel.init TABLE) F.config 0x100000 (List.replicate 9 0)
+    let boot (limit : UInt64) := start.other (.kernel (.bootRoot limit 16 3 2 false))
+    let reap : Krepi.Spec.Objects.Action := .reap P THREAD .ordinary false
+    boot 19 = none ∧ boot 21 = none ∧
+      (boot 20).map (fun s => ((s.recordAt 2).get .committedPages, s.spaceAt 2)) =
+        some (⟨20, 0, 0⟩, ⟨⟨[], [], none⟩, [], 1, false, 0, 3⟩) ∧
+      ([.reset P, .kernel (.count P .capabilitySlots 2 .credit false)].foldlM State.other ONE).map
+          (fun s => ((s.kernel.apply reap).any (·.isOk), (s.other (.kernel reap)).isSome,
+            ((post (s.revokeStep P)).other (.kernel reap)).isSome)) =
+        some (true, false, true) := by
+  decide +kernel
 
 /-! ## The properties apply -/
 

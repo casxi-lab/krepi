@@ -9,8 +9,9 @@ import Mathlib.Util.CountHeartbeats
 One theorem for each statement of `Krepi.SpecProperties.Vm.Align`, whose type
 is exactly that statement, in the order of that module: each call that
 succeeds projects to an exact sequence of steps of the composed layer of the
-objects component; the VM window starts where the images end; and an accepted
-child keeps the tables of its first commit.
+objects component; a step of another component writes what is its own; the VM
+window starts where the images end; and an accepted child keeps the tables of
+its first commit.
 
 Every theorem here is planned: its proof is `sorry` until a proof pull
 request proves it, and `verification/statements.json` registers it as
@@ -35,6 +36,10 @@ public theorem acknowledgeProjects : AcknowledgeProjects := by
 
 /-- Proves `OthersProject`. -/
 public theorem othersProject : OthersProject := by
+  sorry
+
+/-- Proves `OthersWriteWithin`. -/
+public theorem othersWriteWithin : OthersWriteWithin := by
   sorry
 
 /-- Proves `WindowAboveImages`. -/

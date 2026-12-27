@@ -117,6 +117,6 @@ def State.revokeStep (s : State) (process : ObjectRef) : Except Error (State × 
   (s.spaceAt i).head.checkIdle
   match s.pool.chainAt i with
   | [] => pure (s.changeHead i fun _ => .new, .done)
-  | h :: rest => pure (s.give i (.revoke h.frame (min RELEASE_BATCH (rest.length + 1))))
+  | h :: _ => pure (s.give i (.revoke h.frame RELEASE_BATCH))
 
 end Krepi.Spec.Vm

@@ -354,8 +354,8 @@ def State.pageInFlight (s : State) (i : Nat) (w : Work) (unmapped : Bool) : Bool
 - a step of a release has its pages in a pending region, up to its progress, and its page has its
   frame in flight;
 - a step of a revocation is that of a process whose tables have been reset: its frame heads the
-  chain, and it returns at least that one, at most `RELEASE_BATCH` and no more than the chain
-  has. -/
+  chain, and the number of the frames that it may still take is at least that one and at most
+  `RELEASE_BATCH`; the chain can have fewer, and then the step ends with the last of them. -/
 def State.cursorSettled (s : State) (i : Nat) : Bool :=
   let x := s.spaceAt i
   let live (w : Work) := !x.reset && x.head.works w (!·.isPending)
@@ -375,8 +375,7 @@ def State.cursorSettled (s : State) (i : Nat) : Bool :=
     !x.reset && x.head.works w (fun r => r.isPending && w.stop == pageOf r.start + r.progress) &&
       s.pageInFlight i w zeroing
   | some (.revoke f left) =>
-    x.reset && (s.pool.chainAt i).head?.any (·.frame == f) && 1 ≤ left && left ≤ RELEASE_BATCH &&
-      left ≤ (s.pool.chainAt i).length
+    x.reset && (s.pool.chainAt i).head?.any (·.frame == f) && 1 ≤ left && left ≤ RELEASE_BATCH
 
 /-- **The cursors are settled** (`Terms`, Cursor; `Acknowledgement and reclamation`, The round trip
 of plans). The cursor of every process slot is settled as `State.cursorSettled` states. In the

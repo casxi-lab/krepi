@@ -21,7 +21,7 @@ is extracted and type-checked only when a run names it, and a run that names it
 fails, since its roots do not exist.
 
 The statements of the specification itself, its invariants, its properties, its
-alignment with the components that it meets and its specification tests, 149 in
+alignment with the components that it meets and its specification tests, 150 in
 all, are registered in
 [`verification/statements.json`](../../../../verification/statements.json) as
 planned: each is stated and its proof is not written. Their theorems are to be
@@ -110,6 +110,15 @@ theorem its Lean name. The parts of the relation that this component settles:
   `Tables::map_page` gives for that address, frame and kind, an unmap that of
   `Tables::unmap_page`, and a zero plan the frame plan `Zero` of the frame.
   That these calls succeed is `PlansApply`.
+- **The cursor.** The cursor of the code names the row of its operation by its
+  number and holds the next page, from which the search for the next plan goes
+  on ([Terms](contract.md#terms), Cursor); that of the specification names the
+  region by its start and holds the page in flight. The relation is that the
+  row is the row of that region, that the page in flight is the one before the
+  next page, and that the end of the pages, the frame, the plan of the page in
+  flight and the kind that an `mprotect` asks for are the same; and for a
+  revocation, that the frame and the number of frames that the step may still
+  take are the same. That number is no bound on the length of the chain.
 - **What follows the write-back.** The specification makes a commit, a take and
   the return of a frame each one step. The code takes the frames of a commit,
   and moves a returned frame from the chain to the free stack, after the
@@ -273,7 +282,7 @@ Estimates for the budget:
 
 ### Statements of the specification
 
-The 149 statements are to be proved in the lane, apart from the target. No
+The 150 statements are to be proved in the lane, apart from the target. No
 proof module is to import one that holds a registered theorem; what several of
 them share goes into `*Lemmas` modules beside them.
 
@@ -282,7 +291,7 @@ them share goes into `*Lemmas` modules beside them.
 | `Invariants` | 111 | One lemma for each entry says which fields it writes. `reserve`, `decommit`, `mprotect`, `release` and `revoke_step` write the VM head of one process alone, so the invariants of the frames, the usages and the other processes hold at once; what remains of them is about the rows and the cursor. `Pool::take` and the commit move frames from the stack to a chain, and `acknowledge` moves one back, for which `OneHolder` is a permutation of lists. The invariants that read the frames in transit take one lemma more, that the frames that a commit has linked before the frame in flight are those of its later pages. The steps of other components are a case split over `Other`, those of the objects component by its composed layer. `ReachableHolds` follows by induction |
 | `Errors` | 1 | Entry by entry: the checks in their order against the rows of the table, one check at a time; that the walk of the rows finds the region that holds the address, from their order; that the slots of a range are those that it meets; and that the charge, the credit and the four branches of `acknowledge` that no state reaches give no error. The clause of `check_config` is arithmetic on the bytes of the record |
 | `Properties` | 7 | From the same lemmas on what an entry writes. Those about a run follow by induction on the pages that are left, with an invariant of the run that relates the state between two plans to that before the call: for a commit its frames in transit, for a decommit, an `mprotect` and a release the pages behind the one in flight. `LongOperationsComplete` is then an induction on the calls, by the progress of the row or the length of the chain; its second part is the induction of a step of a revocation from any cursor. `ReservePlaces` takes one lemma more, that a range that fits at some address fits at the start of the window or at the end of a region at or below it |
-| `Align` | 5 | The three projections by unfolding the entries, each of which has one step `count` at most; the two about the loading component from its check of the limits, by arithmetic on the constants |
+| `Align` | 6 | The three projections by unfolding the entries, each of which has one step `count` at most; `OthersWriteWithin` by cases over `Other`, where the invariants give that a free slot has the empty space and that a process that is reaped has no leaf left; the two about the loading component from its check of the limits, by arithmetic on the constants |
 | `AlignPages` | 3 | From the properties of `map_page`, `unmap_page` and `lookup_page` of the page-tables component on a well-formed table set, and the count of the tables that a page takes: its slot has its table, or the commit has counted it |
 | `AlignCreation` | 2 | By induction on the takes, whose frames are the top of the stack in order, and on the plans of a commit of that component, whose private pages come in the order of their numbers |
 | `Stp` | 20 | Closed terms: decisions of the kernel (`decide +kernel`) evaluate each test. The tests with a chain of 64 frames or more are to be cut at literal states between two calls, each checked by a decision of its own, where one decision exceeds the default `maxHeartbeats` |
@@ -393,12 +402,12 @@ it against the statements, which are written from the contract.
 | `reserve-after-last` | 143 | With the address 0, `reserve` places the region after the last one | Refinement of `reserve` | `ReservePlaces` |
 | `reserve-other-row` | 143 | `reserve` takes the highest free row | Refinement of `reserve` | None: the row number is not in the state |
 | `commit-slot-lost` | 144 | Of two new 2 MiB slots, `commit` records only the second | Refinement of `commit` | `CommitCursorSettled`, `CommitMapsZeroPages` |
-| `commit-level-2-free` | 144 | `commit` does not count the level 2 table of the window | Refinement of `commit` | `CommitMapsZeroPages` |
+| `commit-level-2-free` | 144 | `commit` does not count the level 2 table of the window | Refinement of `commit` | `CommitMapsZeroPages`, `ErrorsAsListed`, `CommitTablesCounted` |
 | `commit-ends-checked` | 144 | `commit` looks for a committed page only at the first and at the last page of its range | Refinement of `commit` | `ErrorsAsListed` |
 | `decommit-count-early` | 145 | The count of the row falls by the pages at the call and not with each frame | Refinement of `decommit` | `DecommitCountsExact` |
 | `decommit-skips-read-only` | 145 | `decommit` starts at the first page that is mapped read-write | Refinement of `decommit` | `RangesChangeAsAsked` |
 | `mprotect-map-first` | 146 | `mprotect` gives the map of a page before its unmap | Refinement of `mprotect` | `RangesChangeAsAsked`, `MprotectCursorSettled` |
-| `mprotect-executable` | 146 | `mprotect` asks for an executable kind | Refinement of `mprotect` | `RangesChangeAsAsked`, `MprotectCursorSettled` |
+| `mprotect-executable` | 146 | `mprotect` asks for an executable kind | Refinement of `mprotect` | `NeverExecutable`, `RangesChangeAsAsked`, `MprotectCursorSettled` |
 | `mprotect-rights-late` | 146 | `mprotect` checks the execute bit after the phase of the region | Refinement of `mprotect` | `ErrorsAsListed` |
 | `release-live-between` | 147 | The first step of a release leaves the region live | Refinement of `release` | `LongOperationsComplete`, `ReleaseCursorSettled` |
 | `release-restarts` | 147 | A further `release` starts again from the first page of the region | Refinement of `release` | `LongOperationsComplete` |
@@ -546,15 +555,16 @@ registered as formal.
   the entries under their premises, and execute one plan before the next
   ([VM-R06](requirements.md#vm-r06), [VM-R07](requirements.md#vm-r07)): the
   proof of object lifetimes, waits and sequential composition, by release 0.2,
-  with the specification of the lifecycle component. The statements of
-  preservation take no reachability, so they compose with it.
+  with the specification of the lifecycle component. What each step of
+  `State.other` leaves alone is stated, by `OthersWriteWithin`; and the
+  statements of preservation take no reachability, so both compose with it.
 - **A long operation among others.** That a release or a revocation completes
   with the steps of other processes between its calls is not one statement:
   `LongOperationsComplete` is about the calls of one process alone, and about
-  the rest of one step of a revocation in any state. `WritesWithin` and the
-  invariants are what the same proof is to compose it from. Whether a call that
-  ended with `Again` is made again is of the dispatch, and no statement bounds
-  the time until it is.
+  the rest of one step of a revocation in any state. `WritesWithin`,
+  `OthersWriteWithin` and the invariants are what the same proof is to compose
+  it from. Whether a call that ended with `Again` is made again is of the
+  dispatch, and no statement bounds the time until it is.
 - **The usages at the end of a revocation.** `LongOperationsComplete` states
   that the usage of private pages of loaded images is 0 for a process that has
   none to take and none outside the pool; that every process that is destroyed

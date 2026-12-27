@@ -64,8 +64,10 @@ theorem checkConfigInvalidConfiguration :
 /-! ## The pool -/
 
 /-- `Pool::new` gives every frame free, the lowest on top of the free stack, and an empty
-chain for each process slot. -/
-theorem poolNewOk : Pool.new 0x100000 3 2 = ⟨0x100000, 3, [0, 1, 2], [[], []]⟩ := by
+chain for each process slot; and so it does for a range from 4 GiB on. -/
+theorem poolNewOk :
+    Pool.new 0x100000 3 2 = ⟨0x100000, 3, [0, 1, 2], [[], []]⟩ ∧
+      Pool.new 0x100000000 3 2 = ⟨0x100000000, 3, [0, 1, 2], [[], []]⟩ := by
   decide +kernel
 
 /-- `Pool::free` gives the 3 frames of a new pool, and 2 after the take of one. -/
