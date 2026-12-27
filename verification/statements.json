@@ -7981,6 +7981,900 @@
       "theorem": "Krepi.Proofs.Creation.Stp.rootBootsRejected",
       "module": "Krepi.Proofs.Creation.Stp",
       "state": "proved"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitPendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initPendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.InitCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.initCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakePendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takePendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakeCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.takeCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReservePendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reservePendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReserveCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reserveCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitPendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitPendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.commitCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitPendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitPendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.DecommitCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.decommitCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectPendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectPendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.MprotectCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.mprotectCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleasePendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releasePendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReleaseCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.releaseCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgePendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgePendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.acknowledgeCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepPendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepPendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RevokeStepCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.revokeStepCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherWellFormed",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherWellFormed",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherRegionsDisjoint",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherRegionsDisjoint",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherOneHolder",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherOneHolder",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherFreeFramesZero",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherFreeFramesZero",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherLeavesHeld",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherLeavesHeld",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherCommittedMapped",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherCommittedMapped",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherCountsExact",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherCountsExact",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherUsageCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherUsageCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherTablesCounted",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherTablesCounted",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherPendingSwept",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherPendingSwept",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OtherCursorSettled",
+      "theorem": "Krepi.Proofs.Vm.Invariants.otherCursorSettled",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReachableHolds",
+      "theorem": "Krepi.Proofs.Vm.Invariants.reachableHolds",
+      "module": "Krepi.Proofs.Vm.Invariants",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ErrorsAsListed",
+      "theorem": "Krepi.Proofs.Vm.Errors.errorsAsListed",
+      "module": "Krepi.Proofs.Vm.Errors",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ReservePlaces",
+      "theorem": "Krepi.Proofs.Vm.Properties.reservePlaces",
+      "module": "Krepi.Proofs.Vm.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitMapsZeroPages",
+      "theorem": "Krepi.Proofs.Vm.Properties.commitMapsZeroPages",
+      "module": "Krepi.Proofs.Vm.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.RangesChangeAsAsked",
+      "theorem": "Krepi.Proofs.Vm.Properties.rangesChangeAsAsked",
+      "module": "Krepi.Proofs.Vm.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.FramesReturnZeroed",
+      "theorem": "Krepi.Proofs.Vm.Properties.framesReturnZeroed",
+      "module": "Krepi.Proofs.Vm.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.NeverExecutable",
+      "theorem": "Krepi.Proofs.Vm.Properties.neverExecutable",
+      "module": "Krepi.Proofs.Vm.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.LongOperationsComplete",
+      "theorem": "Krepi.Proofs.Vm.Properties.longOperationsComplete",
+      "module": "Krepi.Proofs.Vm.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.WritesWithin",
+      "theorem": "Krepi.Proofs.Vm.Properties.writesWithin",
+      "module": "Krepi.Proofs.Vm.Properties",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.CommitProjects",
+      "theorem": "Krepi.Proofs.Vm.Align.commitProjects",
+      "module": "Krepi.Proofs.Vm.Align",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.AcknowledgeProjects",
+      "theorem": "Krepi.Proofs.Vm.Align.acknowledgeProjects",
+      "module": "Krepi.Proofs.Vm.Align",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OthersProject",
+      "theorem": "Krepi.Proofs.Vm.Align.othersProject",
+      "module": "Krepi.Proofs.Vm.Align",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.WindowAboveImages",
+      "theorem": "Krepi.Proofs.Vm.Align.windowAboveImages",
+      "module": "Krepi.Proofs.Vm.Align",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.ChildKeepsTables",
+      "theorem": "Krepi.Proofs.Vm.Align.childKeepsTables",
+      "module": "Krepi.Proofs.Vm.Align",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.PlansApply",
+      "theorem": "Krepi.Proofs.Vm.AlignPages.plansApply",
+      "module": "Krepi.Proofs.Vm.AlignPages",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.OthersKeepTables",
+      "theorem": "Krepi.Proofs.Vm.AlignPages.othersKeepTables",
+      "module": "Krepi.Proofs.Vm.AlignPages",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.LookupMatchesLeaves",
+      "theorem": "Krepi.Proofs.Vm.AlignPages.lookupMatchesLeaves",
+      "module": "Krepi.Proofs.Vm.AlignPages",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.TakesMatchCreation",
+      "theorem": "Krepi.Proofs.Vm.AlignCreation.takesMatchCreation",
+      "module": "Krepi.Proofs.Vm.AlignCreation",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecProperties.Vm.PrivatePagesInOrder",
+      "theorem": "Krepi.Proofs.Vm.AlignCreation.privatePagesInOrder",
+      "module": "Krepi.Proofs.Vm.AlignCreation",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.RegionsAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.regionsAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.RegionsRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.regionsRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.CommitsAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.commitsAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.CommitsRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.commitsRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.LimitsAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.limitsAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.LimitsRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.limitsRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.DecommitsAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.decommitsAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.DecommitsRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.decommitsRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.ProtectionsAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.protectionsAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.ProtectionsRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.protectionsRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.ReleasesAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.releasesAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.ReleasesRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.releasesRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.RevocationsAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.revocationsAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.RevocationsRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.revocationsRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.ConfigurationsAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.configurationsAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.ConfigurationsRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.configurationsRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.FramesAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.framesAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.FramesRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.framesRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.RefusalsAccepted",
+      "theorem": "Krepi.Proofs.Vm.Stp.refusalsAccepted",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.SpecTests.Vm.RefusalsRejected",
+      "theorem": "Krepi.Proofs.Vm.Stp.refusalsRejected",
+      "module": "Krepi.Proofs.Vm.Stp",
+      "state": "planned"
     }
   ]
 }
