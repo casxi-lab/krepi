@@ -1099,9 +1099,9 @@ column names. The carriers are these:
   obligations](contract.md#open-obligations) of the component.
 - **The refinement**: the proof of the code of the module `creation` against
   this specification (planned).
-- **The lifecycle specification** and **the VM specification**: those of the
-  [lifecycle](../lifecycle/contract.md) and [VM](../../memory/vm/contract.md)
-  components (planned).
+- **The lifecycle specification** (planned) and **the VM specification**:
+  those of the [lifecycle](../lifecycle/contract.md) and
+  [VM](../../memory/vm/specification.md) components.
 - **The host tests** and **the QEMU tests**: those of the [testing
   obligations](contract.md#testing-obligations): the host tests of the boot
   of the root, with the module, and the others with the operations (planned).
@@ -1263,11 +1263,12 @@ names, and "the orders" their witnesses `<entry>Order`.
   creation there charges the first capabilities without filling an entry. The
   lower layer here states the equality, on its own reachable states.
 - The specification of the lifecycle component is to state the reap, the state
-  of a process and the chain of its children on this state, and that of the VM
-  component the page pool and the limit of committed pages of the root; the
-  composition of the entries with the scheduler, the address spaces and the
-  dispatch belongs to the proof of object lifetimes, waits and sequential
-  composition, by release 0.2.
+  of a process and the chain of its children on this state. The [VM
+  specification](../../memory/vm/specification.md) states the page pool, with
+  the frames that the commit takes, and the configuration that gives the limit
+  of committed pages of the root. The composition of the entries with the
+  scheduler, the address spaces and the dispatch belongs to the proof of
+  object lifetimes, waits and sequential composition, by release 0.2.
 - The numbers of the operations, their registers and the values of the classes
   come from the ABI inventory (planned), and the entries of the directory from
   the [boot

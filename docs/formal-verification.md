@@ -21,17 +21,18 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/statements.json`, the registry of library axioms
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
-([waivers](#waivers)). Ten specifications are registered: those of the
+([waivers](#waivers)). Eleven specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
-waits, dispatch and creation components, with their statements, all proved.
-The dispatch component has two planned targets, `dispatch` and `loader`, whose
-three roots do not exist yet, and the creation component one, `creation`, of
-whose nine roots `boot_root` and `acknowledge` exist
-([specifications](#specifications)). The planned target `address-space`
-extracts the code of the address-space component, which has no specification
-yet. Eight formal targets, `fdt`, `page-tables`, `objects`, `context`,
-`budget-ledger`, `capabilities`, `ipc` and `waits`, refine the code of the
-first eight components against theirs
+waits, dispatch and creation components, with their statements, all proved,
+and that of the vm component, with its planned statements. The dispatch
+component has two planned targets, `dispatch` and `loader`, whose three roots
+do not exist yet, the creation component one, `creation`, of whose nine roots
+`boot_root` and `acknowledge` exist, and the vm component one, `vm`, whose
+thirteen roots do not exist yet ([specifications](#specifications)). The
+planned target `address-space` extracts the code of the address-space
+component, which has no specification yet. Eight formal targets, `fdt`,
+`page-tables`, `objects`, `context`, `budget-ledger`, `capabilities`, `ipc`
+and `waits`, refine the code of the first eight components against theirs
 ([proof targets](#proof-targets)); no model, library axiom, trusted item
 or waiver is registered. The pinned tools exist: the tool manifest
 `verification/toolchain.json`, the reviewed Aeneas patch, the recipe of
@@ -51,13 +52,14 @@ the definitions that they use, the specifications of the device tree, of
 the page tables, of the object table, of the context, of the budget ledger,
 of the capability tables, of the IPC component and of the waits component
 with their properties, their tests, the theorems that witness them and the
-refinement proofs of the eight targets, and the specifications of the
-dispatch component and of the creation component with their properties,
-their tests, their witnesses and the proofs of their statements; and the
-targets, which build and audit the proofs of each target in a stage of its own
-and then build each of its registered [mutants](#mutants) in a stage of its
-own, which its proofs must reject. On a pull request, a first phase records
-the [guard](#guard), which
+refinement proofs of the eight targets, the specifications of the dispatch
+component and of the creation component with their properties, their tests,
+their witnesses and the proofs of their statements, and the specification of
+the vm component with its properties, its tests and its witnesses, whose
+planned theorems are built but not audited; and the targets, which build and
+audit the proofs of each target in a stage of its own and then build each of
+its registered [mutants](#mutants) in a stage of its own, which its proofs must
+reject. On a pull request, a first phase records the [guard](#guard), which
 `cargo xtask formal guard` runs on its own. With `--shard`, `cargo xtask formal run` runs one part of the gate,
 the qualification job, a lane, whose base run `--comparator` follows with
 its [comparator](#comparator), or the part of one formal target, and
@@ -1212,9 +1214,9 @@ the component `PageTables`, the lane `objects`, with the component
 `budget-ledger`, with the component `BudgetLedger`, the lane
 `capabilities`, with the component `Capabilities`, the lane `ipc`,
 with the component `Ipc`, the lane `waits`, with the component `Waits`,
-the lane `dispatch`, with the components `Dispatch` and `Loader`, and the
-lane `creation`, with the component `Creation`. The Lake
-project of the calibration target has
+the lane `dispatch`, with the components `Dispatch` and `Loader`, the
+lane `creation`, with the component `Creation`, and the lane `vm`, with
+the component `Vm`. The Lake project of the calibration target has
 the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
 `Krepi.Calibration.Statements` and `Krepi.Proofs.Calibration`, and the lane
@@ -4337,7 +4339,7 @@ the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables, objects, context, budget-ledger,
 capabilities, ipc and waits components name their vector files and their
-replay modules, and those of the address-space, dispatch and creation
+replay modules, and those of the address-space, dispatch, creation and vm
 components name their vector files and no replay yet.
 
 ### Contract block

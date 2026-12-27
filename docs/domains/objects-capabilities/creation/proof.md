@@ -162,11 +162,9 @@ another target proves. The refinement theorems of the roots that reach them
 take as a hypothesis that each acts on the projection of its state as the local
 abstraction of the specification does ([core](specification.md#core)): that
 `scheduler::admit` makes the new thread ready, that `Asids::take` gives the
-chosen ASID at its next generation, that `Pool::take` lowers the free frames by
-one and links the frame at the head of the chain, and so on for each function
-that [unclosed dependencies](#unclosed-dependencies) lists. Such a hypothesis
-is one of the statement, for a person to review, and no premise of the
-registry.
+chosen ASID at its next generation, and so on for each function that [unclosed
+dependencies](#unclosed-dependencies) lists. Such a hypothesis is one of the
+statement, for a person to review, and no premise of the registry.
 
 ### Compile-time guards
 
@@ -234,6 +232,7 @@ theorem, is settled when its proofs are written.
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
 | [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate` (planned) | None: the planned target `loader` is to prove them |
+| [VM](../../memory/vm/proof.md#vm) | `Regions::new`, `Pool::free`, `Pool::take` and `Pool::next` (planned) | None: the planned target `vm` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
 No target of the kernel may take a premise yet
@@ -245,7 +244,7 @@ one. In the other direction this target gives no premise to a registered one:
 the entries of the dispatch component, which have no target, and the boot
 wiring are to rely on its refinement.
 
-The functions of the address-space, scheduler, lifecycle and VM components have
+The functions of the address-space, scheduler and lifecycle components have
 no specification yet, and the target leaves them open ([unclosed
 dependencies](#unclosed-dependencies)).
 
@@ -348,7 +347,6 @@ not prove, those of components without a specification:
 | `scheduler::requeue`, `scheduler::admit` and `RunQueues::commit` | [Scheduler](../../scheduling/scheduler/contract.md#open-obligations); no specification in release 0.1 | `Core.ready` and `Core.dispatch`; the charge and the admission are steps of the budget-ledger layer |
 | `Directory::entry`, `TablePool::segment`, `Asids::choose`, `Asids::take` and `Space::new` | [Address space](../../memory/address-space/contract.md#open-obligations); its target is planned, without a specification | `State.directory`, `Core.asids` and `Core.spaces` |
 | `lifecycle::is_alive` and `lifecycle::init` (planned) | [Lifecycle](../lifecycle/contract.md); its specification is to state the state of a process and its children | `Core.alive` and `Core.links` |
-| `Regions::new`, `Pool::free`, `Pool::take` and `Pool::next` (planned) | [VM](../../memory/vm/contract.md); its specification is to state the page pool | `Core.freeFrames`, and the place of a private page in its chain |
 
 They are functions of the crate, not external items, so they are never
 `unconstrained`: the extraction translates them, and the refinement theorems of

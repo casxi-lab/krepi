@@ -84,8 +84,8 @@ contract, and the frozen vectors of bounds and region capacity hold.
 - **Entry points.** `vm::reserve` and `Regions::new`, with the constants
   `vm::VM_START`, `VM_END` and `MAX_REGIONS` (planned).
 - **Contract.** [VM window and regions](contract.md#vm-window-and-regions).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R01](specification.md#vm-r01).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-2`, `vm-3` and `vm-authority-5` as
   host tests, and the host tests of the operations and of the errors of the
   [contract](contract.md#testing-obligations), with the host test of the
@@ -106,8 +106,8 @@ zeroed regions holds.
 - **Entry points.** `vm::commit` and `vm::acknowledge` (planned).
 - **Contract.** [Commit](contract.md#commit) and
   [Configuration and the page pool](contract.md#configuration-and-the-page-pool).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R02](specification.md#vm-r02).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-1`, `vm-2` and `vm-4` as host
   tests, the property test of the operations of the
   [contract](contract.md#testing-obligations), and its QEMU test of a
@@ -134,8 +134,8 @@ frozen vectors of quota and exhaustion hold.
 - **Contract.** [Quotas](contract.md#quotas),
   [Tables and extents](contract.md#tables-and-extents) and
   [Errors](contract.md#errors).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R03](specification.md#vm-r03).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-2`, `vm-3` and `vm-4` as host
   tests, and the host tests of the limits of a commit and of the default
   records of the [contract](contract.md#testing-obligations).
@@ -155,8 +155,8 @@ order unmap, zero, return for each page.
 - **Entry points.** `vm::decommit` and `vm::acknowledge` (planned).
 - **Contract.** [Decommit](contract.md#decommit) and
   [Acknowledgement and reclamation](contract.md#acknowledgement-and-reclamation).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R04](specification.md#vm-r04).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The property test of the operations of the
   [contract](contract.md#testing-obligations), and its QEMU test of an
   access after a decommit. The order of the plans is shown by the host
@@ -176,8 +176,8 @@ of the property test maps a frame executable or twice.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `vm::mprotect` and `vm::acknowledge` (planned).
 - **Contract.** [Protection and W^X](contract.md#protection-and-wx).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R05](specification.md#vm-r05).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The property test and the test of W^X of the
   [contract](contract.md#testing-obligations), with its QEMU tests of a
   write to a read-only page and of an execution from a committed page.
@@ -185,25 +185,29 @@ of the property test maps a frame executable or twice.
 ### VM-R06
 
 **Two-phase release.** `release` removes a region in two phases: from the
-transaction that makes it pending, every new operation in the region is
-refused with `Pending`; each frame of the region returns to the pool, and
-its page to the quota of the caller, only after its page has been
-unmapped, its invalidation acknowledged and its frame zeroed, and the
-release reports its completion after the last of them. A release works in
-steps of at most 64 pages with a preemption point between two steps, and a
-call executed again continues from the stored progress. The criterion: a
-release of a region larger than one step that is preempted at each step
-and executed again completes with the same result as one without
-preemption; an operation in the region between the steps is `Pending`; and
-while a host test holds a plan without its acknowledgement, the frame of
-the page is off the pool and its page in the usage of the caller.
+transaction that makes it pending, `commit`, `decommit` and `mprotect` in
+the region are refused with `Pending`, and a `reserve` that meets it with
+`Overlap`; a further `release` of it continues the release; while a plan of
+the release is in flight, that `reserve` and that `release` are
+`InvalidState`; each frame of the region returns to the pool, and its page
+to the quota of the caller, only after its page has been unmapped, its
+invalidation acknowledged and its frame zeroed, and the release reports its
+completion after the last of them. A release works in steps of at most 64
+pages with a preemption point between two steps, and a call executed again
+continues from the stored progress. The criterion: a release of a region
+larger than one step that is preempted at each step and executed again
+completes with the same result as one without preemption; a `commit`, a
+`decommit` and an `mprotect` in the region between the steps are `Pending`,
+and a `reserve` that meets it is `Overlap`; and while a host test holds a
+plan without its acknowledgement, the frame of the page is off the pool and
+its page in the usage of the caller.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `vm::release` and `vm::acknowledge` (planned).
 - **Contract.** [Two-phase release](contract.md#two-phase-release) and
   [Acknowledgement and reclamation](contract.md#acknowledgement-and-reclamation).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R06](specification.md#vm-r06).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-1`, `vm-failures-2` and
   `vm-failures-3` as host tests, and the host tests of release of the
   [contract](contract.md#testing-obligations), with its QEMU tests of an
@@ -229,8 +233,8 @@ process keeps its bytes; and the frozen vector of a faulted owner holds.
 - **Entry points.** `vm::revoke_step`, `vm::acknowledge` and `Pool::take`
   (planned).
 - **Contract.** [Revocation at process destruction](contract.md#revocation-at-process-destruction).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R07](specification.md#vm-r07).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vector `vm-failures-4` as a host test, and the
   host test of revocation of the
   [contract](contract.md#testing-obligations). The order of the steps in
@@ -256,8 +260,8 @@ two allocations.
 - **Entry points.** `vm::check_config` and `Pool::new` (planned).
 - **Contract.** [Configuration and the page pool](contract.md#configuration-and-the-page-pool)
   and [Tables and extents](contract.md#tables-and-extents).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R08](specification.md#vm-r08).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The host tests of configuration and of the pool of the
   [contract](contract.md#testing-obligations). The boot with the default
   record on QEMU virt is shown by the QEMU tests of the operations, which
@@ -281,8 +285,8 @@ and the frozen vectors of isolation hold.
 - **Contract.** [Configuration and the page pool](contract.md#configuration-and-the-page-pool),
   [Acknowledgement and reclamation](contract.md#acknowledgement-and-reclamation)
   and [Determinism](contract.md#determinism).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R09](specification.md#vm-r09).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-1`, `vm-4` and `vm-failures-4` as
   host tests, and the property test of the operations of the
   [contract](contract.md#testing-obligations). It samples sequences and
@@ -293,20 +297,22 @@ and the frozen vectors of isolation hold.
 **No change on failure.** Every error of the component leaves the kernel
 state as it was: a refused operation writes nothing, gives no plan, takes
 no frame and changes no table, and no refusal is counted. The errors follow
-the order of the security model: the form of the arguments, the region
-that the address names, the execute bit, object state, the caller's quota,
+the order of the security model: the form of the arguments, the region that
+the address names, the execute bit, object state, the caller's quota,
 shared capacity. The criterion: for each error of the contract, a call that
 gives it leaves every field compared before and after unchanged; for each
-pair of consecutive checks whose errors differ, a call that breaks both
-gets the error of the earlier; and the frozen vectors of refusals hold.
+pair of consecutive checks whose errors differ and that one call can break
+together, in a state that the kernel reaches or that the test builds, a
+call that breaks both gets the error of the earlier; and the frozen vectors
+of refusals hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [VM-R10](specification.md#vm-r10).
+- **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-2`, `vm-3`, `vm-4` and
   `vm-authority-5` as host tests, and the host tests of the errors of the
   [contract](contract.md#testing-obligations).
@@ -337,12 +343,15 @@ gets the error of the earlier; and the frozen vectors of refusals hold.
 - The user copies of the kernel and Privileged Access Never are not
   covered; they belong to a later release.
 - The validation of loading requests and the loading part of the capacity
-  record belong to the [dispatch](../../runtime-sdk/dispatch/requirements.md)
-  component; the mapping of loaded
-  images, the copy of their file bytes and the charge of their private
-  pages to the creation component (planned); the order of the steps of a
-  destruction and the gates of reaping to the lifecycle component
-  (planned).
+  record belong to the
+  [dispatch](../../runtime-sdk/dispatch/requirements.md) component; the
+  mapping of loaded images, the copy of their file bytes and the charge of
+  their private pages to the
+  [creation](../../objects-capabilities/creation/requirements.md)
+  component; the order of the steps of a destruction and the gates of
+  reaping to the
+  [lifecycle](../../objects-capabilities/lifecycle/requirements.md)
+  component.
 - A process has one thread; further threads of a process are not covered.
 - The operation numbers, the registers of arguments and results and the
   numeric codes of errors of the ABI inventory are not covered.

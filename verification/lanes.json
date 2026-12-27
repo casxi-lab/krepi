@@ -83,6 +83,14 @@
       ],
       "modules": [],
       "budget": 2400
+    },
+    {
+      "name": "vm",
+      "components": [
+        "Vm"
+      ],
+      "modules": [],
+      "budget": 2400
     }
   ]
 }

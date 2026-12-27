@@ -472,7 +472,7 @@ The other 12 witness the forms of the specification:
   and the vectors reach the rights of `query`, `kill`, `revoke`, `derive` and
   `close`; those of the other 26 operations are stated by this witness alone.
   The lookups of each operation are for the specification of its component to
-  state; the scheduler, creation, VM and lifecycle components have none yet;
+  state; the scheduler and lifecycle components have none yet;
 - `preemptCharges`, `yieldCharges`, `blockCharges`, `continueChargesNothing`
   and `stopsRefused`: the values that each stop of the model charges, that a
   dispatch that continues is not charged, and the refusals;
