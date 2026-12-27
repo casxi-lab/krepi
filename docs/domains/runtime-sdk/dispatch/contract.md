@@ -621,14 +621,22 @@ The core sets no callback for a hardware action and writes no frame, so
   composes that return itself, by the steps of
   [entry and return](../../memory/address-space/contract.md#entry-and-return),
   and does not call `compose_return`, which `entry` and `resume` alone call.
-  The change that adds this wiring writes the callers and the visibility of
-  the entries that it calls for these steps, the start of the root's
-  scheduler dispatch among them, into the contracts of their components
-  (planned). The boot wiring does with the return plan so composed what
-  `el0_dispatch` does with one: while no interrupt is pending it calls
-  `__el0_return`; with one pending, it acknowledges it and calls `entry`
-  with that IRQ for the root's thread, and from then on it handles each
-  result of a transition as `el0_dispatch` does, in the table above.
+  Of the core it calls `KernelRoot::first_return`, which joins the boot CPU
+  and gives the value of `TTBR0_EL1` with the saved context, and
+  `Context::validate`; their callers and their visibility are in the
+  [creation](../../objects-capabilities/creation/contract.md#extractability) and
+  [context](../../boot-platform/context/contract.md#entry-points) contracts.
+- **The dispatch of the root.** The first return does not start a dispatch of
+  the scheduler yet: the root's thread is in its run queue while it runs, no
+  interval is charged to it and no timer deadline is armed. The change that
+  adds the entries of this page makes the boot wiring start the root's
+  dispatch with `scheduler::choose` before that return, and writes this caller
+  into the contract of the scheduler (planned). The boot wiring then does with
+  the return plan what `el0_dispatch` does with one: while no interrupt is
+  pending it calls `__el0_return`; with one pending, it acknowledges it and
+  calls `entry` with that IRQ for the root's thread, and from then on it
+  handles each result of a transition as `el0_dispatch` does, in the table
+  above (planned).
 - **Resume.** `resume(root, cpu, pending)` calls the acknowledgement of the
   component that the pending value names, for its process: `vm::acknowledge`
   of the caller, whose VM head holds the cursor of an operation of the VM

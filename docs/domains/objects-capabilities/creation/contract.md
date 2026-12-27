@@ -228,6 +228,22 @@ not to `waits`: a new notification already has its initial state
   [VM](../../memory/vm/contract.md#open-obligations) contracts, and a
   creation continues through `acknowledge` once a plan has been executed.
   The module has no adapter of its own.
+- **The first return of the root.** `KernelRoot::first_return`, in
+  `kernel/src/lib.rs`, is no entry of this component either. It takes the
+  kernel root by `&mut`, the reference that `boot_root` gave and the number
+  of the executing CPU. It calls `Space::join` with that CPU and gives two
+  things, in a `FirstReturn`: the value of `Space::ttbr0` for the segment of
+  the process slot, and the saved context of the root's thread by `&mut`. It
+  gives none for a reference that does not resolve and for a process whose
+  creation has not given its result. It is `pub` for the boot wiring, which
+  composes the first return of the root with it
+  ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)),
+  and gives no other part of the kernel root.
+  [Open obligations](#open-obligations) lists its file.
+- **The size of the kernel root.** In the image `root-boot` of QEMU virt, as
+  it is linked, `SlotTables` takes 359,888 bytes of `.bss`, since an empty
+  one is zero in every byte, and `CallTables` 235,536 bytes of `.data`, since
+  the first values of the records of `ipc` and `waits` are not all zero.
 
 The prototype's spawn controller and execution manager allocated, zeroed
 and prepared the memory of a new domain through callbacks; their rules are
@@ -931,8 +947,10 @@ storage of the objects component, the table pool, the root's private
 allocation and, planned, the page pool with its metadata, and built the
 object table, the capability tables, the ASID allocator, the ledger and the
 run queues of the boot CPU and the kernel root, with the page pool in it
-(planned). No image makes these calls yet; the boot wiring that makes them and
-executes the plans is planned.
+(planned). The module `root` of the board crate of QEMU virt makes these calls
+and executes the plans, for the test image `root-boot`; the default images do
+not boot the root yet, and the board crate of the Raspberry Pi 5 has no such
+wiring (planned).
 
 - **Arguments.** The kernel root; the budget ledger, the scheduler record
   and the write-set buffer with its audit counters, all three of the boot
