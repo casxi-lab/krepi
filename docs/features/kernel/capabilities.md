@@ -66,8 +66,9 @@ endpoint or a notification.
 The tables are kernel state in EL1, one for each process slot, in storage
 that the boot carves; the default images of QEMU virt and of the Raspberry
 Pi 5 build them, empty, at boot. No operation of the ABI reaches the module
-yet: the test composition `capabilities_rig` of the core composes its
-entries for a test image of QEMU virt, which derives and revokes
+yet. The boot of the root ([kernel root](root.md)) installs the root's two
+capabilities, and the test composition `capabilities_rig` of the core composes
+the entries for two test images of QEMU virt, of which one derives and revokes
 capabilities at EL1. So the status is `implemented` for the module; its
 composition in production belongs to the features of the modules that
 create objects, carry capabilities in messages, end processes and dispatch
@@ -135,12 +136,14 @@ the
 [errors](../../domains/objects-capabilities/capabilities/contract.md#errors)
 of the contract.
 
-The module `capabilities_rig` of the core is a test composition for the
-test image `object-table` of QEMU virt, which no production code calls:
+The module `capabilities_rig` of the core is a test composition, which no
+production code calls. For the test image `object-table` of QEMU virt it has
 `root`, a process with the capability to itself in slot 0 of its table;
 `lookup`; `derive`, with every right of a process; `close`; and `revoke`,
 one call of a revocation. Each that writes ends with the write-back or the
-discard of its write set. Its value types are `Buffers`, the write-set
+discard of its write set. For the test image `root-boot` it has `lookup_root`,
+which looks up the root's two capabilities, `0@1` and `1@1`, on the kernel root,
+each with every right of its kind. Its value types are `Buffers`, the write-set
 buffer and the audit counters of the CPU, and `Process`; handles and slots
 are `u64` values.
 
@@ -337,7 +340,8 @@ the thread, which has the count 1.
   keeps the counts that a write set changes until the composer writes them
   in place after the commit, where nothing can fail, or drops them.
 - **A test composition.** `capabilities_rig` stands in for the composers of
-  the core until they exist. Its `root` occupies a process slot and installs
+  the core that do not exist yet. Its `root` occupies a process slot and
+  installs
   one capability in one write set; it is not the boot of the root of the
   creation contract, which among other steps makes the root's thread and
   writes its starting limits. The module goes once the creation and the
@@ -391,7 +395,8 @@ the thread, which has the count 1.
 - `kernel/src/capabilities/counts.rs`: the changed counts of a write set,
   their write and the query.
 - `kernel/src/capabilities_rig.rs`: the test composition, `Buffers` and
-  `Process`, and `root`, `lookup`, `derive`, `close` and `revoke`.
+  `Process`, and `root`, `lookup`, `derive`, `close`, `revoke` and
+  `lookup_root`.
 - The board crates: `image::object_storage` in the `main.rs` of each forms
   the slice of the entries on the pages that the boot wiring of the object
   table carves, and `kernel_main` calls `Tables::new` on it before it hands
@@ -419,7 +424,8 @@ the thread, which has the count 1.
   the items that each entry stages, at their largest number; and the
   examples above. The tests of `capabilities_rig` make processes until the
   ordinary range of the pool is full, revoke a chain of ten call by call,
-  and see each refused call leave its write set empty.
+  see each refused call leave its write set empty, and see each fixed handle
+  of the root refused when its capability lacks one right.
 - **Vectors.** `kernel/src/capabilities/tests/results.rs` answers the 39
   frozen
   [vectors](../../domains/objects-capabilities/capabilities/contract.md#legacy-test-vectors)
@@ -458,11 +464,12 @@ the thread, which has the count 1.
   `Tables::write_counts` with the function `write` of `counts.rs`, and the
   checks of a reservation made apart, `Tables::check_source`,
   `Tables::check_depth` and `Tables::check_slot`, with the functions of the
-  same names in `lookup.rs` and `placing.rs`. No theorem covers the discard of
-  the changed counts, `Tables::drop_counts`; the test of a subtree,
+  same names in `lookup.rs` and `placing.rs`; the proof target `waits`
+  ([Waits](waits.md#verification)) proves the test of a subtree,
   `Tables::in_subtree`, with the functions `in_subtree` and `holds` of
-  `reads.rs`; the functions of `capabilities_rig`; or the composition of the
-  entries by their callers, which are open obligations.
+  `reads.rs`. No theorem covers the discard of the changed counts,
+  `Tables::drop_counts`; the functions of `capabilities_rig`; or the
+  composition of the entries by their callers, which are open obligations.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three
   times. The image builds them on the default record, 64 processes with 256
@@ -473,7 +480,9 @@ the thread, which has the count 1.
   ten derivations in one table. The revocation takes four calls, of which
   three give `Again`, and they leave 10, 6, 2 and 0 of the ten, the last
   derived going first ([testing](../../conventions/testing.md#entry-points)).
-  The case covers one process at EL1, and no lookup comes from EL0. It does
+  The case covers one process at EL1, and no lookup comes from EL0. The case
+  `root-boot` looks up the two capabilities of the root at EL1, before the root
+  first runs. The case `object-table` does
   not show what `Tables::new` writes, since zeroed storage already reads as
   empty tables, nor the counts, the charges or the order of the deletions
   within a step: the host tests alone show these, as they do several tables,
@@ -487,8 +496,10 @@ the thread, which has the count 1.
   of the root exists, the lifecycle and dispatch
   components are not implemented, and no operation reaches the module `ipc`,
   which composes the entries of a transfer and of a reply capability. For an
-  image only the test compositions `capabilities_rig` and `ipc_rig` compose
-  them. So the tables of the default images stay empty, no message of a
+  image only the boot of the root ([kernel root](root.md)), which installs
+  the root's two capabilities, and the test compositions `capabilities_rig`
+  and `ipc_rig` compose them. So the tables of the default images stay empty,
+  no message of a
   program carries a capability, no destruction of a process runs a teardown,
   and no revocation settles the calls that wait through a withdrawn
   capability or drains a device grant.

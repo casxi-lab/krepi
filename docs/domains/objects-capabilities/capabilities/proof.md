@@ -44,7 +44,7 @@ implement, so it has no root, no mutant and no refinement here.
 | Name | `capabilities`, formal |
 | Module | `Capabilities`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.capabilities`, [capabilities](../../../features/kernel/capabilities.md), whose `theorems` are the refinement theorems of the roots |
-| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 101, the functions of the test composition `capabilities_rig`, and that of line 102, `Tables::in_subtree`, are outside the target ([open obligations](contract.md#open-obligations)) |
+| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 102, the functions of the test composition `capabilities_rig`, and that of line 103, `Tables::in_subtree`, are outside the target ([open obligations](contract.md#open-obligations)) |
 | Roots | The 12 functions that these 11 rows name, below |
 | Budget | One part, with a budget of 1,500 s ([cluster and budget](#cluster-and-budget)) |
 
@@ -264,10 +264,10 @@ too, as `WriteSet.Fits`, and none takes a premise on the owners of
 objects. None of these premises restates a theorem of that target about a
 function that this one leaves unproved: the target cuts no function, so it
 has no premise of another target to register
-([premises](../../../formal-verification.md#premises)). The target of the
-IPC component proves again the functions of this module that its entries
-reach
-([cluster and budget](../../ipc-waits/ipc/proof.md#cluster-and-budget)). A
+([premises](../../../formal-verification.md#premises)). The targets of the
+[IPC](../../ipc-waits/ipc/proof.md#cluster-and-budget) and
+[waits](../../ipc-waits/waits/proof.md#cluster-and-budget) components prove
+again the functions of this module that their entries reach. A
 Lean module can import the generated definitions of this target and of the
 `objects` target, but not two declarations of one external item
 ([R6](../../../conventions/provable-subset.md#r6-enumeration-names-across-targets));
@@ -394,21 +394,19 @@ entries reach them, so no row of the contract covers them:
   `check_source` of `lookup.rs` and `check_depth` and `check_slot` of
   `placing.rs`, which only they call.
 
-The other four are rows of the contract as well:
+Three more the target
+[`waits`](../../ipc-waits/waits/proof.md#cluster-and-budget) proves, whose
+entry `waits::revoked` reaches them, so no row covers these either:
+`Tables::in_subtree`, which that entry calls, and the functions `in_subtree`
+and `holds` of `reads.rs`, which only it reaches. The last one is a row of
+the contract: `Tables::drop_counts`, which the composers call when they
+discard their buffer, carried by the proof of object lifetimes, waits and
+sequential composition, by release 0.2.
 
-- `Tables::in_subtree`, which `waits::revoked` calls, and the functions
-  `in_subtree` and `holds` of `reads.rs`, which only it reaches, for the
-  target [`waits`](../../ipc-waits/waits/proof.md#cluster-and-budget) to
-  prove, whose entries reach them;
-- `Tables::drop_counts`, which the composers call when they discard their
-  buffer, carried by the proof of object lifetimes, waits and sequential
-  composition, by release 0.2.
-
-The functions of the test
-composition `capabilities_rig`, rows too, go with that module. The `unclosed`
-of the target is empty: it proves every function that it reaches, those of
-the objects component among them ([cluster and budget](#cluster-and-budget)),
-and it cuts no function.
+The functions of the test composition `capabilities_rig`, rows too, go with
+that module. The `unclosed` of the target is empty: it proves every function
+that it reaches, those of the objects component among them ([cluster and
+budget](#cluster-and-budget)), and it cuts no function.
 
 The composed layer of the specification is refined by no target of this
 component. The sequential composition of its transitions by the composing

@@ -971,6 +971,14 @@
       "contract": "docs/domains/objects-capabilities/objects/contract.md"
     },
     {
+      "item": "kernel/boards/qemu-virt/src/root.rs#boot",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
       "item": "kernel/boards/qemu-virt/src/root.rs#carve_storage",
       "kind": "unsafe",
       "verified_state": "neither",
@@ -979,7 +987,23 @@
       "contract": "docs/domains/memory/address-space/contract.md"
     },
     {
+      "item": "kernel/boards/qemu-virt/src/root.rs#execute",
+      "kind": "unsafe",
+      "verified_state": "writes",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
       "item": "kernel/boards/qemu-virt/src/root.rs#fill_private",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
+      "item": "kernel/boards/qemu-virt/src/root.rs#segments",
       "kind": "unsafe",
       "verified_state": "neither",
       "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
@@ -1027,30 +1051,6 @@
       "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
     },
     {
-      "item": "kernel/src/capabilities.rs#Tables::in_subtree",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target waits",
-      "stage": "0.1",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities/reads.rs#holds",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target waits",
-      "stage": "0.1",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities/reads.rs#in_subtree",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target waits",
-      "stage": "0.1",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
       "item": "kernel/src/capabilities_rig.rs#close",
       "kind": "code",
       "verified_state": null,
@@ -1076,6 +1076,14 @@
     },
     {
       "item": "kernel/src/capabilities_rig.rs#lookup",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities_rig.rs#lookup_root",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
@@ -1699,22 +1707,6 @@
       "contract": "docs/domains/scheduling/scheduler/contract.md"
     },
     {
-      "item": "kernel/src/waits",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target waits",
-      "stage": "0.1",
-      "contract": "docs/domains/ipc-waits/waits/contract.md"
-    },
-    {
-      "item": "kernel/src/waits.rs",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target waits",
-      "stage": "0.1",
-      "contract": "docs/domains/ipc-waits/waits/contract.md"
-    },
-    {
       "item": "kernel/src/waits.rs#Source::endpoint",
       "kind": "code",
       "verified_state": null,
@@ -1736,14 +1728,6 @@
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
-      "contract": "docs/domains/ipc-waits/waits/contract.md"
-    },
-    {
-      "item": "kernel/src/waits/records.rs#Completion::write",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The refinement proof of the target waits",
-      "stage": "0.1",
       "contract": "docs/domains/ipc-waits/waits/contract.md"
     }
   ]
