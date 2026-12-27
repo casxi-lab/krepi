@@ -1209,7 +1209,7 @@ column names. The carriers are these:
 | 3. They are at least 1 MiB in the default record of every board | None | None | None | None | The host tests of the default records |
 | 4. The limit of a child is its share | None here: the step `spawn` of the [objects specification](../../objects-capabilities/objects/specification.md#kernel) splits it | `fixtureReached`, by the shares of P and Q | `LimitsAccepted` | None | The shares of a creation: the creation specification, `CreationCharged` |
 | 5. Criterion: commits at each limit succeed, and one page beyond each is refused with its error | `ErrorsAsListed` | `commitOk`, `tablesAtBound` | `LimitsAccepted` | `vm-2`, `vm-3`, `vm-4` | - |
-| 6. Criterion: a commit that breaks two limits gets the error of the earlier | `ErrorsAsListed` | `commitErrorOrder` | `LimitsRejected`, `RefusalsAccepted` | None | - |
+| 6. Criterion: a commit that breaks two limits gets the error of the earlier | `ErrorsAsListed` | `commitErrorOrder` | `LimitsRejected` | None | - |
 | 7. Criterion: the frozen vectors of quota and exhaustion | None: they are cases | None | None | `vm-2`, `vm-3`, `vm-4` | - |
 
 ### VM-R04
@@ -1246,7 +1246,7 @@ column names. The carriers are these:
 | Sentence | Governed by | Witnesses | Tests | Vectors | Carried elsewhere |
 | --- | --- | --- | --- | --- | --- |
 | 1. From the transaction that makes the region pending, `commit`, `decommit` and `mprotect` in it are `Pending`, and a `reserve` that meets it `Overlap` | `LongOperationsComplete`, for the write-back; `ErrorsAsListed` | `commitPending`, `decommitPending`, `mprotectPending`, `reserveOverlap` | `ReleasesRejected` | `vm-failures-2` | - |
-| 2. A further `release` of it continues the release | `LongOperationsComplete`, from any progress | `releaseOk`, `pendingRegionsAlternate` | `ReleasesAccepted` | `vm-failures-2`, `vm-failures-3` | - |
+| 2. A further `release` of it continues the release | `LongOperationsComplete`, from any progress | `releaseOk`, `pendingRegionsAlternate` | `ReleasesAccepted` | None | - |
 | 3. While a plan of the release is in flight, that `reserve` and that `release` are `InvalidState` | `ErrorsAsListed` | `reserveInvalidState`, `releaseInvalidState` | `ReleasesRejected` | `vm-failures-2`, for the `reserve` | - |
 | 4. Each frame returns to the pool, and its page to the quota, only after the unmap, the acknowledged invalidation and the zeroing | `FramesReturnZeroed`, `LongOperationsComplete`, `AcknowledgeProjects`; `PlansApply` | `releaseOk`, `acknowledgeOk` | `ReleasesAccepted`, `ReleasesRejected` | `vm-1`, `vm-failures-3` | That the execution of the unmap plan is the acknowledgement of its invalidation: the execution of the plans |
 | 5. The release reports its completion after the last of them | `LongOperationsComplete`, `State.PendingSwept` | `releaseOk` | `ReleasesAccepted` | `vm-1` | - |
