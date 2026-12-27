@@ -272,7 +272,7 @@ Estimates for the budget:
   if a split is needed, `commit`, `release` and `acknowledge`, which reach the
   most, are a part of their own.
 - The lane `vm` holds the modules of the component, 22 modules of the statement
-  side, of about 6,300 lines, and the seven proof modules, with the budget of
+  side, of about 6,450 lines, and the seven proof modules, with the budget of
   2,400 s. Its modules import the specifications of the objects and page-tables
   components and, for the alignment, those of the loading and creation
   components, with the statement modules of the objects, page-tables and
@@ -291,7 +291,7 @@ them share goes into `*Lemmas` modules beside them.
 | `Invariants` | 111 | One lemma for each entry says which fields it writes. `reserve`, `decommit`, `mprotect`, `release` and `revoke_step` write the VM head of one process alone, so the invariants of the frames, the usages and the other processes hold at once; what remains of them is about the rows and the cursor. `Pool::take` and the commit move frames from the stack to a chain, and `acknowledge` moves one back, for which `OneHolder` is a permutation of lists. The invariants that read the frames in transit take one lemma more, that the frames that a commit has linked before the frame in flight are those of its later pages. The steps of other components are a case split over `Other`, those of the objects component by its composed layer. `ReachableHolds` follows by induction |
 | `Errors` | 1 | Entry by entry: the checks in their order against the rows of the table, one check at a time; that the walk of the rows finds the region that holds the address, from their order; that the slots of a range are those that it meets; and that the charge, the credit and the four branches of `acknowledge` that no state reaches give no error. The clause of `check_config` is arithmetic on the bytes of the record |
 | `Properties` | 7 | From the same lemmas on what an entry writes. Those about a run follow by induction on the pages that are left, with an invariant of the run that relates the state between two plans to that before the call: for a commit its frames in transit, for a decommit, an `mprotect` and a release the pages behind the one in flight. `LongOperationsComplete` is then an induction on the calls, by the progress of the row or the length of the chain; its second part is the induction of a step of a revocation from any cursor. `ReservePlaces` takes one lemma more, that a range that fits at some address fits at the start of the window or at the end of a region at or below it |
-| `Align` | 6 | The three projections by unfolding the entries, each of which has one step `count` at most; `OthersWriteWithin` by cases over `Other`, where the invariants give that a free slot has the empty space and that a process that is reaped has no leaf left; the two about the loading component from its check of the limits, by arithmetic on the constants |
+| `Align` | 6 | The three projections by unfolding the entries, each of which has one step `count` at most; `OthersWriteWithin` by cases over `Other`, where the premises of the step and the invariants give that a process that is reaped has an empty region table, no leaf and no private page left; the two about the loading component from its check of the limits, by arithmetic on the constants |
 | `AlignPages` | 3 | From the properties of `map_page`, `unmap_page` and `lookup_page` of the page-tables component on a well-formed table set, and the count of the tables that a page takes: its slot has its table, or the commit has counted it |
 | `AlignCreation` | 2 | By induction on the takes, whose frames are the top of the stack in order, and on the plans of a commit of that component, whose private pages come in the order of their numbers |
 | `Stp` | 20 | Closed terms: decisions of the kernel (`decide +kernel`) evaluate each test. The tests with a chain of 64 frames or more are to be cut at literal states between two calls, each checked by a decision of its own, where one decision exceeds the default `maxHeartbeats` |
@@ -556,8 +556,8 @@ registered as formal.
   ([VM-R06](requirements.md#vm-r06), [VM-R07](requirements.md#vm-r07)): the
   proof of object lifetimes, waits and sequential composition, by release 0.2,
   with the specification of the lifecycle component. What each step of
-  `State.other` leaves alone is stated, by `OthersWriteWithin`; and the
-  statements of preservation take no reachability, so both compose with it.
+  `State.other` writes and leaves alone is stated, by `OthersWriteWithin`; and
+  the statements of preservation take no reachability, so both compose with it.
 - **A long operation among others.** That a release or a revocation completes
   with the steps of other processes between its calls is not one statement:
   `LongOperationsComplete` is about the calls of one process alone, and about

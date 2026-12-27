@@ -4,7 +4,7 @@ public import Krepi.SpecProperties.Vm.Align
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# VM: proofs of the alignment with the objects and the loading components
+# VM: proofs of the alignment with the objects and loading components, and the steps of the others
 
 One theorem for each statement of `Krepi.SpecProperties.Vm.Align`, whose type
 is exactly that statement, in the order of that module: each call that

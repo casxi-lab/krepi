@@ -230,8 +230,9 @@ abbrev takenAs (s s' : State) (i : Nat) (address : UInt64) : Prop :=
 
 /-- **A frame leaves the free stack from its top and returns with its zero plan alone**
 (`Configuration and the page pool`; `Acknowledgement and reclamation`, Reclamation; VM-R09). The
-pool of the boot has the frames from the base that the carving gives, as many as `pool_pages`
-counts, and before the boot of the root every one of them is on the stack, the lowest on top.
+state before the boot of the root has the object table and the `Config` that the boot gives, and its
+pool has the frames from the base that the carving gives, as many as `pool_pages` counts, every one
+of them on the stack, the lowest on top.
 `Pool::take` changes what `takenAs` states, and a commit takes frames from the top as well. A call
 puts a frame on the free stack exactly when it is the `acknowledge` of the zero plan of that frame,
 which changes what `returnedAs` states; so the frame and its quota return together, and only after
@@ -239,8 +240,9 @@ its unmap or the reset of the tables. No other call and no step of another compo
 pool. -/
 def FramesReturnZeroed : Prop :=
   (∀ (kernel : Objects.Kernel) (config : Config) (base : UInt64) (contents : List Nat),
-    let pool := (State.init kernel config base contents).pool
-    pool.base = base ∧ pool.frames = config.poolPages.toNat) ∧
+    let s := State.init kernel config base contents
+    s.kernel = kernel ∧ s.config = config ∧ s.pool.base = base ∧
+      s.pool.frames = config.poolPages.toNat) ∧
   (∀ s : State, s.Initial → s.pool.stack = List.range s.pool.frames) ∧
   (∀ (s s' : State) (process : ObjectRef) (address : UInt64), s.Holds → s.Loading process →
     s.take process = .ok (s', address) → takenAs s s' process.slot.toNat address) ∧

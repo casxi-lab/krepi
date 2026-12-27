@@ -18,8 +18,8 @@ reach.
 
 **The steps of the other components.** The state also holds abstractions of fields that other
 components change, by the steps of `State.other`. One statement gives what each of these steps
-writes in the fields of this component, and so what it leaves alone; and that the root, which one of
-them creates, has the limit of committed pages of the capacity record.
+writes in the fields of this component, as the contracts fix it, and so what it leaves alone; and
+that the root, which one of them creates, has the limit of committed pages of the capacity record.
 
 **The loading component.** Two statements compare the constants and the numbers of the loading part
 of the capacity record, which the step `Limits` of `loader::validate` accepts at the boot
@@ -86,67 +86,67 @@ def kernelBy (s : State) : Other → Option (Except Objects.ObjectError Objects.
   | .kernel a => s.kernel.apply a
   | .tables .. | .copy .. | .mapLoaded .. | .write .. | .reset _ => some (.ok s.kernel)
 
-/-- The frame whose bytes a step of another component may change: the one that a copy names, and the
-one of the page that a store of EL0 writes. -/
-def filledBy (s : State) : Other → Option Nat
-  | .copy _ f _ => some f
-  | .write p page _ => ((s.spaceAt p.slot.toNat).leafAt page).map (·.frame)
-  | .kernel _ | .tables .. | .mapLoaded .. | .reset _ => none
-
-/-- Whether a step of another component may change the leaf `l` of process slot `i`: that of the
-page that it maps for the process, and every one of the process whose tables it resets. -/
-def leafBy (o : Other) (i : Nat) (l : Leaf) : Bool :=
+/-- What stands for the bytes of frame `f` after a step of another component: those of a copy in the
+frame that it names, a loaded frame of its process that no page of it maps; those of a store of EL0
+in the frame of the page that it writes, one that is mapped read-write; and otherwise those from
+before the step. -/
+def bytesBy (s : State) (o : Other) (f : Nat) : Nat :=
   match o with
-  | .mapLoaded p page _ => p.slot.toNat == i && l.page == page
-  | .reset p => p.slot.toNat == i
-  | .kernel _ | .tables .. | .copy .. | .write .. => false
+  | .copy p g bytes =>
+    let i := p.slot.toNat
+    if g = f ∧ s.pool.kindOf i f = some .loaded ∧ (s.spaceAt i).mapsFrame f = false then bytes
+    else s.contentAt f
+  | .write p page bytes =>
+    if ((s.spaceAt p.slot.toNat).leafAt page).any
+        (fun l => l.frame == f && l.kind == .userReadWrite) then bytes
+    else s.contentAt f
+  | .kernel _ | .tables .. | .mapLoaded .. | .reset _ => s.contentAt f
 
-/-- The space of process slot `i` after a step of another component from `s` to `s'`, with the
-fields that the step may write as `s'` has them, and every other field as the contract fixes it: as
-before the step, and for a process that the step creates or whose slot it frees as a new process and
-a free slot have it. -/
+/-- The space of process slot `i` after a step of another component from `s` to `s'`, as the
+contracts fix it: that from before the step, with the fields that the step writes. The number of the
+private pages of a process that the step creates is that of `s'`: `OtherUsageCounted` compares it
+with the charge. -/
 def spaceBy (s s' : State) (o : Other) (i : Nat) : Space :=
   let x := s.spaceAt i
-  let y := s'.spaceAt i
   match o with
   | .kernel _ =>
     if s'.occupied i = s.occupied i then x
-    else if s'.occupied i then ⟨⟨[], [], none⟩, [], 1, false, y.untaken, y.outside⟩
-    else ⟨⟨[], [], none⟩, [], 0, false, 0, 0⟩
-  | .tables p _ => if p.slot.toNat = i then { x with tables := y.tables } else x
-  | .mapLoaded p .. => if p.slot.toNat = i then { x with leaves := y.leaves } else x
+    else if s'.occupied i then
+      ⟨⟨[], [], none⟩, [], 1, false, (s'.spaceAt i).untaken, (s'.spaceAt i).outside⟩
+    else { x with tables := 0, reset := false }
+  | .tables p n => if p.slot.toNat = i then { x with tables := x.tables + n } else x
+  | .mapLoaded p page f =>
+    if p.slot.toNat = i then { x with leaves := ⟨page, f, .userReadWrite⟩ :: x.leaves } else x
   | .reset p =>
-    if p.slot.toNat = i then { x with leaves := y.leaves, tables := y.tables, reset := y.reset }
-    else x
+    if p.slot.toNat = i then { x with leaves := [], tables := 1, reset := true } else x
   | .copy .. | .write .. => x
 
 /-- **A step of another component writes what is its own** (`State fields`; `VM window and regions`,
-Rows; `Two-phase release`; `Quotas`; VM-R03, VM-R09). A step of another component leaves the
-`Config` as it was; it changes the state of the objects component only by the action that it is, and
-the bytes of no frame but the one that it copies to or stores to; and of each process:
+The VM head; `Configuration and the page pool`, The pool; `Tables and extents`; `Quotas`; VM-R03,
+VM-R09). A step of another component leaves the `Config` as it was, and changes the state of the
+objects component only by the action that it is. It writes the bytes of one frame at most, as
+`bytesBy` states: a copy those of a loaded frame of its own process that no page maps, and a store
+of EL0 those of the frame of a page of its own process that is mapped read-write. Of each process it
+leaves the space that `spaceBy` states:
 
 - the region table, with its slots and its cursor, stays as it was, also through the reset of the
   tables, whose rows are freed at the end of the revocation; only the creation of the process writes
-  it, as `Regions::new()`, and the reap leaves that of a free slot;
-- the leaf of a page changes only with the map of that page for the process and with the reset of
-  its tables; the number of tables only with the plans of its creation and with the reset; and
-  whether its tables have been reset only with the reset;
-- the private pages to take, and those outside the pool, stay but where a process is created or its
-  slot freed;
+  it, as `Regions::new()`, and the reap finds it so;
+- the plans of a creation add the tables that they take to those in use, and map a frame read-write
+  at the page that they name; the reset leaves no page mapped, the root table alone in use and the
+  mark that the tables have been reset; a process starts with its root table alone and no page
+  mapped, and a slot that is freed has no table;
+- the private pages to take, and those outside the pool, stay but where a process is created;
 - a process that the kernel owns, the root, is created with the limit of committed pages that the
   capacity record gives, `root_vm_pages`.
 
-The pool stays as it was too, by `FramesReturnZeroed`. What a step writes in the fields that it may
-change is the definition of the step (`State.other`), and no statement repeats it. -/
+The pool stays as it was too, by `FramesReturnZeroed`. -/
 def OthersWriteWithin : Prop :=
   ∀ (s s' : State) (o : Other), s.Holds → s.other o = some s' →
     s'.config = s.config ∧ kernelBy s o = some (.ok s'.kernel) ∧
-    (∀ f < s.pool.frames, some f ≠ filledBy s o → s'.contentAt f = s.contentAt f) ∧
+    (∀ f < s.pool.frames, s'.contentAt f = bytesBy s o f) ∧
     ∀ i < s.spaces.length,
-      let x := s.spaceAt i
-      let y := s'.spaceAt i
-      y = spaceBy s s' o i ∧
-        (∀ l ∈ x.leaves ++ y.leaves, leafBy o i l = false → l ∈ x.leaves ∧ l ∈ y.leaves) ∧
+      s'.spaceAt i = spaceBy s s' o i ∧
         (s.occupied i = false → s'.ownerAt i = some .kernel →
           ((s'.recordAt i).get .committedPages).limit.toNat = s.config.rootVmPages.toNat)
 
