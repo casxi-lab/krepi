@@ -519,6 +519,9 @@ calls `__el0_return` with the plan while no interrupt is pending; with one
 pending, it acknowledges it and enters the core with it, for the thread of
 the plan, instead
 ([the round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans)).
+The boot wiring is to make this check with the dispatch of the root (planned);
+until then no interrupt can be pending at the first return
+([first process](#first-process-and-boot-information)).
 `__el0_return`, with every exception masked:
 
 1. writes `TTBR0_EL1` with the value of the plan and executes `ISB`;
@@ -710,13 +713,17 @@ by the module named:
    kernel stack.
 
 The test image `root-boot` of QEMU virt takes these steps
-([QEMU boot suite](../../../conventions/testing.md#entry-points)): the code of
-the board crate takes steps 2, 4, 6 and 8 and executes the plans, and the
+([QEMU boot suite](../../../conventions/testing.md#entry-points)): the module
+`root` of the board crate takes steps 2, 4 and 6 and executes the plans; the
 entries `boot_root` and `acknowledge` of the
 [creation](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)
-component take steps 3, 5 and 7. The kernel root, its groups of tables and the
-write-set buffer are statics of the image, since the first return abandons the
-boot stack. The slice of the segments is formed from the carved pool through
+component take steps 3, 5 and 7; and the image takes steps 1 and 8, the last
+with the context and the value of `TTBR0_EL1` that the module `root` gives. It
+does not look for a pending interrupt before the first return, since none can
+reach the CPU: the image sets no interrupt controller up and arms no timer. The
+kernel root, its groups of tables and the write-set buffer are statics of the
+image, since the first return abandons the boot stack.
+The slice of the segments is formed from the carved pool through
 the direct map, anew for each call. The order follows the data: the image
 gives the root plan before it carves storage, since the carving takes the
 number of the root's private pages, and it writes the EL0 controls before the

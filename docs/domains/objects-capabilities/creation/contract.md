@@ -233,9 +233,11 @@ not to `waits`: a new notification already has its initial state
   kernel root by `&mut`, the reference that `boot_root` gave and the number
   of the executing CPU. It calls `Space::join` with that CPU and gives two
   things, in a `FirstReturn`: the value of `Space::ttbr0` for the segment of
-  the process slot, and the saved context of the root's thread by `&mut`. It
-  gives none for a reference that does not resolve and for a process whose
-  creation has not given its result. It is `pub` for the boot wiring, which
+  the process slot, and the saved context of the root's thread, the one
+  thread of its process, by `&mut`. It gives none, and changes nothing, for a
+  reference that does not resolve, for a process without an address space, a
+  thread or a segment of the table pool, and for one whose creation has not
+  given its result. It is `pub` for the boot wiring, which
   composes the first return of the root with it
   ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)),
   and gives no other part of the kernel root.

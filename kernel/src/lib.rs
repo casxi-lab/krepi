@@ -243,9 +243,10 @@ impl<'a> KernelRoot<'a> {
     /// `first_return(process, cpu)`: adds the CPU `cpu`, which executes the
     /// call, to the CPU record of the address space of the process, and gives
     /// the value of `TTBR0_EL1` for that address space with the saved context
-    /// of the thread of the process, the one in the lowest slot. It gives none
-    /// and changes nothing for a reference that does not resolve, for a process
-    /// without an address space or a thread, as before the boot of the root,
+    /// of the thread of the process, which has one thread; of several it would
+    /// be the one in the lowest slot. It gives none and changes nothing for a
+    /// reference that does not resolve, for a process without an address space,
+    /// a thread or a segment of the table pool, as before the boot of the root,
     /// and for one whose creation has not given its result. The boot wiring
     /// composes the first return of the root with it; it is no entry of a
     /// component, and it gives no other part of the root.
