@@ -1096,9 +1096,9 @@ of a process, are fields of the
 
 ## Testing obligations
 
-- The host tests of the module `vm` (planned) replay every vector of
-  [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
-  with its expected output, and write their results for the comparison with
+- The host tests of the module `vm` (planned) replay every line of the
+  vector file that [Legacy test vectors](#legacy-test-vectors) names, with
+  its expected output, and write their results for the comparison with
   the specification
   ([host results](../../../formal-verification.md#host-results)); the
   cases whose entries belong to the lifecycle component are replayed by the
@@ -1200,8 +1200,16 @@ with its board crate.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 15 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vectors are not yet in a file of the repository,
-so the section holds no `vectors` block.
+rules of this page. In the table of each file, the column Prototype
+gives what the test body asserts of the prototype, and the column
+Expected output gives the cases here, through the entries of this page,
+or why the vector has none. The vector file is the one that the block
+below names; the replay is named once the host tests write their
+results.
+
+```vectors
+vectors = "verification/vectors/memory/vm.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1216,11 +1224,15 @@ so the section holds no `vectors` block.
   between the parts and in place of each underscore, and the position of
   the test among the tests of its file, from 1.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of a vector through an entry of this page, with the id
-`<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
-case that its row marks not applicable has no line, and a vector whose
-Entry column names no entry of this page has no line.
+A vector of this page is one test function. The vector file holds one
+line for each case of a vector through an entry of this page, a step of
+the test or a value that its row asserts, with the id `<vector>.<n>`,
+`n` counting the cases from 1 in the order of the test. What a test
+writes into the state is no case: the bytes that a process writes into
+its pages, the execution of a plan that the test holds, and the reset of
+the tables before a revocation. A case that its row marks not applicable
+has neither a number nor a line, and a vector whose Expected output has
+no case through an entry of this page has no line.
 
 **The prototype's registry.** The fixture of the three files keeps an
 object pool of 8 processes and 8 threads, an execution manager of 4
@@ -1261,7 +1273,7 @@ the events of a region become the plans of each of its pages.
 
 ### `src/vm/tests.rs`
 
-| Vector | Line | Test | Expected output | Entry |
+| Vector | Line | Test | Prototype | Expected output |
 | --- | ---: | --- | --- | --- |
 | `vm-1` | 215 | `isolated_zeroed_regions_reuse_only_after_scrub_and_invalidation` | Two owners with a quota of 8 each map 2 pages at the start of their windows: their physical ranges do not overlap, and the first's pages read 0; with the first's pages filled with `0xa5` and the second's with `0xb6`, the unmap of the first gives the events `unmap`, `invalidate` and `scrub`, in this order, and its pages read 0; a new map of 2 pages gives another region identifier and the same physical range, which is then filled with `0xf9`; the old identifier is `err=Stale`; a release of the old allocation receipt is `err=InvalidAllocation` and scrubs nothing, so the range keeps `0xf9`; the second's pages keep `0xb6`; after both are closed, the registry is empty, the charged pages and the free bytes are those of the start, and the authorities and the capability references are 0 | `reserve` and `commit` of 2 pages at `VM_START` in each of two processes: `ok`, with four distinct frames, which read 0; with the first process's pages filled with `0xa5` and the second's with `0xb6`, `release` of the first region: for each page in address order, the write plan of `unmap_page` and then the zero plan of its frame, the frame returning at the `acknowledge` of the zero plan, and its two frames read 0; `reserve` and `commit` of 2 pages at `VM_START` again take the same two frames, which read 0; the second process's frames keep `0xb6`; after the revocation of both processes, the number of free frames and the usages are those of the start. The region identifier, its staleness and the receipt have no case: a region is named by its address alone, and a frame carries no receipt |
 | `vm-2` | 266 | `bounds_overlap_and_per_owner_quota_fail_before_touching_backing` | With a quota of 3, maps at the byte offsets and with the pages (0, 0), (0, 17), (1, 1), (`0x20000`, 1) and (`0x1f000`, 2) of the window of 32 pages are each `err=Argument`, with no event; a map of 2 pages at offset 0 succeeds; a map of 1 page at offset `0x1000` is `err=Overlap`, and one of 2 pages at offset `0x2000` `err=Quota`; the state is unchanged and the backend has no event | With a limit of 3 committed VM pages and no region: `reserve` of 0 pages at `VM_START`, `err=Length`; `commit` of `MAX_CALL_PAGES` + 1 pages at `VM_START`, `err=Length`, which precedes the lookup of the region, the prototype's 17 pages beyond its 16; `reserve` of 1 page at `VM_START` + 1, `err=Alignment`; `reserve` of 1 page at `VM_END` and of 2 pages at `VM_END` - `0x1000`, each `err=Window`; none gives a plan or changes a field. `reserve` and `commit` of 2 pages at `VM_START`: `ok`; `reserve` of 1 page at `VM_START` + `0x1000`: `err=Overlap`; `reserve` of 2 pages at `VM_START` + `0x2000`: `ok`, and its `commit`: `err=QuotaExceeded`, with no plan and every field as after the `reserve` |
@@ -1270,7 +1282,7 @@ the events of a region become the plans of each of its pages.
 
 ### `src/vm/tests/authority.rs`
 
-| Vector | Line | Test | Expected output | Entry |
+| Vector | Line | Test | Prototype | Expected output |
 | --- | ---: | --- | --- | --- |
 | `vm-authority-1` | 3 | `capabilities_are_typed_live_and_bound_to_the_captured_owner` | A map through another owner's capability, through a capability to another process's grant in the caller's space, through a capability with only the right to observe, through a capability of another type and through a closed capability is each `err=Authority`, with no event | No case: no capability names a region or an address space, and the operations act only on the caller's own address space, so there is no authority to name, attenuate or close |
 | `vm-authority-2` | 45 | `closing_grant_drains_mappings_but_waits_for_outward_capability_references` | With 2 pages mapped and a capability to the grant in another process's space: after the owner's space is closed, the close of the grant is `err=ReferencesOutstanding`, its pages are 0 and its external references 2; a map through the other process's capability is `err=Authority`; after that capability is closed, the close of the grant and the destruction of the domain succeed | No case: there is no grant and no capability to one, and whether a process may be reclaimed is a gate of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#reaping) component, which counts no references |
@@ -1280,7 +1292,7 @@ the events of a region become the plans of each of its pages.
 
 ### `src/vm/tests/failures.rs`
 
-| Vector | Line | Test | Expected output | Entry |
+| Vector | Line | Test | Prototype | Expected output |
 | --- | ---: | --- | --- | --- |
 | `vm-failures-1` | 3 | `partial_mapping_failure_retires_the_prefix_and_releases_exact_charge` | A map of 2 pages whose backend maps a prefix and fails is `err=Backend`; the events are `zero`, `map`, `unmap`, `invalidate` and `scrub`; no mapping remains, and the charged pages, the free bytes and the regions are those from before | No case: a commit makes all its checks before its first write and none of its plans fails, so there is no partial map to retire |
 | `vm-failures-2` | 20 | `failed_map_retirement_is_retained_even_without_a_published_receipt` | A map of 2 pages whose backend fails to map and then to invalidate is `err=Retirement`: 2 pages and 1 retiring region remain, with 6 charged pages and 2 mapping obligations; a further map is `err=Busy`; nothing has been scrubbed; a retry with a working backend leaves no region | `release` of a region of 2 committed pages whose first unmap plan a host test holds without `acknowledge`: the region is pending, no zero plan has been given, the frames are off the pool and the usage of committed VM pages stays 2; the prototype's further map lies after the region: here a `reserve` there while the plan is held is `err=InvalidState`, and a `commit` in the region `err=Pending`; after the `acknowledge` of every plan and the calls that continue the release, the region is gone, `ok`, and the frames are in the pool. A failed retirement has no case: a held plan is one not yet acknowledged, and no plan fails |
