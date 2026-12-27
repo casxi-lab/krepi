@@ -177,16 +177,11 @@ mod image {
         };
         let objects = ObjectTable::new(capacities, FIRST_POOL, storage)
             .unwrap_or_else(|error| object_table::stop(error));
+        let (root, slots, calls) = (&raw mut ROOT, &raw mut SLOTS, &raw mut CALLS);
         // SAFETY: only the boot CPU runs and the image calls this function
         // once, so these are the only references to the three statics; the
         // kernel root keeps the two of its tables.
-        let (root, slots, calls) = unsafe {
-            (
-                &mut *(&raw mut ROOT),
-                &mut *(&raw mut SLOTS),
-                &mut *(&raw mut CALLS),
-            )
-        };
+        let (root, slots, calls) = unsafe { (&mut *root, &mut *slots, &mut *calls) };
         let pool = root::table_pool(table_pool);
         match root.write(KernelRoot::new(
             objects, capacities, FIRST_POOL, tables, asids, pool, slots, calls,
