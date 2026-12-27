@@ -3,12 +3,12 @@ source: cas-project@f2d2fba26cbf09474e6df8e59650014ae58dec78
 paths:
   - xtask/src/formal/inventory.rs
 destination:
-  - xtask/src/formal/inventory.rs
+  - xtask/src/common/sources.rs
 treatment: redesigned
 features: none
 ---
 
-# Porting record: xtask/src/formal/inventory.rs
+# Porting record: xtask/src/common/sources.rs
 
 ## Summary
 
@@ -28,9 +28,10 @@ released under the MIT License as part of krepi, as the
 [porting conventions](../conventions/porting.md#licensing-of-ported-code)
 state for the tooling taken from the CAS project.
 
-Everything else in `xtask/src/formal/inventory.rs` is new code: the walk of
+Everything else in `xtask/src/common/sources.rs` is new code: the walk of
 the module files by the rules of rustc from the roots that `cargo metadata`
-reports, the numbering of keys, the tables of open obligations of the
+reports and the numbering of keys. So is the check of the inventory in
+`xtask/src/formal/inventory.rs`: the tables of open obligations of the
 contracts, `verification/open.json` and `cargo xtask formal check`.
 
 ## Changes
@@ -79,7 +80,7 @@ The other tests of the module are new.
 - A file that is no UTF-8 regular file, does not parse, names `include` or
   is not reached fails the check. Tests:
   `tests::a_tracked_file_that_is_no_utf8_regular_file_fails`,
-  `tests::a_file_that_does_not_parse_fails`,
+  `a_file_that_does_not_parse_fails` of `xtask/src/formal/inventory.rs`,
   `tests::a_file_with_include_fails` and
   `tests::a_file_that_no_mod_reaches_fails`.
 - Functions in initializers are counted, and a production macro whose body
