@@ -3,13 +3,12 @@ module
 public import Krepi.Proofs.Vm.AcknowledgeLemmas
 public import Krepi.Proofs.Vm.CommitLemmas
 public import Krepi.SpecProperties.Vm.Properties
-import Krepi.Proofs.Objects.CountLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
 # VM: what one call leaves
 
-- `resolve_count`: a step `count` leaves what a reference resolves to;
+- `fits_of_resolve`, `resolved`, `resolve_count`: a reference that resolves, and a step `count`;
 - `acknowledge_moved`: what any acknowledgement writes, in one statement: the space of its process
   as `Moved` says and, for a zero plan alone, the return of its frame;
 - the four properties of `Krepi.SpecProperties.Vm.Properties` that speak of single calls:
@@ -31,31 +30,30 @@ open Krepi.Proofs.Vm.ReturnLemmas hiding stepOf
 
 variable {s s' : State} {p : ObjectRef} {i : Nat} {x : Space} {r : Region} {v : Nat} {c : Call}
 
-/-! ## The reference after a step `count` -/
+/-! ## References that resolve -/
 
-/-- A step `count` changes the record of one slot, so every reference resolves as before. -/
-theorem resolve_count {item : CountedItem} {n : UInt64} {d : Direction}
-    (hk : s.kernel.count p item n d false = .ok s'.kernel) (q : ObjectRef) :
-    s'.resolve q = s.resolve q := by
-  obtain ⟨y, r', a, hy, -, -, -, e⟩ := Krepi.Proofs.Objects.count_ok hk
-  have ht : s'.kernel.table =
-      s.kernel.table.setSlot .process p.slot.toNat { y with record := r' } := by
-    rw [e]; cases d <;> rfl
-  have hs := Krepi.Proofs.Objects.slot?_setSlot s.kernel.table .process p.slot.toNat
-    { y with record := r' } .process q.slot.toNat
-  have hn : (s.kernel.table.setSlot .process p.slot.toNat { y with record := r' }).numberNat
-    .process = s.kernel.table.numberNat .process := by simp
-  unfold State.resolve Krepi.Spec.Objects.ObjectTable.resolve
-  rw [ht]
-  simp only [show Krepi.Spec.Objects.Kind.process.pool? = some .process from rfl, hn, hs, hy,
-    Option.isSome_some, and_true, true_and]
-  by_cases hj : q.slot.toNat = p.slot.toNat
-  · simp only [hj, hy, ite_true]
-    rw [show ({ y with record := r' } : Krepi.Spec.Objects.Slot).liveAt q.generation =
-      y.liveAt q.generation from rfl]
-    by_cases hp : s.kernel.table.numberNat .process = q.pool.toNat <;>
-      cases y.liveAt q.generation <;> simp [hp]
-  · simp only [hj, ite_false]
+/-- The space and the chain of the slot of a reference that resolves fit. -/
+theorem fits_of_resolve (h : s.Holds) (e : s.resolve p = .ok i) :
+    Fits s.rows (s.spaceAt i) (s.pool.chainAt i) :=
+  fits_of_holds h (resolve_ok h e).2.2 (resolve_ok h e).2.1
+
+/-- A reference that resolves names an occupied slot. -/
+theorem resolved (h : s.Holds) (hp : (s.resolve p).isOk = true) :
+    s.resolve p = .ok p.slot.toNat ∧ s.occupied p.slot.toNat = true ∧
+      p.slot.toNat < s.spaces.length := by
+  cases e : s.resolve p with
+  | error => rw [e] at hp; cases hp
+  | ok i => obtain ⟨rfl, h1⟩ := resolve_ok h e; exact ⟨rfl, h1⟩
+
+/-- A reference that resolves does so after a step `count`. -/
+theorem resolve_count {q : ObjectRef} {item : CountedItem} {n : UInt64} {d : Direction}
+    (hk : s.kernel.count q item n d false = .ok s'.kernel) (e : s.resolve p = .ok i) :
+    s'.resolve p = .ok i := by
+  have k := (count_resolve hk).trans (isOk_of_resolve e)
+  unfold State.resolve at e ⊢
+  cases h : s'.kernel.table.resolve p .process with
+  | error => rw [h] at k; cases k
+  | ok => split at e <;> cases e; rfl
 
 /-! ## The space of the process of a call -/
 
@@ -125,24 +123,25 @@ theorem moved_cursor (s : State) (c : Call) (x : Space) (o : Option Cursor) :
     Moved s c x (withCursor x o) :=
   ⟨rfl, rfl, .inr rfl, .inl rfl, .inr ⟨(rows_same ..).1, (rows_same ..).2, .inr rfl⟩, .inr rfl⟩
 
-/-- The map of the page in flight. -/
-private theorem moved_map {l : Leaf} (hp : placeOf s (.acknowledge p) = some (4096 * l.page))
-    (o : Option Cursor) : Moved s (.acknowledge p) x (withCursor (x.map l) o) := by
+/-- Other leaves for the page in flight. -/
+private theorem moved_leaves {q : Nat} (hp : placeOf s (.acknowledge p) = some (4096 * q))
+    {l : List Leaf} (hl : ∀ m : Leaf, m.page ≠ q → (m ∈ l ↔ m ∈ x.leaves)) (o : Option Cursor) :
+    Moved s (.acknowledge p) x (withCursor { x with leaves := l } o) := by
   refine ⟨rfl, rfl, .inr rfl, .inr ⟨rfl, fun m hm hn => ?_⟩,
     .inr ⟨(rows_same ..).1, (rows_same ..).2, .inr rfl⟩, .inr rfl⟩
-  have : m ∈ x.leaves := by
-    rcases List.mem_append.1 hm with hm | hm
-    · exact hm
-    · exact (List.mem_cons.1 hm).resolve_left fun e => hn (e ▸ hp)
-  exact ⟨this, List.mem_cons_of_mem _ this⟩
+  have e := hl m fun e => hn (e ▸ hp)
+  have : m ∈ x.leaves := (List.mem_append.1 hm).elim id e.1
+  exact ⟨this, e.2 this⟩
+
+/-- The map of the page in flight. -/
+private theorem moved_map {l : Leaf} (hp : placeOf s (.acknowledge p) = some (4096 * l.page))
+    (o : Option Cursor) : Moved s (.acknowledge p) x (withCursor (x.map l) o) :=
+  moved_leaves hp (fun _ hm => List.mem_cons.trans (or_iff_right fun e => hm (congrArg _ e))) o
 
 /-- The unmap of the page in flight. -/
 private theorem moved_unmap {q : Nat} (hp : placeOf s (.acknowledge p) = some (4096 * q))
-    (o : Option Cursor) : Moved s (.acknowledge p) x (withCursor (x.unmap q) o) := by
-  refine ⟨rfl, rfl, .inr rfl, .inr ⟨rfl, fun m hm hn => ?_⟩,
-    .inr ⟨(rows_same ..).1, (rows_same ..).2, .inr rfl⟩, .inr rfl⟩
-  have : m ∈ x.leaves := (List.mem_append.1 hm).elim id fun hm => (List.mem_filter.1 hm).1
-  exact ⟨this, List.mem_filter.2 ⟨this, bne_iff_ne.2 fun e => hn (e ▸ hp)⟩⟩
+    (o : Option Cursor) : Moved s (.acknowledge p) x (withCursor (x.unmap q) o) :=
+  moved_leaves hp (fun _ hm => List.mem_filter.trans (and_iff_left (bne_iff_ne.2 hm))) o
 
 /-- The return of a page of the region of the call, and a new cursor. -/
 private theorem moved_lowered (hx : Rows x.head.regions) (hr : r ∈ x.head.regions)
@@ -202,10 +201,11 @@ theorem acknowledge_moved (h : s.Holds) (e : s.resolve p = .ok i) {cu : Cursor}
         (some (4096 * w.page)).any (covers r) = true := by
     obtain ⟨r, hm, er, -, h1, h2, h3⟩ := hw
     exact ⟨r, hm, er, (contains_page (rows.shape r hm).1 _).2 ⟨h1, by omega⟩⟩
+  have at_page (w : Work) (z : Option Nat) (k : placeOf s (.acknowledge p) =
+      some (4096 * w.page) ∧ zeroing s p.slot.toNat = z) := k
   match cu, hc with
   | .commit w, hc =>
-    have pl : placeOf s (.acknowledge p) = some (4096 * w.page) := by simp only [placeOf, hc]
-    have zr : zeroing s p.slot.toNat = none := by simp only [zeroing, hc]
+    obtain ⟨pl, zr⟩ := at_page w none (by simp only [placeOf, zeroing, hc, and_self])
     by_cases hlt : w.page + 1 < w.stop
     · obtain ⟨g, -, -, q⟩ := acknowledge_commit_next h e hc hlt
       obtain ⟨rfl, rfl⟩ := done q
@@ -213,30 +213,25 @@ theorem acknowledge_moved (h : s.Holds) (e : s.resolve p = .ok i) {cu : Cursor}
     · obtain ⟨rfl, rfl⟩ := done (acknowledge_commit_last e hc (Nat.not_lt.mp hlt))
       exact ⟨nofun, _, moved_map pl _, .inl ⟨zr, rfl⟩⟩
   | .decommit w false, hc =>
-    have pl : placeOf s (.acknowledge p) = some (4096 * w.page) := by simp only [placeOf, hc]
-    have zr : zeroing s p.slot.toNat = none := by simp only [zeroing, hc]
+    obtain ⟨pl, zr⟩ := at_page w none (by simp only [placeOf, zeroing, hc, and_self])
     obtain ⟨rfl, rfl⟩ := done (acknowledge_decommit_unmap e hc)
     exact ⟨nofun, _, moved_unmap pl _, .inl ⟨zr, rfl⟩⟩
   | .mprotect w k false, hc =>
-    have pl : placeOf s (.acknowledge p) = some (4096 * w.page) := by simp only [placeOf, hc]
-    have zr : zeroing s p.slot.toNat = none := by simp only [zeroing, hc]
+    obtain ⟨pl, zr⟩ := at_page w none (by simp only [placeOf, zeroing, hc, and_self])
     obtain ⟨rfl, rfl⟩ := done (acknowledge_mprotect_unmap e hc)
     simp only [Settled, hc] at hs
     exact ⟨fun _ _ _ q => by (cases q; exact hs.2.2.2.2.2.1), _, moved_unmap pl _, .inl ⟨zr, rfl⟩⟩
   | .release w false, hc =>
-    have pl : placeOf s (.acknowledge p) = some (4096 * w.page) := by simp only [placeOf, hc]
-    have zr : zeroing s p.slot.toNat = none := by simp only [zeroing, hc]
+    obtain ⟨pl, zr⟩ := at_page w none (by simp only [placeOf, zeroing, hc, and_self])
     obtain ⟨rfl, rfl⟩ := done (acknowledge_release_unmap e hc)
     exact ⟨nofun, _, moved_unmap pl _, .inl ⟨zr, rfl⟩⟩
   | .mprotect w k true, hc =>
-    have pl : placeOf s (.acknowledge p) = some (4096 * w.page) := by simp only [placeOf, hc]
-    have zr : zeroing s p.slot.toNat = none := by simp only [zeroing, hc]
+    obtain ⟨pl, zr⟩ := at_page w none (by simp only [placeOf, zeroing, hc, and_self])
     obtain ⟨rfl, rfl⟩ := done (acknowledge_mprotect_map h e hc)
     exact ⟨fun _ _ _ q => absurd q (stepOf_map nofun nofun), _,
       moved_map (l := ⟨w.page, w.frame, k⟩) pl _, .inl ⟨zr, rfl⟩⟩
   | .decommit w true, hc =>
-    have pl : placeOf s (.acknowledge p) = some (4096 * w.page) := by simp only [placeOf, hc]
-    have zr : zeroing s p.slot.toNat = some w.frame := by simp only [zeroing, hc]
+    obtain ⟨pl, zr⟩ := at_page w (some w.frame) (by simp only [placeOf, zeroing, hc, and_self])
     obtain ⟨hf, kernel, hk, q⟩ := acknowledge_decommit_zero h e hc
     obtain ⟨rfl, rfl⟩ := done q
     simp only [Settled, hc] at hs
@@ -244,8 +239,7 @@ theorem acknowledge_moved (h : s.Holds) (e : s.resolve p = .ok i) {cu : Cursor}
     exact ⟨fun _ _ _ q => absurd q (stepOf_map nofun nofun), _,
       moved_lowered rows hm er (pl ▸ cv) _, .inr ⟨_, _, _, zr, hf, hk, rfl, rfl⟩⟩
   | .release w true, hc =>
-    have pl : placeOf s (.acknowledge p) = some (4096 * w.page) := by simp only [placeOf, hc]
-    have zr : zeroing s p.slot.toNat = some w.frame := by simp only [zeroing, hc]
+    obtain ⟨pl, zr⟩ := at_page w (some w.frame) (by simp only [placeOf, zeroing, hc, and_self])
     obtain ⟨hf, kernel, hk, r, hm, er, -, -, q⟩ := acknowledge_release_zero h e hc
     simp only [Settled, hc] at hs
     obtain ⟨r', hm', er', cv⟩ := inside hs.2.1
@@ -283,24 +277,12 @@ theorem only_returned (h : s.Holds) (e : s.resolve p = .ok i) {item : CountedIte
 
 /-- The state after `Pool::take`. -/
 private theorem only_take (h : s.Holds) (i f : Nat) (rest : List Nat) :
-    Only s (takeState s i f rest) i where
-  kernel := h.1.1
-  booted := rfl
-  caps := rfl
-  config := rfl
-  base := rfl
-  frames := rfl
-  contents := rfl
-  chains := List.length_modify ..
-  spaces := List.length_modify ..
-  owner _ := rfl
-  space j hj := by
-    refine (spaceAt_changeSpace { s with pool := _ } i _ j).trans ?_
-    rw [ite_eq_right fun e => hj e.1]
-    rfl
-  chain j hj := (getD_modify s.pool.chains i _ j).trans (ite_eq_right fun e => hj e.1)
-  record _ _ := rfl
-  held _ _ := rfl
+    Only s (takeState s i f rest) i :=
+  ⟨h.1.1, rfl, rfl, rfl, rfl, rfl, rfl, List.length_modify .., List.length_modify .., fun _ => rfl,
+    fun j hj => (spaceAt_changeSpace { s with pool := _ } i _ j).trans
+      (ite_eq_right fun e => hj e.1),
+    fun j hj => (getD_modify s.pool.chains i _ j).trans (ite_eq_right fun e => hj e.1),
+    fun _ _ => rfl, fun _ _ => rfl⟩
 
 /-- **Proves `WritesWithin`.** -/
 theorem writes_within : WritesWithin := by
@@ -312,31 +294,30 @@ theorem writes_within : WritesWithin := by
       k.2.2.2.1, k.2.2.2.2⟩) ?_
   -- A call that changes the space of its process alone.
   have changed {c : Call} (g : Space → Space) (hi : (processOf c).slot.toNat < s.spaces.length)
-      (m : Moved s c (s.spaceAt (processOf c).slot.toNat)
-        (g (s.spaceAt (processOf c).slot.toNat))) :
-      Only s (s.changeSpace (processOf c).slot.toNat g) (processOf c).slot.toNat ∧
-        Moved s c (s.spaceAt (processOf c).slot.toNat)
-          ((s.changeSpace (processOf c).slot.toNat g).spaceAt (processOf c).slot.toNat) :=
-    ⟨only_changeSpace h g, by rw [spaceAt_self hi]; exact m⟩
-  cases c with
-  | take p =>
-    obtain ⟨v, e⟩ := map_fst_ok.1 hc
+      (hz : countOf s c = none) (m : Moved s c (s.spaceAt (processOf c).slot.toNat)
+        (g (s.spaceAt (processOf c).slot.toNat))) (z : Option Nat) :
+      let t := s.changeSpace (processOf c).slot.toNat g
+      Only s t (processOf c).slot.toNat ∧ Moved s c (s.spaceAt (processOf c).slot.toNat)
+        (t.spaceAt (processOf c).slot.toNat) ∧
+        (∀ f < s.pool.frames, some f ≠ z → t.contentAt f = s.contentAt f) ∧
+        (c.entry = .take ∨ c.entry = .commit ∨ z.isSome = true ∨ t.pool = s.pool) ∧
+        (countOf s c).elim (some (.ok s.kernel)) s.kernel.apply = some (.ok t.kernel) :=
+    ⟨only_changeSpace h g, by rw [spaceAt_self hi]; exact m, fun _ _ _ => rfl,
+      .inr (.inr (.inr rfl)), by rw [hz]; rfl⟩
+  cases c <;> obtain ⟨v, e⟩ := map_fst_ok.1 hc
+  case take p =>
     obtain ⟨ho, -, f, rest, -, rfl, -⟩ := take_ok h e
     refine ⟨only_take h _ f rest, ?_, fun _ _ _ => rfl, .inl rfl, rfl⟩
     show Moved s _ _ ((takeState s p.slot.toNat f rest).spaceAt p.slot.toNat)
     rw [(takeState_slot h ho f rest).1]
     exact ⟨rfl, rfl, .inl rfl, .inl rfl, .inr ⟨(rows_same ..).1, (rows_same ..).2, .inr rfl⟩,
       .inr rfl⟩
-  | reserve p a n =>
-    obtain ⟨v, e⟩ := map_fst_ok.1 hc
+  case reserve p a n =>
     obtain ⟨-, k, rfl⟩ := reserve_ok h e
-    obtain ⟨o, m⟩ := changed (c := .reserve p a n) (fun x => { x with
-      head := x.head.insert ⟨v.toNat, n.toNat, 0, .live⟩ }) k.slot ⟨rfl, rfl, .inr rfl, .inl rfl,
-        .inr ⟨fun r hr hn => absurd (mem_insertRegion.2 (.inr hr)) hn, fun _ _ => .inl rfl,
-          .inr rfl⟩, .inr rfl⟩
-    exact ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), rfl⟩
-  | commit p a n =>
-    obtain ⟨v, e⟩ := map_fst_ok.1 hc
+    exact changed (c := .reserve p a n) _ k.slot rfl ⟨rfl, rfl, .inr rfl, .inl rfl,
+      .inr ⟨fun r hr hn => absurd (mem_insertRegion.2 (.inr hr)) hn, fun _ _ => .inl rfl,
+        .inr rfl⟩, .inr rfl⟩ _
+  case commit p a n =>
     obtain ⟨-, i, hi, -⟩ := commit_iff.1 e
     obtain ⟨rfl, ho, hl⟩ := resolve_ok h hi
     obtain ⟨-, r, top, kernel, k, hk, rfl, -⟩ := commit_ok h e
@@ -353,61 +334,39 @@ theorem writes_within : WritesWithin := by
       (fits_of_holds h hl ho).shape.rows k.range.mem rfl k.range.contains
       (f := ({ · with count := r.count + n.toNat })) rfl rfl (.inr rfl) (.inl rfl)
     exact ⟨rfl, rfl, .inr rfl, .inl rfl, .inr ⟨m.1, m.2, .inl rfl⟩, .inl rfl⟩
-  | decommit p a n =>
-    obtain ⟨v, e⟩ := map_fst_ok.1 hc
-    obtain ⟨-, r, l, k, -, -, -, e, -⟩ := decommit_ok h e
-    obtain ⟨o, m⟩ := changed (c := .decommit p a n) (withCursor · _) k.slot (moved_cursor ..)
-    subst e
-    exact ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), rfl⟩
-  | mprotect p a n b =>
-    obtain ⟨v, e⟩ := map_fst_ok.1 hc
-    obtain ⟨-, -, r, k, -, ⟨-, e, -⟩ | ⟨-, w, -, e, -⟩⟩ := mprotect_ok h e
-    · obtain ⟨o, m⟩ := changed (c := .mprotect p a n b) (withCursor · none) k.slot
-        (moved_cursor ..)
-      have e : s.changeSpace (processOf (.mprotect p a n b)).slot.toNat (withCursor · none) =
-          s' := (changeSpace_self (withCursor_self k.idle)).trans e.symm
-      rw [e] at o m
-      subst e
-      exact ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), rfl⟩
-    · obtain ⟨o, m⟩ := changed (c := .mprotect p a n b) (withCursor · _) k.slot (moved_cursor ..)
-      subst e
-      exact ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), rfl⟩
-  | release p a =>
-    obtain ⟨v, e⟩ := map_fst_ok.1 hc
+  case decommit p a n =>
+    obtain ⟨-, r, l, k, -, -, -, rfl, -⟩ := decommit_ok h e
+    exact changed (c := .decommit p a n) (withCursor · _) k.slot rfl (moved_cursor ..) _
+  case mprotect p a n b =>
+    obtain ⟨-, -, r, k, -, ⟨-, e, -⟩ | ⟨-, w, -, rfl, -⟩⟩ := mprotect_ok h e
+    · obtain rfl : s' = s.changeSpace p.slot.toNat (withCursor · none) :=
+        e.trans (changeSpace_self (withCursor_self k.idle)).symm
+      exact changed (c := .mprotect p a n b) (withCursor · none) k.slot rfl (moved_cursor ..) _
+    · exact changed (c := .mprotect p a n b) (withCursor · _) k.slot rfl (moved_cursor ..) _
+  case release p a =>
     obtain ⟨-, r, k, hr⟩ := release_ok h e
     have rows := (fits_of_holds h k.slot k.occupied).shape.rows
     have cv : (placeOf s (.release p a)).any (covers r) = true :=
       (contains_iff r _).2 (by have := (rows.shape r k.mem).2.1; have := k.start; omega)
-    rcases hr with ⟨-, e, -⟩ | ⟨w, -, e, -⟩
-    · obtain ⟨o, m⟩ := changed (c := .release p a) (fun x => ended (begun r) (marked r x)) k.slot
+    rcases hr with ⟨-, rfl, -⟩ | ⟨w, -, rfl, -⟩
+    · exact changed (c := .release p a) (fun x => ended (begun r) (marked r x)) k.slot rfl
         (moved_ended rows k.mem rfl cv (f := fun _ => begun r) rfl rfl (.inl rfl) (q := begun r)
-          rfl)
-      subst e
-      exact ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), rfl⟩
+          rfl) _
     · have q := rows_moved rows k.mem rfl cv (f := fun _ => begun r) rfl rfl (.inl rfl) (.inl rfl)
-      obtain ⟨o, m⟩ := changed (c := .release p a)
-        (fun x => withCursor (marked r x) (some (.release w false))) k.slot
-        ⟨rfl, rfl, .inr rfl, .inl rfl, .inr ⟨q.1, q.2, .inr rfl⟩, .inr rfl⟩
-      subst e
-      exact ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), rfl⟩
-  | revokeStep p =>
-    obtain ⟨v, e⟩ := map_fst_ok.1 hc
-    obtain ⟨-, hl, -, ⟨hch, e, -⟩ | ⟨g, rest, -, e, -⟩⟩ := revokeStep_ok h e
-    · obtain ⟨o, m⟩ := changed (c := .revokeStep p) (fun x => { x with head := .new }) hl
-        ⟨rfl, rfl, .inr rfl, .inl rfl, .inl ⟨rfl, hch⟩, .inr rfl⟩
-      subst e
-      exact ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), rfl⟩
-    · obtain ⟨o, m⟩ := changed (c := .revokeStep p) (withCursor · _) hl (moved_cursor ..)
-      subst e
-      exact ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), rfl⟩
-  | acknowledge p =>
-    obtain ⟨v, e⟩ := map_fst_ok.1 hc
+      exact changed (c := .release p a)
+        (fun x => withCursor (marked r x) (some (.release w false))) k.slot rfl
+        ⟨rfl, rfl, .inr rfl, .inl rfl, .inr ⟨q.1, q.2, .inr rfl⟩, .inr rfl⟩ _
+  case revokeStep p =>
+    obtain ⟨-, hl, -, ⟨hch, rfl, -⟩ | ⟨g, rest, -, rfl, -⟩⟩ := revokeStep_ok h e
+    · exact changed (c := .revokeStep p) _ hl rfl
+        ⟨rfl, rfl, .inr rfl, .inl rfl, .inl ⟨rfl, hch⟩, .inr rfl⟩ _
+    · exact changed (c := .revokeStep p) (withCursor · _) hl rfl (moved_cursor ..) _
+  case acknowledge p =>
     obtain ⟨i, cu, hi, hcu⟩ := acknowledge_cursor e
     obtain ⟨-, g, m, hg⟩ := acknowledge_moved h hi hcu e
     obtain ⟨rfl, ho, hl⟩ := resolve_ok h hi
     rcases hg with ⟨hz, rfl⟩ | ⟨f, k, kernel, hz, hf, hk, rfl, -⟩
-    · obtain ⟨o, m⟩ := changed (c := .acknowledge p) g hl m
-      refine ⟨o, m, fun _ _ _ => rfl, .inr (.inr (.inr rfl)), ?_⟩
+    · refine changed (c := .acknowledge p) g hl ?_ m _
       simp only [countOf, hz]
       rw [List.find?_eq_none.2 (by simp)]
       rfl
@@ -513,29 +472,19 @@ theorem never_executable : NeverExecutable := by
     rcases leaf_held h hi hl with ⟨-, -, -, -, hk⟩ | ⟨-, -, hk⟩
     · exact not_executable hk
     · exact not_executable (.inl hk)
-  · cases c with
-    | take | reserve => cases hs
-    | commit p a n =>
-      obtain ⟨t, e⟩ := toOption_step hs
-      obtain ⟨-, r, top, kernel, -, -, -, e⟩ := commit_ok h e
-      cases e; exact .inl rfl
-    | decommit p a n =>
-      obtain ⟨t, e⟩ := toOption_step hs
-      obtain ⟨-, r, l, -, -, -, -, -, e⟩ := decommit_ok h e
-      cases e
-    | mprotect p a n m =>
-      obtain ⟨t, e⟩ := toOption_step hs
+  · cases c <;> first | cases hs | obtain ⟨t, e⟩ := toOption_step hs
+    case commit p a n =>
+      obtain ⟨-, r, top, kernel, -, -, -, e⟩ := commit_ok h e; cases e; exact .inl rfl
+    case decommit => obtain ⟨-, r, l, -, -, -, -, -, e⟩ := decommit_ok h e; cases e
+    case mprotect p a n m =>
       obtain ⟨-, -, r, -, -, ⟨-, -, e⟩ | ⟨-, w, -, -, e⟩⟩ := mprotect_ok h e <;> cases e
-    | release p a =>
-      obtain ⟨t, e⟩ := toOption_step hs
+    case release p a =>
       obtain ⟨-, r, -, ⟨-, -, e⟩ | ⟨w, -, -, e⟩⟩ := release_ok h e
       · split at e <;> cases e
       · cases e
-    | revokeStep p =>
-      obtain ⟨t, e⟩ := toOption_step hs
+    case revokeStep p =>
       obtain ⟨-, -, -, ⟨-, -, e⟩ | ⟨g, rest, -, -, e⟩⟩ := revokeStep_ok h e <;> cases e
-    | acknowledge p =>
-      obtain ⟨t, e⟩ := toOption_step hs
+    case acknowledge p =>
       obtain ⟨i, cu, hi, hc⟩ := acknowledge_cursor e
       exact (acknowledge_moved h hi hc e).1 _ _ _ rfl
   · have hx : protectionExecutes m = true := beq_iff_eq.2 hm
@@ -648,21 +597,9 @@ theorem frames_return_zeroed : FramesReturnZeroed := by
       show (s.pool.takeCommitted _ _).stack <:+ _
       rw [takeCommitted_eq k.free]
       exact List.drop_suffix ..
-    | reserve p a n =>
-      obtain ⟨v, e⟩ := map_fst_ok.1 hc
-      obtain ⟨-, -, rfl⟩ := reserve_ok h e; rfl
-    | decommit p a n =>
-      obtain ⟨v, e⟩ := map_fst_ok.1 hc
-      obtain ⟨-, r, l, -, -, -, -, rfl, -⟩ := decommit_ok h e; rfl
-    | mprotect p a n m =>
-      obtain ⟨v, e⟩ := map_fst_ok.1 hc
-      obtain ⟨-, -, r, -, -, ⟨-, rfl, -⟩ | ⟨-, w, -, rfl, -⟩⟩ := mprotect_ok h e <;> rfl
-    | release p a =>
-      obtain ⟨v, e⟩ := map_fst_ok.1 hc
-      obtain ⟨-, r, -, ⟨-, rfl, -⟩ | ⟨w, -, rfl, -⟩⟩ := release_ok h e <;> rfl
-    | revokeStep p =>
-      obtain ⟨v, e⟩ := map_fst_ok.1 hc
-      obtain ⟨-, -, -, ⟨-, rfl, -⟩ | ⟨g, rest, -, rfl, -⟩⟩ := revokeStep_ok h e <;> rfl
+    | reserve | decommit | mprotect | release | revokeStep =>
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hw, -⟩ := writes_within s s' _ h hp hc
+      simpa [Call.entry] using hw
     | acknowledge p =>
       obtain ⟨v, e⟩ := map_fst_ok.1 hc
       obtain ⟨i, cu, hi, hcu⟩ := acknowledge_cursor e

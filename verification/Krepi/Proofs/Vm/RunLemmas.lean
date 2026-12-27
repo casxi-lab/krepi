@@ -10,11 +10,11 @@ import Mathlib.Util.CountHeartbeats
   them for every number of plans that is large enough. A run is built from its end, one
   acknowledgement at a time (`runs_plan`), and keeps the invariants and the reference
   (`runs_keep`);
-- `found` lists the leaves of a range of pages that an operation works on, in the order of the
-  pages, and `found_next` compares it with the next page that the operation finds;
+- `found` lists the leaves of a range of pages, in the order of the pages, and `found_next` compares
+  it with the next page that an operation finds there;
 - `commit_run` and `mprotect_run`: the run from any state in the middle of a commit or of an
-  `mprotect`, by an induction on the pages left; and `commit_maps`, `mprotect_changes`: that of a
-  call.
+  `mprotect`, by an induction on the pages left; and `commit_maps_zero_pages`, `mprotect_changes`:
+  that of a call.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -66,10 +66,15 @@ theorem runs_plan (e : s.acknowledge p = .ok g) (h : Runs p g ps t last) (a : Pl
 reset, the private pages to take and those outside the pool. -/
 structure Keeps (p : ObjectRef) (s t : State) : Prop where
   holds : t.Holds
-  resolve : ∀ q, t.resolve q = s.resolve q
+  resolve : ∀ i, s.resolve p = .ok i → t.resolve p = .ok i
   space : (t.spaceAt p.slot.toNat).reset = (s.spaceAt p.slot.toNat).reset ∧
     (t.spaceAt p.slot.toNat).untaken = (s.spaceAt p.slot.toNat).untaken ∧
     (t.spaceAt p.slot.toNat).outside = (s.spaceAt p.slot.toNat).outside
+
+/-- What two runs in a row keep. -/
+theorem Keeps.trans {u : State} (h : Keeps p s t) (h' : Keeps p t u) : Keeps p s u :=
+  ⟨h'.holds, fun i e => h'.resolve i (h.resolve i e), h'.space.1.trans h.space.1,
+    h'.space.2.1.trans h.space.2.1, h'.space.2.2.trans h.space.2.2⟩
 
 /-- An acknowledgement keeps what a run keeps. -/
 theorem acknowledge_keeps (h : s.Holds) (e : s.acknowledge p = .ok (t, step)) : Keeps p s t := by
@@ -78,8 +83,8 @@ theorem acknowledge_keeps (h : s.Holds) (e : s.acknowledge p = .ok (t, step)) : 
     writes_within s t (.acknowledge p) h trivial (map_fst_ok.2 ⟨step, e⟩)
   refine ⟨acknowledge_holds h e, ?_, h1, h3.resolve_left nofun, h2⟩
   obtain ⟨-, g, -, ⟨-, rfl⟩ | ⟨f, k, kernel, -, -, hk, rfl, -⟩⟩ := acknowledge_moved h hi hc e
-  · exact fun _ => rfl
-  · exact resolve_count hk
+  · exact fun _ e => e
+  · exact fun _ => resolve_count hk
 
 /-- A run keeps the invariants and the reference. -/
 theorem runs_keep : ∀ {ps : List Plan} {s : State} {step : Step}, s.Holds →
@@ -89,30 +94,24 @@ theorem runs_keep : ∀ {ps : List Plan} {s : State} {step : Step}, s.Holds →
   | nil =>
     intro s step h r
     have r := r 0 (Nat.le_refl _)
-    cases step <;> cases r <;> exact ⟨h, fun _ => rfl, rfl, rfl, rfl⟩
+    cases step <;> cases r <;> exact ⟨h, fun _ e => e, rfl, rfl, rfl⟩
   | cons a ps ih =>
     intro s step h r
+    have r' n (hn : ps.length ≤ n) := r (n + 1) (Nat.succ_le_succ hn)
     cases step with
-    | again => cases r _ (Nat.le_refl _)
-    | done => cases r _ (Nat.le_refl _)
+    | again | done => cases r' _ (Nat.le_refl _)
     | plan b =>
-      have r' : ∀ n, ps.length ≤ n → (match s.acknowledge p with
-          | .ok next => (runOf p n next).map fun r : Run => { r with plans := b :: r.plans }
-          | .error _ => none) = some ⟨t, last, a :: ps⟩ := fun n hn =>
-        r (n + 1) (Nat.succ_le_succ hn)
+      simp only [runOf] at r'
       cases e : s.acknowledge p with
       | error => rw [e] at r'; cases r' _ (Nat.le_refl _)
       | ok next =>
         have k := acknowledge_keeps (t := next.1) (step := next.2) h e
-        have k' := ih (s := next.1) (step := next.2) k.holds fun n hn => by
-          have := r' n hn
-          rw [e] at this
-          obtain ⟨⟨t', last', ps'⟩, hr, e⟩ := Option.map_eq_some_iff.1 this
-          cases e
-          exact hr
-        exact ⟨k'.holds, fun q => (k'.resolve q).trans (k.resolve q),
-          k'.space.1.trans k.space.1, k'.space.2.1.trans k.space.2.1,
-          k'.space.2.2.trans k.space.2.2⟩
+        refine k.trans (ih (s := next.1) (step := next.2) k.holds fun n hn => ?_)
+        have := r' n hn
+        rw [e] at this
+        obtain ⟨⟨t', last', ps'⟩, hr, e⟩ := Option.map_eq_some_iff.1 this
+        cases e
+        exact hr
 
 /-! ## The leaves of a range of pages -/
 
@@ -121,58 +120,98 @@ theorem page_of_leafAt {u : Nat} {m : Leaf} (h : x.leafAt u = some m) :
     m ∈ x.leaves ∧ m.page = u :=
   ⟨List.mem_of_find?_eq_some h, by simpa using List.find?_some h⟩
 
-/-- The leaves of the pages from `q` below `stop` that `f` admits, in the order of the pages. -/
-def found (f : Leaf → Bool) (x : Space) (q stop : Nat) : List Leaf :=
-  (List.range' q (stop - q)).filterMap fun u => (x.leafAt u).filter f
+/-- The leaves of the pages from `q` below `stop`, in the order of the pages. -/
+def found (x : Space) (q stop : Nat) : List Leaf :=
+  (List.range' q (stop - q)).filterMap x.leafAt
 
-private theorem filterMap_congr {α β : Type} {h h' : α → Option β} : ∀ {l : List α},
-    (∀ a ∈ l, h a = h' a) → l.filterMap h = l.filterMap h'
-  | [], _ => rfl
-  | a :: l, e => by
-    rw [List.filterMap_cons, List.filterMap_cons, e a (.head _),
-      filterMap_congr fun b hb => e b (.tail _ hb)]
+/-- The leaves of a range of `n` pages, as the statements list them. -/
+theorem found_all (x : Space) (q n : Nat) :
+    ((List.range n).filterMap fun k => x.leafAt (q + k)) = found x q (q + n) := by
+  rw [found, Nat.add_sub_cancel_left, List.range'_eq_map_range, List.filterMap_map]
+  rfl
+
+/-- A leaf of a range is that of a page of the range. -/
+theorem mem_found {m : Leaf} : m ∈ found x q stop ↔
+    (q ≤ m.page ∧ m.page < stop) ∧ x.leafAt m.page = some m := by
+  simp only [found, List.mem_filterMap, List.mem_range'_1]
+  constructor
+  · rintro ⟨u, hu, hm⟩
+    obtain rfl := (page_of_leafAt hm).2
+    exact ⟨⟨hu.1, by omega⟩, hm⟩
+  · rintro ⟨hu, hm⟩
+    exact ⟨_, ⟨hu.1, by omega⟩, hm⟩
+
+/-- A range has at most a leaf for each page. -/
+theorem length_found (x : Space) (q stop : Nat) : (found x q stop).length ≤ stop - q :=
+  Nat.le_trans (List.length_filterMap_le ..) (Nat.le_of_eq (List.length_range' ..))
+
+/-- A range whose pages are all mapped has a leaf for each page. -/
+theorem length_found_all (h : ∀ u, q ≤ u → u < stop → ∃ m, x.leafAt u = some m) :
+    (found x q stop).length = stop - q := by
+  refine (List.length_filterMap_eq_countP ..).trans ?_
+  rw [List.countP_eq_length.2 fun u hu => ?_, List.length_range']
+  have := List.mem_range'_1.1 hu
+  obtain ⟨m, hm⟩ := h u this.1 (by omega)
+  rw [hm]; rfl
 
 /-- The leaves of a range depend on those of its pages alone. -/
 theorem found_congr (h : ∀ u, q ≤ u → u < stop → x.leafAt u = y.leafAt u) :
-    found f x q stop = found f y q stop := by
-  refine filterMap_congr fun u hu => ?_
+    found x q stop = found y q stop := by
+  have e (z : Space) : found z q stop = ((List.range' q (stop - q)).map z.leafAt).filterMap id := by
+    rw [List.filterMap_map]; rfl
+  rw [e, e, List.map_congr_left fun u hu => ?_]
   have := List.mem_range'_1.1 hu
-  rw [h u this.1 (by omega)]
+  exact h u this.1 (by omega)
 
-/-- The leaves of a range whose first pages, up to `u`, have none that `f` admits. -/
-theorem found_split {u : Nat} (h1 : q ≤ u) (h2 : u < stop)
-    (h : ∀ v, q ≤ v → v < u → ∀ m, x.leafAt v = some m → f m = false) :
-    found f x q stop = ((x.leafAt u).filter f).toList ++ found f x (u + 1) stop := by
-  have e : List.range' q (stop - q) =
-      List.range' q (u - q) ++ u :: List.range' (u + 1) (stop - (u + 1)) := by
-    rw [show stop - q = (u - q) + ((stop - (u + 1)) + 1) by omega, ← List.range'_append_1,
-      show q + (u - q) = u by omega, List.range'_succ]
-  have n : (List.range' q (u - q)).filterMap (fun v => (x.leafAt v).filter f) = [] := by
-    refine List.filterMap_eq_nil_iff.2 fun v hv => ?_
-    have := List.mem_range'_1.1 hv
-    exact Option.filter_eq_none_iff.2 fun m hm => by simp [h v this.1 (by omega) m hm]
-  rw [found, e, List.filterMap_append, n, List.nil_append, List.filterMap_cons]
-  cases (x.leafAt u).filter f <;> rfl
+/-- The leaves of a range from that of its first page. -/
+theorem found_cons {m : Leaf} (hq : q < stop) (hm : x.leafAt q = some m) :
+    found x q stop = m :: found x (q + 1) stop := by
+  rw [found, show stop - q = stop - (q + 1) + 1 by omega, List.range'_succ, List.filterMap_cons, hm]
+  rfl
 
-/-- **The next page of an operation** is that of the first leaf of its range. -/
+/-- **The next page of an operation** is that of the first leaf of its range that it admits. -/
 theorem found_next (f : Leaf → Bool) (x : Space) (v q stop : Nat) :
     match x.next f v q stop with
-    | none => found f x q stop = []
+    | none => (found x q stop).filter f = []
     | some w => ∃ m, w = ⟨v, m.page, stop, m.frame⟩ ∧ q ≤ m.page ∧ m.page < stop ∧
         x.leafAt m.page = some m ∧ f m = true ∧
         (∀ u, q ≤ u → u < m.page → ∀ m', x.leafAt u = some m' → f m' = false) ∧
-        found f x q stop = m :: found f x (m.page + 1) stop := by
+        (found x q stop).filter f = m :: (found x (m.page + 1) stop).filter f := by
+  have no {b : Nat} (h : ∀ u, q ≤ u → u < b → ∀ m, x.leafAt u = some m → f m = false) :
+      (found x q b).filter f = [] := List.filter_eq_nil_iff.2 fun m hm => by
+    obtain ⟨⟨h1, h2⟩, h3⟩ := mem_found.1 hm
+    simp [h _ h1 h2 m h3]
   cases e : x.next f v q stop with
-  | none =>
-    refine List.filterMap_eq_nil_iff.2 fun u hu => ?_
-    have := List.mem_range'_1.1 hu
-    exact Option.filter_eq_none_iff.2 fun m hm => by
-      simp [next_eq_none.1 e u this.1 (by omega) m hm]
+  | none => exact no (next_eq_none.1 e)
   | some w =>
     obtain ⟨m, rfl, h1, h2, h3, h4, h5⟩ := next_eq_some e
     refine ⟨m, rfl, h1, h2, h3, h4, h5, ?_⟩
-    rw [found_split h1 h2 h5, h3, Option.filter_some, ite_eq_left h4]
-    rfl
+    have split : found x q stop = found x q m.page ++ found x m.page stop := by
+      rw [found, found, found, ← List.filterMap_append, show stop - q = (m.page - q) +
+        (stop - m.page) by omega, ← List.range'_append_1, show q + (m.page - q) = m.page by omega]
+    rw [split, List.filter_append, no h5, List.nil_append, found_cons h2 h3,
+      List.filter_cons_of_pos h4]
+
+/-- The next mapped page is that of the first leaf of its range. -/
+theorem found_first (x : Space) (v q stop : Nat) :
+    match x.next (fun _ => true) v q stop with
+    | none => found x q stop = []
+    | some w => ∃ m : Leaf, w = ⟨v, m.page, stop, m.frame⟩ ∧ q ≤ m.page ∧ m.page < stop ∧
+        found x q stop = found x m.page stop := by
+  have all (l : List Leaf) : l.filter (fun _ => true) = l := List.filter_eq_self.2 fun _ _ => rfl
+  have := found_next (fun _ => true) x v q stop
+  simp only [all] at this
+  cases o : x.next (fun _ => true) v q stop with
+  | none => rwa [o] at this
+  | some w =>
+    rw [o] at this
+    obtain ⟨m, e, h1, h2, h3, -, -, h4⟩ := this
+    exact ⟨m, e, h1, h2, h4.trans (found_cons h2 h3).symm⟩
+
+/-- The plans of a run that has two for each leaf. -/
+theorem length_pairs {α : Type} (l : List Leaf) (a b : Leaf → α) :
+    (l.flatMap fun m => [a m, b m]).length = 2 * l.length := by
+  simp [List.length_flatMap, List.map_const', Nat.mul_comm]
 
 /-! ## The run of a commit -/
 
@@ -220,15 +259,12 @@ theorem commit_run : ∀ (m : Nat) {s : State} {w : Work}, s.Holds → s.resolve
     obtain ⟨a, -, ht, he⟩ := acknowledge_commit_next h e hc (by omega)
     have hx := spaceAt_self hl (fun x => withCursor (x.map ⟨w.page, w.frame, .userReadWrite⟩)
       (some (.commit { w with page := w.page + 1, frame := a })))
+    obtain ⟨fs, hfs⟩ : ∃ l, framesFrom (s.pool.chainAt i) a (w.stop - (w.page + 1)) = l := ⟨_, rfl⟩
     have r := ih (w := { w with page := w.page + 1, frame := a }) (acknowledge_holds h he) e
-      (by rw [hx]; rfl) (by simp only; omega)
-      (placed (w.page + 1) (framesFrom (s.pool.chainAt i) a (w.stop - (w.page + 1))))
-      (by rw [hx]; rfl)
-    rw [ht, show placed w.page (w.frame :: framesFrom (s.pool.chainAt i) a
-      (w.stop - (w.page + 1))) = ⟨w.page, w.frame, .userReadWrite⟩ :: placed (w.page + 1)
-        (framesFrom (s.pool.chainAt i) a (w.stop - (w.page + 1))) from rfl]
+      (by rw [hx]; rfl) (by simp only; omega) (placed (w.page + 1) fs) (by rw [hx, ← hfs]; rfl)
     rw [changeSpace_changeSpace] at r
-    rw [List.reverse_cons]
+    rw [ht, hfs, show placed w.page (w.frame :: fs) = ⟨w.page, w.frame, .userReadWrite⟩ ::
+      placed (w.page + 1) fs from rfl, List.reverse_cons]
     simp only [List.append_assoc, List.singleton_append]
     exact runs_plan he r _
 
@@ -250,45 +286,35 @@ theorem commit_maps_zero_pages : CommitMapsZeroPages := by
   have h' := commit_holds h hp e
   obtain ⟨-, i, hi, -⟩ := commit_iff.1 e
   obtain ⟨rfl, ho, hl⟩ := resolve_ok h hi
-  obtain ⟨-, r, top, kernel, k, hk, rfl, rfl⟩ := commit_ok h e
+  obtain ⟨-, r, top, kernel, k, hk, hs', rfl⟩ := commit_ok h e
   have b := k.range
-  have hx := spaceAt_self (s := charged s p.slot.toNat n.toNat kernel) hl
-    (written r a.toNat n.toNat top)
-  change _ = written r a.toNat n.toNat top (s.spaceAt p.slot.toNat) at hx
+  -- The state after the call.
+  have hx : s'.spaceAt p.slot.toNat = written r a.toNat n.toNat top (s.spaceAt p.slot.toNat) := by
+    rw [hs']; exact spaceAt_self (s := charged s p.slot.toNat n.toNat kernel) hl _
+  have hc : s'.contents = s.contents := by rw [hs']; rfl
   obtain ⟨hs, hch, -⟩ := takes_eq (lt_of_occupied h ho).2 k.free
-  change ((charged s p.slot.toNat n.toNat kernel).changeSpace p.slot.toNat
-    (written r a.toNat n.toNat top)).pool.chainAt _ = _ at hch
+  rw [← show s'.pool = s.pool.takeCommitted p.slot.toNat n.toNat by rw [hs']; rfl] at hs hch
+  replace hk : s.kernel.count p .committedPages n .charge false = .ok s'.kernel := by
+    rw [hs']; exact hk
+  have hi' := resolve_count hk hi
   have hn : (s.pool.stack.take n.toNat).length = n.toNat := by simp [k.free]
-  have hi' := (resolve_count (s' := (charged s p.slot.toNat n.toNat kernel).changeSpace
-    p.slot.toNat (written r a.toNat n.toNat top)) hk p).trans hi
-  have ht : transit (((charged s p.slot.toNat n.toNat kernel).changeSpace p.slot.toNat
-      (written r a.toNat n.toNat top)).spaceAt p.slot.toNat)
-      (((charged s p.slot.toNat n.toNat kernel).changeSpace p.slot.toNat
-        (written r a.toNat n.toNat top)).pool.chainAt p.slot.toNat) =
+  have ht : transit (s'.spaceAt p.slot.toNat) (s'.pool.chainAt p.slot.toNat) =
       s.pool.stack.take n.toNat := by
-    have hc := (fits_of_holds h' (resolve_ok h' hi').2.2 (resolve_ok h' hi').2.1).shape.chain
+    have hc := (fits_of_resolve h' hi').shape.chain
     rw [hch] at hc
     rw [hx, hch]
     refine transit_written hc ?_ hn
     rw [List.head?_take, ite_eq_right (Nat.ne_of_gt b.least), k.first]
+  -- The run and its end.
   have run := commit_run (n.toNat - 1) h' hi' (w := ⟨r.start, pageOf a.toNat,
     pageOf a.toNat + n.toNat, top⟩) (by rw [hx]; rfl) (by have := b.least; simp only; omega) _ rfl
-  rw [ht, changeSpace_changeSpace] at run
+  rw [ht] at run
   have keep := runs_keep h' run
-  have fy := spaceAt_self (s := charged s p.slot.toNat n.toNat kernel) hl fun x =>
-    withCursor { written r a.toNat n.toNat top x with
-      leaves := (placed (pageOf a.toNat) (s.pool.stack.take n.toNat)).reverse ++
-        (written r a.toNat n.toNat top x).leaves } none
-  change _ = (fun x => withCursor { written r a.toNat n.toNat top x with
-      leaves := (placed (pageOf a.toNat) (s.pool.stack.take n.toNat)).reverse ++
-        (written r a.toNat n.toNat top x).leaves } none) (s.spaceAt p.slot.toNat) at fy
-  have pages := (fits_of_holds keep.holds (resolve_ok keep.holds ((keep.resolve p).trans hi')).2.2
-    (resolve_ok keep.holds ((keep.resolve p).trans hi')).2.1).shape.pages
+  have fy := spaceAt_self (resolve_ok h' hi').2.2 fun x => withCursor { x with
+    leaves := (placed (pageOf a.toNat) (s.pool.stack.take n.toNat)).reverse ++ x.leaves } none
+  have pages := (fits_of_resolve keep.holds (keep.resolve _ hi')).shape.pages
+  rw [hx] at fy
   rw [fy] at pages
-  have rows := (fits_of_holds h hl ho).shape.rows
-  have hr : ∀ k, k ∈ (s.spaceAt p.slot.toNat).head.newSlots a.toNat n.toNat ↔
-      k ∈ rangeSlots a.toNat n.toNat ∧ k ∉ (s.spaceAt p.slot.toNat).head.slots := fun k => by
-    rw [mem_newSlots, mem_rangeSlots b.aligned b.least b.start b.stop]
   refine ⟨_, run 1024 ?_, ?_⟩
   · rw [List.length_map, placed, List.length_map, List.length_zipIdx, hn]
     have := b.most
@@ -299,7 +325,7 @@ theorem commit_maps_zero_pages : CommitMapsZeroPages := by
     unfold committedAs
     dsimp only
     rw [fy, hp]
-    refine ⟨rfl, hn, rfl, fun l hm => ?_, ?_, fun f hf => ?_, rfl, hs, hch, ?_, rfl, ?_,
+    refine ⟨rfl, hn, rfl, fun l hm => ?_, ?_, fun f hf => ?_, hc, hs, hch, ?_, rfl, ?_,
       fun k _ => ?_, ?_⟩
     · exact (leafAt_eq_some pages).2 ⟨List.mem_append_left _ (List.mem_reverse.2 hm), rfl⟩
     · refine (List.filter_append ..).trans ?_
@@ -308,12 +334,14 @@ theorem commit_maps_zero_pages : CommitMapsZeroPages := by
       · have := mem_placed (List.mem_reverse.1 hm)
         rw [hn] at this
         simp [(inRange_iff b.aligned n.toNat l.page).2 this]
-    · exact (holds_iff.mp h).2.1.stack f (List.mem_of_mem_take hf)
-    · exact change_eq_recounted rows b.mem b.contains (c := (· + n.toNat)) rfl
+    · exact (congrArg (·.getD f 0) hc).trans
+        ((holds_iff.mp h).2.1.stack f (List.mem_of_mem_take hf))
+    · exact change_eq_recounted (fits_of_holds h hl ho).shape.rows b.mem b.contains
+        (c := (· + n.toNat)) rfl
     · obtain ⟨-, -, -, -, -, -, -, -, -, q, -⟩ := count_effect (holds_iff.mp h).1.kernel hk
       exact q
     · show k ∈ _ ++ _ ↔ _
-      rw [List.mem_append, hr]
+      rw [List.mem_append, mem_newSlots, mem_rangeSlots b.aligned b.least b.start b.stop]
       by_cases hm : k ∈ (s.spaceAt p.slot.toNat).head.slots <;> simp [hm]
     · have (u v : List Nat) (y : Nat) : y + (v.length + if u.isEmpty then 1 else 0) + u.length =
           y + (u ++ v).length + if u = [] then 1 else 0 := by
@@ -323,38 +351,23 @@ theorem commit_maps_zero_pages : CommitMapsZeroPages := by
 /-! ## The run of an `mprotect` -/
 
 /-- The space `y` is `x` with the kind `k` for the leaves of the pages from `q` below `stop`: each
-page has the leaf that it had but for this kind, and the leaves of the other pages stay in their
-order. -/
+page has the leaf that it had but for this kind, and the leaves of the other pages, however they are
+picked by their pages, stay in their order. -/
 structure Rekinded (k : Kind) (q stop : Nat) (x y : Space) : Prop where
   leaf : ∀ u, y.leafAt u =
     if q ≤ u ∧ u < stop then (x.leafAt u).map ({ · with kind := k }) else x.leafAt u
-  rest : y.leaves.filter (fun l => !(decide (q ≤ l.page) && decide (l.page < stop))) =
-    x.leaves.filter fun l => !(decide (q ≤ l.page) && decide (l.page < stop))
+  rest : ∀ f : Nat → Bool, (∀ u, q ≤ u → u < stop → f u = false) →
+    y.leaves.filter (f ·.page) = x.leaves.filter (f ·.page)
 
 /-- Nothing changes on no page. -/
 theorem rekinded_refl (k : Kind) (stop : Nat) (x : Space) : Rekinded k stop stop x x :=
-  ⟨fun u => (ite_eq_right (by omega)).symm, rfl⟩
-
-private theorem filter_wider {l l' : List Leaf} (h : q ≤ q')
-    (e : l.filter (fun l => !(decide (q' ≤ l.page) && decide (l.page < stop))) =
-      l'.filter fun l => !(decide (q' ≤ l.page) && decide (l.page < stop))) :
-    l.filter (fun l => !(decide (q ≤ l.page) && decide (l.page < stop))) =
-      l'.filter fun l => !(decide (q ≤ l.page) && decide (l.page < stop)) := by
-  have (l : List Leaf) : l.filter (fun l => !(decide (q ≤ l.page) && decide (l.page < stop))) =
-      (l.filter fun l => !(decide (q' ≤ l.page) && decide (l.page < stop))).filter
-        fun l => !(decide (q ≤ l.page) && decide (l.page < stop)) := by
-    rw [List.filter_filter]
-    refine List.filter_congr fun m _ => ?_
-    rw [Bool.eq_iff_iff]
-    simp only [Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not, Bool.and_eq_true]
-    omega
-  rw [this l, this l', e]
+  ⟨fun u => (ite_eq_right (by omega)).symm, fun _ _ => rfl⟩
 
 /-- Pages before the range that have the kind already belong to it. -/
 theorem rekinded_skip (h : Rekinded k q' stop x y) (h1 : q ≤ q')
     (h2 : ∀ u, q ≤ u → u < q' → ∀ m, x.leafAt u = some m → m.kind = k) :
     Rekinded k q stop x y := by
-  refine ⟨fun u => ?_, filter_wider h1 h.rest⟩
+  refine ⟨fun u => ?_, fun f hf => h.rest f fun u hu => hf u (Nat.le_trans h1 hu)⟩
   rw [h.leaf u]
   by_cases a : q ≤ u ∧ u < q'
   · rw [ite_eq_right (by omega)]
@@ -383,177 +396,73 @@ theorem rekinded_step {m : Leaf} (hm : x.leafAt q = some m) (hq : q < stop)
       by_cases a : q + 1 ≤ u ∧ u < stop
       · rw [ite_eq_left a, ite_eq_left (by omega)]
       · rw [ite_eq_right a, ite_eq_right (by omega)]
-  · refine (filter_wider (Nat.le_succ q) h.rest).trans ?_
+  · intro f hf
+    refine (h.rest f fun u hu => hf u (by omega)).trans ?_
     show (⟨q, m.frame, k⟩ :: x.leaves.filter _).filter _ = _
+    have hq := hf q (Nat.le_refl _) hq
     rw [List.filter_cons_of_neg (by simp [hq]), List.filter_filter]
     refine List.filter_congr fun l _ => ?_
-    rw [Bool.eq_iff_iff]
-    simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff, bne_iff_ne,
-      decide_eq_false_iff_not]
-    omega
+    by_cases e : l.page = q <;> simp [e, hq]
 
 /-- The plans of an `mprotect` for the leaves of the pages from `q` below `stop`. -/
 def rekinds (k : Kind) (x : Space) (q stop : Nat) : List Plan :=
-  (found (·.kind != k) x q stop).flatMap fun l =>
+  ((found x q stop).filter (·.kind != k)).flatMap fun l =>
     [.unmap (addressOf l.page), .map (addressOf l.page) l.frame k]
 
-/-- **The run of an `mprotect` from any page whose unmap is in flight**: two plans for that page and
-for each later one of another kind. -/
-theorem mprotect_run : ∀ (n : Nat) {s : State} {w : Work}, s.Holds → s.resolve p = .ok i →
-    (s.spaceAt i).head.cursor = some (.mprotect w k false) → w.stop - w.page ≤ n →
-    ∃ l, Rekinded k w.page w.stop (s.spaceAt i) { s.spaceAt i with leaves := l } ∧
-      Runs p (s, .plan (.unmap (addressOf w.page))) (rekinds k (s.spaceAt i) w.page w.stop)
+/-- **The run of an `mprotect` from any of its pages**: from the state whose cursor is that of the
+next page of another kind, two plans for each such page left. -/
+theorem mprotect_run {v : Nat} (h : s.Holds) (e : s.resolve p = .ok i) (hq : q ≤ stop)
+    (hc : (s.spaceAt i).head.cursor =
+      ((s.spaceAt i).next (·.kind != k) v q stop).map (Cursor.mprotect · k false)) :
+    ∃ l, Rekinded k q stop (s.spaceAt i) { s.spaceAt i with leaves := l } ∧
+      Runs p (s, ReturnLemmas.stepOf .done (s.spaceAt i).head.cursor)
+        (rekinds k (s.spaceAt i) q stop)
         (s.changeSpace i fun x => withCursor { x with leaves := l } none) .done := by
-  intro n
-  induction n with
-  | zero =>
-    intro s w h e hc hn
-    obtain ⟨-, ho, hl⟩ := resolve_ok h e
-    have hs := (fits_of_holds h hl ho).settled
-    simp only [Settled, hc] at hs
-    obtain ⟨-, ⟨r, -, -, -, -, h2, -⟩, -⟩ := hs
-    omega
-  | succ n ih =>
-    intro s w h e hc hn
-    obtain ⟨-, ho, hl⟩ := resolve_ok h e
-    have hs := (fits_of_holds h hl ho).settled
-    simp only [Settled, hc, InFlight, Bool.false_eq_true, ite_false] at hs
-    obtain ⟨-, ⟨r, -, -, -, -, hlt, -⟩, ⟨m, hm, hf⟩, -, -, -, hk⟩ := hs
-    have hk := hk trivial m hm
-    have hp := (page_of_leafAt hm).2
-    -- The two acknowledgements of the page.
-    have e1 := acknowledge_mprotect_unmap e hc
-    have h1 := acknowledge_holds h e1
-    have x1 := spaceAt_self hl fun x => withCursor (x.unmap w.page) (some (.mprotect w k true))
-    have e2 := acknowledge_mprotect_map h1 (p := p) (i := i) e (w := w) (k := k) (by rw [x1]; rfl)
-    dsimp only at e2
-    rw [changeSpace_changeSpace] at e2
-    have h2 := acknowledge_holds h1 e2
-    have x2 := spaceAt_self hl fun x => withCursor ((withCursor (x.unmap w.page)
-      (some (.mprotect w k true))).map ⟨w.page, w.frame, k⟩)
-        ((((s.changeSpace i fun x => withCursor (x.unmap w.page)
-          (some (.mprotect w k true))).spaceAt i).next (·.kind != k) w.region (w.page + 1)
-            w.stop).map (Cursor.mprotect · k false))
-    have plans : rekinds k (s.spaceAt i) w.page w.stop = .unmap (addressOf w.page) ::
-        .map (addressOf w.page) w.frame k :: rekinds k
-          (((s.spaceAt i).unmap w.page).map ⟨w.page, w.frame, k⟩) (w.page + 1) w.stop := by
-      rw [rekinds, found_split (Nat.le_refl _) hlt (fun _ _ _ => by omega), hm,
-        Option.filter_some, ite_eq_left (bne_iff_ne.2 hk), rekinds]
-      rw [found_congr (y := ((s.spaceAt i).unmap w.page).map ⟨w.page, w.frame, k⟩) fun u hu _ => by
-        rw [leafAt_map, leafAt_unmap, ite_eq_right (by simp; omega), ite_eq_right (by omega)]]
-      simp [hp, hf]
-    have nx := found_next (·.kind != k) (((s.spaceAt i).unmap w.page).map ⟨w.page, w.frame, k⟩)
-      w.region (w.page + 1) w.stop
-    have en : ((s.changeSpace i fun x => withCursor (x.unmap w.page)
-          (some (.mprotect w k true))).spaceAt i).next (·.kind != k) w.region (w.page + 1) w.stop =
-        (((s.spaceAt i).unmap w.page).map ⟨w.page, w.frame, k⟩).next (·.kind != k) w.region
-          (w.page + 1) w.stop := by
-      rw [x1]
-      exact next_congr fun u hu _ =>
-        ((leafAt_map ..).trans (ite_eq_right (by simp; omega))).symm
-    rw [en] at e2 h2 x2
-    rw [plans]
-    cases o : (((s.spaceAt i).unmap w.page).map ⟨w.page, w.frame, k⟩).next (·.kind != k) w.region
-      (w.page + 1) w.stop with
+  induction hn : stop - q using Nat.strongRecOn generalizing s q with
+  | ind n ih =>
+    subst hn
+    have hl := (resolve_ok h e).2.2
+    have nx := found_next (·.kind != k) (s.spaceAt i) v q stop
+    cases o : (s.spaceAt i).next (·.kind != k) v q stop with
     | none =>
-      rw [o] at e2 nx
-      refine ⟨(((s.spaceAt i).unmap w.page).map ⟨w.page, w.frame, k⟩).leaves,
-        rekinded_step hm hlt ?_, ?_⟩
-      · rw [hf]
-        exact rekinded_skip (rekinded_refl k w.stop _) hlt fun u hu hu' m' hm' => by
-          have := next_eq_none.1 o u hu hu' m' hm'
-          simpa using this
-      · rw [rekinds, nx]
-        rw [show (s.changeSpace i fun x => withCursor { x with
-          leaves := (((s.spaceAt i).unmap w.page).map ⟨w.page, w.frame, k⟩).leaves } none) =
-          s.changeSpace i fun x => withCursor ((withCursor (x.unmap w.page)
-            (some (.mprotect w k true))).map ⟨w.page, w.frame, k⟩) none from changeSpace_congr rfl]
-        exact runs_plan e1 (runs_plan e2 (runs_done _) _) _
-    | some w' =>
-      rw [o] at e2 h2 x2 nx
-      obtain ⟨m', rfl, a1, a2, a3, a4, a5, a6⟩ := nx
-      obtain ⟨l, b1, b2⟩ := ih h2 e (by rw [x2]; rfl) (by simp only; omega)
+      rw [o] at nx hc
+      refine ⟨(s.spaceAt i).leaves, rekinded_skip (rekinded_refl ..) hq fun u hu hu' m hm =>
+        by simpa using next_eq_none.1 o u hu hu' m hm, ?_⟩
+      rw [hc, rekinds, nx, changeSpace_self (withCursor_self hc)]
+      exact runs_done _
+    | some w =>
+      rw [o] at nx hc
+      obtain ⟨m, rfl, a1, a2, a3, a4, a5, a6⟩ := nx
+      -- The two acknowledgements of the page.
+      have e1 := acknowledge_mprotect_unmap e hc
+      have h1 := acknowledge_holds h e1
+      have x1 := spaceAt_self hl fun x => withCursor (x.unmap m.page)
+        (some (.mprotect ⟨v, m.page, stop, m.frame⟩ k true))
+      have e2 := acknowledge_mprotect_map (p := p) (i := i) h1 e (k := k) (by rw [x1]; rfl)
+      dsimp only at e2
+      have stays (u : Nat) (hu : m.page + 1 ≤ u) :
+          ((s.spaceAt i).unmap m.page).leafAt u = (s.spaceAt i).leafAt u ∧
+          (((s.spaceAt i).unmap m.page).map ⟨m.page, m.frame, k⟩).leafAt u =
+            (s.spaceAt i).leafAt u := by
+        rw [leafAt_map, leafAt_unmap, ite_eq_right (by omega), ite_eq_right (by simp; omega)]
+        exact ⟨rfl, rfl⟩
+      rw [changeSpace_changeSpace, show Space.next _ _ _ _ _ = (s.spaceAt i).next (·.kind != k) v
+        (m.page + 1) stop from (congrArg (Space.next · _ _ _ _) x1).trans
+          (next_congr fun u hu _ => (stays u hu).1)] at e2
+      have x2 := spaceAt_self hl fun x => withCursor ((withCursor (x.unmap m.page)
+        (some (.mprotect ⟨v, m.page, stop, m.frame⟩ k true))).map ⟨m.page, m.frame, k⟩)
+          (((s.spaceAt i).next (·.kind != k) v (m.page + 1) stop).map (Cursor.mprotect · k false))
+      -- The pages left.
+      have hc2 := congrArg (Option.map (Cursor.mprotect · k false)) (next_congr
+        (q := (·.kind != k)) (region := v) (stop := stop) fun u hu _ => (stays u hu).2.symm)
+      obtain ⟨l, b1, b2⟩ := ih (stop - (m.page + 1)) (by omega) (acknowledge_holds h1 e2) e a2
+        (by rw [x2]; exact hc2) rfl
       rw [x2] at b1 b2
       rw [changeSpace_changeSpace] at b2
-      refine ⟨l, rekinded_step hm hlt ?_, ?_⟩
-      · rw [hf]
-        refine rekinded_skip (q' := m'.page) ⟨b1.leaf, b1.rest⟩ a1 fun u hu hu' m hm => ?_
-        simpa using a5 u hu hu' m hm
-      · refine runs_plan e1 (runs_plan e2 ?_ _) _
-        have : rekinds k (((s.spaceAt i).unmap w.page).map ⟨w.page, w.frame, k⟩) (w.page + 1)
-            w.stop = rekinds k (((s.spaceAt i).unmap w.page).map ⟨w.page, w.frame, k⟩) m'.page
-              w.stop := by
-          rw [rekinds, a6, rekinds, found_split (Nat.le_refl _) a2 (fun _ _ _ => by omega), a3,
-            Option.filter_some, ite_eq_left a4]
-          rfl
-        rw [this]
-        exact b2
-
-/-! ## The leaves of a range, as the statements list them -/
-
-/-- The leaves of a range of `n` pages, one page after the other. -/
-theorem found_all (x : Space) (q n : Nat) :
-    ((List.range n).filterMap fun k => x.leafAt (q + k)) = found (fun _ => true) x q (q + n) := by
-  rw [found, Nat.add_sub_cancel_left, List.range'_eq_map_range, List.filterMap_map]
-  refine filterMap_congr fun k _ => ?_
-  simp only [Function.comp_apply]
-  cases x.leafAt (q + k) <;> rfl
-
-/-- The leaves of a range that `f` admits are among those of the range. -/
-theorem found_filter (f : Leaf → Bool) (x : Space) (q stop : Nat) :
-    (found (fun _ => true) x q stop).filter f = found f x q stop := by
-  rw [found, found, List.filter_filterMap]
-  refine filterMap_congr fun u _ => ?_
-  cases x.leafAt u <;> rfl
-
-/-- A leaf of a range is that of a page of the range. -/
-theorem mem_found {m : Leaf} : m ∈ found (fun _ => true) x q stop ↔
-    (q ≤ m.page ∧ m.page < stop) ∧ x.leafAt m.page = some m := by
-  simp only [found, List.mem_filterMap, List.mem_range'_1, Option.filter_eq_some_iff, and_true]
-  constructor
-  · rintro ⟨u, hu, hm⟩
-    obtain rfl := (page_of_leafAt hm).2
-    exact ⟨⟨hu.1, by omega⟩, hm⟩
-  · rintro ⟨hu, hm⟩
-    exact ⟨_, ⟨hu.1, by omega⟩, hm⟩
-
-/-- A range has at most a leaf for each page. -/
-theorem length_found (f : Leaf → Bool) (x : Space) (q stop : Nat) :
-    (found f x q stop).length ≤ stop - q :=
-  Nat.le_trans (List.length_filterMap_le ..) (Nat.le_of_eq (List.length_range' ..))
-
-/-- A range whose pages are all mapped has a leaf for each page. -/
-theorem length_found_all (h : ∀ u, q ≤ u → u < stop → ∃ m, x.leafAt u = some m) :
-    (found (fun _ => true) x q stop).length = stop - q := by
-  have aux : ∀ l : List Nat, (∀ u ∈ l, ∃ m, x.leafAt u = some m) →
-      (l.filterMap fun u => (x.leafAt u).filter fun _ => true).length = l.length := by
-    intro l
-    induction l with
-    | nil => intro; rfl
-    | cons u l ih =>
-      intro hl
-      obtain ⟨m, hm⟩ := hl u (.head _)
-      rw [List.filterMap_cons, hm]
-      exact congrArg Nat.succ (ih fun v hv => hl v (.tail _ hv))
-  exact (aux _ fun u hu => h u (List.mem_range'_1.1 hu).1
-    (by have := List.mem_range'_1.1 hu; omega)).trans (List.length_range' ..)
-
-/-- The leaves outside a range, by the numbers of the pages. -/
-theorem outsideRange_eq (x : Space) {a : Nat} (ha : a % Krepi.Spec.PageTables.PAGE_SIZE = 0)
-    (n : Nat) : outsideRange x a n = x.leaves.filter fun l =>
-      !(decide (pageOf a ≤ l.page) && decide (l.page < pageOf a + n)) := by
-  refine List.filter_congr fun l _ => congrArg _ ?_
-  rw [Bool.eq_iff_iff, inRange_iff ha, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq]
-
-/-- The plans of a run that has two for each leaf. -/
-theorem length_pairs {α : Type} (l : List Leaf) (a b : Leaf → α) :
-    (l.flatMap fun m => [a m, b m]).length = 2 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons m l ih =>
-    rw [List.flatMap_cons, List.length_append, ih, List.length_cons, List.length_cons,
-      List.length_cons, List.length_nil]
-    omega
+      refine ⟨l, rekinded_skip (q' := m.page) (rekinded_step a3 a2 ⟨b1.leaf, b1.rest⟩) a1
+        fun u hu hu' m hm => by simpa using a5 u hu hu' m hm, ?_⟩
+      rw [hc, rekinds, a6, found_congr fun u hu _ => (stays u hu).2.symm]
+      exact runs_plan e1 (runs_plan e2 b2 _) _
 
 /-- The kind that the statements read of a protection is that of the entry. -/
 theorem kindAsked_eq {m : UInt64} (h1 : protectionValid m = true)
@@ -574,61 +483,46 @@ theorem mprotect_changes {a n b : UInt64} (h : s.Holds) (hp : s.Running p)
   obtain ⟨-, -, i, hi, -⟩ := mprotect_iff.1 e
   obtain ⟨rfl, ho, hl⟩ := resolve_ok h hi
   obtain ⟨c1, c2, r, k, hm, o⟩ := mprotect_ok h e
-  have run : ∃ l, Rekinded (protectionKind b) (pageOf a.toNat) (pageOf a.toNat + n.toNat)
-        (s.spaceAt p.slot.toNat) { s.spaceAt p.slot.toNat with leaves := l } ∧
-      Runs p (s', st) (rekinds (protectionKind b) (s.spaceAt p.slot.toNat) (pageOf a.toNat)
-        (pageOf a.toNat + n.toNat)) (s.changeSpace p.slot.toNat fun x => { x with leaves := l })
-          .done := by
-    have nx := found_next (·.kind != protectionKind b) (s.spaceAt p.slot.toNat) r.start
-      (pageOf a.toNat) (pageOf a.toNat + n.toNat)
-    rcases o with ⟨o, rfl, rfl⟩ | ⟨-, w, o, rfl, rfl⟩ <;> rw [o] at nx
-    · refine ⟨(s'.spaceAt p.slot.toNat).leaves, rekinded_skip (rekinded_refl _ _ _)
-        (Nat.le_add_right ..) fun u hu hu' m' hm' => ?_, ?_⟩
-      · simpa using next_eq_none.1 o u hu hu' m' hm'
-      · rw [rekinds, nx, changeSpace_self rfl]
-        exact runs_done _
-    · obtain ⟨m, rfl, a1, a2, a3, a4, a5, a6⟩ := nx
-      have hx := spaceAt_self hl (withCursor · (some (.mprotect
-        ⟨r.start, m.page, pageOf a.toNat + n.toNat, m.frame⟩ (protectionKind b) false)))
-      obtain ⟨l, b1, b2⟩ := mprotect_run _ h' hi (by rw [hx]; rfl) (Nat.le_refl _)
-      rw [hx] at b1 b2
-      rw [changeSpace_changeSpace] at b2
-      refine ⟨l, rekinded_skip (q' := m.page) ⟨b1.leaf, b1.rest⟩ a1
-        fun u hu hu' m' hm' => by simpa using a5 u hu hu' m' hm', ?_⟩
-      have e1 : rekinds (protectionKind b) (s.spaceAt p.slot.toNat) (pageOf a.toNat)
-          (pageOf a.toNat + n.toNat) = rekinds (protectionKind b) (s.spaceAt p.slot.toNat) m.page
-            (pageOf a.toNat + n.toNat) := by
-        rw [rekinds, a6, rekinds, found_split (Nat.le_refl _) a2 (fun _ _ _ => by omega), a3,
-          Option.filter_some, ite_eq_left a4]
-        rfl
-      have e2 : (s.changeSpace p.slot.toNat fun x => { x with leaves := l }) =
-          s.changeSpace p.slot.toNat fun x => withCursor { withCursor x (some (.mprotect
-            ⟨r.start, m.page, pageOf a.toNat + n.toNat, m.frame⟩ (protectionKind b) false)) with
-              leaves := l } none :=
-        changeSpace_congr (withCursor_self (x := { s.spaceAt p.slot.toNat with leaves := l })
-          k.idle).symm
-      rw [e1, e2]
-      exact b2
-  obtain ⟨l, b1, b2⟩ := run
-  have hx := spaceAt_self hl fun x => { x with leaves := l }
+  -- The state after the call, with or without a page to change.
+  obtain ⟨rfl, rfl⟩ : s' = s.changeSpace p.slot.toNat (withCursor ·
+        (((s.spaceAt p.slot.toNat).next (·.kind != protectionKind b) r.start (pageOf a.toNat)
+          (pageOf a.toNat + n.toNat)).map (Cursor.mprotect · (protectionKind b) false))) ∧
+      st = ReturnLemmas.stepOf .done (((s.spaceAt p.slot.toNat).next (·.kind != protectionKind b)
+        r.start (pageOf a.toNat) (pageOf a.toNat + n.toNat)).map
+          (Cursor.mprotect · (protectionKind b) false)) := by
+    rcases o with ⟨o, rfl, rfl⟩ | ⟨-, w, o, rfl, rfl⟩ <;> rw [o]
+    · exact ⟨(changeSpace_self (withCursor_self k.idle)).symm, rfl⟩
+    · exact ⟨rfl, rfl⟩
+  have hx := spaceAt_self hl (withCursor · (((s.spaceAt p.slot.toNat).next
+    (·.kind != protectionKind b) r.start (pageOf a.toNat) (pageOf a.toNat + n.toNat)).map
+      (Cursor.mprotect · (protectionKind b) false)))
+  obtain ⟨l, b1, b2⟩ := mprotect_run h' hi (Nat.le_add_right ..) (by rw [hx]; rfl)
+  rw [hx] at b1 b2
+  rw [changeSpace_changeSpace] at b2
+  have hy := spaceAt_self hl fun x => { x with leaves := l }
+  have e2 : (s.changeSpace p.slot.toNat fun x => withCursor { x with leaves := l } none) =
+      s.changeSpace p.slot.toNat fun x => { x with leaves := l } :=
+    changeSpace_congr (withCursor_self (x := { s.spaceAt p.slot.toNat with leaves := l }) k.idle)
+  replace b2 : Runs p _ _ (s.changeSpace p.slot.toNat fun x => withCursor { x with leaves := l }
+    none) _ := b2
+  rw [e2] at b2
   refine ⟨_, b2 1024 ?_, ?_⟩
-  · have := length_found (·.kind != protectionKind b) (s.spaceAt p.slot.toNat) (pageOf a.toNat)
-      (pageOf a.toNat + n.toNat)
+  · rw [rekinds, length_pairs]
+    refine Nat.le_trans (Nat.mul_le_mul_left 2 (Nat.le_trans (List.length_filter_le ..)
+      (length_found ..))) ?_
     have := k.most
-    rw [rekinds, length_pairs]
     omega
   · have hf : ((List.range n.toNat).filterMap fun j =>
         (s.spaceAt p.slot.toNat).leafAt (a.toNat / 4096 + j)) = _ :=
       found_all (s.spaceAt p.slot.toNat) (pageOf a.toNat) n.toNat
     unfold protectedAs
     dsimp only
-    rw [hx, hf, kindAsked_eq c1 c2, found_filter]
+    rw [hy, hf, kindAsked_eq c1 c2]
     refine ⟨rfl, (length_found_all hm).trans (Nat.add_sub_cancel_left ..), rfl, fun m hm => ?_, ?_,
       rfl⟩
     · obtain ⟨h1, h2⟩ := mem_found.1 hm
-      rw [b1.leaf, ite_eq_left h1, h2]
-      rfl
-    · rw [outsideRange_eq _ k.aligned, outsideRange_eq _ k.aligned]
-      exact b1.rest
+      exact (b1.leaf _).trans ((ite_eq_left h1).trans (congrArg (Option.map _) h2))
+    · exact b1.rest (!inRange a.toNat n.toNat ·) fun u h1 h2 => by
+        simp [(inRange_iff k.aligned n.toNat u).2 ⟨h1, h2⟩]
 
 end Krepi.Proofs.Vm.RunLemmas

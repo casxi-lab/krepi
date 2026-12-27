@@ -58,7 +58,7 @@ private theorem filter_put {v : Nat} {r : Region} (hr : r.start = v) (l : List R
 /-- The leaves of the pages of a step of a release, as `releasedAs` lists them. -/
 private theorem found_from (x : Space) (q : Nat) {m n : Nat} (h : m ≤ n) :
     ((List.range n).filterMap fun k => if k < m then none else x.leafAt (q + k)) =
-      found (fun _ => true) x (q + m) (q + n) := by
+      found x (q + m) (q + n) := by
   have e : List.range n = List.range m ++ (List.range (n - m)).map (m + ·) := by
     rw [← List.range_add, show m + (n - m) = n by omega]
   rw [e, List.filterMap_append, List.filterMap_eq_nil_iff.2 fun k hk =>
@@ -83,11 +83,7 @@ theorem release_call (h : s.Holds) (hp : s.Running p)
           fun l => inRange r.start r.pages l.page := by
   obtain ⟨given, t, g, e, hph, hl', c, d, run, keep⟩ := release_clears h hp hc hr ha
   obtain ⟨rows, r', hr', e1, e2, rfl⟩ := d
-  obtain ⟨i, hi⟩ : ∃ i, s.resolve p = .ok i := by
-    cases e : s.resolve p with
-    | ok i => exact ⟨i, rfl⟩
-    | error => have := hp.1; rw [e] at this; cases this
-  obtain ⟨rfl, ho, hl⟩ := resolve_ok h hi
+  obtain ⟨-, ho, hl⟩ := resolved h hp.1
   have fits := fits_of_holds h hl ho
   obtain ⟨q, sw⟩ := idle_quiet h ho hc
   have shape := fits.shape.rows.shape r hr
@@ -96,7 +92,7 @@ theorem release_call (h : s.Holds) (hp : s.Running p)
   have upto : (begun r).progress = min r.pages (r.progress + 64) := rfl
   rw [upto] at c run
   generalize hu : min r.pages (r.progress + 64) = n at *
-  generalize hL : found (fun _ => true) (s.spaceAt p.slot.toNat) (pageOf r.start + r.progress)
+  generalize hL : found (s.spaceAt p.slot.toNat) (pageOf r.start + r.progress)
     (pageOf r.start + n) = l at *
   have c1 := c.rows
   have c2 := c.leaves
@@ -125,14 +121,10 @@ theorem release_call (h : s.Holds) (hp : s.Running p)
     simp only [marked, Regions.change, List.map_map] at k
     refine Eq.trans (Eq.trans ?_ k.symm) ?_
     · refine Eq.symm ((List.map_congr_left (g := id) fun q hq => ?_).trans (List.map_id _))
-      by_cases e : q.start = r.start
-      · simp only [Function.comp_apply, e, ite_true, id_eq]
-        exact eq_of_start rows hr' hq (e1.trans e.symm)
-      · simp only [Function.comp_apply, e, ite_false, id_eq]
+      by_cases e : q.start = r.start <;> simp [e]
+      exact eq_of_start rows hr' hq (e1.trans e.symm)
     · refine List.map_congr_left fun q _ => ?_
-      by_cases e : q.start = r.start
-      · simp only [Function.comp_apply, e, ite_true, show (begun r).start = r.start from rfl]
-      · simp only [Function.comp_apply, e, ite_false]
+      by_cases e : q.start = r.start <;> simp [e, show (begun r).start = r.start from rfl]
   -- The leaves.
   have left : (t.spaceAt p.slot.toNat).leaves =
       outsideRange (s.spaceAt p.slot.toNat) r.start n := by
@@ -173,6 +165,19 @@ theorem release_call (h : s.Holds) (hp : s.Running p)
 
 /-! ## The release of a region -/
 
+/-- A call of a long operation with its run: the operation has given its result, or it goes on with
+the next call. -/
+private theorem completes_step {call : State → Except Error (State × Step)} {g : State × Step}
+    {u : Run} (n : Nat) (e : call s = .ok g) (run : runOf p MOST_PLANS g = some u) :
+    completes p call (n + 1) s = match u.last with
+      | .done => some u.state
+      | .again => completes p call n u.state
+      | .plan _ => none := by
+  have : (call s).toOption.bind (runOf p MOST_PLANS) = some u := by rw [e]; exact run
+  rw [completes, this]
+  obtain ⟨t, last, ps⟩ := u
+  cases last <;> rfl
+
 /-- **A region is released within the calls of its pages after its progress**, and at least one. -/
 theorem release_completes : ∀ (calls : Nat) {s : State} {r : Region}, 1 ≤ calls → s.Holds →
     s.Running p → (s.spaceAt p.slot.toNat).head.cursor = none →
@@ -191,16 +196,7 @@ theorem release_completes : ∀ (calls : Nat) {s : State} {r : Region}, 1 ≤ ca
   | succ n ih =>
     intro s r _ h hp hc hr ha hn
     obtain ⟨given, ⟨u, last, ps⟩, e, -, run, rel, keep, cur, use⟩ := release_call h hp hc hr ha
-    have step : completes p (·.release p a false) (n + 1) s =
-        match (some ⟨u, last, ps⟩ : Option Run) with
-        | some ⟨s, .done, _⟩ => some s
-        | some ⟨s, .again, _⟩ => completes p (·.release p a false) n s
-        | some ⟨_, .plan _, _⟩ | none => none := by
-      rw [completes, e]
-      exact congrArg (fun o : Option Run => match o with
-        | some ⟨s, .done, _⟩ => some s
-        | some ⟨s, .again, _⟩ => completes p (·.release p a false) n s
-        | some ⟨_, .plan _, _⟩ | none => none) run
+    have step := completes_step (call := (·.release p a false)) n e run
     obtain ⟨-, leaves, rel⟩ := rel
     dsimp only at leaves rel keep cur use
     generalize hu : min r.pages (r.progress + 64) = m at *
@@ -239,7 +235,7 @@ theorem release_completes : ∀ (calls : Nat) {s : State} {r : Region}, 1 ≤ ca
       have q3 : q.progress = m := by rw [hq]; rfl
       have q4 := congrArg Region.count hq
       obtain ⟨t, ht, h1, h2, h3, h4⟩ := ih (r := q) (by omega) keep.holds
-        ⟨by rw [keep.resolve]; exact hp.1, keep.space.1.trans hp.2⟩ cur
+        ⟨by rw [keep.resolve _ (resolved h hp.1).1]; rfl, keep.space.1.trans hp.2⟩ cur
         (by rw [regions]; exact List.mem_map.2 ⟨r, hr, ite_eq_left rfl⟩) (q1.trans ha) (by omega)
       rw [q1, regions, filter_put q1] at h1
       rw [q1, q2] at h2
@@ -261,18 +257,17 @@ theorem revoke_run : ∀ (left : Nat) {s : State} {f : Nat}, s.Holds → s.resol
   induction left with
   | zero =>
     intro s f h e hc
-    obtain ⟨-, ho, hl⟩ := resolve_ok h e
-    have hs := (fits_of_holds h hl ho).settled
+    have hs := (fits_of_resolve h e).settled
     simp only [Settled, hc] at hs
     omega
   | succ n ih =>
     intro s f h e hc
-    obtain ⟨-, ho, hl⟩ := resolve_ok h e
+    have hl := (resolve_ok h e).2.2
     obtain ⟨k, rest, hch, kernel, hk, e1⟩ := acknowledge_revoke h e hc
     have keep := acknowledge_keeps h e1
     have hx := spaceAt_self (s := returned s i f kernel) hl
       (withCursor · (revokeNext rest (n + 1)))
-    have hd := (fits_of_holds h hl ho).shape.chain
+    have hd := (fits_of_resolve h e).shape.chain
     rw [hch] at hd
     have ch : ((returned s i f kernel).changeSpace i
         (withCursor · (revokeNext rest (n + 1)))).pool.chainAt i = rest :=
@@ -289,9 +284,8 @@ theorem revoke_run : ∀ (left : Nat) {s : State} {f : Nat}, s.Holds → s.resol
           rw [revokeNext, ite_eq_left (by omega)] at o
           cases o
       refine ⟨_, ?_, ch.trans ?_, by rw [hx]; rfl⟩
-      · have : ((rest.map (·.frame)).take n).map Plan.zero = [] := by
-          rcases this with rfl | rfl <;> simp
-        rw [this]
+      · rw [show ((rest.map (·.frame)).take n).map Plan.zero = [] by
+          rcases this with rfl | rfl <;> simp]
         exact runs_plan e1 (runs_again _) _
       · rcases this with rfl | rfl <;> simp
     | some cu =>
@@ -299,7 +293,7 @@ theorem revoke_run : ∀ (left : Nat) {s : State} {f : Nat}, s.Holds → s.resol
       unfold revokeNext at o
       split at o
       · obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.1 o
-        obtain ⟨t, t1, t2, t3⟩ := ih keep.holds ((keep.resolve p).trans e) (by rw [hx]; rfl)
+        obtain ⟨t, t1, t2, t3⟩ := ih keep.holds (keep.resolve _ e) (by rw [hx]; rfl)
         rw [ch] at t1 t2
         exact ⟨t, runs_plan e1 t1 _, t2, t3⟩
       · cases o
@@ -323,7 +317,7 @@ theorem revoke_call (h : s.Holds) (hp : s.Reset p)
   · have hx := spaceAt_self hl fun x => { x with head := .new }
     refine ⟨_, _, e, runs_done _ 1024 (Nat.zero_le _), ?_⟩
     rw [hch]
-    exact ⟨rfl, rfl, hch, ⟨h', fun _ => rfl, by rw [hx]; exact ⟨rfl, rfl, rfl⟩⟩, by rw [hx]; rfl,
+    exact ⟨rfl, rfl, hch, ⟨h', fun _ e => e, by rw [hx]; exact ⟨rfl, rfl, rfl⟩⟩, by rw [hx]; rfl,
       fun _ => by rw [hx]; rfl⟩
   · have hx := spaceAt_self hl (withCursor · (some (.revoke g.frame RELEASE_BATCH)))
     obtain ⟨t, t1, t2, t3⟩ := revoke_run RELEASE_BATCH h' hi (by rw [hx]; rfl)
@@ -338,50 +332,26 @@ theorem revoke_call (h : s.Holds) (hp : s.Reset p)
     · rw [hch]; exact nofun
 
 /-- **A process is revoked within the calls of its chain** and one more. -/
-theorem revoke_completes : ∀ (calls : Nat) {s : State}, s.Holds → s.Reset p →
-    (s.spaceAt p.slot.toNat).head.cursor = none →
-    (s.pool.chainAt p.slot.toNat).length ≤ 64 * calls →
+theorem revoke_completes (calls : Nat) (h : s.Holds) (hp : s.Reset p)
+    (hc : (s.spaceAt p.slot.toNat).head.cursor = none)
+    (hn : (s.pool.chainAt p.slot.toNat).length ≤ 64 * calls) :
     ∃ t ∈ completes p (·.revokeStep p) (calls + 1) s, t.pool.chainAt p.slot.toNat = [] ∧
       (t.spaceAt p.slot.toNat).head = ⟨[], [], none⟩ ∧ Keeps p s t := by
-  intro calls
-  induction calls with
-  | zero =>
-    intro s h hp hc hn
-    obtain ⟨given, ⟨u, last, ps⟩, e, run, -, l, ch, keep, -, new⟩ := revoke_call h hp hc
-    have hch := List.length_eq_zero_iff.1 (Nat.le_zero.1 hn)
-    simp only [hch, ite_true, List.drop_nil] at l ch
-    refine ⟨u, ?_, ch, new hch, keep⟩
-    rw [completes, e]
-    show (match runOf p MOST_PLANS given with
-      | some ⟨s, .done, _⟩ => some s
-      | some ⟨s, .again, _⟩ => completes p (·.revokeStep p) 0 s
-      | some ⟨_, .plan _, _⟩ | none => none) = some u
-    rw [run, l]
-  | succ n ih =>
-    intro s h hp hc hn
-    obtain ⟨given, ⟨u, last, ps⟩, e, run, -, l, ch, keep, cur, new⟩ := revoke_call h hp hc
-    dsimp only at l ch keep cur new
-    have step : completes p (·.revokeStep p) (n + 1 + 1) s =
-        match (some ⟨u, last, ps⟩ : Option Run) with
-        | some ⟨s, .done, _⟩ => some s
-        | some ⟨s, .again, _⟩ => completes p (·.revokeStep p) (n + 1) s
-        | some ⟨_, .plan _, _⟩ | none => none := by
-      rw [completes, e]
-      exact congrArg (fun o : Option Run => match o with
-        | some ⟨s, .done, _⟩ => some s
-        | some ⟨s, .again, _⟩ => completes p (·.revokeStep p) (n + 1) s
-        | some ⟨_, .plan _, _⟩ | none => none) run
+  induction calls using Nat.strongRecOn generalizing s with
+  | ind calls ih =>
+    obtain ⟨given, u, e, run, -, l, ch, keep, cur, new⟩ := revoke_call h hp hc
+    have step := completes_step (call := (·.revokeStep p)) calls e run
+    rw [l] at step
     by_cases hch : s.pool.chainAt p.slot.toNat = []
-    · simp only [hch, ite_true, List.drop_nil] at l ch
-      subst l
-      exact ⟨u, step, ch, new hch, keep⟩
-    · rw [ite_eq_right hch] at l
-      subst l
-      obtain ⟨t, t1, t2, t3, k⟩ := ih keep.holds ⟨by rw [keep.resolve]; exact hp.1,
-        keep.space.1.trans hp.2⟩ cur (by rw [ch, List.length_drop]; omega)
-      exact ⟨t, step.trans t1, t2, t3, k.holds, fun q => (k.resolve q).trans (keep.resolve q),
-        k.space.1.trans keep.space.1, k.space.2.1.trans keep.space.2.1,
-        k.space.2.2.trans keep.space.2.2⟩
+    · rw [ite_eq_left hch] at step
+      exact ⟨u.state, step, ch.trans (by rw [hch]; rfl), new hch, keep⟩
+    · rw [ite_eq_right hch] at step
+      have := List.length_pos_iff.2 hch
+      obtain ⟨n, rfl⟩ : ∃ n, calls = n + 1 := ⟨calls - 1, by omega⟩
+      obtain ⟨t, t1, t2, t3, k⟩ := ih n (Nat.lt_succ_self n) keep.holds
+        ⟨by rw [keep.resolve _ (resolved h hp.1).1]; rfl, keep.space.1.trans hp.2⟩ cur
+          (by rw [ch, List.length_drop]; omega)
+      exact ⟨t, step.trans t1, t2, t3, keep.trans k⟩
 
 /-- **Proves `LongOperationsComplete`.** -/
 theorem long_operations_complete : LongOperationsComplete := by
@@ -397,26 +367,17 @@ theorem long_operations_complete : LongOperationsComplete := by
       · rw [h3, List.map_drop]
     · rw [List.length_map] at hn
       obtain ⟨t, t1, t2, t3, keep⟩ := revoke_completes calls h hp hc hn
-      obtain ⟨j, hj⟩ : ∃ j, s.resolve p = .ok j := by
-        cases e : s.resolve p with
-        | ok j => exact ⟨j, rfl⟩
-        | error => have := hp.1; rw [e] at this; cases this
-      obtain ⟨rfl, -, hl⟩ := resolve_ok keep.holds ((keep.resolve p).trans hj)
+      have hl := (resolve_ok keep.holds (keep.resolve _ (resolved h hp.1).1)).2.2
       obtain ⟨⟨u1, -, -⟩, -, ⟨u2, -, -⟩, -⟩ := ((holds_iff.mp keep.holds).2.2 _ hl).2
       rw [Pool.heldBy, t2] at u1 u2
       refine ⟨t, t1, t2, t3, u1, fun ⟨h1, h2⟩ => u2.trans ?_⟩
       rw [keep.space.2.1, keep.space.2.2, h1, h2]
       rfl
   · intro i chain hc
-    obtain ⟨j, hj⟩ : ∃ j, s.resolve p = .ok j := by
-      cases e : s.resolve p with
-      | ok j => exact ⟨j, rfl⟩
-      | error => have := hp.1; rw [e] at this; cases this
-    obtain rfl := (resolve_ok h hj).1
+    have hj := (resolved h hp.1).1
     obtain ⟨t, t1, t2, t3⟩ := revoke_run left h hj hc
     refine ⟨_, t1 1024 ?_, rfl, rfl, ?_, t3⟩
-    · obtain ⟨-, ho, hl⟩ := resolve_ok h hj
-      have hs := (fits_of_holds h hl ho).settled
+    · have hs := (fits_of_resolve h hj).settled
       simp only [Settled, show (s.spaceAt p.slot.toNat).head.cursor = _ from hc,
         RELEASE_BATCH] at hs
       rw [List.length_map, List.length_take]
