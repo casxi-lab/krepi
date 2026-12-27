@@ -2,6 +2,7 @@ module
 
 public import Krepi.Proofs.Vm.FitsLemmas
 public import Krepi.Proofs.Vm.KernelLemmas
+public import Krepi.Proofs.Vm.OperationLemmas
 public import Krepi.Proofs.Vm.PoolLemmas
 import Mathlib.Util.CountHeartbeats
 
@@ -18,8 +19,8 @@ the return leaves, for a state on which the invariants hold:
 - `fits_decommit_zero`, `fits_release_zero` and `fits_revoke_zero`: it does, with the next cursor of
   each operation.
 
-It also holds what every entry that writes for one process slot shares: the step that a cursor gives
-(`stepOf`), two changes of one space in a row, and what a step `count` writes (`only_count`).
+It also holds what the entries that return a frame or take some share: the step that a cursor gives
+(`stepOf`), and what a step `count` writes (`only_count`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -30,8 +31,8 @@ namespace Krepi.Proofs.Vm.ReturnLemmas
 
 open Krepi.Spec.Vm
 open Krepi.Spec.Objects (CountedItem Direction Kernel ObjectRef)
-open Krepi.Proofs.Vm.FitsLemmas Krepi.Proofs.Vm.KernelLemmas Krepi.Proofs.Vm.PoolLemmas
-open Krepi.Proofs.Vm.RangeLemmas Krepi.Proofs.Vm.SlotLemmas
+open Krepi.Proofs.Vm.FitsLemmas Krepi.Proofs.Vm.KernelLemmas Krepi.Proofs.Vm.OperationLemmas
+open Krepi.Proofs.Vm.PoolLemmas Krepi.Proofs.Vm.RangeLemmas Krepi.Proofs.Vm.SlotLemmas
 
 variable {s : State} {p : ObjectRef} {i f : Nat} {kernel : Kernel} {rows : Nat} {x : Space}
   {c : List Holding} {w : Work}
@@ -52,11 +53,6 @@ theorem give_eq (s : State) (i : Nat) (c : Cursor) :
 theorem settle_eq (s : State) (i : Nat) (e : Step) :
     s.settle i e = (s.changeSpace i (withCursor · none), e) := rfl
 
-/-- Two changes of one space are one. -/
-theorem changeSpace_changeSpace (s : State) (i : Nat) (g g' : Space → Space) :
-    (s.changeSpace i g).changeSpace i g' = s.changeSpace i fun x => g' (g x) := by
-  simp [State.changeSpace, List.modify_modify_eq, Function.comp_def]
-
 /-- A change of a space reads that space alone. -/
 theorem changeSpace_congr {g g' : Space → Space} (e : g (s.spaceAt i) = g' (s.spaceAt i)) :
     s.changeSpace i g = s.changeSpace i g' := by
@@ -72,11 +68,6 @@ theorem changeSpace_congr {g g' : Space → Space} (e : g (s.spaceAt i) = g' (s.
         simp [hx, ← this, e]
     · simp [hj]
   simp [State.changeSpace, this]
-
-/-- The space of the slot after its change. -/
-theorem spaceAt_self (hl : i < s.spaces.length) (g : Space → Space) :
-    (s.changeSpace i g).spaceAt i = g (s.spaceAt i) := by
-  rw [spaceAt_changeSpace]; exact ite_eq_left ⟨rfl, hl⟩
 
 /-- A reference that resolves here resolves in the object table. -/
 theorem isOk_of_resolve (e : s.resolve p = .ok i) :

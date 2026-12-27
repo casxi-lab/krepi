@@ -29,8 +29,8 @@ namespace Krepi.Proofs.Vm.AcknowledgeLemmas
 open Krepi.Spec.Vm
 open Krepi.Spec.Objects (Kernel ObjectRef)
 open Krepi.Spec.PageTables (Kind)
-open Krepi.Proofs.Vm.FitsLemmas Krepi.Proofs.Vm.PoolLemmas Krepi.Proofs.Vm.RangeLemmas
-open Krepi.Proofs.Vm.ReturnLemmas Krepi.Proofs.Vm.SlotLemmas
+open Krepi.Proofs.Vm.FitsLemmas Krepi.Proofs.Vm.OperationLemmas Krepi.Proofs.Vm.PoolLemmas
+open Krepi.Proofs.Vm.RangeLemmas Krepi.Proofs.Vm.ReturnLemmas Krepi.Proofs.Vm.SlotLemmas
 
 variable {s s' : State} {p : ObjectRef} {i : Nat} {rows : Nat} {x : Space} {c : List Holding}
   {w : Work} {r : Region} {l : Leaf}
@@ -477,19 +477,6 @@ theorem acknowledge_decommit_zero (h : s.Holds) (e : s.resolve p = .ok i)
   cases (s.spaceAt i).next (fun _ => true) w.region (w.page + 1) w.stop <;>
     simp only [give_eq, settle_eq, changeSpace_changeSpace, Option.map_none, Option.map_some,
       stepOf]
-
-/-- The end of a step of a release, as a change of the space of the slot. -/
-theorem endRelease_eq (s : State) (i : Nat) (r : Region) : s.endRelease i r =
-    (s.changeSpace i (ended r), if r.pages ≤ r.progress ∨ r.count = 0 then .done else .again) := by
-  unfold State.endRelease
-  split
-  · next h =>
-    have e : ended r = fun x => withCursor { x with head := x.head.remove r.start } none := by
-      funext x; exact ite_eq_left h
-    rw [e, settle_eq, State.changeHead, changeSpace_changeSpace]
-  · next h =>
-    have e : ended r = (withCursor · none) := by funext x; exact ite_eq_right h
-    rw [e, settle_eq]
 
 /-- The zero plan of a page of a step of a release: the return of its frame, and the unmap of the
 next page of the step or its end, for the row `r` of the region with one page less. -/
