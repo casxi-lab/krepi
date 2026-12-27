@@ -105,11 +105,11 @@ record of the merge, and with `formal fast` and `formal guard` they are
 the six checks of the gate, which the rules of `main` require. On a push
 to `main`, a job reviews the record of the merged head ([CI
 job](#ci-job)). Everything else on this page is planned: further
-specifications and targets and the other commands of `cargo xtask formal`.
-They are set up by porting the tooling of the CAS project and the
-prototype tree, and this page changes with them. Of the kernel, only the
-code of those eight components is proved; the rest is open obligations
-([legacy inventory and admission](#legacy-inventory-and-admission)).
+specifications and targets. They are set up by porting the tooling of the CAS
+project and the prototype tree, and this page changes with them. Of the
+kernel, only the code of those eight components is proved; the rest is open
+obligations ([legacy inventory and
+admission](#legacy-inventory-and-admission)).
 
 Proofs of the prototype are proofs about that code.
 They do not carry over: a module taken into krepi is proved again against the
@@ -170,7 +170,7 @@ never moved into the trusted boundary to close a gap.
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
 | `verification/drt/` | The corpus of the differential random tests of each component that has them, `<component>/corpus.txt`: short sequences cut from seeds, each of which keeps an answer, a negative, a difference or a mutant that it shows ([corpus](#corpus)) | Present for `objects` |
 | `xtask/src/common/` | What the gate and the other commands of `xtask` share, such as the scan of the kernel sources and the handling of the stop signal and of process groups ([source layout](architecture.md#source-layout)) | Present |
-| `xtask/src/formal/` | The commands of `cargo xtask formal` but `drt` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `canary`, `impact`, `merge` and `receipt` present, the others planned |
+| `xtask/src/formal/` | The commands of `cargo xtask formal` but `drt` | `toolchain-check`, `run`, `guard`, `check`, `mutants`, `vectors`, `canary`, `impact`, `merge` and `receipt` present |
 | `xtask/src/krepi/` | What is of this repository alone: the layouts and edge rules that the gate takes, the names of the qualification cases, and the command `drt` | Present |
 
 The registries `targets.json`, `shards.json`, `lanes.json`, `models.json`,
@@ -831,8 +831,7 @@ The commands of `cargo xtask formal` follow the design of the gate.
 `cargo xtask formal mutants`, `cargo xtask formal vectors`,
 `cargo xtask formal drt`,
 `cargo xtask formal canary`, `cargo xtask formal impact`,
-`cargo xtask formal merge` and `cargo xtask formal receipt` exist; the
-others are planned.
+`cargo xtask formal merge` and `cargo xtask formal receipt` exist.
 
 | Command | Purpose |
 | --- | --- |
@@ -5477,13 +5476,19 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   constructor of a copy, a generated function whose name begins with `_` or
   a type that only one target cuts, where the statement declares a helper by
   `where`, whose name begins with that of the statement, and where a copy
-  uses `panic!`, `unreachable!` or `assert!`, whose terms hold their line. A
-  build without a sandbox writes what the terms are read from, so a
-  metaprogram could tamper with it, as with the outputs of a lane below; no
-  second tool checks the printed lines. They do not show what Lean keeps
-  beside a term in memory, such as the hash of a name, which `unsafe` code
-  can forge: the comparator of the lane judges the proof on terms that it
-  reads from an export.
+  uses `panic!`, `unreachable!` or `assert!`, whose terms hold their line. It
+  also refuses one that names two generated declarations whose names differ
+  by the namespace of the target alone, which print as constants under those
+  names, and one with a parameter that Lean writes in guillemets, such as
+  `«0p»`, which the registered name does not have. A generated type prints by
+  its own type alone where that is another name of a sort, as after
+  `abbrev MySort := Type`, which only an edited generated file has. A build
+  without a sandbox writes what the terms are read from, so a metaprogram
+  could tamper with it, as with the outputs of a lane below; no second tool
+  checks the printed lines. They do not show what Lean keeps beside a term in
+  memory, such as the hash of a name, which `unsafe` code can forge: the
+  comparator of the lane judges the proof on terms that it reads from an
+  export.
 - The proof of a statement and the terms of a premise come from two builds of
   one text: the base round proves it in the stage of the lane, which
   `leanchecker` and the comparator judge, and the target prints the terms in
@@ -5494,6 +5499,14 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   elaborator that it exports, and neither `leanchecker` nor the comparator
   reads that stage. This must be closed before a target of the kernel takes a
   premise: no check would refuse the first one that is registered.
+- The gate checks that each theorem of an obligation exists in a proof module
+  of the target with admitted axioms, and that it is registered once, but
+  neither that the obligations list every theorem that they should nor that a
+  theorem is in the obligation of the right root. The proof pages use two
+  rules: the first root that reaches the generated definitions that the
+  theorem names, for capabilities, ipc and waits, and the first root whose
+  proof uses the theorem, for the other targets. The counts on these pages
+  rest on their review.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`
   code, assembly, the compiler or the hardware.
 - A proof says nothing about time, memory use or the compiled binary unless a
