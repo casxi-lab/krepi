@@ -24,8 +24,9 @@ mapping of loaded images to the
 the destruction of a process, which composes the revocation of this page,
 to the [lifecycle](../../objects-capabilities/lifecycle/contract.md)
 component. The observable behaviour that these rules serve, with its
-evidence, is in the [requirements](requirements.md), the other document of
-the component.
+evidence, is in the [requirements](requirements.md). The
+[specification](specification.md) states these rules in Lean, and the
+[proof path](proof.md) plans the proof of the code against it.
 
 ## Terms
 
@@ -120,19 +121,16 @@ their arguments and results and the numeric values of their errors belong
 to the inventory; this page names the arguments and the results. The other
 entries are called by the boot wiring and by the composers. The first row
 holds constants, and the last row is the adapter of the architecture
-crate. Between them are the 13 entries of the core, which the
-specification and the proof of the component (planned) take in two groups:
-the five operations and `acknowledge`, 6 entries; and the configuration,
-the page pool and the revocation at the destruction of a process,
-`check_config`, `Pool::new`, `Pool::free`, `Pool::take`, `Pool::next`,
-`Regions::new` and `revoke_step`, 7 entries. The five operations take,
-beside the arguments of the call, the reference of the process of the
-calling thread, which the dispatch passes and no register carries.
-`acknowledge`, `revoke_step` and `Pool::take` take the reference of the
-process whose VM head or committed chain they use. Each of these eight
-entries resolves that reference, an operation after the form of its
-arguments and before its other checks, the other three before any other
-check ([Errors](#errors)).
+crate. Between them are the 13 entries of the core, in 12 rows, which the
+[specification](specification.md) covers and the planned target `vm` of
+the [proof path](proof.md) is to prove: one target, not split, since the
+rows are at most 12. The five operations take, beside the arguments of the
+call, the reference of the process of the calling thread, which the
+dispatch passes and no register carries. `acknowledge`, `revoke_step` and
+`Pool::take` take the reference of the process whose VM head or committed
+chain they use. Each of these eight entries resolves that reference, an
+operation after the form of its arguments and before its other checks, the
+other three before any other check ([Errors](#errors)).
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -1169,7 +1167,9 @@ of a process, are fields of the
 ## Open obligations
 
 The module `vm` has no `unsafe` code, no assembly and no MMIO, and its
-entries are to be covered by its targets. The composition of its entries
+entries are those that the [specification](specification.md) of the
+component covers and the planned target `vm` of its
+[proof path](proof.md) is to prove. The composition of its entries
 into a transition by the dispatch of the core, with the round trip of
 plans, into the creation of a process by the creation component, and into
 the destruction of a process by the lifecycle component are effects across
