@@ -6546,13 +6546,13 @@
       "name": "Krepi.Statements.Waits.Signal",
       "theorem": "Krepi.Proofs.Waits.Refinement.Notifications.signal",
       "module": "Krepi.Proofs.Waits.Refinement.Notifications",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.Wait",
       "theorem": "Krepi.Proofs.Waits.Refinement.Notifications.wait",
       "module": "Krepi.Proofs.Waits.Refinement.Notifications",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.Sleep",
@@ -6570,31 +6570,31 @@
       "name": "Krepi.Statements.Waits.CheckSource",
       "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.checkSource",
       "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.WaitSetAdd",
       "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetAdd",
       "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.WaitSetRemove",
       "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetRemove",
       "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.Sources",
       "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.sources",
       "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.WaitSetWait",
       "theorem": "Krepi.Proofs.Waits.Refinement.WaitSets.waitSetWait",
       "module": "Krepi.Proofs.Waits.Refinement.WaitSets",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.Begin",
@@ -6624,13 +6624,13 @@
       "name": "Krepi.Statements.Waits.Drain",
       "theorem": "Krepi.Proofs.Waits.Refinement.Release.drain",
       "module": "Krepi.Proofs.Waits.Refinement.Release",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.Revoked",
       "theorem": "Krepi.Proofs.Waits.Refinement.Release.revoked",
       "module": "Krepi.Proofs.Waits.Refinement.Release",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.Unpause",
