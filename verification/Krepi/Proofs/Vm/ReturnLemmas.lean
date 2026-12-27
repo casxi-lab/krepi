@@ -279,6 +279,10 @@ theorem returnPage_eq (h : s.Holds) (e : s.resolve p = .ok i) {k : FrameKind}
   exact congrArg (fun l => ({ s.spaceAt i with
     head := { (s.spaceAt i).head with regions := l } } : Space)) this
 
+/-- The shape of a space does not read its cursor. -/
+theorem shape_withCursor (h : Shape rows x c) (o : Option Cursor) : Shape rows (withCursor x o) c :=
+  shape_head h rfl h.length h.rows fun _ _ r hr hc => ⟨r, hr, hc⟩
+
 /-- The rows with a page less in the count of a region cover the pages that they covered. -/
 theorem swept_lowered (h : Swept x) (v : Nat) : Swept (lowered v x) := by
   intro q hq l hl hc
