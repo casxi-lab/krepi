@@ -44,7 +44,7 @@ implement, so it has no root, no mutant and no refinement here.
 | Name | `capabilities`, formal |
 | Module | `Capabilities`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.capabilities`, [capabilities](../../../features/kernel/capabilities.md), whose `theorems` are the refinement theorems of the roots |
-| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 101, the functions of the test composition `capabilities_rig`, and that of line 102, `Tables::in_subtree`, are outside the target ([open obligations](contract.md#open-obligations)) |
+| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 102, the functions of the test composition `capabilities_rig`, and that of line 103, `Tables::in_subtree`, are outside the target ([open obligations](contract.md#open-obligations)) |
 | Roots | The 12 functions that these 11 rows name, below |
 | Budget | One part, with a budget of 1,500 s ([cluster and budget](#cluster-and-budget)) |
 

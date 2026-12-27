@@ -618,7 +618,9 @@ runs H with the deadline 17.
   creation component only the boot of the root exists, dispatch and the
   creation and the reap of a child process are not implemented, and
   no operation reaches the module `ipc`, which blocks threads, makes them
-  ready and lends budgets. For an image only the test compositions
+  ready and lends budgets. For an image only the boot of the root
+  ([kernel root](root.md)), which admits the root's thread and starts no
+  dispatch, and the test compositions
   `scheduling_rig`, with a spawn that differs from the creation contract, and
   `ipc_rig` compose the entries.
 - The default images install the per-CPU record but run no thread at EL0

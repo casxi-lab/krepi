@@ -12,8 +12,9 @@
 //! of the board, as the bundle holds none, and carves the storage of the
 //! object table, with the private allocations of the image as the pages for
 //! other holders, which [`Boot`] keeps for an image that builds the table
-//! on it; then it carves the table pool and the first private allocation,
-//! and the others in the same way, builds the ASID allocator and writes the
+//! on it; then it carves the table pool, which [`Boot`] keeps as well, and
+//! the first private allocation, and the others in the same way, builds the
+//! ASID allocator and writes the
 //! EL0 controls. [`create`] takes steps that the module `creation` is to
 //! take for a further process, for the address space and the initial
 //! context of a process: it takes the lowest free ASID, builds the record
@@ -110,9 +111,13 @@ pub struct Boot<const N: usize> {
     /// The boot bundle.
     pub bundle: &'static [u8],
     /// The storage of the object table that the boot carved.
-    // Read by the test image that builds the object table on it.
+    // Read by the test images that build the object table on it.
     #[allow(dead_code)]
     pub carved: Carved,
+    /// The table pool that the boot carved.
+    // Read by the test image whose root has its lower tables in the pool.
+    #[allow(dead_code)]
+    pub table_pool: PhysRange,
 }
 
 /// The top of the kernel stack of the boot CPU, `__stack_top`.
@@ -159,7 +164,7 @@ pub fn boot<const N: usize>(image: &str, bundle: &'static [u8]) -> Boot<N> {
     // by nothing else, and `tree` is the tree of that wiring.
     let carved = unsafe { object_table::carve(tree, &mut wired, &bytes, N as u64 * pages) };
     // SAFETY: as for the object table, after it.
-    let [_, first] = unsafe { root::carve_storage(&mut wired, record.processes, &plan) };
+    let [table_pool, first] = unsafe { root::carve_storage(&mut wired, record.processes, &plan) };
     let private = core::array::from_fn(|index| match index {
         0 => first,
         _ => carve_private(&mut wired, pages),
@@ -177,6 +182,7 @@ pub fn boot<const N: usize>(image: &str, bundle: &'static [u8]) -> Boot<N> {
         private,
         bundle,
         carved,
+        table_pool,
     }
 }
 

@@ -1106,7 +1106,8 @@ column names. The carriers are these:
   obligations](contract.md#testing-obligations): the host tests of the boot
   of the root, with the module, and the others with the operations (planned).
 - **The boot on QEMU virt** and **the run on the Pi 5**: the boot of the root
-  by the boot wiring, and its run on the 8 GB board (planned).
+  by the boot wiring, in the test image `root-boot`, and its run on the 8 GB
+  board (planned).
 
 "The successes" are the witnesses `<entry>Ok` of the entries that a sentence
 names, and "the orders" their witnesses `<entry>Order`.

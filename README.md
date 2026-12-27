@@ -166,7 +166,7 @@ Where each component stands:
 | Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | The code refines its specification under the premises of its [proof path](docs/domains/ipc-waits/waits/proof.md); the constructors of its state and the function that gives the endpoint of a source are open obligations. Tested on the host, with three waits on QEMU virt; no system call reaches it |
 | System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification and its properties proved; no code yet |
 | Loader validation (`loader`) | The kernel's validation of a program image that the EL0 loader loaded | Specification and its properties proved; no code yet |
-| Process creation (`creation`) | The boot of the first process, the root; the creation of objects and of child processes by a program comes later | Specification and its properties proved; the boot of the root has code and tests and is not proved |
+| Process creation (`creation`) | The boot of the first process, the root; the creation of objects and of child processes by a program comes later | Specification and its properties proved; the boot of the root has code, tested on the host and on QEMU virt, and is not proved |
 | VM and process lifecycle | The rest of the kernel's mechanisms | Requirements and contracts written |
 | Kernel root (`KernelRoot`) | The state that the entries of the core share | Written, with the state of the components that have code, and tested; not proved |
 

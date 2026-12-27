@@ -26,7 +26,7 @@ const REFUSED: CreationError = CreationError::InvalidState;
 /// Each acknowledgement gives the plan of the next page, the first of its
 /// mapping after the last of the one before it, and changes the cursor and the
 /// segment alone: an empty segment takes a level 2 and a level 3 table for it.
-/// The end comes after the last page.
+/// The end comes after the last page; there is no first return before it.
 #[test]
 fn ex3_the_plans_map_the_pages_of_the_root_plan_in_their_order() {
     let mut fixture = Fixture::booted();
@@ -47,6 +47,8 @@ fn ex3_the_plans_map_the_pages_of_the_root_plan_in_their_order() {
                 next if next < pages => (index, next),
                 _ => (index + 1, 0),
             };
+            let first = fixture.root.first_return(Process { reference: ROOT }, 0);
+            assert!(first.is_none(), "{address:#x}");
             assert_eq!(fixture.state(), expected, "{address:#x}");
         }
     }

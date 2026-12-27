@@ -344,7 +344,8 @@ a second gives `QuotaExceeded` before any write.
 - No operation composes these entries yet: of the creation component only
   the boot of the root exists, and the lifecycle and
   dispatch components are not implemented, so nothing lends the buffer that
-  the boot carves for each CPU. Only the test compositions `scheduling_rig`,
+  the boot carves for each CPU. Only the boot of the root
+  ([kernel root](root.md)) and the test compositions `scheduling_rig`,
   `capabilities_rig` and `ipc_rig` of the core occupy slots and commit write
   sets, for test images of QEMU virt that hold a buffer of their own.
 - The size of a VM region row is that of the specification's tests until
