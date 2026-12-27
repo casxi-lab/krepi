@@ -56,7 +56,8 @@ use crate::common::command::cargo;
 use crate::common::process;
 use crate::common::repo::{Entry, Tree};
 use crate::formal::lean::lean_problems;
-use crate::formal::{Layout, toolchain as tools};
+use crate::formal::toolchain as tools;
+use crate::krepi::layout;
 use crate::{docs, manifests, receipt, subset, toolchain, workflows};
 
 /// The Cargo workspaces that the format, Clippy and test steps cover, as
@@ -486,7 +487,7 @@ pub fn image_problems(tree: &Tree) -> Vec<String> {
     let files = tree
         .texts()
         .filter(|file| workflows::is_workflow(file.0) && pull(file));
-    let pin = tree.text(Layout::PRODUCTION.image_pin).unwrap_or_default();
+    let pin = tree.text(layout::PRODUCTION.image_pin).unwrap_or_default();
     tools::image_references(pin, &files.collect::<Vec<_>>())
 }
 
@@ -571,7 +572,7 @@ pub fn cache_problems(tree: &Tree) -> Vec<String> {
 /// hand-written Lean of the production and the calibration projects.
 fn check_lean(root: &Path) -> Result<(), String> {
     let tree = Tree::load(root)?;
-    let layouts = [Layout::PRODUCTION, Layout::CALIBRATION];
+    let layouts = [layout::PRODUCTION, layout::CALIBRATION];
     let problems = Vec::from_iter(
         layouts
             .iter()
@@ -898,7 +899,7 @@ mod tests {
     fn the_committed_workflows_pull_the_pinned_image() {
         let mut tree = Tree::load(&crate::common::repo::root()).expect("the tracked files");
         assert_eq!(image_problems(&tree), Vec::<String>::new());
-        let pin = Layout::PRODUCTION.image_pin;
+        let pin = layout::PRODUCTION.image_pin;
         let text = tree.text(pin).expect("the pin is tracked").to_string();
         let (_, pinned) = tools::image_pin(&text).expect("the pin reads");
         // A workflow that runs on pull requests only, or on push only.
@@ -945,7 +946,7 @@ mod tests {
         // workflow of the gate, which names the pinned image or a tag of it.
         let root = crate::common::repo::root();
         let scratch = Scratch::temporary("workflows");
-        let pin = Layout::PRODUCTION.image_pin;
+        let pin = layout::PRODUCTION.image_pin;
         let text = std::fs::read_to_string(root.join(pin)).expect("the pin");
         let (repository, pinned) = tools::image_pin(&text).expect("the pin reads");
         let path = ".github/workflows/formal.yml";
@@ -1064,7 +1065,7 @@ mod tests {
         // that runs on pull requests and uses a cache.
         let root = crate::common::repo::root();
         let scratch = Scratch::temporary("workflows-cache");
-        let pin = Layout::PRODUCTION.image_pin;
+        let pin = layout::PRODUCTION.image_pin;
         let formal = ".github/workflows/formal.yml";
         for file in [pin, formal] {
             let text = std::fs::read_to_string(root.join(file)).expect("a committed file");

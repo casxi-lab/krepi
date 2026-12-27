@@ -19,8 +19,9 @@ use serde_json::Value;
 use super::lanes::{Stop, output};
 use super::{Cmd, Facts, Status, Supervisor, ledger};
 use crate::common::command::{GATE_FLAGS, REPLAYED, cargo};
+use crate::formal::toolchain as tools;
 use crate::formal::vectors::FIXTURE;
-use crate::formal::{Layout, toolchain as tools};
+use crate::krepi::layout::PRODUCTION;
 
 /// The programs that the step runs, xtask, Cargo and Docker, and whether the
 /// image runs executables of the host, as on linux-aarch64.
@@ -63,9 +64,9 @@ fn parts(
         return Err(Status::ToolFailure(host.to_string()));
     }
     let failed = |detail: String| Err(Status::Failed(detail));
-    let pin = fs::read_to_string(root.join(Layout::PRODUCTION.image_pin)).unwrap_or_default();
+    let pin = fs::read_to_string(root.join(PRODUCTION.image_pin)).unwrap_or_default();
     let Some((_, image)) = tools::image_pin(&pin) else {
-        return failed(format!("{} pins no image", Layout::PRODUCTION.image_pin));
+        return failed(format!("{} pins no image", PRODUCTION.image_pin));
     };
     let owner = fs::metadata(root).map_err(|error| Status::Failed(error.to_string()))?;
     let user = format!("{}:{}", owner.uid(), owner.gid());
@@ -183,7 +184,7 @@ mod tests {
     /// each first appends its name, its arguments and the directory of the
     /// host results, when that is set, to `calls`.
     fn fakes(scratch: &Scratch, bodies: [&str; 3]) -> Programs {
-        let pin = Layout::PRODUCTION.image_pin;
+        let pin = PRODUCTION.image_pin;
         let text = fs::read_to_string(crate::common::repo::root().join(pin)).expect("the pin");
         scratch.write(pin, &text);
         scratch.write(ledger::PATH, &ledger::render(&[]));
@@ -225,7 +226,7 @@ mod tests {
     /// The calls of Docker for the part `part` that runs `args`: the removal
     /// of its container, its run and the removal again.
     fn in_image(scratch: &Scratch, part: &str, args: &str) -> [String; 3] {
-        let pin = fs::read_to_string(scratch.0.join(Layout::PRODUCTION.image_pin));
+        let pin = fs::read_to_string(scratch.0.join(PRODUCTION.image_pin));
         let (_, image) = tools::image_pin(&pin.expect("the pin")).expect("the pin reads");
         let owner = fs::metadata(&scratch.0).expect("the root");
         let root = scratch.0.display();

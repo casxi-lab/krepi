@@ -473,7 +473,7 @@ pub fn merge(root: &Path, layout: &Layout, paths: &[PathBuf], job: Option<Durati
         unit.is_some_and(|unit| unit.status == Status::Verified)
     };
     let printed = Vec::from_iter(kept.iter().flat_map(|receipt| receipt.printed()));
-    let (found, left) = premises::compared(&targets, &waived, &verified, &printed);
+    let (found, left) = premises::compared(layout, &targets, &waived, &verified, &printed);
     let all = left.is_empty() && targets.iter().any(|target| !target.premises.is_empty());
     merged.checks.premises = (all || !found.is_empty()).then_some(found.is_empty());
     problems.extend(found);

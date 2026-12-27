@@ -446,8 +446,7 @@ pub fn load_statements(text: &str, layout: &Layout) -> Result<Statements, String
 /// the Lake project of `layout`: it is part of neither the statement side nor
 /// the Lean files of that project, but of those of its own layout.
 pub fn in_calibration(path: &str, layout: &Layout) -> bool {
-    let calibration = Layout::CALIBRATION.project;
-    layout.project != calibration && crate::common::repo::is_within(path, calibration)
+    layout.project != layout.calibration && crate::common::repo::is_within(path, layout.calibration)
 }
 
 /// Whether the repository path `path` lies on the statement side: a Lean

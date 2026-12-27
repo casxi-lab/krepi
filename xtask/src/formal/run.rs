@@ -1411,7 +1411,8 @@ fn compare_premises(gate: &mut Gate, targets: &[Target]) {
         conclusion.is_some_and(|(status, _)| *status == Status::Verified)
     };
     let printed = gate.receipt.printed();
-    let (problems, _) = premises::compared(targets, &BTreeSet::new(), &verified, &printed);
+    let (problems, _) =
+        premises::compared(&gate.layout, targets, &BTreeSet::new(), &verified, &printed);
     let failures = problems.into_iter().map(|message| {
         let status = Status::Rejected;
         Failure { status, message }

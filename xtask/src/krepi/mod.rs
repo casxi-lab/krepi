@@ -5,6 +5,7 @@ use crate::common::command::Command;
 use crate::formal::{self, Project, Subcommand};
 
 mod drt;
+pub mod layout;
 pub mod workspace;
 
 /// The differential random tests, `cargo xtask formal drt`.
@@ -20,6 +21,8 @@ const DRT: Subcommand = Subcommand {
 
 /// What the proof gate takes from krepi.
 pub const PROJECT: Project = Project {
+    production: layout::PRODUCTION,
+    calibration: layout::CALIBRATION,
     edges: workspace::edge_problems,
     commands: &[DRT],
 };
