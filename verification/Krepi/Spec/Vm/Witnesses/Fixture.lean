@@ -10,10 +10,11 @@ the changes of it that they share. They are literals, worked out by hand from th
 contracts of the components whose fields they hold.
 
 The capacity record is `processes=3 threads=3 endpoints=1 notifications=1 device_grants=1
-capability_slots=8 vm_regions=2 reserved_processes=1 reserved_threads=1`, with table pools
-of 32 pages and one CPU; its VM part is `root_vm_pages=20 vm_page_cap=9 pool_pages=9`. The
-first pool number is 1, so that the pools of processes and threads have the numbers 1 and
-2. The page pool has its frames 0 to 8 from the physical address 0x100000.
+capability_slots=8 vm_regions=2 reserved_processes=1 reserved_threads=1`, with 33 pages in
+the table segment of a process and one CPU; its VM part is `root_vm_pages=20 vm_page_cap=9
+pool_pages=9`. The first pool number is 1, so that the pools of processes and threads have
+the numbers 1 and 2. The page pool has its frames 0 to 8 from the physical address
+0x100000.
 
 `F` is the state after the boot of the root and the creation of two processes by it,
 before any call of theirs:
@@ -48,7 +49,7 @@ scoped instance instDecidableEqExcept {ε α : Type} [DecidableEq ε] [Decidable
 /-! ## The references -/
 
 /-- The capacities. -/
-def CAPS : Capacities := ⟨⟨3, 3, 1, 1, 1, 8, 2, 1, 1, 0, 0, 0⟩, 32, 1⟩
+def CAPS : Capacities := ⟨⟨3, 3, 1, 1, 1, 8, 2, 1, 1, 0, 0, 0⟩, 33, 1⟩
 
 /-- The process P, the process Q and the root's process R. -/
 def P : ObjectRef := ⟨1, 0, 1⟩
@@ -75,11 +76,11 @@ def FREE : Slot := ⟨.free, 1, .zero⟩
 /-- The quota record of P or of Q with its items of committed pages and of loaded
 pages. -/
 def child (committed loaded : ItemQuota) : QuotaRecord :=
-  quota ⟨0, 0, 0⟩ ⟨0, 0, 0⟩ ⟨0, 0, 0⟩ ⟨8, 2, 0⟩ committed loaded ⟨32, 32, 0⟩
+  quota ⟨0, 0, 0⟩ ⟨0, 0, 0⟩ ⟨0, 0, 0⟩ ⟨8, 2, 0⟩ committed loaded ⟨33, 33, 0⟩
 
 /-- The quota record of R, out of whose limits the shares of P and Q are split. -/
 def QUOTA_R : QuotaRecord :=
-  quota ⟨2, 2, 0⟩ ⟨1, 0, 0⟩ ⟨1, 0, 0⟩ ⟨8, 6, 0⟩ ⟨2, 0, 0⟩ ⟨8, 3, 0⟩ ⟨32, 32, 0⟩
+  quota ⟨2, 2, 0⟩ ⟨1, 0, 0⟩ ⟨1, 0, 0⟩ ⟨8, 6, 0⟩ ⟨2, 0, 0⟩ ⟨8, 3, 0⟩ ⟨33, 33, 0⟩
 
 /-- A pool of one free slot. -/
 def UNUSED_POOL : PoolState := ⟨[FREE], ⟨1, 0, 0⟩⟩

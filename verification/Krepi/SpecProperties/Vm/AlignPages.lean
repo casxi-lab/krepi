@@ -17,8 +17,8 @@ that process, a `Tables .lower 32` of the page-tables component in its segment o
   `Tables::unmap_page` gives on that table set, without an error, and once it has been executed the
   table set stands for the state after its `acknowledge`;
 - `OthersKeepTables`: every other call, and every step of another component that writes no lower
-  table of the process, leaves a table set that stands for the state; and a new process has that of
-  `Tables::new`;
+  table of the process, leaves a table set that stands for the state; and for a new process that of
+  `Tables::new` stands, the zero tables with the root in use;
 - `LookupMatchesLeaves`: `Tables::lookup_page` finds in it the leaves of the state.
 
 **The tables still to build.** A commit counts at its write-back every table that its range needs
@@ -153,7 +153,9 @@ count).
   step of another component that does not write the lower tables of that process or end it.
 - The step that boots the root or creates a process gives no plan. It leaves a slot that it occupies
   with a space for which the table set of `Tables::new` on a segment of zero tables stands, wherever
-  the segment and the page pool lie within the physical addresses. -/
+  the segment and the page pool lie within the physical addresses. A creation calls no
+  `Tables::new`: the segment that the carving leaves has the same tables with the record 0 of those
+  in use, and `clone_kernel_from`, its first plan, takes either set and writes the record. -/
 def OthersKeepTables : Prop :=
   ∀ (s s' : State) (i : Nat) (base : UInt64) (bits : UInt8), s.Holds →
     (∀ T : Tables .lower 32, Represents T base bits s i →

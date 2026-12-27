@@ -17,10 +17,10 @@ other components (`Krepi.Spec.Vm.State`), which those components change by these
 - `kernel`, a step of the composed layer of the objects component that another component
   composes, but for the two counted items of this one: the boot of the root and the
   creation of a process, transactions of the creation component, which write
-  `Regions::new()` into the VM head of the new process and are followed by `Tables::new`
-  on its table segment, and which charge its private pages; the reap of a process, of the
-  lifecycle component; and the creations and releases of endpoints and notifications and
-  the counts of capability slots, which touch no field of this one;
+  `Regions::new()` into the VM head of the new process and charge its private pages, and
+  whose first plan fills its table segment; the reap of a process, of the lifecycle
+  component; and the creations and releases of endpoints and notifications and the counts
+  of capability slots, which touch no field of this one;
 - `tables`, `copy` and `mapLoaded`, the plans of a creation after its takes: those of
   `clone_kernel_from` and of `map_page` take tables of the segment, `Copy` writes the
   bytes of the file into a private page, and `map_page` maps a private page of the child
@@ -123,7 +123,9 @@ def State.admits (s : State) : Objects.Action → Bool
 /-- The space of the process that a step of the objects component creates:
 `Regions::new()`, the root table alone in use, and the private pages that it charges,
 those of a child not yet taken from the pool and those of the root outside it. The other
-steps create no process. -/
+steps create no process. The segment of a slot that no process has used is zero, its
+record of the tables in use with it; the root table counts here from the start, and
+`clone_kernel_from`, the first plan, writes the record. -/
 def Space.created : Objects.Action → Space
   | .bootRoot _ _ pages _ _ => ⟨.new, [], 1, false, 0, pages.toNat⟩
   | .spawn _ _ pages _ _ => ⟨.new, [], 1, false, pages.toNat, 0⟩
