@@ -2,10 +2,10 @@ module
 
 public import Krepi.Proofs.Ipc.InFlightLemmas
 public import Krepi.Proofs.Ipc.EndQueuedLemmas
+public import Krepi.Proofs.Ipc.IpcEntryLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.EndDeliveredLemmas
 import Krepi.Proofs.Ipc.EndReceiveLemmas
-import Krepi.Proofs.Ipc.IpcEntryLemmas
 import Krepi.Proofs.Ipc.StepFrameLemmas
 
 /-!
@@ -62,18 +62,15 @@ theorem endReceive_quiet (hc : c < s.threads.length) (h : (s.replyAt c).call = .
     exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · rw [replyAt_modifyReply]; split <;> exact h
 
-theorem endDelivered_quiet {r p wake now} (hc : c < s.threads.length)
-    (h : s.endDelivered c r p wake now = .ok s') : Quiet s s' ∧ s'.caps = s.caps := by
-  obtain ⟨s1, h1, rfl⟩ := IpcEntryLemmas.endDelivered_ok h
-  obtain ⟨f1, -, f3, -⟩ := IpcLedgerLemmas.withdrawChain_frame h1
-  refine ⟨?_, by cases wake <;> exact f1⟩
-  have hc1 : c < s1.threads.length := by rw [f3]; exact hc
+theorem endTail_quiet {s1 : State} (h1 : s1.threads = s.threads) (hc : c < s.threads.length)
+    (v r p wake) : Quiet s (IpcEntryLemmas.endTail s1 c v r p wake) := by
+  have hc1 : c < s1.threads.length := by rw [h1]; exact hc
   rw [EndDeliveredLemmas.endTail_eq]
   generalize h2 : (s1.modifyReply c fun x =>
     { x with generation := x.generation + 1, call := .none }) = s2
-  have e : ∀ x, ((s2.modifyReply (s.serverOf c) fun x => if x.serving == some c then
+  have e : ∀ x, ((s2.modifyReply v fun x => if x.serving == some c then
       { x with serving := none } else x).replyAt x).call = (s2.replyAt x).call ∧
-      ((s2.modifyReply (s.serverOf c) fun x => if x.serving == some c then
+      ((s2.modifyReply v fun x => if x.serving == some c then
         { x with serving := none } else x).replyAt x).transfer = (s2.replyAt x).transfer := by
     intro x
     rw [replyAt_modifyReply]
@@ -82,12 +79,18 @@ theorem endDelivered_quiet {r p wake now} (hc : c < s.threads.length)
     · exact ⟨rfl, rfl⟩
   subst h2
   refine wakeTail_quiet (by simpa using hc1) (fun x hx => ?_) ?_ r p wake
-  · have h2 : s1.threadAt x = s.threadAt x := by unfold State.threadAt; rw [f3]
+  · have h2 : s1.threadAt x = s.threadAt x := by unfold State.threadAt; rw [h1]
     unfold Same
     rw [(e x).1, (e x).2, replyAt_modifyReply, ite_eq_right fun h => hx h.1,
       (modifyReply_reads ..).1, (modifyReply_reads ..).1]
     simp only [State.replyAt, State.waitAt, h2, and_self]
   · rw [(e c).1, replyAt_modifyReply, ite_eq_left ⟨rfl, hc1⟩]
+
+theorem endDelivered_quiet {r p wake now} (hc : c < s.threads.length)
+    (h : s.endDelivered c r p wake now = .ok s') : Quiet s s' ∧ s'.caps = s.caps := by
+  obtain ⟨s1, h1, rfl⟩ := IpcEntryLemmas.endDelivered_ok h
+  obtain ⟨f1, -, f3, -⟩ := IpcLedgerLemmas.withdrawChain_frame h1
+  exact ⟨endTail_quiet f3 hc _ r p wake, by cases wake <;> exact f1⟩
 
 /-! ## The end of a queued call -/
 
