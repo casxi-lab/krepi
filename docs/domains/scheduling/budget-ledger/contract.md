@@ -902,14 +902,13 @@ covers them. The target
 [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) proves and lists
 those that its entries reach and no root of this one does, so no row covers
 these either: `charge_if` and `check_loan_depth`, with the functions of
-`charging.rs` and `lending.rs` that only they reach, and `Ledger::commit`,
+`charging.rs` and `lending.rs` that only they reach, `Ledger::commit`,
 with the functions `commit` and `write_back` of `copies.rs`, by the
-write-back that `ipc::receive` makes itself. `Ledger::discard`, which the
-composers call with the discard of their buffers and which no entry reaches,
-has a row, and so do the functions `discard` and `forget` of `copies.rs`
-that only it reaches; the composition carries the three.
+write-back that `ipc::receive` makes itself, and `Ledger::discard`, with the
+functions `discard` and `forget` of `copies.rs`, by the discard of
+`IpcCopies::finish`.
 `ledger::check_root_flag`, which the boot of the root calls and no entry
-reaches, has a row that the composition carries as well. An
+reaches, has a row that the composition carries. An
 entry that a later contract adds to the ledger beyond the entries of this
 page is an open obligation of the contract that adds it, carried by the
 proof of object lifetimes, waits and sequential composition, by release 0.2.
@@ -922,9 +921,6 @@ for that record, and the lending of the ledger is the row below.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/ledger.rs#Ledger::discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ledger/copies.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ledger/copies.rs#forget` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ledger.rs#check_root_flag` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/arch/src/percpu.rs#Cpu::ledger_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 

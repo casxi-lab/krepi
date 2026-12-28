@@ -1089,9 +1089,9 @@ those that its entries reach and no root of this one does: the three checks
 of a reservation made apart ([Extractability](#extractability)), with the
 functions of `lookup.rs` and `placing.rs` that only they reach, and
 `Tables::write_counts`, with the function `write` of `counts.rs`, by the
-write-back that `ipc::receive` makes itself. So no row covers these either.
-`Tables::drop_counts`, which the composers call with the discard of their
-buffers and which no entry reaches, has a row. The rows of the test
+write-back that `ipc::receive` makes itself; and `Tables::drop_counts`, by
+the discard of `IpcCopies::finish`. So no row covers these either. The rows
+of the test
 composition, the functions of `capabilities_rig`, are removed with that
 module; it has no `unsafe` code, no assembly and no MMIO either. An entry
 that a later contract adds to the capability tables beyond the entries of
@@ -1142,7 +1142,6 @@ page:
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/capabilities.rs#Tables::drop_counts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#root` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#lookup` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/capabilities_rig.rs#derive` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |

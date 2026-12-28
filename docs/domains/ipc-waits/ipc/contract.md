@@ -1315,11 +1315,10 @@ The module `ipc` has no `unsafe` code, no assembly and no MMIO, and its
 entries are those that the [specification](specification.md) of the
 component covers. The target `ipc` of its [proof path](proof.md) proves
 them and lists the functions that it proves and reaches, so no row covers
-them. The functions that no entry reaches have rows, carried by the
-composition:
-`IpcCopies::finish`, with which a composer ends its write set, the function
-`discard` of `transaction.rs`, which only `finish` calls, and the two
-constructors. The rows of the test composition, the functions of `ipc_rig`,
+them, nor `IpcCopies::finish`, with which a composer ends its write set, and
+the function `discard` of `transaction.rs`, which it proves as well. The two
+constructors, which no root of the target reaches, have rows, carried by the
+composition. The rows of the test composition, the functions of `ipc_rig`,
 are removed with that module; it has no `unsafe` code, no assembly and no MMIO
 either. An entry that a later contract adds to this component beyond
 the entries of this page is an open obligation of the contract that adds
@@ -1330,8 +1329,6 @@ composition, by release 0.2.
 | --- | --- | --- | --- | --- |
 | `kernel/src/ipc/copies.rs#Ipc::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc/copies.rs#IpcCopies::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc/transaction.rs#IpcCopies::finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc/transaction.rs#discard` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc_rig.rs#State::empty` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc_rig.rs#create` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc_rig.rs#receive` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |

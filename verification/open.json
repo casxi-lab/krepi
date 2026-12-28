@@ -1043,14 +1043,6 @@
       "contract": "docs/domains/memory/address-space/contract.md"
     },
     {
-      "item": "kernel/src/capabilities.rs#Tables::drop_counts",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
       "item": "kernel/src/capabilities_rig.rs#close",
       "kind": "code",
       "verified_state": null,
@@ -1204,22 +1196,6 @@
     },
     {
       "item": "kernel/src/ipc/copies.rs#IpcCopies::new",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/ipc-waits/ipc/contract.md"
-    },
-    {
-      "item": "kernel/src/ipc/transaction.rs#IpcCopies::finish",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/ipc-waits/ipc/contract.md"
-    },
-    {
-      "item": "kernel/src/ipc/transaction.rs#discard",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
@@ -1387,31 +1363,7 @@
       "contract": "docs/domains/ipc-waits/ipc/contract.md"
     },
     {
-      "item": "kernel/src/ledger.rs#Ledger::discard",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
-    },
-    {
       "item": "kernel/src/ledger.rs#check_root_flag",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
-    },
-    {
-      "item": "kernel/src/ledger/copies.rs#discard",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
-    },
-    {
-      "item": "kernel/src/ledger/copies.rs#forget",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
@@ -1545,14 +1497,6 @@
       "carrier": "The proof of contexts, user copies and the private VM",
       "stage": "0.2",
       "contract": "docs/domains/memory/page-tables/contract.md"
-    },
-    {
-      "item": "kernel/src/scheduler.rs#RunQueues::discard",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/scheduling/scheduler/contract.md"
     },
     {
       "item": "kernel/src/scheduler.rs#RunQueues::new",

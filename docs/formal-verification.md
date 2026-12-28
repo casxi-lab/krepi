@@ -23,9 +23,8 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Eleven specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
-waits, dispatch, creation and vm components. All their statements are proved
-but twelve planned ones, ten of ipc, four of them about its generated code,
-and two of waits. The dispatch
+waits, dispatch, creation and vm components. All their statements are proved.
+The dispatch
 component has two planned targets, `dispatch` and `loader`, whose three roots
 do not exist yet, the creation component one, `creation`, of whose nine roots
 `boot_root` and `acknowledge` exist, and the vm component one, `vm`, whose
@@ -90,12 +89,12 @@ tools of Aeneas main through the steps of `cargo xtask formal canary` and
 records what they would break ([toolchain canary](#toolchain-canary)). The
 eight targets prove that the code of the device-tree, page-tables, objects,
 context, budget-ledger, capabilities, ipc and waits components refines their
-specifications, under the premises of their proof paths. For ipc that is nine
-of its ten roots, since `IpcCopies::finish` is not proved yet, and for six of
-the nine also under
+specifications, under the premises of their proof paths. For seven of the ten
+roots of ipc that is also under
 [assumptions](domains/ipc-waits/ipc/proof.md#assumptions) on the functions
-of the waits and scheduler components that they call, which no theorem of
-that target proves. The cases taken from the CAS project expect what the
+of the waits and scheduler components that they call: five that the target
+takes as [premises](#premises) from the target `waits`, and three that no
+theorem proves. The cases taken from the CAS project expect what the
 pinned tools give; for 27 of them this differs from the expectation recorded
 with the earlier Charon and Aeneas, and each such change is explained
 ([qualification](#qualification)). CI runs the gate in the pinned image
@@ -1083,17 +1082,14 @@ measured: `qualification`, `lane/<name>` for a lane of the [lanes](#lanes),
 or `target/<name>/<i>` for a part of a registered target, each named as its
 receipt names its part. It is written by hand from the receipts of runs on a
 standard `ubuntu-24.04-arm` runner, never by a run. The entries are those of
-the runs that measured the parts. Those of `verification/shards.json` for
-`qualification`, its ten lanes and the two parts of `waits` come from three
-manual runs of the gate, at the one commit of a measuring branch that gave
-each part of `waits` a budget of 3,300 s, the shard limit, and let the gate
-run by hand on a branch other than `main`: `qualification` from the first
-run, whose source mutants read its receipt, and each lane and each part from
-the run in which it took the most seconds, the third for both parts. The
-three parts of `ipc` come from two earlier manual runs, at the one commit of
-another measuring branch and with the present limit on what the workers run
-at once, each part from the run in which it took the most seconds, the first
-for `target/ipc/1` and `target/ipc/2` and the second for `target/ipc/3`. The
+the runs that measured the parts. In `verification/shards.json` those for
+its eleven lanes and the four parts of `ipc` come from three manual runs of the
+gate, at the one commit of a measuring branch that let the gate run by hand on
+a branch other than `main`, each from the run in which it took the most
+seconds. Those for `qualification` and the two parts of `waits` come from three
+earlier such runs, at the commit of a measuring branch that gave each part of
+`waits` a budget of 3,300 s, the shard limit: `qualification` from the first
+run, whose source mutants read its receipt, and the parts from the third. The
 part of `capabilities` comes from the second of three earlier such runs, at
 the commit of a measuring branch that gave that part a budget of 3,300 s,
 the shard limit. The parts of `budget-ledger`, `context` and `objects` each
@@ -3919,8 +3915,9 @@ Generated functions are compared by their types alone: both targets are
 extracted from one commit with the same tools, which the merge requires.
 Neither may have a directory `models`, whose files the generated functions
 import: an instance or a macro in one could change what a function means and
-not its type. [Limitations](#limitations) says what neither check shows. No
-target of the kernel takes a premise that another one proves.
+not its type. [Limitations](#limitations) says what neither check shows. One
+target of the kernel takes premises: `ipc`, the five that `waits` proves of
+its functions ([assumptions](domains/ipc-waits/ipc/proof.md#assumptions)).
 
 ## Mutants
 
@@ -4310,8 +4307,8 @@ whose generated declaration stays a declaration.
 `lease` is formal too, with one theorem, three mutants and one part of
 1,000 s. It takes three [premises](#premises) on functions that `calibration`
 proves, one of them cut, so a calibration prints the terms of both sides, each
-in its part and in its lane, and compares them. No other run does so while no
-target of the kernel takes a premise.
+in its part and in its lane, and compares them, as a run of the whole gate does
+for the premises of `ipc`.
 
 `cargo xtask formal run --calibration` runs the gate in the layout of the
 calibration target: the gate inputs and the qualification of the tools,
@@ -5558,14 +5555,13 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   page-tables, objects, context, budget-ledger, capabilities, ipc and waits
   components; the rest of the kernel, its boot and board code, its assembly
   and its `unsafe` sites among it, is unverified and listed as open
-  obligations. No target of the kernel takes a premise that another one
-  proves. The root `IpcCopies::finish` of ipc is not proved yet, and the
-  theorems of six of its other nine roots hold if the
+  obligations. The theorems of seven of the ten roots of ipc, and the three
+  of a transaction, hold if the
   [assumptions](domains/ipc-waits/ipc/proof.md#assumptions) that they take
-  do, eight in all, on functions of the waits and scheduler components,
-  which the gate does not check: the target `waits` proves the propositions
-  of the five on the waits, but of its own generated definitions, which
-  nothing connects with those of ipc, and no theorem proves the three on the
+  do, eight in all, on functions of the waits and scheduler components. Five
+  are [premises](#premises) that the target `waits` proves of its own generated
+  definitions: the gate checks that both targets state the same, and that the
+  definitions are the same no theorem says. No theorem proves the three on the
   scheduler. The theorems of page-tables assume of a boot memory map what the
   fdt entries establish, and no check connects the two.
 - Proofs cover only registered targets. Code outside them, including code

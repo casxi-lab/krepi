@@ -398,10 +398,10 @@ Three more the target
 [`waits`](../../ipc-waits/waits/proof.md#cluster-and-budget) proves, whose
 entry `waits::revoked` reaches them, so no row covers these either:
 `Tables::in_subtree`, which that entry calls, and the functions `in_subtree`
-and `holds` of `reads.rs`, which only it reaches. The last one is a row of
-the contract: `Tables::drop_counts`, which the composers call when they
-discard their buffer, carried by the proof of object lifetimes, waits and
-sequential composition, by release 0.2.
+and `holds` of `reads.rs`, which only it reaches. The last one,
+`Tables::drop_counts`, which the composers call when they discard their buffer,
+the target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) proves, by
+its root `IpcCopies::finish`.
 
 The functions of the test composition `capabilities_rig`, rows too, go with
 that module. The `unclosed` of the target is empty: it proves every function
@@ -656,8 +656,11 @@ a case of its own before the code that has it merges.
   before the operation, no theorem of this target states
   ([not proved](../objects/proof.md#not-proved) of the objects component).
   The target `ipc` states the first for the write-backs that `ipc::receive`
-  makes itself, one for each queued call that it refuses, and the proof of
-  object lifetimes, waits and sequential composition carries the rest by
+  makes itself, one for each queued call that it refuses, and both for the
+  end of a write set of its entries (`Finish`,
+  [composition](../../ipc-waits/ipc/proof.md#composition)); for the other
+  composers the proof of object lifetimes, waits and sequential composition
+  carries them by
   release 0.2 ([unclosed dependencies](#unclosed-dependencies)).
 - **Calls that the premises exclude.** No refinement theorem of a root
   states what a step of a teardown does when one of its deletions, the
