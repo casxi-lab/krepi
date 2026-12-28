@@ -7857,7 +7857,7 @@
         },
         {
           "id": "ipc::revocation_settles",
-          "statement": "RevocationSettles: with a capability live and marked for revocation, the settlement with Revoked, at the first entry of the wait that is below it, of a call or a receive that waits through its subtree is done when its composer keeps it and the commit does not fail, and then takes that thread, and no other, out of the subtree; no write entry of ipc other than init_endpoint puts a thread into it, and once none is left and the capability is still marked, a step of the revocation deletes no capability that a call or a receive waits on, under the premises and the assumptions of the proof path",
+          "statement": "RevocationSettles: with a capability live and marked for revocation, the settlement with Revoked, at the first entry of the wait that is below it, of a call or a receive that waits through its subtree is done when its composer keeps it and the commit does not fail, and then takes that thread, and no other, out of the subtree; none of the six write entries that a transaction covers puts a thread into it, and once none is left and the capability is still marked, a step of the revocation deletes no capability that a call or a receive waits on, under the premises and the assumptions of the proof path",
           "theorems": [
             "Krepi.Proofs.Ipc.Refinement.Composition.revocationSettles"
           ]

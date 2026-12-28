@@ -24,37 +24,36 @@ The registries `verification/targets.json`, `verification/models.json` and
 ([waivers](#waivers)). Eleven specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits, dispatch, creation and vm components. All their statements are proved.
-The dispatch
-component has two planned targets, `dispatch` and `loader`, whose three roots
-do not exist yet, the creation component one, `creation`, of whose nine roots
-`boot_root` and `acknowledge` exist, and the vm component one, `vm`, whose
-thirteen roots do not exist yet ([specifications](#specifications)). The
-planned target `address-space` extracts the code of the address-space
-component, which has no specification yet. Eight formal targets, `fdt`,
-`page-tables`, `objects`, `context`, `budget-ledger`, `capabilities`, `ipc`
-and `waits`, refine the code of the first eight components against theirs
-([proof targets](#proof-targets)); no model, library axiom, trusted item
-or waiver is registered. The pinned tools exist: the tool manifest
-`verification/toolchain.json`, the reviewed Aeneas patch, the recipe of
-the image that holds the tools, the workflows that build and publish it,
-the pin of the published image, `verification/image-pin.json`, and `cargo
-xtask formal toolchain-check`, which checks the manifest against the
-Aeneas and Charon sources ([tools](#tools)). `cargo xtask formal run`
-exists as the proof gate ([gate run](#gate-run)): it takes a snapshot of
-the gate inputs, exports them, applies their rules, runs its phases and
-writes a receipt. Its phases are the [qualification](#qualification) of
-the tools on the code shapes of the qualification crate, with the three
-proofs about them; the extraction of the [proof targets](#proof-targets),
-the eight formal targets of the kernel; the [base round](#base-round), which
-builds, audits and replays krepi's own Lean, divided between the
-qualification job and the [lanes](#lanes): the qualification proofs and
-the definitions that they use, the specifications of the device tree, of
-the page tables, of the object table, of the context, of the budget ledger,
-of the capability tables, of the IPC component and of the waits component
-with their properties, their tests, the theorems that witness them and the
-refinement proofs of the eight targets, and the specifications of the
-dispatch component, of the creation component and of the vm component with
-their properties, their tests, their witnesses and the proofs of their
+The dispatch component has two planned targets, `dispatch` and `loader`,
+whose three roots do not exist yet, the creation component one, `creation`,
+of whose nine roots `boot_root` and `acknowledge` exist, and the vm component
+one, `vm`, whose thirteen roots do not exist yet
+([specifications](#specifications)). The planned target `address-space`
+extracts the code of the address-space component, which has no specification
+yet. Eight formal targets, `fdt`, `page-tables`, `objects`, `context`,
+`budget-ledger`, `capabilities`, `ipc` and `waits`, refine the code of the
+first eight components against theirs ([proof targets](#proof-targets)); no
+model, library axiom, trusted item or waiver is registered. The pinned tools
+exist: the tool manifest `verification/toolchain.json`, the reviewed Aeneas
+patch, the recipe of the image that holds the tools, the workflows that build
+and publish it, the pin of the published image,
+`verification/image-pin.json`, and `cargo xtask formal toolchain-check`,
+which checks the manifest against the Aeneas and Charon sources
+([tools](#tools)). `cargo xtask formal run` exists as the proof gate ([gate
+run](#gate-run)): it takes a snapshot of the gate inputs, exports them,
+applies their rules, runs its phases and writes a receipt. Its phases are the
+[qualification](#qualification) of the tools on the code shapes of the
+qualification crate, with the three proofs about them; the extraction of the
+[proof targets](#proof-targets), the eight formal targets of the kernel; the
+[base round](#base-round), which builds, audits and replays krepi's own Lean,
+divided between the qualification job and the [lanes](#lanes): the
+qualification proofs and the definitions that they use, the specifications of
+the device tree, of the page tables, of the object table, of the context, of
+the budget ledger, of the capability tables, of the IPC component and of the
+waits component with their properties, their tests, the theorems that witness
+them and the refinement proofs of the eight targets, and the specifications
+of the dispatch component, of the creation component and of the vm component
+with their properties, their tests, their witnesses and the proofs of their
 statements; and the targets, which build and
 audit the proofs of each target in a stage of its own and then build each of
 its registered [mutants](#mutants) in a stage of its own, which its proofs must
@@ -1082,30 +1081,31 @@ measured: `qualification`, `lane/<name>` for a lane of the [lanes](#lanes),
 or `target/<name>/<i>` for a part of a registered target, each named as its
 receipt names its part. It is written by hand from the receipts of runs on a
 standard `ubuntu-24.04-arm` runner, never by a run. The entries are those of
-the runs that measured the parts. In `verification/shards.json` those for
-its eleven lanes and the four parts of `ipc` come from three manual runs of the
-gate, at the one commit of a measuring branch that let the gate run by hand on
-a branch other than `main`, each from the run in which it took the most
-seconds. Those for `qualification` and the two parts of `waits` come from three
-earlier such runs, at the commit of a measuring branch that gave each part of
-`waits` a budget of 3,300 s, the shard limit: `qualification` from the first
-run, whose source mutants read its receipt, and the parts from the third. The
-part of `capabilities` comes from the second of three earlier such runs, at
-the commit of a measuring branch that gave that part a budget of 3,300 s,
-the shard limit. The parts of `budget-ledger`, `context` and `objects` each
-come from an earlier manual run of the gate in three attempts, at the one
-commit of a measuring branch that gave that part a budget of 3,300 s and let
-the gate run by hand on a branch other than `main`, from the attempt in
-which it took the most seconds, the second for `context` and the third for
-`budget-ledger` and `objects`. The two parts of each of the targets `fdt`
-and `page-tables` come from three earlier whole runs of the gate by hand at
-the one commit of a measuring branch that gave each of those parts a budget
-of 3,300 s, each from the run in which it took the most seconds. The plan of
-the calibration target has `qualification`, the lanes `lane/calibration` and
-`lane/lease`, the three parts of `calibration`, `target/calibration/1` to
-`target/calibration/3`, and the part of `lease`, `target/lease/1`, all of
-one run; a unit test holds it to these parts and to one run. Each entry has
-these fields:
+the runs that measured the parts. In `verification/shards.json` those for its
+eleven lanes, the four parts of `ipc` and the two parts of `waits` come from
+four manual runs of the gate at two commits of a measuring branch that let
+the gate run by hand on a branch other than `main`, each from the run in
+which it took the most seconds: the parts of `ipc` from the three at the
+second commit, which divides their mutants as they are registered, and the
+others from all four, since the commits do not differ in what these parts do.
+That for `qualification` comes from the first, whose source mutants read its
+receipt, of three earlier such runs, at the commit of another measuring
+branch. The part of `capabilities` comes from the second of three earlier
+such runs, at the commit of a measuring branch that gave that part a budget
+of 3,300 s, the shard limit. The parts of `budget-ledger`, `context` and
+`objects` each come from an earlier manual run of the gate in three attempts,
+at the one commit of a measuring branch that gave that part a budget of 3,300
+s and let the gate run by hand on a branch other than `main`, from the
+attempt in which it took the most seconds, the second for `context` and the
+third for `budget-ledger` and `objects`. The two parts of each of the targets
+`fdt` and `page-tables` come from three earlier whole runs of the gate by
+hand at the one commit of a measuring branch that gave each of those parts a
+budget of 3,300 s, each from the run in which it took the most seconds. The
+plan of the calibration target has `qualification`, the lanes
+`lane/calibration` and `lane/lease`, the three parts of `calibration`,
+`target/calibration/1` to `target/calibration/3`, and the part of `lease`,
+`target/lease/1`, all of one run; a unit test holds it to these parts and to
+one run. Each entry has these fields:
 
 | Field | Content |
 | --- | --- |

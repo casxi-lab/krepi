@@ -638,14 +638,14 @@ the thread, once. The next wait of the thread on its wait set blocks.
   takes as [premises](../../domains/ipc-waits/ipc/proof.md#assumptions) on
   its own copies of them, two what the records of a state in which the
   invariants hold read as, and four that a premise of seven entries holds
-  after the boot and after each write entry, a release of a notification with
-  an empty waiter queue and an occupation of its slot. The gate builds and
-  audits the theorems and runs the registered mutants of the target, which
-  the proofs reject. The statements of the component are proved. The target
-  `ipc` proves the
-  function that reads a wait and those that write back and drop the copies. No
-  theorem covers the constructors of the state and of the copies, `Waits::new`
-  and `WaitCopies::new`; `Source::endpoint`; the functions of `ipc_rig`; or the
+  after the boot and stays after each write entry, a release of a
+  notification with an empty waiter queue and an occupation of its slot. The
+  gate builds and audits the theorems and runs the registered mutants of the
+  target, which the proofs reject. The statements of the component are
+  proved. The target `ipc` proves the function that reads a wait and those
+  that write back and drop the copies. No theorem covers the constructors of
+  the state and of the copies, `Waits::new` and `WaitCopies::new`;
+  `Source::endpoint`; the functions of `ipc_rig`; or the
   composition of the entries by their callers, which are open obligations. The
   qualification crate has cases for the [code
   shapes](../../domains/ipc-waits/waits/proof.md#code-shapes) that the proof

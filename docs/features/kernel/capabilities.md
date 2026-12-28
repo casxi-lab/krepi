@@ -462,13 +462,12 @@ the thread, which has the count 1.
   its statements are proved. The proof target `ipc`
   ([IPC](ipc.md#verification)) proves the write-back of the changed counts,
   `Tables::write_counts` with the function `write` of `counts.rs`, their
-  discard, `Tables::drop_counts`, and the
-  checks of a reservation made apart, `Tables::check_source`,
-  `Tables::check_depth` and `Tables::check_slot`, with the functions of the
-  same names in `lookup.rs` and `placing.rs`; the proof target `waits`
-  ([Waits](waits.md#verification)) proves the test of a subtree,
-  `Tables::in_subtree`, with the functions `in_subtree` and `holds` of
-  `reads.rs`. No theorem covers the functions of `capabilities_rig` or the
+  discard, `Tables::drop_counts`, and the checks of a reservation made apart,
+  `Tables::check_source`, `Tables::check_depth` and `Tables::check_slot`,
+  with the functions of the same names in `lookup.rs` and `placing.rs`; the
+  proof target `waits` ([Waits](waits.md#verification)) proves the test of a
+  subtree, `Tables::in_subtree`, with the functions `in_subtree` and `holds`
+  of `reads.rs`. No theorem covers the functions of `capabilities_rig` or the
   composition of the entries by their callers, which are open obligations.
 - **QEMU.** The default image of `cargo xtask qemu-boot` builds the tables
   at each of its boots. The case `object-table` boots its test image three

@@ -906,10 +906,9 @@ these either: `charge_if` and `check_loan_depth`, with the functions of
 with the functions `commit` and `write_back` of `copies.rs`, by the
 write-back that `ipc::receive` makes itself, and `Ledger::discard`, with the
 functions `discard` and `forget` of `copies.rs`, by the discard of
-`IpcCopies::finish`.
-`ledger::check_root_flag`, which the boot of the root calls and no entry
-reaches, has a row that the composition carries. An
-entry that a later contract adds to the ledger beyond the entries of this
+`IpcCopies::finish`. `ledger::check_root_flag`, which the boot of the root
+calls and no entry reaches, has a row that the composition carries. An entry
+that a later contract adds to the ledger beyond the entries of this
 page is an open obligation of the contract that adds it, carried by the
 proof of object lifetimes, waits and sequential composition, by release 0.2.
 The entries receive the ledger of the executing CPU from an adapter of the

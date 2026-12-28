@@ -660,8 +660,8 @@ a case of its own before the code that has it merges.
   end of a write set of its entries (`Finish`,
   [composition](../../ipc-waits/ipc/proof.md#composition)); for the other
   composers the proof of object lifetimes, waits and sequential composition
-  carries them by
-  release 0.2 ([unclosed dependencies](#unclosed-dependencies)).
+  carries them by release 0.2 ([unclosed
+  dependencies](#unclosed-dependencies)).
 - **Calls that the premises exclude.** No refinement theorem of a root
   states what a step of a teardown does when one of its deletions, the
   first or a later one, would release an object whose owner is not live,

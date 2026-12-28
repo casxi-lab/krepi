@@ -23,10 +23,11 @@ The proof paths that the requirements name are those of the formal target
 scheduler, which no theorem of this target proves; the target `waits` proves
 the propositions of those on the waits, of its own generated definitions, and
 the registry names them as
-[premises](../../../formal-verification.md#premises). A statement of the
-[composition](proof.md#composition) is of one transaction, one of these six
-entries followed by `IpcCopies::finish`, on the conditions that its composer
-gives and under the same assumptions.
+[premises](../../../formal-verification.md#premises). Three statements of the
+[composition](proof.md#composition), which IPC-R07, IPC-R08 and IPC-R10 name,
+are each of one transaction: one of these six entries followed by
+`IpcCopies::finish`, on the conditions that its composer gives and under all
+eight assumptions.
 
 ## Sources
 
@@ -336,8 +337,7 @@ a kill and a drain at the time of the deadline of the call each leave
   refinement theorem of each of these entry points
   ([proof path](proof.md#ipc)) and `OneOutcome`, of a transaction
   ([composition](proof.md#composition)); the settlement of an expiry first
-  and the
-  order of the events of one transition are the composer's
+  and the order of the events of one transition are the composer's
   ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `ipc-closure-1`, `ipc-closure-4`,
   `ipc-ordering-1`, `ipc-ordering-2`, `ipc-ordering-4`, `ipc-ordering-5`,
@@ -398,10 +398,9 @@ the capability.
 - **Proof path.** The formal target `ipc`, whose obligations hold the
   refinement theorem of `ipc::settle` ([proof path](proof.md#ipc)) and
   `RevocationSettles`, of a transaction
-  ([composition](proof.md#composition)); the end
-  of the pause at the removal of the capability is the composition of the
-  waits and capabilities components
-  ([not proved](proof.md#not-proved)).
+  ([composition](proof.md#composition)); the end of the pause at the removal
+  of the capability is the composition of the waits and capabilities
+  components ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-ipc-authority-7` as a host test, and
   the host tests of transfer and of outcomes of the
   [contract](contract.md#testing-obligations). The scan of the pending

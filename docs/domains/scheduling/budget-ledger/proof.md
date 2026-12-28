@@ -155,8 +155,8 @@ items, so that the buffer holds every key that an entry stages and the
 copies hold every record that a write set changes, is a premise of the
 composition as well: a discard restores no record that went to the table. The
 refinement theorems do not rely on it, and neither do those of
-`Ledger::commit` and `Ledger::discard` in the
-target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget): a record
+`Ledger::commit` and `Ledger::discard` in the target
+[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget): a record
 written when the copies are full goes to the record table, so each entry
 gives the value of its specification however full the copies are, and the
 commit writes back those that there are.
@@ -318,12 +318,11 @@ interrupts. The reading of the counter on entry is the boot component's
 `virtual_counter`, an
 [open obligation](../../boot-platform/boot/contract.md#open-obligations) of
 that component. No root reaches `Ledger::commit` and `Ledger::discard` with
-the functions of `copies.rs` that they call,
-`ledger::charge_if`, with which the scheduler makes a charge or none, or
-`ledger::check_loan_depth` either, with the functions of `charging.rs` and
-`lending.rs` that only they reach; the target
-[`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget), whose roots
-reach them, proves them, so no row covers them. No root of any target
+the functions of `copies.rs` that they call, `ledger::charge_if`, with which
+the scheduler makes a charge or none, or `ledger::check_loan_depth` either,
+with the functions of `charging.rs` and `lending.rs` that only they reach;
+the target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget), whose
+roots reach them, proves them, so no row covers them. No root of any target
 reaches `ledger::check_root_flag`, the check of the root flag that the boot
 of the root makes before its first write; it is a row of the contract.
 For a charge, `charge_if`

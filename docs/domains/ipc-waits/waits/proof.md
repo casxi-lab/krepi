@@ -344,12 +344,11 @@ target, each in the text of its namesake, and the target proves the five.
 `ipc` registers the five as
 [premises](../../../formal-verification.md#premises) that restate these
 theorems over its own generated types
-([assumptions](../ipc/proof.md#assumptions)). The gate checks that both targets
-register the same proposition; the definitions of the two come from one source
-and are different constants, so no theorem here is one about those of `ipc`.
-The module of the
-five imports neither the specification of this component nor the
-representation of its state.
+([assumptions](../ipc/proof.md#assumptions)). The gate checks that both
+targets register the same proposition; the definitions of the two come from
+one source and are different constants, so no theorem here is one about those
+of `ipc`. The module of the five imports neither the specification of this
+component nor the representation of its state.
 
 Three premises of the statements of `ipc` are of the records of the waits as
 well. Two follow from the representation of the state of this target with
@@ -421,25 +420,29 @@ Its proofs and its budget:
   that each takes fifteen. Each part extracts the target, builds its proofs
   and then runs its mutants; part 1 also prints the terms of the theorems
   that the target `ipc` restates as premises and concludes the target. The
-  budget of a
-  part is 1.5 times the most seconds that the part took in three runs on the
-  standard runner, rounded up to a minute, at most 1,800 s and at least 1.25
-  times those seconds, and the parts of a target have at most 7,200 s in all.
-  The number of parts is the least for which no part takes more than 1,440 s:
-  at the pace of these runs one part of all 30 would take 1,850 s to 2,360 s.
-  In the three runs part 1 took 844 s, 1,195 s and 1,276 s and part 2 1,188 s,
-  846 s and 1,282 s, so each has a budget of 1,800 s. The lane `waits` holds
-  the modules of the statement side of the component and of its proofs, those
-  of the refinement among them, with the budget of 2,400 s; in the same runs
-  it took 858 s to 900 s. It imports the specifications, with their
-  invariants, and lemma modules of the proofs of the objects, capabilities,
-  context and IPC components, and the fixtures of the IPC specification tests;
-  through those of the IPC component it imports the specification of the
-  budget-ledger component, with its invariants, and lemma modules of its
-  proofs as well. Its guards replay the three vectors of a property over every
-  order in about 30 s of its build on a Darwin host, the largest single part
-  of the statement side, and the replay of the 799 cases of the vector file
-  takes about 30 s there, a separate run of `cargo xtask formal vectors`.
+  budget of a part is 1.5 times the most seconds that the part took in three
+  runs on the standard runner, rounded up to a minute, at most 1,800 s and at
+  least 1.25 times those seconds, and the parts of a target have at most
+  7,200 s in all. The number of parts is the least for which no part takes
+  more than 1,440 s: at the pace of the first three runs one part of all 30
+  would take 1,850 s to 2,360 s. In these part 1 took 844 s, 1,195 s and
+  1,276 s and part 2 1,188 s, 846 s and 1,282 s. Since then the gate reads
+  the Lean sources by more rules before it builds the proofs of a part, TO BE
+  MEASURED and not about 3 s, and part 1 prints the terms, TO BE MEASURED. In
+  the four runs since, part 1 took TO BE MEASURED and part 2 TO BE MEASURED.
+  So each has a budget of 1,800 s. The lane `waits` holds the modules of the
+  statement side of the component and of its proofs, those of the refinement
+  among them, with the budget of 2,400 s; it took 858 s to 900 s in the first
+  three runs and TO BE MEASURED in the four. It imports the specifications,
+  with their invariants, and lemma modules of the proofs of the objects,
+  capabilities, context and IPC components, and the fixtures of the IPC
+  specification tests; through those of the IPC component it imports the
+  specification of the budget-ledger component, with its invariants, and
+  lemma modules of its proofs as well. Its guards replay the three vectors of
+  a property over every order in about 30 s of its build on a Darwin host,
+  the largest single part of the statement side, and the replay of the 799
+  cases of the vector file takes about 30 s there, a separate run of `cargo
+  xtask formal vectors`.
 
 ## Trusted boundary
 
@@ -780,10 +783,10 @@ gets a case of its own before the code that has it merges.
   target states; `Finish` of `ipc` does for the write sets of its own
   entries, on its own generated types and in its own relation
   ([composition](../ipc/proof.md#composition)). Nor does a theorem state that
-  the relation of the
-  [premises](#premises) holds once the slot of a notification or of a thread
-  has been released and occupied again. Carried by the proof of object
-  lifetimes, waits and sequential composition by release 0.2.
+  the relation of the [premises](#premises) holds once the slot of a
+  notification or of a thread has been released and occupied again. Carried
+  by the proof of object lifetimes, waits and sequential composition by
+  release 0.2.
 - **Functions outside the premises of their theorems.** Where the theorem of a
   function takes the shape of the copies (`WaitsShaped`), no theorem says what
   the function does on copies without it. Nor does one say what

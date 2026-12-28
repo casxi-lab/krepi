@@ -473,10 +473,10 @@ free slot 4 blocks.
   the scheduler that no theorem proves; `finish` takes the one on
   `Completion::write`. The gate builds and audits the
   theorems and runs the registered mutants of the target, which the proofs
-  reject. The statements of the component are proved. No theorem covers the
-  constructors of the state and of the copies; the functions of `ipc_rig`;
-  `init_endpoint` followed by `finish`; or how the callers compose a
-  transaction, what they do between two of them and a write set that holds
+  reject. The statements of the component are proved. No theorem on the code
+  covers the constructors of the state and of the copies; the functions of
+  `ipc_rig`; `init_endpoint` followed by `finish`; or how the callers compose
+  a transaction, what they do between two of them and a write set that holds
   more than one entry or items of other components, which are open
   obligations.
 - **QEMU.** The case `budget-schedule` of `cargo xtask qemu-boot` makes one
