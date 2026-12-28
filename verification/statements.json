@@ -5586,7 +5586,7 @@
       "name": "Krepi.Statements.Ipc.Finish",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Finish.finish",
       "module": "Krepi.Proofs.Ipc.Refinement.Finish",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.LendingKeepsBudgets",
