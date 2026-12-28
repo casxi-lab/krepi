@@ -217,13 +217,14 @@ pub fn parse_axioms(output: &str) -> BTreeMap<String, Vec<String>> {
 }
 
 /// A token of Lean text: a name or a number as written, a doc comment, a
-/// string literal that is not read alike as a plain and as an interpolated
-/// string, or any other character.
+/// place from which Lean may read other tokens, a string literal that as a
+/// token of a notation could hide what follows it, or any other character.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Token {
     Name(String),
     Doc,
     Unread,
+    Hiding,
     Symbol(char),
 }
 
@@ -231,72 +232,188 @@ pub enum Token {
 /// `}` and string, raw string and character literals are skipped, but the `{}`
 /// parts of a string, which an interpolated string reads as code, are not.
 pub fn tokens(text: &str) -> Vec<(usize, Token)> {
+    let placed = placed(text).into_iter();
+    placed.map(|(token, _)| token).collect()
+}
+
+/// The [`tokens`] of `text`, each with the character right before it, unless
+/// that is white space: Lean may read the two in one token.
+fn placed(text: &str) -> Vec<((usize, Token), Option<char>)> {
     let (chars, mut tokens) = (Vec::from_iter(text.chars()), Vec::new());
     scan(&chars, 0, false, &mut tokens);
     tokens.sort_by_key(|(start, _)| *start);
     let (mut line, mut counted) = (1, 0);
-    let mut line_of = |start: usize| {
+    let placed = tokens.into_iter().map(|(start, token)| {
         line += chars[counted..start].iter().filter(|c| **c == '\n').count();
         counted = start;
-        line
+        let before = start.checked_sub(1).map(|before| chars[before]);
+        ((line, token), before.filter(|c| !blank(*c)))
+    });
+    placed.collect()
+}
+
+/// White space, which ends a token. The premises mark each line with another
+/// control character, which Lean does not read at all.
+fn blank(c: char) -> bool {
+    c == ' ' || c.is_ascii_control()
+}
+
+/// The place after the escape that Lean reads from the backslash at `at`.
+fn escaped(chars: &[char], at: usize) -> Option<usize> {
+    let digits = match chars.get(at + 1)? {
+        '\\' | '"' | '\'' | 'r' | 'n' | 't' => 0,
+        'x' => 2,
+        'u' => 4,
+        _ => return None,
     };
-    let lined = tokens.into_iter().map(|(at, token)| (line_of(at), token));
-    lined.collect()
+    let (from, to) = (at + 2, at + 2 + digits);
+    let hex = chars.get(from..to)?.iter().all(char::is_ascii_hexdigit);
+    hex.then_some(to)
+}
+
+/// The place after the character literal from the quote at `at`, if Lean reads
+/// one there. One that holds the end of a line is not read.
+fn character(chars: &[char], at: usize) -> Option<usize> {
+    let end = match chars.get(at + 1)? {
+        '\\' => escaped(chars, at + 1)?,
+        '\'' | '\n' => return None,
+        _ => at + 2,
+    };
+    (chars.get(end) == Some(&'\'')).then_some(end + 1)
+}
+
+/// The place of the quote that ends the plain string literal with the text
+/// from `at`, if Lean reads one there.
+fn string(chars: &[char], mut at: usize) -> Option<usize> {
+    while *chars.get(at)? != '"' {
+        at = match (chars[at], chars.get(at + 1)) {
+            // A gap, which goes on to the text of the next line.
+            ('\\', Some('\n')) => {
+                let text = |i: &usize| !blank(chars[*i]) || chars[*i] == '\n';
+                let text = (at + 2..chars.len()).find(text)?;
+                (chars[text] != '\n').then_some(text)?
+            }
+            ('\\', _) => escaped(chars, at)?,
+            _ => at + 1,
+        };
+    }
+    Some(at)
+}
+
+/// Whether the `text` of a string literal could, as a token of a notation,
+/// have or complete what begins a literal or a comment, or whether it has a
+/// backslash, with which an escape could hold any of these.
+fn hides(text: &[char]) -> bool {
+    let text = String::from_iter(text);
+    let mut end = text.trim_end().trim_end_matches('#').chars().rev();
+    text.contains(['"', '\'', '«', '»', '\\'])
+        || ["--", "/-"].iter().any(|comment| text.contains(comment))
+        || end.next().is_some_and(|c| "-/r".contains(c)) && end.next().is_some_and(opens)
+}
+
+/// Whether `c` is an open bracket or a comma: no token of the libraries has
+/// after one of these what begins a literal or a comment.
+fn opens(c: char) -> bool {
+    "([{⟨,".contains(c)
 }
 
 /// Reads the tokens of `chars` from `at`, each with its start, into
 /// `tokens`, to the end or, in a `{}` part of a string (`braced`), to the
-/// `}` that ends it, and returns where it stopped.
+/// `}` that ends it, and returns where it stopped, past the end without that.
+///
+/// What it skips, a literal, a comment and a name in guillemets, must be that
+/// for Lean too, or a command could be in it. Lean's tokens hold no white
+/// space, so one of them begins where white space or a character of [`opens`]
+/// comes before. Elsewhere Lean may read the end of a longer token, as in
+/// `//-1`, `]'a'`, `~r""` and `x...'"'`, and what looks like a literal and is
+/// none it reads on from within: both give [`Token::Unread`].
 fn scan(chars: &[char], mut at: usize, braced: bool, tokens: &mut Vec<(usize, Token)>) -> usize {
-    // Moves `at` past the next `end`, and in a literal past escapes.
-    let ends = |at: &mut usize, end: char| {
-        while chars.get(*at).is_some_and(|c| *c != end) {
-            *at += 1 + usize::from(chars[*at] == '\\' && "\"'".contains(end));
-        }
-        *at += 1;
-    };
     // The `#`s of a raw string literal `r#..."...` from `at`, after the `r`.
     let raw = |at: usize| {
         let hashes = chars[at..].iter().take_while(|c| **c == '#').count();
         (chars.get(at + hashes) == Some(&'"')).then_some(hashes)
     };
-    let mut depth = 0;
+    let name = |c: &char| c.is_alphanumeric() || "_'!?.«".contains(*c);
+    // The open braces, and the end of the last character literal.
+    let (mut depth, mut last) = (0, 0);
     while let Some(&c) = chars.get(at) {
         let (start, next) = (at, chars.get(at + 1).copied());
         at += 1;
+        let before = |back: usize| start.checked_sub(back).map(|before| chars[before]);
+        let clear = before(1).is_none_or(|c| blank(c) || opens(c));
+        // Whether Lean reads the same from `start`.
+        let mut same = true;
         match (c, next) {
-            ('-', Some('-')) => ends(&mut at, '\n'),
+            ('-', Some('-')) => {
+                same = clear;
+                at += chars[at..].iter().take_while(|c| **c != '\n').count();
+            }
             ('/', Some('-')) => {
-                let (mut depth, doc) = (1, matches!(chars.get(at + 1), Some('-' | '!')));
-                at += 1 + usize::from(doc);
-                while depth > 0 && at < chars.len() {
+                // Lean skips the character after `/-`, so `/-/-` opens once,
+                // and after `/--` or `/-!`, as after any token, comments, but
+                // it refuses a tab and a carriage return and reads on there.
+                let doc = matches!(chars.get(start + 2), Some('-' | '!'));
+                at = start + 3;
+                let text = (at..chars.len()).find(|i| !blank(chars[*i]));
+                let text = text.unwrap_or(chars.len());
+                let comment = matches!(chars.get(text..text + 2), Some(['-', '-'] | ['/', '-']));
+                let space = chars.get(at..text).unwrap_or_default();
+                let refused = space.iter().any(|c| "\t\r".contains(*c));
+                same = clear && !(doc && (comment || refused));
+                let mut open = 1;
+                while open > 0 && at < chars.len() {
                     match (chars[at], chars.get(at + 1)) {
-                        ('/', Some('-')) => (depth, at) = (depth + 1, at + 2),
-                        ('-', Some('/')) => (depth, at) = (depth - 1, at + 2),
+                        ('/', Some('-')) => (open, at) = (open + 1, at + 2),
+                        ('-', Some('/')) => (open, at) = (open - 1, at + 2),
                         _ => at += 1,
                     }
                 }
                 tokens.extend(doc.then_some((start, Token::Doc)));
             }
+            // A `{}` part with a string would end a plain string there.
+            ('"', _) if braced => break,
             // A string as a plain one, and with each `{}` part read as code.
-            ('"', _) => {
-                let mut plain = at;
-                ends(&mut plain, '"');
-                while let Some(&c) = chars.get(at).filter(|c| **c != '"') {
-                    let after = at + 1 + usize::from(c == '\\');
-                    let braced = (c == '{').then(|| scan(chars, at + 1, true, tokens));
-                    at = braced.unwrap_or(after);
+            ('"', _) => match string(chars, at) {
+                Some(end) => {
+                    let mut part = at;
+                    while part < end {
+                        part = match chars[part] {
+                            '{' => scan(&chars[..end], part + 1, true, tokens),
+                            '\\' => part + 2,
+                            _ => part + 1,
+                        };
+                    }
+                    same = (clear || before(1) == Some('!')) && part == end;
+                    tokens.extend(hides(&chars[at..end]).then_some((start, Token::Hiding)));
+                    at = end + 1;
                 }
-                tokens.extend((at + 1 != plain).then_some((start, Token::Unread)));
-                at = plain.min(at + 1);
-            }
+                None => same = false,
+            },
             ('r', _) if raw(at).is_some() => {
                 let close = format!("\"{}", "#".repeat(raw(at).unwrap_or(0)));
                 let close = Vec::from_iter(close.chars());
-                let to = (at + close.len()..=chars.len()).find(|i| chars[*i..].starts_with(&close));
-                at = to.map_or(chars.len(), |to| to + close.len());
+                let from = at + close.len();
+                let end = (from..=chars.len()).find(|i| chars[*i..].starts_with(&close));
+                same = clear && end.is_some();
+                let end = end.unwrap_or(chars.len());
+                tokens.extend(hides(&chars[from..end]).then_some((start, Token::Hiding)));
+                at = chars.len().min(end + close.len());
             }
-            ('\'', Some(n)) if n == '\\' || chars.get(at + 1) == Some(&'\'') => ends(&mut at, '\''),
+            ('\'', _) => match character(chars, start) {
+                // A quote two before could begin a literal that ends here.
+                Some(end) => {
+                    same = clear && (before(2) != Some('\'') || last + 1 == start);
+                    (last, at) = (end, end);
+                }
+                // Else it begins the token `''` or ends `]'`, `×'`, `∘'` or
+                // `⊕'`, or it is text of a plain string, as in `"{&'0 str}"`.
+                None => {
+                    let (two, ends) = (next == Some('\''), before(1));
+                    same = braced || two != ends.is_some_and(|c| "]×∘⊕".contains(c));
+                    at += usize::from(two);
+                    tokens.push((start, Token::Symbol(c)));
+                }
+            },
             ('{', _) => {
                 depth += 1;
                 tokens.push((start, Token::Symbol(c)));
@@ -305,11 +422,19 @@ fn scan(chars: &[char], mut at: usize, braced: bool, tokens: &mut Vec<(usize, To
             ('}', _) => depth -= usize::from(depth > 0),
             _ if c == '«' || c == '_' || c.is_alphanumeric() => {
                 at = start;
-                let name = |c: &&char| c.is_alphanumeric() || "_'!?.«".contains(**c);
-                while let Some(c) = chars.get(at).filter(name) {
+                while let Some(c) = chars.get(at).filter(|c| name(c)) {
+                    let rest = &chars[start..at];
                     at += 1;
                     if *c == '«' {
-                        ends(&mut at, '»');
+                        // One part of a name, whole.
+                        same &= rest.last().is_none_or(|c| *c == '.');
+                        let end = chars[at..].iter().position(|c| *c == '»');
+                        same &= end.is_some();
+                        at = end.map_or(chars.len(), |end| at + end + 1);
+                        same &= chars.get(at).is_none_or(|c| *c == '.' || !name(c));
+                    } else if *c == '\'' && !matches!(rest, [.., 'Σ' | '¹']) {
+                        // Not in a token of its own, `Σ'` or `⁻¹'`.
+                        same &= !apart(&String::from_iter(rest));
                     }
                 }
                 tokens.push((start, Token::Name(chars[start..at].iter().collect())));
@@ -317,82 +442,125 @@ fn scan(chars: &[char], mut at: usize, braced: bool, tokens: &mut Vec<(usize, To
             _ if c.is_whitespace() => {}
             _ => tokens.push((start, Token::Symbol(c))),
         }
+        tokens.extend((!same).then_some((start, Token::Unread)));
     }
-    at
+    chars.len() + 1
 }
 
-/// Whether Lean counts `c`, which is no ASCII character, to a name. The
-/// tokens count every letter and digit of Unicode, which is more, but not a
-/// character of these ranges that is neither, such as `™`.
+/// Whether Lean counts `c`, which is no ASCII character, to a name, by its
+/// `isLetterLike` and `isSubScriptAlnum`: not `λ`, `Π` and `Σ`. The tokens
+/// count every letter and digit of Unicode, which is more, but not a character
+/// of these ranges that is neither, such as `™`.
 pub fn letter(c: char) -> bool {
-    matches!(c, '\u{391}'..='\u{3fb}' | '\u{1f00}'..='\u{1ffe}' | '\u{2080}'..='\u{2089}'
-        | '\u{2090}'..='\u{209c}' | '\u{2100}'..='\u{214f}' | '\u{1d49c}'..='\u{1d59f}')
+    let like = matches!(c, '\u{c0}'..='\u{17f}' | '\u{391}'..='\u{3a9}' | '\u{3b1}'..='\u{3fb}'
+        | '\u{1f00}'..='\u{1ffe}' | '\u{2100}'..='\u{214f}' | '\u{1d49c}'..='\u{1d59f}');
+    like && !"×÷λΠΣ".contains(c) || subscript(c)
 }
 
-/// Whether Lean may read other tokens in `line` than [`tokens`]: a token that
-/// ends with `-`, `/` or `'` before what then looks like a comment or a
-/// character, as in `//-1` or `]'a'`; a character that is the end of a line;
-/// a raw string beside a number; or a name in guillemets beside another token
-/// without a space.
-pub fn misread(line: &str) -> bool {
-    let part = |c: char| c.is_alphanumeric() || "_'!?«»".contains(c);
-    let other = |c: char| !c.is_ascii() && c != '⟨';
-    let ends = |c: char| "]'#".contains(c) || other(c);
-    let odd = |four: &[char]| match four {
-        ['/' | '\\', '/', '-', _] | ['<', '-', '-', _] => true,
-        [before, '\'', '\\', _] | [before, '\'', _, '\''] => ends(*before),
-        [before, 'r', '"' | '#', _] => other(*before) || before.is_ascii_digit(),
-        [before, '«', ..] => part(*before),
-        [_, '»', after, _] => part(*after),
-        _ => false,
-    };
-    let padded = Vec::from_iter(format!(" {line}   ").chars());
-    line.starts_with('\'') || padded.windows(4).any(odd)
+/// Whether Lean counts `c` to a name, but begins none with it.
+fn subscript(c: char) -> bool {
+    matches!(c, '\u{2080}'..='\u{2089}' | '\u{2090}'..='\u{209c}' | '\u{1d62}'..='\u{1d6a}'
+        | '\u{2c7c}')
 }
 
 /// Whether Lean ends the token `rest` before a letter that the tokens count to
-/// the same name: a number, a field with a number, a character of no name or
-/// the two dots of a range.
+/// the same name: a number, a field with a number, a character of no name, the
+/// two dots of a range, or the end of a symbol, as in `::ₘ` and `Σ'`.
 pub fn apart(rest: &str) -> bool {
     let part = rest.rsplit('.').next().unwrap_or(rest);
-    part.starts_with(|c: char| c.is_ascii_digit())
+    part.starts_with(|c: char| c.is_ascii_digit() || c == '\'' || subscript(c))
         || rest.ends_with(|c: char| !c.is_ascii() && !letter(c))
         || rest.ends_with("..")
 }
 
 /// The words that run code while Lean builds a file, or put other code in the
-/// place of a definition, by the parsers, the attributes and the macros of the
-/// pinned Lean, Mathlib and Aeneas; an upgrade reads these again.
-const EFFECTS: &str = "include_str elab run_cmd run_meta run_tac run_tacq initialize bv_check \
-    implemented_by extern export csimp unsafe idbg register_option register_parser_alias \
-    def_eval_config_item set_library_suggestions library_suggestions postprocess_traces \
-    docs_to_verso";
+/// place of a definition. Each list has a line, or more, for each library that
+/// its words come from: an upgrade of one reads these again
+/// (`docs/formal-upgrade.md`).
+const EFFECTS: &[&str] = &[
+    // Lean: commands and terms, attributes, and tactics.
+    "include_str elab run_cmd run_meta initialize unsafe idbg aux_def declare_simp_like_tactic",
+    "register_option register_parser_alias def_eval_config_item set_library_suggestions",
+    "postprocess_traces docs_to_verso implemented_by extern export csimp library_suggestions",
+    "run_tac bv_check bv_decide?",
+    // Mathlib and Qq.
+    "run_conv run_tacq",
+];
 
 /// What further such words have in them, as `by_elab`, `elab_rules`,
-/// `cbv_simproc` and `register_builtin_option`.
-const PARTS: &str = "_elab elab_ simproc sevalproc builtin_";
+/// `cbv_simproc` and `register_builtin_option` of Lean.
+const PARTS: &[&str] = &["_elab elab_ simproc sevalproc builtin_"];
+
+/// The letters with which tokens of Mathlib, such as `[MOD`, and of Qq, such as
+/// `=QL`, end. After their first characters a name of a file may begin too.
+const ENDS: &[&str] = &["MOD PMOD SMOD ZMOD", "Q QL"];
 
 /// The beginnings of the names of options with which Lean elaborates what a
-/// documentation comment holds, starts a program or writes a file.
-const OPTIONS: &str = "doc.verso sat.solver aesop.stats";
+/// documentation comment holds, starts a program, writes a file or runs code
+/// that is not `meta`.
+const OPTIONS: &[&str] = &[
+    // Lean and Aesop.
+    "doc.verso sat.solver trace.profiler compiler.checkMeta compiler.relaxedMetaCheck",
+    "aesop.stats",
+];
 
-/// The beginnings of the commands `#…` that run code or write files.
-const HASHES: &str = "eval html clear_deprecations";
+/// The beginnings of the commands `#…` that run code, start a program, ask a
+/// server or write files.
+const HASHES: &[&str] = &[
+    // Lean, Mathlib, Plausible, ProofWidgets, LeanSearchClient and ImportGraph.
+    "eval",
+    "clear_deprecations parse",
+    "test sample",
+    "html",
+    "loogle leansearch statesearch search",
+    "find_home",
+];
 
-/// The attributes that run code, whose names are ordinary words elsewhere.
-const ATTRIBUTES: &str = "init tactic macro";
+/// The options of a tactic whose value Lean compiles and runs, those of
+/// Mathlib's `linarith`, and the types of these values.
+const VALUES: &[&str] = &[
+    "oracle preprocessors LinarithConfig CertificateOracle GlobalPreprocessor \
+     GlobalBranchingPreprocessor",
+];
+
+/// Further options, whose names are ordinary words elsewhere than in
+/// `(config := …)` or `+graphviz`: one that holds those of `linarith`, and one
+/// of Lean's `bv_decide` that writes a file.
+const SETTINGS: &[&str] = &["config graphviz"];
+
+/// The attributes of Lean that run code, whose names are ordinary words
+/// elsewhere.
+const ATTRIBUTES: &[&str] = &["init tactic macro"];
 
 /// What names have between dots by which a macro builds syntax without a
-/// quotation, which could then hold any of these words unseen.
-const BUILDERS: &str = "Syntax TSyntax MacroM Parser mkNode setKind";
+/// quotation, which could then hold any of these words unseen, and the syntax
+/// that reads text as no tokens.
+const BUILDERS: &[&str] = &[
+    // Lean.
+    "Syntax TSyntax MacroM Parser mkNode mkNullNode mkAtom mkAtomFrom mkIdent mkIdentFrom",
+    "mkIdentFromRef mkCIdent mkCIdentFrom setKind setArg setArgs",
+    // ProofWidgets.
+    "Jsx",
+];
 
-/// What names have between dots that act on the outside or give a term that
-/// lets a pure one do so, which `#guard` would run.
-const ACTIONS: &str = "IO RealWorld Void";
+/// The constructors of Lean's `Syntax`, which a name after a dot can mean.
+const NODES: &[&str] = &["node atom ident"];
 
-/// The commands that change how Lean reads what follows: only proofs have them.
-const SYNTAX: &str = "macro macro_rules syntax notation notation3 infix infixl infixr prefix \
-    postfix declare_syntax_cat binder_predicate unif_hint";
+/// What names of Lean have between dots that act on the outside or give a
+/// term that lets a pure one do so, which `#guard` would run.
+const ACTIONS: &[&str] = &[
+    "IO BaseIO EIO unsafeIO unsafeBaseIO unsafeEIO RealWorld Void readModuleData saveModuleData",
+    "CoreM MetaM TermElabM TacticM CommandElabM",
+];
+
+/// The commands that change how Lean reads what follows: only proofs have
+/// them.
+const SYNTAX: &[&str] = &[
+    // Lean and Mathlib.
+    "macro macro_rules syntax notation infix infixl infixr prefix postfix declare_syntax_cat",
+    "binder_predicate unif_hint",
+    "notation3",
+];
 
 /// The libraries whose modules hold the metaprograms of Lean and Lake.
 const METAPROGRAMS: [&str; 3] = ["Lean", "Lake", "Qq"];
@@ -408,29 +576,67 @@ struct Allowed {
 /// What the `tokens` of a hand-written file have that runs code while Lean
 /// builds it and is not `allowed`, each with its line: such a file could build
 /// into other terms in each stage, or write into the outputs of another. A
-/// word counts in guillemets too, and where the tokens join it to a number, a
-/// field or the end of a symbol before it, as in `2elab`, `x.1elab` and
-/// `0#u8elab`.
-fn effects(tokens: &[(usize, Token)], allowed: &Allowed) -> Vec<(usize, String)> {
-    let among = |words: &str, test: &dyn Fn(&str) -> bool| words.split(' ').any(test);
+/// word counts in guillemets too, and where Lean ends another token before it:
+/// a number, a field, or a symbol with the letters after it, as in `2elab`,
+/// `x.1elab` and `0#u8elab`, for which each token has the character right
+/// before it in `before`.
+fn effects(
+    tokens: &[(usize, Token)],
+    before: &[Option<char>],
+    allowed: &Allowed,
+) -> Vec<(usize, String)> {
+    let among = |lists: &[&str], test: &dyn Fn(&str) -> bool| {
+        lists.iter().any(|words| words.split_whitespace().any(test))
+    };
     let symbol = |at: Option<usize>| match at.and_then(|at| tokens.get(at)) {
         Some((_, Token::Symbol(symbol))) => Some(*symbol),
         _ => None,
     };
-    let named = |at: Option<usize>, word: &str| match at.and_then(|at| tokens.get(at)) {
-        Some((_, Token::Name(name))) => name == word,
-        _ => false,
+    let word = |at: Option<usize>| match at.and_then(|at| tokens.get(at)) {
+        Some((_, Token::Name(name))) => name.as_str(),
+        _ => "",
     };
+    // Whether the character before the token may begin a longer one that goes
+    // on with letters. After the listed ones, the libraries have only those of
+    // `ENDS` and subscripts, but a proof may define another.
+    let joined = |at: usize| {
+        let before = before.get(at).copied().flatten();
+        before.is_some_and(|c| allowed.syntax || !"([{,:;=.".contains(c))
+    };
+    // Whether the last word that Lean reads in `text`, which it divides at the
+    // characters of no name, may be `word`.
+    let ends = |text: &str, word: &str, joined: bool| {
+        let pieces = text.split(|c: char| !c.is_ascii() && !letter(c));
+        let mut rests = pieces.filter_map(|piece| piece.strip_suffix(word));
+        // It may end before a dot too: Lean refuses `1.` before a letter,
+        // and reads on after the dot.
+        let ended = |rest: &str| rest.is_empty() || apart(rest);
+        rests.any(|rest| {
+            ended(rest)
+                || rest.strip_suffix('.').is_some_and(ended)
+                || joined && !rest.contains('.')
+                || among(ENDS, &|end| end == rest)
+        })
+    };
+    // Each name without its guillemets, if it has any of the words in it, which
+    // few have.
+    let lists = [
+        EFFECTS, PARTS, OPTIONS, HASHES, VALUES, SETTINGS, ATTRIBUTES, BUILDERS, NODES, ACTIONS,
+        SYNTAX,
+    ];
+    let lists = [&lists.concat()[..], &["eval meta"]].concat();
+    let mut known = BTreeMap::<&str, Option<String>>::new();
     // The brackets that are open in a list of attributes.
     let (mut open, mut found) = (0, Vec::new());
     for (at, (line, token)) in tokens.iter().enumerate() {
-        let (before, after) = (at.checked_sub(1), Some(at + 1));
+        let (last, after) = (at.checked_sub(1), Some(at + 1));
+        let attribute = |at: usize| ends(word(Some(at)), "attribute", joined(at));
         let name = match token {
             Token::Symbol('[') if open > 0 => {
                 open += 1;
                 continue;
             }
-            Token::Symbol('[') if symbol(before) == Some('@') || named(before, "attribute") => {
+            Token::Symbol('[') if symbol(last) == Some('@') || last.is_some_and(attribute) => {
                 open = 1;
                 continue;
             }
@@ -438,39 +644,51 @@ fn effects(tokens: &[(usize, Token)], allowed: &Allowed) -> Vec<(usize, String)>
                 open -= 1;
                 continue;
             }
-            Token::Name(name) => name.replace(['«', '»'], ""),
+            // A macro could give it a name that the text has elsewhere.
+            Token::Symbol('$') if open > 0 => {
+                found.push((*line, "$ in a list of attributes can hold any".to_string()));
+                continue;
+            }
+            Token::Name(name) => {
+                let known = known.entry(name).or_insert_with(|| {
+                    let name = name.replace(['«', '»'], "");
+                    among(&lists, &|word| name.contains(word)).then_some(name)
+                });
+                match known {
+                    Some(name) => &*name,
+                    None => continue,
+                }
+            }
             _ => continue,
         };
-        // Lean divides a name at the characters of no name.
-        let pieces = Vec::from_iter(name.split(|c: char| !c.is_ascii() && !letter(c)));
-        let ends = |word: &str, joined: bool| {
-            let mut before = pieces.iter().filter_map(|piece| piece.strip_suffix(word));
-            before.any(|rest| rest.is_empty() || joined || apart(rest))
-        };
-        // Such a symbol may begin a token that goes on with letters.
-        let joined = symbol(before).is_some_and(|symbol| !"([{,:;=.".contains(symbol));
-        let hash = symbol(before) == Some('#');
+        let beside = joined(at);
         let begins = |word: &str| name.starts_with(word);
-        let segment = |word: &str| name.split('.').any(|segment| segment == word);
-        let imported = named(before, "import") || named(before, "all");
-        // `Syntax.node`, a constructor, or `Syntax.node1` and so on, by its type.
-        let node = name
-            .strip_prefix("node")
-            .filter(|_| symbol(before) == Some('.'));
-        let node = node.is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()));
-        let what = if among(EFFECTS, &|word| ends(word, joined))
+        let segment = |word: &str| {
+            let mut segments = name.split('.').enumerate();
+            segments.any(|(at, segment)| ends(segment, word, beside && at == 0))
+        };
+        let imports =
+            word(last) == "import" || word(last) == "all" && word(at.checked_sub(2)) == "import";
+        let assigned = (symbol(after), symbol(Some(at + 2))) == (Some(':'), Some('='));
+        let set = (symbol(last) == Some('(') && assigned) || before[at] == Some('+');
+        // `Syntax.node1` and so on are constructors too.
+        let node = name.trim_end_matches(|c: char| c.is_ascii_digit());
+        let what = if among(EFFECTS, &|word| ends(name, word, beside))
             || among(PARTS, &|part| name.contains(part))
             || among(OPTIONS, &begins)
-            || (hash && among(HASHES, &begins))
-            || (ends("eval", joined) && symbol(after) == Some('%'))
-            || (open > 0 && among(ATTRIBUTES, &|word| ends(word, false)))
-            || (among(BUILDERS, &segment) && !imported)
-            || node
+            || (symbol(last) == Some('#') && among(HASHES, &begins))
+            // The token `eval%` of Mathlib.
+            || (ends(name, "eval", beside) && symbol(after) == Some('%') && joined(at + 1))
+            || among(VALUES, &segment)
+            || (set && among(SETTINGS, &segment))
+            || (open > 0 && among(ATTRIBUTES, &|word| ends(name, word, false)))
+            || (among(BUILDERS, &segment) && !imports)
+            || (symbol(last) == Some('.') && among(NODES, &|word| word == node))
             || (among(ACTIONS, &segment) && !allowed.actions)
-            || (ends("meta", joined) && !(allowed.meta && named(after, "import")))
+            || (ends(name, "meta", beside) && !(allowed.meta && word(after) == "import"))
         {
             "runs code while Lean builds the file"
-        } else if !allowed.syntax && among(SYNTAX, &|word| ends(word, joined)) {
+        } else if !allowed.syntax && among(SYNTAX, &|word| ends(name, word, beside)) {
             "changes the syntax outside the proofs"
         } else {
             continue;
@@ -538,13 +756,23 @@ fn lake_problems(path: &str, text: &str) -> Vec<String> {
     found.into_iter().map(problem).collect()
 }
 
+/// What [`Token::Unread`] breaks, and how it is written instead.
+const UNREAD: &str = "Lean may read other tokens from here: white space, an open bracket or a \
+    comma goes before a string, a character, a comment and a name in guillemets, each is whole \
+    and has only Lean's escapes, no string is in the `{}` of another, and no comment begins a \
+    doc comment";
+
+/// What [`Token::Hiding`] breaks in a proof, which may define notations.
+const HIDING: &str = "a string of a proof has a quote, a guillemet, a backslash, `--` or `/-`, or \
+    ends as `(-`, `(/` or `(r`: as a token of a notation it could hide what follows";
+
 /// The problems of the source rules in the hand-written Lean file `path`
 /// with `text`: outside `Krepi/` and `externals/`, not a module file, a
 /// native decision that no item of `tcb` trusts, `axiom` outside
-/// `externals/`, code that runs while Lean builds the file ([`effects`]), a
-/// line that Lean may read otherwise ([`misread`]), an import of
-/// [`METAPROGRAMS`] that `layout` does not allow, and on the statement side an
-/// import of the root or a proof.
+/// `externals/`, code that runs while Lean builds the file ([`effects`]), what
+/// Lean may read otherwise ([`UNREAD`]), in a proof a string that could hide
+/// code ([`HIDING`]), an import of [`METAPROGRAMS`] that `layout` does not
+/// allow, and on the statement side an import of the root or a proof.
 pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) -> Vec<String> {
     let own = format!("{}/{}", layout.project, layout.namespace);
     let below = |dir: &str| path.starts_with(&format!("{dir}/"));
@@ -553,7 +781,11 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
         return vec![format!("{path} is a Lean file {outside}")];
     }
     let trusted = |item: &Item| matches!(item, Item::NativeDecision { file, .. } if file == path);
-    let (native, tokens) = (!tcb.iter().any(trusted), tokens(text));
+    let (native, proof) = (
+        !tcb.iter().any(trusted),
+        !guard::statement_side(path, layout),
+    );
+    let (tokens, before): (Vec<_>, Vec<_>) = placed(text).into_iter().unzip();
     let symbol = |at: usize| match tokens.get(at) {
         Some((_, Token::Symbol(symbol))) => Some(*symbol),
         _ => None,
@@ -581,7 +813,8 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
             _ => "",
         };
         let found = match (token, word) {
-            (Token::Unread, _) => "a string that reads otherwise as interpolated",
+            (Token::Unread, _) => UNREAD,
+            (Token::Hiding, _) if proof => HIDING,
             (_, "axiom") if !below(layout.externals) => word,
             (_, "native_decide" | "bv_decide") if native => word,
             (_, "native" | "«native»") if native && !named(at) => {
@@ -592,14 +825,12 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
         problems.push(format!("{path}:{line}: {found}"));
     }
     let allowed = Allowed {
-        syntax: !guard::statement_side(path, layout),
+        syntax: proof,
         meta: below(&format!("{own}/SpecTests")),
         actions: programs(path, layout).next().is_some(),
     };
-    let found = effects(&tokens, &allowed);
+    let found = effects(&tokens, &before, &allowed);
     problems.extend((found.into_iter()).map(|(line, found)| format!("{path}:{line}: {found}")));
-    let lines = text.lines().enumerate().filter(|(_, line)| misread(line));
-    problems.extend(lines.map(|(at, _)| format!("{path}:{}: Lean may read other tokens", at + 1)));
     let (module, imports) = guard::header_imports(&tokens);
     let header = format!("{path} is not a module file: its header has no `module`");
     problems.extend((!module).then_some(header));
@@ -1831,6 +2062,7 @@ mod tests {
                 name(2, "def"),
                 (3, Token::Doc),
                 (3, Token::Doc),
+                (4, Token::Hiding),
                 name(4, "h'"),
                 name(4, "x.«y z».w"),
                 name(4, "get!"),
@@ -1848,7 +2080,9 @@ mod tests {
         assert_eq!(
             tokens(text),
             [
+                (1, Token::Hiding),
                 name(1, "a"),
+                (1, Token::Hiding),
                 name(1, "b"),
                 doc,
                 name(1, "d"),
@@ -1864,9 +2098,8 @@ mod tests {
         );
         let unread = tokens("\"{\" axiom \"}\"");
         assert_eq!(unread, [(1, Token::Unread), name(1, "axiom")]);
-        // A comment or a string that does not end runs to the end.
+        // A comment that does not end runs to the end.
         assert_eq!(tokens("a /- b"), [name(1, "a")]);
-        assert_eq!(tokens("a \"b"), [name(1, "a")]);
         // A line comment ends at its line, whatever it ends with.
         assert_eq!(tokens("-- a \\\nb"), [name(2, "b")]);
     }
@@ -1918,8 +2151,8 @@ mod tests {
             def native_decide_count := 1\n\
             theorem g : 3 ^ 5 = 243 := by decide (native := true)\n\
             theorem h : 3 ^ 5 = 243 := by decide -kernel +native\n\
-            theorem i : 3 ^ 5 = 243 := by decide (config := { native := true })\n\
-            def r := r\"C:\\\"\n\
+            def i : DecideConfig := { native := true }\n\
+            def r := r#\"C:\"#\n\
             theorem j : 2 ^ 10 = 1024 := by native_decide\n\
             def u := s!\"{x}\"\n";
         let problems = |tcb: &str| scanned(path, text, tcb);
@@ -1951,7 +2184,7 @@ mod tests {
         // and the code after it is still read.
         let text =
             "module\ndef v := \"{\" ++ \"}\"\ntheorem k : 2 ^ 10 = 1024 := by native_decide\n";
-        let unread = format!("{path}:2: a string that reads otherwise as interpolated");
+        let unread = format!("{path}:2: {UNREAD}");
         assert_eq!(
             scanned(path, text, ""),
             [unread, format!("{path}:3: native_decide")]
@@ -1982,7 +2215,7 @@ mod tests {
             def axiom_count := 1\n\
             def z := Foo.axiom\n\
             def «axiom» := 1\n\
-            def r := r\"C:\\\"\n\
+            def r := r#\"C:\"#\n\
             axiom x9 : False\n\
             /--/ \" -/ axiom x10 : False -- \"\n";
         for path in [
@@ -2086,6 +2319,86 @@ mod tests {
             ("set_option aesop.stats.file \"x\" in", "aesop.stats.file"),
             ("def a := s!\"{include_str b}\"", "include_str"),
             ("def a := «include_str» b", "include_str"),
+            ("example := conv => run_conv x", "run_conv"),
+            ("public aux_def ext : T := x", "aux_def"),
+            (
+                "declare_simp_like_tactic a \"b\" x",
+                "declare_simp_like_tactic",
+            ),
+            ("theorem a : p := by bv_decide?", "bv_decide?"),
+            ("open scoped ProofWidgets.Jsx", "ProofWidgets.Jsx"),
+            ("macro \"x\" : term => pure (mkNullNode #[])", "mkNullNode"),
+            ("macro \"x\" : term => pure (mkAtom x)", "mkAtom"),
+            ("macro \"x\" : term => pure (mkAtomFrom x y)", "mkAtomFrom"),
+            (
+                "macro \"x\" : command => `(set_option $(mkIdent x) y)",
+                "mkIdent",
+            ),
+            ("def a := mkIdentFrom x y", "mkIdentFrom"),
+            ("def a := mkIdentFromRef x", "mkIdentFromRef"),
+            ("def a := mkCIdent x", "mkCIdent"),
+            ("def a := mkCIdentFrom x y", "mkCIdentFrom"),
+            ("def a := x.raw.setArg 0 y", "x.raw.setArg"),
+            ("def a := x.raw.setArgs y", "x.raw.setArgs"),
+            ("macro \"x\" : term => pure ⟨.atom .none y⟩", "atom"),
+            ("macro \"x\" : term => pure ⟨.ident .none x y []⟩", "ident"),
+            ("def a := f all mkNode", "mkNode"),
+            ("def a := f all Lean.Syntax.node", "Lean.Syntax.node"),
+            (
+                "theorem a : p := by linarith (preprocessors := [x])",
+                "preprocessors",
+            ),
+            ("theorem a : p := by linarith (oracle := x)", "oracle"),
+            ("def a := { b with oracle := x }", "oracle"),
+            ("theorem a : p := by nlinarith (config := ⟨a, b⟩)", "config"),
+            (
+                "def a : Linarith.LinarithConfig := b",
+                "Linarith.LinarithConfig",
+            ),
+            ("def a : CertificateOracle := b", "CertificateOracle"),
+            ("def a : GlobalPreprocessor := b", "GlobalPreprocessor"),
+            (
+                "def a : GlobalBranchingPreprocessor := b",
+                "GlobalBranchingPreprocessor",
+            ),
+            ("theorem a : p := by bv_tac (graphviz := true)", "graphviz"),
+            ("theorem a : p := by bv_tac +graphviz", "graphviz"),
+            ("def a : BaseIO b := c", "BaseIO"),
+            ("def a : EIO b c := d", "EIO"),
+            ("#guard f unsafeIO", "unsafeIO"),
+            ("#guard f unsafeBaseIO", "unsafeBaseIO"),
+            ("#guard f unsafeEIO", "unsafeEIO"),
+            ("#guard f IO.RealWorld", "IO.RealWorld"),
+            ("def a : CoreM b := c", "CoreM"),
+            ("def a : MetaM b := c", "MetaM"),
+            ("def a : TermElabM b := c", "TermElabM"),
+            ("def a : Tactic.TacticM b := c", "Tactic.TacticM"),
+            ("def a : CommandElabM b := c", "CommandElabM"),
+            ("def a := Lean.readModuleData b", "Lean.readModuleData"),
+            ("def a := saveModuleData b", "saveModuleData"),
+            ("#loogle a", "loogle"),
+            ("#leansearch a", "leansearch"),
+            ("#statesearch", "statesearch"),
+            ("#search a", "search"),
+            ("#test a", "test"),
+            ("#sample a", "sample"),
+            ("#find_home a", "find_home"),
+            ("#parse f => \"a\"", "parse"),
+            ("#clear_deprecations \"a\" \"b\"", "clear_deprecations"),
+            (
+                "set_option trace.profiler.serve true",
+                "trace.profiler.serve",
+            ),
+            ("set_option compiler.checkMeta false", "compiler.checkMeta"),
+            (
+                "set_option compiler.relaxedMetaCheck true",
+                "compiler.relaxedMetaCheck",
+            ),
+            // No exception is made for what only looks like one of these.
+            ("@[elab_as_elim] theorem a : p := b", "elab_as_elim"),
+            ("theorem a : p := by simp -simprocs", "simprocs"),
+            ("export Foo (bar)", "export"),
+            ("def a := (f x).node", "node"),
         ] {
             assert_eq!(proof_with(text), [runs(2, word)], "{text}");
         }
@@ -2110,12 +2423,193 @@ mod tests {
             ("def a := 0#u8run_cmd pure ()", "u8run_cmd"),
             ("def a := include_str𝟙", "include_str𝟙"),
             ("def a := 1meta def b := 1", "1meta"),
+            // After the letters of a symbol, and a subscript of one.
+            ("def a := x →ofoo include_str", "include_str"),
+            ("def a := x →oinclude_str b", "oinclude_str"),
+            ("def a := x ::ₘinclude_str b", "ₘinclude_str"),
+            ("def a := Σ'include_str b", "Σ'include_str"),
+            ("def a := fun x => λinclude_str b", "λinclude_str"),
+            ("def a := b ≡ c [MODinclude_str d]", "MODinclude_str"),
+            ("def a := b ≡ c [PMODunsafe d]", "PMODunsafe"),
+            ("def a := b ≡ c [SMODunsafe d]", "SMODunsafe"),
+            ("def a := b ≡ c [ZMODunsafe d]", "ZMODunsafe"),
+            ("def a := b =Qunsafe d", "Qunsafe"),
+            ("def a := b =QLunsafe d", "QLunsafe"),
+            ("def a := 1mkNode b", "1mkNode"),
+            ("def a := 2attribute [init] b", "init"),
+            ("def a := 1.run_cmd b", "1.run_cmd"),
+            ("def a := b.1.run_cmd c", "b.1.run_cmd"),
+            ("def a := x→oattribute [init] b", "init"),
         ] {
             assert_eq!(proof_with(text), [runs(2, name)], "{text}");
         }
+        // The libraries have a token that goes on after a bracket, and only a
+        // proof can have others.
+        let library = "module\ndef a := b ≡ c [MODinclude_str d] ∧ e =QLunsafe f\n";
+        let found = [runs(2, "MODinclude_str"), runs(2, "QLunsafe")];
+        let found = found.map(|found| found.replace(PROOF, STATEMENT));
+        assert_eq!(scanned(STATEMENT, library, ""), found);
+        let after = "module\ndef a := (fooinclude_str b)\n";
+        assert_eq!(scanned(PROOF, after, ""), [runs(2, "fooinclude_str")]);
+        assert_eq!(scanned(STATEMENT, after, ""), Vec::<String>::new());
         // A name that Lean reads whole is another one.
         let names = "def a := [x.run_cmd, prerun_cmd, run_cmd', run_cmd₁, αrun_cmd]";
         assert_eq!(proof_with(names), Vec::<String>::new());
+    }
+
+    const STATEMENT: &str = "verification/Krepi/Statements/X.lean";
+
+    #[test]
+    fn a_literal_or_a_comment_that_lean_may_read_otherwise_fails() {
+        // The first problem is at the place, in the second line, before the
+        // code that a wrong reading hides or in the literal itself.
+        for text in [
+            // The end of another token before it.
+            "def a (x : Char) := (x...'\"')\ninitialize pure ()\ndef b := '\"'",
+            "def a (x : String) := (x...r\"\\\")\ninitialize pure ()\ndef b := \"\\\\\"",
+            "def a := (x ~r\"\\\" foo\".toList)\nrun_cmd x\n-- \"",
+            "def a := x//-1\nrun_cmd x\n-- -/",
+            "def a := (x...'«')\nrun_cmd x\n-- »",
+            "def a := x →o'('\"' \")\nrun_cmd x\n-- \"",
+            "def a := x '''('\"' \")\nrun_cmd x\n-- \"",
+            "def a := xs[0]'a'",
+            "def a := x+'a'",
+            "def a := x+\"a\"",
+            "def a := x+r\"a\"",
+            "def a := f\"a\"",
+            "def a := f 1'a'",
+            "def a := x ::ₘ'a'",
+            "def a := 1-- b",
+            "def a := 1/- b -/",
+            "def a := do let x <--b; pure x",
+            "def a := b«c»",
+            "def a := «b»run_cmd",
+            "def a := «b»'c'",
+            "def a := x.'b'",
+            // A comment that Lean skips before the text of a doc comment.
+            "/-- -- -/\nrun_cmd x\n-- -/\ndef a := 1",
+            "/-! -- -/\nrun_cmd x\n-- -/",
+            "/--\n\n  /- a -/ b -/\ndef a := 1",
+            "/---- a -/\ndef b := 1",
+            // A tab, from which Lean reads on, as from within a literal.
+            "/--\t\nrun_cmd x\ndef z := 1\n-/\ndef a := 1",
+            "/-! \r run_cmd x -/",
+            // No literal of Lean, which reads on from within or after it.
+            "def a := ' \"\nrun_cmd x\n-- \"",
+            "def a := (b)' \"\nrun_cmd x\n-- \"",
+            "def a := '\\n\"\nrun_cmd x\n-- '",
+            "def a := \"\\q\nrun_cmd x\n\"",
+            "def a := '\\q\nrun_cmd x\n'",
+            "def a := '\n'",
+            "def a := '\\q'",
+            "def a := \"\\q\nrun_cmd x\n-- \"",
+            "def a := \"\\x4g\"",
+            "def a := \"\\u00e\"",
+            "def a := \"b \\\n\n  c\"",
+            "def a := \"b",
+            "def a := r#\"b\"",
+            "def «a",
+            // An interpolated string that ends elsewhere.
+            "def a := \"{\"",
+            "def a := s!\"{f \"x\"}\"",
+            "def a := s!\"{'\"'}\"",
+            "def a := s!\"{x /- \" -/}\"",
+        ] {
+            let found = scanned(STATEMENT, &format!("module\n{text}\n"), "");
+            let first = found.first().map(String::as_str);
+            let unread = format!("{STATEMENT}:2: {UNREAD}");
+            assert_eq!(first, Some(&*unread), "{text}: {found:?}");
+        }
+        // One comment to Lean, after which it reads code.
+        let once = "module\n/-/- a -/\nrun_cmd x\n-- -/\n";
+        let found = scanned(PROOF, once, "");
+        assert_eq!(found, [runs(3, "run_cmd")]);
+        // What would take a time that grows faster than the text.
+        for text in ["\"{", "\"{\\\"", "\"{'\"'", "\"{/-", "«", "'a "] {
+            let began = std::time::Instant::now();
+            let found = proof_with(&text.repeat(10_000));
+            assert!(!found.is_empty(), "{text}");
+            assert!(began.elapsed() < Duration::from_secs(1), "{text}");
+        }
+    }
+
+    #[test]
+    fn what_lean_reads_as_the_scan_does_passes() {
+        for text in [
+            "-- <-- an arrow, https://-example.com, ]'a' and x\"",
+            "/-- `]'a'`, \"x\", //- a -/ and run_cmd -/\ndef a := 1",
+            "/-! - a list, -b -/",
+            "/-- -/\ndef a := 1",
+            "/- a /- b -/ c -/ def a := 1",
+            "/-/ a -/ def a := 1",
+            "def a := f 'a' 'b' '\"' '\\'' '\\\\' '\\x41' '\\u0041' '«' '-' -- c",
+            "def a := (\"a\", 'b', [\"c\"], #[\"d\"], ⟨\"e\"⟩, {\"f\"}, r\"g\", f \"h\")",
+            "def a := s!\"{x} y\" ++ f!\"{x.y}{z}\" ++ m!\"\" ++ \"}\"",
+            "def a := \"b \\\n  c\\n\" ++ r#\"d\"#",
+            "def a := «b c».d.«e» ++ `«b c» ++ x.«d»",
+            "def a := f '' s ++ xs[0]' h ++ xs[0]'h ++ g x⁻¹' -- c",
+            "def a := (Σ' x, f x, h', h₁' \"c\", hᵢ' /- d -/, é')",
+            "def a := fun y => is_unsafe y + is_unsafe - (x) has_export",
+            "def a := fun y => strip_prefix y ++ my_notation",
+            "def a (eval : Nat) := eval % 2 + (id x).node_count + x.atoms",
+            "def a (config oracles : Nat) := x + config",
+            "def a := x.ioAttribute[init]",
+            "def a := xs.map (init := 0) (f := g)",
+            "@[simp, reducible] def a := b[init]",
+        ] {
+            let found = scanned(STATEMENT, &format!("module\n{text}\n"), "");
+            assert_eq!(found, Vec::<String>::new(), "{text}");
+        }
+        for text in [
+            "import all Lean.Syntax",
+            "local macro \"page_omega\" : tactic => `(tactic| (simp only [PAGE] at *; omega))",
+            "local infixl:65 \" -+ \" => f",
+            "def a := \"arm,cortex-a76\" ++ \"memory@\" ++ \"/cpus\" ++ \"#size-cells\" ++ \"/\" ++ \"r\"",
+            "theorem a : p := by linarith (exfalso := false)",
+        ] {
+            let found = proof_with(text);
+            let import = |found: &String| found.contains(" imports ");
+            let found = Vec::from_iter(found.iter().filter(|found| !import(found)));
+            assert_eq!(found, Vec::<&String>::new(), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_string_of_a_proof_that_could_hide_code_as_a_token_fails() {
+        for token in [
+            "\"zz(\\\"\"",
+            "\"zz(\\x22\"",
+            "\"(-\\n\"",
+            "\"zz'\"",
+            "\"zz«\"",
+            "\"»\"",
+            "\"zz--\"",
+            "\"zz/-\"",
+            "\" (- \"",
+            "\"[/\"",
+            "\",r\"",
+            "\"⟨r##\"",
+            "r\"(-\"",
+            "r#\"zz(\"\"#",
+        ] {
+            let text = format!("module\nlocal notation {token} => 1\n");
+            let found = scanned(PROOF, &text, "");
+            assert_eq!(found, [format!("{PROOF}:2: {HIDING}")], "{token}");
+            let text = format!("module\ndef a := {token}\n");
+            assert_eq!(
+                scanned(STATEMENT, &text, ""),
+                Vec::<String>::new(),
+                "{token}"
+            );
+        }
+        // An attribute that the text of a macro names elsewhere.
+        for text in [
+            "macro \"att\" x:ident f:ident : command => `(attribute [$x:ident] $f)",
+            "macro \"d\" x:attr : command => `(@[simp, $x] def a := 1)",
+        ] {
+            let hidden = format!("{PROOF}:2: $ in a list of attributes can hold any");
+            assert_eq!(proof_with(text), [hidden], "{text}");
+        }
     }
 
     #[test]

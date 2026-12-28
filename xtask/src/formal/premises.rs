@@ -70,7 +70,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::guard::{self, State, Statement};
-use super::lean::{self, Token, apart, letter, misread};
+use super::lean::{self, Token, apart, letter};
 use super::outcome::{Class, Site, word};
 use super::receipt::{PremiseSide, Printed};
 use super::registry::{self, Premise, Target};
@@ -198,9 +198,9 @@ impl Declaration {
 /// The declarations of the Lean file `text`, from its `tokens` and `starts`,
 /// its lines that begin outside comments and strings ([`read`]), and the
 /// first line, if any, with something that could give one another name: what
-/// Lean may read as other tokens ([`misread`], [`joined`]), a letter that the
-/// tokens leave out of a name, or the beginning or the end of a scope that
-/// begins no line, as in a quotation, or closes no open scope.
+/// Lean may read as other tokens ([`Token::Unread`], [`joined`]), a letter
+/// that the tokens leave out of a name, or the beginning or the end of a scope
+/// that begins no line, as in a quotation, or closes no open scope.
 fn declarations(
     text: &str,
     tokens: &[(usize, Token)],
@@ -277,15 +277,13 @@ fn declarations(
     };
     // The names of the open scopes, each with whether it is a namespace.
     let (mut scopes, mut found) = (Vec::<(&str, bool)>::new(), Vec::new());
-    let mut unread = (lines.iter())
-        .position(|line| misread(line))
-        .map(|at| at + 1);
-    let mut start = 0;
+    let (mut unread, mut start) = (None, 0);
     for (i, (line, token)) in tokens.iter().enumerate() {
         start = if first(i) { i } else { start };
         let other = match token {
             Token::Symbol(c) => letter(*c),
             Token::Name(name) => joined(name),
+            Token::Unread => true,
             _ => false,
         };
         unread = unread.or(other.then_some(*line));
@@ -2426,7 +2424,8 @@ def abs (c : Nat) : Nat := kindOf c";
             "def «a{» := 0",
             "def «a)» := 0",
             "def «a\u{1}» := 0",
-            "'\"'",
+            "def a := (x...'c')",
+            "def a := '\n'",
         ] {
             assert_eq!(
                 with(["", text]),
