@@ -2389,6 +2389,16 @@ interpolated string reads them:
   [differential random tests](#differential-random-tests);
 - `macro`, `macro_rules`, `syntax`, `notation` and their relatives, which
   change how Lean reads what follows, appear only below `Krepi/Proofs/`;
+- the words that run code count in strings, comments and guillemets too: after
+  an error, Lean may read on within these, as after the `}` of a part of a
+  string that is no term, or within the string or the comment that stands in
+  the place of the name of a declaration. So the text is read a second time as
+  if it had none of them. There a word counts wherever it is in a name, as in
+  `xrun_cmd`, but `elab`, `initialize`, `extern` and `meta`, with which
+  ordinary words begin, only at its end. Not counted there are `export` and
+  `IO`, which run nothing alone, and `macro`, `notation` and their relatives,
+  since what a macro expands to is in the text. A comment that has to name
+  such a word describes it instead;
 - what the rules skip has to be what Lean skips. A comment, a string, a
   character and a name in guillemets begin after white space, an open bracket
   or a comma, or as in `s!"…"`: after another character, Lean may read a
@@ -2406,12 +2416,12 @@ interpolated string reads them:
   a module below `Krepi.Proofs`
   ([statements and proofs](#statements-and-proofs)).
 
-A file that is refused is written otherwise: with a space before the
-literal or the comment, a string within a string bound to a name before,
-the options of `linarith` given one by one, and another name for a constant
-called `node` or `oracle`. No harmless use of a word is excepted, such as
-the attribute `@[elab_as_elim]`, `simp -simprocs`, a rule that is `unsafe`
-to `aesop`, or `export`: a proof does without it.
+A file that is refused is written otherwise: with a space before the literal
+or the comment, a string within a string bound to a name before, the options
+of `linarith` given one by one, other words in a comment, and another name for
+a constant called `node` or `oracle`. No harmless use of a word is excepted,
+such as the attribute `@[elab_as_elim]`, `simp -simprocs`, a rule that is
+`unsafe` to `aesop`, or `export`: a proof does without it.
 
 The `lean` step also reads the `lakefile.toml` of each project, which must
 be a tracked UTF-8 regular file and has only the keys of `LAKE_KEYS` in
@@ -5598,15 +5608,14 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   alone; no such run is evidence.
 - The [source rules](#source-rules) read the words of their lists, not what
   Lean makes of a file, so a file can run code that they do not see. A macro
-  or a notation of a proof may read what follows in another way or build
-  what the lists name out of parts. A command, tactic, attribute or parser
-  of the libraries that is on no list may run what a file gives it, or read
-  its text as no tokens. After an error, Lean may read on within what the
-  rules skip, also where each literal is whole: after a `{}` part of a string
-  that is no term, or where a string, a comment or a name in guillemets
-  stands in the place of the name of a declaration. What it runs there can
-  end the build of the file with status 0. And pure terms are evaluated, as
-  by `#guard`. The review of a hand-written file must look for these.
+  or a notation of a proof may read what follows in another way or build what
+  the lists name out of parts. A command, tactic, attribute or parser of the
+  libraries that is on no list may run what a file gives it, or read its text
+  as no tokens. In a string or a comment within which Lean reads on after an
+  error, a word that counts in one place alone, such as `init` in a list of
+  attributes or `config`, is not seen where a further comment parts it from
+  that place. And pure terms are evaluated, as by `#guard`. The review of a
+  hand-written file must look for these.
 - The gate checks that each theorem of an obligation exists in a proof module
   of the target with admitted axioms, and that it is registered once, but
   neither that the obligations list every theorem that they should nor that a

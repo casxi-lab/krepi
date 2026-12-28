@@ -111,8 +111,9 @@ on the statement side, and needs no label `spec`.
    too. Read again the names by which the new Aeneas refers to its Lean
    library, `LIBRARY` and `SPACES` in `xtask/src/formal/classify.rs`, and in
    `xtask/src/formal/lean.rs` the lists from `EFFECTS` to `SYNTAX`, each at
-   the library that its comment names, `ENDS`, and `LAKE_KEYS` with the keys
-   of the new Lake. The [source rules](formal-verification.md#source-rules)
+   the library that its comment names, `ENDS`, `WHOLE` and `SPOKEN`, which say
+   how a word counts in a comment, and `LAKE_KEYS` with the keys of the new
+   Lake. The [source rules](formal-verification.md#source-rules)
    rest on these, and on four things to look up in the sources of the new
    Lean, Mathlib, Aeneas and the libraries below them:
    - the table of tokens, scoped ones too: whether one goes on with a quote,

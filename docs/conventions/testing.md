@@ -203,12 +203,13 @@ The steps are:
    `decide`, but for a constructor or a field that is read, appear only in
    a file that a `native-decision` item names, and `axiom` only below
    `verification/externals/`; no literal or comment stands where Lean could
-   read another token; no word appears that is listed as running code while
-   Lean builds a file, and only a proof declares a macro or a notation
-   ([source rules](../formal-verification.md#source-rules)); no file of the
-   statement side imports the root module `Krepi` or a module below
-   `Krepi.Proofs`; and the `lakefile.toml` of the project has only the listed
-   keys, none of which gives Lean options, arguments or plugins;
+   read another token; no word appears, in a comment or a string either, that
+   is listed as running code while Lean builds a file, and only a proof
+   declares a macro or a notation ([source
+   rules](../formal-verification.md#source-rules)); no file of the statement
+   side imports the root module `Krepi` or a module below `Krepi.Proofs`; and
+   the `lakefile.toml` of the project has only the listed keys, none of which
+   gives Lean options, arguments or plugins;
 9. `subset`: the [mechanical checks](provable-subset.md#mechanical-checks)
    of the provable Rust subset. The files that the `paths` blocks of the
    contracts list, apart from test code, hold no `static mut`, no

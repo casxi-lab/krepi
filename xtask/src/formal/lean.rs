@@ -562,29 +562,37 @@ const SYNTAX: &[&str] = &[
     "notation3",
 ];
 
+/// The words that the plain reading of a file takes at the end of a name
+/// alone, since ordinary words such as `elaborate`, `initialized`, `external`
+/// and `metadata` begin with them. Any other counts wherever it stands.
+const WHOLE: &[&str] = &["elab initialize extern meta init tactic macro"];
+
+/// The words that the plain reading leaves out: comments have them, and they
+/// run nothing alone. `export` gives a name, and what names `IO` runs only by
+/// another word of the lists.
+const SPOKEN: &[&str] = &["export IO"];
+
 /// The libraries whose modules hold the metaprograms of Lean and Lake.
 const METAPROGRAMS: [&str; 3] = ["Lean", "Lake", "Qq"];
 
 /// What a hand-written file may have besides: the commands of [`SYNTAX`],
-/// `meta import` in its header, and the names of [`ACTIONS`].
+/// `meta import` in its header, and the names of [`ACTIONS`]; and whether its
+/// text is that of the plain reading ([`source_problems`]).
 struct Allowed {
     syntax: bool,
     meta: bool,
     actions: bool,
+    plain: bool,
 }
 
-/// What the `tokens` of a hand-written file have that runs code while Lean
-/// builds it and is not `allowed`, each with its line: such a file could build
-/// into other terms in each stage, or write into the outputs of another. A
-/// word counts in guillemets too, and where Lean ends another token before it:
-/// a number, a field, or a symbol with the letters after it, as in `2elab`,
-/// `x.1elab` and `0#u8elab`, for which each token has the character right
-/// before it in `before`.
-fn effects(
-    tokens: &[(usize, Token)],
-    before: &[Option<char>],
-    allowed: &Allowed,
-) -> Vec<(usize, String)> {
+/// What the `text` of a hand-written file has that runs code while Lean builds
+/// it and is not `allowed`, each with its line and its problem: such a file
+/// could build into other terms in each stage, or write into the outputs of
+/// another. A word counts in guillemets too, and where Lean ends another token
+/// before it: a number, a field, or a symbol with the letters after it, as in
+/// `2elab`, `x.1elab` and `0#u8elab`.
+fn effects(text: &str, allowed: &Allowed) -> Vec<(usize, String, &'static str)> {
+    let (tokens, before): (Vec<_>, Vec<_>) = placed(text).into_iter().unzip();
     let among = |lists: &[&str], test: &dyn Fn(&str) -> bool| {
         lists.iter().any(|words| words.split_whitespace().any(test))
     };
@@ -606,6 +614,11 @@ fn effects(
     // Whether the last word that Lean reads in `text`, which it divides at the
     // characters of no name, may be `word`.
     let ends = |text: &str, word: &str, joined: bool| {
+        if allowed.plain {
+            let end =
+                !among(WHOLE, &|whole| whole == word) || text.trim_end_matches('.').ends_with(word);
+            return end && text.contains(word) && !among(SPOKEN, &|spoken| spoken == word);
+        }
         let pieces = text.split(|c: char| !c.is_ascii() && !letter(c));
         let mut rests = pieces.filter_map(|piece| piece.strip_suffix(word));
         // It may end before a dot too: Lean refuses `1.` before a letter,
@@ -618,14 +631,15 @@ fn effects(
                 || among(ENDS, &|end| end == rest)
         })
     };
-    // Each name without its guillemets, if it has any of the words in it, which
-    // few have.
+    // The words that the text has, which are few.
     let lists = [
         EFFECTS, PARTS, OPTIONS, HASHES, VALUES, SETTINGS, ATTRIBUTES, BUILDERS, NODES, ACTIONS,
         SYNTAX,
     ];
     let lists = [&lists.concat()[..], &["eval meta"]].concat();
-    let mut known = BTreeMap::<&str, Option<String>>::new();
+    let text = text.replace(['«', '»'], "");
+    let words = lists.iter().flat_map(|words| words.split_whitespace());
+    let words = Vec::from_iter(words.filter(|word| text.contains(word)));
     // The brackets that are open in a list of attributes.
     let (mut open, mut found) = (0, Vec::new());
     for (at, (line, token)) in tokens.iter().enumerate() {
@@ -646,18 +660,16 @@ fn effects(
             }
             // A macro could give it a name that the text has elsewhere.
             Token::Symbol('$') if open > 0 => {
-                found.push((*line, "$ in a list of attributes can hold any".to_string()));
+                let any = "in a list of attributes can hold any";
+                found.push((*line, "$".to_string(), any));
                 continue;
             }
             Token::Name(name) => {
-                let known = known.entry(name).or_insert_with(|| {
-                    let name = name.replace(['«', '»'], "");
-                    among(&lists, &|word| name.contains(word)).then_some(name)
-                });
-                match known {
-                    Some(name) => &*name,
-                    None => continue,
+                let name = name.replace(['«', '»'], "");
+                if !words.iter().any(|word| name.contains(word)) {
+                    continue;
                 }
+                name
             }
             _ => continue,
         };
@@ -673,27 +685,27 @@ fn effects(
         let set = (symbol(last) == Some('(') && assigned) || before[at] == Some('+');
         // `Syntax.node1` and so on are constructors too.
         let node = name.trim_end_matches(|c: char| c.is_ascii_digit());
-        let what = if among(EFFECTS, &|word| ends(name, word, beside))
+        let what = if among(EFFECTS, &|word| ends(&name, word, beside))
             || among(PARTS, &|part| name.contains(part))
-            || among(OPTIONS, &begins)
+            || among(OPTIONS, &|option| begins(option) || allowed.plain && name.contains(option))
             || (symbol(last) == Some('#') && among(HASHES, &begins))
             // The token `eval%` of Mathlib.
-            || (ends(name, "eval", beside) && symbol(after) == Some('%') && joined(at + 1))
+            || (ends(&name, "eval", beside) && symbol(after) == Some('%') && joined(at + 1))
             || among(VALUES, &segment)
             || (set && among(SETTINGS, &segment))
-            || (open > 0 && among(ATTRIBUTES, &|word| ends(name, word, false)))
+            || (open > 0 && among(ATTRIBUTES, &|word| ends(&name, word, false)))
             || (among(BUILDERS, &segment) && !imports)
             || (symbol(last) == Some('.') && among(NODES, &|word| word == node))
             || (among(ACTIONS, &segment) && !allowed.actions)
-            || (ends(name, "meta", beside) && !(allowed.meta && word(after) == "import"))
+            || (ends(&name, "meta", beside) && !(allowed.meta && word(after) == "import"))
         {
-            "runs code while Lean builds the file"
-        } else if !allowed.syntax && among(SYNTAX, &|word| ends(name, word, beside)) {
+            [RUNS, HIDDEN][usize::from(allowed.plain)]
+        } else if !allowed.syntax && among(SYNTAX, &|word| ends(&name, word, beside)) {
             "changes the syntax outside the proofs"
         } else {
             continue;
         };
-        found.push((*line, format!("{name} {what}")));
+        found.push((*line, name, what));
     }
     found
 }
@@ -766,6 +778,13 @@ const UNREAD: &str = "Lean may read other tokens from here: white space, an open
 const HIDING: &str = "a string of a proof has a quote, a guillemet, a backslash, `--` or `/-`, or \
     ends as `(-`, `(/` or `(r`: as a token of a notation it could hide what follows";
 
+/// What a word of [`effects`] does.
+const RUNS: &str = "runs code while Lean builds the file";
+
+/// What such a word breaks where Lean skips it, and how it is written instead.
+const HIDDEN: &str = "runs code while Lean builds the file, and Lean may read it in a string, a \
+    comment or guillemets too, since it reads on within these after an error: use other words";
+
 /// The problems of the source rules in the hand-written Lean file `path`
 /// with `text`: outside `Krepi/` and `externals/`, not a module file, a
 /// native decision that no item of `tcb` trusts, `axiom` outside
@@ -785,7 +804,7 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
         !tcb.iter().any(trusted),
         !guard::statement_side(path, layout),
     );
-    let (tokens, before): (Vec<_>, Vec<_>) = placed(text).into_iter().unzip();
+    let tokens = tokens(text);
     let symbol = |at: usize| match tokens.get(at) {
         Some((_, Token::Symbol(symbol))) => Some(*symbol),
         _ => None,
@@ -828,9 +847,26 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
         syntax: proof,
         meta: below(&format!("{own}/SpecTests")),
         actions: programs(path, layout).next().is_some(),
+        plain: false,
     };
-    let found = effects(&tokens, &before, &allowed);
-    problems.extend((found.into_iter()).map(|(line, found)| format!("{path}:{line}: {found}")));
+    let mut found = effects(text, &allowed);
+    // After an error Lean may read on within what the tokens skip. So the
+    // words count in the whole text too, in a plain reading that has neither
+    // literals nor comments, whatever the tokens are. It leaves `SYNTAX` out:
+    // a macro runs code only by a word that this reading has.
+    let plain = text.replace(['"', '\'', '«', '»', '-'], " ");
+    let allowed = Allowed {
+        syntax: true,
+        plain: true,
+        ..allowed
+    };
+    for (line, name, what) in effects(&plain, &allowed) {
+        if !(found.iter()).any(|(at, known, _)| *at == line && known.ends_with(&name)) {
+            found.push((line, name, what));
+        }
+    }
+    let found = found.into_iter();
+    problems.extend(found.map(|(line, name, what)| format!("{path}:{line}: {name} {what}")));
     let (module, imports) = guard::header_imports(&tokens);
     let header = format!("{path} is not a module file: its header has no `module`");
     problems.extend((!module).then_some(header));
@@ -2280,6 +2316,7 @@ mod tests {
             ("@[extern \"a\"] def a := 1", "extern"),
             ("@[export a] def a := 1", "export"),
             ("@[csimp] theorem a : f = g := rfl", "csimp"),
+            ("@[library_suggestions] def a := b", "library_suggestions"),
             ("unsafe def a := 1", "unsafe"),
             ("def a := idbg 1", "idbg"),
             ("register_option a : Nat := {}", "register_option"),
@@ -2402,14 +2439,12 @@ mod tests {
         ] {
             assert_eq!(proof_with(text), [runs(2, word)], "{text}");
         }
-        // No other file may have them, and no comment or string counts.
+        // No other file may have them.
         for file in ["Krepi/Spec/A", "Krepi/SpecTests/A", "externals/Qual/X/A"] {
             let path = format!("verification/{file}.lean");
             let found = scanned(&path, "module\nrun_cmd pure ()\n", "");
             assert_eq!(found, [runs(2, "run_cmd").replace(PROOF, &path)]);
         }
-        let quiet = "-- run_cmd\n/- unsafe -/ def a := \"include_str\"";
-        assert_eq!(proof_with(quiet), Vec::<String>::new());
     }
 
     #[test]
@@ -2430,11 +2465,6 @@ mod tests {
             ("def a := Σ'include_str b", "Σ'include_str"),
             ("def a := fun x => λinclude_str b", "λinclude_str"),
             ("def a := b ≡ c [MODinclude_str d]", "MODinclude_str"),
-            ("def a := b ≡ c [PMODunsafe d]", "PMODunsafe"),
-            ("def a := b ≡ c [SMODunsafe d]", "SMODunsafe"),
-            ("def a := b ≡ c [ZMODunsafe d]", "ZMODunsafe"),
-            ("def a := b =Qunsafe d", "Qunsafe"),
-            ("def a := b =QLunsafe d", "QLunsafe"),
             ("def a := 1mkNode b", "1mkNode"),
             ("def a := 2attribute [init] b", "init"),
             ("def a := 1.run_cmd b", "1.run_cmd"),
@@ -2445,15 +2475,17 @@ mod tests {
         }
         // The libraries have a token that goes on after a bracket, and only a
         // proof can have others.
-        let library = "module\ndef a := b ≡ c [MODinclude_str d] ∧ e =QLunsafe f\n";
-        let found = [runs(2, "MODinclude_str"), runs(2, "QLunsafe")];
-        let found = found.map(|found| found.replace(PROOF, STATEMENT));
-        assert_eq!(scanned(STATEMENT, library, ""), found);
-        let after = "module\ndef a := (fooinclude_str b)\n";
-        assert_eq!(scanned(PROOF, after, ""), [runs(2, "fooinclude_str")]);
+        for end in ["[MOD", "[PMOD", "[SMOD", "[ZMOD", "=Q", "=QL"] {
+            let library = format!("module\ndef a := b {end}unsafe c\n");
+            let found = runs(2, &format!("{}unsafe", &end[1..]));
+            let found = [found.replace(PROOF, STATEMENT)];
+            assert_eq!(scanned(STATEMENT, &library, ""), found);
+        }
+        let after = "module\ndef a := (fooexport b)\n";
+        assert_eq!(scanned(PROOF, after, ""), [runs(2, "fooexport")]);
         assert_eq!(scanned(STATEMENT, after, ""), Vec::<String>::new());
         // A name that Lean reads whole is another one.
-        let names = "def a := [x.run_cmd, prerun_cmd, run_cmd', run_cmd₁, αrun_cmd]";
+        let names = "def a := [x.export, reexport, export', export₁, αexport]";
         assert_eq!(proof_with(names), Vec::<String>::new());
     }
 
@@ -2537,7 +2569,9 @@ mod tests {
     fn what_lean_reads_as_the_scan_does_passes() {
         for text in [
             "-- <-- an arrow, https://-example.com, ]'a' and x\"",
-            "/-- `]'a'`, \"x\", //- a -/ and run_cmd -/\ndef a := 1",
+            "/-- `]'a'`, \"x\", //- a -/ and `export` -/\ndef a := 1",
+            "-- notation, prefix, macro, tactic, init, MMIO, IO, config, node, atom",
+            "/- initialized, elaborated, external, metadata -/ def a := \"macro, IO, export\"",
             "/-! - a list, -b -/",
             "/-- -/\ndef a := 1",
             "/- a /- b -/ c -/ def a := 1",
@@ -2549,10 +2583,10 @@ mod tests {
             "def a := «b c».d.«e» ++ `«b c» ++ x.«d»",
             "def a := f '' s ++ xs[0]' h ++ xs[0]'h ++ g x⁻¹' -- c",
             "def a := (Σ' x, f x, h', h₁' \"c\", hᵢ' /- d -/, é')",
-            "def a := fun y => is_unsafe y + is_unsafe - (x) has_export",
+            "def a := fun y => is_export y + is_export - (x) has_export",
             "def a := fun y => strip_prefix y ++ my_notation",
             "def a (eval : Nat) := eval % 2 + (id x).node_count + x.atoms",
-            "def a (config oracles : Nat) := x + config",
+            "def a (config exports : Nat) := x + config",
             "def a := x.ioAttribute[init]",
             "def a := xs.map (init := 0) (f := g)",
             "@[simp, reducible] def a := b[init]",
@@ -2572,6 +2606,45 @@ mod tests {
             let found = Vec::from_iter(found.iter().filter(|found| !import(found)));
             assert_eq!(found, Vec::<&String>::new(), "{text}");
         }
+    }
+
+    #[test]
+    fn a_word_that_runs_code_fails_in_a_string_and_a_comment_too() {
+        for (line, text, name) in [
+            // Lean reads on after the `}` of a part that is no term, and at the
+            // next white space where the name of a declaration is none.
+            (3, "def a := s!\"{1 +}\nrun_cmd x\n\"", "run_cmd"),
+            (3, "def \"a\nrun_cmd x\n\" := 1", "run_cmd"),
+            (3, "def /-- a\nrun_cmd x\ndef z := 1\n-/ b := 1", "run_cmd"),
+            (3, "def [/- a\nrun_cmd x\ndef z := 1\n-/ b] := 1", "run_cmd"),
+            (4, "def a.{\"x\ndef y := 1\nrun_cmd x\n\"} := 1", "run_cmd"),
+            (3, "theorem [«a\nrun_cmd x\n»] := 1", "run_cmd"),
+            // Whether an error comes before it or not.
+            (2, "-- the command `run_cmd`", "run_cmd"),
+            (2, "/-- What `by_elabq` does. -/\ndef a := 1", "by_elabq"),
+            (2, "def a := \"initialize\"", "initialize"),
+            (2, "def a := r\"xelab.\"", "xelab."),
+            (2, "def a := 'x' -- #eval x", "eval"),
+            (2, "def a := f -- eval% x", "eval"),
+            (2, "-- @[simp, «init» f]", "init"),
+            (2, "/- attribute [local tactic f] g -/", "tactic"),
+            (2, "-- meta def a := 1", "meta"),
+            (2, "-- set_option doc.verso true", "doc.verso"),
+            (2, "-- set_option xdoc.verso true", "xdoc.verso"),
+            (2, "-- x (oracle := y)", "oracle"),
+            (2, "-- linarith («config» := y)", "config"),
+            (2, "-- x.mkNodes", "x.mkNodes"),
+            (2, "-- pure ⟨.«node» x y z⟩", "node"),
+            (2, "-- f IO.RealWorld", "IO.RealWorld"),
+        ] {
+            let text = format!("module\n{text}\n");
+            for path in [PROOF, STATEMENT] {
+                let found = [format!("{path}:{line}: {name} {HIDDEN}")];
+                assert_eq!(scanned(path, &text, ""), found, "{text}");
+            }
+        }
+        // The two readings report a word of one line once.
+        assert_eq!(proof_with("run_cmd x -- run_cmd"), [runs(2, "run_cmd")]);
     }
 
     #[test]
