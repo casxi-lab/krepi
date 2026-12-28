@@ -4,6 +4,7 @@ public import Krepi.Statements.Ipc.Ends
 public import Krepi.Proofs.Ipc.Refinement.EndReadsLemmas
 public import Krepi.Proofs.Ipc.Refinement.WaitStepLemmas
 import Mathlib.Util.CountHeartbeats
+public import Krepi.Proofs.Capabilities.Refinement.RemoveSpecLemmas
 import Krepi.Proofs.Capabilities.CloseLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsLookupLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsPartLemmas
@@ -311,7 +312,7 @@ theorem drain_step_spec : DrainStep := by
 
 /-- The close of a reply capability that the lookup finds succeeds, and changes of the object table
 the record of a process alone. -/
-private theorem close_reply_fwd {a : Krepi.Spec.Capabilities.State} {p : ObjectRef} {hd : UInt64}
+theorem close_reply_fwd {a : Krepi.Spec.Capabilities.State} {p : ObjectRef} {hd : UInt64}
     {f : Found} (hw : a.WellFormed) (hl : a.LinksMatch) (hu : a.UsageCovers)
     (hf : a.lookupFor p hd .reply = .ok f) :
     ∃ u, a.close p hd = .ok u ∧ Credited a u p.slot.toNat := by
