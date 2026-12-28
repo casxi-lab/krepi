@@ -491,8 +491,8 @@ const EFFECTS: &[&str] = &[
 /// `cbv_simproc` and `register_builtin_option` of Lean, what gives a value the
 /// type of another in a pure term, and the tactics that run rules of a file.
 const PARTS: &[&str] = &[
-    // Lean: `ShareCommon` and `shareCommon`, and a field of a linter.
-    "_elab elab_ simproc sevalproc builtin_ hareCommon prevState",
+    // Lean: `ShareCommon` and `shareCommon`, and what reads a state of a linter.
+    "_elab elab_ simproc sevalproc builtin_ hareCommon prevState preState",
     // Aesop, and the tactics of Mathlib that take its rules by another name.
     "aesop finiteness restrict_tac arith_mult",
 ];
@@ -2702,6 +2702,7 @@ mod tests {
             (2, "-- set_option sat.«solver» \"x\"", "sat.solver"),
             (2, "-- set_option «doc».verso true", "doc.verso"),
             (3, "/- open Lean\n#guard f x.prevState -/", "x.prevState"),
+            (3, "/- open Lean\n#guard f x.preState -/", "x.preState"),
         ] {
             let text = format!("module\n{text}\n");
             let what = match name {

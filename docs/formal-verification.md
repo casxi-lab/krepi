@@ -2375,8 +2375,9 @@ interpolated string reads them:
   write a file or, as `doc.verso`, elaborate what documentation holds, the
   names with which a macro builds syntax without a quotation, such as
   `mkNode`, `Syntax` or `Lean.Parser`, `aesop` and the tactics of Mathlib
-  that take its rules, which can be functions of a file, and `ShareCommon`
-  and `prevState`, by which a pure term takes a value for one of another type;
+  that take its rules, which can be functions of a file, and `ShareCommon`,
+  `prevState` and `preState`, by which a pure term takes a value for one of
+  another type;
 - a word counts in guillemets too, and where Lean ends a number, a field or
   a symbol before it, as in `2elab`, `x.1.elab`, `0#u8elab` and `[MODelab`.
   A few are ordinary names but in one place: `init`, `tactic` and `macro`
@@ -5626,9 +5627,10 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   every one, and none sees a cast by a false equation. A theorem with an error
   or `sorry` gives such an equation to the rest of its file, and Lean goes on
   to the `#guard` below it: only the failed build tells, which code that runs
-  in it could hide. So no list of words keeps a file from running code, and the
-  review of a hand-written file, above all of the terms of a `#guard`, must
-  look for these.
+  in it could hide, and with `sorry` the build of a planned proof module does
+  not fail. So no list of words keeps a file from running code, and the review
+  of a hand-written file, above all of the terms of a `#guard`, must look for
+  these.
 - The gate checks that each theorem of an obligation exists in a proof module
   of the target with admitted axioms, and that it is registered once, but
   neither that the obligations list every theorem that they should nor that a
