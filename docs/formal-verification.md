@@ -2372,9 +2372,11 @@ interpolated string reads them:
   `implemented_by` and `csimp`, `#eval` in any form and the commands `#…`
   that run code, start a program or ask a server, the options of
   `linarith` whose values Lean runs, options of Lean that start a program,
-  write a file or, as `doc.verso`, elaborate what documentation holds, and
-  the names with which a macro builds syntax without a quotation, such as
-  `mkNode`, `Syntax` or `Lean.Parser`;
+  write a file or, as `doc.verso`, elaborate what documentation holds, the
+  names with which a macro builds syntax without a quotation, such as
+  `mkNode`, `Syntax` or `Lean.Parser`, `aesop` and the tactics of Mathlib
+  that take its rules, which can be functions of a file, and `ShareCommon`
+  and `prevState`, by which a pure term takes a value for one of another type;
 - a word counts in guillemets too, and where Lean ends a number, a field or
   a symbol before it, as in `2elab`, `x.1.elab`, `0#u8elab` and `[MODelab`.
   A few are ordinary names but in one place: `init`, `tactic` and `macro`
@@ -2384,8 +2386,8 @@ interpolated string reads them:
   after a dot;
 - `meta` appears only as `meta import` in the header of a file below
   `Krepi/SpecTests/`. A module of `Lean`, `Lake` or `Qq` is imported, and
-  `IO` named, which a `#guard` could run, only where the layout names the
-  module, the driver of the
+  `IO`, `Lean` or `Aesop` named, whose functions a `#guard` could run, only
+  where the layout names the module, the driver of the
   [differential random tests](#differential-random-tests);
 - `macro`, `macro_rules`, `syntax`, `notation` and their relatives, which
   change how Lean reads what follows, appear only below `Krepi/Proofs/`;
@@ -2394,25 +2396,28 @@ interpolated string reads them:
   string that is no term, or within the string or the comment that stands in
   the place of the name of a declaration. So the text is read a second time as
   if it had none of them. There a word counts wherever it is in a name, as in
-  `xrun_cmd`, but `elab`, `initialize`, `extern` and `meta`, with which
-  ordinary words begin, only at its end. Not counted there are `export` and
-  `IO`, which run nothing alone, and `macro`, `notation` and their relatives,
-  since what a macro expands to is in the text. The words that count in one
-  place alone are looked for there across comments and quotes, so no comment
-  stands in a list of attributes or between `attribute` and its list, where it
-  could hide the end of the list or its beginning; that Lean reads on so is
-  taken from its sources, not from a run. A comment that has to name a word of
-  the lists describes it instead;
+  `xrun_cmd`, but `elab`, `initialize`, `extern`, `meta` and `macro`, with
+  which ordinary words begin, only at its end. Not counted there are `export`,
+  `IO` and `Lean`, which run nothing alone, `notation`, `syntax` and their
+  relatives, which expand to text of the file, and in a proof `macro`, which it
+  may have. The words that count in one place alone are looked for there across
+  comments and quotes, so no comment stands in a list of attributes or between
+  `attribute` and its list, where it could hide the end of the list or its
+  beginning; that Lean reads on so is taken from its sources, not from a run. A
+  quote in a list of attributes could hide its end too, so after one, as in
+  `@[rust_fun "…"]`, the rest of the file counts as in the list: write `foldl f
+  0` for the argument `(init := 0)` and `<|` for `$` there. A comment that has
+  to name a word of the lists describes it instead;
 - what the rules skip has to be what Lean skips. A comment, a string, a
   character and a name in guillemets begin after white space, an open bracket
-  or a comma, or as in `s!"…"`: after another character, Lean may read a
-  longer token, as in `x//-1`, `xs[0]'a'` and `x...'"'`. Each has its end and
-  only the escapes of a plain literal: after the error in one that it refuses,
-  Lean reads on within it, and a command hidden there runs. It can end the
-  process with status 0, so that status does not say that a file had no error.
-  No string is in the `{}` of another, and right after `/--` or `/-!` comes
-  neither a comment, which Lean skips before it reads the text, nor a tab, at
-  which it stops;
+  or a comma, or as in `s!"…"`: after another character, Lean may read a longer
+  token, as in `x//-1`, `xs[0]'a'` and `x...'"'`. Each but a comment has its
+  end and only the escapes of a plain literal: after the error in one that it
+  refuses, Lean reads on within it, and a command hidden there runs. It can end
+  the process with status 0, so that status does not say that a file had no
+  error. No string is in the `{}` of another, and right after `/--` or `/-!`
+  comes neither a comment, which Lean skips before it reads the text, nor a
+  tab, at which it stops;
 - a string of a proof, which could be a token of a notation there, holds no
   quote, guillemet, backslash, `--` or `/-`, and does not end as `(-`, `(/`
   or `(r`, with which such a token could hide what follows it;
@@ -2424,8 +2429,8 @@ A file that is refused is written otherwise: with a space before the literal
 or the comment, a string within a string bound to a name before, the options
 of `linarith` given one by one, other words in a comment, and another name for
 a constant called `node` or `oracle`. No harmless use of a word is excepted,
-such as the attribute `@[elab_as_elim]`, `simp -simprocs`, a rule that is
-`unsafe` to `aesop`, or `export`: a proof does without it.
+such as the attribute `@[elab_as_elim]`, `simp -simprocs`, `aesop` without a
+rule of the file, or `export`: a proof does without it.
 
 The `lean` step also reads the `lakefile.toml` of each project, which must
 be a tracked UTF-8 regular file and has only the keys of `LAKE_KEYS` in
@@ -5611,12 +5616,19 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   has no comparator, so it compares the terms of the stages of the targets
   alone; no such run is evidence.
 - The [source rules](#source-rules) read the words of their lists, not what
-  Lean makes of a file, so a file can run code that they do not see. A macro
-  or a notation of a proof may read what follows in another way or build what
-  the lists name out of parts. A command, tactic, attribute or parser of the
+  Lean makes of a file, so a file can run code that they do not see. A macro or
+  a notation of a proof may read what follows in another way or build what the
+  lists name out of parts. A command, tactic, attribute or parser of the
   libraries that is on no list may run what a file gives it, or read its text
-  as no tokens. And pure terms are evaluated, as by `#guard`. The review of a
-  hand-written file must look for these.
+  as no tokens. And Lean evaluates pure terms, as by `#guard`, which act as
+  `IO` does, without its name, where a value of one type is taken for one of
+  another. The lists have the two known ways to that in the libraries, not
+  every one, and none sees a cast by a false equation. A theorem with an error
+  or `sorry` gives such an equation to the rest of its file, and Lean goes on
+  to the `#guard` below it: only the failed build tells, which code that runs
+  in it could hide. So no list of words keeps a file from running code, and the
+  review of a hand-written file, above all of the terms of a `#guard`, must
+  look for these.
 - The gate checks that each theorem of an obligation exists in a proof module
   of the target with admitted axioms, and that it is registered once, but
   neither that the obligations list every theorem that they should nor that a
