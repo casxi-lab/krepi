@@ -66,8 +66,9 @@ state for the tooling taken from the CAS project.
   the target holds it; it reaches the generated modules of the target alone;
   it holds premises of one provider alone; no two copies of a premise share
   a full name, and a parameter shares its written name with no copy and no
-  other parameter; and no copy may read a parameter, which only the premise
-  binds.
+  other parameter; no copy may read a parameter, which only the premise
+  binds; and no other formal target lists the proof module of the theorem or
+  one that imports the premise.
 - The Lean text is read through the tokens of `lean.rs` in place of a
   scanner of its own, to which every line that starts with documentation, an
   attribute or `#` began a command. Here a line begins one only when it
@@ -82,7 +83,8 @@ state for the tooling taken from the CAS project.
   names of several parts among them. A file is refused where a scope begins
   or ends within a line or ends under another name, where a name has a
   letter that the tokens leave out, or where Lean may read other tokens than
-  `lean.rs`, as in `//-1`, `]'a'` and `2def`.
+  `lean.rs`, as in `//-1`, `]'a'` and `2def`; the source rules share this
+  reading (`misread` and `apart` of `lean.rs`).
 - The terms are those of the proposition on the statement side: for the
   proving target the body of the statement, where the CAS project printed the
   type of the theorem; the audit of the target checks that this type is the
@@ -135,8 +137,16 @@ New are `a_copy_that_the_scan_cannot_follow_differs`,
 Lean project, `inventory::tests::the_text_of_a_premise_is_compared_in_the_check`,
 `base::tests::the_premises_are_compared_outside_the_lanes`,
 `base::tests::a_merge_without_the_conclusion_of_the_premises_is_not_verified`,
-`merge::tests::a_waiver_of_the_target_that_takes_a_premise_leaves_it_uncompared` and
-`merge::tests::a_premise_of_a_rejected_target_leaves_the_merge_rejected`.
+`merge::tests::a_waiver_of_the_target_that_takes_a_premise_leaves_it_uncompared`,
+`merge::tests::a_premise_of_a_rejected_target_leaves_the_merge_rejected` and
+`a_restated_theorem_of_a_module_of_two_targets_fails`, with those of the terms
+that a lane prints:
+`comparator::tests::the_comparator_prints_the_premises_of_its_target_after_the_comparison`
+and those after it, and in `merge.rs`
+`the_terms_of_the_lane_and_of_the_target_are_the_same`,
+`a_lane_without_the_terms_of_its_target_is_a_problem`,
+`a_rejected_comparator_leaves_the_merge_rejected` and
+`a_waived_target_needs_no_terms_of_its_lane`.
 
 ## Behaviour changes
 
@@ -149,6 +159,10 @@ Lean project, `inventory::tests::the_text_of_a_premise_is_compared_in_the_check`
   merge of the parts compares the sides. The CAS project compared them in one
   process, as a run of krepi without a part does. Test:
   `merge::tests::the_merge_compares_what_both_targets_printed_of_a_premise`.
+- Each target prints its side again in the comparator run of its lane, from
+  the build whose proofs the comparator judged, and the merge requires the
+  same lines of both prints. The CAS project printed each side once. Test:
+  `merge::tests::the_terms_of_the_lane_and_of_the_target_are_the_same`.
 - A premise is not compared where a waiver covers the target that takes it,
   and a waiver of the other target alone leaves the merge without a
   conclusion; the CAS project had no waivers. Test:

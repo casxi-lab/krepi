@@ -57,6 +57,12 @@
 //! targets are extracted from one commit, so it takes a name that Aeneas gives
 //! in both for one Rust item, and compares generated functions by their types
 //! alone.
+//!
+//! The proofs that count are not those of these stages but those of the
+//! lanes, which `leanchecker` and the comparator judge. So the comparator run
+//! of the lane of each target prints its side once more, and [`compared`]
+//! requires the same lines of both prints ([`Lanes`]). A run that has no
+//! comparator compares the sides alone.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -1323,25 +1329,88 @@ fn difference(a: &str, b: &str) -> String {
     format!("…{}… against …{}…", part(a), part(b))
 }
 
+/// What the lanes `printed` of the premises from the proofs that they judged,
+/// each side with its target, and whether the comparator verified the unit of
+/// a target, `None` where no lane has that unit.
+pub struct Lanes<'a> {
+    pub printed: Vec<(&'a str, &'a Printed)>,
+    pub judged: &'a dyn Fn(&str) -> Option<bool>,
+}
+
+/// Each side of a premise that was printed: its definition, the side and the
+/// target that printed it.
+type Sides<'a> = BTreeMap<(&'a str, PremiseSide, &'a str), Vec<&'a Printed>>;
+
+/// The sides `printed`, each with its target.
+fn sides<'a>(printed: &[(&'a str, &'a Printed)]) -> Sides<'a> {
+    let mut sides = Sides::new();
+    for (target, side) in printed {
+        let of = (side.definition.as_str(), side.side, *target);
+        sides.entry(of).or_default().push(side);
+    }
+    sides
+}
+
+/// The problems of the `sides` of one premise that the target `name` printed
+/// in `place`: there twice, or without a line that Lean counted.
+fn torn(name: &str, sides: &[&Printed], place: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let times = sides.len();
+    found.extend((times > 1).then(|| format!("{name} printed its side {times} times{place}")));
+    for side in sides.iter().filter(|side| side.count != side.lines.len()) {
+        let (count, lines) = (side.count, side.lines.len());
+        found.push(format!(
+            "{name} printed {count} lines{place}, and {lines} are left"
+        ));
+    }
+    found
+}
+
+/// The problems of the sides of one premise that the verified target `name`
+/// printed in its part, `own`, and in its lane, `judged`, where the
+/// comparator judged its proofs: the lines of both must be the same, as both
+/// builds are of one commit.
+fn beside(name: &str, own: &[&Printed], judged: &[&Printed]) -> Vec<String> {
+    let place = " in its lane";
+    let mut found = torn(name, judged, place);
+    if judged.is_empty() {
+        found.push(format!("{name} printed no side of it{place}"));
+    }
+    if own.is_empty() {
+        found.push(format!("{name} printed no side of it"));
+    }
+    if let ([own], [judged], true) = (own, judged, found.is_empty()) {
+        let line = |side: &Printed, at: usize| side.lines.get(at).cloned().unwrap_or_default();
+        let most = own.lines.len().max(judged.lines.len());
+        let at = (0..most).find(|at| own.lines.get(*at) != judged.lines.get(*at));
+        found.extend(at.map(|at| {
+            let differ = difference(&line(judged, at), &line(own, at));
+            let at = at + 1;
+            format!("line {at} that {name} printed{place} differs from that of its part: {differ}")
+        }));
+    }
+    found
+}
+
 /// The problems of the premises of `targets` in the terms that each target
 /// `printed`, and why each other premise was not compared: a target of it is
 /// not `verified`, or the target that takes it is `waived`. Where only the
 /// one that proves it is waived, the premise has no basis, which is a
 /// problem, as are a premise that no other target proves, a side that is
-/// missing, not whole or there twice, and one of no premise.
+/// missing, not whole or there twice, and one of no premise. With `lanes`,
+/// each target of a premise that is verified and not waived must also have
+/// printed the same side in its lane, unless the comparator rejected it.
 pub fn compared(
     layout: &Layout,
     targets: &[Target],
     waived: &BTreeSet<String>,
     verified: &dyn Fn(&str) -> bool,
     printed: &[(&str, &Printed)],
+    lanes: Option<&Lanes>,
 ) -> (Vec<String>, BTreeMap<String, String>) {
     let (mut problems, mut left) = (Vec::new(), BTreeMap::new());
-    let mut sides = BTreeMap::<_, Vec<&Printed>>::new();
-    for (target, side) in printed {
-        let of = (side.definition.as_str(), side.side, *target);
-        sides.entry(of).or_default().push(side);
-    }
+    let mut parts = sides(printed);
+    let mut judged = sides(lanes.map_or(&[], |lanes| &lanes.printed));
     for (consumer, premise, provider) in links(targets) {
         let definition = &premise.definition;
         let Some(provider) = provider else {
@@ -1355,21 +1424,15 @@ pub fn compared(
         ];
         let given = given.map(|(target, side)| {
             let of = (definition.as_str(), side, target.name.as_str());
-            (target, sides.remove(&of).unwrap_or_default())
+            let own = parts.remove(&of).unwrap_or_default();
+            (target, own, judged.remove(&of).unwrap_or_default())
         });
         let mut found = Vec::new();
-        for (target, sides) in &given {
-            let (name, times) = (&target.name, sides.len());
-            found.extend((times > 1).then(|| format!("{name} printed its side {times} times")));
-            for side in sides.iter().filter(|side| side.count != side.lines.len()) {
-                let (count, lines) = (side.count, side.lines.len());
-                found.push(format!(
-                    "{name} printed {count} lines, and {lines} are left"
-                ));
-            }
+        for (target, sides, _) in &given {
+            found.extend(torn(&target.name, sides, ""));
         }
-        let unverified = given.iter().find(|(target, _)| !verified(&target.name));
-        let [(_, ours), (_, theirs)] = &given;
+        let unverified = given.iter().find(|(target, ..)| !verified(&target.name));
+        let [(_, ours, _), (_, theirs, _)] = &given;
         if waived.contains(&consumer.name) {
             let why = format!("a waiver covers the target {}", consumer.name);
             left.insert(definition.clone(), why);
@@ -1379,7 +1442,7 @@ pub fn compared(
             found.push(format!(
                 "a waiver covers the target {proved} that proves it and not {taken}: {both}"
             ));
-        } else if let Some((target, _)) = unverified {
+        } else if let Some((target, ..)) = unverified {
             let why = format!("the target {} is not verified", target.name);
             left.insert(definition.clone(), why);
         } else if let ([ours], [theirs]) = (&ours[..], &theirs[..]) {
@@ -1388,15 +1451,40 @@ pub fn compared(
                 found = differences(layout, premise, ours, theirs);
             }
         } else {
-            let absent = given.iter().filter(|(_, sides)| sides.is_empty());
-            found.extend(absent.map(|(t, _)| format!("{} printed no side of it", t.name)));
+            let absent = given.iter().filter(|(_, sides, _)| sides.is_empty());
+            found.extend(absent.map(|(t, ..)| format!("{} printed no side of it", t.name)));
+        }
+        // Without lanes, no target is asked for another print.
+        let asked = |target: &Target| {
+            let judged = lanes.filter(|_| !waived.contains(&target.name) && verified(&target.name));
+            judged.map(|lanes| (lanes.judged)(&target.name))
+        };
+        for (target, own, judged) in &given {
+            let name = &target.name;
+            match asked(target) {
+                None => {}
+                Some(Some(true)) => {
+                    let mut more = beside(name, own, judged);
+                    more.retain(|more| !found.contains(more));
+                    found.extend(more);
+                }
+                Some(Some(false)) => {
+                    let why = format!("the comparator did not verify the target {name}");
+                    left.entry(definition.clone()).or_insert(why);
+                }
+                Some(None) => found.push(format!("no unit comparator/{name} printed it")),
+            }
         }
         problems.extend(found.iter().map(|found| premise.problem(consumer, found)));
     }
-    problems.extend(sides.into_keys().map(|(definition, side, target)| {
-        let side = word(&side);
-        format!("target {target}: it printed the side {side} of {definition}, which it has not")
-    }));
+    for (sides, place) in [(parts, ""), (judged, " in its lane")] {
+        problems.extend(sides.into_keys().map(|(definition, side, target)| {
+            let side = word(&side);
+            format!(
+                "target {target}: it printed the side {side} of {definition}{place}, which it has not"
+            )
+        }));
+    }
     (problems, left)
 }
 
@@ -2619,8 +2707,14 @@ const.Nat[]|const.N-t[]|line 1 not whole or not in its place";
         let alone = "only q printed value copy#3 (Krepi.Statements.P.Agrees)".to_string();
         assert!(against("Adds", &adds, &adds[..adds.len() - 1]).contains(&alone));
         // A premise that no other target proves is a problem, not left out.
-        let (found, left) =
-            super::compared(&LAYOUT, &targets[1..], &BTreeSet::new(), &|_| true, &[]);
+        let (found, left) = super::compared(
+            &LAYOUT,
+            &targets[1..],
+            &BTreeSet::new(),
+            &|_| true,
+            &[],
+            None,
+        );
         assert_eq!((found.len(), left.len()), (PREMISES.len(), 0));
         let more = against("Adds", &adds[..1], &adds);
         assert!(more.len() == SHOWN + 1 && more[SHOWN].ends_with(" more differences"));

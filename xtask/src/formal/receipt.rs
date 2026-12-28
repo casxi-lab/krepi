@@ -70,6 +70,15 @@ pub struct Receipt {
 }
 
 impl Receipt {
+    /// What the lane of the receipt printed of premises from the proofs that its
+    /// comparator judged, each with its target.
+    pub fn proved(&self) -> Vec<(&str, &Printed)> {
+        let premises = self.base_record.iter().flat_map(|read| &read.premises);
+        premises
+            .flat_map(|(name, printed)| printed.iter().map(move |p| (name.as_str(), p)))
+            .collect()
+    }
+
     /// What the targets of the receipt printed of premises, each with its target.
     pub fn printed(&self) -> Vec<(&str, &Printed)> {
         let targets = self.proof_targets.iter();

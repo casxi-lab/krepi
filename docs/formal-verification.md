@@ -1398,7 +1398,8 @@ The first four checks judge what the base rounds of the qualification job
 and of the lanes held, from `handwritten`, `left_out` and `lane` of their
 receipts, the fifth the seeds of the parts of the targets, from their
 `part`, and the last what the targets printed of the premises, from
-`proof_targets` ([receipt](#receipt)). Each is `true` in `checks` of the
+`proof_targets` and, in the receipts of the lanes, `base_record`
+([receipt](#receipt)). Each is `true` in `checks` of the
 record when it finds nothing, and each finding is a problem:
 
 - **`coverage`**: each hand-written module that the qualification job
@@ -1432,15 +1433,20 @@ record when it finds nothing, and each finding is a problem:
   that takes it and the one that proves it each printed its side once, with
   as many lines as Lean counted, each whole and in its place, which describe
   each constant that they name and no other; both sides are the same; and no
-  target printed another side. A finding names the premise and where its
-  sides begin to differ. A premise is not compared, which is no finding,
+  target printed another side. Each target also printed its side once in the
+  comparator run of its lane, with the same lines as in its part, so the
+  terms that are compared are those of the proofs that the comparator
+  judged. A finding names the premise and where its sides, or the two prints
+  of a side, begin to differ. A premise is not compared, which is no finding,
   where a waiver that holds covers the target that takes it, or where the
-  unit of one of the two targets is not `VERIFIED`, which the merge judges
-  by the unit; but a waiver of the target that proves it alone is a finding,
-  since what the other target assumes then rests on nothing: a waiver must
-  cover both. The check is `null` where it finds nothing and a premise
-  was not compared, or the registry has none; `premises` of the record says
-  why each was not.
+  unit of one of the two targets, or its `comparator/<target>`, is not
+  `VERIFIED`, which the merge judges by the unit; but a waiver of the target
+  that proves it alone is a finding, since what the other target assumes then
+  rests on nothing: a waiver must cover both. A target that no waiver covers
+  and whose two units are `VERIFIED` has a finding without its side in its
+  lane, as has one without a unit `comparator/<target>`. The check is `null`
+  where it finds nothing and a premise was not compared, or the registry has
+  none; `premises` of the record says why each was not.
 
 Without the receipt of the qualification job, which is a problem already,
 the first four checks are `false`.
@@ -3837,6 +3843,14 @@ premise says what the other target proves:
   targets compares them itself and is `REJECTED` where they differ, whatever
   its units conclude; a run that judges one of them compares nothing.
 
+The terms are printed in both places where a target is built: in its part,
+as above, and in the comparator run of its lane, from the build whose proofs
+`leanchecker` and the [comparator](#comparator) judged. The merge requires
+the same lines of both prints of a target, so it finds a module that states
+one thing where its proof is judged and another where its terms are compared.
+A run without `--shard` has no comparator, and prints in the stage of the
+target alone.
+
 The text of a copy is that of its original from its documentation comment to
 the next command, which asks this of the module of a premise:
 
@@ -3856,8 +3870,7 @@ extracted from one commit with the same tools, which the merge requires.
 Neither may have a directory `models`, whose files the generated functions
 import: an instance or a macro in one could change what a function means and
 not its type. [Limitations](#limitations) says what neither check shows. No
-target of the kernel takes a premise, and none may while the proofs and the
-terms come from two builds that no check compares.
+target of the kernel takes a premise that another one proves.
 
 ## Mutants
 
@@ -4246,10 +4259,9 @@ whose generated declaration stays a declaration.
 
 `lease` is formal too, with one theorem, three mutants and one part of
 1,000 s. It takes three [premises](#premises) on functions that `calibration`
-proves, one of them cut, so a calibration prints and compares the terms of both
-sides. No check compares the build that proves a statement with the one that
-prints its terms, so a calibration that passes does not let a target of the
-kernel take a premise ([limitations](#limitations)).
+proves, one of them cut, so a calibration prints the terms of both sides, each
+in its part and in its lane, and compares them. No other run does so while no
+target of the kernel takes a premise.
 
 `cargo xtask formal run --calibration` runs the gate in the layout of the
 calibration target: the gate inputs and the qualification of the tools,
@@ -5509,12 +5521,13 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   ported from the legacy tree, is unverified until a target proves it.
 - The check of the [premises](#premises) says that a registered premise and
   the statement of the other target are the same proposition, and no more.
-  The review of the statements must settle whether a theorem of the target
-  assumes what should be a registered premise and is none, another
-  proposition than the registered one, or a parameter of it for another value
-  than the definition of the other target, and whether `function` is the
-  function that the statement is about. The comparison of the terms does not
-  show whether a parameter is explicit, nor attributes such as
+  No check reads what a theorem assumes: the review of the statements must
+  settle whether a theorem of the target assumes what should be a registered
+  premise and is none, another proposition than the registered one, such as
+  one with its name in another namespace, or a parameter of it for another
+  value than the definition of the other target, and whether `function` is
+  the function that the statement is about. The comparison of the terms does
+  not show whether a parameter is explicit, nor attributes such as
   `@[reducible]`, none of which changes the proposition, nor compiled code,
   on which only a native decision would rest. It takes generated declarations
   of one name and type for one Rust item, and one name in two bodies for one
@@ -5522,8 +5535,8 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   refuses ([proof targets](#proof-targets)). It refuses a faithful premise
   where the statement reaches a definition of the other target that its text
   does not name, such as an instance, a theorem of that target, a private
-  constructor of a copy, a generated function whose name begins with `_` or
-  a type that only one target cuts, where the statement declares a helper by
+  constructor of a copy, a generated function whose name begins with `_` or a
+  type that only one target cuts, where the statement declares a helper by
   `where`, whose name begins with that of the statement, and where a copy
   uses `panic!`, `unreachable!` or `assert!`, whose terms hold their line. It
   also refuses one that names two generated declarations whose names differ
@@ -5538,16 +5551,19 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   memory, such as the hash of a name, which `unsafe` code can forge: the
   comparator of the lane judges the proof on terms that it reads from an
   export.
-- The proof of a statement and the terms of a premise come from two builds of
-  one text: the base round proves it in the stage of the lane, which
-  `leanchecker` and the comparator judge, and the target prints the terms in
-  its own stage, where its audit checks the types of its theorems. No check
-  compares the two, so a module whose terms depend on the directory of its
-  build could state one thing in each. The audit of the target stops only
-  what is not meant: a proof module can rewrite it by a macro or an
-  elaborator that it exports, and neither `leanchecker` nor the comparator
-  reads that stage. This must be closed before a target of the kernel takes a
-  premise: no check would refuse the first one that is registered.
+- The proof of a statement and the terms of a premise that are compared come
+  from two builds of one text, that of the lane, which `leanchecker` and the
+  comparator judge, and that of the part of the target. Two things keep them
+  alike. The [source rules](#source-rules) are the main one: no hand-written
+  file may run code while Lean builds it. They read words, by the lists of
+  the pinned versions, and not what a macro or a tactic of a library does.
+  The other is the comparison of what the target prints in both places, which
+  finds only a difference: code that ran in both builds alike could replace
+  the `.olean` files of the generated modules, before a statement loads them,
+  by ones of the same types and other bodies, and the terms show generated
+  functions by their types alone. A run without `--shard` or with `--target`
+  has no comparator, so it compares the terms of the stages of the targets
+  alone; no such run is evidence.
 - The gate checks that each theorem of an obligation exists in a proof module
   of the target with admitted axioms, and that it is registered once, but
   neither that the obligations list every theorem that they should nor that a
