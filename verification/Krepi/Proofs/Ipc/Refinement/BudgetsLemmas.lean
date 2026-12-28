@@ -4,16 +4,18 @@ public import Krepi.Proofs.Ipc.LedgerStepLemmas
 public import Krepi.Proofs.Ipc.Refinement.TransactEntryLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.BudgetLedger.StateLemmas
+import Krepi.Proofs.Ipc.EndSoundLemmas
 import Krepi.Proofs.Ipc.OneUserLemmas
 import Krepi.Proofs.Ipc.Refinement.LedgerPartLemmas
+import Krepi.Proofs.Ipc.StepSoundLemmas
 
 /-!
 # IPC: the state after a transaction, and its budgets
 
 `after_cases` tells a transaction that is done, whose state after it a write entry gives
 (`stepIn_of_next`), from one that is not, which leaves that of `Op.left`: the state
-before it, but for the calls that a receive refused (`left_cases`). Between them the
-ledger layer only moves (`after_moves`). At rest the record table of the code holds the
+before it, but for the calls that a receive refused (`left_cases`). Both states are sound
+(`next_sound`, `left_sound`), and the ledger layer only moves to them (`after_moves`). At rest the record table of the code holds the
 records of the state and cleared ones beyond (`records_at_rest`), so what it holds of the
 budgets, its caps and its totals are those of the state. `lending_of_closed` joins them
 into the conclusion of the statement on lending.
@@ -75,6 +77,17 @@ theorem left_cases (o : Op) (s : State) :
       · exact .inr ⟨_, _, rfl⟩
     · exact .inl rfl
   | _ => exact .inl rfl
+
+/-- The state of the specification is sound, -/
+theorem next_sound (hs : s.Sound own) (hG : Given own o env x s) (h : o.next s = .ok s') :
+    s'.Sound own :=
+  have ⟨_, h⟩ := stepIn_of_next hG h
+  StepSoundLemmas.step_sound hs h
+
+/-- and so is the state that an entry leaves when its own result is not written back. -/
+theorem left_sound (hs : s.Sound own) : (o.left s).Sound own := by
+  rcases left_cases o s with h | ⟨_, _, h⟩ <;> rw [h]
+  exacts [hs, EndSoundLemmas.afterRefusals_sound hs]
 
 private theorem afterRefusals_ledger (i n : Nat) (s : State) :
     (s.afterRefusals i n).ledger = s.ledger := by

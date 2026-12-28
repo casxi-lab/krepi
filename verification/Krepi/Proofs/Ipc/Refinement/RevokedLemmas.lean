@@ -9,6 +9,7 @@ import Krepi.Proofs.Ipc.Refinement.EndFatesLemmas
 import Krepi.Proofs.Ipc.Refinement.PartsLemmas
 import Krepi.Proofs.Ipc.Refinement.StandsLemmas
 import Krepi.Proofs.Ipc.Refinement.TransactPremiseLemmas
+import Krepi.Proofs.Ipc.StepSoundLemmas
 
 /-!
 # IPC: a transaction and the waits through a subtree that is revoked
@@ -17,9 +18,8 @@ From values at rest the settlement of a call or of a receive that waits succeeds
 specification (`settle_ok_of_rests`), a delivered call since its withdrawal does
 (`endDelivered_ok_of_sound`). A settlement with `Revoked` that is done takes its thread
 out of the subtree and leaves every other thread as it was (`revokedAt_of_settle`).
-`rev_of_closed` joins them into the conclusion of the statement on revocation, with two
-facts of the specification as premises: that no write entry puts a thread into the
-subtree, and what a step of the revocation keeps.
+`rev_of_closed` joins them into the conclusion of the statement on revocation, with what
+the specification says of every write entry and of a step of the revocation.
 -/
 
 @[expose] public section
@@ -27,7 +27,6 @@ subtree, and what a step of the revocation keeps.
 open KrepiGen.Ipc
 open Krepi.Spec Krepi.Spec.Ipc
 open Krepi.Spec.Capabilities (EntryRef)
-open Krepi.SpecProperties.Ipc (NoNewThrough RevokeStepSound)
 open Krepi.Statements Krepi.Statements.Ipc
 open Krepi.Statements.Ipc.Caps (entryRefOf)
 open Krepi.Statements.Ipc.Objects (refOf)
@@ -148,8 +147,7 @@ theorem revokedAt_of_settle (hs : s.Sound own) (hs' : s'.Sound own) (hm : s.Mark
 /-! ## Any transaction -/
 
 /-- The conclusion of the statement on revocation, of what a transaction leaves. -/
-theorem rev_of_closed (hN : NoNewThrough) (hV : RevokeStepSound) (hR : Rests own x s)
-    (hG : Given own o env x s) (hM : s.Marked r)
+theorem rev_of_closed (hR : Rests own x s) (hG : Given own o env x s) (hM : s.Marked r)
     (hc : Closed own o env keep point x s a done x') :
     ∃ s', Rests own x' s' ∧ After o keep point s done s' ∧
       (∀ c thread entry now, o = .settle thread (.Revoked entry) now →
@@ -166,7 +164,7 @@ theorem rev_of_closed (hN : NoNewThrough) (hV : RevokeStepSound) (hR : Rests own
   obtain ⟨y, s', hE, hR', hA, hw⟩ := hc
   have hs := hR.2.2.2
   refine ⟨s', hR', hA, ?_, fun i ht => ?_, fun hm hn caps' v h =>
-    (hV own s' r caps' v hR'.2.2.2 hm hn h).2.1⟩
+    (StepSoundLemmas.revoke_step_sound hR'.2.2.2 hm hn h).2.1⟩
   · rintro c thread entry now rfl hr ht -
     obtain ⟨s₁, h⟩ := settle_ok_of_rests hR hG.2.1 ht.1 (.revoked (entryRefOf entry)) (word64 now)
     have hn : (Op.settle thread (.Revoked entry) now).next s = .ok s₁ := by
@@ -196,7 +194,7 @@ theorem rev_of_closed (hN : NoNewThrough) (hV : RevokeStepSound) (hR : Rests own
       cases h
   · rcases after_cases hA with ⟨-, ho⟩ | ⟨-, rfl, -⟩
     · obtain ⟨e, he⟩ := stepIn_of_next hG ho
-      exact hN own e s s' r hs hM he i ht
+      exact StepSoundLemmas.no_new_through hs hM he ht
     · rcases left_cases o s with h | ⟨_, _, h⟩ <;> rw [h] at ht
       exacts [ht, afterRefusals_through hs ht]
 
