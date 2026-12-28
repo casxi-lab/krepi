@@ -488,8 +488,14 @@ const EFFECTS: &[&str] = &[
 ];
 
 /// What further such words have in them, as `by_elab`, `elab_rules`,
-/// `cbv_simproc` and `register_builtin_option` of Lean.
-const PARTS: &[&str] = &["_elab elab_ simproc sevalproc builtin_"];
+/// `cbv_simproc` and `register_builtin_option` of Lean, what gives a value the
+/// type of another in a pure term, and the tactics that run rules of a file.
+const PARTS: &[&str] = &[
+    // Lean: `ShareCommon` and `shareCommon`, and a field of a linter.
+    "_elab elab_ simproc sevalproc builtin_ hareCommon prevState",
+    // Aesop, and the tactics of Mathlib that take its rules by another name.
+    "aesop finiteness restrict_tac arith_mult",
+];
 
 /// The letters with which tokens of Mathlib, such as `[MOD`, and of Qq, such as
 /// `=QL`, end. After their first characters a name of a file may begin too.
@@ -547,10 +553,12 @@ const BUILDERS: &[&str] = &[
 const NODES: &[&str] = &["node atom ident"];
 
 /// What names of Lean have between dots that act on the outside or give a
-/// term that lets a pure one do so, which `#guard` would run.
+/// term that lets a pure one do so, which `#guard` would run, and the names
+/// below which Lean and Aesop have the functions and types of metaprograms.
 const ACTIONS: &[&str] = &[
     "IO BaseIO EIO unsafeIO unsafeBaseIO unsafeEIO RealWorld Void readModuleData saveModuleData",
     "CoreM MetaM TermElabM TacticM CommandElabM",
+    "Lean Aesop",
 ];
 
 /// The commands that change how Lean reads what follows: only proofs have
@@ -568,9 +576,12 @@ const SYNTAX: &[&str] = &[
 const WHOLE: &[&str] = &["elab initialize extern meta init tactic macro attribute"];
 
 /// The words that the plain reading leaves out: comments have them, and they
-/// run nothing alone. `export` gives a name, and what names `IO` runs only by
-/// another word of the lists.
-const SPOKEN: &[&str] = &["export IO"];
+/// run nothing alone. `export` gives a name, what names `IO` or `Lean` runs
+/// only by another word of the lists, and the rest expand to text of the file.
+const SPOKEN: &[&str] = &[
+    "export IO Lean",
+    "syntax notation notation3 infix infixl infixr prefix postfix",
+];
 
 /// What the plain reading has in the place of a quote or a guillemet.
 const QUOTE: char = '\u{fffd}';
@@ -647,7 +658,6 @@ fn effects(text: &str, allowed: &Allowed) -> Vec<(usize, String, &'static str)> 
     let aside = |at: usize| {
         allowed.plain && symbol(Some(at + 1)) == Some('/') && before[at + 1] == Some('/')
     };
-    let hides = "in a list of attributes can hide any";
     // The brackets that are open in a list of attributes, whether it has had a
     // quote, after which a `]` may not end it, whether a comment has come after
     // a parenthesis, and the last token that is no quote.
@@ -669,11 +679,11 @@ fn effects(text: &str, allowed: &Allowed) -> Vec<(usize, String, &'static str)> 
             Token::Symbol(QUOTE) => quoted = true,
             Token::Symbol('(') if aside(at + 1) => paren = true,
             // A macro could give it a name that the text has elsewhere.
-            Token::Symbol('$') if open > 0 => found.push((*line, "$".to_string(), hides)),
+            Token::Symbol('$') if open > 0 => found.push((*line, "$".to_string(), HIDES)),
             Token::Symbol('/')
                 if aside(at) && (open > 0 && !quoted || last.is_some_and(attribute)) =>
             {
-                found.push((*line, "a comment".to_string(), hides));
+                found.push((*line, "a comment".to_string(), HIDES));
             }
             _ => {}
         }
@@ -708,12 +718,12 @@ fn effects(text: &str, allowed: &Allowed) -> Vec<(usize, String, &'static str)> 
             || (open > 0 && among(ATTRIBUTES, &|word| ends(&name, word, false)))
             || (among(BUILDERS, &segment) && !imports)
             || (symbol(last) == Some('.') && among(NODES, &|word| word == node))
-            || (among(ACTIONS, &segment) && !allowed.actions)
+            || (among(ACTIONS, &segment) && !allowed.actions && !imports)
             || (ends(&name, "meta", beside) && !(allowed.meta && word(Some(at + 1)) == "import"))
         {
             [RUNS, HIDDEN][usize::from(allowed.plain)]
         } else if !allowed.syntax && among(SYNTAX, &|word| ends(&name, word, beside)) {
-            "changes the syntax outside the proofs"
+            ["changes the syntax outside the proofs", HIDDEN][usize::from(allowed.plain)]
         } else {
             continue;
         };
@@ -795,7 +805,12 @@ const RUNS: &str = "runs code while Lean builds the file";
 
 /// What such a word breaks where Lean skips it, and how it is written instead.
 const HIDDEN: &str = "runs code while Lean builds the file, and Lean may read it in a string, a \
-    comment or guillemets too, since it reads on within these after an error: use other words";
+    comment or guillemets too, since it reads on within these after an error, or in a list of \
+    attributes, which counts to the end of the file after a quote in it: use other words";
+
+/// What a `$` or a comment breaks in a list of attributes.
+const HIDES: &str = "in a list of attributes, which counts to the end of the file after a quote in \
+    it, can hide any";
 
 /// The problems of the source rules in the hand-written Lean file `path`
 /// with `text`: outside `Krepi/` and `externals/`, not a module file, a
@@ -865,16 +880,16 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
     // After an error Lean may read on within what the tokens skip. So the
     // words count in the whole text too, in a plain reading that has neither
     // literals nor comments, whatever the tokens are: a comment has `//` at its
-    // ends. It leaves `SYNTAX` out: a macro runs code only by a word that this
-    // reading has.
+    // ends. Guillemets count as none, since a name of the lists may have them
+    // around a part, and as quotes, since a bracket may stand in them.
     let plain = text.replace('-', "/");
-    let plain = plain.replace(['"', '\'', '«', '»'], &QUOTE.to_string());
+    let plain = plain.replace(['"', '\''], &QUOTE.to_string());
+    let plains = ["", "\u{fffd}"].map(|mark| plain.replace(['«', '»'], mark));
     let allowed = Allowed {
-        syntax: true,
         plain: true,
         ..allowed
     };
-    for (line, name, what) in effects(&plain, &allowed) {
+    for (line, name, what) in plains.iter().flat_map(|plain| effects(plain, &allowed)) {
         if !(found.iter()).any(|(at, known, _)| *at == line && known.ends_with(&name)) {
             found.push((line, name, what));
         }
@@ -2360,7 +2375,7 @@ mod tests {
             ("def a : Lean.Syntax := x", "Lean.Syntax"),
             ("macro \"x\" : term => pure ⟨.node2 .none `a b c⟩", "node2"),
             ("def a := x.raw.setKind `a", "x.raw.setKind"),
-            ("open Lean Parser", "Parser"),
+            ("open Nat Parser", "Parser"),
             ("#guard f (IO.FS.writeFile \"x\" \"\")", "IO.FS.writeFile"),
             ("opaque a : Void b", "Void"),
             ("def a := ``Lean.Parser.Term.app", "Lean.Parser.Term.app"),
@@ -2394,6 +2409,18 @@ mod tests {
             ("macro \"x\" : term => pure ⟨.atom .none y⟩", "atom"),
             ("macro \"x\" : term => pure ⟨.ident .none x y []⟩", "ident"),
             ("def a := f all mkNode", "mkNode"),
+            ("def a := f.shareCommon b", "f.shareCommon"),
+            (
+                "def a : ShareCommon.StateFactory := b",
+                "ShareCommon.StateFactory",
+            ),
+            ("def a := b.prevState", "b.prevState"),
+            ("def a : Aesop.TacGen := b", "Aesop.TacGen"),
+            ("open Lean Elab", "Lean"),
+            ("example : p := by aesop (add safe f)", "aesop"),
+            ("example : p := by finiteness (add safe f)", "finiteness"),
+            ("example := by restrict_tac (add safe f)", "restrict_tac"),
+            ("example : p := by arith_mult (add safe f)", "arith_mult"),
             ("def a := f all Lean.Syntax.node", "Lean.Syntax.node"),
             (
                 "theorem a : p := by linarith (preprocessors := [x])",
@@ -2584,8 +2611,8 @@ mod tests {
         for text in [
             "-- <-- an arrow, https://-example.com, ]'a' and x\"",
             "/-- `]'a'`, \"x\", //- a -/ and `export` -/\ndef a := 1",
-            "-- notation, prefix, macro, tactic, init, MMIO, IO, config, node, atom",
-            "/- initialized, elaborated, external, metadata -/ def a := \"macro, IO, export\"",
+            "-- Lean, notation, prefix, tactic, init, MMIO, IO, config, node, atom",
+            "/- initialized, elaborated, external, metadata -/ def a := \"Lean.a, IO, export\"",
             "/-! - a list, -b -/",
             "/-- -/\ndef a := 1",
             "/- a /- b -/ c -/ def a := 1",
@@ -2604,7 +2631,7 @@ mod tests {
             "def a := x.ioAttribute[init]",
             "def a := xs.map (init := 0) (f := g)",
             "@[simp, reducible] def a := b[init]",
-            "attribute [-simp, simp low - 1] a -- init, a macro",
+            "attribute [-simp, simp low - 1] a -- init",
             "@[rust_fun \"a::b\"] def a := 1 -- a comment with no attribute. -/",
             "def a := { b with config := c } -- (config) := c, x / config",
         ] {
@@ -2654,7 +2681,7 @@ mod tests {
             (3, "/- a\nattribute /- b -/ [init f] g -/", "a comment"),
             (3, "/- a\nattribute -- b\n[init f] g -/", "a comment"),
             (2, "-- @[deprecated \"]\", init f]", "init"),
-            (2, "-- @[aesop (rule_sets := [«]»]), init f]", "init"),
+            (2, "-- @[simp (rule_sets := [«]»]), init f]", "init"),
             (2, "-- @[a ']', init f]", "init"),
             (2, "/- linarith (/- a -/ config := b) -/", "config"),
             (3, "/- linarith (-- a (\nconfig := b) -/", "config"),
@@ -2672,16 +2699,26 @@ mod tests {
             (2, "-- x.mkNodes", "x.mkNodes"),
             (2, "-- pure ⟨.«node» x y z⟩", "node"),
             (2, "-- f IO.RealWorld", "IO.RealWorld"),
+            (2, "-- set_option sat.«solver» \"x\"", "sat.solver"),
+            (2, "-- set_option «doc».verso true", "doc.verso"),
+            (3, "/- open Lean\n#guard f x.prevState -/", "x.prevState"),
         ] {
             let text = format!("module\n{text}\n");
             let what = match name {
-                "a comment" => "in a list of attributes can hide any",
+                "a comment" => HIDES,
                 _ => HIDDEN,
             };
             for path in [PROOF, STATEMENT] {
                 let found = [format!("{path}:{line}: {name} {what}")];
                 assert_eq!(scanned(path, &text, ""), found, "{text}");
             }
+        }
+        // Only a proof may have a macro, so elsewhere none may be hidden.
+        for word in ["macro", "macro_rules", "binder_predicate"] {
+            let text = format!("module\ndef /-- a\n{word} \"x\" : term => b\n-/ c := 1\n");
+            let found = [format!("{STATEMENT}:3: {word} {HIDDEN}")];
+            assert_eq!(scanned(STATEMENT, &text, ""), found);
+            assert_eq!(scanned(PROOF, &text, ""), Vec::<String>::new(), "{word}");
         }
         // The two readings report a word of one line once.
         assert_eq!(proof_with("run_cmd x -- run_cmd"), [runs(2, "run_cmd")]);
@@ -2720,7 +2757,7 @@ mod tests {
             "macro \"att\" x:ident f:ident : command => `(attribute [$x:ident] $f)",
             "macro \"d\" x:attr : command => `(@[simp, $x] def a := 1)",
         ] {
-            let hidden = format!("{PROOF}:2: $ in a list of attributes can hide any");
+            let hidden = format!("{PROOF}:2: $ {HIDES}");
             assert_eq!(proof_with(text), [hidden], "{text}");
         }
     }
