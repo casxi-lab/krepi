@@ -15,10 +15,10 @@ import Krepi.Proofs.Ipc.StepSoundLemmas
 `after_cases` tells a transaction that is done, whose state after it a write entry gives
 (`stepIn_of_next`), from one that is not, which leaves that of `Op.left`: the state
 before it, but for the calls that a receive refused (`left_cases`). Both states are sound
-(`next_sound`, `left_sound`), and the ledger layer only moves to them (`after_moves`). At rest the record table of the code holds the
-records of the state and cleared ones beyond (`records_at_rest`), so what it holds of the
-budgets, its caps and its totals are those of the state. `lending_of_closed` joins them
-into the conclusion of the statement on lending.
+(`next_sound`, `left_sound`), and the ledger layer only moves to them (`after_moves`). At
+rest the record table of the code holds the records of the state and cleared ones beyond
+(`records_at_rest`), so what it holds of the budgets, its caps and its totals are those of
+the state. `lending_of_closed` joins them into the conclusion of the statement on lending.
 -/
 
 @[expose] public section

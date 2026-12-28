@@ -5592,19 +5592,19 @@
       "name": "Krepi.Statements.Ipc.LendingKeepsBudgets",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Composition.lendingKeepsBudgets",
       "module": "Krepi.Proofs.Ipc.Refinement.Composition",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.OneOutcome",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Composition.oneOutcome",
       "module": "Krepi.Proofs.Ipc.Refinement.Composition",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.RevocationSettles",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Composition.revocationSettles",
       "module": "Krepi.Proofs.Ipc.Refinement.Composition",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Waits.BootWellFormed",
