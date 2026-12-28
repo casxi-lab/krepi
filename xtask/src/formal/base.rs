@@ -1718,7 +1718,11 @@ pub(crate) mod tests {
         let (status, reason) = status(&done, PHASE);
         assert_eq!(status, Status::Rejected);
         let reason = reason.expect("a reason");
-        assert!(reason.starts_with(&format!("leanchecker --fresh Krepi: uncaught exception: while replaying declaration '{module}.bad': (kernel) declaration type mismatch")), "{reason}");
+        // The source rules report the metaprogram too.
+        let source =
+            "verification/Krepi/Proofs/Hack.lean:5: run_cmd runs code while Lean builds the file; ";
+        assert!(reason.contains(source), "{reason}");
+        assert!(reason.contains(&format!("; leanchecker --fresh Krepi: uncaught exception: while replaying declaration '{module}.bad': (kernel) declaration type mismatch")), "{reason}");
     }
 
     #[test]

@@ -442,7 +442,7 @@ pub fn qualification(label: &str, cases: &Value) -> Fixture {
         include_str!("../../../verification/extraction.toml"),
     );
     for file in lean::PROJECT_FILES {
-        fixture.write(&format!("verification/{file}"), &format!("-- {file}\n"));
+        fixture.write(&format!("verification/{file}"), &format!("# {file}\n"));
     }
     fixture.write(
         "verification/Krepi/Qualification/Arithmetic.lean",
@@ -536,6 +536,10 @@ impl Layout {
         namespace: "Krepi",
         generated: "KrepiGen",
         proofs: "Krepi.Proofs",
+        metaprograms: &[
+            ("Krepi.SpecTests.Objects.Drt", "Lean.Data.Json.Parser"),
+            ("Krepi.SpecTests.Objects.Drt", "Lean.Data.Json.Printer"),
+        ],
         statements: "verification/statements.json",
         axioms: "verification/axioms.json",
         tcb: "verification/tcb.json",
@@ -561,6 +565,7 @@ impl Layout {
         kernel: "verification/qualification/calibration",
         package: "formal-calibration",
         project: "verification/qualification/calibration",
+        metaprograms: &[],
         statements: "verification/qualification/calibration/statements.json",
         axioms: "verification/qualification/calibration/axioms.json",
         tcb: "verification/qualification/calibration/tcb.json",

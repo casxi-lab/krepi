@@ -1151,6 +1151,11 @@ mod tests {
                     "Krepi.Proofs.Counter"
                 };
                 let mut expected = Vec::new();
+                if index == 1 {
+                    expected.extend([5, 6].map(|line| {
+                        format!("{path}:{line}: meta runs code while Lean builds the file")
+                    }));
+                }
                 if index == 2 {
                     expected.push(format!(
                         "{path} is not a module file: its header has no `module`"

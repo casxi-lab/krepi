@@ -81,6 +81,10 @@ pub struct Layout {
     /// The Lean module of the proofs, whose directory is the only part of
     /// the Lake project outside the statement side.
     pub proofs: &'static str,
+    /// The imports of a library of metaprograms, such as Lean's own, that the
+    /// source rules allow, each after the Lean module that has it, the root of
+    /// a program, which may use `IO` too.
+    pub metaprograms: &'static [(&'static str, &'static str)],
     /// The statement registry, relative to the repository root.
     pub statements: &'static str,
     /// The registry of library axioms, relative to the repository root.

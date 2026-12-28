@@ -514,7 +514,7 @@ mod tests {
         let lakefile = fs::read_to_string(stage(&job).join("lakefile.toml")).expect("the lakefile");
         assert_eq!(
             lakefile,
-            "-- lakefile.toml\n\n[[lean_lib]]\nname = \"KrepiChallenge\"\n"
+            "# lakefile.toml\n\n[[lean_lib]]\nname = \"KrepiChallenge\"\n"
         );
     }
 
@@ -985,7 +985,7 @@ mod tests {
         let lakefile = fs::read_to_string(stage(&job).join("lakefile.toml")).expect("the lakefile");
         assert_eq!(
             lakefile,
-            "-- lakefile.toml\n\n[[lean_lib]]\nname = \"KrepiChallenge\"\n"
+            "# lakefile.toml\n\n[[lean_lib]]\nname = \"KrepiChallenge\"\n"
         );
     }
 

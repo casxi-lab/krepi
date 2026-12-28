@@ -318,10 +318,226 @@ fn scan(chars: &[char], mut at: usize, braced: bool, tokens: &mut Vec<(usize, To
     at
 }
 
+/// Whether Lean counts `c`, which is no ASCII character, to a name. The
+/// tokens count every letter and digit of Unicode, which is more, but not a
+/// character of these ranges that is neither, such as `™`.
+pub fn letter(c: char) -> bool {
+    matches!(c, '\u{391}'..='\u{3fb}' | '\u{1f00}'..='\u{1ffe}' | '\u{2080}'..='\u{2089}'
+        | '\u{2090}'..='\u{209c}' | '\u{2100}'..='\u{214f}' | '\u{1d49c}'..='\u{1d59f}')
+}
+
+/// Whether Lean may read other tokens in `line` than [`tokens`]: a token that
+/// ends with `-`, `/` or `'` before what then looks like a comment or a
+/// character, as in `//-1` or `]'a'`; a character that is the end of a line;
+/// a raw string beside a number; or a name in guillemets beside another token
+/// without a space.
+pub fn misread(line: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || "_'!?«»".contains(c);
+    let other = |c: char| !c.is_ascii() && c != '⟨';
+    let ends = |c: char| "]'#".contains(c) || other(c);
+    let odd = |four: &[char]| match four {
+        ['/' | '\\', '/', '-', _] | ['<', '-', '-', _] => true,
+        [before, '\'', '\\', _] | [before, '\'', _, '\''] => ends(*before),
+        [before, 'r', '"' | '#', _] => other(*before) || before.is_ascii_digit(),
+        [before, '«', ..] => part(*before),
+        [_, '»', after, _] => part(*after),
+        _ => false,
+    };
+    let padded = Vec::from_iter(format!(" {line}   ").chars());
+    line.starts_with('\'') || padded.windows(4).any(odd)
+}
+
+/// Whether Lean ends the token `rest` before a letter that the tokens count to
+/// the same name: a number, a field with a number, a character of no name or
+/// the two dots of a range.
+pub fn apart(rest: &str) -> bool {
+    let part = rest.rsplit('.').next().unwrap_or(rest);
+    part.starts_with(|c: char| c.is_ascii_digit())
+        || rest.ends_with(|c: char| !c.is_ascii() && !letter(c))
+        || rest.ends_with("..")
+}
+
+/// The words that run code while Lean builds a file, or put other code in the
+/// place of a definition, by the parsers, the attributes and the macros of the
+/// pinned Lean, Mathlib and Aeneas; an upgrade reads these again.
+const EFFECTS: &str = "include_str elab run_cmd run_meta run_tac run_tacq initialize bv_check \
+    implemented_by extern export csimp unsafe idbg register_option register_parser_alias \
+    def_eval_config_item set_library_suggestions library_suggestions postprocess_traces \
+    docs_to_verso";
+
+/// What further such words have in them, as `by_elab`, `elab_rules`,
+/// `cbv_simproc` and `register_builtin_option`.
+const PARTS: &str = "_elab elab_ simproc sevalproc builtin_";
+
+/// The beginnings of the names of options with which Lean elaborates what a
+/// documentation comment holds, starts a program or writes a file.
+const OPTIONS: &str = "doc.verso sat.solver aesop.stats";
+
+/// The beginnings of the commands `#…` that run code or write files.
+const HASHES: &str = "eval html clear_deprecations";
+
+/// The attributes that run code, whose names are ordinary words elsewhere.
+const ATTRIBUTES: &str = "init tactic macro";
+
+/// What names have between dots by which a macro builds syntax without a
+/// quotation, which could then hold any of these words unseen.
+const BUILDERS: &str = "Syntax TSyntax MacroM Parser mkNode setKind";
+
+/// What names have between dots that act on the outside or give a term that
+/// lets a pure one do so, which `#guard` would run.
+const ACTIONS: &str = "IO RealWorld Void";
+
+/// The commands that change how Lean reads what follows: only proofs have them.
+const SYNTAX: &str = "macro macro_rules syntax notation notation3 infix infixl infixr prefix \
+    postfix declare_syntax_cat binder_predicate unif_hint";
+
+/// The libraries whose modules hold the metaprograms of Lean and Lake.
+const METAPROGRAMS: [&str; 3] = ["Lean", "Lake", "Qq"];
+
+/// What a hand-written file may have besides: the commands of [`SYNTAX`],
+/// `meta import` in its header, and the names of [`ACTIONS`].
+struct Allowed {
+    syntax: bool,
+    meta: bool,
+    actions: bool,
+}
+
+/// What the `tokens` of a hand-written file have that runs code while Lean
+/// builds it and is not `allowed`, each with its line: such a file could build
+/// into other terms in each stage, or write into the outputs of another. A
+/// word counts in guillemets too, and where the tokens join it to a number, a
+/// field or the end of a symbol before it, as in `2elab`, `x.1elab` and
+/// `0#u8elab`.
+fn effects(tokens: &[(usize, Token)], allowed: &Allowed) -> Vec<(usize, String)> {
+    let among = |words: &str, test: &dyn Fn(&str) -> bool| words.split(' ').any(test);
+    let symbol = |at: Option<usize>| match at.and_then(|at| tokens.get(at)) {
+        Some((_, Token::Symbol(symbol))) => Some(*symbol),
+        _ => None,
+    };
+    let named = |at: Option<usize>, word: &str| match at.and_then(|at| tokens.get(at)) {
+        Some((_, Token::Name(name))) => name == word,
+        _ => false,
+    };
+    // The brackets that are open in a list of attributes.
+    let (mut open, mut found) = (0, Vec::new());
+    for (at, (line, token)) in tokens.iter().enumerate() {
+        let (before, after) = (at.checked_sub(1), Some(at + 1));
+        let name = match token {
+            Token::Symbol('[') if open > 0 => {
+                open += 1;
+                continue;
+            }
+            Token::Symbol('[') if symbol(before) == Some('@') || named(before, "attribute") => {
+                open = 1;
+                continue;
+            }
+            Token::Symbol(']') if open > 0 => {
+                open -= 1;
+                continue;
+            }
+            Token::Name(name) => name.replace(['«', '»'], ""),
+            _ => continue,
+        };
+        // Lean divides a name at the characters of no name.
+        let pieces = Vec::from_iter(name.split(|c: char| !c.is_ascii() && !letter(c)));
+        let ends = |word: &str, joined: bool| {
+            let mut before = pieces.iter().filter_map(|piece| piece.strip_suffix(word));
+            before.any(|rest| rest.is_empty() || joined || apart(rest))
+        };
+        // Such a symbol may begin a token that goes on with letters.
+        let joined = symbol(before).is_some_and(|symbol| !"([{,:;=.".contains(symbol));
+        let hash = symbol(before) == Some('#');
+        let begins = |word: &str| name.starts_with(word);
+        let segment = |word: &str| name.split('.').any(|segment| segment == word);
+        let imported = named(before, "import") || named(before, "all");
+        // `Syntax.node`, a constructor, or `Syntax.node1` and so on, by its type.
+        let node = name
+            .strip_prefix("node")
+            .filter(|_| symbol(before) == Some('.'));
+        let node = node.is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()));
+        let what = if among(EFFECTS, &|word| ends(word, joined))
+            || among(PARTS, &|part| name.contains(part))
+            || among(OPTIONS, &begins)
+            || (hash && among(HASHES, &begins))
+            || (ends("eval", joined) && symbol(after) == Some('%'))
+            || (open > 0 && among(ATTRIBUTES, &|word| ends(word, false)))
+            || (among(BUILDERS, &segment) && !imported)
+            || node
+            || (among(ACTIONS, &segment) && !allowed.actions)
+            || (ends("meta", joined) && !(allowed.meta && named(after, "import")))
+        {
+            "runs code while Lean builds the file"
+        } else if !allowed.syntax && among(SYNTAX, &|word| ends(word, joined)) {
+            "changes the syntax outside the proofs"
+        } else {
+            continue;
+        };
+        found.push((*line, format!("{name} {what}")));
+    }
+    found
+}
+
+/// The imports that `layout` allows the file `path` as the root of a program.
+fn programs<'a>(path: &'a str, layout: &'a Layout) -> impl Iterator<Item = &'a str> {
+    let file = |module: &str| format!("{}/{}", layout.project, module_file(module));
+    let own = move |(module, import): &(&str, &'a str)| (path == file(module)).then_some(*import);
+    layout.metaprograms.iter().filter_map(own)
+}
+
+/// The problems of the `imports` of the hand-written Lean file `path`: a
+/// module of [`METAPROGRAMS`] that `layout` does not allow it and, on the
+/// statement side, the root or a proof.
+fn import_problems(path: &str, imports: &[String], layout: &Layout) -> Vec<String> {
+    let allowed = |import: &str| programs(path, layout).any(|own| own == import);
+    let library = |import: &str| {
+        let first = import.split('.').next().unwrap_or(import);
+        METAPROGRAMS.contains(&first)
+    };
+    let refused = imports.iter().filter(|i| library(i) && !allowed(i));
+    let mut problems = Vec::from_iter(
+        refused.map(|import| format!("{path} imports {import}, of a library of metaprograms")),
+    );
+    if guard::statement_side(path, layout) {
+        let forbidden = guard::forbidden_imports(imports, layout).into_iter();
+        problems.extend(forbidden.map(|import| format!("{path} imports {import}")));
+    }
+    problems
+}
+
+/// The keys of a `lakefile.toml` that give Lean options and arguments, which
+/// hold for every file, or code to load.
+const LAKE_KEYS: &str = "leanOptions moreLeanArgs weakLeanArgs plugins dynlibs precompileModules";
+
+/// The keys of [`LAKE_KEYS`] in the Lake project file `path` with `text`.
+fn lake_problems(path: &str, text: &str) -> Vec<String> {
+    fn keys(value: &toml::Value, found: &mut BTreeSet<String>) {
+        let values: Vec<&toml::Value> = match value {
+            toml::Value::Table(table) => {
+                let known = |key: &&String| LAKE_KEYS.split(' ').any(|known| known == *key);
+                found.extend(table.keys().filter(known).cloned());
+                table.values().collect()
+            }
+            toml::Value::Array(values) => values.iter().collect(),
+            _ => return,
+        };
+        values.into_iter().for_each(|value| keys(value, found));
+    }
+    let mut found = BTreeSet::new();
+    match text.parse::<toml::Table>() {
+        Ok(table) => keys(&toml::Value::Table(table), &mut found),
+        Err(error) => return vec![format!("{path}: {error}")],
+    }
+    let problem = |key| format!("{path} sets {key}, which holds for every file");
+    found.into_iter().map(problem).collect()
+}
+
 /// The problems of the source rules in the hand-written Lean file `path`
 /// with `text`: outside `Krepi/` and `externals/`, not a module file, a
 /// native decision that no item of `tcb` trusts, `axiom` outside
-/// `externals/`, and on the statement side an import of the root or a proof.
+/// `externals/`, code that runs while Lean builds the file ([`effects`]), a
+/// line that Lean may read otherwise ([`misread`]), an import of
+/// [`METAPROGRAMS`] that `layout` does not allow, and on the statement side an
+/// import of the root or a proof.
 pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) -> Vec<String> {
     let own = format!("{}/{}", layout.project, layout.namespace);
     let below = |dir: &str| path.starts_with(&format!("{dir}/"));
@@ -368,13 +584,19 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
         };
         problems.push(format!("{path}:{line}: {found}"));
     }
+    let allowed = Allowed {
+        syntax: !guard::statement_side(path, layout),
+        meta: below(&format!("{own}/SpecTests")),
+        actions: programs(path, layout).next().is_some(),
+    };
+    let found = effects(&tokens, &allowed);
+    problems.extend((found.into_iter()).map(|(line, found)| format!("{path}:{line}: {found}")));
+    let lines = text.lines().enumerate().filter(|(_, line)| misread(line));
+    problems.extend(lines.map(|(at, _)| format!("{path}:{}: Lean may read other tokens", at + 1)));
     let (module, imports) = guard::header_imports(&tokens);
     let header = format!("{path} is not a module file: its header has no `module`");
     problems.extend((!module).then_some(header));
-    if guard::statement_side(path, layout) {
-        let forbidden = guard::forbidden_imports(&imports, layout).into_iter();
-        problems.extend(forbidden.map(|import| format!("{path} imports {import}")));
-    }
+    problems.extend(import_problems(path, &imports, layout));
     problems
 }
 
@@ -1259,7 +1481,7 @@ pub fn listing_of(
 
 /// The problems of the source rules in the tracked Lean files of the Lake
 /// project in `tree`, each of which must be a UTF-8 regular file, with the
-/// items of its `tcb.json`, which must be read.
+/// items of its `tcb.json`, which must be read, and in its `lakefile.toml`.
 pub fn lean_problems(tree: &Tree, layout: &Layout) -> Vec<String> {
     let unread = || "it is not a tracked UTF-8 regular file".to_string();
     let tcb = tree.text(layout.tcb).ok_or_else(unread);
@@ -1276,6 +1498,9 @@ pub fn lean_problems(tree: &Tree, layout: &Layout) -> Vec<String> {
             None => problems.push(format!("{path}: {}", unread())),
         }
     }
+    let lakefile = format!("{project}lakefile.toml");
+    let text = tree.text(&lakefile);
+    problems.extend(text.map_or(Vec::new(), |text| lake_problems(&lakefile, text)));
     problems
 }
 
@@ -1651,7 +1876,7 @@ mod tests {
         // What can set the option is reported at the name, wherever it is.
         let sets = "module\n\
             theorem a : 1 = 1 := by decide\n\
-            def c : Lean.Parser.Tactic.DecideConfig :=\n  { native := true }\n\
+            def c : DecideConfig :=\n  { native := true }\n\
             def d := fun | native => { native }\n\
             theorem b : 1 = 1 := by decide +«native»\n\
             def e := { w with cfgs[0].native := true }\n\
@@ -1761,6 +1986,285 @@ mod tests {
         }
         let externals = "verification/externals/Qual/X/FunsExternal.lean";
         assert!(scanned(externals, text, "").is_empty());
+    }
+
+    /// What the scan reports at `line` of a proof for `word`, and the proof.
+    fn runs(line: usize, word: &str) -> String {
+        format!("{PROOF}:{line}: {word} runs code while Lean builds the file")
+    }
+
+    const PROOF: &str = "verification/Krepi/Proofs/X.lean";
+
+    /// The one problem of a proof that has the line `text`, the second.
+    fn proof_with(text: &str) -> Vec<String> {
+        scanned(PROOF, &format!("module\n{text}\n"), "")
+    }
+
+    #[test]
+    fn code_that_runs_at_compile_time_fails_the_scan() {
+        for (text, word) in [
+            ("def a := include_str \"x\"", "include_str"),
+            ("elab \"x\" : term => pure default", "elab"),
+            ("elab_rules : term | `(x) => pure default", "elab_rules"),
+            ("def a : Nat := by_elab pure default", "by_elab"),
+            ("def a : Nat := by_elabq pure default", "by_elabq"),
+            ("run_cmd pure ()", "run_cmd"),
+            ("run_elab pure ()", "run_elab"),
+            ("run_meta pure ()", "run_meta"),
+            ("theorem a : True := by run_tac pure ()", "run_tac"),
+            ("theorem a : True := by run_tacq pure ()", "run_tacq"),
+            ("initialize pure ()", "initialize"),
+            ("builtin_initialize pure ()", "builtin_initialize"),
+            ("simproc a (_ + _) := fun _ => pure .continue", "simproc"),
+            (
+                "dsimproc_decl a (_ + _) := fun _ => pure .continue",
+                "dsimproc_decl",
+            ),
+            ("@[cbv_simproc] def a := 1", "cbv_simproc"),
+            ("@[sevalproc] def a := 1", "sevalproc"),
+            ("theorem a : p := by bv_check \"x.lrat\"", "bv_check"),
+            ("@[command_elab x] def a := 1", "command_elab"),
+            ("@[term_elab x] def a := 1", "term_elab"),
+            ("@[builtin_term_elab x] def a := 1", "builtin_term_elab"),
+            ("@[tactic x] def a := 1", "tactic"),
+            ("@[macro x] def a := 1", "macro"),
+            ("@[init] def a := 1", "init"),
+            ("@[simp, init a] def b := 1", "init"),
+            ("attribute [local init] a", "init"),
+            ("attribute [builtin_init] a", "builtin_init"),
+            ("@[implemented_by b] def a := 1", "implemented_by"),
+            ("@[extern \"a\"] def a := 1", "extern"),
+            ("@[export a] def a := 1", "export"),
+            ("@[csimp] theorem a : f = g := rfl", "csimp"),
+            ("unsafe def a := 1", "unsafe"),
+            ("def a := idbg 1", "idbg"),
+            ("register_option a : Nat := {}", "register_option"),
+            (
+                "register_builtin_option a : Nat := {}",
+                "register_builtin_option",
+            ),
+            ("register_parser_alias a", "register_parser_alias"),
+            ("def_eval_config_item a", "def_eval_config_item"),
+            ("declare_config_elab a B", "declare_config_elab"),
+            (
+                "declare_command_config_elab a B",
+                "declare_command_config_elab",
+            ),
+            (
+                "set_library_suggestions fun _ _ => pure #[]",
+                "set_library_suggestions",
+            ),
+            ("postprocess_traces f in", "postprocess_traces"),
+            ("docs_to_verso a", "docs_to_verso"),
+            ("#html a", "html"),
+            ("def a := eval% b", "eval"),
+            ("meta def a := 1", "meta"),
+            ("macro \"x\" : term => pure (mkNode `a #[])", "mkNode"),
+            ("def a := Lean.Syntax.node .none `a #[]", "Lean.Syntax.node"),
+            ("macro \"x\" : term => pure ⟨.node .none `a #[]⟩", "node"),
+            ("def a : Lean.Syntax := x", "Lean.Syntax"),
+            ("macro \"x\" : term => pure ⟨.node2 .none `a b c⟩", "node2"),
+            ("def a := x.raw.setKind `a", "x.raw.setKind"),
+            ("open Lean Parser", "Parser"),
+            ("#guard f (IO.FS.writeFile \"x\" \"\")", "IO.FS.writeFile"),
+            ("opaque a : Void b", "Void"),
+            ("def a := ``Lean.Parser.Term.app", "Lean.Parser.Term.app"),
+            ("def a : MacroM Nat := pure 1", "MacroM"),
+            ("def a (x : TSyntax `term) := x", "TSyntax"),
+            ("set_option sat.solver \"x\" in", "sat.solver"),
+            ("set_option aesop.stats.file \"x\" in", "aesop.stats.file"),
+            ("def a := s!\"{include_str b}\"", "include_str"),
+            ("def a := «include_str» b", "include_str"),
+        ] {
+            assert_eq!(proof_with(text), [runs(2, word)], "{text}");
+        }
+        // No other file may have them, and no comment or string counts.
+        for file in ["Krepi/Spec/A", "Krepi/SpecTests/A", "externals/Qual/X/A"] {
+            let path = format!("verification/{file}.lean");
+            let found = scanned(&path, "module\nrun_cmd pure ()\n", "");
+            assert_eq!(found, [runs(2, "run_cmd").replace(PROOF, &path)]);
+        }
+        let quiet = "-- run_cmd\n/- unsafe -/ def a := \"include_str\"";
+        assert_eq!(proof_with(quiet), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_keyword_beside_a_number_or_a_field_is_read() {
+        for (text, name) in [
+            ("def a := 2run_cmd pure ()", "2run_cmd"),
+            ("def a := 0x1Frun_cmd pure ()", "0x1Frun_cmd"),
+            ("def a := x.1run_cmd pure ()", "x.1run_cmd"),
+            ("def a := x²run_cmd pure ()", "x²run_cmd"),
+            ("def a := f x..run_cmd pure ()", "x..run_cmd"),
+            ("def a := 0#u8run_cmd pure ()", "u8run_cmd"),
+            ("def a := include_str𝟙", "include_str𝟙"),
+            ("def a := 1meta def b := 1", "1meta"),
+        ] {
+            assert_eq!(proof_with(text), [runs(2, name)], "{text}");
+        }
+        // A name that Lean reads whole is another one.
+        let names = "def a := [x.run_cmd, prerun_cmd, run_cmd', run_cmd₁, αrun_cmd]";
+        assert_eq!(proof_with(names), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_evaluation_with_an_exclamation_mark_fails() {
+        for (text, name) in [
+            ("#eval 1", "eval"),
+            ("#eval! 1", "eval!"),
+            ("#eval«a»", "evala"),
+            ("def a := 1 #eval 1", "eval"),
+        ] {
+            assert!(proof_with(text).contains(&runs(2, name)), "{text}");
+        }
+        assert_eq!(
+            proof_with("def eval (x : Nat) := x.eval"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn documentation_that_lean_elaborates_fails() {
+        for option in [
+            "doc.verso",
+            "«doc».verso",
+            "doc.verso.module",
+            "doc.«verso»",
+        ] {
+            let name = option.replace(['«', '»'], "");
+            let text = format!("set_option {option} true");
+            assert_eq!(proof_with(&text), [runs(2, &name)], "{option}");
+        }
+        let other = "set_option linter.unusedVariables false";
+        assert_eq!(proof_with(other), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_macro_outside_the_proofs_fails() {
+        for word in [
+            "macro",
+            "macro_rules",
+            "syntax",
+            "notation",
+            "notation3",
+            "infix",
+            "infixl",
+            "infixr",
+            "prefix",
+            "postfix",
+            "declare_syntax_cat",
+            "binder_predicate",
+            "unif_hint",
+        ] {
+            let text = format!("module\nlocal {word} \"x\" => 1\n");
+            for file in ["Krepi/Spec/A", "Krepi/Statements/A", "externals/Qual/X/A"] {
+                let path = format!("verification/{file}.lean");
+                let problem = format!("{path}:2: {word} changes the syntax outside the proofs");
+                assert_eq!(scanned(&path, &text, ""), [problem], "{word}");
+            }
+            assert_eq!(scanned(PROOF, &text, ""), Vec::<String>::new(), "{word}");
+        }
+    }
+
+    #[test]
+    fn meta_is_for_the_headers_of_the_tests_alone() {
+        let header = "module\npublic meta import Krepi.Spec.A\nmeta import all Krepi.Spec.B\n";
+        let tests = "verification/Krepi/SpecTests/X.lean";
+        assert_eq!(scanned(tests, header, ""), Vec::<String>::new());
+        assert_eq!(
+            scanned(PROOF, header, ""),
+            [runs(2, "meta"), runs(3, "meta")]
+        );
+        for text in ["public meta def a := 1", "meta section", "meta if a then"] {
+            let found = scanned(tests, &format!("{header}{text}\n"), "");
+            assert_eq!(found, [runs(4, "meta").replace(PROOF, tests)], "{text}");
+        }
+        // A module of a library of metaprograms, but for the committed ones.
+        let imports = "module\npublic import Lean.Data.Json.Parser\nimport Lake\nimport Qq.Macro\n";
+        let found = |path: &str, imports: &[&str]| {
+            let problem = |import| format!("{path} imports {import}, of a library of metaprograms");
+            Vec::from_iter(imports.iter().map(problem))
+        };
+        let all = ["Lean.Data.Json.Parser", "Lake", "Qq.Macro"];
+        assert_eq!(scanned(tests, imports, ""), found(tests, &all));
+        let driver = "verification/Krepi/SpecTests/Objects/Drt.lean";
+        assert_eq!(scanned(driver, imports, ""), found(driver, &all[1..]));
+        // The driver is a program, which reads and writes.
+        let main = "module\npublic def main : IO Unit := pure ()\n";
+        assert_eq!(scanned(driver, main, ""), Vec::<String>::new());
+        let other = [runs(2, "IO").replace(PROOF, tests)];
+        assert_eq!(scanned(tests, main, ""), other);
+        assert_eq!(proof_with("import Leanest"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_field_named_init_is_no_attribute() {
+        for text in [
+            "def a := xs.foldl (init := 0) f",
+            "def b := xs[init]",
+            "@[simp] theorem init (tactic macros : Nat) : [init, x] = y := rfl",
+            "attribute [simp] init",
+        ] {
+            assert_eq!(proof_with(text), Vec::<String>::new(), "{text}");
+        }
+    }
+
+    #[test]
+    fn options_and_code_to_load_in_a_lakefile_fail() {
+        let path = "verification/lakefile.toml";
+        let found = |text: &str| {
+            let files = [
+                (path, text),
+                ("verification/tcb.json", "{\"schema\": 1, \"items\": []}"),
+            ];
+            lean_problems(&Tree::from_files(&files), &Layout::PRODUCTION)
+        };
+        assert_eq!(
+            found("name = \"a\"\n[[lean_lib]]\nname = \"Krepi\"\n"),
+            Vec::<String>::new()
+        );
+        for text in [
+            "[leanOptions]\ndoc.verso = true\n",
+            "leanOptions = { pp.all = true }\n",
+            "moreLeanArgs = [\"-DdebugAssertions=true\"]\n",
+            "[[lean_lib]]\nname = \"Krepi\"\nweakLeanArgs = []\n",
+            "[[lean_lib]]\nplugins = [\"a\"]\n",
+            "[[lean_lib]]\ndynlibs = [\"a\"]\n",
+            "[[require]]\nname = \"a\"\nprecompileModules = true\n",
+        ] {
+            let key = LAKE_KEYS
+                .split(' ')
+                .find(|key| text.contains(key))
+                .expect("a key");
+            let problem = format!("{path} sets {key}, which holds for every file");
+            assert_eq!(found(text), [problem], "{text}");
+        }
+        assert!(found("= 1")[0].starts_with(&format!("{path}: ")));
+    }
+
+    #[test]
+    fn the_committed_sources_keep_the_rule() {
+        let tree = Tree::load(&crate::common::repo::root()).expect("the repository is readable");
+        for (layout, least) in [(Layout::PRODUCTION, 700), (Layout::CALIBRATION, 3)] {
+            let read = |path: &str| path.starts_with(layout.project) && path.ends_with(".lean");
+            let read = tree.entries().filter(|(path, _)| read(path)).count();
+            assert!(read >= least, "{read} files of {}", layout.project);
+            assert!(
+                tree.text(&format!("{}/lakefile.toml", layout.project))
+                    .is_some()
+            );
+            assert_eq!(lean_problems(&tree, &layout), Vec::<String>::new());
+        }
+        // Each import that the layout allows is there.
+        for (module, import) in Layout::PRODUCTION.metaprograms {
+            let path = format!("verification/{}", module_file(module));
+            let text = tree.text(&path).expect("the module");
+            let imports = guard::header_imports(&tokens(text)).1;
+            assert!(
+                imports.iter().any(|own| own == import),
+                "{module}: {import}"
+            );
+        }
     }
 
     #[test]

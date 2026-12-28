@@ -62,7 +62,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::guard::{self, State, Statement};
-use super::lean::{self, Token};
+use super::lean::{self, Token, apart, letter, misread};
 use super::outcome::{Class, Site, word};
 use super::receipt::{PremiseSide, Printed};
 use super::registry::{self, Premise, Target};
@@ -95,35 +95,6 @@ fn among(words: &str, word: &str) -> bool {
     words.split(' ').any(|other| other == word)
 }
 
-/// Whether Lean counts `c`, which is no ASCII character, to a name. The
-/// tokens count every letter and digit of Unicode, which is more, but not a
-/// character of these ranges that is neither, such as `™`.
-fn letter(c: char) -> bool {
-    matches!(c, '\u{391}'..='\u{3fb}' | '\u{1f00}'..='\u{1ffe}' | '\u{2080}'..='\u{2089}'
-        | '\u{2090}'..='\u{209c}' | '\u{2100}'..='\u{214f}' | '\u{1d49c}'..='\u{1d59f}')
-}
-
-/// Whether Lean may read other tokens in `line` than `lean.rs`: a token that
-/// ends with `-`, `/` or `'` before what then looks like a comment or a
-/// character, as in `//-1` or `]'a'`; a character that is the end of a line;
-/// a raw string beside a number; or a name in guillemets beside another token
-/// without a space.
-fn misread(line: &str) -> bool {
-    let part = |c: char| c.is_alphanumeric() || "_'!?«»".contains(c);
-    let other = |c: char| !c.is_ascii() && c != '⟨';
-    let ends = |c: char| "]'#".contains(c) || other(c);
-    let odd = |four: &[char]| match four {
-        ['/' | '\\', '/', '-', _] | ['<', '-', '-', _] => true,
-        [before, '\'', '\\', _] | [before, '\'', _, '\''] => ends(*before),
-        [before, 'r', '"' | '#', _] => other(*before) || before.is_ascii_digit(),
-        [before, '«', ..] => part(*before),
-        [_, '»', after, _] => part(*after),
-        _ => false,
-    };
-    let padded = Vec::from_iter(format!(" {line}   ").chars());
-    line.starts_with('\'') || padded.windows(4).any(odd)
-}
-
 /// Whether `name` ends with a keyword that Lean reads apart from the number,
 /// the field or the letter of no name before it, as in `2def` or `x.1end`, or
 /// has in guillemets a dot, which [`identifiers`] would take to divide it, or
@@ -132,11 +103,6 @@ fn joined(name: &str) -> bool {
     let digit = |c: char| c.is_ascii_hexdigit() || c == '_';
     let numeral = (name.strip_prefix("0x")).is_some_and(|rest| rest.chars().all(digit));
     let mut keywords = DECLARATIONS.split(' ').chain(SCOPES.split(' '));
-    let apart = |rest: &str| {
-        let part = rest.rsplit('.').next().unwrap_or(rest);
-        part.starts_with(|c: char| c.is_ascii_digit())
-            || rest.ends_with(|c: char| !c.is_ascii() && !letter(c))
-    };
     let lost =
         |part: &str| (part.split('»').next()).is_some_and(|p| p.contains(['.', '(', ')', MARK]));
     let lost = name.split('«').skip(1).any(lost);

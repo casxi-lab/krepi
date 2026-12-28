@@ -2359,16 +2359,48 @@ breaks a rule:
   `{ w with cfg.native := true }` passes, and only the audit and the
   comparator reject an axiom that it leads to;
 - `axiom` appears only below `verification/externals/`;
+- nothing runs code of the project while Lean builds a file: no `elab`,
+  `initialize`, `run_cmd`, `include_str`, `simproc` or relative of these, no
+  `#eval` in any form, no attribute such as `init`, `extern`,
+  `implemented_by`, `csimp`, `tactic` or `macro`, no `unsafe`, and no option
+  of `doc.verso`, with which Lean elaborates what documentation holds, or
+  that starts a program or writes a file. `meta` appears only as
+  `meta import` in the header of a file below `Krepi/SpecTests/`. A module of
+  `Lean`, `Lake` or `Qq` is imported, and `IO` named, which a `#guard` could
+  run, only where the layout names the module, the driver of the
+  [differential random tests](#differential-random-tests). The lists are in
+  `lean.rs`, and `init`, `tactic` and `macro` are ordinary names outside a
+  list of attributes;
+- `macro`, `macro_rules`, `syntax`, `notation` and their relatives, which
+  change how Lean reads what follows, appear only below `Krepi/Proofs/`, and
+  no file names what builds syntax without a quotation, such as `mkNode`,
+  `Syntax` or `Lean.Parser`;
+- no line can hold another token for Lean than the rules read, as `]'a'` and
+  `//-1` could. Where Lean ends a number, a field or a symbol before a word
+  that the rules read with it, as in `2elab`, `x.1elab` and `0#u8elab`, the
+  word counts;
 - a file of the statement side imports neither the root module `Krepi` nor
   a module below `Krepi.Proofs`
   ([statements and proofs](#statements-and-proofs)).
 
+The `lean` step also reads the `lakefile.toml` of each project, which gives
+Lean no options or arguments and loads no plugin or library: it sets none of
+`leanOptions`, `moreLeanArgs`, `weakLeanArgs`, `plugins`, `dynlibs` and
+`precompileModules`.
+
+Code that runs while Lean builds a file could give a file other terms in
+each stage, or write into the outputs of a module built before it. Each
+target is built in more than one stage, and the proofs that are judged and
+the terms of its premises that are compared come from different ones
+([premises](#premises)), so these rules are what makes the builds of one
+commit the same.
+
 The rules are a lexical check, made before any build. They do not read
 generated files, which exist only in stages, and do not expand tactics or
-run metaprograms: a tactic that wraps a native decision, such as Aeneas's
-`bv_tac`, passes them, and so does an axiom that a metaprogram adds with
-`addDecl`. The audit is the check of the axioms: it rejects the axiom of
-such a decision and any other axiom that no row allows. The
+the metaprograms of the libraries: a tactic that wraps a native decision,
+such as Aeneas's `bv_tac`, passes them. The audit is the check of the
+axioms: it rejects the axiom of such a decision and any other axiom that
+no row allows. The
 [comparator](#comparator) never permits an axiom private to a proof
 module, so it rejects a theorem whose proof makes a native decision in a
 proof module, even when a `native-decision` item admits the axiom in the
