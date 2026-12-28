@@ -350,7 +350,7 @@ theorem delivery_check_spec {j : U32} (hq : (s.replyAt j.val).call = .queued)
 
 /-- The loop with `n` calls left, from the thread `o`, for its body `F`. The table stays that of
 the call, and the borrow that the loop carries gives back the slices. -/
-private theorem any_passes_loop_spec (process : objects.ObjectRef) (threads : U64) {F : _ → _}
+theorem any_passes_loop_spec (process : objects.ObjectRef) (threads : U64) {F : _ → _}
     (hF : ∀ b x o k, F (b, x, o, k) =
       ipc.delivery.any_passes_loop.body t I c w wc T l ws process threads b x o k) (n : Nat) :
     ∀ b (o : Option U32) (k : U64),
