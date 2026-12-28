@@ -1411,8 +1411,8 @@ fn compare_premises(gate: &mut Gate, targets: &[Target]) {
         conclusion.is_some_and(|(status, _)| *status == Status::Verified)
     };
     let printed = gate.receipt.printed();
-    let (problems, _) =
-        premises::compared(&gate.layout, targets, &BTreeSet::new(), &verified, &printed);
+    let (layout, none) = (&gate.layout, BTreeSet::new());
+    let (problems, _) = premises::compared(layout, targets, &none, &verified, &printed, None);
     let failures = problems.into_iter().map(|message| {
         let status = Status::Rejected;
         Failure { status, message }
@@ -2221,7 +2221,7 @@ pub(crate) mod tests {
         let (shape, module) = (format!("artifacts/shapes/{name}"), name.to_uppercase());
         let from = fixture.root().join(&shape).display().to_string();
         fixture.write(&format!("artifacts/shapes/KrepiGen.{module}.from"), &from);
-        let translation = serde_json::json!({"types": [], "functions": [
+        let translation = serde_json::json!({"types": [], "globals": [], "trait_decls": [], "trait_impls": [], "functions": [
             {"rust_name": "krepi_kernel::f", "lean_name": format!("KrepiGen.{module}.f"),
              "lean_file": format!("KrepiGen/{module}/Funs.lean"), "is_local": true,
              "is_opaque": false, "source": {"file": "src/lib.rs"}}]});

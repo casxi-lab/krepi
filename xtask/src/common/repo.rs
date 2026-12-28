@@ -6,7 +6,8 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+
+use super::command::git;
 
 /// The directory of the workflows.
 pub const WORKFLOWS: &str = ".github/workflows";
@@ -45,9 +46,8 @@ pub struct Tree {
 impl Tree {
     /// Reads the tracked entries of the working copy at `root`.
     pub fn load(root: &Path) -> Result<Tree, String> {
-        let output = Command::new("git")
+        let output = git(root)
             .args(["ls-files", "--stage", "-z"])
-            .current_dir(root)
             .output()
             .map_err(|error| format!("cannot run git ls-files: {error}"))?;
         if !output.status.success() {
@@ -175,6 +175,48 @@ pub fn is_within(path: &str, dir: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::scratch::{Scratch, git};
+
+    /// The repository that a second start of the test executable reads.
+    const REPOSITORY: &str = "KREPI_XTASK_HOOKED";
+
+    #[test]
+    fn the_tree_is_that_of_the_root_whatever_git_variables_say() {
+        let files = |root: &Path| {
+            let tree = Tree::load(root).expect("a repository");
+            Vec::from_iter(tree.entries().map(|(path, _)| path.to_string()))
+        };
+        if let Some(root) = std::env::var_os(REPOSITORY) {
+            assert_eq!(files(Path::new(&root)), ["own"]);
+            return;
+        }
+        let repository = |file: &str| {
+            let scratch = Scratch::new("variables");
+            scratch.write(file, "text\n");
+            git(&scratch.0, &["init", "--quiet"]);
+            git(&scratch.0, &["add", file]);
+            scratch
+        };
+        let (own, other) = (repository("own"), repository("other"));
+        assert_eq!(files(&other.0), ["other"]);
+        // As a hook of the other repository starts the command.
+        let git_dir = other.0.join(".git");
+        let name = "common::repo::tests::the_tree_is_that_of_the_root_whatever_git_variables_say";
+        let started = std::process::Command::new(std::env::current_exe().expect("the tests"))
+            .args([name, "--exact", "--nocapture"])
+            .env(REPOSITORY, &own.0)
+            .env("GIT_DIR", &git_dir)
+            .env("GIT_WORK_TREE", &other.0)
+            .env("GIT_INDEX_FILE", git_dir.join("index"))
+            .env("GIT_OBJECT_DIRECTORY", git_dir.join("objects"))
+            .env("GIT_COMMON_DIR", &git_dir)
+            .output()
+            .expect("run the test executable");
+        let said = String::from_utf8_lossy(&started.stdout);
+        let errors = String::from_utf8_lossy(&started.stderr);
+        assert!(started.status.success(), "{said}{errors}");
+        assert!(said.contains("test result: ok. 1 passed"), "{said}");
+    }
 
     #[test]
     fn join_resolves_relative_paths() {

@@ -551,12 +551,18 @@ fn judge(
 }
 
 /// Copies the files below `from`, which `what` names, to the same paths
-/// below `to`.
-fn copy_tree(what: &str, from: &Path, to: &Path) -> Result<(), String> {
+/// below `to`. Each must be a regular file: a link would copy a file from
+/// elsewhere, and a pipe would wait.
+pub(super) fn copy_tree(what: &str, from: &Path, to: &Path) -> Result<(), String> {
     for entry in WalkDir::new(from) {
         let entry = entry.map_err(|error| format!("cannot copy {what}: {error}"))?;
         let path = to.join(entry.path().strip_prefix(from).unwrap_or(entry.path()));
-        let copied = match entry.file_type().is_dir() {
+        let kind = entry.file_type();
+        if entry.path_is_symlink() || !(kind.is_dir() || kind.is_file()) {
+            let path = entry.path().display();
+            return Err(format!("cannot copy {what}: {path} is no regular file"));
+        }
+        let copied = match kind.is_dir() {
             true => fs::create_dir_all(&path),
             false => fs::copy(entry.path(), &path).map(|_| ()),
         };
@@ -2245,7 +2251,9 @@ mod tests {
         let function = r#"{"rust_name": "krepi_kernel::f", "lean_name": "KrepiGen.T.f",
             "lean_file": "KrepiGen/T/Funs.lean", "is_local": true, "is_opaque": false,
             "source": {"file": "src/lib.rs"}}"#;
-        let translation = format!("{{\"functions\": [{function}], \"types\": []}}");
+        let translation = format!(
+            "{{\"functions\": [{function}], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}}"
+        );
         fixture.write("artifacts/shapes/t/translation.json", &translation);
         for file in ["Types", "Funs"] {
             fixture.write(&format!("artifacts/shapes/t/KrepiGen/T/{file}.lean"), "");
@@ -2347,7 +2355,9 @@ mod tests {
         let function = r#"{"rust_name": "krepi_kernel::f", "lean_name": "KrepiGen.T.f",
             "lean_file": "KrepiGen/T/Funs.lean", "is_local": true, "is_opaque": false,
             "source": {"file": "src/lib.rs"}}"#;
-        let translation = format!("{{\"functions\": [{function}], \"types\": []}}");
+        let translation = format!(
+            "{{\"functions\": [{function}], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}}"
+        );
         fixture.write("artifacts/shapes/t/translation.json", &translation);
         for file in ["Types", "Funs"] {
             fixture.write(&format!("artifacts/shapes/t/KrepiGen/T/{file}.lean"), "");
@@ -2511,7 +2521,7 @@ mod tests {
         first(
             r#"for a in "$@"; do
                  [ "$d" = -dest ] && mkdir -p "$a" &&
-                   echo '{"functions": [], "types": []}' > "$a/translation.json"
+                   echo '{"functions": [], "types": [], "globals": [], "trait_decls": [], "trait_impls": []}' > "$a/translation.json"
                  d=$a
                done
                exit 0"#,

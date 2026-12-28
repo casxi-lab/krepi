@@ -21,12 +21,12 @@
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
 use crate::check::{Outcome, Report, Status};
+use crate::common::command;
 
 /// The version of the receipt format.
 pub const FORMAT: u32 = 3;
@@ -64,11 +64,7 @@ impl GitState {
 }
 
 fn git(root: &Path, args: &[&str]) -> Option<String> {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(root)
-        .output()
-        .ok()?;
+    let output = command::git(root).args(args).output().ok()?;
     if output.status.success() {
         String::from_utf8(output.stdout).ok()
     } else {

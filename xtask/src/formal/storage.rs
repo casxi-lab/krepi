@@ -13,10 +13,9 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use serde::Deserialize;
-use serde_json::Value;
 
 use super::registry::Target;
-use super::{lanes, merge, qualify};
+use super::{lanes, lean, merge, qualify};
 
 /// The schema of the shard plan.
 pub const SCHEMA: u32 = 1;
@@ -57,13 +56,7 @@ pub struct Part {
 
 /// The shard plan `text` of schema [`SCHEMA`].
 pub fn parse(text: &str) -> Result<Plan, String> {
-    let not = |error: serde_json::Error| format!("not a shard plan: {error}");
-    let value: Value = serde_json::from_str(text).map_err(not)?;
-    let schema = &value["schema"];
-    if schema != SCHEMA {
-        return Err(format!("schema {schema} where {SCHEMA} is expected"));
-    }
-    serde_json::from_value(value).map_err(not)
+    lean::versioned(text, SCHEMA, "a shard plan")
 }
 
 /// The problems of the shard plan `text` at `path` with the registry's
@@ -242,7 +235,16 @@ mod tests {
             assert_eq!(checked(&entries).0, [problem], "{entries}");
         }
         let unknown = plan(&[("qualification", 1)]).replace("\"run_id\"", "\"run\"");
-        for (text, error) in [(unknown.as_str(), "unknown field `run`"), ("{", "")] {
+        // The later of two equal keys does not stand for both.
+        let twice = plan(&[("qualification", 1)]);
+        let peak = twice.replace("\"disk_peak\"", "\"disk_peak\":2,\"disk_peak\"");
+        let parts = twice.replace("\"schema\"", "\"parts\":[],\"schema\"");
+        for (text, error) in [
+            (unknown.as_str(), "unknown field `run`"),
+            ("{", ""),
+            (&peak, "duplicate field `disk_peak`"),
+            (&parts, "duplicate field `parts`"),
+        ] {
             let (problems, missing) = checked(text);
             assert_eq!(problems.len(), 1, "{text}");
             assert!(

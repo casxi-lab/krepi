@@ -8,8 +8,11 @@
 //! path that starts at `crate`, `super` or `self`, through inline modules,
 //! groups, renames and globs. It refuses a path that it cannot resolve and
 //! the usual ways out of a part that it would not see, such as `#[path]`,
-//! `include!` or `extern crate`. It does not read the links of documentation
-//! comments.
+//! `include!` or `extern crate`. It does not see where `super` leads in a
+//! macro called at another depth than that of its definition, a dependency
+//! that `Cargo.toml` renames, a macro that a repetition names, as in
+//! `$($m)*!(..)`, a path in an attribute that starts at `self`, is a raw
+//! string or stands inside a bound, or the links of documentation comments.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -170,6 +173,13 @@ impl Scan<'_> {
                     let mut paths = Vec::new();
                     next = expand(&tokens, i, &[], &mut paths);
                     let (name, may) = part.expect("a part");
+                    // The names of the paths, and what a group renames them to.
+                    let names = tokens.iter().take(next).skip(i);
+                    let own = |name: &str| KREPI.contains(&name) && !may.contains(&"krepi");
+                    for (name, line) in names.filter(|(name, _)| own(name)) {
+                        self.problems
+                            .push(format!("{file}:{line}: names {name} of krepi"));
+                    }
                     for path in paths {
                         let written = path.join("::");
                         let problem = match resolve(&here, &path) {
@@ -436,12 +446,25 @@ fn a_reference_against_the_direction_fails() {
         let refused = |p: &String| p.starts_with(file) && p.ends_with("is not followed");
         assert!(found.iter().any(refused), "{text}: {found:?}");
     }
-    // The names of krepi alone.
+    // The names of krepi alone, also as a rename in a group and at the end of
+    // a path that a part may name.
     for name in ["krepi_tools", "KERNEL", "KERNEL_PACKAGE", "USER", "ABI"] {
         for file in [common, gate] {
-            let found = with(file, &format!("use x::{name};"));
-            assert_eq!(found, [format!("{file}:1: names {name} of krepi")]);
+            for text in [
+                format!("use x::{name};"),
+                format!("pub use crate::common::{{repo as {name}}};"),
+                format!("pub use crate::common::repo::{name};"),
+            ] {
+                let found = with(file, &text);
+                assert_eq!(
+                    found,
+                    [format!("{file}:1: names {name} of krepi")],
+                    "{text}"
+                );
+            }
         }
+        let text = format!("use crate::common::{{repo as {name}}};");
+        assert_eq!(with(krepi, &text), Vec::<String>::new());
     }
     // A file that no module declares is not passed over.
     let found = with("formal/lost.rs", "use crate::check;");

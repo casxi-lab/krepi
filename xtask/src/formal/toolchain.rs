@@ -41,6 +41,7 @@ use serde_json::{Value, json};
 
 use super::Layout;
 use super::receipt::Image;
+use crate::common::command::git;
 use crate::common::digest::{is_hex, sha256};
 
 /// The schema version of the manifest that this module reads.
@@ -485,9 +486,7 @@ pub fn patch_path<'a>(manifest: &'a Manifest, layout: &Layout) -> Result<&'a str
 
 /// The commit checked out in the Git tree at `dir`.
 fn head(dir: &Path) -> Result<String, String> {
-    let output = std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let output = git(dir)
         .args(["rev-parse", "HEAD"])
         .output()
         .map_err(|error| format!("cannot run git in {}: {error}", dir.display()))?;

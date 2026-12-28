@@ -19,6 +19,23 @@ use crate::common::sources::{self, Inventory};
 /// A reached local function: its inventory key and its Rust name.
 type Local = (String, String);
 
+/// The top-level names by which generated code refers to the libraries: the
+/// first segments of the names that the pinned Aeneas gives to library items,
+/// in `ExtractBuiltinLean.ml`, which it makes from the `rust_*` attributes of
+/// its Lean library, and of those that `ExtractBase.ml`, `ExtractTypes.ml`
+/// and `Extract.ml` write. Notations and other names of the libraries, such
+/// as `Error`, are not there: no generated file refers to them by name.
+/// Those of [`SPACES`] only begin longer names, as in `core.option.Option`.
+const LIBRARY: &str = "Array Bool BuiltinFn BuiltinFnMut BuiltinFnOnce Char ConstRawPtr \
+    ControlFlow DiscriminantKind Dyn F16 F32 F64 F128 I8 I16 I32 I64 I128 IScalar Isize \
+    MutRawPtr Never Option Ordering RawPtr Result SharedArray SharedSlice SharedU8 SharedU16 \
+    SharedU32 SharedU64 SharedU128 SharedUsize Slice Str String U8 U16 U32 U64 U128 UScalar \
+    Unit Usize cont done fail get_target lift loop massert none ok panic read_discriminant \
+    some target_feature_enabled toStr";
+
+/// See [`LIBRARY`].
+const SPACES: [&str; 4] = ["Std", "alloc", "core", "std"];
+
 /// The keys of the local functions that an extraction translates and cuts,
 /// and the Rust names of the external items that it reaches.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -31,16 +48,17 @@ pub struct Classification {
 /// Checks the extraction of `target` from the package in the directory
 /// `package`, relative to the repository root, against the registry and
 /// the inventory: reached local functions, cut points and external items
-/// must all be accounted for. Local functions are identified by their
-/// inventory key (`file#Owner::name`). Returns the problems and what was
-/// found.
+/// must all be accounted for, and no local item may have a name that another
+/// one of the generated code can mean. Local functions are identified by
+/// their inventory key (`file#Owner::name`). Returns the problems and what
+/// was found.
 pub fn classify(
     target: &Target,
     extraction: &Extraction,
     package: &str,
     inventory: &Inventory,
 ) -> (Vec<String>, Classification) {
-    let mut problems = Vec::new();
+    let mut problems = name_problems(target, extraction);
     let mut keyed = |opaque: bool| -> Vec<Local> {
         let mut locals = Vec::new();
         for (rust_name, file, lean_name) in extraction.local_functions(opaque) {
@@ -65,6 +83,49 @@ pub fn classify(
     let (found, classification) = classify_items(target, &translated, &cut, &external);
     problems.extend(found);
     (problems, classification)
+}
+
+/// The local items of `extraction` whose names Lean can find for another
+/// one. In the body of `a.b.f` it looks a name up below `a.b`, below `a` and
+/// then at the root of the module, before it reads the libraries: an item
+/// `core.g` would stand for the `core.g` of the libraries, and `a.g` for `g`
+/// or, as `a.ok`, for the `ok` of the libraries, in one target and not in
+/// another that does not reach it. The name of a trait implementation begins
+/// with that of its type and goes on with `Insts`, so one for a type of the
+/// libraries begins with a name of theirs.
+fn name_problems(target: &Target, extraction: &Extraction) -> Vec<String> {
+    let translation = &extraction.translation;
+    let prefix = format!("{}.", extraction.namespace);
+    let below = |name: &str| name.strip_prefix(&prefix).unwrap_or(name).to_string();
+    let library = |name: &str| LIBRARY.split(' ').any(|word| word == name);
+    // Whether `name` begins with a name of [`SPACES`] and goes on after it.
+    let space = |name: &str| (name.split_once('.')).is_some_and(|(s, _)| SPACES.contains(&s));
+    let names = BTreeSet::from_iter(translation.names().map(|(_, name, _)| below(name)));
+    let mut problems = Vec::new();
+    for (rust_name, lean_name, _) in translation.names().filter(|(_, _, local)| *local) {
+        let name = below(lean_name);
+        let first = name.split('.').next().unwrap_or_default();
+        let mut ends = name.match_indices('.').map(|(at, _)| &name[at + 1..]);
+        let top = library(first) || SPACES.contains(&first);
+        let taken = if top && !rust_name.contains("{impl ") {
+            format!("begins with {first}, a top-level name of the libraries")
+        } else if let Some(end) =
+            ends.find(|end| library(end) || space(end) || names.contains(*end))
+        {
+            let whose = match library(end) || space(end) {
+                true => "a name of the libraries: rename the item or its module",
+                false => "another name of the generated code: rename the private function or type",
+            };
+            format!("ends with {end}, {whose}")
+        } else {
+            continue;
+        };
+        problems.push(format!(
+            "{}: local item {rust_name} ({name}) {taken}",
+            target.name
+        ));
+    }
+    problems
 }
 
 /// The inventory key of the local function `rust_name`, `lean_name` in
@@ -408,6 +469,7 @@ mod tests {
 
     use super::*;
     use crate::common::repo::Tree;
+    use crate::formal::Layout;
     use crate::formal::extract::Translation;
     use crate::formal::registry;
 
@@ -479,6 +541,29 @@ mod tests {
         let registry = json!({"schema": 3, "targets": [target]});
         let registry = registry::parse(&registry.to_string()).expect("a registry");
         registry.targets.into_iter().next().expect("the target")
+    }
+
+    /// The problems with the names of the registration extraction with an
+    /// item `lean`, below its namespace, in its list `list`.
+    fn problems_with(list: &str, lean: &str, rust: &str, local: bool) -> Vec<String> {
+        let mut translation: Value = serde_json::from_str(REGISTRATION).expect("JSON");
+        let namespace = if local {
+            "KrepiGen.Reg.Registration."
+        } else {
+            ""
+        };
+        let items = translation[list].as_array_mut().expect("a list");
+        items.push(json!({
+            "rust_name": rust, "lean_name": format!("{namespace}{lean}"),
+            "lean_file": "KrepiGen/Reg/Registration/Funs.lean", "is_local": local,
+            "is_opaque": false, "source": {"file": "src/registration.rs"}
+        }));
+        let extraction = extraction("Registration", &translation.to_string());
+        let fields = target(registration());
+        let (problems, _) = classify(&fields, &extraction, PACKAGE, &crate_inventory());
+        (problems.into_iter())
+            .filter(|problem| problem.contains(": local item "))
+            .collect()
     }
 
     /// The keys of `names` in the file of the registration module.
@@ -1093,6 +1178,119 @@ mod tests {
             "twice",
             "KrepiGen.Reg.Names.names.Count.twice.default_loopx"
         ));
+    }
+
+    #[test]
+    fn a_local_item_with_a_top_level_name_of_the_libraries_fails() {
+        for (list, lean, first) in [
+            ("functions", "core.f", "core"),
+            ("types", "alloc.Table", "alloc"),
+            ("types", "Array", "Array"),
+            ("globals", "std.LIMIT", "std"),
+            ("trait_decls", "Slice", "Slice"),
+        ] {
+            let rust = format!("registration_fixture::{}", lean.replace('.', "::"));
+            assert_eq!(
+                problems_with(list, lean, &rust, true),
+                [format!(
+                    "reg: local item {rust} ({lean}) begins with {first}, a top-level name of the libraries"
+                )]
+            );
+        }
+        // A name that only looks like one, and an implementation of a trait
+        // of the crate for a type of the libraries.
+        assert!(
+            problems_with(
+                "functions",
+                "cores.f",
+                "registration_fixture::cores::f",
+                true
+            )
+            .is_empty()
+        );
+        let implemented = "registration_fixture::registration::{impl registration_fixture::registration::Table for alloc::vec::Vec<T>}";
+        let lean = "alloc.vec.Vec.Insts.Registration_fixtureRegistrationTable";
+        assert!(problems_with("trait_impls", lean, implemented, true).is_empty());
+        let lean = "core.option.Option.Insts.Registration_fixtureRegistrationTable";
+        let implemented = implemented.replace("alloc::vec::Vec", "core::option::Option");
+        assert!(problems_with("trait_impls", lean, &implemented, true).is_empty());
+    }
+
+    #[test]
+    fn an_external_item_of_the_libraries_is_no_such_item() {
+        assert!(problems_with("functions", "core.f", "core::f", false).is_empty());
+        assert!(problems_with("globals", "core.num.U32.MAX", "core::num::MAX", false).is_empty());
+    }
+
+    #[test]
+    fn a_local_name_that_ends_in_another_fails() {
+        // `registration.same` and `core.sync.atomic.Atomic` are items of the
+        // extraction, and `ok` is a name of the libraries.
+        let generated = "another name of the generated code: rename the private function or type";
+        let library = "a name of the libraries: rename the item or its module";
+        for (lean, end, whose) in [
+            ("outer.registration.same", "registration.same", generated),
+            ("registration.ok", "ok", library),
+            // A module of the crate named as a crate of the libraries.
+            ("ipc.core.mem.replace", "core.mem.replace", library),
+            ("ipc.Std.U64.max", "Std.U64.max", library),
+            ("a.b.alloc.f", "alloc.f", library),
+        ] {
+            let rust = format!("registration_fixture::{}", lean.replace('.', "::"));
+            assert_eq!(
+                problems_with("types", lean, &rust, true),
+                [format!(
+                    "reg: local item {rust} ({lean}) ends with {end}, {whose}"
+                )]
+            );
+        }
+        // Neither the end of a segment, nor that of the name of another item,
+        // nor the name of a crate, which a body never writes alone.
+        for lean in [
+            "outer.xregistration.same",
+            "registration.is_ok",
+            "registration.alloc",
+            "outer.same",
+        ] {
+            assert!(
+                problems_with("types", lean, lean, true).is_empty(),
+                "{lean}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_committed_target_registers_such_an_item() {
+        let tree = Tree::load(&repo::root()).expect("the repository is readable");
+        for layout in [Layout::PRODUCTION, Layout::CALIBRATION] {
+            let roots = [(format!("{}/src/lib.rs", layout.kernel), true)];
+            let (inventory, _) = sources::inventory(&tree, &roots, layout.kernel);
+            let registry = registry::parse(tree.text(layout.registry).expect("the registry"));
+            let mut registered = 0;
+            for target in registry.expect("a registry").targets {
+                let keys = (target.proves.iter())
+                    .chain(&target.unclosed)
+                    .chain(&target.derived);
+                let functions = Vec::from_iter(keys.map(|key| {
+                    let (file, name) = key.split_once('#').expect("a key");
+                    let module = inventory.modules[file].first().expect("a module");
+                    let name = format!("{module}::{name}").replace("::", ".");
+                    json!({
+                        "rust_name": key, "lean_name": name.trim_start_matches('.'),
+                        "lean_file": "", "is_local": true, "is_opaque": false,
+                        "source": {"file": file}
+                    })
+                }));
+                registered += functions.len();
+                let translation = json!({
+                    "functions": functions, "types": [], "globals": [], "trait_decls": [],
+                    "trait_impls": []
+                });
+                let extraction = extraction("Registry", &translation.to_string());
+                assert_eq!(name_problems(&target, &extraction), Vec::<String>::new());
+            }
+            assert_ne!(registered, 0);
+        }
     }
 
     #[test]

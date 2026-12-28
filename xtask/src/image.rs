@@ -51,6 +51,7 @@ use clap::{Arg, value_parser};
 use krepi_tools::{bundle, qemu_boot};
 use serde::{Deserialize, Serialize};
 
+use crate::common::command::git;
 use crate::common::digest::sha256;
 
 /// The version of the record format.
@@ -520,9 +521,8 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
 
 /// The commit that `git rev-parse HEAD` names in `root`.
 pub fn commit(root: &Path) -> Result<String, String> {
-    let output = Command::new("git")
+    let output = git(root)
         .args(["rev-parse", "HEAD"])
-        .current_dir(root)
         .output()
         .map_err(|error| format!("cannot run git rev-parse: {error}"))?;
     if !output.status.success() {

@@ -832,6 +832,7 @@ mod tests {
             "function": function, "copies": []});
         let targets = json!({"schema": 3, "targets": [
             {"name": "p", "module": "P", "start_from": ["demo::f"], "proves": [function],
+             "proof_modules": ["Krepi.Proofs.P.Law"],
              "obligations": [{"id": "law", "theorems": [theorem]}]},
             {"name": "q", "module": "Q", "start_from": ["demo::f"], "unclosed": [function],
              "proof_modules": ["Krepi.Proofs.Q.Law"], "premises": [premise]},

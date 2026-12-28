@@ -81,6 +81,10 @@ pub struct Layout {
     /// The Lean module of the proofs, whose directory is the only part of
     /// the Lake project outside the statement side.
     pub proofs: &'static str,
+    /// The imports of a library of metaprograms, such as Lean's own, that the
+    /// source rules allow, each after the Lean module that has it, the root of
+    /// a program, which may use `IO` too.
+    pub metaprograms: &'static [(&'static str, &'static str)],
     /// The statement registry, relative to the repository root.
     pub statements: &'static str,
     /// The registry of library axioms, relative to the repository root.
@@ -257,9 +261,12 @@ fn keep() -> Arg {
     clap::arg!(--keep "Keep the work directory of the run, with its export, stages and extractions")
 }
 
-/// The layout of `project` that `--calibration` selects.
+/// The layout of `project` that the command line of a subcommand selects:
+/// that of the calibration target with `--calibration`, which not every
+/// subcommand takes, and otherwise that of production.
 fn layout<'a>(project: &'a Project, matches: &ArgMatches) -> &'a Layout {
-    [&project.production, &project.calibration][usize::from(matches.get_flag("calibration"))]
+    let calibration = matches.try_get_one("calibration").ok().flatten() == Some(&true);
+    [&project.production, &project.calibration][usize::from(calibration)]
 }
 
 /// The targets that `cargo xtask formal run` was given, or that of its shard.
@@ -283,15 +290,25 @@ pub fn run(root: &Path, project: &Project, args: &[&str]) -> ExitCode {
             return ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2));
         }
     };
-    let production = &project.production;
-    match matches.subcommand() {
-        Some(("run", matches)) => {
+    let Some((name, matches)) = matches.subcommand() else {
+        let _ = cli(project).print_help();
+        return ExitCode::SUCCESS;
+    };
+    let layout = layout(project, matches);
+    match name {
+        "run" => {
             let flags = (matches.get_flag("keep"), matches.get_flag("comparator"));
             let shard = matches.get_one::<String>("shard").map(String::as_str);
-            let (targets, layout) = (targets(matches), layout(project, matches));
-            run::command(root, (layout, project), targets, None, flags, shard)
+            run::command(
+                root,
+                (layout, project),
+                targets(matches),
+                None,
+                flags,
+                shard,
+            )
         }
-        Some(("mutants", matches)) => {
+        "mutants" => {
             let target = matches.get_one::<String>("target").cloned().into_iter();
             let Ok(source) = mutants::source(matches).map_err(|error| eprintln!("error: {error}"))
             else {
@@ -299,33 +316,27 @@ pub fn run(root: &Path, project: &Project, args: &[&str]) -> ExitCode {
             };
             run::command(
                 root,
-                (layout(project, matches), project),
+                (layout, project),
                 BTreeSet::from_iter(target),
                 Some(source),
                 (matches.get_flag("keep"), false),
                 None,
             )
         }
-        Some(("impact", matches)) => paths::command(root, production, matches),
-        Some(("merge", matches)) => merge::command(root, layout(project, matches), matches),
-        Some(("receipt", matches)) => receipt::command(root, production, matches),
-        Some(("guard", matches)) => guard::command(root, production, matches),
-        Some(("toolchain-check", matches)) => {
+        "impact" => paths::command(root, layout, matches),
+        "merge" => merge::command(root, layout, matches),
+        "receipt" => receipt::command(root, layout, matches),
+        "guard" => guard::command(root, layout, matches),
+        "toolchain-check" => {
             let path = |name| matches.get_one::<PathBuf>(name).expect("a required option");
-            toolchain::command(root, production, path("aeneas"), path("charon"))
+            toolchain::command(root, layout, path("aeneas"), path("charon"))
         }
-        Some(("check", matches)) => {
-            inventory::command(root, layout(project, matches), matches.get_flag("write"))
-        }
-        Some(("vectors", matches)) => vectors::command(root, production, matches),
-        Some(("canary", matches)) => canary::command(root, production, matches),
-        Some((name, matches)) => {
+        "check" => inventory::command(root, layout, matches.get_flag("write")),
+        "vectors" => vectors::command(root, layout, matches),
+        "canary" => canary::command(root, layout, matches),
+        _ => {
             let own = (project.commands.iter()).find(|own| own.command.name == name);
             (own.expect("a subcommand of the project").run)(root, matches)
-        }
-        None => {
-            let _ = cli(project).print_help();
-            ExitCode::SUCCESS
         }
     }
 }
@@ -342,6 +353,40 @@ mod tests {
     }
 
     #[test]
+    fn each_subcommand_takes_the_layout_of_its_command_line() {
+        // Each subcommand with the arguments that it needs, and whether it
+        // has the layout of the calibration target.
+        let commands = [
+            ("run", &[][..], true),
+            ("guard", &["--event", "e"], false),
+            (
+                "toolchain-check",
+                &["--aeneas", "a", "--charon", "c"],
+                false,
+            ),
+            ("check", &[], true),
+            ("mutants", &["t"], true),
+            ("impact", &["--base", "r"], false),
+            ("merge", &["r"], true),
+            ("receipt", &[], false),
+            ("vectors", &[], false),
+            ("canary", &["verdict"], false),
+        ];
+        let names = commands.map(|(name, _, _)| name);
+        assert_eq!(names, COMMANDS.map(|command| command.name));
+        for (name, args, calibrated) in commands {
+            let selected = |further: &[&str]| {
+                let matches = read(&[&[name], args, further].concat()).ok()?;
+                let (_, matches) = matches.subcommand().expect("a subcommand");
+                Some(*layout(&fixture::PROJECT, matches))
+            };
+            assert_eq!(selected(&[]), Some(Layout::PRODUCTION), "{name}");
+            let calibration = calibrated.then_some(Layout::CALIBRATION);
+            assert_eq!(selected(&["--calibration"]), calibration, "{name}");
+        }
+    }
+
+    #[test]
     fn the_command_line_is_read() {
         let run_targets = |args: &[&str]| {
             let matches = read(args).expect("a valid command line");
@@ -350,13 +395,6 @@ mod tests {
             targets(matches)
         };
         assert_eq!(run_targets(&["run"]), BTreeSet::new());
-        for (args, calibration) in [(&["run"][..], false), (&["run", "--calibration"], true)] {
-            let matches = read(args).expect("a valid command line");
-            let (_, matches) = matches.subcommand().expect("a subcommand");
-            assert_eq!(matches.get_flag("calibration"), calibration);
-            let selected = [Layout::PRODUCTION, Layout::CALIBRATION][usize::from(calibration)];
-            assert_eq!(*layout(&fixture::PROJECT, matches), selected);
-        }
         for (args, keep) in [
             (&["run"][..], false),
             (&["run", "--keep"], true),
@@ -1041,7 +1079,7 @@ mod tests {
                     models: "[]",
                     ..registries(&planned)
                 },
-                vec!["not a model registry of schema 1", unregistered],
+                vec!["models.json: schema null where 1 is expected", unregistered],
             ),
         ];
         for (registries, expected) in broken {

@@ -466,14 +466,19 @@ pub fn merge(root: &Path, layout: &Layout, paths: &[PathBuf], job: Option<Durati
     let kept = Vec::from_iter(receipts.iter().map(|(_, receipt)| receipt));
     merged.checks = check(&kept, &targets, &waived, &mut problems);
     merged.checks.seeds = Some(seeds(&kept, &mut problems));
-    // The premises, from what their targets printed in the receipts: `true`
-    // when there is one and each was compared, without a problem.
-    let verified = |name: &str| {
-        let unit = units.get(&run::target_unit(name));
-        unit.is_some_and(|unit| unit.status == Status::Verified)
-    };
+    // The premises, from what their targets printed in the receipts of their
+    // parts and of the lanes: `true` when there is one and each was compared,
+    // without a problem.
+    let of = |unit: &str| units.get(unit).map(|unit| unit.status == Status::Verified);
+    let verified = |name: &str| of(&run::target_unit(name)) == Some(true);
+    let judged = |name: &str| of(&format!("{}/{name}", comparator::PHASE));
     let printed = Vec::from_iter(kept.iter().flat_map(|receipt| receipt.printed()));
-    let (found, left) = premises::compared(layout, &targets, &waived, &verified, &printed);
+    let lanes = premises::Lanes {
+        printed: Vec::from_iter(kept.iter().flat_map(|receipt| receipt.proved())),
+        judged: &judged,
+    };
+    let lanes = Some(&lanes);
+    let (found, left) = premises::compared(layout, &targets, &waived, &verified, &printed, lanes);
     let all = left.is_empty() && targets.iter().any(|target| !target.premises.is_empty());
     merged.checks.premises = (all || !found.is_empty()).then_some(found.is_empty());
     problems.extend(found);
@@ -2103,25 +2108,48 @@ pub(crate) mod tests {
     const PREMISE: &str = "Krepi.Statements.Q.Adds";
 
     /// A checkout of the target `p` and of `q`, whose premise restates a
-    /// statement of `p`.
+    /// statement of `p`, each with a proved statement in the lane `x`.
     fn premised(label: &str) -> Fixture {
-        checkout(label, &linked(&["Adds"]).0.to_string())
+        let (targets, mut statements) = linked(&["Adds"]);
+        let fixture = checkout(label, &targets.to_string());
+        let own = serde_json::json!({"name": "Krepi.Statements.Q.Law", "theorem": "Krepi.Proofs.Q.law",
+            "module": "Krepi.Proofs.Q", "state": "proved"});
+        let all = statements["statements"].as_array_mut().expect("a list");
+        all.push(own);
+        fixture.write(LAYOUT.statements, &statements.to_string());
+        hold(&fixture);
+        fixture
     }
 
     /// The merge in `fixture`, one of [`premised`], of receipts in which each
-    /// target printed its side, after `edit` of the receipt of each.
+    /// target printed its side in its part and in the lane `x`, after `edit` of
+    /// the receipt of each part, by its target, and of that of the lane.
     fn compared(fixture: &Fixture, edit: &dyn Fn(&str, &mut Receipt)) -> Merge {
-        let mut paths = vec![write(fixture, "job", &qualification(fixture))];
+        let job = qualification(fixture);
+        let mut lane = lane_x(fixture, &job);
+        let mut read = receipt::BaseRecord::default();
+        let mut paths = vec![write(fixture, "job", &job)];
         for (target, side) in [("p", PremiseSide::Provider), ("q", PremiseSide::Consumer)] {
             let shard = format!("target/{target}/1");
             let mut part = receipt(fixture, &shard, &units_of(target));
             let mut record = receipt::Target::default();
             record.premises.push(printed(side, "Adds"));
+            read.premises
+                .insert(target.to_string(), record.premises.clone());
             part.proof_targets.insert(target.to_string(), record);
             edit(target, &mut part);
             paths.push(write(fixture, target, &part));
         }
+        lane.base_record = Some(read);
+        edit("x", &mut lane);
+        paths.push(write(fixture, "x", &lane));
         merge_in(fixture, &paths)
+    }
+
+    /// What the lane `x` printed for `target`, in the receipt `lane`.
+    fn of_lane<'a>(lane: &'a mut Receipt, target: &str) -> &'a mut Vec<Printed> {
+        let read = lane.base_record.as_mut().expect("a base record");
+        read.premises.get_mut(target).expect("the target")
     }
 
     #[test]
@@ -2131,19 +2159,24 @@ pub(crate) mod tests {
         verified(&whole);
         let seen = |merged: &Merge| (merged.checks.premises, merged.passes, merged.premises.len());
         assert_eq!(seen(&whole), (Some(true), true, 0));
-        // The merge gives no conclusion, for one problem that starts with
-        // `problem`, where `edit` changes what `side` printed.
-        let fails = |side: &str, problem: &str, edit: &dyn Fn(&mut Vec<Printed>)| {
+        // The merge gives no conclusion, for a problem that starts with
+        // `problem`, where `edit` changes what `side` printed in its part and
+        // in its lane alike, and for one more of the lane if it is `torn`.
+        let fails = |side: &str, problem: &str, torn: bool, edit: &dyn Fn(&mut Vec<Printed>)| {
             let merged = compared(&fixture, &|target, part| {
-                let record = part.proof_targets.get_mut(target).expect("the target");
                 if target == side {
+                    let record = part.proof_targets.get_mut(target).expect("the target");
                     edit(&mut record.premises);
                 }
+                if target == "x" {
+                    edit(of_lane(part, side));
+                }
             });
-            no_conclusion(&merged, &merged.problems[..1]);
+            no_conclusion(&merged, &merged.problems[..1 + usize::from(torn)]);
             assert_eq!(seen(&merged), (Some(false), false, 0));
+            let lane = |problem: &String| !torn || problem.contains(" in its lane");
             assert!(
-                merged.problems[0].starts_with(problem),
+                merged.problems[0].starts_with(problem) && merged.problems.last().is_some_and(lane),
                 "{:?}",
                 merged.problems
             );
@@ -2155,20 +2188,20 @@ pub(crate) mod tests {
             let nat = "type generated.charge.Record.mk = [] (forall default const.Nat[]";
             let unit = nat.replace("Nat", "Unit");
             let differs = of("type generated.charge.Record.mk differs: …");
-            fails(side, &differs, &|sides| {
+            fails(side, &differs, false, &|sides| {
                 (sides[0].lines.iter_mut()).for_each(|line| *line = line.replace(nat, &unit));
             });
             // Without its side, with a line less of it, with it twice and with
             // a side of no premise.
-            fails(side, &by("no side of it"), &|sides| sides.clear());
+            fails(side, &by("no side of it"), true, &|sides| sides.clear());
             let count = printed(PremiseSide::Consumer, "Adds").count;
             let cut = by(&format!("{count} lines, and {} are left", count - 1));
-            fails(side, &cut, &|sides| drop(sides[0].lines.pop()));
+            fails(side, &cut, true, &|sides| drop(sides[0].lines.pop()));
             let twice = by("its side 2 times");
-            fails(side, &twice, &|sides| sides.push(sides[0].clone()));
+            fails(side, &twice, true, &|sides| sides.push(sides[0].clone()));
             let other =
                 format!("target {side}: it printed the side {word} of Krepi.Statements.Q.opened");
-            fails(side, &other, &|sides| {
+            fails(side, &other, true, &|sides| {
                 sides.push(printed(sides[0].side, "opened"))
             });
         }
@@ -2177,16 +2210,21 @@ pub(crate) mod tests {
     #[test]
     fn a_waiver_of_the_target_that_takes_a_premise_leaves_it_uncompared() {
         let fixture = premised("merge-premise-waived");
-        // Whether or not the targets printed their sides.
-        let merged = |keep: bool| {
-            compared(&fixture, &|_, part| {
-                let records = part.proof_targets.values_mut();
-                records.for_each(|record| record.premises.retain(|_| keep));
+        // Whether or not the waived target printed its side.
+        let merged = |waived: &str, keep: bool| {
+            compared(&fixture, &|target, part| {
+                if target == waived {
+                    let records = part.proof_targets.values_mut();
+                    records.for_each(|record| record.premises.retain(|_| keep));
+                }
+                if target == "x" {
+                    of_lane(part, waived).retain(|_| keep);
+                }
             })
         };
         waive(&fixture, "q", "9999-12-31");
         let why = "a waiver covers the target q";
-        for merged in [true, false].map(merged) {
+        for merged in [true, false].map(|keep| merged("q", keep)) {
             assert_eq!(merged.problems, Vec::<String>::new());
             assert_eq!((merged.status, merged.passes), (Status::Rejected, true));
             assert_eq!(
@@ -2203,7 +2241,7 @@ pub(crate) mod tests {
         // A waiver of the target that proves it alone leaves it without a basis.
         waive(&fixture, "p", "9999-12-31");
         let why = "a waiver covers the target p that proves it and not q: a waiver must cover both";
-        for merged in [true, false].map(merged) {
+        for merged in [true, false].map(|keep| merged("p", keep)) {
             no_conclusion(&merged, &[format!("target q: premise {PREMISE}: {why}")]);
             assert_eq!(
                 (merged.checks.premises, merged.passes),
@@ -2242,6 +2280,148 @@ pub(crate) mod tests {
             assert_eq!(merged.premises, BTreeMap::from([(PREMISE.into(), why)]));
             assert_eq!(merged.checks.premises, None);
         }
+    }
+
+    #[test]
+    fn the_terms_of_the_lane_and_of_the_target_are_the_same() {
+        let fixture = premised("merge-premise-lane");
+        // The one problem where `edit` changes what the lane printed for `of`.
+        let fails = |of: &str, edit: &dyn Fn(&mut Vec<Printed>)| {
+            let merged = compared(&fixture, &|target, part| {
+                if target == "x" {
+                    edit(of_lane(part, of));
+                }
+            });
+            no_conclusion(&merged, &merged.problems[..1]);
+            assert_eq!(
+                (merged.checks.premises, merged.passes),
+                (Some(false), false)
+            );
+            let problem = &merged.problems[0];
+            let label = format!("target q: premise {PREMISE}: ");
+            problem.strip_prefix(&label).unwrap_or(problem).to_string()
+        };
+        for (of, side, word) in [
+            ("p", PremiseSide::Provider, "provider"),
+            ("q", PremiseSide::Consumer, "consumer"),
+        ] {
+            let last = printed(side, "Adds").count;
+            let differs = |line: usize| {
+                format!(
+                    "line {line} that {of} printed in its lane differs from that of its part: …"
+                )
+            };
+            // A term that differs, which the other target does not show.
+            let other = fails(of, &|sides| sides[0].lines[1].push_str(" (sort 0)"));
+            assert!(other.starts_with(&differs(2)), "{other}");
+            // A line less, and one more, as Lean counted them.
+            let fewer = fails(of, &|sides| {
+                sides[0].lines.pop();
+                sides[0].count -= 1;
+            });
+            assert!(fewer.starts_with(&differs(last)), "{fewer}");
+            let more = fails(of, &|sides| {
+                sides[0].lines.push("module.A = [const.A.a]".to_string());
+                sides[0].count += 1;
+            });
+            assert!(more.starts_with(&differs(last + 1)), "{more}");
+            let cut = fails(of, &|sides| drop(sides[0].lines.pop()));
+            let left = last - 1;
+            let expected = format!("{of} printed {last} lines in its lane, and {left} are left");
+            assert_eq!(cut, expected);
+            let twice = fails(of, &|sides| sides.push(sides[0].clone()));
+            assert_eq!(twice, format!("{of} printed its side 2 times in its lane"));
+            // A side of no premise.
+            let other = fails(of, &|sides| sides.push(printed(side, "opened")));
+            let expected = format!(
+                "target {of}: it printed the side {word} of Krepi.Statements.Q.opened in its lane, which it has not"
+            );
+            assert_eq!(other, expected);
+        }
+    }
+
+    #[test]
+    fn a_lane_without_the_terms_of_its_target_is_a_problem() {
+        let fixture = premised("merge-premise-unprinted");
+        let of = |problem: &str| format!("target q: premise {PREMISE}: {problem}");
+        let none = |target: &str| of(&format!("{target} printed no side of it in its lane"));
+        let checked = |merged: &Merge, problems: &[String]| {
+            no_conclusion(merged, problems);
+            assert_eq!(
+                (merged.checks.premises, merged.passes),
+                (Some(false), false)
+            );
+        };
+        for target in ["p", "q"] {
+            let merged = compared(&fixture, &|part, receipt| {
+                if part == "x" {
+                    of_lane(receipt, target).clear();
+                }
+            });
+            checked(&merged, &[none(target)]);
+        }
+        // A receipt of a lane written before it printed any.
+        let old = compared(&fixture, &|part, receipt| {
+            if part == "x" {
+                receipt.base_record = Some(receipt::BaseRecord::default());
+            }
+        });
+        checked(&old, &[none("q"), none("p")]);
+        // A target without a unit of the comparator: none of its proof modules
+        // holds a proved statement.
+        let path = fixture.root().join(LAYOUT.statements);
+        let mut statements: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(path).expect("statements")).expect("JSON");
+        let all = statements["statements"].as_array_mut().expect("a list");
+        all.retain(|statement| statement["module"] != "Krepi.Proofs.Q");
+        fixture.write(LAYOUT.statements, &statements.to_string());
+        hold(&fixture);
+        let merged = compared(&fixture, &|_, _| {});
+        checked(&merged, &[of("no unit comparator/q printed it")]);
+    }
+
+    #[test]
+    fn a_rejected_comparator_leaves_the_merge_rejected() {
+        let fixture = premised("merge-premise-comparator");
+        for target in ["p", "q"] {
+            let merged = compared(&fixture, &|part, receipt| {
+                if part == "x" {
+                    let unit = format!("comparator/{target}");
+                    receipt.units.get_mut(&unit).expect(&unit).status = Status::Rejected;
+                    of_lane(receipt, target).clear();
+                }
+            });
+            assert_eq!(merged.problems, Vec::<String>::new());
+            assert_eq!((merged.status, merged.passes), (Status::Rejected, false));
+            let why = format!("the comparator did not verify the target {target}");
+            assert_eq!(merged.premises, BTreeMap::from([(PREMISE.into(), why)]));
+            assert_eq!(merged.checks.premises, None);
+        }
+    }
+
+    #[test]
+    fn a_waived_target_needs_no_terms_of_its_lane() {
+        let fixture = premised("merge-premise-scoped");
+        waive(&fixture, "q", "9999-12-31");
+        // The lane leaves the proofs of `q` out, so it prints nothing of them.
+        let merged = |other: &dyn Fn(&mut Receipt)| {
+            compared(&fixture, &|part, receipt| {
+                if part == "x" {
+                    let unit = receipt.units.get_mut("comparator/q").expect("the unit");
+                    unit.status = Status::Scoped;
+                    of_lane(receipt, "q").clear();
+                    other(receipt);
+                }
+            })
+        };
+        let left = merged(&|_| {});
+        assert_eq!(left.problems, Vec::<String>::new());
+        assert_eq!((left.checks.premises, left.passes), (None, true));
+        // The other target is not waived, so it needs its own.
+        let none = merged(&|receipt| of_lane(receipt, "p").clear());
+        let problem = format!("target q: premise {PREMISE}: p printed no side of it in its lane");
+        no_conclusion(&none, &[problem]);
+        assert_eq!((none.checks.premises, none.passes), (Some(false), false));
     }
 
     #[test]

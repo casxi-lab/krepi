@@ -21,7 +21,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command as Process, ExitCode};
+use std::process::ExitCode;
 
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgMatches};
@@ -33,7 +33,7 @@ use super::outcome::{self, Status};
 use super::receipt::{BASE_RECORD, Receipt};
 use super::toolchain::{self, HOSTS, Sources};
 use super::{Layout, comparator, lanes, merge, qualify, registry, run};
-use crate::common::command::Command;
+use crate::common::command::{Command, git};
 use crate::common::digest;
 
 /// The directory of the canary's own files, below the repository root: the
@@ -597,8 +597,7 @@ pub fn patch(root: &Path, layout: &Layout) -> Record {
         Ok(patch) => patch,
         Err(why) => return io(&path, why),
     };
-    let mut git = Process::new("git");
-    git.arg("-C").arg(root.join(IMAGE).join("aeneas"));
+    let mut git = git(&root.join(IMAGE).join("aeneas"));
     let output = git.args(["apply", "--check"]).arg(&patch).output();
     let output = match output {
         Ok(output) => output,
@@ -1000,6 +999,7 @@ fn ran(dir: &Path, step: &str, part: &str) -> Record {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+    use std::process::Command as Process;
 
     use super::*;
     use crate::common::scratch::Scratch;

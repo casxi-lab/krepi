@@ -187,11 +187,9 @@ impl Registries {
         } else if path == layout.registry {
             self.targets = paths::targets(text)?;
         } else if path == layout.models {
-            let json: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
-            let models = json["models"].as_array().filter(|_| json["schema"] == 1);
             // A string as its text, any other value as JSON.
             let bare = |value: &Value| value.as_str().map_or_else(|| value.to_string(), From::from);
-            for model in models.ok_or("not a model registry of schema 1")? {
+            for model in registry::models(text)? {
                 let name = bare(&model["name"]);
                 let items = model["items"].as_array().into_iter().flatten();
                 let items = items.map(|item| format!("{} in {name}", bare(item)));
@@ -1153,6 +1151,11 @@ mod tests {
                     "Krepi.Proofs.Counter"
                 };
                 let mut expected = Vec::new();
+                if index == 1 {
+                    expected.extend([5, 6].map(|line| {
+                        format!("{path}:{line}: meta runs code while Lean builds the file")
+                    }));
+                }
                 if index == 2 {
                     expected.push(format!(
                         "{path} is not a module file: its header has no `module`"

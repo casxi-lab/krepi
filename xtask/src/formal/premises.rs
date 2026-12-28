@@ -12,13 +12,17 @@
 //! unit [`UNIT`] of the gate. The type of a theorem is its statement, a
 //! constant that `statements.json` names, so the body of the premise must be
 //! that of the statement; each copy must be the text of its original, a whole
-//! declaration up to the next top-level command; the copies and the
-//! parameters must be exactly the definitions of the other target that the
-//! statement reaches, directly or through other copies; and no other
-//! declaration of a module that only one side imports may carry a name that
-//! a name of the premise, the statement, a copy or an original could resolve
-//! to. The premise, the statement, the copies and the originals must begin at
-//! the first column; the last rule also sees indented declarations.
+//! declaration up to the next top-level command, and have below the namespace
+//! of the premise the path that its original has below that of the statement
+//! ([`copied`]); the copies and the parameters must be exactly the
+//! definitions of the other target that the statement reaches, directly or
+//! through other copies; and no other declaration of a module that only one
+//! side imports may carry a name that a name of the premise, the statement, a
+//! copy or an original could resolve to. The premise, the statement, the
+//! copies and the originals must begin at the first column; the last rule also
+//! sees indented declarations. No other formal target may list the module of
+//! the restated theorem or a proof module that imports the premise, so that
+//! the comparator judges both theorems in a unit of their target.
 //!
 //! The last rule takes a name for every declaration that ends with it,
 //! whatever namespaces are open, so it can refuse a faithful premise. Only
@@ -26,6 +30,12 @@
 //! premise should import the hand-written modules that the statement reaches
 //! outside the other target, no fewer and no more. What the check cannot
 //! read, it refuses.
+//!
+//! Two copies may end with one name in two namespaces, as their originals do:
+//! the text does not show which of the two a name stands for, but the terms
+//! of the second check do. The premise binds a parameter by the name that its
+//! original is written with, which is that of no copy and of no other
+//! parameter.
 //!
 //! The text does not show how Lean resolves a name through `open`, a module
 //! that both sides import, a library or generated code, or from a type, as in
@@ -47,6 +57,12 @@
 //! targets are extracted from one commit, so it takes a name that Aeneas gives
 //! in both for one Rust item, and compares generated functions by their types
 //! alone.
+//!
+//! The proofs that count are not those of these stages but those of the
+//! lanes, which `leanchecker` and the comparator judge. So the comparator run
+//! of the lane of each target prints its side once more, and [`compared`]
+//! requires the same lines of both prints ([`Lanes`]). A run that has no
+//! comparator compares the sides alone.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -54,7 +70,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::guard::{self, State, Statement};
-use super::lean::{self, Token};
+use super::lean::{self, Token, apart, letter};
 use super::outcome::{Class, Site, word};
 use super::receipt::{PremiseSide, Printed};
 use super::registry::{self, Premise, Target};
@@ -87,35 +103,6 @@ fn among(words: &str, word: &str) -> bool {
     words.split(' ').any(|other| other == word)
 }
 
-/// Whether Lean counts `c`, which is no ASCII character, to a name. The
-/// tokens count every letter and digit of Unicode, which is more, but not a
-/// character of these ranges that is neither, such as `™`.
-fn letter(c: char) -> bool {
-    matches!(c, '\u{391}'..='\u{3fb}' | '\u{1f00}'..='\u{1ffe}' | '\u{2080}'..='\u{2089}'
-        | '\u{2090}'..='\u{209c}' | '\u{2100}'..='\u{214f}' | '\u{1d49c}'..='\u{1d59f}')
-}
-
-/// Whether Lean may read other tokens in `line` than `lean.rs`: a token that
-/// ends with `-`, `/` or `'` before what then looks like a comment or a
-/// character, as in `//-1` or `]'a'`; a character that is the end of a line;
-/// a raw string beside a number; or a name in guillemets beside another token
-/// without a space.
-fn misread(line: &str) -> bool {
-    let part = |c: char| c.is_alphanumeric() || "_'!?«»".contains(c);
-    let other = |c: char| !c.is_ascii() && c != '⟨';
-    let ends = |c: char| "]'#".contains(c) || other(c);
-    let odd = |four: &[char]| match four {
-        ['/' | '\\', '/', '-', _] | ['<', '-', '-', _] => true,
-        [before, '\'', '\\', _] | [before, '\'', _, '\''] => ends(*before),
-        [before, 'r', '"' | '#', _] => other(*before) || before.is_ascii_digit(),
-        [before, '«', ..] => part(*before),
-        [_, '»', after, _] => part(*after),
-        _ => false,
-    };
-    let padded = Vec::from_iter(format!(" {line}   ").chars());
-    line.starts_with('\'') || padded.windows(4).any(odd)
-}
-
 /// Whether `name` ends with a keyword that Lean reads apart from the number,
 /// the field or the letter of no name before it, as in `2def` or `x.1end`, or
 /// has in guillemets a dot, which [`identifiers`] would take to divide it, or
@@ -124,11 +111,6 @@ fn joined(name: &str) -> bool {
     let digit = |c: char| c.is_ascii_hexdigit() || c == '_';
     let numeral = (name.strip_prefix("0x")).is_some_and(|rest| rest.chars().all(digit));
     let mut keywords = DECLARATIONS.split(' ').chain(SCOPES.split(' '));
-    let apart = |rest: &str| {
-        let part = rest.rsplit('.').next().unwrap_or(rest);
-        part.starts_with(|c: char| c.is_ascii_digit())
-            || rest.ends_with(|c: char| !c.is_ascii() && !letter(c))
-    };
     let lost =
         |part: &str| (part.split('»').next()).is_some_and(|p| p.contains(['.', '(', ')', MARK]));
     let lost = name.split('«').skip(1).any(lost);
@@ -216,9 +198,9 @@ impl Declaration {
 /// The declarations of the Lean file `text`, from its `tokens` and `starts`,
 /// its lines that begin outside comments and strings ([`read`]), and the
 /// first line, if any, with something that could give one another name: what
-/// Lean may read as other tokens ([`misread`], [`joined`]), a letter that the
-/// tokens leave out of a name, or the beginning or the end of a scope that
-/// begins no line, as in a quotation, or closes no open scope.
+/// Lean may read as other tokens ([`Token::Unread`], [`joined`]), a letter
+/// that the tokens leave out of a name, or the beginning or the end of a scope
+/// that begins no line, as in a quotation, or closes no open scope.
 fn declarations(
     text: &str,
     tokens: &[(usize, Token)],
@@ -295,15 +277,13 @@ fn declarations(
     };
     // The names of the open scopes, each with whether it is a namespace.
     let (mut scopes, mut found) = (Vec::<(&str, bool)>::new(), Vec::new());
-    let mut unread = (lines.iter())
-        .position(|line| misread(line))
-        .map(|at| at + 1);
-    let mut start = 0;
+    let (mut unread, mut start) = (None, 0);
     for (i, (line, token)) in tokens.iter().enumerate() {
         start = if first(i) { i } else { start };
         let other = match token {
             Token::Symbol(c) => letter(*c),
             Token::Name(name) => joined(name),
+            Token::Unread => true,
             _ => false,
         };
         unread = unread.or(other.then_some(*line));
@@ -563,6 +543,18 @@ pub fn problems(
     }
     let (index, mut problems) = Index::new(modules);
     let owners = base::owners(layout, &index.imports, targets);
+    // The formal target other than `target` that lists the proof module too.
+    let other = |target: &Target, module: &String| {
+        let formal = targets
+            .iter()
+            .filter(|t| t.state == registry::State::Formal);
+        let mut others = formal.filter(|t| t.name != target.name);
+        let other = others.find(|t| t.proof_modules.contains(module))?;
+        let name = &other.name;
+        Some(format!(
+            "the target {name} lists the proof module {module} too, so the comparator judges it for neither"
+        ))
+    };
     for target in targets {
         let imported = index.closure(target.proof_modules.iter().map(String::as_str));
         let mut providers = BTreeMap::new();
@@ -588,6 +580,9 @@ pub fn problems(
                         "no proof module of the target imports its module {module}"
                     ));
                 }
+                let imports = |proof: &&String| index.closure([proof.as_str()]).contains(module);
+                let proofs = target.proof_modules.iter().filter(imports);
+                found.extend(proofs.filter_map(|proof| other(target, proof)));
                 let first = providers.entry(module).or_insert(&provider.name);
                 if **first != provider.name {
                     found.push(format!(
@@ -604,7 +599,16 @@ pub fn problems(
                     "{} registers no proved statement of {}",
                     layout.statements, premise.restates
                 )),
-                Some(s) => found.extend(compare(&index, premise, &s.name, &provider.name, &ours)),
+                Some(s) => {
+                    if !provider.proof_modules.contains(&s.module) {
+                        found.push(format!(
+                            "the target {} does not list the proof module {} of {}, so the comparator judges it for none",
+                            provider.name, s.module, s.theorem
+                        ));
+                    }
+                    found.extend(other(provider, &s.module));
+                    found.extend(compare(&index, premise, &s.name, &provider.name, &ours));
+                }
             }
             problems.extend(
                 found
@@ -614,6 +618,16 @@ pub fn problems(
         }
     }
     problems
+}
+
+/// The full name of the copy of the original `first` in the module of the
+/// premise `taken`, which restates `stated`: below the namespace of the
+/// premise the path of the original below that of the statement, or, of an
+/// original that is not below it, the name that it is written with.
+fn copied(stated: &Declaration, taken: &Declaration, first: &Declaration) -> String {
+    let full = first.full(&first.name);
+    let path = full.strip_prefix(&stated.full(""));
+    taken.full(path.unwrap_or(&first.name))
 }
 
 /// The problems of `premise` beside `statement`, what it restates of the
@@ -658,22 +672,21 @@ fn compare(
     other.add(statement, stated);
     // The copies, each the text of its original, and the parameters, which a
     // copy cannot read, as it is not in the premise.
-    let mut names = BTreeSet::new();
-    let mut distinct = |name: &str| {
-        let taken = !names.insert(name.to_string());
-        taken.then(|| format!("two of its copies and parameters are named {name}"))
-    };
+    let (mut copies, mut written) = (BTreeSet::new(), BTreeSet::new());
     for name in &premise.copies {
         let Some((_, first)) = original(name, &mut problems) else {
             continue;
         };
-        problems.extend(distinct(&first.name));
+        let full = copied(stated, taken, first);
+        written.insert(first.name.clone());
+        if !copies.insert(full.clone()) {
+            problems.push(format!("two of its copies are named {full}"));
+        }
         let tokens = identifiers(&first.code);
         let reads = |full: &&String| tokens.iter().any(|token| may_refer(full, token, &tokens));
         problems.extend(premise.parameters.iter().filter(reads).map(|parameter| {
             format!("the copy of {name} may read {parameter}, a parameter of the premise alone")
         }));
-        let full = taken.full(&first.name);
         let copy = index.find(&full).filter(|(found, _)| *found == module);
         let Some((_, copy)) = copy else {
             problems.push(format!(
@@ -689,7 +702,12 @@ fn compare(
     let mut registered = Vec::new();
     for name in &premise.parameters {
         if let Some((_, first)) = original(name, &mut problems) {
-            problems.extend(distinct(&first.name));
+            if !written.insert(first.name.clone()) {
+                let name = &first.name;
+                problems.push(format!(
+                    "a parameter and a copy or another parameter are named {name}"
+                ));
+            }
             registered.push(first.name.clone());
             other.allowed.insert(name.clone());
         }
@@ -980,6 +998,12 @@ fn links(targets: &[Target]) -> impl Iterator<Item = (&Target, &Premise, Option<
     })
 }
 
+/// Whether the target `name` takes or proves a premise of `targets`.
+pub fn linked(targets: &[Target], name: &str) -> bool {
+    let ours = |target: &Target| target.name == name;
+    links(targets).any(|(consumer, _, provider)| ours(consumer) || provider.is_some_and(ours))
+}
+
 /// The hand-written modules of the Lean project `project` with the `files`.
 pub fn texts(project: &Path, files: &[String]) -> Result<Modules, String> {
     let module = |file: &String| file.trim_end_matches(".lean").replace('/', ".");
@@ -1010,17 +1034,17 @@ fn input(
                 .find(name)
                 .ok_or_else(|| premise.problem(consumer, &missing))
         };
+        let statement = statements.iter().find(|s| s.theorem == premise.restates);
+        let statement = statement.map_or(&premise.restates, |statement| &statement.name);
         let mut copies = premise.copies.clone();
         let (side, proposition) = if consumer.name == target.name {
-            let (_, taken) = find(&premise.definition)?;
+            let ((_, taken), (_, stated)) = (find(&premise.definition)?, find(statement)?);
             for copy in &mut copies {
-                *copy = taken.full(&find(copy)?.1.name);
+                *copy = copied(stated, taken, find(copy)?.1);
             }
             (PremiseSide::Consumer, &premise.definition)
         } else if provider.is_some_and(|provider| provider.name == target.name) {
-            let statement = statements.iter().find(|s| s.theorem == premise.restates);
-            let name = statement.map_or(&premise.restates, |statement| &statement.name);
-            (PremiseSide::Provider, name)
+            (PremiseSide::Provider, statement)
         } else {
             continue;
         };
@@ -1085,9 +1109,7 @@ pub fn print(
     let (layout, export) = (*gate.layout(), gate.source());
     let read = |path: &str| base::read(&export.join(path));
     let targets = registry::parse(&read(layout.registry)?)?.targets;
-    let ours = |t: &Target| t.name == target.name;
-    if !links(&targets).any(|(consumer, _, provider)| ours(consumer) || provider.is_some_and(ours))
-    {
+    if !linked(&targets, &target.name) {
         return Ok(Ok(Vec::new()));
     }
     let statements = guard::load_statements(&read(layout.statements)?, &layout)?.statements;
@@ -1311,25 +1333,88 @@ fn difference(a: &str, b: &str) -> String {
     format!("…{}… against …{}…", part(a), part(b))
 }
 
+/// What the lanes `printed` of the premises from the proofs that they judged,
+/// each side with its target, and whether the comparator verified the unit of
+/// a target, `None` where no lane has that unit.
+pub struct Lanes<'a> {
+    pub printed: Vec<(&'a str, &'a Printed)>,
+    pub judged: &'a dyn Fn(&str) -> Option<bool>,
+}
+
+/// Each side of a premise that was printed: its definition, the side and the
+/// target that printed it.
+type Sides<'a> = BTreeMap<(&'a str, PremiseSide, &'a str), Vec<&'a Printed>>;
+
+/// The sides `printed`, each with its target.
+fn sides<'a>(printed: &[(&'a str, &'a Printed)]) -> Sides<'a> {
+    let mut sides = Sides::new();
+    for (target, side) in printed {
+        let of = (side.definition.as_str(), side.side, *target);
+        sides.entry(of).or_default().push(side);
+    }
+    sides
+}
+
+/// The problems of the `sides` of one premise that the target `name` printed
+/// in `place`: there twice, or without a line that Lean counted.
+fn torn(name: &str, sides: &[&Printed], place: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let times = sides.len();
+    found.extend((times > 1).then(|| format!("{name} printed its side {times} times{place}")));
+    for side in sides.iter().filter(|side| side.count != side.lines.len()) {
+        let (count, lines) = (side.count, side.lines.len());
+        found.push(format!(
+            "{name} printed {count} lines{place}, and {lines} are left"
+        ));
+    }
+    found
+}
+
+/// The problems of the sides of one premise that the verified target `name`
+/// printed in its part, `own`, and in its lane, `judged`, where the
+/// comparator judged its proofs: the lines of both must be the same, as both
+/// builds are of one commit.
+fn beside(name: &str, own: &[&Printed], judged: &[&Printed]) -> Vec<String> {
+    let place = " in its lane";
+    let mut found = torn(name, judged, place);
+    if judged.is_empty() {
+        found.push(format!("{name} printed no side of it{place}"));
+    }
+    if own.is_empty() {
+        found.push(format!("{name} printed no side of it"));
+    }
+    if let ([own], [judged], true) = (own, judged, found.is_empty()) {
+        let line = |side: &Printed, at: usize| side.lines.get(at).cloned().unwrap_or_default();
+        let most = own.lines.len().max(judged.lines.len());
+        let at = (0..most).find(|at| own.lines.get(*at) != judged.lines.get(*at));
+        found.extend(at.map(|at| {
+            let differ = difference(&line(judged, at), &line(own, at));
+            let at = at + 1;
+            format!("line {at} that {name} printed{place} differs from that of its part: {differ}")
+        }));
+    }
+    found
+}
+
 /// The problems of the premises of `targets` in the terms that each target
 /// `printed`, and why each other premise was not compared: a target of it is
 /// not `verified`, or the target that takes it is `waived`. Where only the
 /// one that proves it is waived, the premise has no basis, which is a
 /// problem, as are a premise that no other target proves, a side that is
-/// missing, not whole or there twice, and one of no premise.
+/// missing, not whole or there twice, and one of no premise. With `lanes`,
+/// each target of a premise that is verified and not waived must also have
+/// printed the same side in its lane, unless the comparator rejected it.
 pub fn compared(
     layout: &Layout,
     targets: &[Target],
     waived: &BTreeSet<String>,
     verified: &dyn Fn(&str) -> bool,
     printed: &[(&str, &Printed)],
+    lanes: Option<&Lanes>,
 ) -> (Vec<String>, BTreeMap<String, String>) {
     let (mut problems, mut left) = (Vec::new(), BTreeMap::new());
-    let mut sides = BTreeMap::<_, Vec<&Printed>>::new();
-    for (target, side) in printed {
-        let of = (side.definition.as_str(), side.side, *target);
-        sides.entry(of).or_default().push(side);
-    }
+    let mut parts = sides(printed);
+    let mut judged = sides(lanes.map_or(&[], |lanes| &lanes.printed));
     for (consumer, premise, provider) in links(targets) {
         let definition = &premise.definition;
         let Some(provider) = provider else {
@@ -1343,21 +1428,15 @@ pub fn compared(
         ];
         let given = given.map(|(target, side)| {
             let of = (definition.as_str(), side, target.name.as_str());
-            (target, sides.remove(&of).unwrap_or_default())
+            let own = parts.remove(&of).unwrap_or_default();
+            (target, own, judged.remove(&of).unwrap_or_default())
         });
         let mut found = Vec::new();
-        for (target, sides) in &given {
-            let (name, times) = (&target.name, sides.len());
-            found.extend((times > 1).then(|| format!("{name} printed its side {times} times")));
-            for side in sides.iter().filter(|side| side.count != side.lines.len()) {
-                let (count, lines) = (side.count, side.lines.len());
-                found.push(format!(
-                    "{name} printed {count} lines, and {lines} are left"
-                ));
-            }
+        for (target, sides, _) in &given {
+            found.extend(torn(&target.name, sides, ""));
         }
-        let unverified = given.iter().find(|(target, _)| !verified(&target.name));
-        let [(_, ours), (_, theirs)] = &given;
+        let unverified = given.iter().find(|(target, ..)| !verified(&target.name));
+        let [(_, ours, _), (_, theirs, _)] = &given;
         if waived.contains(&consumer.name) {
             let why = format!("a waiver covers the target {}", consumer.name);
             left.insert(definition.clone(), why);
@@ -1367,7 +1446,7 @@ pub fn compared(
             found.push(format!(
                 "a waiver covers the target {proved} that proves it and not {taken}: {both}"
             ));
-        } else if let Some((target, _)) = unverified {
+        } else if let Some((target, ..)) = unverified {
             let why = format!("the target {} is not verified", target.name);
             left.insert(definition.clone(), why);
         } else if let ([ours], [theirs]) = (&ours[..], &theirs[..]) {
@@ -1376,22 +1455,45 @@ pub fn compared(
                 found = differences(layout, premise, ours, theirs);
             }
         } else {
-            let absent = given.iter().filter(|(_, sides)| sides.is_empty());
-            found.extend(absent.map(|(t, _)| format!("{} printed no side of it", t.name)));
+            let absent = given.iter().filter(|(_, sides, _)| sides.is_empty());
+            found.extend(absent.map(|(t, ..)| format!("{} printed no side of it", t.name)));
+        }
+        // Without lanes, no target is asked for another print.
+        let asked = |target: &Target| {
+            let judged = lanes.filter(|_| !waived.contains(&target.name) && verified(&target.name));
+            judged.map(|lanes| (lanes.judged)(&target.name))
+        };
+        for (target, own, judged) in &given {
+            let name = &target.name;
+            match asked(target) {
+                None => {}
+                Some(Some(true)) => {
+                    let mut more = beside(name, own, judged);
+                    more.retain(|more| !found.contains(more));
+                    found.extend(more);
+                }
+                Some(Some(false)) => {
+                    let why = format!("the comparator did not verify the target {name}");
+                    left.entry(definition.clone()).or_insert(why);
+                }
+                Some(None) => found.push(format!("no unit comparator/{name} printed it")),
+            }
         }
         problems.extend(found.iter().map(|found| premise.problem(consumer, found)));
     }
-    problems.extend(sides.into_keys().map(|(definition, side, target)| {
-        let side = word(&side);
-        format!("target {target}: it printed the side {side} of {definition}, which it has not")
-    }));
+    for (sides, place) in [(parts, ""), (judged, " in its lane")] {
+        problems.extend(sides.into_keys().map(|(definition, side, target)| {
+            let side = word(&side);
+            format!(
+                "target {target}: it printed the side {side} of {definition}{place}, which it has not"
+            )
+        }));
+    }
     (problems, left)
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use std::fs;
-
     use super::*;
     use crate::common::digest::sha256;
     use crate::common::repo::{self, Tree};
@@ -1950,11 +2052,11 @@ def abs (c : Nat) : Nat := kindOf c";
             found(&longer, &more, &statements(State::Proved)),
             ["Krepi.Statements.P.unused is registered, but the statement does not reach it"]
         );
-        // Two originals of one name have one copy.
+        // One original registered twice has one copy.
         premise(&mut longer)["copies"][2] = json!("Krepi.Statements.P.abs");
         assert_eq!(
             found(&longer, &faithful(), &statements(State::Proved)),
-            ["two of its copies and parameters are named abs"]
+            ["two of its copies are named Krepi.Statements.Q.abs"]
         );
         // What both sides import is no original: it has no copy.
         premise(&mut longer)["copies"][2] = json!("Krepi.Statements.charge");
@@ -1965,6 +2067,128 @@ def abs (c : Nat) : Nat := kindOf c";
                 "Krepi.Statements.charge is registered, but the statement does not reach it"
             ]
         );
+    }
+
+    /// The definition `outer` and, in the namespace `Objects`, `inner`.
+    fn nested(outer: &str, inner: &str) -> String {
+        format!("{outer}\n\nnamespace Objects\n\n{inner}\n\nend Objects")
+    }
+
+    /// Another definition with the name of [`KIND`].
+    fn other_kind() -> String {
+        KIND.replace("0 => 1", "0 => 3")
+    }
+
+    /// The registry whose premise also has a copy of `Objects.kindOf`.
+    fn nested_registry() -> Value {
+        let mut registry = registry();
+        let copies = list(&mut premise(&mut registry)["copies"]);
+        copies.push(json!("Krepi.Statements.P.Objects.kindOf"));
+        registry
+    }
+
+    #[test]
+    fn two_copies_of_one_name_keep_the_namespaces_of_their_originals() {
+        let original = nested(KIND, &other_kind());
+        let compared = |kind: &str| {
+            let modules = modules([&original, ABS, ""], [kind, ABS, ""], PARAMETERS, BODY);
+            found(&nested_registry(), &modules, &statements(State::Proved))
+        };
+        assert_eq!(compared(&original), Vec::<String>::new());
+        // Each is compared with the original of its own namespace.
+        let differs =
+            |name: &str| format!("the copy of Krepi.Statements.P.{name} differs from its original");
+        assert_eq!(
+            compared(&nested(&other_kind(), KIND)),
+            ["kindOf", "Objects.kindOf"].map(differs)
+        );
+        assert_eq!(
+            compared(KIND)[0],
+            "its module Krepi.Statements.Q.Terms declares no copy Krepi.Statements.Q.Objects.kindOf of Krepi.Statements.P.Objects.kindOf"
+        );
+    }
+
+    #[test]
+    fn a_parameter_shares_its_name_with_no_copy_and_no_other_parameter() {
+        // The parameter `readings` and a definition of this name in another
+        // namespace, a copy and then a parameter too.
+        let others = nested("", "/-- Others. -/\ndef readings (c : Nat) : Nat := c + 1");
+        let compared = |registry: &Value, extra: &str, parameters: &str| {
+            let modules = modules([KIND, ABS, &others], [KIND, ABS, extra], parameters, BODY);
+            found(registry, &modules, &statements(State::Proved))
+        };
+        let shared = "a parameter and a copy or another parameter are named readings";
+        let inner = json!("Krepi.Statements.P.Objects.readings");
+        let mut copied = registry();
+        list(&mut premise(&mut copied)["copies"]).push(inner.clone());
+        assert_eq!(
+            compared(&copied, &others, PARAMETERS),
+            [
+                "the copy of Krepi.Statements.P.Objects.readings may read Krepi.Statements.P.readings, a parameter of the premise alone",
+                shared
+            ]
+        );
+        let mut bound = registry();
+        list(&mut premise(&mut bound)["parameters"]).push(inner);
+        let parameters = "(readings readings : Nat → Nat)";
+        assert_eq!(compared(&bound, "", parameters), [shared]);
+    }
+
+    #[test]
+    fn an_original_outside_the_namespace_of_the_statement_keeps_its_name() {
+        // The namespace of the original begins with that of the statement and
+        // is not below it.
+        let kind = format!(
+            "end Krepi.Statements.P\n\nnamespace Krepi.Statements.PX.Y\n\n{KIND}\n\nend Krepi.Statements.PX.Y\n\nnamespace Krepi.Statements.P"
+        );
+        let modules = modules([&kind, ABS, ""], [KIND, ABS, ""], PARAMETERS, BODY);
+        let mut registry = registry();
+        premise(&mut registry)["copies"][0] = json!("Krepi.Statements.PX.Y.kindOf");
+        assert_eq!(
+            found(&registry, &modules, &statements(State::Proved)),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn two_originals_with_the_name_of_one_copy_fail() {
+        // Two originals outside the namespace of the statement, which keep the
+        // name that they are written with.
+        let other = |namespace: &str, kind: &str| {
+            format!(
+                "namespace Krepi.Statements.{namespace}\n\n{kind}\n\nend Krepi.Statements.{namespace}\n\n"
+            )
+        };
+        let (one, two) = (other("X", KIND), other("Y", KIND));
+        let kind =
+            format!("end Krepi.Statements.P\n\n{one}{two}namespace Krepi.Statements.P\nopen X Y");
+        let modules = modules([&kind, ABS, ""], [KIND, ABS, ""], PARAMETERS, BODY);
+        let mut registry = registry();
+        let copies = &mut premise(&mut registry)["copies"];
+        *copies = json!(["X.kindOf", "Y.kindOf", "P.abs"].map(|n| format!("Krepi.Statements.{n}")));
+        assert_eq!(
+            found(&registry, &modules, &statements(State::Proved)),
+            ["two of its copies are named Krepi.Statements.Q.kindOf"]
+        );
+    }
+
+    #[test]
+    fn each_side_prints_the_copies_below_their_namespaces() {
+        let kind = nested(KIND, &other_kind());
+        let modules = modules([&kind, ABS, ""], [&kind, ABS, ""], PARAMETERS, BODY);
+        let registry = registry::parse(&nested_registry().to_string()).expect("a registry");
+        let targets = registry.targets;
+        for (target, tag) in [(&targets[1], "Q"), (&targets[0], "P")] {
+            let statements = statements(State::Proved);
+            let read = input(&LAYOUT, &modules, &targets, &statements, target);
+            let (input, _) = read.expect("what the printer reads");
+            let copies = json!([
+                ["Krepi", "Statements", tag, "kindOf"],
+                ["Krepi", "Statements", tag, "abs"],
+                ["Krepi", "Statements", tag, "Objects", "kindOf"]
+            ]);
+            assert_eq!(input["sides"][0]["copies"], copies);
+        }
     }
 
     #[test]
@@ -2107,6 +2331,46 @@ def abs (c : Nat) : Nat := kindOf c";
     }
 
     #[test]
+    fn a_restated_theorem_of_a_module_of_two_targets_fails() {
+        const OTHER: &str = "Krepi.Proofs.Q.Other";
+        // A third target lists a proof module of the provider or of the
+        // consumer besides its own.
+        let with = |state: &str, module: &str| {
+            let mut three = registry();
+            let own = ["Krepi.Proofs.R.Main", module];
+            let third = json!({"name": "r", "state": state, "module": "R",
+                "start_from": ["crate::pay"], "proof_modules": own});
+            list(&mut three["targets"]).push(third);
+            list(&mut three["targets"][1]["proof_modules"]).push(json!(OTHER));
+            let mut modules = faithful();
+            modules.insert(OTHER.to_string(), "module\n".to_string());
+            let targets = registry::parse(&three.to_string()).expect("a registry");
+            let statements = statements(State::Proved);
+            problems(&LAYOUT, &modules, &targets.targets, &statements)
+        };
+        for module in ["Krepi.Proofs.P.Main", "Krepi.Proofs.Q.Main"] {
+            let problem = format!(
+                "target q: premise Krepi.Statements.Q.Charge: the target r lists the proof module {module} too, so the comparator judges it for neither"
+            );
+            assert_eq!(with("formal", module), [problem], "{module}");
+            assert_eq!(with("planned", module), Vec::<String>::new(), "{module}");
+        }
+        // A proof module that does not import the premise.
+        assert_eq!(with("formal", OTHER), Vec::<String>::new());
+        // The provider does not list the module of its theorem.
+        let mut unlisted = registry();
+        unlisted["targets"][0]["proof_modules"] = json!([OTHER]);
+        let mut modules = faithful();
+        modules.insert(OTHER.to_string(), "module\n".to_string());
+        assert_eq!(
+            found(&unlisted, &modules, &statements(State::Proved)),
+            [
+                "the target p does not list the proof module Krepi.Proofs.P.Main of Krepi.Proofs.P.laws, so the comparator judges it for none"
+            ]
+        );
+    }
+
+    #[test]
     fn the_premises_of_two_providers_are_in_two_modules() {
         // The provider `r` proves another function with a statement of its own.
         let mut two = registry();
@@ -2199,7 +2463,8 @@ def abs (c : Nat) : Nat := kindOf c";
             "def «a{» := 0",
             "def «a)» := 0",
             "def «a\u{1}» := 0",
-            "'\"'",
+            "def a := (x...'c')",
+            "def a := '\n'",
         ] {
             assert_eq!(
                 with(["", text]),
@@ -2209,8 +2474,8 @@ def abs (c : Nat) : Nat := kindOf c";
         }
     }
 
-    #[test]
-    fn each_committed_statement_is_found_by_its_name() {
+    /// The hand-written modules of the committed project and its statements.
+    fn committed() -> (Modules, Vec<Statement>) {
         let tree = Tree::load(&repo::root()).expect("the repository is readable");
         let below = format!("{}/{}/", LAYOUT.project, LAYOUT.namespace);
         let lean = tree
@@ -2221,13 +2486,16 @@ def abs (c : Nat) : Nat := kindOf c";
             file.replace('/', ".")
         };
         let modules = Modules::from_iter(lean.map(|(path, text)| (module(path), text.to_string())));
+        let text = tree.text(LAYOUT.statements).expect("the statements");
+        let statements = guard::load_statements(text, &LAYOUT).expect("statements");
+        (modules, statements.statements)
+    }
+
+    #[test]
+    fn each_committed_statement_is_found_by_its_name() {
+        let (modules, statements) = committed();
         let (index, problems) = Index::new(&modules);
         assert_eq!(problems, Vec::<String>::new());
-        let text =
-            fs::read_to_string(repo::root().join(LAYOUT.statements)).expect("the statements");
-        let statements = guard::load_statements(&text, &LAYOUT)
-            .expect("statements")
-            .statements;
         // The name of a refinement statement does not give its module.
         let refinements = "Krepi.Statements.";
         for statement in &statements {
@@ -2253,6 +2521,82 @@ def abs (c : Nat) : Nat := kindOf c";
                 .count()
                 > 100
         );
+    }
+
+    #[test]
+    fn each_committed_statement_has_a_faithful_premise() {
+        let (mut modules, statements) = committed();
+        modules.retain(|module, _| !module.starts_with(LAYOUT.proofs));
+        let (index, _) = Index::new(&modules);
+        let registry = include_str!("../../../verification/targets.json");
+        let mut targets = registry::parse(registry).expect("a registry").targets;
+        // `cargo xtask formal check` compares those that are registered.
+        targets
+            .iter_mut()
+            .for_each(|target| target.premises.clear());
+        // The proved statements over the generated definitions of one target;
+        // what both sides can import needs no premise.
+        let owners = base::owners(&LAYOUT, &index.imports, &targets);
+        let owned = |statement: &Statement| {
+            let proved = statement.state == State::Proved;
+            let refinement = proved && statement.name.starts_with("Krepi.Statements.");
+            let (module, stated) = index.find(&statement.name).filter(|_| refinement)?;
+            let owner = owners.get(module)?;
+            Some((statement.theorem.clone(), module, stated, owner))
+        };
+        let owned = Vec::from_iter(statements.iter().filter_map(owned));
+        assert!(owned.len() > 100);
+        // The problems of a premise of each, each in a target of its own, with
+        // these copies.
+        let compared = |copies: &[Vec<String>]| {
+            let (mut modules, mut targets) = (modules.clone(), targets.clone());
+            for (i, (theorem, module, stated, owner)) in owned.iter().enumerate() {
+                let ours = |module: &&String| owners.get(*module) == Some(owner);
+                let texts = copies[i].iter().map(|name| {
+                    let (_, first) = index.find(name).expect("the original");
+                    let path = name.strip_prefix(&format!("{}.", stated.namespace));
+                    let inner = path.and_then(|path| path.strip_suffix(&first.name));
+                    match inner.unwrap_or_default().trim_end_matches('.') {
+                        "" => first.text.clone(),
+                        inner => format!("namespace {inner}\n\n{}\n\nend {inner}", first.text),
+                    }
+                });
+                let texts = Vec::from_iter(texts).join("\n\n");
+                let imports = index.closure([*module]);
+                let imports = (imports.iter().filter(ours)).flat_map(|m| &index.imports[m]);
+                let imports = imports.filter(|m| index.imports.contains_key(*m) && !ours(m));
+                let imports = imports.map(|import| format!("public import {import}\n"));
+                let imports = String::from_iter(BTreeSet::from_iter(imports));
+                let (side, code) = (format!("Krepi.Statements.Side{i}"), &stated.code);
+                let text = format!(
+                    "module\n\npublic import KrepiGen.Side{i}.Funs\n{imports}\n@[expose] public section\n\n\
+                     namespace {side}\n\n{texts}\n\n/-- The premise. -/\n{code}\n\nend {side}\n"
+                );
+                let proof = format!("Krepi.Proofs.Side{i}");
+                modules.insert(proof.clone(), format!("module\n\nimport {side}\n"));
+                modules.insert(side.clone(), text);
+                let target = json!({"name": format!("side-{i}"), "module": format!("Side{i}"),
+                    "proof_modules": [proof], "premises": [{"function": "", "restates": theorem,
+                    "definition": format!("{side}.{}", stated.name), "copies": copies[i]}]});
+                targets.push(serde_json::from_value(target).expect("a target"));
+            }
+            problems(&LAYOUT, &modules, &targets, &statements)
+        };
+        // The definitions that each statement reaches, as the check tells them.
+        let mut copies = vec![Vec::new(); owned.len()];
+        for problem in compared(&copies) {
+            let reached = problem.split_once(": the statement reaches ");
+            let name = reached.and_then(|(_, rest)| rest.split_once(", which is neither copied"));
+            let side = problem
+                .strip_prefix("target side-")
+                .and_then(|p| p.split_once(':'));
+            let (Some((name, _)), Some((side, _))) = (name, side) else {
+                continue;
+            };
+            copies[side.parse::<usize>().expect("a number")].push(name.to_string());
+        }
+        assert!(copies.iter().filter(|copies| !copies.is_empty()).count() > 100);
+        assert_eq!(compared(&copies), Vec::<String>::new());
     }
 
     #[test]
@@ -2401,8 +2745,14 @@ const.Nat[]|const.N-t[]|line 1 not whole or not in its place";
         let alone = "only q printed value copy#3 (Krepi.Statements.P.Agrees)".to_string();
         assert!(against("Adds", &adds, &adds[..adds.len() - 1]).contains(&alone));
         // A premise that no other target proves is a problem, not left out.
-        let (found, left) =
-            super::compared(&LAYOUT, &targets[1..], &BTreeSet::new(), &|_| true, &[]);
+        let (found, left) = super::compared(
+            &LAYOUT,
+            &targets[1..],
+            &BTreeSet::new(),
+            &|_| true,
+            &[],
+            None,
+        );
         assert_eq!((found.len(), left.len()), (PREMISES.len(), 0));
         let more = against("Adds", &adds[..1], &adds);
         assert!(more.len() == SHOWN + 1 && more[SHOWN].ends_with(" more differences"));
