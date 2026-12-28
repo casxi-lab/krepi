@@ -1,6 +1,6 @@
 module
 
-public import Krepi.SpecProperties.Ipc.Invariants
+public import Krepi.Proofs.Ipc.HomesLemmas
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.BudgetLedger.StateLemmas
@@ -20,8 +20,9 @@ On a state whose endpoint slots are all cleared and thread slots all fresh,
 with no loan, seven functional invariants hold (`fresh_holds`). The boot
 gives such a state, whose ledger has booted the root, whose thread slots
 hold no thread of a process and whose capability tables hold only fresh
-entries (`boot_facts`); so it is well-formed, every functional invariant
-holds and every transfer is committed (`boot_wellFormed`, `boot_holds`,
+entries (`boot_facts`); so it is well-formed, every functional invariant holds
+over any distinct processes of the threads (`boot_holdsFor`, and `boot_holds` over
+the owners) and every transfer is committed (`boot_wellFormed`,
 `boot_transfersCommitted`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
@@ -33,14 +34,16 @@ namespace Krepi.Proofs.Ipc.IpcBootLemmas
 
 open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (ObjectRef ObjectTable)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
+
+variable {own : Homes}
 
 /-- On a state with every endpoint slot cleared, every thread slot fresh and
 no loan, the queues are linked, no thread waits or has a call, and the walk
 from every thread ends at once. -/
 theorem fresh_holds {s : State} (he : ∀ i, s.endpointAt i = .cleared)
     (ht : ∀ i, s.threadAt i = .fresh) (hl : ∀ i, s.ledger.lentAt i = none) :
-    s.QueuesLinked ∧ s.ReceiversWait ∧ s.CallsWait ∧ s.WaitsBlock ∧ s.ServingMatches ∧
+    s.QueuesLinked ∧ ReceiversWaitFor own s ∧ s.CallsWait ∧ s.WaitsBlock ∧ s.ServingMatches ∧
       s.LoansFollowCalls ∧ s.Acyclic := by
   have hr : ∀ i, s.replyAt i = .fresh := fun i => by simp only [State.replyAt, ht]; rfl
   have hw : ∀ i, s.waitAt i = .fresh := fun i => by simp only [State.waitAt, ht]; rfl
@@ -51,7 +54,7 @@ theorem fresh_holds {s : State} (he : ∀ i, s.endpointAt i = .cleared)
     fun i _ h => ?_, fun c _ => ?_, fun c _ => ?_, fun i _ => ?_⟩
   · simp [State.queueLinked, hq, he, hr, Endpoint.cleared, ReplyRecord.fresh]
   · simp [hr, ReplyRecord.fresh] at h
-  · simp [State.receiverWaits, he, Endpoint.cleared]
+  · simp [receiverWaitsFor, he, Endpoint.cleared]
   · simp [hw, WaitRecord.fresh] at h
   · simp [hr, hw, ReplyRecord.fresh, WaitRecord.fresh]
   · simp [hw, WaitRecord.fresh] at h
@@ -136,16 +139,21 @@ theorem boot_wellFormed {s : State} (h : s.Boot) : s.WellFormed := by
   · rw [he] at hm; rw [List.eq_of_mem_replicate hm]; rfl
   · rw [ht] at hm; rw [List.eq_of_mem_replicate hm]; rfl
 
-/-- After the boot every functional invariant holds. -/
-theorem boot_holds {s : State} (h : s.Boot) : s.Holds := by
-  obtain ⟨-, -, hr, hl, ho, -, hf, he, ht, -⟩ := boot_facts h
+/-- After the boot every functional invariant holds over distinct processes. -/
+theorem boot_holdsFor {s : State} (hd : s.HomesDistinct own) (h : s.Boot) : HoldsFor own s := by
+  obtain ⟨-, -, hr, hl, -, -, hf, he, ht, -⟩ := boot_facts h
   obtain ⟨hq, hrw, hc, hwb, hs, hlf, ha⟩ :=
     fresh_holds (fun i => by unfold State.endpointAt; rw [he, getD_replicate])
       (fun i => by unfold State.threadAt; rw [ht, getD_replicate]) hl
-  refine ⟨hr, fun i _ _ _ hi => absurd (ho i) hi, hq, hrw, hc, hwb, hs, hlf, ha,
+  refine ⟨hr, hd, hq, hrw, hc, hwb, hs, hlf, ha,
     fun p _ e hm => ?_⟩
   rw [hf p e hm]
   rfl
+
+/-- After the boot every functional invariant holds. -/
+theorem boot_holds {s : State} (h : s.Boot) : s.Holds :=
+  boot_holdsFor (own := s.ownerOf)
+    (fun i _ _ _ hi => absurd ((boot_facts h).2.2.2.2.1 i) hi) h
 
 /-- After the boot every transfer is committed. -/
 theorem boot_transfersCommitted {s : State} (h : s.Boot) : s.TransfersCommitted := by

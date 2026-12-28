@@ -1,6 +1,6 @@
 module
 
-public import Krepi.SpecProperties.Ipc.Invariants
+public import Krepi.Proofs.Ipc.HomesLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcDeliverLemmas
@@ -10,6 +10,7 @@ import Krepi.Proofs.Ipc.QueueLemmas
 import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.Ipc.CallAtOnceLemmas
 import Krepi.Proofs.Ipc.CallQueuedLemmas
+import Krepi.Proofs.Ipc.StepFrameLemmas
 
 /-!
 # IPC: `call` keeps the invariants
@@ -17,7 +18,8 @@ import Krepi.Proofs.Ipc.CallQueuedLemmas
 A call that succeeds ends at once without a write, delivers at once to the
 receiver of its endpoint (`atOnce_all`), or joins the queue of its endpoint
 (`queued_all`); in each case the state stays well-formed, the functional
-invariants hold and every transfer stays committed (`call_all`).
+invariants hold over any processes of the threads and every transfer stays
+committed (`call_keeps`, and `call_all` over the owners).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -28,14 +30,17 @@ namespace Krepi.Proofs.Ipc.CallLemmas
 
 open Krepi.Spec.Ipc
 open Krepi.Spec.Capabilities (Found Entry)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
 open Krepi.Proofs.Ipc.IpcDeliverLemmas
 open Krepi.Proofs.Ipc.CallFrameLemmas
+open Krepi.Proofs.Ipc.StepFrameLemmas (holds_of_keeps)
+
+variable {own : Homes}
 
 /-- A call delivered at once keeps the invariants. -/
 theorem atOnce_all {s s' : State} {p : Party} {f : Found} {rv : Nat} {w : Words}
     {t : Option QueuedTransfer} {d now : UInt64} {r : CallReturn}
-    (hw : s.WellFormed) (hh : s.Holds) (hp : s.PartyRuns p)
+    (hw : s.WellFormed) (hh : HoldsFor own s) (hp : s.PartyRunsIn own p)
     (hg : (s.replyAt p.thread.slot.toNat).generation.toNat ≠ GENERATION_LIMIT)
     (hcyc : s.checkCycle p.thread (s.endpointAt f.object.slot.toNat).bound = .ok ())
     (hrv : (s.endpointAt f.object.slot.toNat).receiver = some rv)
@@ -44,7 +49,7 @@ theorem atOnce_all {s s' : State} {p : Party} {f : Found} {rv : Nat} {w : Words}
       s'.ledger.state.records.length = s.ledger.state.records.length)
     (hroot : s'.RootBooted)
     (h : s.deliverAtOnce p f rv w t d now = .ok (s', r)) :
-    s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
+    s'.WellFormed ∧ HoldsFor own s' ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   obtain ⟨hc, href, hcall, -, hkr⟩ := party_facts hh hp
   obtain ⟨s1, res, h1, h2, -⟩ := IpcEntryLemmas.deliverAtOnce_ok h
   generalize hci : p.thread.slot.toNat = c at hc href hcall hkr hg h1 h2
@@ -61,7 +66,7 @@ theorem atOnce_all {s s' : State} {p : Party} {f : Found} {rv : Nat} {w : Words}
     have := (deliver_frame h1).2.2.2
     show ThreadsKept s.table s'.caps.objects
     rw [hcaps]; exact this
-  obtain ⟨hcap, href', hown, -, -, -⟩ := reads_of_threadsKept hK
+  obtain ⟨hcap, href', -⟩ := reads_of_threadsKept hK
   have hf := CallAtOnceLemmas.atOnce_frame v hK hcallR
   have hw' := CallAtOnceLemmas.atOnce_wellFormed v hK hw hshape hc
   obtain ⟨-, hO, hQ, hRW, hC, hWB, hS, hL, hA, hRH⟩ := hh
@@ -71,7 +76,7 @@ theorem atOnce_all {s s' : State} {p : Party} {f : Found} {rv : Nat} {w : Words}
     ⟨by rw [hf.call x hx]; exact hd, hf.serverOf hx⟩
   have hd' : (s'.replyAt c).call = .delivered := by rw [v.replyC]
   have hnd : (s.replyAt c).call ≠ .delivered := by rw [hcall]; simp
-  refine ⟨hw', ⟨hroot, hf.ownersDistinct hO,
+  refine ⟨hw', ⟨hroot, hf.homesDistinct hO,
     CallAtOnceLemmas.atOnce_queuesLinked v hK hw' hQ hkR hcall,
     CallAtOnceLemmas.atOnce_receiversWait v hK hRW hkr hsR hrv, hf.callsWait hC hg,
     hf.waitsBlock hWB, ?_, ?_, hf.acyclic hA hp.1 hci hcall hcyc, ?_⟩, fun hTC => ?_⟩
@@ -82,8 +87,8 @@ theorem atOnce_all {s s' : State} {p : Party} {f : Found} {rv : Nat} {w : Words}
     · rw [(v.other y hyc hy).1]
   · refine deliver_loansFollowCalls hL hcap (fun y => ?_) hd' hsc hold
     rw [hlent, deliver_lentAt h1 hc hrvc href.symm hw.2.2.2.2.2.1]
-  · refine deliver_repliesHeld hDC hw hRH hcaps' href' hown hf.gen hold hc href.symm rfl hnd hd'
-      ⟨o, by rw [hsc, hown]; exact ho, ?_, ?_⟩
+  · refine deliver_repliesHeld hDC hw hRH hcaps' href' hf.gen hold hc href.symm rfl hnd hd'
+      ⟨o, by rw [hsc]; exact ho, ?_, ?_⟩
     · simp [hx, State.processOf, hox]
     · simp [hx, State.processOf, hog]
   · exact deliver_transfersCommitted hDC hw hRH hTC hcaps'
@@ -92,7 +97,7 @@ theorem atOnce_all {s s' : State} {p : Party} {f : Found} {rv : Nat} {w : Words}
 theorem queued_all {s s' : State} {p : Party} {f : Found} {hd : UInt64}
     {x : Option TransferArg} {src : Option (Nat × Entry)} {w : Words}
     {t : Option QueuedTransfer} {d now : UInt64} {r : CallReturn}
-    (hw : s.WellFormed) (hh : s.Holds) (hp : s.PartyRuns p)
+    (hw : s.WellFormed) (hh : HoldsFor own s) (hp : s.PartyRunsIn own p)
     (hg : (s.replyAt p.thread.slot.toNat).generation.toNat ≠ GENERATION_LIMIT)
     (hcyc : s.checkCycle p.thread (s.endpointAt f.object.slot.toNat).bound = .ok ())
     (hrv : (s.endpointAt f.object.slot.toNat).receiver = none)
@@ -102,7 +107,7 @@ theorem queued_all {s s' : State} {p : Party} {f : Found} {hd : UInt64}
       s'.ledger.state.records.length = s.ledger.state.records.length)
     (hroot : s'.RootBooted)
     (h : s.queueCall p f w t d now = .ok (s', r)) :
-    s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
+    s'.WellFormed ∧ HoldsFor own s' ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   obtain ⟨hc, -, hcall, -, hkr⟩ := party_facts hh hp
   have hie := lookupCall_lt hlook
   obtain ⟨h1, -⟩ := IpcEntryLemmas.queueCall_ok h
@@ -127,7 +132,7 @@ theorem queued_all {s s' : State} {p : Party} {f : Found} {hd : UInt64}
     · by_cases hyl : (s.endpointAt i).last = some y
       · rw [(v.last y hyl).1]
       · rw [(v.other y hyc hyl).1]
-  refine ⟨hw', ⟨hroot, hf.ownersDistinct hO,
+  refine ⟨hw', ⟨hroot, hf.homesDistinct hO,
     CallQueuedLemmas.queued_queuesLinked v hw' hQ hcall hie,
     CallQueuedLemmas.queued_receiversWait v hRW hkr hrv fun l h => (hl l h).2.1,
     hf.callsWait hC hg, hf.waitsBlock hWB,
@@ -139,15 +144,21 @@ theorem queued_all {s s' : State} {p : Party} {f : Found} {hd : UInt64}
 
 /-- `call` keeps the state well-formed, the functional invariants and every
 transfer committed. -/
-theorem call_all {s s' : State} (hw : s.WellFormed) (hh : s.Holds) (h : State.Step .call s s') :
-    s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
-  have hm := ComposedLemmas.step_moves h
-  have hroot := (hm.projects hh.1).2
+theorem call_keeps {s s' : State} (hw : s.WellFormed) (hh : HoldsFor own s)
+    (h : State.StepIn own .call s s') :
+    s'.WellFormed ∧ HoldsFor own s' ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   obtain ⟨p, hd, w, d, x, sv, now, r, hp, hc⟩ := h
+  have hm := ComposedLemmas.call_moves hc
+  have hroot := (hm.projects hh.1).2
   obtain ⟨f, src, t, -, hlook, hg, hcyc, -, hout⟩ := IpcEntryLemmas.call_ok hc
   rcases hout with ⟨-, rfl⟩ | ⟨-, -, -, ⟨rv, hrv, -, hA⟩ | ⟨hrv, hB⟩⟩
   · exact ⟨hw, hh, id⟩
   · exact atOnce_all hw hh hp hg hcyc hrv hm.shape hroot hA
   · exact queued_all hw hh hp hg hcyc hrv hlook hm.shape hroot hB
+
+/-- `call_keeps` over the owners of the thread slots. -/
+theorem call_all {s s' : State} (hw : s.WellFormed) (hh : s.Holds) (h : State.Step .call s s') :
+    s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) :=
+  holds_of_keeps h (call_keeps hw hh h)
 
 end Krepi.Proofs.Ipc.CallLemmas
