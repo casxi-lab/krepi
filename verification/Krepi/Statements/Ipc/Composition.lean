@@ -36,8 +36,12 @@ generated definitions; and three functions of the scheduler, as those of
 - Nothing is said of the steps of other components between two transactions: that they
   keep the values at rest and the state sound, that they change no wait in flight and
   put no thread into the subtree of a revocation. Nor of the values with which the boot
-  begins; of a change of `own`, whose process a thread loses when it is reaped; of a
-  write set that an entry of `ipc` shares with other items; or of `init_endpoint`.
+  begins; of a change of `own`, whose process a thread loses when it is reaped; or of
+  `init_endpoint`.
+- Nothing is said of a write set that an entry of `ipc` shares with other items. The
+  settlement of a kill, a step of a drain and `reply_deleted` always share theirs, so a
+  wait in flight that ends because its peer has gone or its thread is killed ends in a
+  transition that is not covered here.
 - The answer of an entry is related to the specification by its refinement statement;
   here only that of an entry that comes too late is stated.
 - `settle` takes a thread and not the generation of its wait: that it ends the wait
@@ -113,7 +117,7 @@ def LendingKeepsBudgets : Prop :=
 end: a settlement of a thread that is not live, or waits neither in a call nor in a
 receive; the deletion of a reply capability, or a reply through one, when no delivered
 call of a live caller has its generation. A reply whose lookup fails is among them. The
-other three entries come never too late. -/
+other three entries are never too late. -/
 def Op.late (s : State) : Op → Prop
   | .settle thread _ _ => s.liveThread (refOf thread) = true → ¬ s.InFlight thread.slot.val
   | .replyDeleted caller generation _ =>
@@ -212,8 +216,9 @@ def RevokedAt (env : Env) (x x' : Values) (s s' : State) (r : EntryRef) (c : Nat
     ∀ i ≠ c, Stays x x' s s' i ∧ (s'.replyAt i).call = (s.replyAt i).call ∧
       (s'.replyAt i).generation = (s.replyAt i).generation
 
-/-- **A revocation settles the waits through its subtree** (IPC-R08). Let the capability
-`r` be live and marked for revocation.
+/-- **A revocation settles the waits through its subtree** (IPC-R10: a call or a receive
+that waits through it "ends with `Revoked` in that transition, with its loans
+withdrawn"). Let the capability `r` be live and marked for revocation.
 
 - Let `c` wait in a call or a receive through a capability below `r`, of which `e` is
   the first. A settlement of `c` with `Revoked` at `e` is done when the composer keeps it

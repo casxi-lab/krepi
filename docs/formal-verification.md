@@ -23,8 +23,9 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Eleven specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
-waits, dispatch, creation and vm components, with their statements, all
-proved but twelve planned ones, ten of ipc and two of waits. The dispatch
+waits, dispatch, creation and vm components. All their statements are proved
+but twelve planned ones, ten of ipc, four of them about its generated code,
+and two of waits. The dispatch
 component has two planned targets, `dispatch` and `loader`, whose three roots
 do not exist yet, the creation component one, `creation`, of whose nine roots
 `boot_root` and `acknowledge` exist, and the vm component one, `vm`, whose
@@ -5615,10 +5616,10 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   finds only a difference: code that ran in both builds alike could replace
   the `.olean` files of the generated modules, before a statement loads them,
   by ones of the same types and other bodies, and the terms show generated
-  functions by their types alone. Nor may the terms show such a change of
-  bodies in one of the builds alone, or what the code of a hand-written
-  module writes to the `.olean` file of its own module, from which they are
-  printed. A run without `--shard` or with `--target`
+  functions by their types alone. The terms may also fail to show such a
+  change of bodies in one of the builds alone, and what the code of a
+  hand-written module writes to the `.olean` file of its own module, from
+  which they are printed. A run without `--shard` or with `--target`
   has no comparator, so it compares the terms of the stages of the targets
   alone; no such run is evidence.
 - The [source rules](#source-rules) read the words of their lists, not what

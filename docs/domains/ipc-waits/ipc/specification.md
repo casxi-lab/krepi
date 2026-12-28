@@ -567,9 +567,10 @@ before its process slot is reused, and the dispatch is to give
 agreement of the object table of the capabilities state with that of the
 budget-ledger layer on the thread pool is an invariant of the composition:
 `State.ThreadPoolsAgree`, a part of `State.Sound`
-([Composition](#composition)). That the steps of the creation and lifecycle
-components keep it is for their specifications to state
-([Dependencies](#dependencies)).
+([Composition](#composition)). The specification of the creation component
+states of its own state that its steps keep the like, and it is proved
+(`SpawnCommitPoolsAgree`, `BootRootPoolsAgree`); that of the lifecycle
+component is to state it of a release ([Dependencies](#dependencies)).
 
 `State.ownerOf` reads the owner of a thread slot as the process of the
 thread itself, and `State.OwnersDistinct`, `State.PartyRuns`,
@@ -1134,7 +1135,10 @@ an expiry is settled before the operation of its transition, and which of
 several events of one transition decides, is the order of the composer:
 the vectors give it as the order of their steps, and the proof of object
 lifetimes, waits and sequential composition carries it by release 0.2
-([not proved](proof.md#not-proved)).
+([not proved](proof.md#not-proved)). That a call or a receive in flight
+ends once in the transactions of the code, and that an entry which comes too
+late changes nothing, is the planned `OneOutcome`
+([proof path](proof.md#composition)).
 
 ### IPC-R09
 
@@ -1161,7 +1165,12 @@ component names and does not make the thread ready. That the pause lasts
 until the step of the revocation that removes the capability is the
 composition of `waits::unpause` with the steps of `Tables::revoke`,
 carried by the proof of object lifetimes, waits and sequential composition
-by release 0.2 ([not proved](proof.md#not-proved)).
+by release 0.2 ([not proved](proof.md#not-proved)). That no entry makes a
+thread wait in a call or a receive through the subtree of a marked
+capability, and that, once none waits through it, a step of the revocation
+deletes no capability on which one waits, are the planned `NoNewThrough` and
+`RevokeStepSound`, and, of the transactions of the code, `RevocationSettles`
+([proof path](proof.md#composition)).
 
 ### IPC-R11
 
@@ -1208,9 +1217,11 @@ show that refused calls leave the later results as they are.
   component ([dependencies](../../scheduling/budget-ledger/specification.md#dependencies)).
   That the object table of the capabilities state agrees with that of the
   budget-ledger layer on the thread pool (`State.ThreadPoolsAgree`) after an
-  occupation or a release of a thread slot is to be stated by the
-  specifications of the creation and lifecycle components, which compose
-  these on both; until then it rests on that composition.
+  occupation of a thread slot is stated and proved by the creation component
+  on its own state (`SpawnCommitPoolsAgree`, `BootRootPoolsAgree`); after a
+  release it is to be stated by the specification of the lifecycle component,
+  which composes these on both. No theorem carries either to the state of
+  this component; until then it rests on that composition.
 - The waits and scheduler components, whose states the local abstraction
   projects ([Local abstraction](#local-abstraction)). The specification of
   the waits component aligns its wait records with these fields by a

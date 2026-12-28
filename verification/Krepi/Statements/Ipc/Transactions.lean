@@ -13,13 +13,13 @@ what a transaction is, between which states it runs, what its composer has to gi
 and how the wait and the saved context of a thread compare before and after it. The
 module holds definitions alone.
 
-**A transaction** is one of the six write entries of `ipc` that run on a kernel after
-its boot, `Op`, with its arguments, followed by `IpcCopies::finish` (`transact`): the
-two functions as they are generated, the second on what the first returns. The
-composer has two choices beside the arguments. `keep` is false when it abandons an
-entry that succeeded, for a failure of its own; and `point` arms the fault-injection
-point of the commit. `init_endpoint` is not among the six: it runs in the write set
-in which the creation occupies the slot of the endpoint.
+**A transaction** is one of the six write entries of `ipc` other than `init_endpoint`,
+`Op`, with its arguments, followed by `IpcCopies::finish` (`transact`): the two
+functions as they are generated, the second on what the first returns. The composer
+has two choices beside the arguments. `keep` is false when it abandons an entry that
+succeeded, for a failure of its own; and `point` arms the fault-injection point of the
+commit. `init_endpoint` is left out, since it runs in the write set in which the
+creation occupies the slot of the endpoint.
 
 **Between two transactions** the values of the code stand for a state, are at rest,
 and the state is sound over the processes of the threads (`Rests`). This is what each
@@ -34,12 +34,14 @@ needs. No case takes a premise of another entry: after a revocation has marked i
 target, `TransfersKept` is false until the last wait through the subtree has been
 settled, and `settle` does not take it.
 
-**What is left out.** A write set with items of other components, such as the close of
-a reply capability with `reply_deleted`, or a step of a teardown, is no transaction
-here: `Rests` asks for an empty buffer. The backward functions of the object table,
-which tell what its storage holds once the borrow of it ends, are dropped by
-`transact`: `Finish` and the statements of the entries say that each writes it in
-place.
+**What is left out.** A write set with items of other components is no transaction here:
+`Rests` asks for an empty buffer. In the contracts three uses of the entries never have
+a write set of their own: `settle` with `Cancelled`, of a kill; `drain_step`, of a
+destruction; and `reply_deleted`, with the close of a reply capability or a step of a
+teardown. `Finish` and the statements of these three entries take a buffer that holds
+items. The backward functions of the object table, which tell what its storage holds
+once the borrow of it ends, are dropped by `transact`: `Finish` and the statements of
+the entries say that each writes it in place.
 -/
 
 @[expose] public section

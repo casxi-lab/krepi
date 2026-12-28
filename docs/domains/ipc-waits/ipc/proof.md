@@ -202,7 +202,7 @@ values of the code.
 | The endpoint of a thread that waits in a call or in a receive is live and the present one of its slot (`SourcesCurrent`) | No theorem: the lookup of `call` and of `receive` | No theorem: the lifecycle component, which drains an endpoint before it releases it | `call`, `settle`, `reply_deleted` and `drain_step`: the code reads the endpoint by its reference, the specification by its slot |
 | The server of every delivered call is live (`ServersLive`) | No theorem: the delivery | No theorem: the lifecycle component, which drains the endpoints of a thread before it releases the thread | `settle`, `reply_deleted` and `drain_step`, whose withdrawal resolves the server |
 | The transfer of every queued call has well-formed rights, and the checks of its delivery give no error but `StaleReference` and `LoanDepth` (`TransfersKept`) | No theorem: `call`, which checks the transfer as it queues the call | No theorem: the caller is blocked, and a revocation or a teardown ends its call first | `receive`, whose code has these two errors alone for a refused call |
-| The quota of a process has room for the capability slots of a delivery, 1 or with a transfer 2 (`QuotaRoom`) | No theorem: the creation component, which sets the limit; `State.UsageCovers` bounds the usage from below alone | As established | `receive`, for each call in the queue once its own checks have passed; `call`, in the next row |
+| The quota of a process has room for the capability slots of a delivery, 1 or with a transfer 2 (`QuotaRoom`) | No theorem on this state: the creation component, which sets the limit. In the reachable states of its own specification the usage is the number of filled slots and the limit is the size of the table (`Krepi.SpecProperties.Creation.FirstCaps.ReachableHolds`); `State.UsageCovers` bounds the usage from below alone | As established | `receive`, for each call in the queue once its own checks have passed; `call`, in the next row |
 | The receiver that waits on the endpoint can take the call (`ReceiverReady`): it serves no call, its process is live and has the quota, and the reply slot that it named, and for a transfer its transfer slot, is free to fill | No theorem: `receive`, which checks the slots when it begins | No theorem: while the receiver waits, no thread fills its table | `call`, for its delivery at once |
 | When the thread slot of the bound thread of an endpoint holds a thread that waits on its wait set with the endpoint registered, the bound thread is live (`SetWaiterBound`) | No theorem: the dispatch, which calls `check_receiver` before `waits::wait_set_add` | No theorem: the composition of the two components, which none relates yet; the target [`waits`](../waits/proof.md#cluster-and-budget) knows no bound thread | `call`, which wakes it: the code resolves its reference, the specification reads its slot |
 | The wait set of the bound thread of every endpoint is linked in the waiter queues (`WaitSetsLinked`) | No theorem on the types of this target: that of the same name of the target [`waits`](../waits/proof.md#waits) gives it of every reference on its own generated types, where the records stand for a state in which the invariants of its specification hold. Of its specification `State.SourcesDistinct`, `State.WaiterQueuesLinked` and `State.RegistrationsLinked` say the like | As established | `call`, for the assumption `WaitsSourceReady` |
@@ -343,7 +343,7 @@ specification, and no obligation of the target names one of them.
 | `RevocationSettles` | For a live capability `r` that is marked for revocation: a settlement with `Revoked` of a thread that waits in a call or a receive through the subtree of `r`, at the first such entry of its wait, is done when the composer keeps it and the point is not armed; when it is done, that thread alone has left the subtree, and `r` is still marked. No entry makes another thread wait through the subtree. Once no call and no receive waits through it and `r` is still marked, a step of the revocation deletes no capability on which one waits |
 
 **A transaction** (`transact`) is the generated function of one of the six
-write entries that run after the boot, `Op`, followed by the generated
+write entries other than `init_endpoint`, `Op`, followed by the generated
 `finish`. The composer chooses whether it keeps a success of the entry and
 whether the fault-injection point is armed; the transaction is done when the
 entry succeeds, the composer keeps it and `finish` gives no error. Between
@@ -365,11 +365,26 @@ invariants that read the owner fail on states of the kernel
 ([premises](#premises)). The state of `ipc` does not hold the process: the
 composer gives `own`, as the state of the creation component does in its
 field `processOf`, and no statement compares it with the object table.
+`State.Sound` asks that no two thread slots with a thread have one process
+(`State.HomesDistinct`): once a process has two threads, the three statements
+say nothing of any entry.
 
 **What the composer gives** for each transaction beside `Rests` is `Given`,
 by cases on the entry, each condition on the values and the state before it.
 No theorem gives any of them from one transaction to the next; the last two
-columns say which component is to keep it and when it is to hold.
+columns say which component is to keep it and when it is to hold. The proof of
+object lifetimes, waits and sequential composition carries them by release
+0.2, with the assumptions on the scheduler and what the statements leave out,
+both below ([not proved](#not-proved)). Two parts of `State.Sound` and one
+condition of `Given` have theorems of the creation component, each of its own
+state alone; no theorem carries them to the state of `ipc`. A creation keeps each process with one thread
+(`SpawnCommitThreadsPaired`, `BootRootThreadsPaired`) and the thread pools of
+the two object tables in agreement (`SpawnCommitPoolsAgree`,
+`BootRootPoolsAgree`), as `State.Sound` asks of `own` and of the state, and in
+its reachable states the usage of the capability slots of a process is the
+number of its filled slots and the limit is the size of the table
+(`FirstCaps.ReachableHolds`), so that a free slot has room, as `QuotaRoom`
+asks.
 
 | Entry | Condition | To be kept by | When |
 | --- | --- | --- | --- |
@@ -381,7 +396,7 @@ columns say which component is to keep it and when it is to hold.
 | `call` | `ReceiverReady`, once the lookups of the call have succeeded | `receive`, which checks the slots | While the receiver waits: its process has one thread, so nothing fills its table |
 | `call` | `SetWaiterBound` | The dispatch, which calls `check_receiver` before `wait_set_add`, and the lifecycle component | From the registration until the wait ends, if a thread is released only after its wait has ended |
 | `call` | `WaitSetsLinked` | The waits component | After each of its entries; its target proves the like of its own generated types |
-| `receive` | `TransfersKept` | `call`, which checks a transfer as it queues the call | Except between the mark of a revocation and the last settlement of a wait through its subtree, when no thread is to run |
+| `receive` | `TransfersKept` | `call`, which checks a transfer as it queues the call | While each process has one thread, except between the mark of a revocation and the last settlement of a wait through its subtree, when no thread is to run |
 | `receive` | `QuotaRoom` for every call in the queue, once the checks of the receive have passed | The creation component, which sets the limit | When the limit of the process leaves room for the slots of one delivery |
 | `settle`, `reply_deleted`, `drain_step` | `RunningIsCurrent` | The scheduler | From each dispatch on |
 
@@ -416,10 +431,17 @@ between that lets the thread begin another; no statement says that it does.
 - **Other components.** That their steps between two transactions keep the
   values at rest and the state sound, change no wait in flight and put no
   thread into the subtree of a revocation; the values with which the boot
-  begins; a change of `own`, as when a thread is reaped; `init_endpoint`; and a
-  write set that an entry shares with items of other components, as
-  `reply_deleted` with the close of a reply capability or with a step of a
-  teardown.
+  begins; a change of `own`, as when a thread is reaped; and `init_endpoint`.
+- **Shared write sets.** A transaction here has a write set of its own. In the
+  contracts three uses of the entries never have one: `settle` with
+  `Cancelled`, which a kill makes with the process slot and the removal from
+  the scheduler; `drain_step`, with the process slot and the cursor of the
+  destruction; and `reply_deleted`, with the close of a reply capability or
+  with a step of a teardown. The three statements say nothing of those
+  transitions, and so not that a wait in flight that ends there with
+  `Cancelled` or `PeerClosed` ends once. `Finish` and the refinement
+  statements of these three entries take a buffer that holds items; that
+  their premises hold there is not shown.
 - **Budgets and order.** The time charged to a budget, and that a charge falls
   on the owner of the context that ran: no invariant relates the owner in
   the dispatch to the context of its thread. Nor the order in which the
@@ -433,10 +455,14 @@ between that lets the thread begin another; no statement says that it does.
   pass equal codes for two. A saved context may refuse the write and then
   stays, and a thread slot beyond the contexts has none. How the answer of an
   entry that is not late relates to the specification is for the refinement
-  statement of the entry.
+  statement of the entry. That an entry which comes too late changes nothing
+  is said of the state that the relation reads and of the saved contexts; the
+  refinement statement says it of the copies and the buffer.
 - **The end of a write set.** `Finish` says nothing of copies that stand for no
   state, of the audit counters after a write-back or of the record of an
-  object that is not live.
+  object that is not live. A write set holds the completion of one wait, so a
+  second settlement in it would replace that of the first; the contract gives
+  each settlement a transaction of its own.
 
 The module `Witnesses` proves that `State.Sound` holds on its states with
 initialized endpoints and on one with a pending revocation (`sound`). On a
