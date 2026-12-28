@@ -34,8 +34,8 @@ namespace Krepi.Proofs.Ipc.BootSoundLemmas
 open Krepi.Spec Krepi.Spec.Ipc
 open Krepi.Spec.Objects (ObjectRef ObjectTable Owner Slot)
 open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok exc_mapError_ok admitRoot_ok)
-open Krepi.Proofs.Objects (occupyCopy_ok wellFormed_setSlot_setCounts shaped_occupy wf_shaped tally_set
-  slot?_eq_some_iff wf_counts slot?_setCounts slot?_setSlot_ne new_wellFormed)
+open Krepi.Proofs.Objects (occupyCopy_ok wellFormed_setSlot_setCounts shaped_occupy wf_shaped
+  tally_set slot?_eq_some_iff wf_counts slot?_setCounts slot?_setSlot_ne new_wellFormed)
 open Krepi.Proofs.Capabilities.CapInitLemmas (init_filled init_wellFormed init_holds)
 open Krepi.Proofs.Ipc.HomesLemmas (receiversWaitIn_iff)
 open Krepi.Proofs.Ipc.IpcBootLemmas
