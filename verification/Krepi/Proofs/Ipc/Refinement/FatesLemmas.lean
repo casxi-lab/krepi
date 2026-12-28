@@ -151,8 +151,8 @@ theorem callsHold (hR : Rests own x s) : CallsHold s :=
 
 /-! ## The call -/
 
-/-- A call that blocks begins the wait of its thread, and ends that of the receiver or
-wakes the bound thread from its wait set. -/
+/-- A call that blocks begins the wait of its thread; delivered at once, it ends that of
+the receiver, and queued, it may wake the bound thread from its wait set. -/
 theorem call_fates {p : ipc.Party} {k dl now : U64} {m : Std.Array U64 2#usize}
     {t : Option ipc.Transfer} {sv : Bool} (hR : Rests own x s)
     (hG : Given own (.call p k m dl t sv now) env x s)

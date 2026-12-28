@@ -14,9 +14,9 @@ import Krepi.Proofs.Ipc.Refinement.ViewSpecLemmas
 
 `one_of_closed` is the conclusion of `OneOutcome` from what a transaction leaves
 (`Closed`). After an entry that is written back the thread of each slot has kept its wait,
-or its wait has begun, has ended or was woken (`entered_fates`). One that is not written
-back leaves every wait but those of the calls that a receive has refused (`left_fates`),
-and one that comes too late changes nothing (`late_answer`).
+has begun or ended one, or was woken from its wait set (`entered_fates`). One that is not
+written back leaves every wait but those of the calls that a receive has refused
+(`left_fates`), and one that comes too late changes nothing (`late_answer`).
 -/
 
 @[expose] public section
@@ -108,8 +108,9 @@ private theorem receive_fates {p : ipc.Party} {k d rs ts now : U64} {sv : Bool} 
     · rw [ite_eq_right hj] at hT
       exact hS (by rw [State.waitAt, hT]; exact ⟨rfl, rfl, rfl⟩)
 
-/-- An entry of a receive that ends at once or fails leaves its values and the state; and one
-that takes the calls of the queue the state after its refusals. -/
+/-- A receive that fails or ends at once leaves its values and the state. One that looks at
+the queue leaves no completion and the contexts of the calls that it refuses written, and,
+when its own result is not written back, the state after its refusals. -/
 private theorem receive_cases {p : ipc.Party} {k d rs ts now : U64} {sv : Bool}
     (hE : Entered own (.receive p k d rs ts sv now) env x s a y) :
     y = x ∧ (Op.receive p k d rs ts sv now).left s = s ∧

@@ -90,7 +90,7 @@ private theorem reply_same (i : Nat) {f : ReplyRecord → ReplyRecord}
   · rename_i e; rw [e.1]; exact hf _
   · exact ⟨rfl, rfl⟩
 
-/-- The last writes of every end, after ones that end the call of `c`. -/
+/-- The last writes of every end, after ones that leave `c` without a call. -/
 private theorem wakeTail_endsAt (hf : s.InFlight c) (hl : s₀.threads.length = s.threads.length)
     (hc : s₀.caps = s.caps) (hw : Linked s s₀) (h0 : (s₀.replyAt c).call = .none)
     (ho : ∀ x ≠ c, (s₀.replyAt x).call = (s.replyAt x).call ∧
