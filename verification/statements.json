@@ -5352,37 +5352,37 @@
       "name": "Krepi.SpecProperties.Ipc.BootSound",
       "theorem": "Krepi.Proofs.Ipc.Composition.bootSound",
       "module": "Krepi.Proofs.Ipc.Composition",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.StepSound",
       "theorem": "Krepi.Proofs.Ipc.Composition.stepSound",
       "module": "Krepi.Proofs.Ipc.Composition",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.RevokeStepSound",
       "theorem": "Krepi.Proofs.Ipc.Composition.revokeStepSound",
       "module": "Krepi.Proofs.Ipc.Composition",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.NoNewThrough",
       "theorem": "Krepi.Proofs.Ipc.Composition.noNewThrough",
       "module": "Krepi.Proofs.Ipc.Composition",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.SoundOneUser",
       "theorem": "Krepi.Proofs.Ipc.Composition.soundOneUser",
       "module": "Krepi.Proofs.Ipc.Composition",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Ipc.PeriodKeepsTotals",
       "theorem": "Krepi.Proofs.Ipc.Composition.periodKeepsTotals",
       "module": "Krepi.Proofs.Ipc.Composition",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Ipc.EndpointsAccepted",
@@ -5586,7 +5586,7 @@
       "name": "Krepi.Statements.Ipc.Finish",
       "theorem": "Krepi.Proofs.Ipc.Refinement.Finish.finish",
       "module": "Krepi.Proofs.Ipc.Refinement.Finish",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Ipc.LendingKeepsBudgets",
@@ -6768,13 +6768,13 @@
       "name": "Krepi.Statements.Waits.ReleaseKeepsNotices",
       "theorem": "Krepi.Proofs.Waits.Refinement.Notices.releaseKeepsNotices",
       "module": "Krepi.Proofs.Waits.Refinement.Notices",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Waits.OccupyKeepsNotices",
       "theorem": "Krepi.Proofs.Waits.Refinement.Notices.occupyKeepsNotices",
       "module": "Krepi.Proofs.Waits.Refinement.Notices",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Dispatch.ImmediateRefused",
