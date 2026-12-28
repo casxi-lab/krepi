@@ -435,8 +435,9 @@ free slot 4 blocks.
   module refuse.
 - **Proofs.** The proof target `ipc` of `verification/targets.json` has the
   nine entries of the contract's
-  [entry table](../../domains/ipc-waits/ipc/contract.md#entry-points) as its
-  roots. For each root, a theorem listed in `theorems` states that the
+  [entry table](../../domains/ipc-waits/ipc/contract.md#entry-points) and
+  `IpcCopies::finish` as its
+  roots. For each entry, a theorem listed in `theorems` states that the
   function returns what the specification gives, for a write entry the state
   of the copies after it and the keys that it stages, or its error in the
   same order, and that a failure writes nothing, for every input of its
@@ -453,7 +454,9 @@ free slot 4 blocks.
   proves the propositions of the five on the waits of its own generated
   definitions ([Waits](waits.md#verification)). The gate builds and audits the
   theorems and runs the registered mutants of the target, which the proofs
-  reject. The specification of the component and its statements are proved. No
+  reject. The statements of the component are proved but for ten, which are
+  [planned](../../domains/ipc-waits/ipc/proof.md#composition): that of `finish`
+  and nine for the composition of the entries. No
   theorem covers the end of a write set, `IpcCopies::finish` with the function
   `discard` of `transaction.rs`, which only it calls; the constructors of the
   state and of the copies; the functions of `ipc_rig`; or the composition of

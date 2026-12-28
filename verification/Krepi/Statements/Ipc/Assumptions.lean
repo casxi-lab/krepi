@@ -17,6 +17,11 @@ entry takes those of the functions that the entry calls as its first premises. T
 are assumptions, not statements: nothing here proves one, and a theorem of an entry
 says no more than that the entry refines its specification if they hold.
 
+The five on the waits are not the propositions of the same names in
+`Krepi.Statements.Ipc.FromWaits`, which are those of the target `waits` word for
+word and which the statements of a composition take. That each of those gives the
+one here is for a theorem of this target to show.
+
 **Why each has premises.** An assumption that is false makes every statement
 that takes it empty, and each of these would be false without a premise: the
 functions check the thread and its state, and give an error where the

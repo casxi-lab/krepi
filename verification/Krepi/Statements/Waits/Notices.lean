@@ -6,9 +6,10 @@ public import Krepi.SpecProperties.Waits.Invariants
 # Waits: the notifications that threads wait on
 
 `NoticesCurrent`, a premise of the refinement statements of the entries that
-follow the queues of a notification, and two statements of the specification
-alone: the boot gives it and every write entry keeps it. The module imports no
-definition of the code.
+follow the queues of a notification, and four statements of the specification
+alone: the boot gives it; every write entry keeps it; and so do the release of a
+notification whose waiter queue is empty and the occupation of a free notification
+slot. The module imports no definition of the code.
 
 **Why it is a premise.** While a thread waits on a notification, its wait record
 or its wait set holds the reference of the notification. The code finds the
@@ -25,14 +26,16 @@ wait, and `wait_set_wait` blocks only once every lookup of its sources has
 succeeded. No entry of this component writes the object table. A notification is
 released by the destruction of its owner, which drains it first (`drain`), or with
 its last capability, when no thread waits on it any more
-(`docs/domains/ipc-waits/waits/contract.md`, Revocation and release). Both are for
-the component that composes the entries with the release to keep: no theorem gives
-them, and the statements here say nothing of a release or an occupation.
+(`docs/domains/ipc-waits/waits/contract.md`, Revocation and release). Both leave the
+waiter queue of the notification empty, the premise of `ReleaseKeepsNotices`. That the
+queue is empty when the notification is released is for the component that composes the
+entries with the release to keep: no theorem gives it.
 -/
 
 @[expose] public section
 
 open Krepi.Spec.Waits
+open Krepi.Spec.Objects (Counts ObjectRef ObjectTable Owner Slot)
 
 namespace Krepi.Statements.Waits
 
@@ -67,5 +70,38 @@ Feature: `krepi.kernel.waits`. -/
 def StepNoticesCurrent : Prop :=
   ∀ (e : WriteEntry) (s s' : State), s.WellFormed → s.Holds → NoticesCurrent s →
     State.Step e s s' → NoticesCurrent s'
+
+/-- `s'` is `s` after a write set of another component that puts `x` into slot `i` of
+the notification pool: every other slot of the pool, the capacities, the first pool
+number and the threads are as they were. The rest is free: no part of `NoticesCurrent`
+reads it. -/
+def NoticeSlotSet (s s' : State) (i : Nat) (x : Slot) : Prop :=
+  s'.threads = s.threads ∧ s'.table.caps = s.table.caps ∧ s'.table.first = s.table.first ∧
+    ∀ j, s'.table.slot? .notification j = if j = i then some x else s.table.slot? .notification j
+
+/-- The release of the notification `r` keeps `NoticesCurrent` when the waiter queue of
+its slot is empty and the waiter queues are linked. That queue holds the direct waiters
+and the threads that wait on a wait set with the notification registered; an empty
+direct queue alone is not enough. It says nothing of who empties the queue, and nothing
+of a release while a thread is in it.
+Feature: `krepi.kernel.waits`. -/
+def ReleaseKeepsNotices : Prop :=
+  ∀ (s s' : State) (r : ObjectRef) (x x' : Slot) (c c' : Counts),
+    let i := r.slot.toNat
+    NoticesCurrent s → s.WaiterQueuesLinked → s.queue (.waiters i) = [] →
+    i < s.table.capacity .notification → s.table.slot? .notification i = some x →
+    ObjectTable.releaseCopy .notification r x c = .ok (x', c') → NoticeSlotSet s s' i x' →
+    NoticesCurrent s'
+
+/-- The occupation of a slot of the notification pool keeps `NoticesCurrent`. An
+occupation succeeds on a free slot alone (`ObjectTable.occupyCopy`), whose notification
+no waiting thread names while `NoticesCurrent` holds. It says nothing of the record of
+the new notification, which is to be that of one with empty queues.
+Feature: `krepi.kernel.waits`. -/
+def OccupyKeepsNotices : Prop :=
+  ∀ (s s' : State) (r : ObjectRef) (i : Nat) (owner : Owner) (x x' : Slot) (c c' : Counts),
+    NoticesCurrent s → s.table.slot? .notification i = some x →
+    s.table.occupyCopy .notification i owner x c = .ok (x', c', r) → NoticeSlotSet s s' i x' →
+    NoticesCurrent s'
 
 end Krepi.Statements.Waits

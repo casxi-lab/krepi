@@ -38,13 +38,14 @@ refinement here ([not proved](#not-proved)).
 
 The refinement is stated in 18 statements below
 [`verification/Krepi/Statements/Waits/`](../../../../verification/Krepi/Statements/Waits/),
-one for each root. Nine more stand beside them
+one for each root. Eleven more stand beside them
 ([beside the roots](#waits)): five
 propositions that the target [`ipc`](../ipc/proof.md) assumes, two on what
-the representation of the state gives of the records of the code, and two of
+the representation of the state gives of the records of the code, and four of
 the specification alone, on a premise of seven entries.
-`verification/statements.json` registers the 27, each with the theorem that
-proves it, in the nine modules below
+`verification/statements.json` registers the 29: two of the last four,
+`ReleaseKeepsNotices` and `OccupyKeepsNotices`, as planned, without a proof,
+and the other 27 with the theorem that proves each, in the nine modules below
 [`verification/Krepi/Proofs/Waits/Refinement/`](../../../../verification/Krepi/Proofs/Waits/Refinement/)
 that have the names of the modules of the statements. The theorem of a root
 is the first of its obligation. Each of the 27 holds under the
@@ -60,7 +61,7 @@ reaches.
 | --- | --- |
 | Name | `waits`, formal |
 | Module | `Waits`, the namespace of the generated definitions |
-| Feature | `krepi.kernel.waits`, [Waits](../../../features/kernel/waits.md), whose `theorems` are the theorems of the 27 statements |
+| Feature | `krepi.kernel.waits`, [Waits](../../../features/kernel/waits.md), whose `theorems` are the theorems of the 27 proved statements |
 | Entries | The 12 rows of the [entry table](contract.md#entry-points), lines 115 to 126 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO; the [open obligations](contract.md#open-obligations) of the contract that the target does not close are functions that no entry reaches |
 | Roots | 18: the 17 functions that the rows name, below, and `Completion::write` ([results](#waits)) |
 | Budget | Two parts, each with a budget of its own ([cluster and budget](#cluster-and-budget)) |
@@ -150,20 +151,21 @@ too, from any position or step on. That of `last_not_later`,
 `RECORDS`, whatever the links of the deadline table are, and takes the shape of
 the copies as its one premise.
 
-**Beside the roots.** Nine statements that are no refinement of a root:
+**Beside the roots.** Eleven statements that are no refinement of a root:
 
 | Statements in `Krepi.Statements.Waits` | What they say |
 | --- | --- |
 | `WaitsBegin`, `WaitsDeliver`, `WaitsComplete`, `WaitsSourceReady`, `CompletionWriteReturns` | The propositions of the same names that the statements of the target `ipc` assume, about the generated definitions of this target ([cluster and budget](#cluster-and-budget)). The first four take neither a state of the specification nor its invariants, so the refinement theorems do not give them; the last, that `Completion::write` returns, follows from its own |
 | `WaitersSettled`, `WaitSetsLinked` | What the representation of a state in which the invariants hold gives of the records of the code: that a thread which waits has a record of its own, of six result registers and without a pause; and that the wait set of every reference is linked in the waiter queues |
 | `BootNoticesCurrent`, `StepNoticesCurrent` | Of the specification alone: `NoticesCurrent`, a [premise](#premises) of seven entries, holds after the boot, and each write entry keeps it |
+| `ReleaseKeepsNotices`, `OccupyKeepsNotices` | Planned, of the specification alone: `NoticesCurrent` stays when a notification is released whose waiter queue is empty while the waiter queues are linked, and when a free slot of the pool is occupied. The first says nothing of a release while a thread is in that queue, which holds the direct waiters and those of a wait set, nor of who empties it |
 
 No root reaches another one, so the theorems of the five propositions are in
 the obligations of `begin`, `deliver`, `complete`, `source_ready` and
-`Completion::write`, the functions that they name. Those of the other four
+`Completion::write`, the functions that they name. Those of the other six
 name no definition that Aeneas generated for a function or a constant, so
-they are in no obligation; the base round builds and audits them, as it does
-those of the 166.
+they are in no obligation; the base round builds and audits the four that are
+proved, as it does those of the 166.
 
 ### Premises
 
@@ -193,7 +195,7 @@ the premises of the five propositions for `ipc`.
 | A reference to a thread, to a notification or to an endpoint resolves on the object table of the code exactly when it resolves on that of the state (`SameLive`) | No theorem: the composer, whose write set has neither occupied nor released a slot of the pool before the call | - | For threads `begin`, `deliver`, `complete`, `source_ready`, `unpause`, `cancel` and `drain` of an endpoint, for notifications `signal` of a reference and `drain` of a notification, for endpoints `sources`, since the code reads the table and not the buffer; the entries of the row above have it from there |
 | The state keeps `State.WellFormed`: at most $2^{16}$ slots in a capability table, one notification slot for each slot of the notification pool and one thread slot for each slot of the thread pool, the links and the ends of every queue below the thread capacity, 4 positions in every thread slot, at most two entries in its record and in every registration an entry whose generation a handle holds | The boot (`BootWellFormed`) | Each write entry (`SignalWellFormed` to `CancelWellFormed`), under the whole of `State.Holds` and the premises of its step (`State.Step`); `State.expire` repeats `complete`, and `State.addSource` writes what `wait_set_add` does, so these theorems hold of their steps as well. No theorem gives it of the writes of the `queue` links of a queued call by the IPC component, which the invariant bounds by the thread capacity, nor after a slot is released and occupied again | `signal`, `wait`, `sleep`, `wait_set_wait`, `begin`, `first_deadline` and `drain`: the numbers of their links and ends then lie within the pool, and the handles of `wait_set_wait` name the entries of the registrations, for which `StepNoticesCurrent` takes it too; `complete`, `source_ready` and `cancel` take it with the row below, for the lemmas on the queues of a state, such as `chained_of_settled`, which the proofs of all ten use |
 | The state keeps the functional invariants, `State.Holds`: the waiter queues, the direct queues and the deadline table linked, the registrations linked, the kinds matched, the sources distinct, the direct waits on zero and the pauses settled | The boot (`Boot<Invariant>`). No theorem for a slot that is released or occupied again: the creation and lifecycle components; the release of a notification follows the drains, which have emptied its queues, and that of a thread the kill, which has ended its wait; the fields of the next notification of the slot then read as cleared, the record of the next thread as that of a new one and its wait set as one without a registration | Each write entry (`<Entry><Invariant>`), under both rows, and with them the steps of the two compositions of the dispatch, as in the row above. No theorem gives it of the writes of the `queue` links of a queued call by the IPC component, which no conjunct reads | The ten entries of the row above, and `WaitersSettled`, `WaitSetsLinked` and `StepNoticesCurrent`: `signal` and `drain`, which take the first thread of a queue and complete its wait; every end of a wait, which unlinks the thread between its neighbours; the walk to the place of a new wait in the deadline table, whichever end it starts from; `first_deadline`, which reads the first wait of the table |
-| Every notification that a waiting thread waits on, directly or through its wait set, is live, and the reference that the thread holds is its present one (`NoticesCurrent`) | The boot (`BootNoticesCurrent`) | Each write entry, none of which writes the object table (`StepNoticesCurrent`, under the two rows above and the premises of its step); a new wait has it from the lookup of `wait`, or from those of `wait_set_wait`, which blocks only once each has succeeded. No theorem gives it for a release or an occupation of a notification slot: the lifecycle component, which drains a notification before it releases it, and the capabilities component, which releases one with its last capability, when no thread waits on it | `StepNoticesCurrent` of the state before the step, and `signal`, `wait`, `wait_set_wait`, `complete`, `source_ready`, `drain` and `cancel`: the code finds the record of a notification by the reference that the thread holds and reads that of another one of the slot as cleared, where the specification finds it by the slot. No conjunct of `State.Holds` compares the two |
+| Every notification that a waiting thread waits on, directly or through its wait set, is live, and the reference that the thread holds is its present one (`NoticesCurrent`) | The boot (`BootNoticesCurrent`) | Each write entry, none of which writes the object table (`StepNoticesCurrent`, under the two rows above and the premises of its step); a new wait has it from the lookup of `wait`, or from those of `wait_set_wait`, which blocks only once each has succeeded. No theorem gives it for a release or an occupation of a notification slot: the planned `ReleaseKeepsNotices`, for an empty waiter queue alone, and `OccupyKeepsNotices` state it. That the queue is empty at the release is for the lifecycle component to keep, which drains a notification before it releases it, and for the capabilities component, which releases one with its last capability, when no thread waits on it | `StepNoticesCurrent` of the state before the step, and `signal`, `wait`, `wait_set_wait`, `complete`, `source_ready`, `drain` and `cancel`: the code finds the record of a notification by the reference that the thread holds and reads that of another one of the slot as cleared, where the specification finds it by the slot. No conjunct of `State.Holds` compares the two |
 | The caller runs, `State.PartyRuns`: its thread is live, has no pending wait and no pause, and its registrations were made through the table of its process | No theorem: the dispatch, which passes the running thread of the system call with its own process, the one process of the thread; a running thread is not blocked | - | `wait`, `sleep` and `wait_set_wait`, whose thread slot is then that of the caller, in no queue: neither the code nor the specification checks that the caller does not wait, and none of the three needs that it has no pause; `wait_set_wait`, whose lookups are then those of the entries of the registrations. No conjunct reads the owner of a thread slot, which is the process that created the thread |
 | The thread of the caller is live (`PartyLive`) | No theorem: the dispatch, as above | - | `sources`, `wait_set_add` and `wait_set_remove`, which do not resolve it: the code reads the wait set of an earlier thread of the slot as one without a registration, the specification that of the slot |
 | The write-set buffer has room, within $W$ = 64, for the keys that the call stages and the buffer does not hold (`Room`), of which an entry of this page has at most 11 | No theorem: the composers ([Check and execute](contract.md#check-and-execute)) | - | The 13 write entries, whose `stage` then never gives `WriteSetFull`, which they drop; since each copy has its key in the buffer, the copies then have room as well |
@@ -399,7 +401,8 @@ Its proofs and its budget:
 - The refinement: the 315 theorems of the [obligations](#waits) in the 46
   proof modules of the target, and the four theorems beside them. The nine
   modules with the names of those of the statements only restate theorems that
-  the 43 `*Lemmas` modules beside them prove. The functions that read and
+  the 43 `*Lemmas` modules beside them prove, but for the two planned ones in
+  `Notices`. The functions that read and
   write the records have equations over the view of the records that the code
   reads through its copies (`ViewLemmas`); what an operation changes in a view
   and that a view stands for a state of the specification are proved apart, in
@@ -747,7 +750,8 @@ gets a case of its own before the code that has it merges.
   and capabilities components, carried by the same proof by release 0.2.
   Seven entries take what they need of it as a premise, `NoticesCurrent`
   ([premises](#premises)): a thread that waits on a notification that is no
-  longer live is outside their theorems.
+  longer live is outside their theorems. That a release with an empty waiter
+  queue and an occupation keep it is planned ([beside the roots](#waits)).
 - **The answers about calls.** That the dispatch passes the answers of
   `ipc::has_call` as they are ([WAIT-R07](requirements.md#wait-r07)), and
   that the IPC component calls `source_ready` whenever a call joins a queue

@@ -45,16 +45,18 @@ each transaction with the steps of the composed layer of the
 [budget-ledger specification](../../scheduling/budget-ledger/specification.md#composed).
 The 9 functions of the 9 rows of lines 111 to 119 of the
 [entry table](contract.md#entry-points) are stated in the four modules from
-`Call` to `Settle`. The invariants and the properties are stated in
+`Call` to `Settle`. The invariants, the properties and what a composition
+of the entries relies on are stated in
 [`verification/Krepi/SpecProperties/Ipc/`](../../../../verification/Krepi/SpecProperties/Ipc/),
-`Invariants` and `Properties`, and the specification tests in `Stp` below
+`Invariants`, `Properties` and `Composition`, and the specification tests in
+`Stp` below
 [`verification/Krepi/SpecTests/Ipc/`](../../../../verification/Krepi/SpecTests/Ipc/),
 all on the statement side. Each proposition that a theorem is to prove is
 a definition there, registered in
 [`verification/statements.json`](../../../../verification/statements.json)
 with its theorem below
 [`verification/Krepi/Proofs/Ipc/`](../../../../verification/Krepi/Proofs/Ipc/),
-which proves it
+which proves it, but for the six of `Composition`, which are planned
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
 The witnesses that the specification is not vacuous are proved in
 `Witnesses` and, for the composed layer and the tokens, at the end of
@@ -563,9 +565,12 @@ lifecycle component is to keep `State.OwnersDistinct` as it reaps a thread
 before its process slot is reused, and the dispatch is to give
 `State.PartyRuns`, under the reading of the owner of a thread below. The
 agreement of the object table of the capabilities state with that of the
-budget-ledger layer on the thread pool is an invariant of the composition,
-which the specifications of the creation and lifecycle components are to
-state; it is not stated here ([Dependencies](#dependencies)).
+budget-ledger layer on the thread pool is an invariant of the composition:
+`State.ThreadPoolsAgree`, a part of `State.Sound`
+([Composition](#composition)). The specification of the creation component
+states of its own state that its steps keep the like, and it is proved
+(`SpawnCommitPoolsAgree`, `BootRootPoolsAgree`); that of the lifecycle
+component is to state it of a release ([Dependencies](#dependencies)).
 
 `State.ownerOf` reads the owner of a thread slot as the process of the
 thread itself, and `State.OwnersDistinct`, `State.PartyRuns`,
@@ -592,7 +597,10 @@ not yet apply to the calls of such a thread, nor those that take
 `State.Holds` to a state where a creator has two live children, a thread
 waits in a receive or a call is delivered; the builder of the tests gives
 each thread its own process as owner and so builds states of this
-reading. Aligning the reading with those contracts, by a process of a
+reading. The statements of [Composition](#composition) take the process of
+each thread as a parameter and so speak of these states too; they are not
+proved yet.
+Aligning the reading with those contracts, by a process of a
 thread in the objects specification or in this one, is left to the
 specifications of the creation and lifecycle components with the
 agreement of the thread pool; it changes `State.ownerOf` and the
@@ -663,6 +671,46 @@ errors of its write phase
 ([errors after a write](proof.md#errors-after-a-write)) and, for six of the
 nine entries, under [assumptions](proof.md#assumptions) that no theorem of
 that target proves.
+
+### Composition
+
+[`Composition.lean`](../../../../verification/Krepi/SpecProperties/Ipc/Composition.lean):
+one invariant of the whole state between two transactions, and six statements
+on it, registered as planned: none has a proof yet. The definitions take the
+process of the thread of each thread slot as a parameter, `own`, in the place
+of its owner, which is the process that created it. The composer gives `own`;
+no field of the state holds it, and nothing here compares it with the object
+table.
+
+| Definition | States |
+| --- | --- |
+| `State.HomesDistinct`, `State.RepliesHeldIn`, `State.PartyRunsIn`, `State.StepIn` | `State.OwnersDistinct`, `State.RepliesHeld`, `State.PartyRuns` and `State.Step` with the process by `own` in the place of the owner |
+| `State.ReceiversWaitIn` | `State.ReceiversWait` in the same way, and that the bound thread of an endpoint with a receiver is live |
+| `State.InFlightHeld` | Of each thread that waits in a call or in a receive (`State.InFlight`): the endpoint of its wait is live and the reference its present one; every entry of the wait is live and lies in the table of the process of the thread; and the first is a capability to that endpoint |
+| `State.TransfersListed` | The source of the transfer of a queued call is an entry of its wait, and that of a move is not the first |
+| `State.ServersLive`, `State.ThreadPoolsAgree` | The server of every delivered call is live; the object tables of the capabilities state and of the budget-ledger layer have one thread pool |
+| `State.Sound` | All of these but `State.PartyRunsIn` and `State.StepIn`, with the ten invariants of `State.Holds`, the three that read the owner over `own`; and the well-formed state of `ipc`, of the capabilities with their object table and of the budget-ledger layer, with the functional invariants of these two components |
+| `State.Marked`, `State.Below`, `State.Through` | A capability `r` is live and marked for revocation; another is live and descends from `r`; a thread waits in a call or in a receive through one below `r` |
+| `State.left` | The state that a receive leaves when its result is not written back: the calls that it refused have ended |
+| `State.OneUser` | Of the live threads whose contexts belong to one thread, at most one can run |
+| `Period` | A sequence of write entries and of steps of other components, which leave the budget-ledger layer as it was or make one `spawn`, `reap` or `account` of it |
+
+| Statement | Says |
+| --- | --- |
+| `BootSound` | The state after the boot is sound, for every `own` that gives no two thread slots the same process slot |
+| `StepSound` | A write entry that succeeds with the premises of `State.StepIn` keeps the state sound, for the same `own` |
+| `RevokeStepSound` | A step of the revocation of a live, marked `r` keeps it sound when no call and no receive waits through the subtree; every capability on which a call or a receive waits is live after it, and a step that completes the revocation leaves nothing below `r` |
+| `NoNewThrough` | While `r` is live and marked, no write entry makes a thread wait through its subtree that did not before |
+| `SoundOneUser` | A sound state keeps `State.OneUser` |
+| `PeriodKeepsTotals` | Over a `Period` from a sound state the cap of each class stays, the holdings with the unallocated one add up to it, and every loan matches the source of the thread that holds it |
+
+They speak of the specification alone; the statements on the code that take
+`State.Sound` are on the [proof path](proof.md#composition). No step of
+another component than that of a revocation is said to keep it, nor a change of
+`own`. `State.Sound` holds of states that no run of the kernel reaches. It says
+nothing of the pause of a thread, of the wait sets, of a bound of a quota from
+above or of the owner of the dispatch, and not that a thread which waits is
+live.
 
 ### Specification tests
 
@@ -1073,7 +1121,8 @@ loan along a delivered call, `<Entry>Projects`, `ProjectsReachable` and
 budget-ledger layer from a reachable state after the boot, whose
 conservation gives `LoansKeepBudgets`; the checks of `ledger::lend` give
 `LoanDepth` beyond `MAX_LOAN_DEPTH`, and check 4 of `receive` gives
-`ReplyPending`.
+`ReplyPending`. That a budget has one user and that a period keeps the totals
+are the planned `SoundOneUser` and `PeriodKeepsTotals`.
 
 ### IPC-R08
 
@@ -1086,7 +1135,10 @@ an expiry is settled before the operation of its transition, and which of
 several events of one transition decides, is the order of the composer:
 the vectors give it as the order of their steps, and the proof of object
 lifetimes, waits and sequential composition carries it by release 0.2
-([not proved](proof.md#not-proved)).
+([not proved](proof.md#not-proved)). That a call or a receive in flight
+ends once in the transactions of the code, and that an entry which comes too
+late changes nothing, is the planned `OneOutcome`
+([proof path](proof.md#composition)).
 
 ### IPC-R09
 
@@ -1113,7 +1165,12 @@ component names and does not make the thread ready. That the pause lasts
 until the step of the revocation that removes the capability is the
 composition of `waits::unpause` with the steps of `Tables::revoke`,
 carried by the proof of object lifetimes, waits and sequential composition
-by release 0.2 ([not proved](proof.md#not-proved)).
+by release 0.2 ([not proved](proof.md#not-proved)). That no entry makes a
+thread wait in a call or a receive through the subtree of a marked
+capability, and that, once none waits through it, a step of the revocation
+deletes no capability on which one waits, are the planned `NoNewThrough` and
+`RevokeStepSound`, and, of the transactions of the code, `RevocationSettles`
+([proof path](proof.md#composition)).
 
 ### IPC-R11
 
@@ -1149,7 +1206,8 @@ show that refused calls leave the later results as they are.
   revocation and the teardown of the capabilities specification and the
   write sets, the tokens and the composed layer of the objects
   specification, for the premise of reachable capabilities of two parts of
-  `WritesWithinKeys`.
+  `WritesWithinKeys`. `Composition.lean` imports the modules `Invariants` of
+  this component and of the three.
   A change of those specifications changes the meaning of the references,
   the lookups, the installation and transfer of capabilities, and the
   loans of this one.
@@ -1157,11 +1215,13 @@ show that refused calls leave the later results as they are.
   steps `deliver`, `finish` and `account` of the composed layer of the
   budget-ledger component, as that specification leaves to the IPC
   component ([dependencies](../../scheduling/budget-ledger/specification.md#dependencies)).
-  The agreement of the object table of the capabilities state with that of
-  the budget-ledger layer on the thread pool is to be stated by the
-  specifications of the creation and lifecycle components, which compose
-  the occupation and release of thread slots on both; until then it rests
-  on that composition.
+  That the object table of the capabilities state agrees with that of the
+  budget-ledger layer on the thread pool (`State.ThreadPoolsAgree`) after an
+  occupation of a thread slot is stated and proved by the creation component
+  on its own state (`SpawnCommitPoolsAgree`, `BootRootPoolsAgree`); after a
+  release it is to be stated by the specification of the lifecycle component,
+  which composes these on both. No theorem carries either to the state of
+  this component; until then it rests on that composition.
 - The waits and scheduler components, whose states the local abstraction
   projects ([Local abstraction](#local-abstraction)). The specification of
   the waits component aligns its wait records with these fields by a

@@ -20,6 +20,10 @@ necessary because a module of statements imports the generated definitions of on
 target alone (`Krepi.Statements.Basic`), so that a proof here is one about the
 definitions of this target and proves no assumption of `ipc` by itself.
 
+`Krepi.Statements.Ipc.FromWaits` holds a second copy, the text here word for word
+over the definitions of the target `ipc`, for the statements of a composition. A
+change here is a change of that copy too.
+
 **Beside the refinement.** Each function has a refinement statement of its own as
 well. The first four propositions do not follow from those: they take neither a
 state of the specification nor an invariant, only that the copies keep their
