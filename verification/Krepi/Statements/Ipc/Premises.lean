@@ -49,8 +49,10 @@ Those of `ipc` are proved to hold after the boot and to be preserved, but
 preserved under the whole of `State.Holds` of `ipc`, three of whose conjuncts
 fail on states that the kernel reaches, since they read the owner of a thread
 slot as the process of the thread (`docs/domains/ipc-waits/ipc/proof.md`,
-Premises). The statements take neither that `State.Holds` nor a conjunct that
-reads the owner: `ReceiverWaits` and `ReceiveHeld` are what they need of
+Premises). `State.Sound` (`Krepi.SpecProperties.Ipc.Composition`) states them with
+the processes of the threads as a parameter instead, and the statements of a
+composition take it. The statements of the entries take neither that `State.Holds`
+nor a conjunct that reads the owner: `ReceiverWaits` and `ReceiveHeld` are what they need of
 `State.ReceiversWait`, and `Runs` of `State.PartyRuns`, without that reading.
 
 `WaitSetLinked` and `BoundsWellFormed`, of which two premises speak, are those
