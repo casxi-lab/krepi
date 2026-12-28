@@ -507,30 +507,34 @@ fn import_problems(path: &str, imports: &[String], layout: &Layout) -> Vec<Strin
     problems
 }
 
-/// The keys of a `lakefile.toml` that give Lean options and arguments, which
-/// hold for every file, or code to load.
-const LAKE_KEYS: &str = "leanOptions moreLeanArgs weakLeanArgs plugins dynlibs precompileModules";
+/// The keys that a `lakefile.toml` may have. Others of Lake give Lean options
+/// and arguments, which hold for every file, or load code.
+const LAKE_KEYS: &str = "name packagesDir defaultTargets require path lean_lib globs roots \
+    lean_exe root";
 
-/// The keys of [`LAKE_KEYS`] in the Lake project file `path` with `text`.
+/// The keys that are none of [`LAKE_KEYS`] in the Lake project file `path`
+/// with `text`.
 fn lake_problems(path: &str, text: &str) -> Vec<String> {
     fn keys(value: &toml::Value, found: &mut BTreeSet<String>) {
-        let values: Vec<&toml::Value> = match value {
+        match value {
             toml::Value::Table(table) => {
-                let known = |key: &&String| LAKE_KEYS.split(' ').any(|known| known == *key);
-                found.extend(table.keys().filter(known).cloned());
-                table.values().collect()
+                for (key, value) in table {
+                    match LAKE_KEYS.split(' ').any(|known| known == key) {
+                        true => keys(value, found),
+                        false => found.extend([key.clone()]),
+                    }
+                }
             }
-            toml::Value::Array(values) => values.iter().collect(),
-            _ => return,
-        };
-        values.into_iter().for_each(|value| keys(value, found));
+            toml::Value::Array(values) => values.iter().for_each(|value| keys(value, found)),
+            _ => {}
+        }
     }
     let mut found = BTreeSet::new();
     match text.parse::<toml::Table>() {
         Ok(table) => keys(&toml::Value::Table(table), &mut found),
         Err(error) => return vec![format!("{path}: {error}")],
     }
-    let problem = |key| format!("{path} sets {key}, which holds for every file");
+    let problem = |key| format!("{path} sets {key}, which `LAKE_KEYS` of lean.rs does not allow");
     found.into_iter().map(problem).collect()
 }
 
@@ -1502,8 +1506,12 @@ pub fn lean_problems(tree: &Tree, layout: &Layout) -> Vec<String> {
         }
     }
     let lakefile = format!("{project}lakefile.toml");
-    let text = tree.text(&lakefile);
-    problems.extend(text.map_or(Vec::new(), |text| lake_problems(&lakefile, text)));
+    let there = tree.entries().any(|(path, _)| path == lakefile);
+    problems.extend(match tree.text(&lakefile) {
+        Some(text) => lake_problems(&lakefile, text),
+        None if there => vec![format!("{lakefile}: {}", unread())],
+        None => Vec::new(),
+    });
     problems
 }
 
@@ -2234,13 +2242,29 @@ mod tests {
             "[[lean_lib]]\nplugins = [\"a\"]\n",
             "[[lean_lib]]\ndynlibs = [\"a\"]\n",
             "[[require]]\nname = \"a\"\nprecompileModules = true\n",
+            "[[lean_lib]]\nprecompileImports = true\n",
+            "buildType = \"debug\"\n",
+            "[[lean_exe]]\nroot = \"A\"\nsupportInterpreter = true\n",
         ] {
-            let key = LAKE_KEYS
-                .split(' ')
-                .find(|key| text.contains(key))
-                .expect("a key");
-            let problem = format!("{path} sets {key}, which holds for every file");
+            let keys = "leanOptions moreLeanArgs weakLeanArgs plugins dynlibs precompileModules \
+                precompileImports buildType supportInterpreter";
+            let key = keys.split(' ').find(|key| text.contains(key));
+            let key = key.expect("a key");
+            let problem = format!("{path} sets {key}, which `LAKE_KEYS` of lean.rs does not allow");
             assert_eq!(found(text), [problem], "{text}");
+        }
+        // One that cannot be read.
+        for entry in [
+            Entry::File(vec![0xff]),
+            Entry::Symlink("other.toml".to_string()),
+        ] {
+            let items = "{\"schema\": 1, \"items\": []}";
+            let mut tree = Tree::from_files(&[("verification/tcb.json", items)]);
+            tree.insert(path, entry);
+            assert_eq!(
+                lean_problems(&tree, &Layout::PRODUCTION),
+                [format!("{path}: it is not a tracked UTF-8 regular file")]
+            );
         }
         assert!(found("= 1")[0].starts_with(&format!("{path}: ")));
     }
