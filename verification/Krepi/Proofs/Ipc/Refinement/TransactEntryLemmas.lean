@@ -163,7 +163,6 @@ structure Entered (own : Homes) (o : Op) (env : Env) (x : Values) (s : State) (a
   shaped : ∃ B z, (code y).Stands B z
   /-- and the tables stand for the state that a discard leaves. -/
   written : Written y.I y.w y.T y.q y.l y.t (o.left s)
-  audit : y.audit = x.audit
   detail : Detail o env x s a y
 
 variable {own : Homes} {o : Op} {env : Env} {x : Values} {s s' : State} {a : Answer}
@@ -174,7 +173,7 @@ private theorem entered_same (hR : Rests own x s) (hl : o.left s = s)
     (hd : Detail o env x s a x) : Entered own o env x s a x := by
   have hX := (rests_iff.1 hR).1
   refine ⟨fun hp => ⟨rfl, ?_⟩, fun hp => ⟨s, _, ?_, hX.toStands⟩, ⟨_, _, hX.toStands⟩,
-    hl.symm ▸ written_of_rest hX, rfl, hd⟩
+    hl.symm ▸ written_of_rest hX, hd⟩
   · exact hn.elim (·.2) fun h => Bool.noConfusion (h.1.symm.trans hp)
   · exact hn.elim (fun h => Bool.noConfusion (h.1.symm.trans hp)) (·.2)
 
@@ -193,7 +192,7 @@ private theorem entered_copies (hR : Rests own x s) (hl : o.left s = s) (hp : a.
     Entered own o env x s a { x with c, wc, T, q, l, ws } :=
   have h := stands_of (x := code { x with c, wc, T, q, l, ws }) hS hC
   ⟨fun hf => Bool.noConfusion (hf.symm.trans hp), fun _ => ⟨s', B, hn, h⟩, ⟨B, s', h⟩,
-    hl.symm ▸ written_frame (written_of_rest (rests_iff.1 hR).1) hF, rfl, hd⟩
+    hl.symm ▸ written_frame (written_of_rest (rests_iff.1 hR).1) hF, hd⟩
 
 /-! ## The ends of a wait -/
 
@@ -456,7 +455,7 @@ private theorem enter_receive (hB : WaitsBegin) (hD : WaitsDeliver) (hL : Schedu
   · rw [ite_eq_right hc] at h
     obtain ⟨f, hf, hW, -, -, -, hY, ⟨B, hB, hK⟩, hz, -⟩ := h
     have hX := stands_of (x := ⟨I, c, w, wc, T, q, l, t, ws, x.audit, z⟩) hB hK
-    refine ⟨nofun, fun _ => ⟨s', B, hn, hX⟩, ⟨B, s', hX⟩, ?_, rfl, nofun, ?_⟩
+    refine ⟨nofun, fun _ => ⟨s', B, hn, hX⟩, ⟨B, s', hX⟩, ?_, nofun, ?_⟩
     · rw [refusals_snd] at hW
       unfold Op.left State.left
       dsimp only
