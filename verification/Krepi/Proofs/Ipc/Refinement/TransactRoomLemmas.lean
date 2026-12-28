@@ -8,10 +8,10 @@ import Krepi.Proofs.Ipc.Refinement.TakeLemmas
 /-!
 # IPC: the room of the entries in an empty buffer
 
-An entry stages at most 31 keys, so an empty buffer has room for each: for the end
-of a wait (`endKeys_room`), a reply (`replyKeys_room`) and a call (`callRoom_empty`).
-A receive asks for no room. The bounds count the keys of the lists, equal ones
-included.
+The end of a wait, a reply and a call each stage at most 31 keys, the neighbours in the
+run queues included, so an empty buffer has room for them (`endKeys_room`,
+`replyKeys_room`, `callRoom_empty`). The statement of a receive asks for no room. The
+bounds count the keys of the lists, equal ones included.
 -/
 
 @[expose] public section

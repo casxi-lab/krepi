@@ -23,7 +23,8 @@ import Krepi.Proofs.Ipc.Refinement.TransactRoomLemmas
 that stand for the state of the specification, over tables that stand for the state of
 `Op.left`. `Detail` keeps what each statement concludes of the answer, the completion
 and the saved contexts. `Closed` is what a transaction leaves after either end of its
-write set: kept (`closed_kept`) or discarded (`closed_dropped`).
+write set: kept (`closed_kept`) or discarded (`closed_dropped`). Both take as a premise
+that the state left is sound, and the first also what the write-back gives.
 -/
 
 @[expose] public section
@@ -159,7 +160,7 @@ structure Entered (own : Homes) (o : Op) (env : Env) (x : Values) (s : State) (a
   failed : a.passed = false → y = x ∧ ∃ e, o.next s = .error e
   /-- One that succeeds leaves values that stand for the state of the specification. -/
   stands : a.passed = true → ∃ next B, o.next s = .ok next ∧ (code y).Stands B next
-  /-- In both cases the copies keep their shape, -/
+  /-- In both cases the values stand for some state, which a discard needs, -/
   shaped : ∃ B z, (code y).Stands B z
   /-- and the tables stand for the state that a discard leaves. -/
   written : Written y.I y.w y.T y.q y.l y.t (o.left s)
