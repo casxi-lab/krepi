@@ -95,6 +95,10 @@ def Same (s s' : State) (x : Nat) : Prop :=
     (s'.waitAt x).entries = (s.waitAt x).entries ∧ (s'.replyAt x).call = (s.replyAt x).call ∧
     (s'.replyAt x).transfer = (s.replyAt x).transfer
 
+theorem Same.trans (h : Same s t x) (h' : Same t s' x) : Same s s' x :=
+  ⟨h'.1.trans h.1, h'.2.1.trans h.2.1, h'.2.2.1.trans h.2.2.1, h'.2.2.2.1.trans h.2.2.2.1,
+    h'.2.2.2.2.trans h.2.2.2.2⟩
+
 /-- The condition of `State.TransfersListed` on thread slot `x`. -/
 def Listed (s : State) (x : Nat) : Prop :=
   (s.replyAt x).transfer.all (fun y => (s.waitAt x).entries.contains y.source &&
@@ -168,6 +172,11 @@ theorem Advance.of {g : Nat} (hs : s.Sound own) (hG : Good s'.caps)
     obtain rfl := wait_unique hs.2.2.1.1 ((hS x hx).stands hs.2.2.2.1 hx hf) he hx hg (ho e hy)
     exact hn hf e he hy⟩
 
+/-- A step that does not write the capabilities. -/
+theorem Advance.of_caps (hs : s.Sound own) (hc : s'.caps = s.caps)
+    (hS : ∀ x < s.threadCapacity, Slot own s s' x) : Advance own s s' fun _ => False :=
+  ⟨hc ▸ good_of_sound hs, hc ▸ capsKept_refl _, hS, fun _ _ _ _ _ => id⟩
+
 /-- The state after a step is sound, given what the other lemmas say of it. -/
 theorem Advance.sound (h : Advance own s s' gone) (hs : s.Sound own)
     (hb : ∀ x < s.threadCapacity, (s.replyAt x).call ≠ .none →
@@ -220,8 +229,7 @@ def Quiet (s s' : State) : Prop := ∀ x, Idle s' x ∨ Same s s' x
 theorem Quiet.slot (h : Quiet s s') (x : Nat) : Slot own s s' x := (h x).elim .idle .same
 
 theorem Quiet.advance (h : Quiet s s') (hs : s.Sound own) (hc : s'.caps = s.caps) :
-    Advance own s s' fun _ => False :=
-  ⟨hc ▸ good_of_sound hs, hc ▸ capsKept_refl _, fun x _ => h.slot x, fun _ _ _ _ _ => id⟩
+    Advance own s s' fun _ => False := .of_caps hs hc fun x _ => h.slot x
 
 /-- A quiet step on the same capabilities before another step. -/
 theorem Quiet.before (h : Quiet s t) (hc : t.caps = s.caps) (h' : Advance own t s' gone) :
@@ -234,10 +242,9 @@ theorem Quiet.before (h : Quiet s t) (hc : t.caps = s.caps) (h' : Advance own t 
   cases hS x hx with
   | idle h => exact .idle h
   | same h' =>
-    obtain ⟨a1, a2, a3, a4, a5⟩ := h'
-    rcases h x with ⟨b1, b2⟩ | ⟨b1, b2, b3, b4, b5⟩
-    · exact .idle ⟨a1.trans b1, a4.trans b2⟩
-    · exact .same ⟨a1.trans b1, a2.trans b2, a3.trans b3, a4.trans b4, a5.trans b5⟩
+    rcases h x with ⟨b1, b2⟩ | h
+    · exact .idle ⟨h'.1.trans b1, h'.2.2.2.1.trans b2⟩
+    · exact .same (h.trans h')
   | taken hk hs he hd hv =>
     rcases h x with ⟨b1, -⟩ | ⟨b1, b2, b3, -⟩
     · rw [b1] at hk; cases hk
