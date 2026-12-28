@@ -6,6 +6,7 @@ public import Krepi.Proofs.Ipc.EndDeliveredLemmas
 public import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.Ipc.IpcDeliverLemmas
+import Krepi.Proofs.Ipc.StepFrameLemmas
 import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Capabilities.CloseLemmas
 
@@ -17,8 +18,8 @@ that its reply capability names (`replyEntry_server`); after the
 withdrawal, the writes of `reply` are those of `IpcEntryLemmas.endTail` with
 the replied words and the capabilities after the close (`replyEntry_eq`);
 the close of the reply capability keeps every invariant
-(`replyEntry_withCaps`); so `reply` keeps the well-formed state,
-`State.Holds` and the committed transfers (`reply_keeps`).
+(`replyEntry_withCaps`); so `reply` keeps the well-formed state, the invariants
+over any processes of the threads and the committed transfers (`reply_keeps`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -29,17 +30,21 @@ namespace Krepi.Proofs.Ipc.ReplyEntryLemmas
 
 open Krepi.Spec.Ipc
 open Krepi.Spec.Capabilities (Entry Found)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
 open Krepi.Proofs.Ipc.IpcDeliverLemmas (ThreadsKept reads_of_threadsKept remove_entries
   replyHeld_keep replyHeld_mono entry?_of_mem mem_of_entry?)
 open Krepi.Proofs.Capabilities.RemoveLemmas (Keep)
+open Krepi.Proofs.Ipc.StepFrameLemmas (holds_of_keeps)
 
 local notation "CState" => Krepi.Spec.Capabilities.State
+
+variable {own : Homes}
 
 /-- The replier of a reply whose lookup and check of the call pass is the
 server of the call that the reply capability names. -/
 theorem replyEntry_server {s : State} {p : Party} {hd : UInt64} {f : Found} (hw : s.WellFormed)
-    (hh : s.Holds) (hp : s.PartyRuns p) (hf : s.caps.lookupFor p.process hd .reply = .ok f)
+    (hh : HoldsFor own s) (hp : s.PartyRunsIn own p)
+    (hf : s.caps.lookupFor p.process hd .reply = .ok f)
     (hdl : (s.replyAt f.object.slot.toNat).call = .delivered)
     (hg : (s.replyAt f.object.slot.toNat).generation = f.badge) :
     s.serverOf f.object.slot.toNat = p.thread.slot.toNat := by
@@ -66,11 +71,11 @@ theorem replyEntry_server {s : State} {p : Party} {hd : UInt64} {f : Found} (hw 
     simp [State.replyAt, threadAt_of_le hle, ThreadSlot.fresh, ReplyRecord.fresh] at hsv
   have hm := mem_of_entry? he
   have h0 := hh.2.2.2.2.2.2.2.2.2 _ hm.1 e hm.2
-  cases hov : s.ownerOf (s.serverOf e.object.slot.toNat) with
-  | none => simp [State.replyHeld, hk, hs, href, hg, hdl, hov] at h0
+  cases hov : own (s.serverOf e.object.slot.toNat) with
+  | none => simp [State.replyHeldIn, hk, hs, href, hg, hdl, hov] at h0
   | some o =>
     have ho2 : o.slot.toNat = p.process.slot.toNat := by
-      simp [State.replyHeld, hk, hs, href, hg, hdl, hov] at h0
+      simp [State.replyHeldIn, hk, hs, href, hg, hdl, hov] at h0
       exact h0.2.1
     exact hh.2.1 _ hv _ hr (by rw [hov]; simp) (by
       rw [hov, hp.2.2.2]; simp only [Option.map_some, Option.some.injEq]
@@ -80,29 +85,28 @@ theorem replyEntry_server {s : State} {p : Party} {hd : UInt64} {f : Found} (hw 
 
 /-- A state with its capabilities replaced by ones with the same thread pool,
 whose every entry is an entry of the state kept or a deleted one, keeps the
-well-formed state, `State.Holds` and the committed transfers. -/
-theorem replyEntry_withCaps {X : State} {k : CState} (hw : X.WellFormed) (hh : X.Holds)
+well-formed state, the invariants and the committed transfers. -/
+theorem replyEntry_withCaps {X : State} {k : CState} (hw : X.WellFormed)
+    (hh : HoldsFor own X)
     (hK : ThreadsKept X.caps.objects k.objects)
     (he : ∀ q j y, k.entry? q j = some y →
       (∃ x, X.caps.entry? q j = some x ∧ Keep x y) ∨ (y.kind = .process ∧ y.reserved = false)) :
-    ({ X with caps := k } : State).WellFormed ∧ ({ X with caps := k } : State).Holds ∧
+    ({ X with caps := k } : State).WellFormed ∧ HoldsFor own { X with caps := k } ∧
       (X.TransfersCommitted → ({ X with caps := k } : State).TransfersCommitted) := by
-  obtain ⟨hcap, href, hown, hlive, hcape, hslots⟩ :=
+  obtain ⟨hcap, href, -, hlive, hcape, hslots⟩ :=
     reads_of_threadsKept (s := X) (s' := { X with caps := k }) hK
   obtain ⟨hR, hO, ⟨hQ, hQ2⟩, ⟨hRW, hRW2⟩, hC, hWB, hS, hL, hA, hRH⟩ := hh
   have hq : ∀ i, ({ X with caps := k } : State).queueLinked i = X.queueLinked i := fun i => by
     simp only [State.queueLinked, State.queue, hcap,
       queueFrom_congr (s := X) (s' := { X with caps := k }) (fun _ => rfl)]
     rfl
-  have hr : ∀ i, ({ X with caps := k } : State).receiverWaits i = X.receiverWaits i := fun i => by
-    simp only [State.receiverWaits, hown]; rfl
   refine ⟨⟨hslots ▸ hw.1, hcape ▸ hw.2.1, hcap ▸ hw.2.2.1, hcap ▸ hw.2.2.2.1,
     hcap ▸ hw.2.2.2.2.1, hcap ▸ hw.2.2.2.2.2.1, hcap ▸ hw.2.2.2.2.2.2.1,
     hcap ▸ hw.2.2.2.2.2.2.2.1, hcap ▸ hw.2.2.2.2.2.2.2.2⟩,
-    ⟨hR, fun i hi j hj hn he => hO i (hcap ▸ hi) j (hcap ▸ hj) (hown ▸ hn) (hown ▸ he),
+    ⟨hR, fun i hi j hj => hO i (hcap ▸ hi) j (hcap ▸ hj),
       ⟨fun i hi => by rw [hq]; exact hQ i (hcape ▸ hi),
         fun c hc h => by rw [hcape]; exact hQ2 c (hcap ▸ hc) h⟩,
-      ⟨fun i hi => by rw [hr]; exact hRW i (hcape ▸ hi),
+      ⟨fun i hi => hRW i (hcape ▸ hi),
         fun c hc h => by rw [hcape]; exact hRW2 c (hcap ▸ hc) h⟩,
       fun c hc => hC c (hcap ▸ hc), fun c hc => hWB c (hcap ▸ hc), fun c hc => hS c (hcap ▸ hc),
       fun c hc => hL c (hcap ▸ hc),
@@ -112,9 +116,9 @@ theorem replyEntry_withCaps {X : State} {k : CState} (hw : X.WellFormed) (hh : X
   · obtain ⟨j, hj⟩ := entry?_of_mem hy
     rcases he q j y hj with ⟨x, hx, kx⟩ | ⟨hk, -⟩
     · rw [replyHeld_keep _ _ kx]
-      exact replyHeld_mono (hRH q (mem_of_entry? hx).1 x (mem_of_entry? hx).2) href hown rfl
+      exact replyHeld_mono (hRH q (mem_of_entry? hx).1 x (mem_of_entry? hx).2) href rfl
         fun hd => ⟨hd, rfl⟩
-    · simp [State.replyHeld, hk]
+    · simp [State.replyHeldIn, hk]
   · obtain ⟨j, hj⟩ := entry?_of_mem hy
     cases hres : y.reserved
     · rfl
@@ -166,10 +170,11 @@ theorem replyEntry_eq {s : State} {c r : Nat} (w : Words) (k : CState) (hcr : c 
 
 /-! ## `reply` -/
 
-/-- `reply` keeps the well-formed state, `State.Holds` and the committed
+/-- `reply` keeps the well-formed state, the invariants and the committed
 transfers. -/
-theorem reply_keeps {s s' : State} (hw : s.WellFormed) (hh : s.Holds) (h : State.Step .reply s s') :
-    s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
+theorem reply_keeps {s s' : State} (hw : s.WellFormed) (hh : HoldsFor own s)
+    (h : State.StepIn own .reply s s') :
+    s'.WellFormed ∧ HoldsFor own s' ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   obtain ⟨p, hd, w, now, r, hp, h⟩ := h
   obtain ⟨f, s1, caps', hf, hdl, hg, h1, h2, rfl, -⟩ := IpcEntryLemmas.reply_ok h
   have hsv := replyEntry_server hw hh hp hf hdl hg
@@ -205,7 +210,7 @@ theorem reply_keeps {s s' : State} (hw : s.WellFormed) (hh : s.Holds) (h : State
 theorem reply_wellFormed {s s' : State} (hw : s.WellFormed) (hh : s.Holds)
     (h : State.Step .reply s s') : s'.WellFormed := (reply_keeps hw hh h).1
 theorem reply_holds {s s' : State} (hw : s.WellFormed) (hh : s.Holds)
-    (h : State.Step .reply s s') : s'.Holds := (reply_keeps hw hh h).2.1
+    (h : State.Step .reply s s') : s'.Holds := (holds_of_keeps h (reply_keeps hw hh h)).2.1
 theorem reply_transfersCommitted {s s' : State} (hw : s.WellFormed) (hh : s.Holds)
     (ht : s.TransfersCommitted) (h : State.Step .reply s s') : s'.TransfersCommitted :=
   (reply_keeps hw hh h).2.2 ht

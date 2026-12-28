@@ -10,7 +10,7 @@ import Mathlib.Util.CountHeartbeats
 `State.Sound` takes the processes `own` as a parameter. `HoldsFor own` is
 `State.Holds` over `own`, with the same conjuncts in the same order, so the
 lemmas of the entries prove it once and give both: at `own := s.ownerOf` it is
-`State.Holds` (`holdsFor_ownerOf`, `holds_of_for`), and `State.Sound own` gives it
+`State.Holds` (`holds_of_for`), and `State.Sound own` gives it
 (`holdsFor_of_sound`). `State.ReceiversWaitIn` also asks that the bound thread of an
 endpoint with a receiver is live, here `ReceiversLive` (`receiversWaitIn_iff`).
 
@@ -51,10 +51,7 @@ abbrev ReceiversLive (s : State) : Prop :=
   ∀ i < s.table.capacity .endpoint, (s.endpointAt i).receiver ≠ none →
     s.liveThread (s.endpointAt i).bound = true
 
-/-- Over the owners of the thread slots, `HoldsFor` is `State.Holds`. -/
-theorem holdsFor_ownerOf : HoldsFor s.ownerOf s ↔ s.Holds := Iff.rfl
-
-/-- `State.Holds` after a step that keeps the owners. -/
+/-- Over the owners, which the step keeps, `HoldsFor` is `State.Holds`. -/
 theorem holds_of_for (h : s'.ownerOf = s.ownerOf) (hh : HoldsFor s.ownerOf s') : s'.Holds := by
   rw [← h] at hh; exact hh
 

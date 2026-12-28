@@ -32,10 +32,12 @@ namespace Krepi.Proofs.Ipc.CallAtOnceLemmas
 open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (ObjectRef)
 open Krepi.Spec.Capabilities (EntryRef)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
 open Krepi.Proofs.Ipc.IpcDeliverLemmas
 open Krepi.Proofs.Ipc.CallFrameLemmas
 open Krepi.Proofs.Ipc.EndQueuedLemmas (waitAt_modifyWait)
+
+variable {own : Homes}
 
 /-- The state `s'` after the delivery at once of the call of thread slot `c`
 to the receiver in thread slot `rv` on endpoint slot `i`. -/
@@ -145,31 +147,31 @@ theorem atOnce_ok {s s1 s' : State} {c rv i : Nat} {P o : ObjectRef} {en : Entry
 /-- The receiver of an endpoint slot waits in its receive on the endpoint,
 through an entry of its own process, with its slots, serving nothing, with
 an empty queue and without a call. -/
-theorem receiver_facts {s : State} {i rv : Nat} (hw : s.WellFormed) (hh : s.Holds)
+theorem receiver_facts {s : State} {i rv : Nat} (hw : s.WellFormed) (hh : HoldsFor own s)
     (hrv : (s.endpointAt i).receiver = some rv) :
     i < s.endpoints.length ∧ rv < s.threadCapacity ∧ rv = (s.endpointAt i).bound.slot.toNat ∧
       (s.waitAt rv).kind = .receive ∧ (s.waitAt rv).source.slot.toNat = i ∧
-      (∃ x o, (s.waitAt rv).entries.head? = some x ∧ s.ownerOf rv = some o ∧
+      (∃ x o, (s.waitAt rv).entries.head? = some x ∧ own rv = some o ∧
         o.slot = x.process ∧ o.generation = x.epoch) ∧
       (s.replyAt rv).serving = none ∧ (s.endpointAt i).first = none ∧
       (s.replyAt rv).call = .none := by
   have hi : i < s.endpoints.length := Nat.lt_of_not_le fun hl => by
     rw [endpointAt_of_le hl] at hrv; cases hrv
   have hR := hh.2.2.2.1.1 i (hw.2.1 ▸ hi)
-  simp only [State.receiverWaits, hrv, Option.all_some, Bool.and_eq_true, beq_iff_eq,
+  simp only [receiverWaitsFor, hrv, Option.all_some, Bool.and_eq_true, beq_iff_eq,
     State.waitsOn, Option.isNone_iff_eq_none] at hR
   obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := hR
   have hlt : rv < s.threadCapacity := by
     have := shaped_endpointAt hw i
     simp only [Endpoint.shaped, hrv, Bool.and_eq_true, Option.all_some, decide_eq_true_eq] at this
     exact this.2
-  have hx : ∃ x o, (s.waitAt rv).entries.head? = some x ∧ s.ownerOf rv = some o ∧
+  have hx : ∃ x o, (s.waitAt rv).entries.head? = some x ∧ own rv = some o ∧
       o.slot = x.process ∧ o.generation = x.epoch := by
     cases hh' : (s.waitAt rv).entries.head? with
     | none => rw [hh'] at h4; cases h4
     | some x =>
       rw [hh'] at h4
-      cases ho : s.ownerOf rv with
+      cases ho : own rv with
       | none => simp [ho] at h4
       | some o =>
         simp only [ho, Option.any_some, Bool.and_eq_true, beq_iff_eq] at h4
@@ -303,19 +305,19 @@ theorem atOnce_queuesLinked {s s' : State} {c rv i : Nat} (v : AtOnce s s' c rv 
 /-- The receivers after a delivery at once: the endpoint has none, every
 other receiver waits as before. -/
 theorem atOnce_receiversWait {s s' : State} {c rv i : Nat} (v : AtOnce s s' c rv i)
-    (hK : ThreadsKept s.table s'.table) (hRW : s.ReceiversWait)
+    (hK : ThreadsKept s.table s'.table) (hRW : ReceiversWaitFor own s)
     (hkc : (s.waitAt c).kind ≠ .receive)
     (hsR : (s.waitAt rv).source.slot.toNat = i) (hrv : (s.endpointAt i).receiver = some rv) :
-    s'.ReceiversWait := by
-  obtain ⟨hcap, -, hown, -, hcape, -⟩ := reads_of_threadsKept hK
+    ReceiversWaitFor own s' := by
+  obtain ⟨hcap, -, -, -, hcape, -⟩ := reads_of_threadsKept hK
   refine ⟨fun j hj => ?_, fun r hr hk => ?_⟩
   · rw [hcape] at hj
     by_cases hji : j = i
     · subst hji
-      simp [State.receiverWaits, v.endpoint]
+      simp [receiverWaitsFor, v.endpoint]
     · have hE : s'.endpointAt j = s.endpointAt j := by rw [v.endpoint]; simp [hji]
       have := hRW.1 j hj
-      simp only [State.receiverWaits, hE] at this ⊢
+      simp only [receiverWaitsFor, hE] at this ⊢
       cases hr : (s.endpointAt j).receiver with
       | none => rfl
       | some r =>
@@ -325,7 +327,7 @@ theorem atOnce_receiversWait {s s' : State} {c rv i : Nat} (v : AtOnce s s' c rv
         have hrr : r ≠ rv := fun h => by
           rw [h] at this; exact hji (this.1.1.1.1.2.symm.trans hsR)
         obtain ⟨e1, e2, -⟩ := v.other r hrc hrr
-        rw [e1, e2, hown]
+        rw [e1, e2]
         exact this
   · rw [hcap] at hr
     have hrc : r ≠ c := fun h => by rw [h, v.kindC] at hk; cases hk

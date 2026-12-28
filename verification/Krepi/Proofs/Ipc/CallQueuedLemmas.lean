@@ -31,10 +31,12 @@ namespace Krepi.Proofs.Ipc.CallQueuedLemmas
 open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (ObjectRef)
 open Krepi.Spec.Capabilities (EntryRef)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
 open Krepi.Proofs.Ipc.IpcDeliverLemmas
 open Krepi.Proofs.Ipc.CallFrameLemmas
 open Krepi.Proofs.Ipc.EndQueuedLemmas (waitAt_modifyWait replyAt_modifyReply)
+
+variable {own : Homes}
 
 /-- The state `s'` after the call of thread slot `c` joins the queue of
 endpoint slot `i`. -/
@@ -344,14 +346,14 @@ theorem queued_queuesLinked {s s' : State} {c i : Nat} (v : Queued s s' c i)
 
 /-- The receivers after a call that queues, on an endpoint without one. -/
 theorem queued_receiversWait {s s' : State} {c i : Nat} (v : Queued s s' c i)
-    (hRW : s.ReceiversWait) (hkc : (s.waitAt c).kind ≠ .receive)
+    (hRW : ReceiversWaitFor own s) (hkc : (s.waitAt c).kind ≠ .receive)
     (hrv : (s.endpointAt i).receiver = none)
     (hlk : ∀ l, (s.endpointAt i).last = some l → (s.waitAt l).kind = .call) :
-    s'.ReceiversWait := by
+    ReceiversWaitFor own s' := by
   have hK : ThreadsKept s.table s'.table := by
     show ThreadsKept s.table s'.caps.objects
     rw [v.caps]; exact threadsKept_refl _
-  obtain ⟨hcap, -, hown, -, hcape, -⟩ := reads_of_threadsKept hK
+  obtain ⟨hcap, -, -, -, hcape, -⟩ := reads_of_threadsKept hK
   have hE : ∀ j, (s'.endpointAt j).receiver = (s.endpointAt j).receiver := fun j => by
     rw [v.endpoint]; split
     · rename_i h; subst h; rfl
@@ -370,16 +372,16 @@ theorem queued_receiversWait {s s' : State} {c i : Nat} (v : Queued s s' c i)
     have := hRW.1 j hj
     by_cases hji : j = i
     · subst hji
-      simp [State.receiverWaits, hE, hrv]
+      simp [receiverWaitsFor, hE, hrv]
     · have hEj : s'.endpointAt j = s.endpointAt j := by rw [v.endpoint]; simp [hji]
-      simp only [State.receiverWaits, hEj] at this ⊢
+      simp only [receiverWaitsFor, hEj] at this ⊢
       cases hrj : (s.endpointAt j).receiver with
       | none => rfl
       | some r =>
         rw [hrj] at this
         simp only [Option.all_some, Bool.and_eq_true, beq_iff_eq, State.waitsOn] at this ⊢
         obtain ⟨e1, e2⟩ := hr r this.1.1.1.1.1.2
-        rw [e1, e2, hown]
+        rw [e1, e2]
         exact this
   · rw [hcap] at hr'
     have hrc : r ≠ c := fun h => by rw [h, v.kindC] at hk; cases hk

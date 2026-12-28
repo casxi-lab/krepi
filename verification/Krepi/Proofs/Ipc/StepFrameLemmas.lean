@@ -50,6 +50,14 @@ theorem Framed.trans {a b c : State} (h : Framed a b) (h' : Framed b c) : Framed
   · exact (h.2 j).2 h1
   · rw [hl, (h.2 j).1] at h1; exact Or.inr h1
 
+theorem Framed.receiversLive {s s' : State} (h : Framed s s') (hl : ReceiversLive s) :
+    ReceiversLive s' := by
+  obtain ⟨-, -, -, hlive, hcape, -⟩ := reads_of_threadsKept h.1
+  intro j hj hr
+  rw [hcape] at hj
+  rw [hlive, (h.2 j).1]
+  exact ((h.2 j).2 hr).elim (hl j hj) id
+
 /-- A state with the capabilities of another has its thread pool. -/
 theorem kept_of_caps {s s' : State} (h : s'.caps = s.caps) : ThreadsKept s.table s'.table := by
   unfold State.table; rw [h]; exact threadsKept_refl _
@@ -60,7 +68,8 @@ theorem framed_of {s s' : State} (h : ThreadsKept s.table s'.table)
 
 theorem framed_modify (s : State) (i : Nat) (f : Endpoint → Endpoint)
     (hb : ∀ e, (f e).bound = e.bound)
-    (hr : ∀ e, (f e).receiver ≠ none → e.receiver ≠ none ∨ s.liveThread (s.endpointAt i).bound = true) :
+    (hr : ∀ e, (f e).receiver ≠ none →
+      e.receiver ≠ none ∨ s.liveThread (s.endpointAt i).bound = true) :
     Framed s (s.modifyEndpoint i f) := by
   refine ⟨threadsKept_refl _, fun j => ?_⟩
   rw [State.modifyEndpoint, endpointAt_setEndpoint]
@@ -200,6 +209,12 @@ theorem stepIn_threadsKept {own : Homes} {e : WriteEntry} {s s' : State}
     rw [(InitEndpointLemmas.initEndpoint_ok h).2]; exact threadsKept_refl _
   · exact (stepIn_framed h he).1
 
+/-- What an entry keeps over the owners of the thread slots, over `State.Holds`. -/
+theorem holds_of_keeps {e : WriteEntry} {s s' : State} {P : Prop} (h : State.Step e s s')
+    (hk : s'.WellFormed ∧ HoldsFor s.ownerOf s' ∧ P) : s'.WellFormed ∧ s'.Holds ∧ P := by
+  have h' : State.StepIn s.ownerOf e s s' := by cases e <;> exact h
+  exact ⟨hk.1, holds_of_for (reads_of_threadsKept (stepIn_threadsKept h')).2.2.1 hk.2.1, hk.2.2⟩
+
 /-- Each write entry keeps the bound thread of the endpoint of every call and receive. -/
 theorem stepIn_boundKept {own : Homes} {e : WriteEntry} {s s' : State}
     (h : State.StepIn own e s s') {c : Nat} (hc : c < s.threadCapacity)
@@ -218,18 +233,15 @@ theorem stepIn_boundKept {own : Homes} {e : WriteEntry} {s s' : State}
 /-- Each write entry keeps the bound threads of the endpoints with a receiver live. -/
 theorem stepIn_receiversLive {own : Homes} {e : WriteEntry} {s s' : State} (hl : ReceiversLive s)
     (h : State.StepIn own e s s') : ReceiversLive s' := by
-  obtain ⟨-, -, -, hlive, hcape, -⟩ := reads_of_threadsKept (stepIn_threadsKept h)
-  intro j hj hr
-  rw [hcape] at hj
-  rw [hlive]
   by_cases he : e = .initEndpoint
   · subst he
-    obtain ⟨ep, _, -, h⟩ := h
-    rw [(InitEndpointLemmas.initEndpoint_ok h).2, endpointAt_setEndpoint] at hr ⊢
+    obtain ⟨_, _, -, h⟩ := h
+    rw [(InitEndpointLemmas.initEndpoint_ok h).2]
+    intro j hj hr
+    rw [endpointAt_setEndpoint] at hr ⊢
     split at hr
     · exact absurd rfl hr
     · rename_i hn; rw [ite_eq_right hn]; exact hl j hj hr
-  · obtain ⟨hb, hx⟩ := (stepIn_framed h he).2 j
-    rw [hb]; exact (hx hr).elim (hl j hj) id
+  · exact (stepIn_framed h he).receiversLive hl
 
 end Krepi.Proofs.Ipc.StepFrameLemmas
