@@ -670,10 +670,10 @@ fn effects(text: &str, allowed: &Allowed) -> Vec<(usize, String, &'static str)> 
             Token::Symbol('(') if aside(at + 1) => paren = true,
             // A macro could give it a name that the text has elsewhere.
             Token::Symbol('$') if open > 0 => found.push((*line, "$".to_string(), hides)),
-            Token::Symbol('/') if aside(at) => {
-                if open > 0 && !quoted || last.is_some_and(attribute) {
-                    found.push((*line, "a comment".to_string(), hides));
-                }
+            Token::Symbol('/')
+                if aside(at) && (open > 0 && !quoted || last.is_some_and(attribute)) =>
+            {
+                found.push((*line, "a comment".to_string(), hides));
             }
             _ => {}
         }
