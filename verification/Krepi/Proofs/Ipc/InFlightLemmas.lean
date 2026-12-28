@@ -3,7 +3,6 @@ module
 public import Krepi.Proofs.Ipc.HomesLemmas
 public import Krepi.Proofs.Ipc.CapsKeptLemmas
 import Mathlib.Util.CountHeartbeats
-import Krepi.Proofs.Capabilities.CapFrameLemmas
 import Krepi.Proofs.Ipc.PropStepLemmas
 import Krepi.Proofs.Ipc.Refinement.CapsDeliverySpecLemmas
 

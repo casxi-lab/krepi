@@ -4,7 +4,6 @@ public import Krepi.Proofs.Ipc.InFlightLemmas
 public import Krepi.Proofs.Ipc.ReceiveFrameLemmas
 import Mathlib.Util.CountHeartbeats
 import Krepi.Proofs.Ipc.CallAtOnceLemmas
-import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.Ipc.CallQueueLemmas
 import Krepi.Proofs.Ipc.CapsRevokeLemmas
 import Krepi.Proofs.Ipc.EndSoundLemmas
