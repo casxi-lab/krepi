@@ -1,6 +1,7 @@
 module
 
 public import Krepi.Statements.Ipc.Premises
+public import Krepi.SpecProperties.Ipc.Composition
 
 /-!
 # IPC: witnesses of the premises
@@ -8,7 +9,10 @@ public import Krepi.Statements.Ipc.Premises
 A statement whose premises cannot hold together says nothing. The theorems here
 give, for each of the nine entries of `ipc`, a state of the specification and
 arguments on which the premises on them hold together (`premises`, and the theorem of
-the entry for its other arguments) and the entry succeeds. None proves a statement.
+the entry for its other arguments) and the entry succeeds; and for the invariant of the
+composed state, `State.Sound`, that it holds on each of these states (`sound`), on one of
+them with what a composer gives `reply` (`delivered`), and on one with a revocation
+pending with what it gives `settle` (`revocation`). None proves a statement.
 
 They cover the premises that speak of the state of the specification and of its
 arguments, and part of what `StateRepr` asks of the state alone (`represented`);
@@ -33,6 +37,8 @@ every one of `cases`. `State.ReceiversWait` reads the owner of a receiver that w
 and `State.RepliesHeld` that of the server of a delivered call: each fails on the
 states with one, and holds with no owner to read on the others, the first on `wChain`
 and the second on `wWaits` among them. On `wServes`, which has both, all three fail.
+Over the processes of the threads, `homes`, in the place of the owners, the invariants
+hold on every state.
 -/
 
 @[expose] public section
@@ -40,6 +46,7 @@ and the second on `wWaits` among them. On `wServes`, which has both, all three f
 open Krepi.Spec Krepi.Spec.Ipc
 open Krepi.Spec.Ipc.ComposedWitnesses (R A B C PA PB PC E0 E1 E2 pA pB pC H0 H1 ledger0 run)
 open Krepi.Spec.Objects (ObjectRef ObjectTable Capacities)
+open Krepi.Spec.Capabilities (EntryRef)
 
 namespace Krepi.Statements.Ipc.Witnesses
 
@@ -135,6 +142,34 @@ entry of the process of C in its wait record, each as of a wait that has ended. 
 def wLeft : State := wIdle.modifyThread 2 fun x =>
   { x with reply.slots := some (2, 3), wait.entries := [⟨3, 1, 0, 1⟩] }
 
+/-- The processes of the threads: those of R, A, B and C, each of its own. -/
+def homes : Homes := fun i => [P0, PA, PB, PC][i]?
+
+/-- The capability of B to E1, the target of a revocation, and one below it, in slot 4 of
+the table of A. -/
+def TARGET : EntryRef := ⟨2, 1, 1, 1⟩
+@[inherit_doc TARGET] def BELOW : EntryRef := ⟨1, 1, 4, 1⟩
+
+/-- A holds `BELOW`, a copy of `TARGET`. C waits in a receive on E1, through its own
+capability; A has called E0, with a transfer of a copy of `BELOW`, and waits in its queue;
+and B, which runs from 5, has made the pending transition of the revocation of `TARGET`. -/
+def marked? : Option State := do
+  let s ← idle?
+  let (c, r) ← (s.caps.reserve PB H1 15 .copy PA 4).toOption
+  let (c, h) ← (c.commit r).toOption
+  let (s, _) ← ((run { s with caps := c } 3 1).receive pC H0 0 2 3 true 2).toOption
+  let (s, _) ← ((run s 1 3).call pA H0 W 0 (some ⟨h, 1, .copy⟩) true 4).toOption
+  let (c, _) ← (s.caps.revoke PB H1).toOption
+  return run { s with caps := c } 2 5
+@[inherit_doc wBuilt] def wMarked : State := marked?.getD default
+
+/-- Then the call of A has been settled with `Revoked` at `BELOW`, at 6. -/
+def settled? : Option State := do
+  let (s, r) ← ((← marked?).settle A (.revoked BELOW) 6).toOption
+  guard (r = .settled)
+  return s
+@[inherit_doc wBuilt] def wSettled : State := settled?.getD default
+
 /-- The states with initialized endpoints, the party that runs and the time of its entry. -/
 def cases : List (State × Party × UInt64) :=
   [(wIdle, pB, 2), (wWaits, pA, 4), (wServes, pB, 6), (wChain, pC, 8), (wQueued, pB, 6),
@@ -216,6 +251,64 @@ theorem ownersFail : (∀ x ∈ cases, ¬ x.1.OwnersDistinct) ∧ (∀ x ∈ cas
     wChain.ReceiversWait ∧ ¬ wChain.RepliesHeld := by
   unfold State.PartyRuns
   refine ⟨?_, ?_, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩ <;> decide +kernel
+
+/-! ## The invariant of the composed state -/
+
+/-- `State.Sound` holds, over the processes of the threads, on every one of `cases` and on
+`wMarked`. -/
+theorem sound : marked?.isSome ∧ ∀ s ∈ wMarked :: cases.map (·.1), s.Sound homes := by
+  have pools : ∀ s ∈ wMarked :: cases.map (·.1),
+      s.ledger.state.table.first = s.caps.objects.first ∧
+        s.ledger.state.table.capacity .thread = s.caps.objects.capacity .thread ∧
+        s.ledger.state.table.pools.get .thread = s.caps.objects.pools.get .thread := by
+    decide +kernel
+  refine ⟨by decide +kernel, fun s h => ⟨⟨?_, ?_, ?_, ?_⟩, ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_⟩, ⟨?_, ?_, ?_, ?_⟩, ⟨(pools s h).1, (pools s h).2.1, fun i => ?_⟩, ?_⟩,
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩⟩
+  case refine_20 =>
+    simp only [Objects.ObjectTable.slot?, (pools s h).2.1, (pools s h).2.2]
+  all_goals revert s; decide +kernel
+
+/-- **A delivered call.** On `wServes` one creator, the root, has three threads, and one
+of them serves a call of another: `State.Holds` fails, `State.Sound` holds, and so does
+what the composer gives `reply` by B beside it, as far as it speaks of the state of the
+specification: the party, a live owner of the dispatch and the times. The reply ends the
+call of A with its words. -/
+theorem delivered : ([1, 2, 3].map wServes.ledger.creatorAt = [some 0, some 0, some 0] ∧
+      (wServes.replyAt 1).call = .delivered ∧ (wServes.replyAt 2).serving = some 1) ∧
+    ¬ wServes.Holds ∧ wServes.Sound homes ∧
+    (wServes.PartyRunsIn homes pB ∧ DispatchOwnerLive wServes ∧ Times wServes 6) ∧
+    gives (wServes.reply pB 65538 W 6) 1 =
+      some (.status .success, some ⟨.success, 7, 8, 0, 0, 0⟩) := by
+  have case : (wServes, pB, 6) ∈ cases := by simp [cases]
+  refine ⟨by decide +kernel, fun h => ownersFail.1 _ case h.2.1, sound.2 _ (by simp [cases]),
+    ⟨?_, (premises _ case).1.2.2.1, (premises _ case).1.2.2.2.2⟩, by decide +kernel⟩
+  unfold State.PartyRunsIn
+  decide +kernel
+
+/-- **A pending revocation.** On `wMarked` the target is live and marked, and A alone waits
+through its subtree: by the source of its transfer, not by the capability of its call.
+`State.Sound` holds, and so does what the composer gives `settle` beside it, as far as it
+speaks of the state of the specification: a live owner of the dispatch, the running thread
+that of the dispatch, and the times. `TransfersKept`, a premise of `receive`, fails
+there. The settlement gives `wSettled`, where A is paused at `BELOW` and nobody waits
+through the subtree; the next step of the revocation completes it, and C still waits, its
+capability live. -/
+theorem revocation : (wMarked.Marked TARGET ∧ (∀ i < 4, wMarked.Through TARGET i ↔ i = 1) ∧
+      (wMarked.waitAt 1).entries.map (fun e => decide (wMarked.Below TARGET e)) = [false, true] ∧
+      (wMarked.waitAt 1).entries[1]? = some BELOW) ∧
+    wMarked.Sound homes ∧
+    (DispatchOwnerLive wMarked ∧ RunningIsCurrent wMarked ∧ Times wMarked 6) ∧
+    ¬ TransfersKept wMarked ∧
+    (settled?.isSome ∧ (wSettled.waitAt 1).kind = .none ∧
+      (wSettled.waitAt 1).pause = some BELOW ∧ (wSettled.threadAt 1).run = .blocked) ∧
+    (wSettled.Marked TARGET ∧ ∀ i < 4, ¬ wSettled.Through TARGET i) ∧
+      wSettled.InFlight 3 ∧
+      (wSettled.caps.revokeStep TARGET).toOption.map (fun (c, v) =>
+        (v, c.live BELOW, (wSettled.waitAt 3).entries.map c.live)) =
+          some (.complete, false, [true]) := by
+  unfold DispatchOwnerLive RunningIsCurrent Times TransfersKept
+  refine ⟨?_, sound.2 _ (by simp), ⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-! ## The entries: the premises on their other arguments, and what each gives -/
 
