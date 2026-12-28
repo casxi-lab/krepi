@@ -31,7 +31,7 @@ refinement statement of that entry takes and `Rests` does not give, and two thin
 more: that the process of the party is that of its thread, without which a thread
 could reply through the table of another; and for every entry the bounds that `finish`
 needs. No case takes a premise of another entry: after a revocation has marked its
-target, `TransfersKept` is false until the last wait through the subtree has been
+target, `TransfersKept` may be false until the last wait through the subtree has been
 settled, and `settle` does not take it.
 
 **What is left out.** A write set with items of other components is no transaction here:
@@ -223,7 +223,7 @@ cases:
   threads that wait on their wait sets are live and linked (`SetWaiterBound`,
   `WaitSetsLinked`), which the waits component and the end of a thread keep;
 - `receive`: its party as for `call`; the transfers of the queued calls as the calls
-  left them (`TransfersKept`), which holds except between the mark of a revocation and
+  left them (`TransfersKept`), which may be false between the mark of a revocation and
   the last settlement of a wait through its subtree, when no thread runs; and room in
   the quota of its process for the call that it takes, asked only once its checks have
   passed, and of every call in the queue;

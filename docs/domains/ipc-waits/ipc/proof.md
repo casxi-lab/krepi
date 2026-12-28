@@ -377,14 +377,14 @@ object lifetimes, waits and sequential composition carries them by release
 0.2, with the assumptions on the scheduler and what the statements leave out,
 both below ([not proved](#not-proved)). Two parts of `State.Sound` and one
 condition of `Given` have theorems of the creation component, each of its own
-state alone; no theorem carries them to the state of `ipc`. A creation keeps each process with one thread
-(`SpawnCommitThreadsPaired`, `BootRootThreadsPaired`) and the thread pools of
-the two object tables in agreement (`SpawnCommitPoolsAgree`,
-`BootRootPoolsAgree`), as `State.Sound` asks of `own` and of the state, and in
-its reachable states the usage of the capability slots of a process is the
-number of its filled slots and the limit is the size of the table
-(`FirstCaps.ReachableHolds`), so that a free slot has room, as `QuotaRoom`
-asks.
+state alone; no theorem carries them to the state of `ipc`. A creation keeps
+each process with one thread (`SpawnCommitThreadsPaired`,
+`BootRootThreadsPaired`) and the thread pools of the two object tables in
+agreement (`SpawnCommitPoolsAgree`, `BootRootPoolsAgree`), as `State.Sound`
+asks of `own` and of the state. In its reachable states the usage of the
+capability slots of a process is the number of its filled slots and the limit
+is the size of the table (`FirstCaps.ReachableHolds`), so that a free slot
+has room, as `QuotaRoom` asks.
 
 | Entry | Condition | To be kept by | When |
 | --- | --- | --- | --- |

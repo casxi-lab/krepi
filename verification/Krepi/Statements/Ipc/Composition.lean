@@ -13,7 +13,8 @@ fault-injection point of the commit armed or not:
 - `LendingKeepsBudgets`: no loan, no withdrawal and no charge moves an amount, and a
   budget has one user;
 - `OneOutcome`: a wait begins or ends at most once in a transaction, with one outcome,
-  and an entry that comes after the end of a wait changes nothing;
+  and an entry that comes after the end of a wait changes neither the state nor a
+  saved context;
 - `RevocationSettles`: the settlement of a call or a receive through the subtree of a
   pending revocation takes that thread, and no other, out of the subtree, and no entry
   puts a thread into it.
