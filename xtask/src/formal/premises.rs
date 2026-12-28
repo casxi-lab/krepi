@@ -600,6 +600,12 @@ pub fn problems(
                     layout.statements, premise.restates
                 )),
                 Some(s) => {
+                    if !provider.proof_modules.contains(&s.module) {
+                        found.push(format!(
+                            "the target {} does not list the proof module {} of {}, so the comparator judges it for none",
+                            provider.name, s.module, s.theorem
+                        ));
+                    }
                     found.extend(other(provider, &s.module));
                     found.extend(compare(&index, premise, &s.name, &provider.name, &ours));
                 }
@@ -2046,7 +2052,7 @@ def abs (c : Nat) : Nat := kindOf c";
             found(&longer, &more, &statements(State::Proved)),
             ["Krepi.Statements.P.unused is registered, but the statement does not reach it"]
         );
-        // Two originals of one name have one copy.
+        // One original registered twice has one copy.
         premise(&mut longer)["copies"][2] = json!("Krepi.Statements.P.abs");
         assert_eq!(
             found(&longer, &faithful(), &statements(State::Proved)),
@@ -2141,6 +2147,28 @@ def abs (c : Nat) : Nat := kindOf c";
         assert_eq!(
             found(&registry, &modules, &statements(State::Proved)),
             Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn two_originals_with_the_name_of_one_copy_fail() {
+        // Two originals outside the namespace of the statement, which keep the
+        // name that they are written with.
+        let other = |namespace: &str, kind: &str| {
+            format!(
+                "namespace Krepi.Statements.{namespace}\n\n{kind}\n\nend Krepi.Statements.{namespace}\n\n"
+            )
+        };
+        let (one, two) = (other("X", KIND), other("Y", KIND));
+        let kind =
+            format!("end Krepi.Statements.P\n\n{one}{two}namespace Krepi.Statements.P\nopen X Y");
+        let modules = modules([&kind, ABS, ""], [KIND, ABS, ""], PARAMETERS, BODY);
+        let mut registry = registry();
+        let copies = &mut premise(&mut registry)["copies"];
+        *copies = json!(["X.kindOf", "Y.kindOf", "P.abs"].map(|n| format!("Krepi.Statements.{n}")));
+        assert_eq!(
+            found(&registry, &modules, &statements(State::Proved)),
+            ["two of its copies are named Krepi.Statements.Q.kindOf"]
         );
     }
 
@@ -2329,6 +2357,17 @@ def abs (c : Nat) : Nat := kindOf c";
         }
         // A proof module that does not import the premise.
         assert_eq!(with("formal", OTHER), Vec::<String>::new());
+        // The provider does not list the module of its theorem.
+        let mut unlisted = registry();
+        unlisted["targets"][0]["proof_modules"] = json!([OTHER]);
+        let mut modules = faithful();
+        modules.insert(OTHER.to_string(), "module\n".to_string());
+        assert_eq!(
+            found(&unlisted, &modules, &statements(State::Proved)),
+            [
+                "the target p does not list the proof module Krepi.Proofs.P.Main of Krepi.Proofs.P.laws, so the comparator judges it for none"
+            ]
+        );
     }
 
     #[test]
