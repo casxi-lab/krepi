@@ -449,8 +449,8 @@ between that lets the thread begin another; no statement says that it does.
 - **The revocation.** `RevocationSettles` covers calls and receives, not the
   waits on notifications and on wait sets. That the composer marks the target
   first, finds and settles every thread through the subtree and only then
-  deletes is its own rule, and that another entry than a settlement keeps `r`
-  live and marked is not stated.
+  deletes is its own rule, and that a transaction other than such a
+  settlement keeps `r` live and marked is not stated.
 - **The results.** `OneOutcome` compares outcomes by name: the composer may
   pass equal codes for two. A saved context may refuse the write and then
   stays, and a thread slot beyond the contexts has none. How the answer of an

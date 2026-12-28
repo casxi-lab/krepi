@@ -251,7 +251,7 @@ def Source.names (x : Source) (i : Nat) : Bool :=
 /-- The position of thread slot `t` that registers the notification of slot
 `i`, the first one, none without one. While the thread waits on its wait set
 its notification sources are of different slots (`State.SourcesDistinct`), so at
-most one position does. No invariant says that they are live. -/
+most one position does. -/
 def State.positionOf (s : State) (t i : Nat) : Option Nat :=
   (s.positionsWith t (·.names i)).head?
 

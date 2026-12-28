@@ -24,9 +24,7 @@ or `Krepi.Statements.Waits.Provided`, one section for each. Those modules say
 what the definitions leave out and why each proposition has its premises. Only
 the generated types and the namespace differ, in the `open` lines at the head of
 each section. A definition is here only if one of the five propositions reaches
-it. The check of the premises that a target registers compares the texts
-(`docs/formal-verification.md`, Premises), so a change of an original is a change
-here, and none is made here alone.
+it. A change of an original is a change here, and none is made here alone.
 
 **Beside the assumptions of the entries.** The refinement statements of the
 entries take the propositions of the same names in
@@ -34,8 +32,7 @@ entries take the propositions of the same names in
 documentation of a proposition here is that of its original, and where it says
 that the statement of an entry assumes it, it means that namesake. That a
 proposition here gives its namesake is for a theorem to show, and nothing here
-says it. The assumptions on the scheduler have no counterpart here: no target
-states what its functions do.
+says it. The assumptions on the scheduler have no counterpart here.
 
 **Imports.** Beside the generated definitions, the module imports what the
 originals import outside their own target, and nothing below

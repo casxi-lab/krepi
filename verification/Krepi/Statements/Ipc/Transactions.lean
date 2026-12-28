@@ -158,7 +158,7 @@ def transact (o : Op) (env : Env) (keep : Bool) (point : objects.FaultPoint) (x 
 /-- The values `x` stand for the state `s` between two transactions: the relations hold
 with an empty buffer, the buffer and every table of copies are empty, and `s` is sound
 over the processes `own` of the threads. The relations do not read the saved contexts,
-nor the results that `s` holds. That the thread of a wait is live is not in
+nor the results that `s` holds. That a thread that waits in a call is live is not in
 `State.Sound`; the relation gives it, since it reads the record of a slot without a
 live thread as that of a new one. -/
 def Rests (own : Homes) (x : Values) (s : State) : Prop :=
@@ -225,9 +225,9 @@ cases:
   the waits component and the end of a thread keep;
 - `receive`: its party as for `call`; the transfers of the queued calls as the calls
   left them (`TransfersKept`), which may be false between the mark of a revocation and
-  the last settlement of a wait through its subtree, when no thread runs; and room in
-  the quota of its process for the call that it takes, asked only once its checks have
-  passed, and of every call in the queue;
+  the last settlement of a wait through its subtree; and room in the quota
+  of its process for the call that it takes, asked only once its checks have passed, and
+  of every call in the queue;
 - `reply`: its party runs and passes its own process;
 - `settle`, `reply_deleted` and `drain_step`: a running thread is that of the dispatch,
   which the scheduler keeps.

@@ -12,9 +12,7 @@ The state of `ipc` holds those of the capabilities component and of the composed
 layer of the budget ledger. This module joins their invariants with those of `ipc`
 into one, `State.Sound`, and states that the boot gives it, that the seven write
 entries keep it, and that a step of a revocation keeps it once no wait in flight
-goes through the subtree of its target. It is what the composer of the entries of
-`ipc` relies on between two transactions
-(`docs/domains/ipc-waits/ipc/contract.md`).
+goes through the subtree of its target.
 
 **The process of a thread.** Three invariants of
 `Krepi.SpecProperties.Ipc.Invariants` read the owner of a thread slot in the object
@@ -39,7 +37,7 @@ are taken as they stand.
   them.
 - `State.ServersLive` and `State.ThreadPoolsAgree` are copies of two definitions of
   the refinement statements, whose modules import generated code, which this one
-  does not. Each is equal to its original by its text.
+  does not.
 - `State.Marked`, `State.Below` and `State.Through` name the target of a revocation,
   its subtree and the waits in flight that the revocation has to end.
 - `State.left` is the state that a receive leaves when its composer does not write
@@ -52,7 +50,7 @@ component is said to keep `State.Sound`: not the creation, the scheduler or the
 lifecycle, nor an entry of the capabilities component other than the step of a
 revocation. `State.Sound` holds states that no run of the kernel reaches. It says
 nothing of the pause of a thread, of the wait sets, of the quotas from above, or of
-the owner of the dispatch, and it does not say that the threads of the waits are
+the owner of the dispatch, and it does not say that a thread that waits in a call is
 live. The revocation concerns calls and receives alone; the waits on
 notifications and on wait sets are those of the `waits` component.
 -/
@@ -156,11 +154,10 @@ the table of the process of its thread; and the wait has a first entry, a capabi
 to that endpoint. So the endpoint has a capability for as long as a thread waits on
 it.
 
-A lookup gives it as the wait begins; no entry of `ipc` deletes a capability that a
-wait of another thread stands on, and a revocation ends the waits through its subtree
-before it deletes. The first part is what the refinement statements take as
-`SourcesCurrent`. It says nothing of the rights of the entries, which the wait does
-not read again; of the transfer of a queued call `State.TransfersListed` does. -/
+A lookup gives it as the wait begins, and a revocation ends the waits through its
+subtree before it deletes. The first part is what the refinement statements take as
+`SourcesCurrent`. It says nothing of the rights of the entries, nor of the transfer of a
+queued call (`State.TransfersListed`). -/
 abbrev State.InFlightHeld (own : Homes) (s : State) : Prop :=
   ∀ i < s.threadCapacity, s.InFlight i →
     isOk (s.table.resolve (s.waitAt i).source .endpoint) = true ∧
@@ -173,7 +170,8 @@ abbrev State.InFlightHeld (own : Homes) (s : State) : Prop :=
 of its wait, and the source of a move is not the first, the capability of the call itself.
 So the delivery of a move, which deletes its source, deletes no capability that a wait in
 flight still stands on: it takes the source out of the entries of the caller, and with
-`State.InFlightHeld` the source lies in the caller's own table.
+`State.InFlightHeld` the source lies in the caller's own table, in which with
+`State.HomesDistinct` no other wait in flight has an entry.
 
 `call` establishes it: it puts the source behind the capability of the call and refuses a
 move of the handle of the call. Boot check: yes, on the thread slots. -/

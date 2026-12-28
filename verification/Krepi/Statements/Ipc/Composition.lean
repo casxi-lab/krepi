@@ -16,8 +16,8 @@ fault-injection point of the commit armed or not:
   and an entry that comes after the end of a wait changes neither the state nor a
   saved context;
 - `RevocationSettles`: the settlement with `Revoked` of a call or a receive through the
-  subtree of a pending revocation takes that thread, and no other, out of the subtree,
-  and no entry puts a thread into it.
+  subtree of a pending revocation, when it is done, takes that thread, and no other, out
+  of the subtree, and no entry puts a thread into it.
 
 **How they are used.** Each takes values that rest for a state, `Rests`, and gives
 values that rest for the state after it, which `After` names: that of the specification
@@ -171,8 +171,8 @@ context.
 
 Two outcomes are compared by name and not by their registers, since nothing says that
 the codes of the composer differ. It says nothing of a wait on a notification or of a
-sleep, but that no entry of `ipc` ends one, nor in which order the composer settles the
-events of one transition.
+sleep, but that no entry of `ipc` begins or ends one, nor in which order the composer
+settles the events of one transition.
 Feature: `krepi.kernel.ipc`. -/
 def OneOutcome : Prop :=
   Usize64 → FromWaits.WaitsBegin → FromWaits.WaitsDeliver → FromWaits.WaitsComplete →
@@ -230,10 +230,10 @@ withdrawn"). Let the capability `r` be live and marked for revocation.
   capability that a call or a receive waits on.
 
 So the settlements that are done, in any order, end after as many as there are waits
-through the subtree. It does not say that the composer finds these waits, nor that another
-entry than a settlement keeps `r` live and marked, nor that each can be made before the
-last settlement: `receive` takes `TransfersKept`, which the mark can make false of a
-queued call with a transfer from the subtree.
+through the subtree. It does not say that the composer finds these waits, nor that a
+transaction other than such a settlement keeps `r` live and marked, nor that each can be
+made before the last settlement: `receive` takes `TransfersKept`, which the mark can make
+false of a queued call with a transfer from the subtree.
 Feature: `krepi.kernel.ipc`. -/
 def RevocationSettles : Prop :=
   Usize64 → FromWaits.WaitsBegin → FromWaits.WaitsDeliver → FromWaits.WaitsComplete →

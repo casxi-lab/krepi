@@ -22,7 +22,7 @@ fault-injection point is armed; one that did not pass, or whose commit fails at 
 point, is discarded, and they stand for `s₀`. In every case they are at rest, so the
 next write set begins without a change of this one.
 
-**What the composer gives.** The two relations; the bounds of the EL0 window well
+**What the composer gives.** The relations; the bounds of the EL0 window well
 formed; and of `s` three conditions on the capabilities state, for the write-back
 alone: the commit clears the count of an object slot that is not allocated, so a
 state with a count there would not be the one that the tables hold afterwards. That

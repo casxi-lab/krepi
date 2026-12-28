@@ -73,9 +73,8 @@ def StepNoticesCurrent : Prop :=
 
 /-- `s'` is `s` after a write set of another component that puts `x` into slot `i` of
 the notification pool: every other slot of the pool, the capacities, the first pool
-number and the threads are as they were. The rest is free: the counts, the quota record
-of the owner, the capability tables and the notification record of the slot, which no
-part of `NoticesCurrent` reads. -/
+number and the threads are as they were. The rest is free: no part of `NoticesCurrent`
+reads it. -/
 def NoticeSlotSet (s s' : State) (i : Nat) (x : Slot) : Prop :=
   s'.threads = s.threads ∧ s'.table.caps = s.table.caps ∧ s'.table.first = s.table.first ∧
     ∀ j, s'.table.slot? .notification j = if j = i then some x else s.table.slot? .notification j
