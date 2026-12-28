@@ -2348,9 +2348,7 @@ project's own. The base round reads each such file of the snapshot in the
 Lake project of its layout, with the same rules. They read Lean's tokens:
 comments, string literals, raw string literals and character literals are
 skipped, but the `{}` parts of a string are read as code, as an
-interpolated string reads them, and a string that ends elsewhere when it
-is read as an interpolated string than when it is read as a plain one
-breaks a rule:
+interpolated string reads them:
 
 - the file lies below `Krepi/` of its Lake project, `verification/Krepi/`
   or that of the calibration target, or below `verification/externals/`,
@@ -2365,41 +2363,69 @@ breaks a rule:
   `{ w with cfg.native := true }` passes, and only the audit and the
   comparator reject an axiom that it leads to;
 - `axiom` appears only below `verification/externals/`;
-- nothing runs code of the project while Lean builds a file: no `elab`,
-  `initialize`, `run_cmd`, `include_str`, `simproc` or relative of these, no
-  `#eval` in any form, no attribute such as `init`, `extern`,
-  `implemented_by`, `csimp`, `tactic` or `macro`, no `unsafe`, and no option
-  of `doc.verso`, with which Lean elaborates what documentation holds, or
-  that starts a program or writes a file. `meta` appears only as
-  `meta import` in the header of a file below `Krepi/SpecTests/`. A module of
-  `Lean`, `Lake` or `Qq` is imported, and `IO` named, which a `#guard` could
-  run, only where the layout names the module, the driver of the
-  [differential random tests](#differential-random-tests). The lists are in
-  `lean.rs`, and `init`, `tactic` and `macro` are ordinary names outside a
-  list of attributes;
+- no word of the lists from `EFFECTS` to `ACTIONS` in `lean.rs` appears,
+  which with the pinned versions run code of the project while Lean builds
+  a file or put other code in the place of a definition; each list says
+  which library its words come from. They are commands, terms and tactics
+  such as `elab`, `initialize`, `run_cmd`, `include_str`, `run_tac` and any
+  simproc, `unsafe` and `export`, attributes such as `extern`,
+  `implemented_by` and `csimp`, `#eval` in any form and the commands `#…`
+  that run code, start a program or ask a server, the options of
+  `linarith` whose values Lean runs, options of Lean that start a program,
+  write a file or, as `doc.verso`, elaborate what documentation holds, and
+  the names with which a macro builds syntax without a quotation, such as
+  `mkNode`, `Syntax` or `Lean.Parser`;
+- a word counts in guillemets too, and where Lean ends a number, a field or
+  a symbol before it, as in `2elab`, `x.1.elab`, `0#u8elab` and `[MODelab`.
+  A few are ordinary names but in one place: `init`, `tactic` and `macro`
+  count in a list of attributes, where no `$` may stand either, since a
+  macro could give it one of them; `config` and `graphviz` as an option,
+  in `(config := …)` and `+graphviz`; and `node`, `atom` and `ident` right
+  after a dot;
+- `meta` appears only as `meta import` in the header of a file below
+  `Krepi/SpecTests/`. A module of `Lean`, `Lake` or `Qq` is imported, and
+  `IO` named, which a `#guard` could run, only where the layout names the
+  module, the driver of the
+  [differential random tests](#differential-random-tests);
 - `macro`, `macro_rules`, `syntax`, `notation` and their relatives, which
-  change how Lean reads what follows, appear only below `Krepi/Proofs/`, and
-  no file names what builds syntax without a quotation, such as `mkNode`,
-  `Syntax` or `Lean.Parser`;
-- no line can hold another token for Lean than the rules read, as `]'a'` and
-  `//-1` could. Where Lean ends a number, a field or a symbol before a word
-  that the rules read with it, as in `2elab`, `x.1elab` and `0#u8elab`, the
-  word counts;
+  change how Lean reads what follows, appear only below `Krepi/Proofs/`;
+- what the rules skip has to be what Lean skips. A comment, a string, a
+  character and a name in guillemets begin after white space, an open bracket
+  or a comma, or as in `s!"…"`: after another character, Lean may read a
+  longer token, as in `x//-1`, `xs[0]'a'` and `x...'"'`. Each has its end and
+  only the escapes of a plain literal: after the error in one that it refuses,
+  Lean reads on within it, and a command hidden there runs. It can end the
+  process with status 0, so that status does not say that a file had no error.
+  No string is in the `{}` of another, and right after `/--` or `/-!` comes
+  neither a comment, which Lean skips before it reads the text, nor a tab, at
+  which it stops;
+- a string of a proof, which could be a token of a notation there, holds no
+  quote, guillemet, backslash, `--` or `/-`, and does not end as `(-`, `(/`
+  or `(r`, with which such a token could hide what follows it;
 - a file of the statement side imports neither the root module `Krepi` nor
   a module below `Krepi.Proofs`
   ([statements and proofs](#statements-and-proofs)).
 
-The `lean` step also reads the `lakefile.toml` of each project, which gives
-Lean no options or arguments and loads no plugin or library: it sets none of
-`leanOptions`, `moreLeanArgs`, `weakLeanArgs`, `plugins`, `dynlibs` and
-`precompileModules`.
+A file that is refused is written otherwise: with a space before the
+literal or the comment, a string within a string bound to a name before,
+the options of `linarith` given one by one, and another name for a constant
+called `node` or `oracle`. No harmless use of a word is excepted, such as
+the attribute `@[elab_as_elim]`, `simp -simprocs`, a rule that is `unsafe`
+to `aesop`, or `export`: a proof does without it.
+
+The `lean` step also reads the `lakefile.toml` of each project, which must
+be a tracked UTF-8 regular file and has only the keys of `LAKE_KEYS` in
+`lean.rs`, which name packages, libraries and modules. Others give Lean
+options or arguments, which hold for every file, or load a plugin or a
+library.
 
 Code that runs while Lean builds a file could give a file other terms in
 each stage, or write into the outputs of a module built before it. Each
 target is built in more than one stage, and the proofs that are judged and
 the terms of its premises that are compared come from different ones
-([premises](#premises)), so these rules are what makes the builds of one
-commit the same.
+([premises](#premises)), so these rules look for what could make the builds
+of one commit differ. What they do not see is among the
+[limitations](#limitations).
 
 The rules are a lexical check, made before any build. They do not read
 generated files, which exist only in stages, and do not expand tactics or
@@ -3778,13 +3804,15 @@ the body of `a.b.f` Lean looks a name up below `a.b` and `a`, then below the
 namespace of the target and last in the libraries. So a local item, a type,
 a global or a trait as much as a function, fails where the first segment of
 its Lean name is one by which generated code refers to the libraries, such
-as `core` in `core.f` or `Array`, except an implementation of a trait for a
-type of the libraries, and where its name ends with the whole name of
-another item of the extraction, as `a.b.f` with `b.f`, or with such a name
-of the libraries, as `a.ok` with `ok`: what the shorter name means in a body
-would depend on whether the target reaches the item. Of two such local
-items, the private function or type is renamed. `LIBRARY` in `classify.rs`
-lists the names of the libraries.
+as `core` in `core.f` or `Array`, except an implementation of a trait, whose
+name begins with that of its type, and where its name ends with the whole
+name of another item of the extraction, as `a.b.f` with `b.f`, or with a name
+of the libraries, as `a.ok` with `ok` and `ipc.core.mem.replace` with
+`core.mem.replace`: what the shorter name means in a body would depend on
+whether the target reaches the item. Of two such local items, the private
+function or type is renamed, and the item or its module where the shorter
+name is one of the libraries. `LIBRARY` and `SPACES` in `classify.rs` list
+these.
 
 A target extracts the production code itself. A hand-written mirror of the
 implementation, an unmatched extraction root, an unreviewed rewrite of
@@ -5551,12 +5579,16 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   memory, such as the hash of a name, which `unsafe` code can forge: the
   comparator of the lane judges the proof on terms that it reads from an
   export.
+- The check of the names of local items ([proof targets](#proof-targets))
+  reads `translation.json`, which lists no constructors of enumerations, so
+  it cannot see that the name of a constructor shadows one of the libraries:
+  with a constructor `U32` of a local enumeration `S`, `U32` in a definition
+  below `S` means `S.U32`.
 - The proof of a statement and the terms of a premise that are compared come
   from two builds of one text, that of the lane, which `leanchecker` and the
   comparator judge, and that of the part of the target. Two things keep them
-  alike. The [source rules](#source-rules) are the main one: no hand-written
-  file may run code while Lean builds it. They read words, by the lists of
-  the pinned versions, and not what a macro or a tactic of a library does.
+  alike. The [source rules](#source-rules) are the main one, with the limits
+  that the next item gives.
   The other is the comparison of what the target prints in both places, which
   finds only a difference: code that ran in both builds alike could replace
   the `.olean` files of the generated modules, before a statement loads them,
@@ -5564,6 +5596,17 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   functions by their types alone. A run without `--shard` or with `--target`
   has no comparator, so it compares the terms of the stages of the targets
   alone; no such run is evidence.
+- The [source rules](#source-rules) read the words of their lists, not what
+  Lean makes of a file, so a file can run code that they do not see. A macro
+  or a notation of a proof may read what follows in another way or build
+  what the lists name out of parts. A command, tactic, attribute or parser
+  of the libraries that is on no list may run what a file gives it, or read
+  its text as no tokens. After an error, Lean may read on within what the
+  rules skip, also where each literal is whole: after a `{}` part of a string
+  that is no term, or where a string, a comment or a name in guillemets
+  stands in the place of the name of a declaration. What it runs there can
+  end the build of the file with status 0. And pure terms are evaluated, as
+  by `#guard`. The review of a hand-written file must look for these.
 - The gate checks that each theorem of an obligation exists in a proof module
   of the target with admitted axioms, and that it is registered once, but
   neither that the obligations list every theorem that they should nor that a

@@ -109,9 +109,20 @@ on the statement side, and needs no label `spec`.
    does for the cases taken from the CAS project. A changed outcome of a
    shape that a registered target uses reaches the proofs of that target
    too. Read again the names by which the new Aeneas refers to its Lean
-   library, `LIBRARY` in `xtask/src/formal/classify.rs`, and the words that
-   run code while the new Lean, Mathlib and Aeneas build a file, the lists
-   from `EFFECTS` to `SYNTAX` in `xtask/src/formal/lean.rs`.
+   library, `LIBRARY` and `SPACES` in `xtask/src/formal/classify.rs`, and in
+   `xtask/src/formal/lean.rs` the lists from `EFFECTS` to `SYNTAX`, each at
+   the library that its comment names, `ENDS`, and `LAKE_KEYS` with the keys
+   of the new Lake. The [source rules](formal-verification.md#source-rules)
+   rest on these, and on four things to look up in the sources of the new
+   Lean, Mathlib, Aeneas and the libraries below them:
+   - the table of tokens, scoped ones too: whether one goes on with a quote,
+     `«`, `--` or `/-` after an open bracket or a comma, or ends in letters;
+   - the parsers that read raw text, as that of `Jsx` does: Lean's tokens are
+     not what they read;
+   - the places that evaluate a term that a file gives, by `evalExpr`,
+     `evalDecl` or `evalConst`: the options of `linarith` came from these;
+   - the macros and syntax of a library that expand to `run_tac`, `run_cmd`,
+     `initialize`, `meta def` and the like, as `run_conv` does.
 6. **Repair the proofs, one at a time.** Take the units that are not
    `VERIFIED`, the `failures` and the logs in `logs/` of the run from the
    receipt ([receipt](formal-verification.md#receipt),
