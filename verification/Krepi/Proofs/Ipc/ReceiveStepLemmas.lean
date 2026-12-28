@@ -32,11 +32,13 @@ namespace Krepi.Proofs.Ipc.ReceiveStepLemmas
 open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (ObjectRef)
 open Krepi.Spec.Capabilities (EntryRef Found)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
 open Krepi.Proofs.Ipc.IpcDeliverLemmas
 open Krepi.Proofs.Ipc.QueueLemmas
 open Krepi.Proofs.Ipc.ReceiveFrameLemmas
 open Krepi.Proofs.Ipc.EndQueuedLemmas (waitAt_modifyWait replyAt_modifyReply)
+
+variable {own : Homes}
 
 /-! ## The block -/
 
@@ -96,12 +98,12 @@ theorem blocked_ok {s s' : State} {p : Party} {f : Found} {d now : UInt64}
 
 /-- The block of a receive on an empty queue keeps the invariants. -/
 theorem blockReceive_all {s s' : State} {p : Party} {f : Found} {d now : UInt64}
-    {sl : UInt64 × UInt64} {ret : ReceiveReturn} (hw : s.WellFormed) (hh : s.Holds)
-    (hR : Ready s p f.object.slot.toNat)
+    {sl : UInt64 × UInt64} {ret : ReceiveReturn} (hw : s.WellFormed)
+    (hh : HoldsFor own s) (hR : Ready own s p f.object.slot.toNat)
     (hx : f.entry.process = p.process.slot ∧ f.entry.epoch = p.process.generation)
     (hfst : (s.endpointAt f.object.slot.toNat).first = none)
     (h : s.blockReceive p f d sl now = .ok (s', ret)) :
-    s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
+    s'.WellFormed ∧ HoldsFor own s' ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   have hm := ComposedLemmas.blockReceive_moves h
   obtain ⟨hr, -, hcall, -, hkr⟩ := CallFrameLemmas.party_facts hh hR.runs
   have hown := hR.runs.2.2.2
@@ -166,11 +168,11 @@ theorem blockReceive_all {s s' : State} {p : Party} {f : Found} {d now : UInt64}
   · rw [hcape] at hj
     by_cases hji : j = i
     · subst hji
-      simp [State.receiverWaits, State.waitsOn, v.endpoint, v.wait.1, v.wait.2.1, v.wait.2.2.1,
-        v.reply.1, v.reply.2.2.2, hsv, hfst, hbr, hio, ownerOf_of_table htab, hown, hx]
+      simp [receiverWaitsFor, State.waitsOn, v.endpoint, v.wait.1, v.wait.2.1, v.wait.2.2.1,
+        v.reply.1, v.reply.2.2.2, hsv, hfst, hbr, hio, hown, hx]
     · have hE : s'.endpointAt j = s.endpointAt j := by rw [v.endpoint]; simp [hji]
       have := hRW.1 j hj
-      simp only [State.receiverWaits, hE] at this ⊢
+      simp only [receiverWaitsFor, hE] at this ⊢
       cases hrv : (s.endpointAt j).receiver with
       | none => rfl
       | some rv =>
@@ -178,7 +180,7 @@ theorem blockReceive_all {s s' : State} {p : Party} {f : Found} {d now : UInt64}
         simp only [Option.all_some, Bool.and_eq_true, beq_iff_eq, State.waitsOn] at this ⊢
         have hrr : rv ≠ r := fun h => by rw [h] at this; exact hkr this.1.1.1.1.1.2
         obtain ⟨e1, e2, -⟩ := v.other rv hrr
-        rw [e1, e2, ownerOf_of_table htab]; exact this
+        rw [e1, e2]; exact this
   · rw [hcap] at hy
     by_cases hyr : y = r
     · subst hyr
@@ -290,10 +292,11 @@ theorem delivered_ok {s s' : State} {p : Party} {f : Found} {c : Nat} {sl : UInt
 
 /-- The delivery of the first queued call to a receive keeps the invariants. -/
 theorem deliverQueued_all {s s' : State} {p : Party} {f : Found} {c : Nat} {sl : UInt64 × UInt64}
-    {now : UInt64} {ret : ReceiveReturn} (hw : s.WellFormed) (hh : s.Holds)
-    (hR : Ready s p f.object.slot.toNat) (hfst : (s.endpointAt f.object.slot.toNat).first = some c)
+    {now : UInt64} {ret : ReceiveReturn} (hw : s.WellFormed)
+    (hh : HoldsFor own s) (hR : Ready own s p f.object.slot.toNat)
+    (hfst : (s.endpointAt f.object.slot.toNat).first = some c)
     (h : s.deliverQueued p f c sl now = .ok (s', ret)) :
-    s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
+    s'.WellFormed ∧ HoldsFor own s' ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   have hm := ComposedLemmas.deliverQueued_moves h
   obtain ⟨hr, -, hcall, -, hkr⟩ := CallFrameLemmas.party_facts hh hR.runs
   have hqi := queueOk_of_linked (hh.2.2.1.1 _ hR.lt)
@@ -310,13 +313,13 @@ theorem deliverQueued_all {s s' : State} {p : Party} {f : Found} {c : Nat} {sl :
   have hil : f.object.slot.toNat < s.endpoints.length := hw.2.1 ▸ hR.lt
   have hsi : (s.waitAt c).source.slot.toNat = f.object.slot.toNat := by
     simpa [State.waitsOn] using hwc
-  have hek := EndQueuedLemmas.endQueued_keeps hw hh hqc none none false
+  have hek := EndQueuedLemmas.endQueued_keepsFor hw hh hqc none none false
   obtain ⟨e1, -, -, -, e5, e6, e7, -⟩ := EndQueuedLemmas.endQueued_views hw hc none none false
   generalize p.thread.slot.toNat = r at *
   generalize f.object.slot.toNat = i at *
   rw [hsi] at e5 e7
   generalize s.endQueued c none none false = e at *
-  obtain ⟨hcap, href, hown', -, hcape, hslots⟩ := reads_of_threadsKept hK
+  obtain ⟨hcap, href, -, -, hcape, hslots⟩ := reads_of_threadsKept hK
   have htabe : e.table = s.table := by simp [State.table, e1]
   have hce : e.threadCapacity = s.threadCapacity := by simp [State.threadCapacity, htabe]
   have hcap' : s'.threadCapacity = e.threadCapacity := hcap.trans hce.symm
@@ -385,18 +388,18 @@ theorem deliverQueued_all {s s' : State} {p : Party} {f : Found} {c : Nat} {sl :
     (fun y hy => ⟨(hRy y hy).1, (hRy y hy).2, (hWs y hy).1, v.run y⟩)
     ⟨by rw [hd, v.waitC.1, hkC]; simp, fun _ => by rw [hgen]; exact (hC c hc).2 (by rw [hqc]; simp),
       by rw [v.run]; exact hWB c hc (Or.inl hkC)⟩
-  refine ⟨hw', ⟨(hm.projects hR0).2, fun a ha b hb => by rw [hown']; exact hO a (hcap ▸ ha) b (hcap ▸ hb),
+  refine ⟨hw', ⟨(hm.projects hR0).2, fun a ha b hb => hO a (hcap ▸ ha) b (hcap ▸ hb),
     queues_of hw' hQe hcap' (by rw [hcape, htabe]) (fun j => by rw [hE]; exact ⟨rfl, rfl⟩)
       (fun y hy => ⟨hWe y hy, by rw [(hRy y hy).1, e6]; simp [hy]⟩) (by rw [hd]; simp)
       (by rw [e6]; simp),
-    receivers_of hRWe hcap' (by rw [hcape, htabe]) (by rw [hown', ownerOf_of_table htabe]) hE
+    receivers_of hRWe hcap' (by rw [hcape, htabe]) hE
       (fun y hk => ?_), hC', hWB',
     deliver_servingMatches hS hcap (by rw [v.replyR]) (fun y hy => ?_) hsv hnd hd hsc
       (fun y hy => ⟨by rw [(hRy y hy).1], fun _ => by rw [hsrv]⟩),
     deliver_loansFollowCalls hL hcap hlent hd hsc hold,
     edges_keep hK hbd (fun y => ⟨?_, fun _ => hsrc y⟩) hA,
-    deliver_repliesHeld hDC hw hRH rfl href hown' hgen hold hc rfl rfl hnd hd
-      ⟨p.process, by rw [hsc, hown']; exact hown, rfl, rfl⟩⟩,
+    deliver_repliesHeld hDC hw hRH rfl href hgen hold hc rfl rfl hnd hd
+      ⟨p.process, by rw [hsc]; exact hown, rfl, rfl⟩⟩,
     fun hT => deliver_transfersCommitted hDC hw hRH hT rfl⟩
   · have hyc : y ≠ c := fun hyc => by
       rw [hyc] at hk
