@@ -12,9 +12,9 @@ What the functions that discard a write set return, each as one equation
 (`write_set_discard_eq`, `drop_counts_eq`), the scheduling states
 (`run_queues_discard_eq`), the ledger (`ledger_discard_eq`) with the loop over its
 copies (`ledger_forget_loop_eq`, from any place), and all of them with the copies of
-the waits and of `ipc` (`transaction_discard_eq`). The tables stay as they are and
-every table of copies is empty, `dropped`: the code is at rest for the state that
-the last write-back left (`dropped_rests`).
+the waits and of `ipc` (`transaction_discard_eq`). The tables stay as they are and the
+copies are dropped, `dropped`: if the copies stood for any state, the code is then at
+rest for the state that the last write-back left (`dropped_rests`).
 -/
 
 @[expose] public section
@@ -129,8 +129,8 @@ def dropped (x : CodeState) : CodeState :=
     l := ledgerDropped x.l
     ws := { x.ws with len := 0#usize } }
 
-/-- Whatever the copies stood for, after the discard the code rests at the state that
-the last write-back left. -/
+/-- Whatever state the copies stood for, after the discard the code rests at the state
+that the last write-back left. -/
 theorem dropped_rests {x : CodeState} {B : WriteSet} {s s₀ : State} (h : x.Stands B s)
     (hW : Written x.I x.w x.T x.q x.l x.t s₀) : (dropped x).RestsAt s₀ ∧
       Frame x.T (dropped x).T x.q (dropped x).q x.l (dropped x).l := by
