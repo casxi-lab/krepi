@@ -5615,7 +5615,10 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   finds only a difference: code that ran in both builds alike could replace
   the `.olean` files of the generated modules, before a statement loads them,
   by ones of the same types and other bodies, and the terms show generated
-  functions by their types alone. A run without `--shard` or with `--target`
+  functions by their types alone. Nor may the terms show such a change of
+  bodies in one of the builds alone, or what the code of a hand-written
+  module writes to the `.olean` file of its own module, from which they are
+  printed. A run without `--shard` or with `--target`
   has no comparator, so it compares the terms of the stages of the targets
   alone; no such run is evidence.
 - The [source rules](#source-rules) read the words of their lists, not what
