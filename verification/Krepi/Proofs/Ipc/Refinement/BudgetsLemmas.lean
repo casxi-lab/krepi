@@ -47,14 +47,11 @@ theorem after_cases (h : After o keep point s done s') :
   cases hn : o.next s with
   | error e =>
     rw [hn] at h
-    exact .inr ⟨h.1, h.2.trans (left_of_error hn).symm, nofun⟩
+    exact .inr ⟨h.1, h.2.trans (left_of_error hn).symm, fun _ h => by cases h⟩
   | ok next =>
-    rw [hn] at h
-    dsimp only at h
-    split at h
+    cases hk : keep && !point.armed <;> rw [hn, hk] at h
+    · exact .inr ⟨h.1, h.2, fun _ _ => rfl⟩
     · exact .inl ⟨h.1, h.2 ▸ rfl⟩
-    · rename_i hk
-      exact .inr ⟨h.1, h.2, fun _ _ => Bool.eq_false_iff.2 hk⟩
 
 /-- The state of the specification is that after a write entry. -/
 theorem stepIn_of_next (hG : Given own o env x s) (h : o.next s = .ok s') :
