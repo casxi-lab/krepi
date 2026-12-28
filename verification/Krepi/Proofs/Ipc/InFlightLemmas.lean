@@ -10,10 +10,10 @@ import Krepi.Proofs.Ipc.Refinement.CapsDeliverySpecLemmas
 # IPC: the waits in flight after a step
 
 `Advance own s s' gone` is what a step from `s` to `s'` does to the waits in flight and
-to the capabilities: it deletes the entries that `gone` names and no other, no wait in
-flight after it has one of them, and each thread slot is idle, holds the wait and the
-call that it held, holds the call that a receive took from the queue, or has begun a wait
-through capabilities that a lookup found (`Slot`). From it follow the three conjuncts of
+to the capabilities: it deletes no entry but those that `gone` names, no wait in flight
+after it has one of them, and each thread slot is idle, holds the wait and the call that
+it held, holds the call that a receive took from the queue, or has begun a wait through
+capabilities that a lookup found (`Slot`). From it follow the three conjuncts of
 `State.Sound` on the waits in flight (`Advance.sound`), and that no thread waits through
 the subtree of a marked entry that did not before (`Advance.through`). `Quiet` is the case
 of a step that begins no wait and takes no call.
@@ -152,7 +152,7 @@ theorem Slot.stands (h : Slot own s s' x) (hI : s.InFlightHeld own) (hx : x < s.
 /-! ## A step -/
 
 /-- What a step does to the waits in flight and to the capabilities, of which it deletes
-those that `gone` names. -/
+none but those that `gone` names. -/
 structure Advance (own : Homes) (s s' : State) (gone : EntryRef → Prop) : Prop where
   good : Good s'.caps
   kept : CapsKept s.caps s'.caps gone
