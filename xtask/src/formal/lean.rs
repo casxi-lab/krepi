@@ -565,12 +565,15 @@ const SYNTAX: &[&str] = &[
 /// The words that the plain reading of a file takes at the end of a name
 /// alone, since ordinary words such as `elaborate`, `initialized`, `external`
 /// and `metadata` begin with them. Any other counts wherever it stands.
-const WHOLE: &[&str] = &["elab initialize extern meta init tactic macro"];
+const WHOLE: &[&str] = &["elab initialize extern meta init tactic macro attribute"];
 
 /// The words that the plain reading leaves out: comments have them, and they
 /// run nothing alone. `export` gives a name, and what names `IO` runs only by
 /// another word of the lists.
 const SPOKEN: &[&str] = &["export IO"];
+
+/// What the plain reading has in the place of a quote or a guillemet.
+const QUOTE: char = '\u{fffd}';
 
 /// The libraries whose modules hold the metaprograms of Lean and Lake.
 const METAPROGRAMS: [&str; 3] = ["Lean", "Lake", "Qq"];
@@ -640,49 +643,58 @@ fn effects(text: &str, allowed: &Allowed) -> Vec<(usize, String, &'static str)> 
     let text = text.replace(['«', '»'], "");
     let words = lists.iter().flat_map(|words| words.split_whitespace());
     let words = Vec::from_iter(words.filter(|word| text.contains(word)));
-    // The brackets that are open in a list of attributes.
-    let (mut open, mut found) = (0, Vec::new());
+    // Whether a comment begins or ends at the token `at` of the plain reading.
+    let aside = |at: usize| {
+        allowed.plain && symbol(Some(at + 1)) == Some('/') && before[at + 1] == Some('/')
+    };
+    let hides = "in a list of attributes can hide any";
+    // The brackets that are open in a list of attributes, whether it has had a
+    // quote, after which a `]` may not end it, whether a comment has come after
+    // a parenthesis, and the last token that is no quote.
+    let (mut open, mut quoted, mut paren, mut found) = (0, false, false, Vec::new());
+    let mut previous = None;
     for (at, (line, token)) in tokens.iter().enumerate() {
-        let (last, after) = (at.checked_sub(1), Some(at + 1));
-        let attribute = |at: usize| ends(word(Some(at)), "attribute", joined(at));
-        let name = match token {
-            Token::Symbol('[') if open > 0 => {
-                open += 1;
-                continue;
-            }
-            Token::Symbol('[') if symbol(last) == Some('@') || last.is_some_and(attribute) => {
-                open = 1;
-                continue;
-            }
-            Token::Symbol(']') if open > 0 => {
-                open -= 1;
-                continue;
-            }
-            // A macro could give it a name that the text has elsewhere.
-            Token::Symbol('$') if open > 0 => {
-                let any = "in a list of attributes can hold any";
-                found.push((*line, "$".to_string(), any));
-                continue;
-            }
-            Token::Name(name) => {
-                let name = name.replace(['«', '»'], "");
-                if !words.iter().any(|word| name.contains(word)) {
-                    continue;
-                }
-                name
-            }
-            _ => continue,
+        let last = previous;
+        previous = [Some(at), last][usize::from(*token == Token::Symbol(QUOTE))];
+        let attribute = |at: usize| {
+            let word = word(Some(at));
+            !word.ends_with('.') && ends(word, "attribute", joined(at))
         };
+        match token {
+            Token::Symbol('[') if open > 0 => open += 1,
+            Token::Symbol('[') if symbol(last) == Some('@') || last.is_some_and(attribute) => {
+                (open, quoted) = (1, false);
+            }
+            Token::Symbol(']') if open > 0 && !quoted => open -= 1,
+            Token::Symbol(QUOTE) => quoted = true,
+            Token::Symbol('(') if aside(at + 1) => paren = true,
+            // A macro could give it a name that the text has elsewhere.
+            Token::Symbol('$') if open > 0 => found.push((*line, "$".to_string(), hides)),
+            Token::Symbol('/') if aside(at) => {
+                if open > 0 && !quoted || last.is_some_and(attribute) {
+                    found.push((*line, "a comment".to_string(), hides));
+                }
+            }
+            _ => {}
+        }
+        let Token::Name(name) = token else { continue };
+        let name = name.replace(['«', '»'], "");
+        if !words.iter().any(|word| name.contains(word)) {
+            continue;
+        }
         let beside = joined(at);
         let begins = |word: &str| name.starts_with(word);
         let segment = |word: &str| {
             let mut segments = name.split('.').enumerate();
             segments.any(|(at, segment)| ends(segment, word, beside && at == 0))
         };
-        let imports =
-            word(last) == "import" || word(last) == "all" && word(at.checked_sub(2)) == "import";
-        let assigned = (symbol(after), symbol(Some(at + 2))) == (Some(':'), Some('='));
-        let set = (symbol(last) == Some('(') && assigned) || before[at] == Some('+');
+        // On the same line: a comment may end with the word.
+        let word_at = |back: usize| word(at.checked_sub(back).filter(|at| tokens[*at].0 == *line));
+        let imports = word_at(1) == "import" || word_at(1) == "all" && word_at(2) == "import";
+        let after = (at + 1..tokens.len()).find(|at| symbol(Some(*at)) != Some(QUOTE));
+        let assigned = (symbol(after), symbol(after.map(|at| at + 1))) == (Some(':'), Some('='));
+        let set = (symbol(last) == Some('(') || paren) && (assigned || after.is_some_and(aside))
+            || symbol(last) == Some('+') && before[at].is_some();
         // `Syntax.node1` and so on are constructors too.
         let node = name.trim_end_matches(|c: char| c.is_ascii_digit());
         let what = if among(EFFECTS, &|word| ends(&name, word, beside))
@@ -697,7 +709,7 @@ fn effects(text: &str, allowed: &Allowed) -> Vec<(usize, String, &'static str)> 
             || (among(BUILDERS, &segment) && !imports)
             || (symbol(last) == Some('.') && among(NODES, &|word| word == node))
             || (among(ACTIONS, &segment) && !allowed.actions)
-            || (ends(&name, "meta", beside) && !(allowed.meta && word(after) == "import"))
+            || (ends(&name, "meta", beside) && !(allowed.meta && word(Some(at + 1)) == "import"))
         {
             [RUNS, HIDDEN][usize::from(allowed.plain)]
         } else if !allowed.syntax && among(SYNTAX, &|word| ends(&name, word, beside)) {
@@ -852,9 +864,11 @@ pub fn source_problems(path: &str, text: &str, tcb: &[Item], layout: &Layout) ->
     let mut found = effects(text, &allowed);
     // After an error Lean may read on within what the tokens skip. So the
     // words count in the whole text too, in a plain reading that has neither
-    // literals nor comments, whatever the tokens are. It leaves `SYNTAX` out:
-    // a macro runs code only by a word that this reading has.
-    let plain = text.replace(['"', '\'', '«', '»', '-'], " ");
+    // literals nor comments, whatever the tokens are: a comment has `//` at its
+    // ends. It leaves `SYNTAX` out: a macro runs code only by a word that this
+    // reading has.
+    let plain = text.replace('-', "/");
+    let plain = plain.replace(['"', '\'', '«', '»'], &QUOTE.to_string());
     let allowed = Allowed {
         syntax: true,
         plain: true,
@@ -2590,6 +2604,9 @@ mod tests {
             "def a := x.ioAttribute[init]",
             "def a := xs.map (init := 0) (f := g)",
             "@[simp, reducible] def a := b[init]",
+            "attribute [-simp, simp low - 1] a -- init, a macro",
+            "@[rust_fun \"a::b\"] def a := 1 -- a comment with no attribute. -/",
+            "def a := { b with config := c } -- (config) := c, x / config",
         ] {
             let found = scanned(STATEMENT, &format!("module\n{text}\n"), "");
             assert_eq!(found, Vec::<String>::new(), "{text}");
@@ -2627,6 +2644,25 @@ mod tests {
             (2, "def a := 'x' -- #eval x", "eval"),
             (2, "def a := f -- eval% x", "eval"),
             (2, "-- @[simp, «init» f]", "init"),
+            // Beside a further comment or a quote in the place where it counts.
+            (
+                3,
+                "/- a\n@[simp /- ] -/, init f] def b := 1 -/",
+                "a comment",
+            ),
+            (3, "/- a\n@[simp -- ]\n, init f] def b := 1 -/", "a comment"),
+            (3, "/- a\nattribute /- b -/ [init f] g -/", "a comment"),
+            (3, "/- a\nattribute -- b\n[init f] g -/", "a comment"),
+            (2, "-- @[deprecated \"]\", init f]", "init"),
+            (2, "-- @[aesop (rule_sets := [«]»]), init f]", "init"),
+            (2, "-- @[a ']', init f]", "init"),
+            (2, "/- linarith (/- a -/ config := b) -/", "config"),
+            (3, "/- linarith (-- a (\nconfig := b) -/", "config"),
+            (2, "/- linarith (config /- := -/ := b) -/", "config"),
+            (2, "/- linarith («config» -- a\n:= b) -/", "config"),
+            (2, "-- bv_decide +«graphviz»", "graphviz"),
+            (3, "/- a -- import\nmkNode -/", "mkNode"),
+            (2, "-- f \"import\" mkNode", "mkNode"),
             (2, "/- attribute [local tactic f] g -/", "tactic"),
             (2, "-- meta def a := 1", "meta"),
             (2, "-- set_option doc.verso true", "doc.verso"),
@@ -2638,8 +2674,12 @@ mod tests {
             (2, "-- f IO.RealWorld", "IO.RealWorld"),
         ] {
             let text = format!("module\n{text}\n");
+            let what = match name {
+                "a comment" => "in a list of attributes can hide any",
+                _ => HIDDEN,
+            };
             for path in [PROOF, STATEMENT] {
-                let found = [format!("{path}:{line}: {name} {HIDDEN}")];
+                let found = [format!("{path}:{line}: {name} {what}")];
                 assert_eq!(scanned(path, &text, ""), found, "{text}");
             }
         }
@@ -2680,7 +2720,7 @@ mod tests {
             "macro \"att\" x:ident f:ident : command => `(attribute [$x:ident] $f)",
             "macro \"d\" x:attr : command => `(@[simp, $x] def a := 1)",
         ] {
-            let hidden = format!("{PROOF}:2: $ in a list of attributes can hold any");
+            let hidden = format!("{PROOF}:2: $ in a list of attributes can hide any");
             assert_eq!(proof_with(text), [hidden], "{text}");
         }
     }

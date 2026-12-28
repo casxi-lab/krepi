@@ -2397,8 +2397,12 @@ interpolated string reads them:
   `xrun_cmd`, but `elab`, `initialize`, `extern` and `meta`, with which
   ordinary words begin, only at its end. Not counted there are `export` and
   `IO`, which run nothing alone, and `macro`, `notation` and their relatives,
-  since what a macro expands to is in the text. A comment that has to name
-  such a word describes it instead;
+  since what a macro expands to is in the text. The words that count in one
+  place alone are looked for there across comments and quotes, so no comment
+  stands in a list of attributes or between `attribute` and its list, where it
+  could hide the end of the list or its beginning; that Lean reads on so is
+  taken from its sources, not from a run. A comment that has to name a word of
+  the lists describes it instead;
 - what the rules skip has to be what Lean skips. A comment, a string, a
   character and a name in guillemets begin after white space, an open bracket
   or a comma, or as in `s!"…"`: after another character, Lean may read a
@@ -5611,10 +5615,7 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   or a notation of a proof may read what follows in another way or build what
   the lists name out of parts. A command, tactic, attribute or parser of the
   libraries that is on no list may run what a file gives it, or read its text
-  as no tokens. In a string or a comment within which Lean reads on after an
-  error, a word that counts in one place alone, such as `init` in a list of
-  attributes or `config`, is not seen where a further comment parts it from
-  that place. And pure terms are evaluated, as by `#guard`. The review of a
+  as no tokens. And pure terms are evaluated, as by `#guard`. The review of a
   hand-written file must look for these.
 - The gate checks that each theorem of an obligation exists in a proof module
   of the target with admitted axioms, and that it is registered once, but
