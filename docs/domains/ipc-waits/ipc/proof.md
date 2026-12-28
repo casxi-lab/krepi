@@ -196,19 +196,19 @@ values of the code.
 | The owner that the dispatch names is a live thread (`DispatchOwnerLive`) | No theorem: the scheduler, which takes the owner from `ledger::available` and has no specification | As established | Every write entry but `init_endpoint`: a charge of the dispatch resolves the owner |
 | A thread that runs is that of the dispatch (`RunningIsCurrent`) | No theorem: the scheduler | As established | `settle`, `reply_deleted` and `drain_step`, whose withdrawal may end at a running thread: `scheduler::requeue` then charges the present dispatch, whatever its thread |
 | The period is from 1 tick to below $2^{62}$ and `now` from the epoch to below $2^{63}$; and the dispatch began at a time not later than `now`, and the `spent` of the record of its owner, the `spent` of the class ledger of its class and the `cpu` of its thread are at most that time less the epoch (`Times`) | For the period `Ledger::new` (`NewWellFormed` of the budget ledger). For the rest no theorem: the clock and the scheduler; none bounds the spent ticks by the start of a dispatch | - | Every write entry but `init_endpoint`; `charge_if` and `available` take the parts that they need. The code divides by the period, and its sums and products then stay within 64 bits |
-| `State.QueuesLinked`; `State.CallsWait`, `State.LoansFollowCalls` and `State.ServingMatches`, of the [invariants](specification.md#invariants) of the specification | The boot (`Boot<Invariant>`) | Each write entry (`<Entry><Invariant>`), under the whole of `State.Holds`, which fails on states of the kernel (below), and under the premise of its step: `State.PartyRuns` for `call`, `receive` and `reply`, whose conjunct on the owner fails there too, and `State.EndpointUnused` for `init_endpoint`. For the six others `StepSound` gives them of the states of the kernel, as parts of `State.Sound` ([composition](#composition)) | The first `call`, `receive` and `drain_step`, which take the ends of a queue; the others every write entry but `init_endpoint`, but the last not `reply`: a withdrawal follows the calls in the code and the loans in the specification |
+| `State.QueuesLinked`; `State.CallsWait`, `State.LoansFollowCalls` and `State.ServingMatches`, of the [invariants](specification.md#invariants) of the specification | The boot (`Boot<Invariant>`) | Each write entry (`<Entry><Invariant>`), under the whole of `State.Holds`, which fails on states of the kernel (below), and under the premise of its step: `State.PartyRuns` for `call`, `receive` and `reply`, whose conjunct on the owner fails there too, and `State.EndpointUnused` for `init_endpoint`. From a state in which `State.Sound` holds, of which they are parts, `StepSound` gives them of the next one, for the process that the composer names of each thread ([composition](#composition)); no theorem says that the states of the kernel are sound | The first `call`, `receive` and `drain_step`, which take the ends of a queue; the others every write entry but `init_endpoint`, but the last not `reply`: a withdrawal follows the calls in the code and the loans in the specification |
 | `Composed.LoansMatch` of the composed layer of the budget ledger | Its reachable states (`ReachableLoansMatch`), of which the one after the boot is one (`BootLedgerReachable`) | Each write entry, whose transaction projects to steps of that layer (`<Entry>Projects`), which keep its state reachable (`ProjectsReachable`), under the same premises | Every write entry but `init_endpoint`: `lend` and `withdraw` read the source of the borrower, the specification the loan of the lender |
 | The capabilities state keeps its `State.WellFormed` and `State.Holds`, and its object table `ObjectTable.WellFormed` | The premises of the [capabilities proof path](../../objects-capabilities/capabilities/proof.md#premises) | `State.WellFormed` and `State.Holds`, its entries; `ObjectTable.WellFormed`, those of the [objects](../../objects-capabilities/objects/proof.md#premises) component. Of the object table in the middle of a delivery, after the installation and the reservation, no registered statement gives it: the proofs of `call` and `receive` derive it there, since both charge one quota record alone | `call` and `receive`, whose delivery installs, reserves and commits in one write set. `receive` also needs `State.Counted`, of `State.Holds`, for its write-back of a refused call: the commit clears the count of each slot in the buffer that holds no object, which that of a neighbour in the deadline table may be, since no premise says that the neighbour is live, and the specification leaves the counts as they were, which are 0 there by `State.Counted`. `reply` takes `State.WellFormed`, `State.LinksMatch` and `State.UsageCovers` of them alone |
-| The receiver of every endpoint slot waits in a receive on that slot and has named its two slots (`ReceiverWaits`), a part of `State.ReceiversWait` that does not read the owner | The boot (`BootReceiversWait`), without a receiver. As a part of `State.Sound`, `StepSound` for each of the six entries of the composition ([composition](#composition)) | As established; for the steps of the other components no theorem | `call`, which delivers to the receiver, and `drain_step`, which ends its receive |
+| The receiver of every endpoint slot waits in a receive on that slot and has named its two slots (`ReceiverWaits`), a part of `State.ReceiversWait` that does not read the owner | The boot (`BootReceiversWait`), without a receiver. As a part of `State.Sound`, each write entry, by `StepSound` ([composition](#composition)) | As established; for the steps of the other components no theorem | `call`, which delivers to the receiver, and `drain_step`, which ends its receive |
 | A thread that waits in a receive is the receiver of the endpoint slot of its wait (`ReceiveHeld`), another such part | As above | As above | `settle`, which clears the receiver of that endpoint |
-| The endpoint of a thread that waits in a call or in a receive is live and the present one of its slot (`SourcesCurrent`) | The lookup of `call` and of `receive`: a part of `State.Sound`, by `StepSound` | The six entries, by `StepSound`. No theorem for the lifecycle component, which drains an endpoint before it releases it | `call`, `settle`, `reply_deleted` and `drain_step`: the code reads the endpoint by its reference, the specification by its slot |
-| The server of every delivered call is live (`ServersLive`) | The delivery: a part of `State.Sound`, by `StepSound` | The six entries, by `StepSound`. No theorem for the lifecycle component, which drains the endpoints of a thread before it releases the thread | `settle`, `reply_deleted` and `drain_step`, whose withdrawal resolves the server |
+| The endpoint of a thread that waits in a call or in a receive is live and the present one of its slot (`SourcesCurrent`) | The lookup of `call` and of `receive`: a part of `State.Sound`, by `StepSound` | Each write entry, by `StepSound`. No theorem for the lifecycle component, which drains an endpoint before it releases it | `call`, `settle`, `reply_deleted` and `drain_step`: the code reads the endpoint by its reference, the specification by its slot |
+| The server of every delivered call is live (`ServersLive`) | The delivery: a part of `State.Sound`, by `StepSound` | Each write entry, by `StepSound`. No theorem for the lifecycle component, which drains the endpoints of a thread before it releases the thread | `settle`, `reply_deleted` and `drain_step`, whose withdrawal resolves the server |
 | The transfer of every queued call has well-formed rights, and the checks of its delivery give no error but `StaleReference` and `LoanDepth` (`TransfersKept`) | No theorem: `call`, which checks the transfer as it queues the call | No theorem: the caller is blocked, and a revocation or a teardown ends its call first | `receive`, whose code has these two errors alone for a refused call |
 | The quota of a process has room for the capability slots of a delivery, 1 or with a transfer 2 (`QuotaRoom`) | No theorem on this state: the creation component, which sets the limit. In the reachable states of its own specification the usage is the number of filled slots and the limit is the size of the table (`Krepi.SpecProperties.Creation.FirstCaps.ReachableHolds`); `State.UsageCovers` bounds the usage from below alone | As established | `receive`, for each call in the queue once its own checks have passed; `call`, in the next row |
 | The receiver that waits on the endpoint can take the call (`ReceiverReady`): it serves no call, its process is live and has the quota, and the reply slot that it named, and for a transfer its transfer slot, is free to fill | No theorem: `receive`, which checks the slots when it begins | No theorem: while the receiver waits, no thread fills its table | `call`, for its delivery at once |
 | When the thread slot of the bound thread of an endpoint holds a thread that waits on its wait set with the endpoint registered, the bound thread is live (`SetWaiterBound`) | No theorem: the dispatch, which calls `check_receiver` before `waits::wait_set_add` | No theorem: the composition of the two components, which none relates yet; the target [`waits`](../waits/proof.md#cluster-and-budget) knows no bound thread | `call`, which wakes it: the code resolves its reference, the specification reads its slot |
 | The wait set of the bound thread of every endpoint is linked in the waiter queues (`WaitSetsLinked`) | No theorem on the types of this target: that of the same name of the target [`waits`](../waits/proof.md#waits) gives it of every reference on its own generated types, where the records stand for a state in which the invariants of its specification hold. Of its specification `State.SourcesDistinct`, `State.WaiterQueuesLinked` and `State.RegistrationsLinked` say the like | As established | `call`, for the assumption `WaitsSourceReady` |
-| The bounds of the EL0 window are well-formed (`BoundsWellFormed`) | `Bounds::new`, of the [context proof path](../../boot-platform/context/proof.md#premises); no theorem gives it of the bounds that the composer passes | No entry changes them | `receive`, for the assumption `CompletionWriteReturns` |
+| The bounds of the EL0 window are well-formed (`BoundsWellFormed`) | `Bounds::new`, of the [context proof path](../../boot-platform/context/proof.md#premises); no theorem gives it of the bounds that the composer passes | No entry changes them | `receive` and `finish`, for the assumption `CompletionWriteReturns` |
 | Each field of the [state fields](contract.md#state-fields) is written under its token, held by one CPU at a time from the first check of a transaction to its write-back; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Ipc.Tokens` |
 
 No function of the specification reads the owner of a thread slot; only the
@@ -226,7 +226,7 @@ theorem that took them would not apply to the calls of the kernel.
 the preservation of the other invariants, which is proved under the whole of
 it, does not reach these states. `StepSound` states the preservation with the
 process of each thread as a parameter in the place of the owner, and is proved
-of the six entries of the [composition](#composition).
+of the seven write entries ([composition](#composition)).
 
 Nor do the statements take `State.WellFormed`, whose numbers of slots are in
 the relation; `State.EndpointUnused`, since `init_endpoint` writes a new
@@ -279,7 +279,8 @@ conditions hold is assumed, not proved here.
 ### Assumptions
 
 The entries call four functions of the waits and three of the scheduler, and
-`receive` also `Completion::write`. The target translates the eight and
+`receive` also `Completion::write`, as does `finish`; the three statements of
+a transaction take all eight. The target translates the eight and
 proves none ([unclosed dependencies](#unclosed-dependencies)). What the
 entries need of each is a closed proposition about its generated definition,
 in
@@ -300,7 +301,7 @@ its conditions:
 | `SchedulerBlock` | `scheduler::block` | There is a dispatch, and its charge by `ledger::charge_if` succeeds | It succeeds with the ledger of that charge, the thread `Blocked` and no dispatch | `call`, `receive` |
 | `SchedulerEnqueue` | `scheduler::enqueue` | The thread is `Blocked`, and `ledger::available` gives its credit | It succeeds, and the thread is `Ready` | Every write entry but `init_endpoint` |
 | `SchedulerRequeue` | `scheduler::requeue` | `ledger::available` gives the credit of the thread; if the thread runs, the dispatch is its own and its charge succeeds | A thread that runs goes on from `now` with the owner of its credit, with the ledger of the charge; one that is ready changes its queue without a charge; for any other the function gives `InvalidState` and changes nothing but the keys of the buffer | `receive`, `reply`, `settle`, `reply_deleted`, `drain_step` |
-| `CompletionWriteReturns` | `Completion::write` | The bounds are well-formed (`BoundsWellFormed`) | It returns; what it writes is not stated | `receive` |
+| `CompletionWriteReturns` | `Completion::write` | The bounds are well-formed (`BoundsWellFormed`) | It returns; what it writes is not stated | `receive`, `finish` |
 
 All eight take `Usize64`. The first seven take conditions on the copies and
 on the buffer as well, their shape, a key for each copy and room for the
@@ -394,26 +395,31 @@ has room, as `QuotaRoom` asks.
 
 | Entry | Condition | To be kept by | When |
 | --- | --- | --- | --- |
-| Each of the six | `BoundsWellFormed`, which `finish` needs | `Bounds::new`, whose result is well formed (`BoundsNewWellFormed` of the target `context`) | Once the bounds are built; no entry changes them |
+| Each of the six | `BoundsWellFormed`, which `finish` needs | `Bounds::new`, which refines the function of its specification (`BoundsNew` of the target `context`, on its own generated types), whose result is well formed (`BoundsNewWellFormed` of that specification); no theorem gives it of the bounds that the composer passes | Once the bounds are built; no entry changes them |
 | Each of the six | `DispatchOwnerLive` | The scheduler | From each dispatch on, while the owner of its budget is not released |
-| Each of the six | `Times` | The clock, the boot of the ledger and the scheduler. The period is from `Ledger::new`, which gives it from 1 tick to below $2^{62}$ (`NewWellFormed` of the target `budget-ledger`), and no entry changes it | While the time does not decrease and stays below $2^{63}$, and no more ticks are charged than have passed |
+| Each of the six | `Times` | The clock, the boot of the ledger and the scheduler. The period is from `Ledger::new`, which refines the function of its specification (`LedgerNew` of the target `budget-ledger`, on its own generated types), whose result has it from 1 tick to below $2^{62}$ (`NewWellFormed` of that specification); no entry changes it, and no theorem gives it of the ledger that the composer passes | While the time does not decrease and stays below $2^{63}$, and no more ticks are charged than have passed |
 | `call`, `receive`, `reply` | The party runs, and its process is that of its thread by `own` (`State.PartyRunsIn`) | The dispatch of the system call | When the system call enters |
 | `call`, `receive` | `NoPause`, of the thread of the party | The dispatch | When the system call enters: a paused thread runs again only after its pause has ended |
-| `call` | `ReceiverReady`, once the lookups of the call have succeeded | `receive`, which checks the slots | While the receiver waits: its process has one thread, so nothing fills its table |
+| `call` | `ReceiverReady`, once the lookups of the call have succeeded | `receive`, which checks the slots; the creation component, which sets the limit of the quota; and the lifecycle component, for the process that is live | While the receiver waits: its process has one thread, so nothing fills its table |
 | `call` | `SetWaiterBound` | The dispatch, which calls `check_receiver` before `wait_set_add`, and the lifecycle component | From the registration until the wait ends, if a thread is released only after its wait has ended |
 | `call` | `WaitSetsLinked` | The waits component | After each of its entries; its target proves the like of its own generated types (`WaitSetsLinked` of `waits`, from its relation and its invariants) |
 | `receive` | `TransfersKept` | `call`, which checks a transfer as it queues the call | While each process has one thread, except between the mark of a revocation and the last settlement of a wait through its subtree, when no thread is to run |
 | `receive` | `QuotaRoom` for every call in the queue, once the checks of the receive have passed | The creation component, which sets the limit | When the limit of the process leaves room for the slots of one delivery |
 | `settle`, `reply_deleted`, `drain_step` | `RunningIsCurrent` | The scheduler | From each dispatch on |
 
-**What keeps the parts of `Rests`** when a step is not one of the six. The
-theorems named are each of a component's own state or generated types; none
-is carried to those of `ipc`. What has no theorem is for the same proof of
-release 0.2.
+**What keeps the parts of `Rests`.** After an entry of `ipc` that succeeds
+the copies and the buffer stand for the next state of the specification in
+the relations that its refinement statement names: `Call`, `Receive` and
+`Reply` give `StateRepr` and `Caps.StateRepr`, `Settle`, `ReplyDeleted` and
+`DrainStep` `StateRepr`, and `InitEndpoint` `EndpointsRepr` alone; `Finish`
+takes the first two and gives them back at rest. After a step of another
+component no theorem gives these relations, or rest, of the values of `ipc`;
+the table names what is to keep their single parts then. The theorems named
+are each of a component's own state or generated types; none is carried to
+those of `ipc`. What has no theorem is for the same proof of release 0.2.
 
 | Part | To be kept by | Theorem, or when |
 | --- | --- | --- |
-| After an entry the copies and the buffer stand for the next state of the specification | The seven write entries | Their refinement statements, `InitEndpoint`, `Call`, `Receive`, `Reply`, `Settle`, `ReplyDeleted` and `DrainStep`, on their premises |
 | The record of an earlier generation of a slot reads as cleared, or as that of a new thread | The components that occupy and release slots, creation and lifecycle | At each release and occupation; a record holds the reference that it describes, so a release has nothing to clear |
 | The pools of endpoints and of threads have at most 256 slots, the length of the records | `KernelRoot::new`, which refuses larger pools | From the boot on; no entry changes a capacity |
 | The dispatch of the scheduler record is that of the state, and names its thread by the present reference | The scheduler | At each choice of a thread, and each stop of the one that runs |
@@ -422,8 +428,16 @@ release 0.2.
 | The capabilities state and its object table keep their structure and their invariants | The components capabilities and objects | `ReachableWellFormed` and `ReachableHolds` of `capabilities`, `ReachableWellFormed` of `objects` |
 | No thread waits in a call or a receive on an endpoint that is released | The lifecycle component, which drains the endpoint first, and the count of its capabilities | At the release |
 | A thread that is released serves no delivered call | The lifecycle component, which drains the endpoints bound to it and tears down its table first | At the reap |
-| The notifications on which a thread waits, or which its wait set registers while it waits, are live, by their present references | The waits component | `BootNoticesCurrent` and `StepNoticesCurrent` of `waits`, for its boot and its entries |
-| The queues of a notification that is released are empty | The lifecycle component, which drains it in the same transition, and the count of its capabilities | At the release |
+
+`Rests` says nothing of the notifications on which a thread waits, or which its
+wait set registers while it waits. That they are live, by their present
+references, is a premise of seven entries of the waits component. Of its own
+state `waits` has theorems that it holds after the boot (`BootNoticesCurrent`),
+after each write entry (`StepNoticesCurrent`), after the occupation of a slot
+(`OccupyKeepsNotices`) and after a release with an empty waiter queue
+(`ReleaseKeepsNotices`). That the queue is empty then is for the lifecycle
+component, which drains it in the same transition, and for the count of the
+capabilities of the notification.
 
 **What is assumed.** Beside `Usize64`, the three statements of a transaction
 take the [assumptions](#assumptions) `SchedulerBlock`, `SchedulerEnqueue` and
@@ -459,11 +473,11 @@ between that lets the thread begin another; no statement says that it does.
   (`EndpointHere`), and that no thread waits in a call or a receive on that
   slot (`State.EndpointUnused`).
 - **Shared write sets.** A transaction here has a write set of its own. In the
-  contracts four uses of the entries never have one: `init_endpoint`, with the
-  occupation of the slot, the charge of the quota and the first capability of a
-  new endpoint; `settle` with
-  `Cancelled`, which a kill makes with the process slot and the removal from
-  the scheduler; `drain_step`, with the process slot and the cursor of the
+  contracts four uses of the entries never have one: `init_endpoint`, with
+  the occupation of the slot, the charge of the quota and the first
+  capability of a new endpoint; `settle` with `Cancelled`, which a kill makes
+  with the process slot and the removal from the scheduler; `drain_step`,
+  with the process slot and the cursor of the
   destruction; and `reply_deleted`, with the close of a reply capability or
   with a step of a teardown. The three statements say nothing of those
   transitions, and so not that a wait in flight that ends there with
@@ -478,11 +492,11 @@ between that lets the thread begin another; no statement says that it does.
   the dispatch to the context of its thread. Nor the order in which the
   composer settles several events of one transition.
 - **The revocation.** `RevocationSettles` covers calls and receives, not the
-  waits on notifications and on wait sets. That the composer marks the target
-  first, finds and settles every thread through the subtree and only then
-  deletes, and that each deletion ends the pause of the thread that was
-  paused at that capability, are its own rules; and that a transaction other
-  than such a
+  waits on notifications and on wait sets. That the target is marked first,
+  that every thread through the subtree is found and settled before a deletion,
+  and that each deletion ends the pause of the thread that was paused at that
+  capability, are for the composers, the dispatch of system calls and the
+  teardown of the lifecycle component; and that a transaction other than such a
   settlement keeps `r` live and marked is not stated.
 - **The results.** `OneOutcome` compares outcomes by name: the composer may
   pass equal codes for two. A saved context may refuse the write and then
@@ -771,7 +785,7 @@ assumes: it has a theorem of its own, `run_record_eq`. The write of the
 results of that call, `Completion::write`, the target
 [`waits`](../waits/proof.md#waits) proves, as a root of its own; it is
 among the `unclosed` of this one, with the functions of the context
-component that it reaches, and `receive` assumes that it returns.
+component that it reaches, and `receive` and `finish` assume that it returns.
 
 The `unclosed` of the target has 129 functions: 77 of the waits component,
 which the formal target [`waits`](../waits/proof.md#cluster-and-budget)
@@ -838,7 +852,9 @@ registered with its file, the text that it finds and replaces, the part that
 runs it ([cluster and budget](#cluster-and-budget)) and the theorems of which
 one must fail: the refinement theorem of the function that it names and the
 theorem of the function, or of its loop, whose body the edit changes
-([obligations](#ipc)). The three `finish-inverts-passed-*` are one edit that
+([obligations](#ipc)). In the place of the first, `withdraw-one-level`,
+`discard-keeps-waits` and `discard-keeps-run-queues` name a theorem of a
+transaction. The three `finish-inverts-passed-*` are one edit that
 names one theorem of a transaction each, and no theorem of `finish`, so each
 shows that its theorem finds the fault itself. The text that each finds occurs
 once in its file.
@@ -920,8 +936,9 @@ not run again since:
 
 That the last two return what the source returns on a linked queue is
 argued here and not proved. The property that the theorems of the
-obligations lack is that the walk takes at most as many steps as there are
-threads, whether or not the queue is linked.
+obligations lacked then is that the walk takes at most as many steps as there
+are threads, whether or not the queue is linked; `any_passes_loop_spec` states
+it.
 
 The five that do not build read or write past the end of an array.
 

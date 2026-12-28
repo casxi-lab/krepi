@@ -57,6 +57,8 @@ theorems:
   - Krepi.Proofs.Waits.Refinement.Settled.waitSetsLinked
   - Krepi.Proofs.Waits.Refinement.Notices.bootNoticesCurrent
   - Krepi.Proofs.Waits.Refinement.Notices.stepNoticesCurrent
+  - Krepi.Proofs.Waits.Refinement.Notices.releaseKeepsNotices
+  - Krepi.Proofs.Waits.Refinement.Notices.occupyKeepsNotices
 related:
   - krepi.kernel.capabilities
   - krepi.kernel.context
@@ -637,10 +639,10 @@ the thread, once. The next wait of the thread on its wait set blocks.
   its own copies of them, two what the records of a state in which the
   invariants hold read as, and four that a premise of seven entries holds
   after the boot and after each write entry, a release of a notification with
-  an empty queue and an occupation of its slot. The gate builds and audits
-  the theorems and runs the
-  registered mutants of the target, which the proofs reject. The statements of
-  the component are proved. The target `ipc` proves the
+  an empty waiter queue and an occupation of its slot. The gate builds and
+  audits the theorems and runs the registered mutants of the target, which
+  the proofs reject. The statements of the component are proved. The target
+  `ipc` proves the
   function that reads a wait and those that write back and drop the copies. No
   theorem covers the constructors of the state and of the copies, `Waits::new`
   and `WaitCopies::new`; `Source::endpoint`; the functions of `ipc_rig`; or the

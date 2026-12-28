@@ -411,7 +411,7 @@ Its proofs and its budget:
   specification once, by `end_wait_spec` and `start_wait_spec`, for the five
   entries that end a wait and the four that begin one. The functions of the
   objects, capabilities and context components are proved in modules of their
-  own. Six of the 52 modules, `Notices` among them, import no generated
+  own. Seven of the 53 modules, `Notices` among them, import no generated
   definitions and are no proof modules of the target.
 - The gate: the gate runs the 30 registered mutants of the target in two
   parts, each a job with its own budget ([shards and
@@ -419,7 +419,9 @@ Its proofs and its budget:
   the [mutants](#mutants) in turn, in the order of the registry, the first
   into part 1, the second into part 2, the third into part 1 and so on, so
   that each takes fifteen. Each part extracts the target, builds its proofs
-  and then runs its mutants; part 1 also concludes the target. The budget of a
+  and then runs its mutants; part 1 also prints the terms of the theorems
+  that the target `ipc` restates as premises and concludes the target. The
+  budget of a
   part is 1.5 times the most seconds that the part took in three runs on the
   standard runner, rounded up to a minute, at most 1,800 s and at least 1.25
   times those seconds, and the parts of a target have at most 7,200 s in all.
@@ -775,7 +777,8 @@ gets a case of its own before the code that has it merges.
   copies and the buffer that it leaves. That a composer writes them back into
   the tables, which then stand for the state that the last entry left, or drops
   them and leaves the state from before the write set, no theorem of this
-  target states; `Finish` of `ipc` does for the write sets of its entries
+  target states; `Finish` of `ipc` does for the write sets of its own
+  entries, on its own generated types and in its own relation
   ([composition](../ipc/proof.md#composition)). Nor does a theorem state that
   the relation of the
   [premises](#premises) holds once the slot of a notification or of a thread

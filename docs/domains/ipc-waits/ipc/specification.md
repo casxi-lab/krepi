@@ -598,8 +598,7 @@ not yet apply to the calls of such a thread, nor those that take
 waits in a receive or a call is delivered; the builder of the tests gives
 each thread its own process as owner and so builds states of this
 reading. The statements of [Composition](#composition) take the process of
-each thread as a parameter and so speak of these states too; they are not
-proved yet.
+each thread as a parameter and so speak of these states too.
 Aligning the reading with those contracts, by a process of a
 thread in the objects specification or in this one, is left to the
 specifications of the creation and lifecycle components with the
