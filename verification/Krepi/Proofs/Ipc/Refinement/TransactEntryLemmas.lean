@@ -71,10 +71,10 @@ theorem written_of_rest {x : CodeState} {s : State} (h : x.RestsAt s) :
 
 /-! ## What an entry leaves -/
 
-/-- The write set hands over the results of the thread of slot `i` when `some` is
-true, and of no other thread. -/
-def HandsOver (s s' : State) (i : Nat) (some : Bool) (d : Option waits.Completion) : Prop :=
-  d.isSome = some ∧ (∀ e, d = .some e → e.thread.slot.val = i) ∧ Completed s s' d
+/-- The completed wait `d` of a step from `s` to `s'`: that of thread slot `i`, with the
+results of its thread, when `b` is true, and otherwise none. -/
+def HandsOver (s s' : State) (i : Nat) (b : Bool) (d : Option waits.Completion) : Prop :=
+  d.isSome = b ∧ (∀ e, d = some e → e.thread.slot.val = i) ∧ Completed s s' d
 
 /-- What the refinement statement of the entry `o` concludes of its answer `a`, of the
 completed wait in the copies of `y` and of the saved contexts, of which `receive` alone
@@ -178,7 +178,7 @@ private theorem entered_same (hR : Rests own x s) (hl : o.left s = s)
   · exact hn.elim (·.2) fun h => Bool.noConfusion (h.1.symm.trans hp)
   · exact hn.elim (fun h => Bool.noConfusion (h.1.symm.trans hp)) (·.2)
 
-theorem stands_of {x : CodeState} {B : WriteSet}
+private theorem stands_of {x : CodeState} {B : WriteSet}
     (h : StateRepr x.I x.c x.w x.wc x.q x.l x.t x.ws B s)
     (hc : Caps.StateRepr x.T x.t x.ws B s.caps) : x.Stands B s :=
   ⟨(stateRepr_parts.1 h).1, (stateRepr_parts.1 h).2, hc⟩
@@ -241,115 +241,51 @@ private theorem entered_end (hR : Rests own x s) (hl : o.left s = s) (hp : a.pas
   have ⟨_, hB, hC⟩ := ended_caps hR.2.1 h hs
   entered_copies hR hl hp hn (T := x.T) hB hC ⟨rfl, h.2.2.2.1⟩ (hd ⟨hz, h.2.2.1, h.2.1⟩)
 
-private theorem enter_settle (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
-    (hQ : SchedulerRequeue) {i : objects.ObjectRef} {v : ipc.SettleOutcome} {now : U64}
-    (hR : Rests own x s) (hG : Given own (.settle i v now) env x s) :
-    (Op.settle i v now).enter env x ⦃ a y => Entered own (.settle i v now) env x s a y ⦄ := by
-  have ⟨hS, _, _, hs⟩ := hR
-  have ⟨_, ⟨_, hl, _⟩, ⟨_, _, _, h1, _, h2, h3, _⟩, _, _, h4⟩ := hs
-  obtain ⟨-, hO, hT, hN⟩ := hG
-  obtain ⟨⟨r, c, wc, q, l, t, b, ws⟩, he, ⟨rfl, -⟩, h⟩ := spec_iff.1 (settle_spec hU hC hE hQ
-    x.I x.c x.w x.wc x.q x.l x.t x.ws .empty s i v now hS (sameLive_of_rest hS _) hO hN hT h1 h2 h3
-    hl.2.2.2 (receiveHeld_of_sound hs) (sourcesCurrent_of_sound hs) h4 fun _ _ => endKeys_room ..)
-  refine spec_of_eq (a := (.settled r, { x with c, wc, q, l, ws }))
-    (by simp only [Op.enter, he, bind_ok, uncurry_apply_pair]) ?_
-  generalize hr : s.settle (refOf i) (outcomeOf v) (word64 now) = z at h
-  have hn : (Op.settle i v now).next s = z.map (·.1) := congrArg (Except.map Prod.fst) hr
-  rcases r with (_ | _) | e <;> rcases z with z | ⟨s', _ | _⟩ <;> try exact h.elim
-  · refine entered_end hR rfl rfl hn h.1 h.2 ?_ fun hd => ⟨fun _ => rfl, by
-      dsimp only; rw [hr]; exact hd⟩
-    obtain ⟨_, -, ⟨-, rfl, -⟩ | ⟨-, h, -⟩ | ⟨-, -, rfl, -⟩ | ⟨-, -, rfl, -⟩⟩ := settle_ok hr
-    exacts [(endQueued_frame ..).1, endDelivered_caps h, endReceive_caps .., rfl]
-  · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
-    exact entered_same hR rfl (.inr ⟨rfl, hn⟩) ⟨fun _ => rfl, by
-      dsimp only; rw [hr]; exact ⟨rfl, rfl⟩⟩
-  · obtain ⟨h, rfl, rfl, rfl, rfl, rfl⟩ := h
-    exact entered_same hR rfl (.inl ⟨rfl, _, hn⟩) ⟨fun _ => rfl, by dsimp only; rw [hr]; exact h⟩
-
-private theorem enter_replyDeleted (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
-    (hQ : SchedulerRequeue) {i : objects.ObjectRef} {g now : U64} (hR : Rests own x s)
-    (hG : Given own (.replyDeleted i g now) env x s) : (Op.replyDeleted i g now).enter env x
-      ⦃ a y => Entered own (.replyDeleted i g now) env x s a y ⦄ := by
-  have ⟨hS, _, _, hs⟩ := hR
-  have ⟨_, ⟨_, hl, _⟩, ⟨_, _, _, h1, _, h2, h3, _⟩, _, _, h4⟩ := hs
-  obtain ⟨-, hO, hT, hN⟩ := hG
-  obtain ⟨⟨r, c, wc, q, l, t, b, ws⟩, he, ⟨rfl, -⟩, h⟩ := spec_iff.1 (reply_deleted_spec hU hC hE hQ
-    x.I x.c x.w x.wc x.q x.l x.t x.ws .empty s i g now hS (sameLive_of_rest hS _) hO hN hT h1 h2 h3
-    hl.2.2.2 (sourcesCurrent_of_sound hs) h4 fun _ _ => endKeys_room ..)
-  refine spec_of_eq (a := (.settled r, { x with c, wc, q, l, ws }))
-    (by simp only [Op.enter, he, bind_ok, uncurry_apply_pair]) ?_
-  generalize hr : s.replyDeleted (refOf i) (word64 g) (word64 now) = z at h
-  have hn : (Op.replyDeleted i g now).next s = z.map (·.1) := congrArg (Except.map Prod.fst) hr
-  rcases r with (_ | _) | e <;> rcases z with z | ⟨s', _ | _⟩ <;> try exact h.elim
-  · refine entered_end hR rfl rfl hn h.1 h.2 ?_ fun hd => ⟨fun _ => rfl, by
-      dsimp only; rw [hr]; exact hd⟩
-    obtain ⟨rfl, -⟩ | ⟨_, -, -, -, h, -⟩ := replyDeleted_ok hr
-    exacts [rfl, endDelivered_caps h]
-  · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
-    exact entered_same hR rfl (.inr ⟨rfl, hn⟩) ⟨fun _ => rfl, by
-      dsimp only; rw [hr]; exact ⟨rfl, rfl⟩⟩
-
-private theorem enter_drainStep (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
-    (hQ : SchedulerRequeue) {ep : objects.ObjectRef} {now : U64} (hR : Rests own x s)
-    (hG : Given own (.drainStep ep now) env x s) :
-    (Op.drainStep ep now).enter env x ⦃ a y => Entered own (.drainStep ep now) env x s a y ⦄ := by
-  have ⟨hS, _, _, hs⟩ := hR
-  have ⟨_, ⟨_, hl, _⟩, ⟨_, h0, _, h1, _, h2, h3, _⟩, _, _, h4⟩ := hs
-  obtain ⟨-, hO, hT, hN⟩ := hG
-  obtain ⟨⟨r, c, wc, q, l, t, b, ws⟩, he, ⟨rfl, -⟩, h⟩ := spec_iff.1 (drain_step_spec hU hC hE hQ
-    x.I x.c x.w x.wc x.q x.l x.t x.ws .empty s ep now hS (sameLive_of_rest hS _)
-    (sameLive_of_rest hS _) hO hN hT h0 h1 h2 h3 hl.2.2.2 (receiverWaits_of_sound hs)
-    (sourcesCurrent_of_sound hs) h4 fun _ _ _ _ => endKeys_room ..)
-  refine spec_of_eq (a := (.drained r, { x with c, wc, q, l, ws }))
-    (by simp only [Op.enter, he, bind_ok, uncurry_apply_pair]) ?_
-  generalize hr : s.drainStep (refOf ep) (word64 now) = z at h
-  have hn : (Op.drainStep ep now).next s = z.map (·.1) := congrArg (Except.map Prod.fst) hr
-  rcases r with (_ | _) | e <;> rcases z with z | ⟨s', _ | _⟩ <;> try exact h.elim
-  · obtain ⟨i, hi, h, hz⟩ := h
-    refine entered_end hR rfl rfl hn h hz ?_ fun hd => ⟨fun _ => rfl, by
-      dsimp only; rw [hr]; exact ⟨i, hi, hd⟩⟩
-    obtain ⟨_, -, ⟨_, -, rfl, -⟩ | ⟨_, -, -, rfl, -⟩ | ⟨_, -, -, -, h, -⟩ | ⟨-, -, -, rfl, -⟩⟩ :=
-      drainStep_ok hr
-    exacts [endReceive_caps .., (endQueued_frame ..).1, endDelivered_caps h, rfl]
-  · obtain ⟨h, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
-    exact entered_same hR rfl (.inr ⟨rfl, hn⟩) ⟨fun _ => rfl, by
-      dsimp only; rw [hr]; exact ⟨h, rfl, rfl⟩⟩
-  · obtain ⟨h, rfl, rfl, rfl, rfl, rfl⟩ := h
-    exact entered_same hR rfl (.inl ⟨rfl, _, hn⟩) ⟨fun _ => rfl, by dsimp only; rw [hr]; exact h⟩
-
-/-! ## The entries of a party -/
-
 private theorem handsOver_of {i : Nat} {d : Option waits.Completion} (h : Completed s s' d)
     (hd : ∃ e, d = some e ∧ e.thread.slot.val = i) : HandsOver s s' i true d := by
   obtain ⟨e, rfl, hi⟩ := hd
   exact ⟨rfl, fun _ he => Option.some.inj he ▸ hi, h⟩
 
-private theorem enter_reply (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue)
-    (hQ : SchedulerRequeue) {p : ipc.Party} {k now : U64} {m : Std.Array U64 2#usize}
-    (hR : Rests own x s) (hG : Given own (.reply p k m now) env x s) :
-    (Op.reply p k m now).enter env x ⦃ a y => Entered own (.reply p k m now) env x s a y ⦄ := by
-  have ⟨hS, hK, _, hs⟩ := hR
-  have ⟨⟨_, hw, _⟩, ⟨hh, hl, _⟩, ⟨_, _, _, h1, _, _, h3, _⟩, _⟩ := hs
-  obtain ⟨-, hO, hT, hP⟩ := hG
-  obtain ⟨⟨r, c, wc, T, q, l, t, b, ws⟩, he, ⟨rfl, -⟩, h⟩ := spec_iff.1 (reply_spec hU hC hE hQ
-    x.I x.c x.w x.wc x.T x.q x.l x.t x.ws .empty s p k m now hS hK (stored_of_empty hK)
-    (runs_of_party hP) hO hT h1 h3 hl.2.2.2 hw hh.2.2.2.1 hh.2.2.2.2.2.2.2.2.1
-    fun _ _ _ _ => replyKeys_room ..)
-  refine spec_of_eq (a := (.returned r, { x with c, wc, T, q, l, ws }))
-    (by simp only [Op.enter, he, bind_ok, uncurry_apply_pair]) ?_
-  generalize hr : s.reply (partyOf p) (word64 k) (wordsOf m) (word64 now) = z at h
-  have hn : (Op.reply p k m now).next s = z.map (·.1) := congrArg (Except.map Prod.fst) hr
-  rcases r with (v | _) | e <;> rcases z with z | ⟨s', results⟩ <;> try exact h.elim
-  · obtain ⟨hv, ⟨B, hB, hK'⟩, hF, -, -, -, h, -, f, hf, hd, -⟩ := h
-    exact entered_copies hR rfl rfl hn hB hK' hF ⟨fun _ => rfl, by
-      dsimp only; rw [hr]; exact ⟨hv, f, hf, handsOver_of h hd⟩⟩
-  · obtain ⟨h, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
-    exact entered_same hR rfl (.inl ⟨rfl, _, hn⟩) ⟨fun _ => rfl, by dsimp only; rw [hr]; exact h⟩
+/-! ## The state that a discard leaves -/
 
-private theorem enter_call (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete)
-    (hD : WaitsSourceReady) (hL : SchedulerBlock) (hE : SchedulerEnqueue) {p : ipc.Party}
-    {k d now : U64} {m : Std.Array U64 2#usize} {y : Option ipc.Transfer} {sv : Bool}
-    (hR : Rests own x s) (hG : Given own (.call p k m d y sv now) env x s) :
+theorem refusals_snd (s : State) (i n : Nat) : (refusals s i n).2 = s.afterRefusals i n := by
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih =>
+    rw [refusals, State.afterRefusals]
+    cases (s.endpointAt i).first with
+    | none => rfl
+    | some c =>
+      dsimp only
+      cases s.deliveryChecks c with
+      | ok _ => rfl
+      | error e => exact ih _
+
+/-- Where the specification gives an error, a discard leaves the state before. -/
+theorem left_of_error {e : IpcError} (h : o.next s = .error e) : o.left s = s := by
+  cases o with
+  | receive p k d rs ts sv now =>
+    unfold Op.next at h
+    dsimp only at h
+    unfold Op.left State.left
+    dsimp only
+    generalize s.receive (partyOf p) (word64 k) (word64 d) (word64 rs) (word64 ts) sv
+      (word64 now) = z at h ⊢
+    cases z with
+    | error _ => rfl
+    | ok _ => cases h
+  | _ => rfl
+
+/-! ## The entries -/
+
+section Entries
+
+variable (hU : Usize64) (hC : WaitsComplete) (hE : SchedulerEnqueue) (hR : Rests own x s)
+include hU hC hE hR
+
+private theorem enter_call (hB : WaitsBegin) (hD : WaitsSourceReady) (hL : SchedulerBlock)
+    {p : ipc.Party} {k d now : U64} {m : Std.Array U64 2#usize} {y : Option ipc.Transfer}
+    {sv : Bool} (hG : Given own (.call p k m d y sv now) env x s) :
     (Op.call p k m d y sv now).enter env x
       ⦃ a z => Entered own (.call p k m d y sv now) env x s a z ⦄ := by
   have ⟨hS, hK, hA, hs⟩ := hR
@@ -385,40 +321,106 @@ private theorem enter_call (hU : Usize64) (hB : WaitsBegin) (hC : WaitsComplete)
   · obtain ⟨h, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
     exact entered_same hR rfl (.inl ⟨rfl, _, hn⟩) ⟨fun _ => rfl, by dsimp only; rw [hr]; exact h⟩
 
-/-! ## The receive -/
+variable (hQ : SchedulerRequeue)
+include hQ
 
-theorem refusals_snd (s : State) (i n : Nat) : (refusals s i n).2 = s.afterRefusals i n := by
-  induction n generalizing s with
-  | zero => rfl
-  | succ n ih =>
-    rw [refusals, State.afterRefusals]
-    cases (s.endpointAt i).first with
-    | none => rfl
-    | some c =>
-      dsimp only
-      cases s.deliveryChecks c with
-      | ok _ => rfl
-      | error e => exact ih _
+private theorem enter_reply {p : ipc.Party} {k now : U64} {m : Std.Array U64 2#usize}
+    (hG : Given own (.reply p k m now) env x s) :
+    (Op.reply p k m now).enter env x ⦃ a y => Entered own (.reply p k m now) env x s a y ⦄ := by
+  have ⟨hS, hK, _, hs⟩ := hR
+  have ⟨⟨_, hw, _⟩, ⟨hh, hl, _⟩, ⟨_, _, _, h1, _, _, h3, _⟩, _⟩ := hs
+  obtain ⟨-, hO, hT, hP⟩ := hG
+  obtain ⟨⟨r, c, wc, T, q, l, t, b, ws⟩, he, ⟨rfl, -⟩, h⟩ := spec_iff.1 (reply_spec hU hC hE hQ
+    x.I x.c x.w x.wc x.T x.q x.l x.t x.ws .empty s p k m now hS hK (stored_of_empty hK)
+    (runs_of_party hP) hO hT h1 h3 hl.2.2.2 hw hh.2.2.2.1 hh.2.2.2.2.2.2.2.2.1
+    fun _ _ _ _ => replyKeys_room ..)
+  refine spec_of_eq (a := (.returned r, { x with c, wc, T, q, l, ws }))
+    (by simp only [Op.enter, he, bind_ok, uncurry_apply_pair]) ?_
+  generalize hr : s.reply (partyOf p) (word64 k) (wordsOf m) (word64 now) = z at h
+  have hn : (Op.reply p k m now).next s = z.map (·.1) := congrArg (Except.map Prod.fst) hr
+  rcases r with (v | _) | e <;> rcases z with z | ⟨s', results⟩ <;> try exact h.elim
+  · obtain ⟨hv, ⟨B, hB, hK'⟩, hF, -, -, -, h, -, f, hf, hd, -⟩ := h
+    exact entered_copies hR rfl rfl hn hB hK' hF ⟨fun _ => rfl, by
+      dsimp only; rw [hr]; exact ⟨hv, f, hf, handsOver_of h hd⟩⟩
+  · obtain ⟨h, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+    exact entered_same hR rfl (.inl ⟨rfl, _, hn⟩) ⟨fun _ => rfl, by dsimp only; rw [hr]; exact h⟩
 
-/-- Where the specification gives an error, a discard leaves the state before. -/
-theorem left_of_error {e : IpcError} (h : o.next s = .error e) : o.left s = s := by
-  cases o with
-  | receive p k d rs ts sv now =>
-    unfold Op.next at h
-    dsimp only at h
-    unfold Op.left State.left
-    dsimp only
-    generalize s.receive (partyOf p) (word64 k) (word64 d) (word64 rs) (word64 ts) sv
-      (word64 now) = z at h ⊢
-    cases z with
-    | error _ => rfl
-    | ok _ => cases h
-  | _ => rfl
+private theorem enter_settle {i : objects.ObjectRef} {v : ipc.SettleOutcome} {now : U64}
+    (hG : Given own (.settle i v now) env x s) :
+    (Op.settle i v now).enter env x ⦃ a y => Entered own (.settle i v now) env x s a y ⦄ := by
+  have ⟨hS, _, _, hs⟩ := hR
+  have ⟨_, ⟨_, hl, _⟩, ⟨_, _, _, h1, _, h2, h3, _⟩, _, _, h4⟩ := hs
+  obtain ⟨-, hO, hT, hN⟩ := hG
+  obtain ⟨⟨r, c, wc, q, l, t, b, ws⟩, he, ⟨rfl, -⟩, h⟩ := spec_iff.1 (settle_spec hU hC hE hQ
+    x.I x.c x.w x.wc x.q x.l x.t x.ws .empty s i v now hS (sameLive_of_rest hS _) hO hN hT h1 h2 h3
+    hl.2.2.2 (receiveHeld_of_sound hs) (sourcesCurrent_of_sound hs) h4 fun _ _ => endKeys_room ..)
+  refine spec_of_eq (a := (.settled r, { x with c, wc, q, l, ws }))
+    (by simp only [Op.enter, he, bind_ok, uncurry_apply_pair]) ?_
+  generalize hr : s.settle (refOf i) (outcomeOf v) (word64 now) = z at h
+  have hn : (Op.settle i v now).next s = z.map (·.1) := congrArg (Except.map Prod.fst) hr
+  rcases r with (_ | _) | e <;> rcases z with z | ⟨s', _ | _⟩ <;> try exact h.elim
+  · refine entered_end hR rfl rfl hn h.1 h.2 ?_ fun hd => ⟨fun _ => rfl, by
+      dsimp only; rw [hr]; exact hd⟩
+    obtain ⟨_, -, ⟨-, rfl, -⟩ | ⟨-, h, -⟩ | ⟨-, -, rfl, -⟩ | ⟨-, -, rfl, -⟩⟩ := settle_ok hr
+    exacts [(endQueued_frame ..).1, endDelivered_caps h, endReceive_caps .., rfl]
+  · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+    exact entered_same hR rfl (.inr ⟨rfl, hn⟩) ⟨fun _ => rfl, by
+      dsimp only; rw [hr]; exact ⟨rfl, rfl⟩⟩
+  · obtain ⟨h, rfl, rfl, rfl, rfl, rfl⟩ := h
+    exact entered_same hR rfl (.inl ⟨rfl, _, hn⟩) ⟨fun _ => rfl, by dsimp only; rw [hr]; exact h⟩
 
-private theorem enter_receive (hU : Usize64) (hB : WaitsBegin) (hD : WaitsDeliver)
-    (hC : WaitsComplete) (hL : SchedulerBlock) (hE : SchedulerEnqueue) (hQ : SchedulerRequeue)
+private theorem enter_replyDeleted {i : objects.ObjectRef} {g now : U64}
+    (hG : Given own (.replyDeleted i g now) env x s) : (Op.replyDeleted i g now).enter env x
+      ⦃ a y => Entered own (.replyDeleted i g now) env x s a y ⦄ := by
+  have ⟨hS, _, _, hs⟩ := hR
+  have ⟨_, ⟨_, hl, _⟩, ⟨_, _, _, h1, _, h2, h3, _⟩, _, _, h4⟩ := hs
+  obtain ⟨-, hO, hT, hN⟩ := hG
+  obtain ⟨⟨r, c, wc, q, l, t, b, ws⟩, he, ⟨rfl, -⟩, h⟩ := spec_iff.1 (reply_deleted_spec hU hC hE hQ
+    x.I x.c x.w x.wc x.q x.l x.t x.ws .empty s i g now hS (sameLive_of_rest hS _) hO hN hT h1 h2 h3
+    hl.2.2.2 (sourcesCurrent_of_sound hs) h4 fun _ _ => endKeys_room ..)
+  refine spec_of_eq (a := (.settled r, { x with c, wc, q, l, ws }))
+    (by simp only [Op.enter, he, bind_ok, uncurry_apply_pair]) ?_
+  generalize hr : s.replyDeleted (refOf i) (word64 g) (word64 now) = z at h
+  have hn : (Op.replyDeleted i g now).next s = z.map (·.1) := congrArg (Except.map Prod.fst) hr
+  rcases r with (_ | _) | e <;> rcases z with z | ⟨s', _ | _⟩ <;> try exact h.elim
+  · refine entered_end hR rfl rfl hn h.1 h.2 ?_ fun hd => ⟨fun _ => rfl, by
+      dsimp only; rw [hr]; exact hd⟩
+    obtain ⟨rfl, -⟩ | ⟨_, -, -, -, h, -⟩ := replyDeleted_ok hr
+    exacts [rfl, endDelivered_caps h]
+  · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+    exact entered_same hR rfl (.inr ⟨rfl, hn⟩) ⟨fun _ => rfl, by
+      dsimp only; rw [hr]; exact ⟨rfl, rfl⟩⟩
+
+private theorem enter_drainStep {ep : objects.ObjectRef} {now : U64}
+    (hG : Given own (.drainStep ep now) env x s) :
+    (Op.drainStep ep now).enter env x ⦃ a y => Entered own (.drainStep ep now) env x s a y ⦄ := by
+  have ⟨hS, _, _, hs⟩ := hR
+  have ⟨_, ⟨_, hl, _⟩, ⟨_, h0, _, h1, _, h2, h3, _⟩, _, _, h4⟩ := hs
+  obtain ⟨-, hO, hT, hN⟩ := hG
+  obtain ⟨⟨r, c, wc, q, l, t, b, ws⟩, he, ⟨rfl, -⟩, h⟩ := spec_iff.1 (drain_step_spec hU hC hE hQ
+    x.I x.c x.w x.wc x.q x.l x.t x.ws .empty s ep now hS (sameLive_of_rest hS _)
+    (sameLive_of_rest hS _) hO hN hT h0 h1 h2 h3 hl.2.2.2 (receiverWaits_of_sound hs)
+    (sourcesCurrent_of_sound hs) h4 fun _ _ _ _ => endKeys_room ..)
+  refine spec_of_eq (a := (.drained r, { x with c, wc, q, l, ws }))
+    (by simp only [Op.enter, he, bind_ok, uncurry_apply_pair]) ?_
+  generalize hr : s.drainStep (refOf ep) (word64 now) = z at h
+  have hn : (Op.drainStep ep now).next s = z.map (·.1) := congrArg (Except.map Prod.fst) hr
+  rcases r with (_ | _) | e <;> rcases z with z | ⟨s', _ | _⟩ <;> try exact h.elim
+  · obtain ⟨i, hi, h, hz⟩ := h
+    refine entered_end hR rfl rfl hn h hz ?_ fun hd => ⟨fun _ => rfl, by
+      dsimp only; rw [hr]; exact ⟨i, hi, hd⟩⟩
+    obtain ⟨_, -, ⟨_, -, rfl, -⟩ | ⟨_, -, -, rfl, -⟩ | ⟨_, -, -, -, h, -⟩ | ⟨-, -, -, rfl, -⟩⟩ :=
+      drainStep_ok hr
+    exacts [endReceive_caps .., (endQueued_frame ..).1, endDelivered_caps h, rfl]
+  · obtain ⟨h, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+    exact entered_same hR rfl (.inr ⟨rfl, hn⟩) ⟨fun _ => rfl, by
+      dsimp only; rw [hr]; exact ⟨h, rfl, rfl⟩⟩
+  · obtain ⟨h, rfl, rfl, rfl, rfl, rfl⟩ := h
+    exact entered_same hR rfl (.inl ⟨rfl, _, hn⟩) ⟨fun _ => rfl, by dsimp only; rw [hr]; exact h⟩
+
+private theorem enter_receive (hB : WaitsBegin) (hD : WaitsDeliver) (hL : SchedulerBlock)
     (hA : CompletionWriteReturns) {p : ipc.Party} {k d rs ts now : U64} {sv : Bool}
-    (hR : Rests own x s) (hG : Given own (.receive p k d rs ts sv now) env x s) :
+    (hG : Given own (.receive p k d rs ts sv now) env x s) :
     (Op.receive p k d rs ts sv now).enter env x
       ⦃ a z => Entered own (.receive p k d rs ts sv now) env x s a z ⦄ := by
   have ⟨hS, hK, h₀, hs⟩ := hR
@@ -464,6 +466,8 @@ private theorem enter_receive (hU : Usize64) (hB : WaitsBegin) (hD : WaitsDelive
       rw [hr]
       exact ⟨hv, (ite_eq_right hc).mpr ⟨hz, f, hf, hY⟩⟩
 
+end Entries
+
 /-- Every entry, from values at rest, against the specification. -/
 theorem enter_spec (hU : Usize64) (hB : FromWaits.WaitsBegin) (hD : FromWaits.WaitsDeliver)
     (hC : FromWaits.WaitsComplete) (hS : FromWaits.WaitsSourceReady)
@@ -472,14 +476,14 @@ theorem enter_spec (hU : Usize64) (hB : FromWaits.WaitsBegin) (hD : FromWaits.Wa
     o.enter env x ⦃ a y => Entered own o env x s a y ⦄ := by
   replace hC := waitsComplete_of hC
   cases o with
-  | call => exact enter_call hU (waitsBegin_of hB) hC (waitsSourceReady_of hS) hL hE hR hG
+  | call => exact enter_call hU hC hE hR (waitsBegin_of hB) (waitsSourceReady_of hS) hL hG
   | receive =>
-    exact enter_receive hU (waitsBegin_of hB) (waitsDeliver_of hD) hC hL hE hQ
-      (completionWriteReturns_of hW) hR hG
-  | reply => exact enter_reply hU hC hE hQ hR hG
-  | settle => exact enter_settle hU hC hE hQ hR hG
-  | replyDeleted => exact enter_replyDeleted hU hC hE hQ hR hG
-  | drainStep => exact enter_drainStep hU hC hE hQ hR hG
+    exact enter_receive hU hC hE hR hQ (waitsBegin_of hB) (waitsDeliver_of hD) hL
+      (completionWriteReturns_of hW) hG
+  | reply => exact enter_reply hU hC hE hR hQ hG
+  | settle => exact enter_settle hU hC hE hR hQ hG
+  | replyDeleted => exact enter_replyDeleted hU hC hE hR hQ hG
+  | drainStep => exact enter_drainStep hU hC hE hR hQ hG
 
 /-! ## What a transaction leaves -/
 
