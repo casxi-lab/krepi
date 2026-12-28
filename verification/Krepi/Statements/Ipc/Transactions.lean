@@ -140,7 +140,7 @@ the generated `finish` on the values that it leaves, whose argument `passed` is 
 the entry succeeded and the composer keeps it. It gives the answer of the entry;
 whether the transaction is **done**, that the entry succeeded, the composer kept it and
 `finish` gave no error; and the values after it. An entry that succeeds and changes
-nothing, as a call that ends at once, is done too when it is kept. -/
+nothing, as a call that ends at once, is done on the same terms. -/
 def transact (o : Op) (env : Env) (keep : Bool) (point : objects.FaultPoint) (x : Values) :
     Result (Answer × Bool × Values) := do
   let (a, y) ← o.enter env x
@@ -218,10 +218,11 @@ cases:
 
 - `call`: its party runs and passes its own process, and is not paused, which the
   dispatch of the system call gives; the receiver of the endpoint, if any, can take the
-  call (`ReceiverReady`), asked only once the lookups of the call have succeeded, as its
-  receive has checked and while its process, which has one thread, waits; and the bound
-  threads that wait on their wait sets are live and linked (`SetWaiterBound`,
-  `WaitSetsLinked`), which the waits component and the end of a thread keep;
+  call (`ReceiverReady`), asked only once the lookups of the call have succeeded: its
+  receive has checked the two slots, and nothing fills them while its process, which has
+  one thread, waits; and the bound threads that wait on their wait sets are live and
+  linked (`SetWaiterBound`, `WaitSetsLinked`), which the dispatch, by `check_receiver`,
+  the waits component and the end of a thread keep;
 - `receive`: its party as for `call`; the transfers of the queued calls as the calls
   left them (`TransfersKept`), which may be false between the mark of a revocation and
   the last settlement of a wait through its subtree, when no thread runs; and room in
@@ -266,7 +267,8 @@ def ticket (s : State) (i : Nat) : ObjectRef × WaitKind × UInt64 :=
 what `Completion::write` gives on the one before, for the present thread of the slot
 of `s`, in the form of six registers and with the code of the outcome (`codeFor`).
 When the context refuses the write, that is the context as it was. A slot at or beyond
-the number of the contexts has none, and nothing is stated of it. -/
+the number of the contexts has none, and nothing is stated of it. That a saved context
+holds results, below and in the composition statements, is meant so. -/
 def Handed (env : Env) (x x' : Values) (s : State) (i : Nat) (o : waits.Outcome) : Prop :=
   ∀ y, x.contexts.val[i]? = some y → ∃ thread y', refOf thread = s.threadRef i ∧
     waits.records.Completion.write ⟨thread, o, .Six⟩ y env.bounds (codeFor env.codes o) = .ok y' ∧

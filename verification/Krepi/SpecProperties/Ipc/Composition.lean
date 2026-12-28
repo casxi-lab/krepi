@@ -20,8 +20,8 @@ goes through the subtree of its target. It is what the composer of the entries o
 `Krepi.SpecProperties.Ipc.Invariants` read the owner of a thread slot in the object
 table as the process of its thread: `State.OwnersDistinct`, `State.ReceiversWait`
 and `State.RepliesHeld`, and with them `State.PartyRuns`. The owner of a thread is
-the process that created it. So `State.Holds` is false on a state in which one process
-has created two threads, and the kernel reaches such states. The definitions here take
+the process that created it. So `State.Holds` is false on a state that holds two threads
+which one process has created, and the kernel reaches such states. The definitions here take
 the process of each thread as a parameter, `own`, and read it in the place of the
 owner. The state does not hold it: who composes the entries gives it, as the state
 of the creation does in its field `processOf`. The invariants that read no owner

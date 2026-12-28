@@ -15,9 +15,9 @@ fault-injection point of the commit armed or not:
 - `OneOutcome`: a wait begins or ends at most once in a transaction, with one outcome,
   and an entry that comes after the end of a wait changes neither the state nor a
   saved context;
-- `RevocationSettles`: the settlement of a call or a receive through the subtree of a
-  pending revocation takes that thread, and no other, out of the subtree, and no entry
-  puts a thread into it.
+- `RevocationSettles`: the settlement with `Revoked` of a call or a receive through the
+  subtree of a pending revocation takes that thread, and no other, out of the subtree,
+  and no entry puts a thread into it.
 
 **How they are used.** Each takes values that rest for a state, `Rests`, and gives
 values that rest for the state after it, which `After` names: that of the specification
@@ -232,8 +232,8 @@ withdrawn"). Let the capability `r` be live and marked for revocation.
 So the settlements that are done, in any order, end after as many as there are waits
 through the subtree. It does not say that the composer finds these waits, nor that another
 entry than a settlement keeps `r` live and marked, nor that each can be made before the
-last settlement: `receive` takes `TransfersKept`, which the mark makes false of a queued
-call with a transfer from the subtree.
+last settlement: `receive` takes `TransfersKept`, which the mark can make false of a
+queued call with a transfer from the subtree.
 Feature: `krepi.kernel.ipc`. -/
 def RevocationSettles : Prop :=
   Usize64 → FromWaits.WaitsBegin → FromWaits.WaitsDeliver → FromWaits.WaitsComplete →
