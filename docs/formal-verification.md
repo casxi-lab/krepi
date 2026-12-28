@@ -3794,6 +3794,9 @@ premise says what the other target proves:
   copies may end with one name in two namespaces; a parameter, which the
   premise binds by the name that its original is written with, shares that
   name with no copy and no other parameter.
+  No other formal target lists the proof module of the restated theorem, or
+  one of the target that imports the premise, so the
+  [comparator](#comparator) judges both sides in units of their own targets.
 - **The terms.** Where each of the two targets is judged, once its audit
   passed and before its mutants, `PremiseTerms.lean` in its stage prints what
   Lean made of its side: the body of the premise or of the statement; the

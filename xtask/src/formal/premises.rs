@@ -20,7 +20,9 @@
 //! side imports may carry a name that a name of the premise, the statement, a
 //! copy or an original could resolve to. The premise, the statement, the
 //! copies and the originals must begin at the first column; the last rule also
-//! sees indented declarations.
+//! sees indented declarations. No other formal target may list the module of
+//! the restated theorem or a proof module that imports the premise, so that
+//! the comparator judges both theorems in a unit of their target.
 //!
 //! The last rule takes a name for every declaration that ends with it,
 //! whatever namespaces are open, so it can refuse a faithful premise. Only
@@ -537,6 +539,18 @@ pub fn problems(
     }
     let (index, mut problems) = Index::new(modules);
     let owners = base::owners(layout, &index.imports, targets);
+    // The formal target other than `target` that lists the proof module too.
+    let other = |target: &Target, module: &String| {
+        let formal = targets
+            .iter()
+            .filter(|t| t.state == registry::State::Formal);
+        let mut others = formal.filter(|t| t.name != target.name);
+        let other = others.find(|t| t.proof_modules.contains(module))?;
+        let name = &other.name;
+        Some(format!(
+            "the target {name} lists the proof module {module} too, so the comparator judges it for neither"
+        ))
+    };
     for target in targets {
         let imported = index.closure(target.proof_modules.iter().map(String::as_str));
         let mut providers = BTreeMap::new();
@@ -562,6 +576,9 @@ pub fn problems(
                         "no proof module of the target imports its module {module}"
                     ));
                 }
+                let imports = |proof: &&String| index.closure([proof.as_str()]).contains(module);
+                let proofs = target.proof_modules.iter().filter(imports);
+                found.extend(proofs.filter_map(|proof| other(target, proof)));
                 let first = providers.entry(module).or_insert(&provider.name);
                 if **first != provider.name {
                     found.push(format!(
@@ -578,7 +595,10 @@ pub fn problems(
                     "{} registers no proved statement of {}",
                     layout.statements, premise.restates
                 )),
-                Some(s) => found.extend(compare(&index, premise, &s.name, &provider.name, &ours)),
+                Some(s) => {
+                    found.extend(other(provider, &s.module));
+                    found.extend(compare(&index, premise, &s.name, &provider.name, &ours));
+                }
             }
             problems.extend(
                 found
@@ -2190,6 +2210,35 @@ def abs (c : Nat) : Nat := kindOf c";
                 "no proof module of the target imports its module {terms}"
             )]
         );
+    }
+
+    #[test]
+    fn a_restated_theorem_of_a_module_of_two_targets_fails() {
+        const OTHER: &str = "Krepi.Proofs.Q.Other";
+        // A third target lists a proof module of the provider or of the
+        // consumer besides its own.
+        let with = |state: &str, module: &str| {
+            let mut three = registry();
+            let own = ["Krepi.Proofs.R.Main", module];
+            let third = json!({"name": "r", "state": state, "module": "R",
+                "start_from": ["crate::pay"], "proof_modules": own});
+            list(&mut three["targets"]).push(third);
+            list(&mut three["targets"][1]["proof_modules"]).push(json!(OTHER));
+            let mut modules = faithful();
+            modules.insert(OTHER.to_string(), "module\n".to_string());
+            let targets = registry::parse(&three.to_string()).expect("a registry");
+            let statements = statements(State::Proved);
+            problems(&LAYOUT, &modules, &targets.targets, &statements)
+        };
+        for module in ["Krepi.Proofs.P.Main", "Krepi.Proofs.Q.Main"] {
+            let problem = format!(
+                "target q: premise Krepi.Statements.Q.Charge: the target r lists the proof module {module} too, so the comparator judges it for neither"
+            );
+            assert_eq!(with("formal", module), [problem], "{module}");
+            assert_eq!(with("planned", module), Vec::<String>::new(), "{module}");
+        }
+        // A proof module that does not import the premise.
+        assert_eq!(with("formal", OTHER), Vec::<String>::new());
     }
 
     #[test]
