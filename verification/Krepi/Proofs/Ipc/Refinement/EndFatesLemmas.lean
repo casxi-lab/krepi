@@ -20,10 +20,11 @@ import Krepi.Proofs.Ipc.Refinement.TryLemmas
 `EndsAt` is what the end of the call or of the receive of one thread leaves in its slot
 and in every other. The ends of a queued call, of a delivered call and of a receive give
 it, and so do the four entries that end a wait and begin none, from a sound state:
-`settle_endsAt`, `replyDeleted_endsAt`, `drainStep_endsAt` and `reply_endsAt`. Those that
-come after the end of the wait leave the state as it was (`settle_late`,
-`replyDeleted_late`, `reply_late`). Of a receive, `refusals_slots` gives what its refusals
-leave in each slot, and `deliverQueued_view` that the delivery after them ends nothing.
+`settle_endsAt`, `replyDeleted_endsAt`, `drainStep_endsAt` and `reply_endsAt`. A
+settlement, a deletion of a reply capability and a reply that come after the end of the
+wait end nothing (`settle_late`, `replyDeleted_late`, `reply_late`). Of a receive,
+`refusals_slots` gives what its refusals leave in each slot, and `deliverQueued_view` that
+the delivery after them begins and ends no wait.
 -/
 
 @[expose] public section
@@ -44,8 +45,8 @@ namespace Krepi.Proofs.Ipc.Refinement.EndFatesLemmas
 variable {own : Homes} {s s₀ s' : State} {c : Nat}
 
 /-- The wait in flight of thread slot `c` has ended, with the results `r`, the pause `p`
-and the thread ready when `wake`; every other thread keeps its wait, but for its links,
-its run, its results, its call and its reply generation. -/
+and the thread ready when `wake`; every other thread keeps the kind, the generation and
+the entries of its wait, its run, its results, its call and its reply generation. -/
 structure EndsAt (s s' : State) (c : Nat) (r : Option Results) (p : Option EntryRef)
     (wake : Bool) : Prop where
   flight : s.InFlight c
@@ -324,7 +325,8 @@ theorem reply_late {p : Party} {k : UInt64} (h : ∀ f, s.caps.lookupFor p.proce
 /-! ## The receive -/
 
 /-- What the refusals of a receive leave in each thread slot: a refused thread, which had a
-call, without a wait and with the results of its error; and every other as it was. -/
+call, has no wait and the results of its error, and every other keeps the kind of its wait
+and its results. No generation of a wait changes. -/
 theorem refusals_slots {i : Nat} (n : Nat) : ∀ {t : State}, CallsHold t →
     i < t.table.capacity .endpoint → ∀ j, let z := refusals t i n
     (z.2.waitAt j).generation = (t.waitAt j).generation ∧

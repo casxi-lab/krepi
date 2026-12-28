@@ -17,7 +17,8 @@ import Krepi.Proofs.Ipc.StepSoundLemmas
 From values at rest the settlement of a call or of a receive that waits succeeds in the
 specification (`settle_ok_of_rests`), a delivered call since its withdrawal does
 (`endDelivered_ok_of_sound`). A settlement with `Revoked` that is done takes its thread
-out of the subtree and leaves every other thread as it was (`revokedAt_of_settle`).
+out of the subtree and leaves the wait, the call and the saved context of every other
+(`revokedAt_of_settle`).
 `rev_of_closed` joins them into the conclusion of the statement on revocation, with what
 the specification says of every write entry and of a step of the revocation.
 -/

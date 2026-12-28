@@ -13,9 +13,10 @@ import Krepi.Proofs.Ipc.Refinement.ViewSpecLemmas
 # IPC: one outcome for each wait
 
 `one_of_closed` is the conclusion of `OneOutcome` from what a transaction leaves
-(`Closed`). An entry that is written back ends, begins or wakes at most one wait, beside
-the calls that a receive refuses (`entered_fates`); one that is not leaves every wait but
-those calls (`left_fates`); and one that comes too late changes nothing (`late_answer`).
+(`Closed`). After an entry that is written back the thread of each slot has kept its wait,
+or its wait has begun, has ended or was woken (`entered_fates`). One that is not written
+back leaves every wait but those of the calls that a receive has refused (`left_fates`),
+and one that comes too late changes nothing (`late_answer`).
 -/
 
 @[expose] public section
@@ -40,8 +41,9 @@ variable {own : Homes} {o : Op} {env : Env} {x x' y : Values} {s s' : State} {a 
 
 /-! ## The receive -/
 
-/-- A receive that takes the calls of the queue refuses the first of them, and then begins
-the wait of its thread or takes a call, whose wait goes on. -/
+/-- A receive that looks at the queue refuses the calls ahead of the first that it can
+take, if any, and then takes that call, whose wait goes on, or begins the wait of its
+thread. -/
 private theorem receive_fates {p : ipc.Party} {k d rs ts now : U64} {sv : Bool} {r : ReceiveReturn}
     {f : Krepi.Spec.Capabilities.Found} (hR : Rests own x s)
     (hG : Given own (.receive p k d rs ts sv now) env x s)
