@@ -98,6 +98,8 @@ fn name_problems(target: &Target, extraction: &Extraction) -> Vec<String> {
     let prefix = format!("{}.", extraction.namespace);
     let below = |name: &str| name.strip_prefix(&prefix).unwrap_or(name).to_string();
     let library = |name: &str| LIBRARY.split(' ').any(|word| word == name);
+    // Whether `name` begins with a name of [`SPACES`] and goes on after it.
+    let space = |name: &str| (name.split_once('.')).is_some_and(|(s, _)| SPACES.contains(&s));
     let names = BTreeSet::from_iter(translation.names().map(|(_, name, _)| below(name)));
     let mut problems = Vec::new();
     for (rust_name, lean_name, _) in translation.names().filter(|(_, _, local)| *local) {
@@ -107,10 +109,14 @@ fn name_problems(target: &Target, extraction: &Extraction) -> Vec<String> {
         let top = library(first) || SPACES.contains(&first);
         let taken = if top && !rust_name.contains("{impl ") {
             format!("begins with {first}, a top-level name of the libraries")
-        } else if let Some(end) = ends.find(|end| library(end) || names.contains(*end)) {
-            format!(
-                "ends with {end}, another name of the generated code: rename the private function or type"
-            )
+        } else if let Some(end) =
+            ends.find(|end| library(end) || space(end) || names.contains(*end))
+        {
+            let whose = match library(end) || space(end) {
+                true => "a name of the libraries: rename the item or its module",
+                false => "another name of the generated code: rename the private function or type",
+            };
+            format!("ends with {end}, {whose}")
         } else {
             continue;
         };
@@ -1205,6 +1211,9 @@ mod tests {
         let implemented = "registration_fixture::registration::{impl registration_fixture::registration::Table for alloc::vec::Vec<T>}";
         let lean = "alloc.vec.Vec.Insts.Registration_fixtureRegistrationTable";
         assert!(problems_with("trait_impls", lean, implemented, true).is_empty());
+        let lean = "core.option.Option.Insts.Registration_fixtureRegistrationTable";
+        let implemented = implemented.replace("alloc::vec::Vec", "core::option::Option");
+        assert!(problems_with("trait_impls", lean, &implemented, true).is_empty());
     }
 
     #[test]
@@ -1217,16 +1226,21 @@ mod tests {
     fn a_local_name_that_ends_in_another_fails() {
         // `registration.same` and `core.sync.atomic.Atomic` are items of the
         // extraction, and `ok` is a name of the libraries.
-        for (lean, end) in [
-            ("outer.registration.same", "registration.same"),
-            ("outer.core.sync.atomic.Atomic", "core.sync.atomic.Atomic"),
-            ("registration.ok", "ok"),
+        let generated = "another name of the generated code: rename the private function or type";
+        let library = "a name of the libraries: rename the item or its module";
+        for (lean, end, whose) in [
+            ("outer.registration.same", "registration.same", generated),
+            ("registration.ok", "ok", library),
+            // A module of the crate named as a crate of the libraries.
+            ("ipc.core.mem.replace", "core.mem.replace", library),
+            ("ipc.Std.U64.max", "Std.U64.max", library),
+            ("a.b.alloc.f", "alloc.f", library),
         ] {
             let rust = format!("registration_fixture::{}", lean.replace('.', "::"));
             assert_eq!(
                 problems_with("types", lean, &rust, true),
                 [format!(
-                    "reg: local item {rust} ({lean}) ends with {end}, another name of the generated code: rename the private function or type"
+                    "reg: local item {rust} ({lean}) ends with {end}, {whose}"
                 )]
             );
         }
