@@ -2474,15 +2474,23 @@ pub(crate) mod tests {
             done.failures()
         );
         assert_eq!(status(&done, premises::UNIT), (Status::Verified, None));
-        // The entry breaks a rule of the registry too.
+        // The entry breaks a rule of the registry too, and both targets list
+        // the one proof module.
         consumer["premises"] = json!([{"definition": S, "restates": T,
             "function": "src/lib.rs#f", "copies": []}]);
         consumer["unclosed"] = json!([]);
         targets(&fixture, &json!([provider, consumer]));
         let done = run(&mut fixture);
+        let shared = |other: &str| {
+            format!(
+                "the target {other} lists the proof module Krepi.Proofs.Counter too, so the comparator judges it for neither"
+            )
+        };
         let reason = [
             "the target does not list src/lib.rs#f in unclosed",
             "its module Krepi.Statements.Counter does not reach the generated modules of the target alone",
+            &shared("t"),
+            &shared("q"),
             &format!("no module that reaches the generated modules of the target t alone declares {S}"),
         ]
         .map(|problem| format!("target q: premise {S}: {problem}"))
