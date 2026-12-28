@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
-use serde_json::Value;
 
+use super::lean;
 use super::merge::{EXTRACTION_MARGIN, SHARD_LIMIT};
 use super::registry::{State, Target};
 
@@ -62,13 +62,7 @@ pub type Homes = BTreeMap<String, Home>;
 
 /// The lanes `text` of schema [`SCHEMA`].
 pub fn parse(text: &str) -> Result<Lanes, String> {
-    let not = |error: serde_json::Error| format!("not a record of lanes: {error}");
-    let value: Value = serde_json::from_str(text).map_err(not)?;
-    let schema = &value["schema"];
-    if schema != SCHEMA {
-        return Err(format!("schema {schema} where {SCHEMA} is expected"));
-    }
-    serde_json::from_value(value).map_err(not)
+    lean::versioned(text, SCHEMA, "a record of lanes")
 }
 
 /// The problems of the lanes `text` at `path` with the hand-written modules
@@ -218,6 +212,15 @@ mod tests {
             (
                 &unknown.to_string(),
                 "L: not a record of lanes: unknown field `extra`",
+            ),
+            // The later of two equal keys does not stand for both.
+            (
+                r#"{"schema": 1, "lanes": [{"name": "a", "components": ["A"], "components": []}]}"#,
+                "L: not a record of lanes: duplicate field `components`",
+            ),
+            (
+                r#"{"schema": 1, "lanes": [{"name": "a", "components": ["A"]}], "lanes": []}"#,
+                "L: not a record of lanes: duplicate field `lanes`",
             ),
         ] {
             let problems = read(text);

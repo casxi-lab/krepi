@@ -104,10 +104,10 @@ serde = { version = "=1.0.229", default-features = false, features = ["alloc", "
 # Printing, the `Clone` implementations and the procedural-macro support of
 # the default features are not used, so the default features are left out.
 syn = { version = "=3.0.9", default-features = false, features = ["full", "parsing", "visit"] }
-# The token type under `syn`, already in the lock file through it: the
-# `subset` step reports the line of each problem that it finds, which the
-# span locations give. The step runs outside a procedural macro, so the
-# procedural-macro support of the default feature is left out.
+# The token type under `syn`, already in the lock file through it, with the
+# span locations; what uses it is in the table of `docs/conventions/testing.md`.
+# Nothing here is a procedural macro, so the support of the default feature
+# for them is left out.
 proc-macro2 = { version = "=1.0.107", default-features = false, features = ["span-locations"] }
 # SIGINT and SIGTERM, and SIGHUP unless it is ignored, stop
 # `cargo xtask check`, `cargo xtask formal run` and
@@ -153,9 +153,8 @@ time = { version = "=0.3.55", default-features = false }
 # channel manifest of a nightly into tables; none is written, so the writer
 # and the standard-library support of the default features are left out.
 toml = { version = "=1.2.0", default-features = false, features = ["parse", "serde"] }
-# The listing of the tool installation that `cargo xtask formal run` takes
-# at the start and end of a phase and of the run, to find a command that wrote
-# to it: a walk that does not follow symbolic links. The crate has no features.
+# The walks of a directory that do not follow symbolic links; what uses them
+# is in the table of `docs/conventions/testing.md`. The crate has no features.
 walkdir = "=2.5.0"
 # The workflows step uses the event parser, and the loader for the actions
 # that the steps of a workflow use, `cargo xtask run-record` the loader for

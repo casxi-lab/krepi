@@ -13,7 +13,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::extract::Extraction;
-use super::registry::{Target, declared_axioms};
+use super::registry::{self, Target, declared_axioms};
 use super::run::Gate;
 use super::{base, lean};
 
@@ -29,7 +29,7 @@ pub fn stage(
     let (layout, source, backend) = (gate.layout(), gate.source(), gate.installation()?.backend());
     let pins = source.join(layout.root_project);
     let project = lean::create_stage(&source.join(layout.project), &pins, stage, &backend)?;
-    let models = serde_json::from_str(&base::read(&source.join(layout.models))?);
+    let models = registry::models(&base::read(&source.join(layout.models))?);
     let models = models.map_err(|error| format!("{}: {error}", layout.models))?;
     install(&source, target, &models, extraction, &project)
 }
@@ -40,8 +40,8 @@ pub fn stage(
 /// when it has none, and returns the names of the declarations that remain
 /// axioms. A reviewed file may declare no axiom that its template does not
 /// declare and may not use `sorry`, and each declaration of the template
-/// that it does not keep as an axiom must be of an item that a model of the
-/// model registry `models` provides for the target. Nothing here refuses a
+/// that it does not keep as an axiom must be of an item that one of the
+/// registered `models` provides for the target. Nothing here refuses a
 /// further definition, an instance or a macro in it, which the generated
 /// functions import, so [`super::registry::check`] refuses a target with
 /// `models`. A reviewed file that is missing or does not fit is the inner
@@ -50,7 +50,7 @@ pub fn stage(
 pub fn install(
     root: &Path,
     target: &Target,
-    models: &Value,
+    models: &[Value],
     extraction: &Extraction,
     project: &Path,
 ) -> Result<Result<Vec<String>, String>, String> {
@@ -107,10 +107,10 @@ pub fn install(
     Ok(Ok(remaining))
 }
 
-/// Whether a model of the registry `models` lists the Rust item that the
+/// Whether one of the registered `models` lists the Rust item that the
 /// generated declaration `axiom` of `extraction` declares among its `items`
 /// and the target `target` among its users.
-fn provided(models: &Value, target: &str, extraction: &Extraction, axiom: &str) -> bool {
+fn provided(models: &[Value], target: &str, extraction: &Extraction, axiom: &str) -> bool {
     let lean = axiom
         .strip_prefix(&format!("{}.", extraction.namespace))
         .unwrap_or(axiom);
@@ -127,9 +127,8 @@ fn provided(models: &Value, target: &str, extraction: &Extraction, axiom: &str) 
             .into_iter()
             .any(|listed| item.is_some_and(|item| listed == item.as_str()))
     };
-    let models = models["models"].as_array().into_iter().flatten();
     models
-        .into_iter()
+        .iter()
         .any(|model| listed(model) && model["used_by"].get(target).is_some())
 }
 
@@ -145,7 +144,7 @@ mod tests {
 
     use super::*;
     use crate::common::scratch::Scratch;
-    use crate::formal::extract::{Function, Source, Translation, Type};
+    use crate::formal::extract::{Function, Item, Source, Translation};
 
     const TEMPLATE: &str = "module\npublic import Aeneas\nopen KrepiGen.M\n\n\
         axiom core.f : Std.U32 → Result Std.U32\n\naxiom core.T : Type\n";
@@ -179,10 +178,11 @@ mod tests {
             },
             loop_info: None,
         };
-        let types = vec![Type {
+        let types = vec![Item {
             rust_name: "core::T".to_string(),
             lean_name: "core.T".to_string(),
             lean_file: "KrepiGen/M/TypesExternal_Template.lean".to_string(),
+            is_local: false,
         }];
         Extraction {
             complete: true,
@@ -195,6 +195,7 @@ mod tests {
             translation: Translation {
                 functions: vec![function],
                 types,
+                ..Translation::default()
             },
         }
     }
@@ -211,7 +212,7 @@ mod tests {
         for kind in ["FunsExternal", "TypesExternal"] {
             scratch.write(&format!("externals/M/{kind}.lean"), text);
         }
-        let models: Value = serde_json::from_str(models).expect("a model registry");
+        let models = registry::models(models).expect("a model registry");
         let target = target(Some("externals/M"));
         install(
             &scratch.0,
@@ -225,7 +226,7 @@ mod tests {
     #[test]
     fn the_generated_declarations_are_installed_without_reviewed_ones() {
         let scratch = Scratch::new("externals-generated");
-        let models: Value = serde_json::from_str(NO_MODELS).expect("a model registry");
+        let models = registry::models(NO_MODELS).expect("a model registry");
         let project = scratch.0.join("stage/verification");
         let kept = install(
             &scratch.0,
@@ -288,7 +289,7 @@ mod tests {
         );
         // A reviewed file that is missing does not fit the extraction either.
         fs::remove_file(scratch.0.join("externals/M/FunsExternal.lean")).expect("remove a file");
-        let models: Value = serde_json::from_str(NO_MODELS).expect("a model registry");
+        let models = registry::models(NO_MODELS).expect("a model registry");
         let target = target(Some("externals/M"));
         let found = install(
             &scratch.0,

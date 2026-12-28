@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::lean;
+
 /// The schema version of the target registry.
 pub const SCHEMA: u32 = 3;
 
@@ -215,13 +217,22 @@ pub struct Mutant {
 
 /// The registry `text` of schema [`SCHEMA`].
 pub fn parse(text: &str) -> Result<Registry, String> {
-    let not = |error: serde_json::Error| format!("not a target registry: {error}");
-    let value: Value = serde_json::from_str(text).map_err(not)?;
-    let schema = &value["schema"];
-    if schema != SCHEMA {
-        return Err(format!("schema {schema} where {SCHEMA} is expected"));
-    }
-    serde_json::from_value(value).map_err(not)
+    lean::versioned(text, SCHEMA, "a target registry")
+}
+
+/// The model registry, `verification/models.json`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(dead_code, reason = "the schema is read before the registry")]
+struct Models {
+    schema: u32,
+    description: Option<String>,
+    models: Vec<Value>,
+}
+
+/// The models of the model registry `text` of schema 1.
+pub fn models(text: &str) -> Result<Vec<Value>, String> {
+    lean::versioned(text, 1, "a model registry").map(|file: Models| file.models)
 }
 
 /// The targets that the registry `text` registers, by name, with their
@@ -301,8 +312,9 @@ pub fn premise_rules(targets: &[Target]) -> Vec<String> {
 }
 
 /// The static rules of the registry: names, modules and theorems are
-/// unique; a target name is made of lowercase letters, digits and hyphens
-/// and starts with a letter or a digit; a target with a module has a root
+/// unique, the name of a mutant in its target; the name of a target or a
+/// mutant, which names directories, is made of lowercase letters, digits and
+/// hyphens and starts with a letter or a digit; a target with a module has a root
 /// in `start_from`; a formal target has an obligation and a mutant, every
 /// obligation a theorem, every mutant a theorem of its target that is to
 /// fail; `proves`, `unclosed` and `derived` are disjoint; a cut point gives
@@ -328,13 +340,14 @@ pub fn rules(registry: &Registry) -> Vec<String> {
             theorem(name, place, &mut problems);
         }
     }
+    let first = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
+    let plain = |name: &str| name.starts_with(first) && name.chars().all(|c| first(c) || c == '-');
     for target in &registry.targets {
         let name = &target.name;
         if !names.insert(name) {
             problems.push(format!("two targets are named {name}"));
         }
-        let first = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
-        if !name.starts_with(first) || !name.chars().all(|c| first(c) || c == '-') {
+        if !plain(name) {
             problems.push(format!(
                 "target name {name:?} does not match [a-z0-9][a-z0-9-]*"
             ));
@@ -380,8 +393,19 @@ pub fn rules(registry: &Registry) -> Vec<String> {
                 "target {name}: {count} mutants, more than the {MUTANTS} that a target may register"
             ));
         }
+        let mut mutants = BTreeSet::new();
         for mutant in &target.mutants {
             let mutant_name = &mutant.name;
+            if !mutants.insert(mutant_name) {
+                problems.push(format!(
+                    "target {name}: two mutants are named {mutant_name}"
+                ));
+            }
+            if !plain(mutant_name) {
+                problems.push(format!(
+                    "target {name}: mutant name {mutant_name:?} does not match [a-z0-9][a-z0-9-]*"
+                ));
+            }
             if mutant.fails.is_empty() {
                 problems.push(format!(
                     "target {name}: mutant {mutant_name} names no theorem to fail"
@@ -486,10 +510,7 @@ pub fn axiom_rules(text: &str) -> Result<Vec<String>, String> {
 /// registry `models`: the static rules, the shard limit ([`super::merge`])
 /// and what the gate does not support yet.
 pub fn check(targets: &str, models: &str) -> Result<(Registry, Vec<String>), String> {
-    let json: Value = serde_json::from_str(models).unwrap_or_default();
-    let schema = json["schema"] == 1;
-    let models = json["models"].as_array().filter(|_| schema);
-    let models = models.ok_or_else(|| "not a model registry of schema 1".to_string())?;
+    let models = self::models(models).map_err(|error| format!("models.json: {error}"))?;
     let model = "models are not compared with their implementations yet".to_string();
     let mut problems = Vec::from_iter((!models.is_empty()).then_some(model));
     let registry = parse(targets)?;
@@ -719,6 +740,25 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_key_given_twice_fails() {
+        // The later of two equal keys does not stand for both, such as an
+        // empty list for the premises of a target.
+        let premised = premised().to_string();
+        assert!(parse(&premised).is_ok());
+        for (from, to, key) in [
+            ("\"premises\":", "\"premises\":[],\"premises\":", "premises"),
+            ("\"targets\":", "\"targets\":[],\"targets\":", "targets"),
+            ("\"schema\":", "\"schema\":3,\"schema\":", "schema"),
+        ] {
+            let twice = premised.replacen(from, to, 1);
+            assert_ne!(twice, premised);
+            let error = parse(&twice).expect_err("a key given twice");
+            let start = format!("not a target registry: duplicate field `{key}` at line 1 ");
+            assert!(error.starts_with(&start), "{error}");
+        }
+    }
+
+    #[test]
     fn two_targets_of_one_name_fail() {
         let problems = broken(|registry| registry["targets"][1]["name"] = json!("table"));
         assert_eq!(problems, ["two targets are named table"]);
@@ -841,6 +881,39 @@ pub(crate) mod tests {
     fn a_formal_target_without_a_mutant_fails() {
         let problems = broken(|registry| table(registry)["mutants"] = json!([]));
         assert_eq!(problems, ["target table: a formal target needs a mutant"]);
+    }
+
+    #[test]
+    fn a_mutant_name_outside_lowercase_letters_digits_and_hyphens_is_refused() {
+        for name in ["", "..", "/x", "a/b", "../table", "-bound", "Bound", "a_1"] {
+            let problems = broken(|registry| table(registry)["mutants"][0]["name"] = json!(name));
+            let problem =
+                format!("target table: mutant name {name:?} does not match [a-z0-9][a-z0-9-]*");
+            assert_eq!(problems, [problem], "{name}");
+        }
+        let problems = broken(|registry| table(registry)["mutants"][0]["name"] = json!("0-a"));
+        assert_eq!(problems, Vec::<String>::new());
+    }
+
+    #[test]
+    fn two_mutants_of_one_name_in_a_target_fail() {
+        let twice = |registry: &mut Value| {
+            let mutants = table(registry)["mutants"].as_array_mut().expect("a list");
+            mutants.push(mutants[0].clone());
+        };
+        assert_eq!(broken(twice), ["target table: two mutants are named bound"]);
+        // Another target may use the name.
+        let problems = broken(|registry| {
+            let mut mutants = table(registry)["mutants"].clone();
+            mutants[0]["fails"] = json!(["Krepi.Proofs.Slots.take"]);
+            let slots = &mut registry["targets"][1];
+            slots["obligations"] = json!([{
+                "id": "take", "statement": "Krepi.Statements.Slots.take",
+                "theorems": ["Krepi.Proofs.Slots.take"]
+            }]);
+            slots["mutants"] = mutants;
+        });
+        assert_eq!(problems, Vec::<String>::new());
     }
 
     #[test]
@@ -1104,9 +1177,17 @@ pub(crate) mod tests {
     fn the_rules_and_the_refusals_are_checked_together() {
         let (registry, problems) = check(&valid().to_string(), NO_MODELS).expect("valid");
         assert_eq!((registry.targets.len(), problems), (2, Vec::new()));
-        for models in [r#"{"schema": 2, "models": []}"#, r#"{"schema": 1}"#, "[]"] {
+        for (models, start) in [
+            (r#"{"schema": 2, "models": []}"#, "schema 2 where 1 is"),
+            ("[]", "schema null where 1 is"),
+            ("{", "not a model registry: EOF"),
+            (r#"{"schema": 1}"#, "not a model registry: missing field"),
+        ] {
             let error = check(&valid().to_string(), models).expect_err("not a model registry");
-            assert_eq!(error, "not a model registry of schema 1", "{models}");
+            assert!(
+                error.starts_with(&format!("models.json: {start} ")),
+                "{error}"
+            );
         }
         assert_eq!(
             unsupported(r#"{"name": "a", "mutants": []}"#),
@@ -1235,6 +1316,10 @@ pub(crate) mod tests {
             unsupported,
             ["models are not compared with their implementations yet"]
         );
+        // A second, empty list does not hide the first.
+        let twice = models.replace("]}", "], \"models\": []}");
+        let error = check(r#"{"schema": 3, "targets": []}"#, &twice).expect_err("two lists");
+        assert!(error.contains("duplicate field `models`"), "{error}");
     }
 
     #[test]

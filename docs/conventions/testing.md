@@ -202,9 +202,14 @@ The steps are:
    `native_decide`, `bv_decide` and the name `native`, an option of
    `decide`, but for a constructor or a field that is read, appear only in
    a file that a `native-decision` item names, and `axiom` only below
-   `verification/externals/`; no string reads otherwise as an
-   interpolated string; and no file of the statement side imports the root
-   module `Krepi` or a module below `Krepi.Proofs`;
+   `verification/externals/`; no literal or comment stands where Lean could
+   read another token; no word appears, in a comment or a string either, that
+   is listed as running code while Lean builds a file, and only a proof
+   declares a macro or a notation ([source
+   rules](../formal-verification.md#source-rules)); no file of the statement
+   side imports the root module `Krepi` or a module below `Krepi.Proofs`; and
+   the `lakefile.toml` of the project has only the listed keys, none of which
+   gives Lean options, arguments or plugins;
 9. `subset`: the [mechanical checks](provable-subset.md#mechanical-checks)
    of the provable Rust subset. The files that the `paths` blocks of the
    contracts list, apart from test code, hold no `static mut`, no
@@ -225,7 +230,9 @@ The steps are:
     `pull_request_target`, not even in a comment or through an escape; every
     job sets its own `permissions`; and in a workflow that runs on
     `pull_request`, no job requests write access and nothing outside `on`
-    references `secrets`. Besides these rules of `xtask/src/workflows.rs`,
+    references `secrets`; and no job or step has `continue-on-error`, though
+    a script with `|| true` or a step of a local action that hides a failure
+    is not seen. Besides these rules of `xtask/src/workflows.rs`,
     which is written to be copied unchanged into another repository, the
     step checks with `xtask/src/formal/toolchain.rs` that a workflow that
     runs on `pull_request` names the proof-tool image of
@@ -2173,8 +2180,8 @@ to an exact version in the manifest of the crate that uses it:
 | `xtask/Cargo.toml` | `sha2` without default features | MIT OR Apache-2.0 | The SHA-256 digests of the images that `cargo xtask image` writes into `images.json` and that `cargo xtask suite` checks before it boots them and `cargo xtask release-assets` before it writes them into `SHA256SUMS`, and of the receipts and transcripts of its runs, of the Aeneas patch and the Lake lock that `cargo xtask formal toolchain-check` compares with `verification/toolchain.json`, and of the output files of the commands of `cargo xtask formal run`, `cargo xtask formal mutants` and `cargo xtask formal vectors`, of the requests of `cargo xtask formal drt`, of the receipt that a list of survivors names, the Lean files that Aeneas writes in the former and the `versions.json` of the proof-tool image, of each receipt that `cargo xtask formal merge` is given, and of the Lean archives, the channel manifest and the Lake lock of Aeneas main, which `cargo xtask formal canary` writes into the derived tool manifest |
 | `xtask/Cargo.toml` | `tar` without default features | MIT OR Apache-2.0 | Unpacking the tar archive of the gate inputs that `git archive` writes for `cargo xtask formal run` and `cargo xtask formal mutants` |
 | `xtask/Cargo.toml` | `time` without default features | MIT OR Apache-2.0 | The calendar dates that `cargo xtask formal check` requires of the expiry of each waiver of `verification/waivers.json`, and the UTC date of the Unix time of the host's clock on which the qualification job of `cargo xtask formal run` and `cargo xtask formal merge` judge whether a waiver holds, and `cargo xtask formal receipt` whether the waivers that a record used still hold |
-| `xtask/Cargo.toml` | `toml` without default features, with `parse` and `serde` | MIT OR Apache-2.0 | Reading the Cargo manifests and configuration files, `suites.toml`, `toolchains.toml`, `rust-toolchain.toml`, Charon's `rust-toolchain`, `verification/extraction.toml`, the compile-fail cases of the `subset` step, the `vectors` blocks of the contracts, and Charon's `charon/Cargo.toml` and the channel manifest of a nightly that `cargo xtask formal canary` reads |
-| `xtask/Cargo.toml` | `walkdir` | MIT OR Unlicense | The listing of the tool installation that `cargo xtask formal run` takes at the start and at the end of a phase and of the run, without following symbolic links, the listing of the build of a target before its first mutant and after its last, and the copies of the package and of that build for each of its mutants, and of the kernel workspace and of the build of the driver for `cargo xtask formal drt`, and the listing of the sources of `xtask` in which a unit test finds the references between its parts |
+| `xtask/Cargo.toml` | `toml` without default features, with `parse` and `serde` | MIT OR Apache-2.0 | Reading the Cargo manifests and configuration files, `suites.toml`, `toolchains.toml`, `rust-toolchain.toml`, Charon's `rust-toolchain`, `verification/extraction.toml`, the compile-fail cases of the `subset` step, the `vectors` blocks of the contracts, the `lakefile.toml` of each Lake project, whose keys the `lean` step checks, and Charon's `charon/Cargo.toml` and the channel manifest of a nightly that `cargo xtask formal canary` reads |
+| `xtask/Cargo.toml` | `walkdir` | MIT OR Unlicense | The listing of the tool installation that `cargo xtask formal run` takes at the start and at the end of a phase and of the run, without following symbolic links, the listing of the build of a target before its first mutant and after its last, and the copies of the package and of that build for each of its mutants, and of the kernel workspace and of the build of the driver for `cargo xtask formal drt`, the copy of the built modules of a lane into the stage in which its comparator run prints the premises, the hand-written Lean files whose imports `cargo xtask formal run` reads, and the listing of the sources of `xtask` in which a unit test finds the references between its parts |
 | `xtask/Cargo.toml` | `yaml-rust2` without default features | MIT OR Apache-2.0 | The YAML event parser of the `workflows` step, and the YAML loader with which that step reads the actions that the steps of a workflow use, `cargo xtask run-record` reads the limits of the jobs of a workflow and the unit tests of the check read the committed workflows, and the YAML emitter with which a unit test of the check compares the steps of the lane, shard, merge and mutants jobs of the two formal workflows |
 
 No test has a development dependency yet. Development dependencies are added

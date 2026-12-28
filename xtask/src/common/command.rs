@@ -1,8 +1,10 @@
 //! What the commands of xtask share: the type of the command table, the Cargo
-//! that they run, the flags of the containers that they start and the line of
-//! libtest that they read.
+//! and the Git that they run, the flags of the containers that they start and
+//! the line of libtest that they read.
 
 use std::ffi::OsString;
+use std::path::Path;
+use std::process;
 
 /// A command of `cargo xtask`, possibly with subcommands of its own.
 #[derive(Clone, Copy)]
@@ -25,4 +27,22 @@ pub const REPLAYED: &str = "test result: ok. 1 passed; 0 failed";
 /// runs, or else `cargo` from the search path.
 pub fn cargo() -> OsString {
     std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
+}
+
+/// Git in the directory `root`, on the repository that holds it, not on the
+/// one that the variables of a hook or of `git rebase -x` name. It keeps the
+/// configuration of the caller, `GIT_CONFIG_*` included.
+pub fn git(root: &Path) -> process::Command {
+    let mut command = process::Command::new("git");
+    command.current_dir(root);
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_COMMON_DIR",
+    ] {
+        command.env_remove(name);
+    }
+    command
 }

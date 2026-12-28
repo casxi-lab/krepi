@@ -315,11 +315,10 @@ two of the capabilities and one of the context component; neither these nor
 the modules that they import hold generated definitions or a registered
 theorem.
 
-No target of the kernel may take a premise yet
-([premises](../../../formal-verification.md#premises)), so this one is
-registered without any. Once it may, the functions below may be cut instead
-of proved again, each with a premise that restates the registered theorem of
-its target over the generated types of this one:
+The target is registered without any premise of another one
+([premises](../../../formal-verification.md#premises)). The functions
+below could be cut instead of proved again, each with a premise that restates
+the registered theorem of its target over the generated types of this one:
 
 | Function | Provided by | Statement |
 | --- | --- | --- |
@@ -345,8 +344,8 @@ well-formed, not what it writes. The statements of the same names in
 target, each in the text of its namesake, and the target proves the five.
 That proves no assumption of `ipc`: the definitions of the two targets come
 from one source but are different constants, no check compares the two texts,
-and the theorems of `ipc` hold under the five as before. `ipc` is to take them
-as premises that restate registered theorems once a target may
+and the theorems of `ipc` hold under the five as before. `ipc` does not take
+them as premises that restate registered theorems yet
 ([premises](../../../formal-verification.md#premises)). So the module of the
 five imports neither the specification of this component nor the
 representation of its state.

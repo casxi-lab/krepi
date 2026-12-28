@@ -248,9 +248,9 @@ are written.
 | [Page tables](../page-tables/proof.md) | `Tables::lookup_page`, `map_page`, `unmap_page` and `used` | The formal target `page-tables` |
 | [Address space](../address-space/contract.md#table-pools) | `TablePool::segment` | None: its target is planned, without a specification ([unclosed dependencies](#unclosed-dependencies)) |
 
-No target of the kernel may take a premise yet
-([premises](../../../formal-verification.md#premises)), so this one is
-registered without any. In the other direction the planned target
+The target is registered without any premise of another one
+([premises](../../../formal-verification.md#premises)). In the other
+direction the planned target
 [`creation`](../../objects-capabilities/creation/proof.md#cluster-and-budget)
 reaches `Regions::new`, `Pool::free`, `Pool::take` and `Pool::next` and proves
 them again; the entries of the dispatch and lifecycle components are to rely on

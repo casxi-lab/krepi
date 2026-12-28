@@ -55,6 +55,11 @@
 //!    checked as one that runs on `pull_request`. An `on` is empty when it
 //!    is a YAML null, such as no value or `~`, an empty list or an empty
 //!    mapping, or when one of its events is a YAML null.
+//! 4. Neither a job nor a step of a job has the key `continue-on-error`, in
+//!    any letter case and with any value, so that a failure of either fails
+//!    the job. An action input or an environment variable of that name is no
+//!    such key. The rule does not see what else hides a failure, such as
+//!    `|| true` in a script or the steps of a local action.
 
 use yaml_rust2::parser::{Event, Parser};
 use yaml_rust2::scanner::Marker;
@@ -63,6 +68,9 @@ use crate::common::repo::WORKFLOWS as DIR;
 
 /// The trigger that rule 1 rejects.
 const PULL_REQUEST_TARGET: &str = "pull_request_target";
+
+/// The key that rule 4 rejects.
+const CONTINUE_ON_ERROR: &str = "continue-on-error";
 
 /// The byte order mark, which is skipped at the start of a file.
 const BOM: char = '\u{feff}';
@@ -201,6 +209,11 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
             }
             Some(_) => {}
         }
+        for line in continued(job) {
+            problems.push(format!(
+                "{path}:{line}: job `{id}` hides a failure with `{CONTINUE_ON_ERROR}`"
+            ));
+        }
         if pull_request {
             for line in entry_references(entry) {
                 problems.push(format!(
@@ -210,6 +223,22 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
         }
     }
     problems
+}
+
+/// The lines of the keys of `job` and of its steps that rule 4 rejects.
+fn continued(job: &[Entry]) -> Vec<usize> {
+    let named = |name: &'static str| move |entry: &&Entry| entry.key.eq_ignore_ascii_case(name);
+    let mut maps = vec![job];
+    for steps in job.iter().filter(named("steps")) {
+        if let Value::Sequence(steps) = &steps.value.value {
+            maps.extend(steps.iter().filter_map(|step| match &step.value {
+                Value::Map(step) => Some(step.as_slice()),
+                _ => None,
+            }));
+        }
+    }
+    let keys = maps.into_iter().flatten().filter(named(CONTINUE_ON_ERROR));
+    keys.map(|entry| entry.line).collect()
 }
 
 /// Whether rule 3 applies to the workflow `text`, also when it or its `on` cannot be read.
@@ -948,6 +977,46 @@ jobs:
                 "{on:?}: {found:?}"
             );
         }
+    }
+
+    // Rule 4: no job and no step hides its failure.
+
+    #[test]
+    fn rejects_a_job_or_a_step_that_may_fail() {
+        for value in ["true", "False", "${{ github.ref != '' }}", "null"] {
+            for key in ["continue-on-error", "Continue-On-Error"] {
+                let job =
+                    VALID.replace("    runs-on:", &format!("    {key}: {value}\n    runs-on:"));
+                assert_one(
+                    &job,
+                    ":15: job `check` hides a failure with `continue-on-error`",
+                );
+                let step = VALID.replace(
+                    "        if:",
+                    &format!("        {key}: {value}\n        if:"),
+                );
+                assert_one(
+                    &step,
+                    ":24: job `check` hides a failure with `continue-on-error`",
+                );
+            }
+        }
+        // Also in a workflow that runs on no pull request.
+        let text = "on: push\njobs:\n  a:\n    permissions: {}\n    continue-on-error: true\n";
+        assert_one(text, ":5: job `a` hides a failure");
+    }
+
+    #[test]
+    fn an_input_named_continue_on_error_is_no_such_key() {
+        let input = "          persist-credentials: false\n";
+        let env = "    env:\n      continue-on-error: true\n    runs-on:";
+        let text = VALID
+            .replace(
+                input,
+                &format!("{input}          continue-on-error: true\n"),
+            )
+            .replace("    runs-on:", env);
+        assert_eq!(problems(&text), Vec::<String>::new());
     }
 
     // Parser policy.

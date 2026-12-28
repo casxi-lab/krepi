@@ -235,10 +235,10 @@ theorem, is settled when its proofs are written.
 | [VM](../../memory/vm/proof.md#vm) | `Regions::new`, `Pool::free`, `Pool::take` and `Pool::next` (planned) | None: the planned target `vm` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
-No target of the kernel may take a premise yet
-([premises](../../../formal-verification.md#premises)), so this one is
-registered without any. Once it may, the functions of the table that a formal
-target proves may be cut instead of proved again, each with a premise that
+The target is registered without any premise of another one
+([premises](../../../formal-verification.md#premises)). The functions of
+the table that a formal target proves could be cut instead of proved again,
+each with a premise that
 restates the registered theorem of its target over the generated types of this
 one. In the other direction this target gives no premise to a registered one:
 the entries of the dispatch component, which have no target, and the boot

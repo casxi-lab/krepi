@@ -3,7 +3,9 @@
 //! round that the base run of the lane kept, `lake comparator` checks the
 //! theorem of each proved statement of the lane against a challenge that
 //! declares it, with the axioms that the base audit admitted for its unit;
-//! the run then writes the receipt of the lane with the base record.
+//! a target that takes or proves a premise then prints its terms from the
+//! proofs that passed, and the run writes the receipt of the lane with the
+//! base record.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -16,9 +18,9 @@ use super::guard::{self, State, Statement};
 use super::lean::{self, STANDARD_AXIOMS};
 use super::outcome::{Site, Status, word};
 use super::qualify::{conclusion, lake};
-use super::receipt::{self, BASE_RECORD, BASE_SCHEMA, BaseRecord, Failure, Receipt};
+use super::receipt::{self, BASE_RECORD, BASE_SCHEMA, BaseRecord, Failure, Printed, Receipt};
 use super::run::{self, Gate, Phase};
-use super::{Layout, base, merge, registry};
+use super::{Layout, base, merge, mutants, premises, registry};
 use crate::common::digest::sha256;
 
 /// The name of the phase, and the first part of its units.
@@ -131,6 +133,7 @@ fn compare(gate: &mut Gate, units: Units, runs: &Path) -> Result<(), String> {
     let imports = String::from_iter(kept.map(|module| format!("public import {module}\n")));
     let private = |a: &str| (a.strip_prefix("_private.")?.split_once(".0.")).map(|m| proof(m.0));
     let entry = |s: &Statement| base.theorems.get(&s.theorem);
+    let targets = registry::parse(&base::read(&gate.source().join(layout.registry))?)?.targets;
     for (index, (unit, (_, proved))) in units.into_iter().enumerate() {
         // SCOPED for a statement left out, NOT_RUN for one not verified and audited.
         let state = |s: &&Statement| entry(s).map(|t| (t.status, t.axioms.is_some()));
@@ -150,7 +153,21 @@ fn compare(gate: &mut Gate, units: Units, runs: &Path) -> Result<(), String> {
         let pairs = Vec::from_iter((proved.iter()).map(|s| (s.theorem.clone(), s.name.clone())));
         let module = format!("{LIBRARY}.C{index}");
         let problems = judge(gate, &stage, &unit, &module, &pairs, &allowed, &imports)?;
-        gate.conclude(&unit, conclusion(&problems));
+        let own = |t: &&registry::Target| unit == format!("{PHASE}/{}", t.name);
+        let own = targets.iter().find(own).filter(|_| problems.is_empty());
+        let mut concluded = conclusion(&problems);
+        if let Some(target) = own.filter(|t| premises::linked(&targets, &t.name)) {
+            match terms(gate, target, &unit, &stage) {
+                Ok(Ok(printed)) => {
+                    if let Some(read) = gate.receipt.base_record.as_mut() {
+                        read.premises.insert(target.name.clone(), printed);
+                    }
+                }
+                Ok(Err(problem)) => concluded = conclusion(&[problem]),
+                Err(error) => concluded = (Status::ToolFailure, Some(error)),
+            }
+        }
+        gate.conclude(&unit, concluded);
         // The calibration's challenges of no unit that must be rejected: the first
         // theorem with the second statement, and with one permitted axiom fewer.
         if let ([a, b, ..], 0, true) = (&pairs[..], index, layout.project != layout.root_project) {
@@ -165,6 +182,39 @@ fn compare(gate: &mut Gate, units: Units, runs: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Prints the terms of the premises that `target` takes or proves as
+/// [`premises::print`] does, from the proofs of the lane in its `stage`, as a
+/// command of `unit`. The stage of the print is a new one that takes from that
+/// of the lane only what Lean made of the hand-written and the generated
+/// modules, every file of each, since Lean reads those named `.olean.server`
+/// and `.olean.private` too: the lane changed its Lake project file, and its
+/// proofs could have written there.
+fn terms(
+    gate: &mut Gate,
+    target: &registry::Target,
+    unit: &str,
+    stage: &Path,
+) -> Result<Result<Vec<Printed>, String>, String> {
+    if gate.handwritten.is_empty() {
+        gate.handwritten = merge::handwritten(gate)?.0;
+    }
+    let (layout, export) = (*gate.layout(), gate.source());
+    let (project, pins) = (
+        export.join(layout.project),
+        export.join(layout.root_project),
+    );
+    let work = gate.work().join("premises").join(&target.name);
+    fs::create_dir_all(&work).map_err(|error| format!("{}: {error}", work.display()))?;
+    let backend = gate.installation()?.backend();
+    let own = lean::create_stage(&project, &pins, &work.join("stage"), &backend)?;
+    for library in [layout.namespace, layout.generated] {
+        let path = Path::new(lean::LIBRARIES).join(library);
+        let what = format!("the modules {library} of the lane");
+        mutants::copy_tree(&what, &stage.join(&path), &own.join(&path))?;
+    }
+    premises::print(gate, target, unit, &own)
 }
 
 /// Makes `receipt`, of the comparator run of a lane, the receipt of the lane
@@ -457,6 +507,235 @@ mod tests {
         assert_eq!(config, expected);
     }
 
+    /// The premise that restates `T`, and what Lean printed of it.
+    const PREMISE: &str = "Krepi.Statements.U.P";
+    const PRINTED: &str = "krepi-premise 0 statement = (sort 0)\nkrepi-premise 0 lines = 1\n";
+
+    /// Lake makes the modules of the stage of a base round, and `more`.
+    fn compiles(fixture: &Fixture, more: &str) {
+        let build = format!(
+            "mkdir -p .lake/config; echo x > .lake/config/x\n\
+             for file in Krepi/Statements/Counter KrepiGen/T/Funs; do\n  \
+               mkdir -p \".lake/build/lib/lean/${{file%/*}}\"\n  \
+               for end in olean olean.server olean.private; do\n    \
+                 echo \"$file.$end\" > \".lake/build/lib/lean/$file.$end\"\n  \
+               done\n\
+             done\n{more}\n"
+        );
+        lake_script(fixture, "build", &build);
+    }
+
+    /// The checkout `label`, in which `t` proves what the premise of the
+    /// target `u` restates, with the fields `extra` of `t`. Lean prints for `t`
+    /// the file `t.txt`, or fails without it, and lists the stage.
+    fn linked(label: &str, extra: Value) -> Fixture {
+        let mut fixture = checkout(label, &[COUNTER], extra);
+        let registry = fs::read_to_string(fixture.root().join(LAYOUT.registry));
+        let mut registry: Value =
+            serde_json::from_str(&registry.expect("the registry")).expect("JSON");
+        registry["targets"]
+            .as_array_mut()
+            .expect("a list")
+            .push(json!({
+            "name": "u", "module": "U", "start_from": ["crate::f"], "proof_modules": [],
+            "obligations": [], "premises": [{"definition": PREMISE, "restates": T,
+                "function": "kernel/src/lib.rs#f", "copies": []}]}));
+        fixtures::targets(&fixture, &registry["targets"]);
+        compiles(&fixture, "");
+        fixture.write("artifacts/lake/t.txt", PRINTED);
+        let print = "case \"$PWD $4\" in */work/premises/t/stage/*' PremiseTerms.lean')\n  \
+             find . -type f | sort > \"$lake/t.files\"; cp lakefile.toml \"$lake/t.toml\"\n  \
+             cat \"$lake/t.txt\" || exit 3; exit ;; esac\n";
+        lake_script(&fixture, "Audit", print);
+        hashed(&mut fixture);
+        fixture
+    }
+
+    /// The sites of the commands of the unit `comparator/t` of `done`.
+    fn sites(done: &Done) -> Vec<Site> {
+        let commands = commands(done, "comparator/t");
+        Vec::from_iter(commands.iter().map(|command| command.site))
+    }
+
+    /// What `done` recorded of the premises.
+    fn terms_of(done: &Done) -> BTreeMap<String, Vec<Printed>> {
+        done.written().base_record.expect("a base record").premises
+    }
+
+    #[test]
+    fn the_comparator_prints_the_premises_of_its_target_after_the_comparison() {
+        let fixture = linked("comparator-terms", json!({}));
+        job(&fixture);
+        let done = compared(&fixture);
+        assert_eq!(done.code, ExitCode::SUCCESS, "{:?}", done.failures());
+        assert_eq!(status(&done, "comparator/t"), (Status::Verified, None));
+        assert_eq!(sites(&done), [Site::Comparator, Site::PremiseTerms]);
+        let printed = Printed {
+            side: receipt::PremiseSide::Provider,
+            definition: PREMISE.to_string(),
+            count: 1,
+            lines: vec!["statement = (sort 0)".to_string()],
+        };
+        let expected = BTreeMap::from([("t".to_string(), vec![printed])]);
+        assert_eq!(terms_of(&done), expected);
+        // The unit of the other statements has no target, so no terms.
+        let other = commands(&done, "comparator/lane/a");
+        assert!(other.iter().all(|command| command.site == Site::Comparator));
+    }
+
+    #[test]
+    fn the_stage_of_the_print_holds_the_server_and_private_files() {
+        let fixture = linked("comparator-stage", json!({}));
+        job(&fixture);
+        let done = compared(&fixture);
+        assert_eq!(done.code, ExitCode::SUCCESS, "{:?}", done.failures());
+        let read = |file: &str| {
+            fs::read_to_string(fixture.root().join("artifacts/lake").join(file)).expect(file)
+        };
+        let modules = ["Krepi/Statements/Counter", "KrepiGen/T/Funs"];
+        let compiled = modules.iter().flat_map(|module| {
+            let ends = ["olean", "olean.private", "olean.server"];
+            ends.map(|end| format!("./.lake/build/lib/lean/{module}.{end}"))
+        });
+        let own = ["PremiseTerms.json", "PremiseTerms.lean"].into_iter();
+        let own = own
+            .chain(lean::PROJECT_FILES)
+            .map(|file| format!("./{file}"));
+        let expected = BTreeSet::from_iter(compiled.chain(own));
+        let found = BTreeSet::from_iter(read("t.files").lines().map(String::from));
+        assert_eq!(found, expected);
+        // The Lake project file is that of the commit, not that of the lane,
+        // which has the library of the challenges.
+        assert_eq!(read("t.toml"), "# lakefile.toml\n");
+    }
+
+    #[test]
+    fn a_target_without_a_premise_copies_nothing() {
+        let fixture = checkout("comparator-unlinked", &[COUNTER], json!({}));
+        compiles(&fixture, "");
+        job(&fixture);
+        let done = compared(&fixture);
+        assert_eq!(done.code, ExitCode::SUCCESS, "{:?}", done.failures());
+        assert_eq!(sites(&done), [Site::Comparator]);
+        assert!(!done.run.path.join("work/premises").exists());
+        assert_eq!(terms_of(&done), BTreeMap::new());
+    }
+
+    #[test]
+    fn a_failed_print_forces_the_unit_of_the_comparator() {
+        let fixture = linked("comparator-unprinted", json!({}));
+        job(&fixture);
+        let whole = "premise-terms: the terms of Krepi.Statements.U.P are not whole";
+        for (text, why) in [
+            (Some("krepi-premise 0 lines = 1\n"), whole),
+            (None, "premise-terms: Lean exited with 3: "),
+        ] {
+            let path = fixture.root().join("artifacts/lake/t.txt");
+            match text {
+                Some(text) => fs::write(&path, text).expect("write the terms"),
+                None => fs::remove_file(&path).expect("remove the terms"),
+            }
+            let done = compared(&fixture);
+            let (status, reason) = status(&done, "comparator/t");
+            assert_eq!(status, Status::ToolFailure);
+            assert!(
+                reason.is_some_and(|reason| reason.starts_with(why)),
+                "{reason:?}"
+            );
+            assert_eq!(terms_of(&done), BTreeMap::new());
+        }
+        // A premise that no module declares is a mistake of the registry.
+        let premise = json!({"definition": "Krepi.Statements.T.P", "restates": M,
+            "function": "kernel/src/lib.rs#f", "copies": []});
+        let fixture = linked("comparator-undeclared", json!({"premises": [premise]}));
+        job(&fixture);
+        let done = compared(&fixture);
+        let why = "target t: premise Krepi.Statements.T.P: no hand-written module declares Krepi.Statements.T.P";
+        assert_eq!(status(&done, "comparator/t"), (Status::Rejected, Some(why)));
+        assert_eq!(sites(&done), [Site::Comparator]);
+    }
+
+    #[test]
+    fn a_rejected_comparison_prints_nothing() {
+        let fixture = linked("comparator-rejected", json!({}));
+        job(&fixture);
+        let mismatch = "error: Challenge and solution theorem statement do not match";
+        let script = format!("echo '{mismatch}' >&2; exit 1\n");
+        lake_script(&fixture, "comparator", &script);
+        let done = compared(&fixture);
+        let rejected = (Status::Rejected, Some(mismatch));
+        assert_eq!(status(&done, "comparator/t"), rejected);
+        assert_eq!(sites(&done), [Site::Comparator]);
+        assert_eq!(terms_of(&done), BTreeMap::new());
+    }
+
+    #[test]
+    fn a_link_in_the_library_directory_fails_the_copy() {
+        let at = ".lake/build/lib/lean/Krepi/Statements";
+        for (label, more) in [
+            ("link", format!("ln -s Counter.olean {at}/X.olean")),
+            ("directory", format!("ln -s . {at}/X.olean")),
+            ("pipe", format!("mkfifo {at}/X.olean")),
+        ] {
+            let fixture = linked(&format!("comparator-{label}"), json!({}));
+            compiles(&fixture, &more);
+            job(&fixture);
+            let done = compared(&fixture);
+            let (found, reason) = status(&done, "comparator/t");
+            assert_eq!(found, Status::ToolFailure, "{label}");
+            let reason = reason.expect("a reason");
+            assert!(
+                reason.starts_with("cannot copy the modules Krepi of the lane: ")
+                    && reason.ends_with("/Krepi/Statements/X.olean is no regular file"),
+                "{reason}"
+            );
+            assert_eq!(sites(&done), [Site::Comparator]);
+            // The phase goes on with the other units.
+            assert_eq!(status(&done, "comparator/lane/a"), (Status::Verified, None));
+        }
+    }
+
+    #[test]
+    fn the_receipt_of_the_lane_keeps_the_terms() {
+        let fixture = Fixture::new("comparator-kept");
+        let record = Receipt {
+            schema: BASE_SCHEMA,
+            run: "base".to_string(),
+            proof_targets: BTreeMap::from([("t".to_string(), receipt::Target::default())]),
+            ..Receipt::default()
+        };
+        let text = receipt::render(&record);
+        fixture.write(&format!("runs/base/{BASE_RECORD}"), &text);
+        let printed = Printed {
+            side: receipt::PremiseSide::Provider,
+            definition: PREMISE.to_string(),
+            count: 0,
+            lines: Vec::new(),
+        };
+        let mut lane = Receipt {
+            base_record: Some(BaseRecord {
+                sha256: sha256(text.as_bytes()),
+                run: "base".to_string(),
+                premises: BTreeMap::from([("t".to_string(), vec![printed.clone()])]),
+                ..BaseRecord::default()
+            }),
+            ..Receipt::default()
+        };
+        combine(&fixture.root().join("runs"), &mut lane);
+        assert!(lane.failures.is_empty(), "{:?}", lane.failures);
+        // They are not those of its targets, which their own parts print.
+        let kept = |lane: &Receipt| lane.base_record.clone().expect("a base record").premises;
+        let expected = BTreeMap::from([("t".to_string(), vec![printed])]);
+        assert_eq!(kept(&lane), expected);
+        assert!(lane.proof_targets.contains_key("t") && lane.printed().is_empty());
+        // A receipt written before a lane printed any has none.
+        let mut old = serde_json::to_value(&lane).expect("JSON");
+        let read = old["base_record"].as_object_mut().expect("an object");
+        assert!(read.remove("premises").is_some());
+        let old: Receipt = serde_json::from_value(old).expect("a receipt");
+        assert_eq!(kept(&old), BTreeMap::new());
+    }
+
     #[test]
     fn without_a_proved_statement_the_comparator_runs_nothing_and_the_lane_is_verified() {
         let mut fixture = fixtures::base("comparator-none");
@@ -514,7 +793,7 @@ mod tests {
         let lakefile = fs::read_to_string(stage(&job).join("lakefile.toml")).expect("the lakefile");
         assert_eq!(
             lakefile,
-            "-- lakefile.toml\n\n[[lean_lib]]\nname = \"KrepiChallenge\"\n"
+            "# lakefile.toml\n\n[[lean_lib]]\nname = \"KrepiChallenge\"\n"
         );
     }
 
@@ -985,7 +1264,7 @@ mod tests {
         let lakefile = fs::read_to_string(stage(&job).join("lakefile.toml")).expect("the lakefile");
         assert_eq!(
             lakefile,
-            "-- lakefile.toml\n\n[[lean_lib]]\nname = \"KrepiChallenge\"\n"
+            "# lakefile.toml\n\n[[lean_lib]]\nname = \"KrepiChallenge\"\n"
         );
     }
 

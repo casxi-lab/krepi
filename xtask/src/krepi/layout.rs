@@ -22,6 +22,10 @@ pub const PRODUCTION: Layout = Layout {
     namespace: "Krepi",
     generated: "KrepiGen",
     proofs: "Krepi.Proofs",
+    metaprograms: &[
+        ("Krepi.SpecTests.Objects.Drt", "Lean.Data.Json.Parser"),
+        ("Krepi.SpecTests.Objects.Drt", "Lean.Data.Json.Printer"),
+    ],
     statements: "verification/statements.json",
     axioms: "verification/axioms.json",
     tcb: "verification/tcb.json",
@@ -47,6 +51,7 @@ pub const CALIBRATION: Layout = Layout {
     kernel: CALIBRATION_PROJECT,
     package: "formal-calibration",
     project: CALIBRATION_PROJECT,
+    metaprograms: &[],
     statements: "verification/qualification/calibration/statements.json",
     axioms: "verification/qualification/calibration/axioms.json",
     tcb: "verification/qualification/calibration/tcb.json",

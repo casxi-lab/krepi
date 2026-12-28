@@ -1718,7 +1718,11 @@ pub(crate) mod tests {
         let (status, reason) = status(&done, PHASE);
         assert_eq!(status, Status::Rejected);
         let reason = reason.expect("a reason");
-        assert!(reason.starts_with(&format!("leanchecker --fresh Krepi: uncaught exception: while replaying declaration '{module}.bad': (kernel) declaration type mismatch")), "{reason}");
+        // The source rules report the metaprogram too.
+        let source =
+            "verification/Krepi/Proofs/Hack.lean:5: run_cmd runs code while Lean builds the file; ";
+        assert!(reason.contains(source), "{reason}");
+        assert!(reason.contains(&format!("; leanchecker --fresh Krepi: uncaught exception: while replaying declaration '{module}.bad': (kernel) declaration type mismatch")), "{reason}");
     }
 
     #[test]
@@ -2159,7 +2163,10 @@ pub(crate) mod tests {
                 "KrepiGen/P/FunsExternal_Template.lean",
                 "module\n\naxiom KrepiGen.P.ext : Nat\n",
             ),
-            ("translation.json", "{\"functions\": [], \"types\": []}\n"),
+            (
+                "translation.json",
+                "{\"functions\": [], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}\n",
+            ),
         ] {
             fixture.write(&format!("artifacts/shape-p/{file}"), text);
         }
@@ -2467,15 +2474,23 @@ pub(crate) mod tests {
             done.failures()
         );
         assert_eq!(status(&done, premises::UNIT), (Status::Verified, None));
-        // The entry breaks a rule of the registry too.
+        // The entry breaks a rule of the registry too, and both targets list
+        // the one proof module.
         consumer["premises"] = json!([{"definition": S, "restates": T,
             "function": "src/lib.rs#f", "copies": []}]);
         consumer["unclosed"] = json!([]);
         targets(&fixture, &json!([provider, consumer]));
         let done = run(&mut fixture);
+        let shared = |other: &str| {
+            format!(
+                "the target {other} lists the proof module Krepi.Proofs.Counter too, so the comparator judges it for neither"
+            )
+        };
         let reason = [
             "the target does not list src/lib.rs#f in unclosed",
             "its module Krepi.Statements.Counter does not reach the generated modules of the target alone",
+            &shared("t"),
+            &shared("q"),
             &format!("no module that reaches the generated modules of the target t alone declares {S}"),
         ]
         .map(|problem| format!("target q: premise {S}: {problem}"))

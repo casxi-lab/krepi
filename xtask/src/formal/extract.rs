@@ -147,7 +147,23 @@ pub struct Request<'a> {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct Translation {
     pub functions: Vec<Function>,
-    pub types: Vec<Type>,
+    pub types: Vec<Item>,
+    /// The constants and statics.
+    pub globals: Vec<Item>,
+    pub trait_decls: Vec<Item>,
+    pub trait_impls: Vec<Item>,
+}
+
+impl Translation {
+    /// The Rust name and the Lean name of every item, and whether it is local.
+    pub fn names(&self) -> impl Iterator<Item = (&str, &str, bool)> {
+        let functions =
+            (self.functions.iter()).map(|item| (&*item.rust_name, &*item.lean_name, item.is_local));
+        let items = (self.types.iter().chain(&self.globals))
+            .chain(self.trait_decls.iter().chain(&self.trait_impls))
+            .map(|item| (&*item.rust_name, &*item.lean_name, item.is_local));
+        functions.chain(items)
+    }
 }
 
 /// A translated function, or a loop of one, or the body of such a loop.
@@ -167,12 +183,14 @@ pub struct Function {
     pub loop_info: Option<Loop>,
 }
 
-/// A translated type.
+/// A translated item that is no function.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Type {
+pub struct Item {
     pub rust_name: String,
     pub lean_name: String,
     pub lean_file: String,
+    /// Whether the item is defined in the extracted crate.
+    pub is_local: bool,
 }
 
 /// Where an item is written in Rust: relative to the package, or below
@@ -490,7 +508,7 @@ mod tests {
     /// An Aeneas stand-in that writes a translation without items.
     const WRITES_TRANSLATION: &str = "while [ $# -gt 0 ]; do\n  \
         if [ \"$1\" = -dest ]; then mkdir -p \"$2\" && \
-        echo '{\"functions\": [], \"types\": []}' > \"$2/translation.json\"; fi\n  \
+        echo '{\"functions\": [], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}' > \"$2/translation.json\"; fi\n  \
         shift\ndone";
 
     /// An extraction to run.
@@ -1088,7 +1106,7 @@ mod tests {
         let aeneas = "while [ $# -gt 0 ]; do\n  \
             case \"$1\" in -subdir) subdir=$2 ;; -dest) dest=$2 ;; esac\n  shift\ndone\n\
             mkdir -p \"$dest/$subdir\" && : > \"$dest/$subdir/Funs.lean\"\n\
-            echo '{\"functions\": [], \"types\": []}' > \"$dest/translation.json\"\n\
+            echo '{\"functions\": [], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}' > \"$dest/translation.json\"\n\
             chmod 000 \"$dest/$subdir/Funs.lean\"";
         let reason = failed("unreadable", WRITES_LLBC, aeneas);
         assert!(reason.starts_with("aeneas: cannot read "), "{reason}");
@@ -1152,7 +1170,7 @@ mod tests {
         };
         let reason = unread(
             "no-permission",
-            "echo '{\"functions\": [], \"types\": []}' > translation.json && \
+            "echo '{\"functions\": [], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}' > translation.json && \
              chmod 000 translation.json",
         );
         assert!(reason.starts_with("aeneas: cannot read "), "{reason}");
@@ -1191,7 +1209,7 @@ mod tests {
         let entry = "{\"rust_name\": \"r\", \"lean_name\": \"l\", \"lean_file\": \"f\", \
             \"is_local\": true, \"source\": {\"file\": \"src/lib.rs\"}}";
         let error = serde_json::from_str::<Translation>(&format!(
-            "{{\"functions\": [{entry}], \"types\": []}}"
+            "{{\"functions\": [{entry}], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}}"
         ))
         .expect_err("is_opaque is missing");
         assert!(
@@ -1200,7 +1218,7 @@ mod tests {
         );
         let entry = entry.replace("}}", "}, \"is_opaque\": false}");
         let read: Translation =
-            serde_json::from_str(&format!("{{\"functions\": [{entry}], \"types\": []}}"))
+            serde_json::from_str(&format!("{{\"functions\": [{entry}], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}}"))
                 .expect("a translation without a loop");
         assert_eq!(read.functions[0].loop_info, None);
     }
@@ -1335,7 +1353,7 @@ mod tests {
         };
         let macros = "/rustc/library/core/src/macros/mod.rs";
         let translation = format!(
-            "{{\"functions\": [{}], \"types\": []}}",
+            "{{\"functions\": [{}], \"types\": [], \"globals\": [], \"trait_decls\": [], \"trait_impls\": []}}",
             [
                 entry("m.halve_loop", macros, true, false, Some(false)),
                 entry("m.halve_loop.body", macros, true, false, Some(true)),

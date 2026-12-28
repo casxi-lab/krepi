@@ -88,7 +88,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 use std::sync::atomic::AtomicI32;
 
 use clap::{Arg, ArgAction, value_parser};
@@ -100,6 +100,7 @@ use krepi_tools::timing::Timing;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::common::command;
 use crate::common::digest::sha256;
 use crate::image::{self, Origin, Record};
 
@@ -383,9 +384,8 @@ pub fn choose<'a>(suites: &'a [Suite], changed: Option<&[String]>, slow: bool) -
 
 /// Runs git in `root` and returns its standard output.
 fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let output = Command::new("git")
+    let output = command::git(root)
         .args(args)
-        .current_dir(root)
         .output()
         .map_err(|error| format!("cannot run git: {error}"))?;
     if !output.status.success() {
