@@ -1308,9 +1308,9 @@ the merge, are among the required checks of `main`.
   ([comparator](#comparator)): it takes the one base record of the lane of
   the same commit, tree, image and run of CI below the runs directory,
   continues the deadline of that base run, checks the proved statements of
-  the lane in the stage that the base run kept, and writes the receipt of
-  the lane, below. Its phase has at most 1,800 s, and its disk guard counts
-  the lane.
+  the lane in the stage that the base run kept, prints the terms of the
+  [premises](#premises) of its targets, and writes the receipt of the lane,
+  below. Its phase has at most 1,800 s, and its disk guard counts the lane.
 - **A part of a target**, `target/<name>/<i>` of the `k` parts of its
   target, has the extraction of that formal target, whose commands are
   those of its unit, and the phase `targets` for it: its build, the seed,
@@ -1351,10 +1351,10 @@ the start of the base run; the start and the budgets of the base run, the
 sum of the seconds of both runs, the larger memory peaks and the least
 free disk of both and the free disk at the start of the base run; and
 `base_record`, the SHA-256 of the base record, the run, start and seconds
-of the base run, and the start and seconds of the comparator run
-([receipt](#receipt)). When the comparator run finds no base record of the
-lane, or more than one, its receipt has its own units alone, `NOT_RUN`,
-and is a tool failure ([comparator](#comparator)).
+of the base run, the start and seconds of the comparator run, and what this
+printed of the premises ([receipt](#receipt)). When the comparator run finds
+no base record of the lane, or more than one, its receipt has its own units
+alone, `NOT_RUN`, and is a tool failure ([comparator](#comparator)).
 
 `cargo xtask formal merge [--calibration] RECEIPT...` runs on the host in a
 checkout of the commit of the receipts; it pulls no image and runs no proof
@@ -2495,7 +2495,21 @@ cannot read them. It
      `error: Child exited with `: a build or an export in its sandbox did
      not finish, as for a name that the challenge lacks, which is a
      `TOOL_FAILURE`, as is any other status
-     ([results](#results)).
+     ([results](#results));
+4. before it concludes a `comparator/<target>` that passed, whose target
+   takes or proves a [premise](#premises), prints the terms of its premises
+   as the part of the target does, as a command of the unit: so these come
+   from the proofs that `leanchecker` and the comparator judged. The program
+   runs in a stage of its own, made as each stage is, into which the run
+   copies from the stage of the round only `Krepi` and `KrepiGen` of
+   `.lake/build/lib/lean`, with every file of each: Lean also reads the
+   `.olean.server` and `.olean.private` beside an `.olean`. Each must be a
+   regular file. It takes neither the changed `lakefile.toml` nor a
+   challenge. The run keeps the terms in the `base_record` of the receipt of
+   the lane, and the merge compares them with those that the part of the
+   target printed ([shards and merge](#shards-and-merge)). A stage that
+   cannot be made, or terms that Lean does not print whole, make the unit a
+   `TOOL_FAILURE`, and a premise that Lean cannot be asked for `REJECTED`.
 
 The permitted axioms of a unit are the axioms that the audit of the base
 round reported for its theorems, which the round verified, so that the
@@ -2767,8 +2781,9 @@ the target builds of the [targets](#proof-targets) and their
 [mutants](#mutants), whose audits are axiom audits, the declaration ranges
 of a target, `lake env lean Ranges.lean` with a cap of 1,800 s, the terms
 of its [premises](#premises), `lake env lean --run PremiseTerms.lean` with the
-same cap, the `cargo build` of a source mutant, with a cap of 1,800 s, and the
-comparator of the [comparator](#comparator) part.
+same cap, there and in the comparator part, the `cargo build` of a source
+mutant, with a cap of 1,800 s, and the comparator of the
+[comparator](#comparator) part.
 
 krepi's own modules, in the rows of the base build, are every module below
 `Krepi` but the root module, and the reviewed external declarations
@@ -2870,7 +2885,7 @@ has the same fields with schema 1, and `base_record` `null`
 | `units` | For each unit, its `phase`, its `status` and the `reason` for it, with its paths written as in `failures`, or `null` |
 | `qualification` | What the qualification found, below, or `null` when it did not start |
 | `base` | What the base round found, below, or `null` when the round stopped before it recorded it |
-| `base_record` | For the receipt of a lane, the base record that its comparator run read: `sha256`, of its bytes; `run`, `started` and `seconds`, of the base run; and `comparator_started` and `comparator_seconds`, of the comparator run; or `null` |
+| `base_record` | For the receipt of a lane, the base record that its comparator run read: `sha256`, of its bytes; `run`, `started` and `seconds`, of the base run; `comparator_started` and `comparator_seconds`, of the comparator run; and `premises`, by target, what the lane printed of the [premises](#premises), in the form of `premises` of a target; or `null` |
 | `lane` | For the qualification job and a lane, what its base round held, below, or `null` |
 | `handwritten` | For the qualification job, each hand-written module of the Lake project by name, with where its file lies by the [lanes](#lanes): its component, `qualification` or `shared`; or `null` |
 | `left_out` | For the qualification job, each hand-written module that the [waivers](#waivers) that hold leave out of the base round, with the target of the waiver; or `null` |
@@ -3013,18 +3028,17 @@ The `guard` record has these fields:
 CI keeps the receipts of its runs, so any change of a field takes a new
 schema, except that schema 7 is extended in place, with `part`, with
 `source_mutants` and with its `untranslated` and with the `premises` of a
-target, and schema 4 of a merge record with its `premises` and that of its
-`checks`, so a receipt or a record
-written before a field was added has no such field and reads it as `null`,
-or as no untranslated mutant or premise, and a merge reads the receipts of
-one run only.
-Receipts come from two hosts. CI runs the gate on `linux-aarch64`
-in the pinned image, as the runner's user, which cannot write the image's
+target and of a `base_record`, and schema 4 of a merge record with its
+`premises` and that of its `checks`, so a receipt or a record written before
+a field was added has no such field and reads it as `null`, or as no
+untranslated mutant or premise, and a merge reads the receipts of one run
+only. Receipts come from two hosts. CI runs the gate on `linux-aarch64` in
+the pinned image, as the runner's user, which cannot write the image's
 installation, and records the image ([CI job](#ci-job)). Local runs on
 `darwin-arm64`, with the installation at `artifacts/formal/tools`, serve
 development; there the user owns the installation, the receipt records no
-image, and the gate only detects writes to the installation. Only receipts
-of CI runs are evidence.
+image, and the gate only detects writes to the installation. Only receipts of
+CI runs are evidence.
 
 ### CI job
 

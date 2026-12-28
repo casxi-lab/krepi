@@ -238,8 +238,10 @@ pub struct QualificationTheorem {
 }
 
 /// The base record that the comparator run of a lane read: its SHA-256, the
-/// run, start and seconds of the base run that wrote it, and the start and
-/// seconds of the comparator run.
+/// run, start and seconds of the base run that wrote it, the start and
+/// seconds of the comparator run, and the terms that each target printed of
+/// premises in the lane, from the proofs that the comparator judged, none in
+/// a receipt written before it did.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct BaseRecord {
     pub sha256: String,
@@ -248,6 +250,8 @@ pub struct BaseRecord {
     pub seconds: f64,
     pub comparator_started: u64,
     pub comparator_seconds: f64,
+    #[serde(default)]
+    pub premises: BTreeMap<String, Vec<Printed>>,
 }
 
 /// What the base round of a lane, or of the qualification job, holds: its
@@ -771,6 +775,7 @@ mod tests {
                 seconds: 900.5,
                 comparator_started: 1_700_000_000,
                 comparator_seconds: 12.345,
+                premises: BTreeMap::from([("t".to_string(), Vec::new())]),
             }),
             lane: Some(Lane {
                 name: "demo".to_string(),

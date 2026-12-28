@@ -34,6 +34,9 @@ const LINKS: &str = "artifacts/formal/lake";
 /// The project files that a stage copies from the export.
 pub const PROJECT_FILES: [&str; 3] = ["lakefile.toml", "lean-toolchain", "lake-manifest.json"];
 
+/// The directory of a Lake project that holds what Lean makes of its modules.
+pub const LIBRARIES: &str = ".lake/build/lib/lean";
+
 /// The audit file of a stage, in its project.
 pub const AUDIT: &str = "Audit.lean";
 

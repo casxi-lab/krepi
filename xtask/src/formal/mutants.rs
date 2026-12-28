@@ -551,12 +551,18 @@ fn judge(
 }
 
 /// Copies the files below `from`, which `what` names, to the same paths
-/// below `to`.
-fn copy_tree(what: &str, from: &Path, to: &Path) -> Result<(), String> {
+/// below `to`. Each must be a regular file: a link would copy a file from
+/// elsewhere, and a pipe would wait.
+pub(super) fn copy_tree(what: &str, from: &Path, to: &Path) -> Result<(), String> {
     for entry in WalkDir::new(from) {
         let entry = entry.map_err(|error| format!("cannot copy {what}: {error}"))?;
         let path = to.join(entry.path().strip_prefix(from).unwrap_or(entry.path()));
-        let copied = match entry.file_type().is_dir() {
+        let kind = entry.file_type();
+        if entry.path_is_symlink() || !(kind.is_dir() || kind.is_file()) {
+            let path = entry.path().display();
+            return Err(format!("cannot copy {what}: {path} is no regular file"));
+        }
+        let copied = match kind.is_dir() {
             true => fs::create_dir_all(&path),
             false => fs::copy(entry.path(), &path).map(|_| ()),
         };

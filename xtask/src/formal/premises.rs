@@ -988,6 +988,12 @@ fn links(targets: &[Target]) -> impl Iterator<Item = (&Target, &Premise, Option<
     })
 }
 
+/// Whether the target `name` takes or proves a premise of `targets`.
+pub fn linked(targets: &[Target], name: &str) -> bool {
+    let ours = |target: &Target| target.name == name;
+    links(targets).any(|(consumer, _, provider)| ours(consumer) || provider.is_some_and(ours))
+}
+
 /// The hand-written modules of the Lean project `project` with the `files`.
 pub fn texts(project: &Path, files: &[String]) -> Result<Modules, String> {
     let module = |file: &String| file.trim_end_matches(".lean").replace('/', ".");
@@ -1093,9 +1099,7 @@ pub fn print(
     let (layout, export) = (*gate.layout(), gate.source());
     let read = |path: &str| base::read(&export.join(path));
     let targets = registry::parse(&read(layout.registry)?)?.targets;
-    let ours = |t: &Target| t.name == target.name;
-    if !links(&targets).any(|(consumer, _, provider)| ours(consumer) || provider.is_some_and(ours))
-    {
+    if !linked(&targets, &target.name) {
         return Ok(Ok(Vec::new()));
     }
     let statements = guard::load_statements(&read(layout.statements)?, &layout)?.statements;
