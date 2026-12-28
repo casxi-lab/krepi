@@ -301,7 +301,7 @@ of the eight of the generated definitions of this target. The target
 `CompletionWriteReturns` of its own, in statements of the same names and the
 same text. The definitions of the two targets come from one source, but they
 are different constants, and no check connects a theorem on the ones with an
-assumption on the others until a target may take a premise
+assumption on the others: this target takes no premise of the registry
 ([premises](../../../formal-verification.md#premises)). The scheduler has no
 specification in this release, so that its three have no theorem at all. So a
 refinement theorem says that its entry refines the specification if the
@@ -410,8 +410,8 @@ that these targets import, and no premises of the registry
 [assume](#assumptions) of the functions of the waits and scheduler
 components, which the target leaves unproved, stands in their statements as
 a hypothesis: it is no premise of the registry. Those that a formal target
-proves of its own definitions, as `waits` does the five on its functions, are
-to be premises once a target of the kernel may take them. The tie
+proves of its own definitions, as `waits` does the five on its functions,
+could be premises, which this target does not take yet. The tie
 with the target `budget-ledger` runs both ways and is listed apart: the two
 rules of the IPC component on which `lend` and `release` rely
 ([premises of the composition](../../scheduling/budget-ledger/contract.md#lending)),
