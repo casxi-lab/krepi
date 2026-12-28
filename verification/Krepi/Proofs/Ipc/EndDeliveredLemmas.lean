@@ -24,21 +24,24 @@ namespace Krepi.Proofs.Ipc.EndDeliveredLemmas
 
 open Krepi.Spec.Ipc
 open Krepi.Spec.BudgetLedger (Composed)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
 open Krepi.Proofs.Ipc.IpcLedgerLemmas
 open Krepi.Proofs.Ipc.QueueLemmas
 open Krepi.Proofs.Ipc.EndQueuedLemmas
 open Krepi.Proofs.Ipc.IpcEntryLemmas (endTail endDelivered_ok)
 
+variable {own : Homes}
+
 /-! ## The withdrawal -/
 
 /-- The withdrawal from thread slot `v` keeps the well-formed state,
-`State.Holds` and every committed transfer, writes no slot of the component
+the invariants and every committed transfer, writes no slot of the component
 and the capabilities, and leaves no loan to `v`. -/
 theorem withdrawChain_keeps {s s1 : State} {v : Nat} {now : UInt64} (hw : s.WellFormed)
-    (hh : s.Holds) (hv : v < s.threadCapacity) (h : s.withdrawChain v now = .ok s1) :
-    s1.WellFormed ∧ s1.Holds ∧ (s.TransfersCommitted → s1.TransfersCommitted) ∧ s1.caps = s.caps ∧
-      s1.endpoints = s.endpoints ∧ s1.threads = s.threads ∧ ∀ x, s1.ledger.lentAt x ≠ some v := by
+    (hh : HoldsFor own s) (hv : v < s.threadCapacity) (h : s.withdrawChain v now = .ok s1) :
+    s1.WellFormed ∧ HoldsFor own s1 ∧ (s.TransfersCommitted → s1.TransfersCommitted) ∧
+      s1.caps = s.caps ∧ s1.endpoints = s.endpoints ∧ s1.threads = s.threads ∧
+      ∀ x, s1.ledger.lentAt x ≠ some v := by
   obtain ⟨f1, f2, f3, f4, f5, f6, f7, f8, f9⟩ := withdrawChain_frame h
   have hnl : ∀ x, s1.ledger.lentAt x ≠ some v := by
     rcases withdrawChain_ok h with ⟨hn, hs⟩ | ⟨last, c, -, -, hf, hq⟩
@@ -129,12 +132,13 @@ theorem endTail_views {s s' : State} {c v : Nat} (hw : s.WellFormed) (hc : c < s
     | (rw [(hr x).2.2 hx]; simp only [modifyReply_reads])
 
 /-- `endTail` of the delivered call of `c` on a state where no loan names its
-server keeps the well-formed state, `State.Holds` and every committed
+server keeps the well-formed state, the invariants and every committed
 transfer. -/
-theorem endTail_keeps {s : State} {c : Nat} (hw : s.WellFormed) (hh : s.Holds)
+theorem endTail_keeps {s : State} {c : Nat} (hw : s.WellFormed) (hh : HoldsFor own s)
     (hd : (s.replyAt c).call = .delivered) (hnl : ∀ x, s.ledger.lentAt x ≠ some (s.serverOf c))
     r p wake :
-    (endTail s c (s.serverOf c) r p wake).WellFormed ∧ (endTail s c (s.serverOf c) r p wake).Holds ∧
+    (endTail s c (s.serverOf c) r p wake).WellFormed ∧
+      HoldsFor own (endTail s c (s.serverOf c) r p wake) ∧
       (s.TransfersCommitted → (endTail s c (s.serverOf c) r p wake).TransfersCommitted) := by
   obtain ⟨hR, hO, ⟨hQ, hQ2⟩, ⟨hRW, hRW2⟩, hC, hWB, hS, hL, hA, hRH⟩ := hh
   have hc : c < s.threadCapacity := lt_of_call hw (by rw [hd]; simp)
@@ -205,7 +209,7 @@ theorem endTail_keeps {s : State} {c : Nat} (hw : s.WellFormed) (hh : s.Holds)
     rw [htab, hsrc]; exact hQ2 x (hcap ▸ hx) h1
   · rw [htab] at hj
     have hrw := hRW j hj
-    simp only [State.receiverWaits] at hrw ⊢
+    simp only [receiverWaitsFor] at hrw ⊢
     rw [hE]
     cases hrv : (s.endpointAt j).receiver with
     | none => rfl
@@ -214,7 +218,7 @@ theorem endTail_keeps {s : State} {c : Nat} (hw : s.WellFormed) (hh : s.Holds)
       simp only [Option.all_some, Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] at hrw
       have hrc : rv ≠ c := by rintro rfl; rw [hkc] at hrw; exact absurd hrw.1.1.1.1.1.2 (by simp)
       simp only [Option.all_some, Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none,
-        State.waitsOn, hWx rv hrc, eL, hsvn rv hrw.1.2, ownerOf_of_table htab]
+        State.waitsOn, hWx rv hrc, eL, hsvn rv hrw.1.2]
       simpa [State.waitsOn] using And.intro hrw.1.1 hrw.2
   · have hxc : x ≠ c := by rintro rfl; rw [hkc'] at hk; cases hk
     rw [hWx x hxc] at hk ⊢
@@ -258,7 +262,7 @@ theorem endTail_keeps {s : State} {c : Nat} (hw : s.WellFormed) (hh : s.Holds)
     have h0 := hRH p hp e he
     by_cases hoc : e.object.slot.toNat = c
     · have hgc : (s'.replyAt c).generation = (s.replyAt c).generation + 1 := by rw [eG]; simp
-      simp only [State.replyHeld, hoc, hgc, hcc, threadRef_of_table htab, Bool.and_eq_true,
+      simp only [State.replyHeldIn, hoc, hgc, hcc, threadRef_of_table htab, Bool.and_eq_true,
         Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, bne_iff_ne, ne_eq, beq_iff_eq,
         reduceCtorEq, false_and, or_false] at h0 ⊢
       refine ⟨h0.1, ?_⟩
@@ -266,20 +270,19 @@ theorem endTail_keeps {s : State} {c : Nat} (hw : s.WellFormed) (hh : s.Holds)
       · exact Or.inl h
       · refine Or.inr ⟨by rw [hg]; omega, fun h2 => ?_⟩
         have := congrArg UInt64.toNat h2; rw [hg] at this; omega
-    · have : s'.replyHeld p e = s.replyHeld p e := by
-        simp only [State.replyHeld, eG, eC, hoc, ↓reduceIte, hsrv, ownerOf_of_table htab,
-          threadRef_of_table htab]
+    · have : s'.replyHeldIn own p e = s.replyHeldIn own p e := by
+        simp only [State.replyHeldIn, eG, eC, hoc, ↓reduceIte, hsrv, threadRef_of_table htab]
       rw [this]; exact h0
 
 /-! ## The end of a delivered call -/
 
 /-- The end of the delivered call of any thread slot `c`, with any results,
-pause and wake, keeps the well-formed state, `State.Holds` and every
+pause and wake, keeps the well-formed state, the invariants and every
 committed transfer. -/
 theorem endDelivered_keeps {s s' : State} {c : Nat} {r p wake now} (hw : s.WellFormed)
-    (hh : s.Holds) (hd : (s.replyAt c).call = .delivered)
+    (hh : HoldsFor own s) (hd : (s.replyAt c).call = .delivered)
     (h : s.endDelivered c r p wake now = .ok s') :
-    s'.WellFormed ∧ s'.Holds ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
+    s'.WellFormed ∧ HoldsFor own s' ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   obtain ⟨s1, h1, rfl⟩ := endDelivered_ok h
   have hc : c < s.threadCapacity := lt_of_call hw (by rw [hd]; simp)
   have hv : s.serverOf c < s.threadCapacity := by

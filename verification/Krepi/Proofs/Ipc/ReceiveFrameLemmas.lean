@@ -33,9 +33,11 @@ namespace Krepi.Proofs.Ipc.ReceiveFrameLemmas
 open Krepi.Spec.Ipc
 open Krepi.Spec.Capabilities (Found)
 open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok exc_mapError_ok exc_throw_bind_ne)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
 open Krepi.Proofs.Ipc.IpcDeliverLemmas (ThreadsKept reads_of_threadsKept)
 open Krepi.Proofs.Ipc.QueueLemmas
+
+variable {own : Homes}
 
 /-! ## The checks of a receive -/
 
@@ -90,8 +92,8 @@ theorem lookup_facts {s : State} {p : Party} {hd : UInt64} {f : Found}
 /-- What the receive of `p` on endpoint slot `i` needs of a state while it
 takes calls: `p` runs, is the bound thread of the endpoint and serves no
 call, and the endpoint is of the pool. -/
-structure Ready (s : State) (p : Party) (i : Nat) : Prop where
-  runs : s.PartyRuns p
+structure Ready (own : Homes) (s : State) (p : Party) (i : Nat) : Prop where
+  runs : s.PartyRunsIn own p
   bound : (s.endpointAt i).bound = p.thread
   serving : (s.replyAt p.thread.slot.toNat).serving = none
   lt : i < s.table.capacity .endpoint
@@ -122,15 +124,15 @@ theorem waits_keep {s s' : State} {a : Nat} (hcap : s'.threadCapacity = s.thread
 
 /-- A state with the tables of `s`, its servings, calls, generations and
 loans, whose delivered calls keep their servers, keeps `ServingMatches`,
-`LoansFollowCalls` and `RepliesHeld`. -/
+`LoansFollowCalls` and `RepliesHeldIn`. -/
 theorem served_keep {s s' : State} (hcaps : s'.caps = s.caps)
     (hr : ∀ x, (s'.replyAt x).serving = (s.replyAt x).serving ∧
       (s'.replyAt x).call = (s.replyAt x).call ∧
       (s'.replyAt x).generation = (s.replyAt x).generation)
     (hsrv : ∀ x, (s.replyAt x).call = .delivered → s'.serverOf x = s.serverOf x)
     (hl : ∀ x, s'.ledger.lentAt x = s.ledger.lentAt x)
-    (hS : s.ServingMatches) (hL : s.LoansFollowCalls) (hRH : s.RepliesHeld) :
-    s'.ServingMatches ∧ s'.LoansFollowCalls ∧ s'.RepliesHeld := by
+    (hS : s.ServingMatches) (hL : s.LoansFollowCalls) (hRH : s.RepliesHeldIn own) :
+    s'.ServingMatches ∧ s'.LoansFollowCalls ∧ s'.RepliesHeldIn own := by
   have htab : s'.table = s.table := by simp [State.table, hcaps]
   have hcap : s'.threadCapacity = s.threadCapacity := by simp [State.threadCapacity, htab]
   refine ⟨fun c hc => ⟨?_, fun h => ?_⟩, fun c hc => ?_, fun p hp e he => ?_⟩
@@ -154,7 +156,7 @@ theorem served_keep {s s' : State} (hcaps : s'.caps = s.caps)
       rw [(hr c).2.1, hsrv c this.1]; exact this
   · rw [hcaps] at hp he
     exact IpcDeliverLemmas.replyHeld_mono (hRH p hp e he) (threadRef_of_table htab)
-      (ownerOf_of_table htab) (hr _).2.2 fun hd => ⟨by rw [(hr _).2.1]; exact hd, hsrv _ hd⟩
+      (hr _).2.2 fun hd => ⟨by rw [(hr _).2.1]; exact hd, hsrv _ hd⟩
 
 /-- A state with the thread pool and the bound threads of `s`, whose calls
 are live where those of `s` are, with the same sources, keeps
@@ -201,23 +203,23 @@ theorem queues_of {e s' : State} {a : Nat} (hw' : s'.WellFormed) (hQ : e.QueuesL
 /-- A state whose endpoints are those of `e`, and whose every thread that
 waits in a receive in either has the wait and reply record that it has in
 `e`, has the receivers of `e`. -/
-theorem receivers_of {e s' : State} (hRW : e.ReceiversWait)
+theorem receivers_of {e s' : State} (hRW : ReceiversWaitFor own e)
     (hcap : s'.threadCapacity = e.threadCapacity)
     (hcape : s'.table.capacity .endpoint = e.table.capacity .endpoint)
-    (hown : s'.ownerOf = e.ownerOf) (hE : ∀ j, s'.endpointAt j = e.endpointAt j)
+    (hE : ∀ j, s'.endpointAt j = e.endpointAt j)
     (hx : ∀ x, ((e.waitAt x).kind = .receive ∨ (s'.waitAt x).kind = .receive) →
       s'.waitAt x = e.waitAt x ∧ s'.replyAt x = e.replyAt x) :
-    s'.ReceiversWait := by
+    ReceiversWaitFor own s' := by
   refine ⟨fun j hj => ?_, fun x hx' hk => ?_⟩
   · have := hRW.1 j (hcape ▸ hj)
-    simp only [State.receiverWaits, hE] at this ⊢
+    simp only [receiverWaitsFor, hE] at this ⊢
     cases hrv : (e.endpointAt j).receiver with
     | none => rfl
     | some rv =>
       rw [hrv] at this
       simp only [Option.all_some, Bool.and_eq_true, beq_iff_eq, State.waitsOn] at this ⊢
       obtain ⟨e1, e2⟩ := hx rv (Or.inl this.1.1.1.1.1.2)
-      rw [e1, e2, hown]; exact this
+      rw [e1, e2]; exact this
   · obtain ⟨e1, -⟩ := hx x (Or.inr hk)
     rw [e1] at hk ⊢
     rw [hcape, hE]

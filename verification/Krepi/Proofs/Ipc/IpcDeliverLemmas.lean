@@ -1,6 +1,6 @@
 module
 
-public import Krepi.SpecProperties.Ipc.Invariants
+public import Krepi.Proofs.Ipc.HomesLemmas
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Capabilities.RemoveLemmas
 import Krepi.Proofs.Capabilities.CapTableLemmas
@@ -31,7 +31,7 @@ writes, for any caller slot `c` and receiver slot `r` of the pool:
   capability (`deliverCaps_entries`);
 - the thread slots of the caller and the receiver (`deliver_threadAt`) and
   the new loan (`deliver_lentAt`);
-- in any later state whose fields agree: `RepliesHeld`
+- in any later state whose fields agree: `RepliesHeldIn`
   (`deliver_repliesHeld`), `TransfersCommitted`
   (`deliver_transfersCommitted`), `ServingMatches`
   (`deliver_servingMatches`) and `LoansFollowCalls`
@@ -52,6 +52,8 @@ open Krepi.Proofs.Capabilities.CapTableLemmas (entry?_setEntry)
 open Krepi.Proofs.Ipc.IpcStateLemmas
 
 local notation "CState" => Krepi.Spec.Capabilities.State
+
+variable {own : Homes}
 
 /-! ## Reads of a thread slot through an update -/
 
@@ -489,22 +491,22 @@ theorem deliver_lentAt {s s1 : State} {c r : Nat} {cr rp : ObjectRef} {slots : U
 
 /-! ## Invariants after a delivery -/
 
-/-- `replyHeld` reads only the fields that `Keep` keeps. -/
+/-- `replyHeldIn` reads only the fields that `Keep` keeps. -/
 theorem replyHeld_keep (s : State) (p : Nat) {x y : Entry} (k : Keep x y) :
-    s.replyHeld p y = s.replyHeld p x := by
-  simp only [State.replyHeld, k.kind, k.filled, k.rights, k.1, k.object, k.badge, k.2.2.1]
+    s.replyHeldIn own p y = s.replyHeldIn own p x := by
+  simp only [State.replyHeldIn, k.kind, k.filled, k.rights, k.1, k.object, k.badge, k.2.2.1]
 
-/-- An entry keeps the rule of replies in a state with the same references and
-owners, whose reply record of its object keeps its generation and its
-delivered call with its server. -/
-theorem replyHeld_mono {s s' : State} {p : Nat} {e : Entry} (h : s.replyHeld p e = true)
-    (href : s'.threadRef = s.threadRef) (hown : s'.ownerOf = s.ownerOf)
+/-- An entry keeps the rule of replies in a state with the same references, whose
+reply record of its object keeps its generation and its delivered call with its
+server. -/
+theorem replyHeld_mono {s s' : State} {p : Nat} {e : Entry}
+    (h : s.replyHeldIn own p e = true) (href : s'.threadRef = s.threadRef)
     (hg : (s'.replyAt e.object.slot.toNat).generation = (s.replyAt e.object.slot.toNat).generation)
     (hd : (s.replyAt e.object.slot.toNat).call = .delivered →
       (s'.replyAt e.object.slot.toNat).call = .delivered ∧
         s'.serverOf e.object.slot.toNat = s.serverOf e.object.slot.toNat) :
-    s'.replyHeld p e = true := by
-  simp only [State.replyHeld, href, hown, hg, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+    s'.replyHeldIn own p e = true := by
+  simp only [State.replyHeldIn, href, hg, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
     bne_iff_ne, ne_eq, beq_iff_eq] at h ⊢
   refine ⟨h.1, ?_⟩
   rcases h.2 with h2 | ⟨h2, h3 | ⟨h3, h4⟩⟩
@@ -527,11 +529,11 @@ theorem mem_of_entry? {a : CState} {p i : Nat} {e : Entry} (h : a.entry? p i = s
 
 /-- The usable reply capabilities of a state where replies are held hold REPLY
 alone. -/
-theorem reply_rights {s : State} (hRH : s.RepliesHeld) {p i : Nat} {x : Entry}
+theorem reply_rights {s : State} (hRH : s.RepliesHeldIn own) {p i : Nat} {x : Entry}
     (hx : s.caps.entry? p i = some x) (hk : x.kind = .reply) (hs : x.state = .usable) :
     x.rights.toNat ≤ 1 := by
   have := hRH p (mem_of_entry? hx).1 x (mem_of_entry? hx).2
-  simp only [State.replyHeld, hk, Entry.filled, hs, Bool.and_eq_true, Bool.or_eq_true,
+  simp only [State.replyHeldIn, hk, Entry.filled, hs, Bool.and_eq_true, Bool.or_eq_true,
     Bool.not_eq_true', beq_self_eq_true, Bool.and_self, Bool.not_true, Bool.false_eq_true,
     false_or, Krepi.Spec.Capabilities.Rights.holds, Krepi.Spec.Capabilities.kindRights,
     beq_iff_eq] at this
@@ -541,37 +543,36 @@ theorem reply_rights {s : State} (hRH : s.RepliesHeld) {p i : Nat} {x : Entry}
 
 /-- The tables after a delivery from the caller `c`, with its reference and its
 generation, in any later state `s'` with the capability state of the
-delivery, the same references, owners and generations, the call of `c`
-delivered to a server whose owner is the process `rp` of the new reply
-capability, and every other delivered call kept with its server: replies
-held. -/
+delivery, the same references and generations, the call of `c` delivered to a
+server whose thread is of the process `rp` of the new reply capability, and
+every other delivered call kept with its server: replies held. -/
 theorem deliver_repliesHeld {s s' : State} {caps' : CState} {procOf : EntryRef → ObjectRef}
     {rp cr : ObjectRef} {slots : UInt64 × UInt64} {g rh th : UInt64} {t : Option QueuedTransfer}
     {ks : List Krepi.Spec.Capabilities.Key} {c : Nat}
     (h : deliverCaps s.caps procOf rp cr slots g t = .ok (caps', rh, th, ks))
-    (hw : s.WellFormed) (hRH : s.RepliesHeld) (hcaps : s'.caps = caps')
-    (href : s'.threadRef = s.threadRef) (hown : s'.ownerOf = s.ownerOf)
+    (hw : s.WellFormed) (hRH : s.RepliesHeldIn own) (hcaps : s'.caps = caps')
+    (href : s'.threadRef = s.threadRef)
     (hgen : ∀ x, (s'.replyAt x).generation = (s.replyAt x).generation)
     (hold : ∀ x, x ≠ c → (s.replyAt x).call = .delivered →
       (s'.replyAt x).call = .delivered ∧ s'.serverOf x = s.serverOf x)
     (hc : c < s.threadCapacity) (hcr : cr = s.threadRef c) (hg : g = (s.replyAt c).generation)
     (hnd : (s.replyAt c).call ≠ .delivered) (hd : (s'.replyAt c).call = .delivered)
-    (ho : ∃ o, s'.ownerOf (s'.serverOf c) = some o ∧ o.slot.toNat = rp.slot.toNat ∧
+    (ho : ∃ o, own (s'.serverOf c) = some o ∧ o.slot.toNat = rp.slot.toNat ∧
       o.generation = rp.generation) :
-    s'.RepliesHeld := by
+    s'.RepliesHeldIn own := by
   have he := deliverCaps_entries h hw.1 fun _ _ _ hx hk hs => reply_rights hRH hx hk hs
   subst hcaps
   intro p _ y hy
   obtain ⟨i, hi⟩ := entry?_of_mem hy
   rcases (he p i y hi).1 with ⟨x, hx, k⟩ | hk | ⟨h1, h2, h3, h4, h5, h6, h7⟩
   · rw [replyHeld_keep _ _ k]
-    exact replyHeld_mono (hRH p (mem_of_entry? hx).1 x (mem_of_entry? hx).2) href hown (hgen _)
+    exact replyHeld_mono (hRH p (mem_of_entry? hx).1 x (mem_of_entry? hx).2) href (hgen _)
       fun hdx => hold _ (fun hxc => hnd (hxc ▸ hdx)) hdx
-  · simp [State.replyHeld, hk]
+  · simp [State.replyHeldIn, hk]
   · obtain ⟨o, ho1, ho2, ho3⟩ := ho
     subst hcr hg
     have hcs : (s.threadRef c).slot.toNat = c := threadRef_slot hc
-    simp only [State.replyHeld, h1, h2, h4, h5, h6, h7, hcs, href, hgen, hd, ho1, Entry.filled,
+    simp only [State.replyHeldIn, h1, h2, h4, h5, h6, h7, hcs, href, hgen, hd, ho1, Entry.filled,
       Krepi.Spec.Capabilities.Rights.holds, Krepi.Spec.Capabilities.kindRights]
     simp [ho2, ho3, h3]
 
@@ -580,7 +581,7 @@ theorem deliver_transfersCommitted {s s' : State} {caps' : CState} {procOf : Ent
     {rp cr : ObjectRef} {slots : UInt64 × UInt64} {g rh th : UInt64} {t : Option QueuedTransfer}
     {ks : List Krepi.Spec.Capabilities.Key}
     (h : deliverCaps s.caps procOf rp cr slots g t = .ok (caps', rh, th, ks))
-    (hw : s.WellFormed) (hRH : s.RepliesHeld) (hTC : s.TransfersCommitted)
+    (hw : s.WellFormed) (hRH : s.RepliesHeldIn own) (hTC : s.TransfersCommitted)
     (hcaps : s'.caps = caps') : s'.TransfersCommitted := by
   have he := deliverCaps_entries h hw.1 fun _ _ _ hx hk hs => reply_rights hRH hx hk hs
   subst hcaps

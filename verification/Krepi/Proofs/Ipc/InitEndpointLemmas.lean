@@ -1,6 +1,6 @@
 module
 
-public import Krepi.SpecProperties.Ipc.Invariants
+public import Krepi.Proofs.Ipc.HomesLemmas
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.IpcStateLemmas
 import Krepi.Proofs.BudgetLedger.StateLemmas
@@ -11,9 +11,9 @@ import Krepi.Proofs.BudgetLedger.StateLemmas
 `init_endpoint` that succeeds writes the slot of the endpoint alone
 (`initEndpoint_ok`). On a slot that no thread uses, which its premise
 `State.EndpointUnused` gives, no call, receive or walk reads that slot, so
-the entry keeps the state well-formed, every functional invariant and every
-committed transfer (`initEndpoint_wellFormed`, `initEndpoint_holds`,
-`initEndpoint_transfersCommitted`).
+the entry keeps the state well-formed, every functional invariant over any
+processes of the threads and every committed transfer (`initEndpoint_wellFormed`,
+`initEndpoint_keepsFor`, `initEndpoint_transfersCommitted`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -24,7 +24,9 @@ namespace Krepi.Proofs.Ipc.InitEndpointLemmas
 
 open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (ObjectRef)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
+
+variable {own : Homes}
 
 /-- `init_endpoint` that succeeds: the thread resolves, and the slot of the
 endpoint holds the thread with an empty queue and no receiver. -/
@@ -52,8 +54,8 @@ theorem initEndpoint_wellFormed {s s' : State} (hw : s.WellFormed)
   · exact hw.2.2.2.2.2.2.1 e he
   · rfl
 
-theorem initEndpoint_holds {s s' : State} (hw : s.WellFormed) (hh : s.Holds)
-    (h : State.Step .initEndpoint s s') : s'.Holds := by
+theorem initEndpoint_keepsFor {s s' : State} (hw : s.WellFormed) (hh : HoldsFor own s)
+    (h : State.Step .initEndpoint s s') : HoldsFor own s' := by
   obtain ⟨ep, t, hu, h⟩ := h
   obtain ⟨-, rfl⟩ := initEndpoint_ok h
   obtain ⟨hR, hO, ⟨hQ, hQ2⟩, ⟨hRW, hRW2⟩, hC, hWB, hS, hL, hA, hRH⟩ := hh
@@ -92,12 +94,12 @@ theorem initEndpoint_holds {s s' : State} (hw : s.WellFormed) (hh : s.Holds)
       exact this
   · by_cases hji : j = i ∧ i < s.endpoints.length
     · obtain ⟨rfl, hl⟩ := hji
-      simp [State.receiverWaits, endpointAt_setEndpoint_self _ hl]
+      simp [receiverWaitsFor, endpointAt_setEndpoint_self _ hl]
     · have hj' : (s.setEndpoint i ⟨t, none, none, none⟩).endpointAt j = s.endpointAt j := by
         simp [endpointAt_setEndpoint, hji]
       have := hRW j hj
-      simp only [State.receiverWaits, State.waitsOn, setEndpoint_waitAt, setEndpoint_replyAt,
-        setEndpoint_ownerOf, hj'] at this ⊢
+      simp only [receiverWaitsFor, State.waitsOn, setEndpoint_waitAt, setEndpoint_replyAt, hj']
+        at this ⊢
       exact this
   · obtain ⟨h1, h2⟩ := hRW2 r hr hk
     have hn : (s.waitAt r).source.slot.toNat ≠ i := fun he =>
@@ -142,8 +144,9 @@ theorem initEndpoint_holds {s s' : State} (hw : s.WellFormed) (hh : s.Holds)
       · simp [hlv]
     rw [setEndpoint_threadCapacity, walkEnds_congr hst]
     exact hA j hj
-  · have heq : (s.setEndpoint i ⟨t, none, none, none⟩).replyHeld p e = s.replyHeld p e := by
-      simp only [State.replyHeld, setEndpoint_replyAt, setEndpoint_threadRef, setEndpoint_ownerOf]
+  · have heq : (s.setEndpoint i ⟨t, none, none, none⟩).replyHeldIn own p e =
+        s.replyHeldIn own p e := by
+      simp only [State.replyHeldIn, setEndpoint_replyAt, setEndpoint_threadRef]
       by_cases hd : (s.replyAt e.object.slot.toNat).call = .delivered
       · rw [hsrv (lt_of_call hw (by rw [hd]; simp)) (by rw [hd]; simp)]
         rfl
@@ -152,6 +155,13 @@ theorem initEndpoint_holds {s s' : State} (hw : s.WellFormed) (hh : s.Holds)
         rfl
     rw [heq]
     exact hRH p hp e he
+
+/-- `initEndpoint_keepsFor` over the owners of the thread slots. -/
+theorem initEndpoint_holds {s s' : State} (hw : s.WellFormed) (hh : s.Holds)
+    (h : State.Step .initEndpoint s s') : s'.Holds := by
+  refine holds_of_for ?_ (initEndpoint_keepsFor hw hh h)
+  obtain ⟨_, _, -, h⟩ := h
+  rw [(initEndpoint_ok h).2, setEndpoint_ownerOf]
 
 theorem initEndpoint_transfersCommitted {s s' : State} (ht : s.TransfersCommitted)
     (h : State.Step .initEndpoint s s') : s'.TransfersCommitted := by

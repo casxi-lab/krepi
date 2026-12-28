@@ -20,9 +20,11 @@ Mathlib is imported so that the gate counts the heartbeats of each theorem.
 namespace Krepi.Proofs.Ipc.EndReceiveLemmas
 
 open Krepi.Spec.Ipc
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
 open Krepi.Proofs.Ipc.QueueLemmas
 open Krepi.Proofs.Ipc.EndQueuedLemmas
+
+variable {own : Homes}
 
 /-- The end of a receive: the receiver cleared, the slots cleared, then
 `wakeTail`. -/
@@ -32,11 +34,11 @@ theorem endReceive_eq (s : State) (r : Nat) res p wake :
         fun x => { x with slots := none }) r res p wake := rfl
 
 /-- The end of the receive of any thread slot `r` that waits in one, with
-any results, pause and wake, keeps the well-formed state, `State.Holds` and
+any results, pause and wake, keeps the well-formed state, the invariants and
 every committed transfer. -/
-theorem endReceive_keeps {s : State} {r : Nat} (hw : s.WellFormed) (hh : s.Holds)
+theorem endReceive_keeps {s : State} {r : Nat} (hw : s.WellFormed) (hh : HoldsFor own s)
     (hk : (s.waitAt r).kind = .receive) res p wake :
-    (s.endReceive r res p wake).WellFormed ∧ (s.endReceive r res p wake).Holds ∧
+    (s.endReceive r res p wake).WellFormed ∧ HoldsFor own (s.endReceive r res p wake) ∧
       (s.TransfersCommitted → (s.endReceive r res p wake).TransfersCommitted) := by
   obtain ⟨hR, hO, ⟨hQ, hQ2⟩, ⟨hRW, hRW2⟩, hC, hWB, hS, hL, hA, hRH⟩ := hh
   have hr : r < s.threadCapacity := lt_of_kind hw (by rw [hk]; simp)
@@ -142,7 +144,7 @@ theorem endReceive_keeps {s : State} {r : Nat} (hw : s.WellFormed) (hh : s.Holds
   · rw [hcall] at h1; rw [htab, hsrc]; exact hQ2 x (hcap ▸ hx) h1
   · rw [htab] at hj
     have hrw := hRW j hj
-    simp only [State.receiverWaits] at hrw ⊢
+    simp only [receiverWaitsFor] at hrw ⊢
     rw [hE]
     by_cases hjj : j = j0
     · simp [hjj]
@@ -155,8 +157,7 @@ theorem endReceive_keeps {s : State} {r : Nat} (hw : s.WellFormed) (hh : s.Holds
           rintro rfl
           simp only [Option.all_some, Bool.and_eq_true, beq_iff_eq, State.waitsOn] at hrw
           exact hjj (hrw.1.1.1.1.2.symm.trans hjr)
-        simp only [Option.all_some, State.waitsOn, hWx rv hrr, hRx, hrr, ↓reduceIte,
-          ownerOf_of_table htab]
+        simp only [Option.all_some, State.waitsOn, hWx rv hrr, hRx, hrr, ↓reduceIte]
         simpa [State.waitsOn] using hrw
   · have hxr : x ≠ r := by rintro rfl; rw [hkr] at hk'; cases hk'
     rw [hWx x hxr] at hk' ⊢

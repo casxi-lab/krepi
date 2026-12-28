@@ -22,7 +22,7 @@ of the caller (`block_view`). The frame of a call that blocks its caller
 (`CallFrame`): the thread pool, the bound threads and the sources, calls and
 generations of the other threads kept, the other threads keeping their wait
 and scheduling state or ending a wait without a call, and the caller waiting
-in a live call on the endpoint, blocked. From the frame follow the owners
+in a live call on the endpoint, blocked. From the frame follow the processes
 distinct, the calls waiting, the waits blocking and, after the check of the
 cycle, the calls without a cycle; and, for a call that delivers nothing, the
 served calls, the loans and the reply capabilities.
@@ -38,16 +38,19 @@ open Krepi.Spec.Ipc
 open Krepi.Spec.Objects (ObjectRef)
 open Krepi.Spec.Capabilities (Entry EntryRef Checks Found)
 open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.HomesLemmas (HoldsFor)
 open Krepi.Proofs.Ipc.IpcDeliverLemmas (ThreadsKept reads_of_threadsKept setRun_replyAt
   setRun_waitAt setRun_run)
 
 local notation "CState" => Krepi.Spec.Capabilities.State
 
+variable {own : Homes}
+
 /-! ## The caller and the endpoint -/
 
 /-- The caller of an entry by a thread: in the thread pool, the reference of
 its slot, without a call, and waiting in neither a call nor a receive. -/
-theorem party_facts {s : State} {p : Party} (hh : s.Holds) (hp : s.PartyRuns p) :
+theorem party_facts {s : State} {p : Party} (hh : HoldsFor own s) (hp : s.PartyRunsIn own p) :
     p.thread.slot.toNat < s.threadCapacity ∧ s.threadRef p.thread.slot.toNat = p.thread ∧
       (s.replyAt p.thread.slot.toNat).call = .none ∧
       (s.waitAt p.thread.slot.toNat).kind ≠ .call ∧
@@ -269,12 +272,8 @@ theorem serverOf_c (hf : CallFrame s s' c i) :
     s'.serverOf c = (s.endpointAt i).bound.slot.toNat := by
   simp only [State.serverOf, hf.sourceC, hf.bound]
 
-theorem ownersDistinct (hf : CallFrame s s' c i) (hO : s.OwnersDistinct) : s'.OwnersDistinct := by
-  obtain ⟨hcap, -, hown, -⟩ := reads_of_threadsKept hf.table
-  intro a ha b hb
-  rw [hcap] at ha hb
-  rw [hown]
-  exact hO a ha b hb
+theorem homesDistinct (hf : CallFrame s s' c i) (hO : s.HomesDistinct own) :
+    s'.HomesDistinct own := fun a ha b hb => hO a (hf.cap ▸ ha) b (hf.cap ▸ hb)
 
 theorem callsWait (hf : CallFrame s s' c i) (hC : s.CallsWait)
     (hg : (s.replyAt c).generation.toNat ≠ GENERATION_LIMIT) : s'.CallsWait := by
@@ -369,12 +368,12 @@ theorem loansFollowCalls (hf : CallFrame s s' c i) (hL : s.LoansFollowCalls)
     exact this
 
 /-- The reply capabilities after a call that keeps the tables. -/
-theorem repliesHeld (hf : CallFrame s s' c i) (hRH : s.RepliesHeld)
-    (hcaps : s'.caps = s.caps) (hn : (s.replyAt c).call = .none) : s'.RepliesHeld := by
-  obtain ⟨-, href, hown, -⟩ := reads_of_threadsKept hf.table
+theorem repliesHeld (hf : CallFrame s s' c i) (hRH : s.RepliesHeldIn own)
+    (hcaps : s'.caps = s.caps) (hn : (s.replyAt c).call = .none) : s'.RepliesHeldIn own := by
+  obtain ⟨-, href, -⟩ := reads_of_threadsKept hf.table
   intro p hp e he
   rw [hcaps] at hp he
-  refine IpcDeliverLemmas.replyHeld_mono (hRH p hp e he) href hown (hf.gen _) fun hd => ?_
+  refine IpcDeliverLemmas.replyHeld_mono (hRH p hp e he) href (hf.gen _) fun hd => ?_
   have hxc : e.object.slot.toNat ≠ c := fun h => by rw [h, hn] at hd; cases hd
   exact ⟨by rw [hf.call _ hxc]; exact hd, hf.serverOf hxc⟩
 

@@ -1,6 +1,6 @@
 module
 
-public import Krepi.SpecProperties.Ipc.Invariants
+public import Krepi.Proofs.Ipc.HomesLemmas
 import Mathlib.Util.CountHeartbeats
 public import Krepi.Proofs.Ipc.QueueLemmas
 public import Krepi.Proofs.Ipc.IpcWalkLemmas
@@ -14,7 +14,7 @@ whose calls are kept or ended (`wf_of`, `calls_keep`, `acyclic_of_calls`,
 `queueOk_congr`); the queue by position (`linked_iff`, `prevLinked_iff`);
 the unlink of a thread from a queue (`unlink_*`, with `unlink_queueOk`: the
 queue without the thread is linked); and the end of a queued call
-(`endQueued_keeps`), which `settle`, `drain_step` and each refused delivery
+(`endQueued_keepsFor`), which `settle`, `drain_step` and each refused delivery
 of `receive` make.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
@@ -26,8 +26,10 @@ namespace Krepi.Proofs.Ipc.EndQueuedLemmas
 
 open Krepi.Spec.Ipc
 open Krepi.Spec.Capabilities (EntryRef)
-open Krepi.Proofs.Ipc.IpcStateLemmas
+open Krepi.Proofs.Ipc.IpcStateLemmas Krepi.Proofs.Ipc.HomesLemmas
 open Krepi.Proofs.Ipc.QueueLemmas
+
+variable {own : Homes}
 
 /-! ## The writes after the end of a wait -/
 
@@ -136,15 +138,15 @@ theorem serverOf_eq {s s' : State} (hsrc : ∀ x, (s'.waitAt x).source = (s.wait
 
 /-- A state with the capabilities of `s`, the same servers, served calls and
 generations, every call kept or a queued call ended, and every loan kept or
-forgotten keeps `ServingMatches`, `LoansFollowCalls` and `RepliesHeld`. -/
+forgotten keeps `ServingMatches`, `LoansFollowCalls` and `RepliesHeldIn`. -/
 theorem calls_keep {s s' : State} (hcaps : s'.caps = s.caps) (hsrv : s'.serverOf = s.serverOf)
     (hr : ∀ x, (s'.replyAt x).serving = (s.replyAt x).serving ∧
       (s'.replyAt x).generation = (s.replyAt x).generation ∧
       ((s'.replyAt x).call = (s.replyAt x).call ∨
         (s.replyAt x).call = .queued ∧ (s'.replyAt x).call = .none))
     (hl : ∀ x, s'.ledger.lentAt x = none ∨ s'.ledger.lentAt x = s.ledger.lentAt x)
-    (hS : s.ServingMatches) (hL : s.LoansFollowCalls) (hRH : s.RepliesHeld) :
-    s'.ServingMatches ∧ s'.LoansFollowCalls ∧ s'.RepliesHeld := by
+    (hS : s.ServingMatches) (hL : s.LoansFollowCalls) (hRH : s.RepliesHeldIn own) :
+    s'.ServingMatches ∧ s'.LoansFollowCalls ∧ s'.RepliesHeldIn own := by
   have htab : s'.table = s.table := by simp [State.table, hcaps]
   have hcap : s'.threadCapacity = s.threadCapacity := by simp [State.threadCapacity, htab]
   have hd : ∀ x, ((s'.replyAt x).call == .delivered) = ((s.replyAt x).call == .delivered) :=
@@ -160,9 +162,9 @@ theorem calls_keep {s s' : State} (hcaps : s'.caps = s.caps) (hsrv : s'.serverOf
   · rcases hl c with h | h
     · rw [h]; rfl
     · rw [h, hsrv]; simp only [hd]; exact hL c (hcap ▸ hc)
-  · have : s'.replyHeld p e = s.replyHeld p e := by
-      unfold State.replyHeld
-      rw [hsrv, ownerOf_of_table htab, threadRef_of_table htab]
+  · have : s'.replyHeldIn own p e = s.replyHeldIn own p e := by
+      unfold State.replyHeldIn
+      rw [hsrv, threadRef_of_table htab]
       simp only [hg, hd]
     rw [this]; exact hRH p (by rwa [hcaps] at hp) e (by rwa [hcaps] at he)
 
@@ -183,13 +185,13 @@ theorem acyclic_of_calls {s s' : State} (hcaps : s'.caps = s.caps)
     rw [liveThread_of_table htab, h]
     simp only [hsrc, hbd]
 
-/-- The owners and the committed transfers read the capabilities alone. -/
-theorem caps_keep {s s' : State} (hcaps : s'.caps = s.caps) (hO : s.OwnersDistinct) :
-    s'.OwnersDistinct ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
+/-- The thread capacity and the committed transfers read the capabilities alone. -/
+theorem caps_keep {s s' : State} (hcaps : s'.caps = s.caps) (hO : s.HomesDistinct own) :
+    s'.HomesDistinct own ∧ (s.TransfersCommitted → s'.TransfersCommitted) := by
   have htab : s'.table = s.table := by simp [State.table, hcaps]
   refine ⟨?_, fun ht => by unfold State.TransfersCommitted; rw [hcaps]; exact ht⟩
-  unfold State.OwnersDistinct
-  rw [ownerOf_of_table htab, show s'.threadCapacity = s.threadCapacity by
+  unfold State.HomesDistinct
+  rw [show s'.threadCapacity = s.threadCapacity by
     simp [State.threadCapacity, htab]]
   exact hO
 
@@ -461,11 +463,11 @@ theorem endQueued_views {s : State} {c : Nat} (hw : s.WellFormed) (hc : c < s.th
   · rw [(hr x).2.2 hx]; simp [u6]
 
 /-- The end of the queued call of any thread slot `c`, with any results,
-pause and wake, keeps the well-formed state, `State.Holds` and the committed
+pause and wake, keeps the well-formed state, the invariants and the committed
 transfers. -/
-theorem endQueued_keeps {s : State} {c : Nat} (hw : s.WellFormed) (hh : s.Holds)
+theorem endQueued_keepsFor {s : State} {c : Nat} (hw : s.WellFormed) (hh : HoldsFor own s)
     (hq : (s.replyAt c).call = .queued) r p wake :
-    (s.endQueued c r p wake).WellFormed ∧ (s.endQueued c r p wake).Holds ∧
+    (s.endQueued c r p wake).WellFormed ∧ HoldsFor own (s.endQueued c r p wake) ∧
       (s.TransfersCommitted → (s.endQueued c r p wake).TransfersCommitted) := by
   obtain ⟨hR, hO, ⟨hQ, hQ2⟩, ⟨hRW, hRW2⟩, hC, hWB, hS, hL, hA, hRH⟩ := hh
   have hc : c < s.threadCapacity := lt_of_call hw (by rw [hq]; simp)
@@ -565,7 +567,7 @@ theorem endQueued_keeps {s : State} {c : Nat} (hw : s.WellFormed) (hh : s.Holds)
     rw [htab, hsrc]; exact hQ2 x (hcap ▸ hx) h1
   · rw [htab] at hj
     have hrw := hRW j hj
-    simp only [State.receiverWaits] at hrw ⊢
+    simp only [receiverWaitsFor] at hrw ⊢
     rw [(hbd j).2]
     cases hrv : (s.endpointAt j).receiver with
     | none => rfl
@@ -577,8 +579,7 @@ theorem endQueued_keeps {s : State} {c : Nat} (hw : s.WellFormed) (hh : s.Holds)
         rw [h] at hrw; simp [Option.isNone_iff_eq_none, hf] at hrw
       have hrc : rv ≠ c := fun h => by rw [h] at hrw; simp [hkc0] at hrw
       rw [hE, hue]
-      simp only [hji, ↓reduceIte, Option.all_some, State.waitsOn, hRx rv hrc, hW rv hrc,
-        ownerOf_of_table htab]
+      simp only [hji, ↓reduceIte, Option.all_some, State.waitsOn, hRx rv hrc, hW rv hrc]
       simpa [State.waitsOn] using hrw
   · intro x hx hk
     have hxc : x ≠ c := by rintro rfl; rw [hkc] at hk; cases hk
