@@ -637,8 +637,10 @@ the thread, once. The next wait of the thread on its wait set blocks.
   copies of them, two what the records of a state in which the invariants hold
   read as, and two that a premise of seven entries holds after the boot and
   after each write entry. The gate builds and audits the theorems and runs the
-  registered mutants of the target, which the proofs reject. The specification
-  of the component and its statements are proved. The target `ipc` proves the
+  registered mutants of the target, which the proofs reject. The statements of
+  the component are proved but for two, which are planned: that the premise
+  stays when a notification slot is released with an empty queue or is
+  occupied. The target `ipc` proves the
   function that reads a wait and those that write back and drop the copies. No
   theorem covers the constructors of the state and of the copies, `Waits::new`
   and `WaitCopies::new`; `Source::endpoint`; the functions of `ipc_rig`; or the

@@ -24,7 +24,7 @@ The registries `verification/targets.json`, `verification/models.json` and
 ([waivers](#waivers)). Eleven specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits, dispatch, creation and vm components, with their statements, all
-proved. The dispatch
+proved but twelve planned ones, ten of ipc and two of waits. The dispatch
 component has two planned targets, `dispatch` and `loader`, whose three roots
 do not exist yet, the creation component one, `creation`, of whose nine roots
 `boot_root` and `acknowledge` exist, and the vm component one, `vm`, whose
@@ -89,8 +89,9 @@ tools of Aeneas main through the steps of `cargo xtask formal canary` and
 records what they would break ([toolchain canary](#toolchain-canary)). The
 eight targets prove that the code of the device-tree, page-tables, objects,
 context, budget-ledger, capabilities, ipc and waits components refines their
-specifications, under the premises of their proof paths, and for six of the
-nine roots of ipc also under
+specifications, under the premises of their proof paths. For ipc that is nine
+of its ten roots, since `IpcCopies::finish` is not proved yet, and for six of
+the nine also under
 [assumptions](domains/ipc-waits/ipc/proof.md#assumptions) on the functions
 of the waits and scheduler components that they call, which no theorem of
 that target proves. The cases taken from the CAS project expect what the
@@ -5404,7 +5405,8 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   components; the rest of the kernel, its boot and board code, its assembly
   and its `unsafe` sites among it, is unverified and listed as open
   obligations. No target of the kernel takes a premise that another one
-  proves. The theorems of six of the nine roots of ipc hold if the
+  proves. The root `IpcCopies::finish` of ipc is not proved yet, and the
+  theorems of six of its other nine roots hold if the
   [assumptions](domains/ipc-waits/ipc/proof.md#assumptions) that they take
   do, eight in all, on functions of the waits and scheduler components,
   which the gate does not check: the target `waits` proves the propositions
