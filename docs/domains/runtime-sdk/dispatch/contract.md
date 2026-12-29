@@ -27,9 +27,9 @@ of a loaded image to the creation component; the parsing of ELF files to
 the loader of the runtime of EL0
 ([Application entry and CRT](../README.md#application-entry-and-crt));
 and the operation numbers, the registers of arguments and results and the
-numeric codes of errors to the ABI inventory (planned). The observable
-behaviour that these rules serve, with its evidence, is in the
-[requirements](requirements.md). The [specification](specification.md)
+numeric codes of errors to the ABI inventory, `kernel/abi/inventory.toml`.
+The observable behaviour that these rules serve, with its evidence, is in
+the [requirements](requirements.md). The [specification](specification.md)
 states the rules of the dispatch function and of load validation in Lean,
 and the [proof path](proof.md) plans the proof of the code against it.
 
@@ -42,13 +42,13 @@ and the [proof path](proof.md) plans the proof of the code against it.
   [composer of the return](../../memory/address-space/contract.md#terms);
   for the validation of loading requests and the loading part of the
   capacity record, they call the component the loading component.
-- **ABI inventory.** The committed inventory of the native operations
-  (planned): for each operation its number, the major version that added
-  it, the registers of its arguments and results and the codes of its
-  errors and outcomes
-  ([system calls](../../../architecture.md#system-calls-and-the-abi)),
-  which the dispatch table of the core and the ABI crate `krepi-abi` each
-  hold: the
+- **ABI inventory.** The committed inventory of the native operations,
+  `kernel/abi/inventory.toml`: for each operation its number, the major
+  version that added it, the registers of its arguments and results, its
+  rights and its errors, and for each status its value and its errors
+  ([system calls](../../../architecture.md#system-calls-and-the-abi)). The
+  dispatch table of the core and the ABI crate `krepi-abi` each hold the
+  part that they need. It is the
   [operation inventory](../README.md#the-operation-inventory) of the
   domain page. This page names the operations and fixes the rules of their
   dispatch.
@@ -65,11 +65,11 @@ and the [proof path](proof.md) plans the proof of the code against it.
 - **Operation.** A row of the dispatch table: a version and a number with
   the entry of a component that serves them and the argument registers that
   it uses, in the order that the ABI inventory gives. The **dispatch
-  table** is that of the running image: its production rows, and, in a
-  test build only, its diagnostic rows.
+  table** holds production rows alone: a test image serves its diagnostic
+  operations itself, before it enters the core.
 - **Status.** `OK`, the status of success, or the code of an error: of
   this page, or of the contract of an operation, which the ABI inventory
-  gives (planned).
+  maps to its status.
 - **Current thread.** The thread that a CPU runs, which the record of the
   CPU names, as the
   [address-space](../../memory/address-space/contract.md#terms) component
@@ -129,29 +129,29 @@ and the [proof path](proof.md) plans the proof of the code against it.
 
 ## Entry points
 
-The entries of the core are in the modules `dispatch` (planned) and `loader`
-of `krepi-kernel`. No entry of this page is an operation of the ABI
+The entries of the core are in the modules `dispatch` and `loader` of
+`krepi-kernel`. No entry of this page is an operation of the ABI
 inventory: `syscall` decodes every operation of the table, and each
 operation is the entry of its own component. The rights that each needs
 are listed in [Rights](#rights). The first row holds constants.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `dispatch::VERSION` (planned), `loader::IMAGE_BASE`, `IMAGE_END`, `MAX_WINDOW_PAGES`, `MAX_SEGMENTS` and `MAX_BUNDLE_PAGES` | Constants, host-testable | The entries of this page; the operations of the module `creation` that begin and commit a child (planned), for the image window and the segments of a plan; the ABI crate `krepi-abi`, which gives the version and `IMAGE_BASE` to EL0 (planned) | None | [Operation numbers and versions](#operation-numbers-and-versions), [The image window](#the-image-window), [Loading configuration](#loading-configuration) |
+| `dispatch::VERSION`, `loader::IMAGE_BASE`, `IMAGE_END`, `MAX_WINDOW_PAGES`, `MAX_SEGMENTS` and `MAX_BUNDLE_PAGES` | Constants, host-testable | The entries of this page; the operations of the module `creation` that begin and commit a child (planned), for the image window and the segments of a plan; the ABI crate `krepi-abi`, which gives the version and `IMAGE_BASE` to EL0 | None | [Operation numbers and versions](#operation-numbers-and-versions), [The image window](#the-image-window), [Loading configuration](#loading-configuration) |
 | `dispatch::entry` (planned), with the value types `dispatch::Event`, `dispatch::Transition` and `dispatch::Pending` | Write entry, host-testable; composes the entries of other components and gives plans | `el0_dispatch` of each kernel image (planned): at each exception taken from EL0, at an interrupt that is pending before a return, and at the wake of an idle CPU; the boot wiring, at an interrupt that is pending before the first return of the root | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
-| `dispatch::syscall` (planned), with the value type `dispatch::Call` | Function that writes nothing, host-testable | `dispatch::entry`, at each system call | None of its own: it decodes every operation of the table | [Operation numbers and versions](#operation-numbers-and-versions), [Rejection](#rejection), [Order of errors](#order-of-errors), [Rights](#rights) |
+| `dispatch::syscall`, with the value types `dispatch::Call` and `dispatch::Status` | Function that writes nothing, host-testable | `dispatch::entry` (planned), at each system call | None of its own: it decodes every operation of the table | [Operation numbers and versions](#operation-numbers-and-versions), [Rejection](#rejection), [Order of errors](#order-of-errors), [Rights](#rights) |
 | `dispatch::resume` (planned) | Write entry, host-testable; gives the next plan or the end of the transition | `el0_dispatch` (planned), after it has executed a plan that `entry` or `resume` gave, with the pending value of that plan | None | [The round trip of plans](#the-round-trip-of-plans) |
 | `dispatch::compose_return` (planned) | Write entry, host-testable; gives the return plan, the wait or, for a refused context of the root, the halt | `dispatch::entry` and `dispatch::resume`, at the end of every transition whose event or operation has not halted the system | None | [The return](#the-return) |
 | `loader::validate`, with `Plan::new` and the value types `loader::Plan`, `Segment`, `Step`, `Boot`, `Limits`, `Accepted` and `loader::Error` | Function that writes nothing, host-testable | `creation::spawn_segment`, for a segment; `creation::spawn_commit` (planned), for a commit; `creation::spawn_begin` (planned), with `Plan::new`, for the plan of an image; the boot wiring of QEMU virt, once, for the step `Limits`, after the checks of the object part and after `vm::check_config` (planned), and before it carves any storage; that of the Raspberry Pi 5 (planned) | None | [Load validation](#load-validation), [Loading configuration](#loading-configuration) |
 
 ## Extractability
 
-The module `dispatch` of the core (planned), in `kernel/src/dispatch.rs`
-(planned), follows the
+The module `dispatch` of the core, in `kernel/src/dispatch.rs` and the
+directory beside it, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the
 decoding of a system call with its dispatch table, the checks of the
-reserved and unused registers, the writing of results and the composition
-of a transition. It is in layer 9 of the
+reserved and unused registers, the status of each error and, planned, the
+writing of results and the composition of a transition. It is in layer 9 of the
 [module order](../../../architecture.md#module-order-in-the-core), above
 every other module of the core, and refers to the modules below it whose
 entries it composes: `objects`, `context` and `address_space` of layer 1,
@@ -162,8 +162,9 @@ for the write plans that it hands on; the kernel root; `capabilities` and
 served endpoint, and for the budget ledger of the CPU that the scheduler
 takes; `vm`, `waits` and `scheduler` of layer 5; `ipc` of layer 6;
 `lifecycle` of layer 7; and `creation` of layer 8, for the operations of
-the table and their acknowledgements. It does not refer to `loader`, which
-the creation component and the boot wiring call.
+the table and their acknowledgements. Of `loader`, of layer 1, it refers to
+the error type alone, to give each error its status; it calls no entry of
+that module, which the creation component and the boot wiring call.
 
 The module `loader` of the core, in `kernel/src/loader.rs`, follows the
 subset as well: the values of a plan and of the
@@ -189,10 +190,13 @@ checked by a host test
   table, the alternative of
   [function items as values](../../../conventions/provable-subset.md#r1-function-items-as-values).
   The `match` of the core and the ABI crate `krepi-abi` each hold the
-  operation numbers and the codes of the errors, apart from each other, and
-  `cargo xtask check` is to keep both equal to the inventory (planned), as
-  the [kernel workspace crates](../../../architecture.md#kernel-workspace-crates)
-  state.
+  operation numbers and the codes of the statuses, apart from each other,
+  and the step `abi` of `cargo xtask check` keeps both equal to the
+  inventory, as the
+  [kernel workspace crates](../../../architecture.md#kernel-workspace-crates)
+  state. The status of each error is a `match` on the error type of its
+  component, without a wildcard arm, so an error that a component adds has
+  no status until the inventory and the code give it one.
 - **Visibility.** The items are `pub(crate)` except the rows that the
   architecture crate and the boot wiring call, `entry`, `resume` and
   `validate`, with the value types that those rows take and return
@@ -236,10 +240,11 @@ checked by a host test
   sources.
 
 The prototype's ABI module and its loader are sources of this page
-([References](#references)). The source paths of the module `loader`, to
-which the change that adds the module `dispatch` adds its own (planned):
+([References](#references)). The source paths of the two modules:
 
 ```paths
+kernel/src/dispatch.rs
+kernel/src/dispatch
 kernel/src/loader.rs
 kernel/src/loader
 ```
@@ -253,12 +258,16 @@ them.
 
 - **The number.** Bits 0 to 15 of `x8` hold the operation number, and bits
   16 to 63 are 0. The number 0 is not used. Production operations take the
-  numbers `0x0001` to `0x7FFF`, diagnostic operations `0x8000` to `0xFFFF`,
-  and the ABI inventory assigns the numbers within each range
+  numbers `0x0001` to `0x7FFF`, which the ABI inventory assigns, and
+  diagnostic operations `0x8000` to `0xFFFF`, which each test image defines
   ([operation numbers](../../../architecture.md#system-calls-and-the-abi)).
-- **The diagnostic range.** The dispatch table of the default image has no
-  row in the diagnostic range; a test build adds the rows of its diagnostic
-  operations. A stable ABI freezes only the production range
+- **The diagnostic range.** The dispatch table has no row in the diagnostic
+  range, whatever the image. A test image takes the diagnostic operations
+  that it defines out of the calls in its `el0_dispatch`, before it enters
+  the core, and writes their results into the saved context; it is then to
+  enter the core at the return of the thread ([The entry](#the-entry),
+  planned). The core answers every diagnostic number that reaches it with
+  `UNSUPPORTED_OPERATION`. A stable ABI freezes only the production range
   ([operation numbers](../../../architecture.md#system-calls-and-the-abi)).
 - **The version.** `x7` holds the major version for which the caller was
   built. `VERSION` is 1, the only version that release 0.1 accepts; the
@@ -277,34 +286,38 @@ them.
   major version, after which its number is refused with
   `UNSUPPORTED_OPERATION`; a retired major version, at a release boundary
   of the stable ABI, is refused with `UNSUPPORTED_VERSION`
-  ([deprecation](../../../architecture.md#system-calls-and-the-abi)).
+  ([deprecation](../../../architecture.md#system-calls-and-the-abi)). The
+  step `abi` of `cargo xtask check` holds the published numbers in a list
+  of its own and fails when the inventory drops one of them, renames it or
+  gives it to another operation.
 - **The immediate.** A native call is `svc #0`
   ([SVC immediate](../../../architecture.md#system-calls-and-the-abi)).
   Every process of release 0.1 is native, so every `SVC` takes native
   dispatch; the path of a Linux process, which dispatches by the exception
   class whatever the immediate, belongs to Linux compatibility (planned).
 - **The inventory.** The numbers, the registers of the arguments and
-  results and the codes of the statuses belong to the ABI inventory. It
+  results, the codes of the statuses and the status of each error belong to
+  the ABI inventory, which holds production numbers alone. It
   lists the argument registers that an operation uses, each once, in the
   order of the arguments; a register that packs several arguments is one
   of them. The `match` of the core and the definitions of `krepi-abi` are
-  each written from it ([Extractability](#extractability)).
+  each written from it ([Extractability](#extractability)), and the step
+  `abi` of `cargo xtask check` compares them with it.
 
 ## Rejection
 
 `syscall(immediate, registers)` takes the immediate of the `SVC` and the
-registers of the call, `x0` to `x8`, and gives either the operation of the
-dispatch table with the values of its argument registers, or the refusal of
-the call with its status. It writes nothing. Its checks, in this order,
-each before any check of the operation:
+registers of the call, `x0` to `x8`, as an array `&[u64; 9]`, and gives
+either the operation of the dispatch table with the values of its argument
+registers, or the refusal of the call with its status. It writes nothing.
+Its checks, in this order, each before any check of the operation:
 
 1. the immediate is 0 (`UNSUPPORTED_OPERATION`); a native call with another
    immediate is refused and is not a fault
    ([exception classes](../../memory/address-space/contract.md#exception-classes));
 2. `x7` is `VERSION` (`UNSUPPORTED_VERSION`);
 3. bits 16 to 63 of `x8` are 0, the number is not 0, and the dispatch table
-   of the running image has a row for the version and the number
-   (`UNSUPPORTED_OPERATION`);
+   has a row for the version and the number (`UNSUPPORTED_OPERATION`);
 4. `x6` is 0 (`INVALID_ARGUMENT`);
 5. each argument register of `x0` to `x5` that the operation does not use,
    in ascending order of its number, is 0 (`INVALID_ARGUMENT`).
@@ -319,7 +332,7 @@ Every value of the immediate, of `x7` and of `x8` has one result:
 | 0 | 1 | 0 | `UNSUPPORTED_OPERATION` |
 | 0 | 1 | `0x0001` to `0x7FFF` without a row of version 1 | `UNSUPPORTED_OPERATION` |
 | 0 | 1 | `0x8000` to `0xFFFF`, in the default image | `UNSUPPORTED_OPERATION` |
-| 0 | 1 | `0x8000` to `0xFFFF` without a row of version 1, in a test build | `UNSUPPORTED_OPERATION` |
+| 0 | 1 | `0x8000` to `0xFFFF`, in a test build, when the image does not serve the number itself | `UNSUPPORTED_OPERATION` |
 | 0 | 1 | A number with a row of version 1 | The checks of `x6` and of the unused argument registers, then the operation |
 
 So the three checks of the operation number and the version come in this
@@ -849,7 +862,7 @@ within a place the order of the lists below.
   of the record.
 - **The link address.** `IMAGE_BASE` is the address at which the runtime
   of EL0 links its images, a constant of the ABI that `krepi-abi` gives
-  EL0 (planned).
+  EL0.
 
 ### Segments
 
@@ -1065,7 +1078,7 @@ The dispatch refuses a call with three statuses of the ABI, which the
 
 | Error | Rule broken | Entries | Place in the order of errors |
 | --- | --- | --- | --- |
-| `UNSUPPORTED_OPERATION` | An immediate of the `SVC` other than 0; an `x8` with a bit of bits 16 to 63 set, the number 0, or a number without a row of the version in the dispatch table of the running image, every diagnostic number of the default image among them | `syscall` | The operation number and version: first, for the immediate, and third, for the number |
+| `UNSUPPORTED_OPERATION` | An immediate of the `SVC` other than 0; an `x8` with a bit of bits 16 to 63 set, the number 0, or a number without a row of the version in the dispatch table, every diagnostic number among them | `syscall` | The operation number and version: first, for the immediate, and third, for the number |
 | `UNSUPPORTED_VERSION` | An `x7` other than `VERSION` | `syscall` | The operation number and version, after the immediate |
 | `INVALID_ARGUMENT` | An `x6` other than 0; an argument register that the operation does not use other than 0 | `syscall` | The form of the register arguments, first: `x6`, then the unused registers in ascending order |
 | `Bounds` | A `memory_bytes` of 0 or below `file_bytes`; an R or RX segment whose `file_bytes` differs from its `memory_bytes`; a range outside the segment range of the image window | `validate`, segment step | The form of the register arguments: first, fifth and sixth |
@@ -1111,8 +1124,10 @@ The dispatch refuses a call with three statuses of the ABI, which the
   meet answers a call that the architecture crate never makes
   ([The round trip of plans](#the-round-trip-of-plans)).
 - **Names.** The names are those of this contract; the numeric values of
-  the statuses and of the errors that reach EL0 belong to the ABI
-  inventory, which maps every error of every contract to its status.
+  the statuses and the status of each error of a composed entry are in the
+  ABI inventory. An error that no program can cause has a status as well:
+  `NO_CAPACITY` for `WriteSetFull` and for a fault-injection point,
+  `OBJECT_GONE` for a stale reference and `INVALID_STATE` for every other.
 
 The prototype's ABI had ten statuses besides those of IPC and waits, which
 the IPC and waits contracts map, and its loader nine errors. Here:
@@ -1120,19 +1135,19 @@ the IPC and waits contracts map, and its loader nine errors. Here:
 | Prototype status or error | Here |
 | --- | --- |
 | `OK` | Kept: the status of success, in `x0` |
-| `PERMISSION_DENIED` | Not a status of this page: a status of the ABI inventory (planned), for errors that refuse authority, such as `PermissionDenied` of the capabilities component, `NotReceiver` of the IPC component, `NotOwner` of the lifecycle component and `NotOwnProcess` of the creation component; the mapping and the value belong to the inventory |
+| `PERMISSION_DENIED` | Not a status of this page: a status of the ABI inventory, for errors that refuse authority, such as `PermissionDenied` of the capabilities component, `NotReceiver` of the IPC component, `NotOwner` of the lifecycle component and `NotOwnProcess` of the creation component; the mapping and the value belong to the inventory |
 | `INVALID_HANDLE` | Not a status of this page: a status of the inventory for the errors of the resolution of a handle, `InvalidHandle`, `NoCapability` and `StaleHandle` of the capabilities component |
-| `INVALID_ARGUMENT` | Kept, for an `x6` or an unused argument register other than 0; the inventory may give the same status to the errors of the form of the register arguments of other contracts |
+| `INVALID_ARGUMENT` | Kept, for an `x6` or an unused argument register other than 0; the inventory gives the same status to the errors of the form of the register arguments of other contracts |
 | `UNSUPPORTED_VERSION` | Kept, for an `x7` other than 1, where the prototype refused every value other than 0 |
-| `UNSUPPORTED_OPERATION` | Kept, for an immediate other than 0, the bits of `x8` above bit 15, the number 0 and a number without a row, the diagnostic numbers of the default image among them |
+| `UNSUPPORTED_OPERATION` | Kept, for an immediate other than 0, the bits of `x8` above bit 15, the number 0 and a number without a row, the diagnostic numbers among them |
 | `NO_CAPACITY` | Not a status of this page: a status of the inventory for errors of shared capacity; the full capability space of the prototype is `SlotOccupied` or `InvalidSlot` of the capabilities component, since the caller names the slot |
 | `INVALID_STATE` | Not a status of this page: a status of the inventory for errors of object state |
 | `OBJECT_GONE` | Not a status of this page: a status of the inventory for `StaleReference` of the objects component |
-| `OVERFLOW` | Not a status of this page: a status of the inventory for errors of the caller's quota and of exhausted generations (planned); the prototype's overflow of its global token and transaction counters does not apply, since no identifier of the kernel is global |
+| `OVERFLOW` | Not a status of this page: a status of the inventory for errors of the caller's quota and of exhausted generations; it is not the status of `Overflow` of the load validation, an error of the form of the arguments, which is `INVALID_ARGUMENT`; the prototype's overflow of its global token and transaction counters does not apply, since no identifier of the kernel is global |
 | `Truncated` | Rewritten: a range of the file beyond the entry of its image, rounded up to a page, not beyond the whole bundle; the truncations of an ELF file belong to the parser of the runtime of EL0 |
 | `Format` | Moved to the creation component: `NoImage` of `spawn_begin`, an index that names no entry of the kind Image; the format of an ELF file belongs to the parser of the runtime of EL0 |
 | `Capacity` | Kept, for a plan with no segment at a commit and for a segment beyond `image_segments` or `MAX_SEGMENTS` |
-| `Overflow` | Kept, for an addition beyond 64 bits |
+| `Overflow` | Kept, for an addition beyond 64 bits; its status is `INVALID_ARGUMENT`, as for the other errors of the form of the arguments |
 | `Alignment` | Kept, for an address, offset or size that is not a multiple of 4096 |
 | `Bounds` | Kept, for the sizes and the range of a segment; the private pages beyond their limit, which the prototype's `Bounds` held as the size of its data segment, are `PrivatePages` |
 | `Permissions` | Kept, for flags other than R, RX and RW |
@@ -1177,8 +1192,8 @@ return then ends the process ([Results](#results)).
   ([write-set transactions](../../objects-capabilities/objects/contract.md#write-set-transactions)),
   discards that transaction and leaves the state from before it; the
   transactions before it in the transition, the settlements of expired
-  waits among them, stay. The dispatch then writes the error of the call
-  as for every refused call.
+  waits among them, stay. The dispatch then writes the status of the error
+  of the call, `NO_CAPACITY` for both, as for every refused call.
 - **Within W.** The dispatch adds no item to a composed write set, so each
   stays within the bound of its contract and of $W$ = 64, as the write sets
   of [Operations](#operations) state.
@@ -1294,11 +1309,10 @@ contracts.
   with the immediates 1 and `0xFFFF`, the versions 0, 2, $2^{32}$ and
   $2^{64} - 1$, the values of `x8` 0, $2^{16}$, $2^{32}$ plus the number of
   an operation and $2^{64} - 1$, a production number without a row, and a
-  diagnostic number in the default image and in a test build; `x6` with 1
-  and $2^{64} - 1$; and, for each operation of the table, each unused
-  argument register with 1, $2^{63}$ and $2^{64} - 1$. Each compares every
-  field of the state before and after, the result registers aside, and
-  checks those registers.
+  diagnostic number; `x6` with 1 and $2^{64} - 1$; and, for each operation of
+  the table, each unused argument register with 1, $2^{63}$ and $2^{64} - 1$.
+  Each compares every field of the state before and after, the result registers
+  aside, and checks those registers.
 - Order: for each pair of consecutive checks of `syscall` and of each step
   of `validate`, a call that breaks both gets the error of the earlier;
   a call that breaks a check of `syscall` and one of its operation gets the
@@ -1360,7 +1374,10 @@ with its three steps. The value types of the rows of `syscall` and
 `validate`, `Plan::new`, which forms the input of `validate`, and the
 constants of the first row belong to these two targets. The rows of the two
 paths of the module `loader` cover its functions until the refinement proof
-of its target proves them. The entries that
+of its target proves them, and those of `syscall`, `accept` and `are_zero`
+do the same for the module `dispatch`. The status of each error, which
+`syscall` does not reach and the specification does not describe, has the
+row of `kernel/src/dispatch/status.rs`. The entries that
 compose the entries of other components, `entry`, `resume` and
 `compose_return`, have effects on the state of those components that the
 specification of this component does not describe: the expiry of waits,
@@ -1386,6 +1403,10 @@ states; and the halt is the fatal path of the boot contract.
 | `kernel/src/dispatch.rs#entry` (planned) | `code` | Reads and writes (composes the expiry of waits with `waits::first_deadline`, `waits::complete`, `ipc::settle` and `scheduler::enqueue`, `address_space::classify`, the entry of each operation of the table with the compositions of [Operations](#operations), `lifecycle::fault`, and the result registers with `Context::set_return_registers`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#resume` (planned) | `code` | Reads and writes (composes `vm::acknowledge`, `creation::acknowledge` and `lifecycle::acknowledge` after an executed plan, and ends the transition as `entry` does) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#compose_return` (planned) | `code` | Reads and writes (composes `scheduler::preempt`, `scheduler::choose` with `waits::first_deadline`, `Context::validate`, `lifecycle::fault` of a refused context, `Space::join` and `Space::ttbr0`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#syscall` | `code` | - | The refinement proof of the target dispatch | `0.1` |
+| `kernel/src/dispatch.rs#accept` | `code` | - | The refinement proof of the target dispatch | `0.1` |
+| `kernel/src/dispatch.rs#are_zero` | `code` | - | The refinement proof of the target dispatch | `0.1` |
+| `kernel/src/dispatch/status.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/loader.rs` | `code` | - | The refinement proof of the target loader | `0.1` |
 | `kernel/src/loader` | `code` | - | The refinement proof of the target loader | `0.1` |
 
@@ -1589,7 +1610,9 @@ loader, which [References](#references) lists:
   [waits](../../ipc-waits/waits/contract.md#wait-records) contract states.
 - **Statuses.** The prototype's dispatcher mapped the errors of its
   components to fifteen statuses; here the errors keep the names of their
-  contracts, and the ABI inventory maps them to statuses.
+  contracts, and the ABI inventory maps them to statuses. These keep the
+  values of the prototype, but for 12, which a cancelled wait had and nothing
+  has here, and `REVOKED`, 15, is new.
 - **One image window.** The prototype's kernel admitted two profiles of
   windows, selected by the entry, with a fixed base of the private data, a
   stack of a fixed size by profile, at most four segments and private data

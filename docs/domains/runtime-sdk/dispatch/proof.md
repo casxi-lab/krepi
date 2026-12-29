@@ -12,14 +12,13 @@ the [specification](specification.md) of the [contract](contract.md), the
 premises of their theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, their trusted boundary, their mutants and what no theorem
-states. The module `loader` exists and the module `dispatch` does not yet; the
-targets are registered in `verification/targets.json` in the state `planned`,
-with their names, modules, descriptions and roots alone
+states. The modules `dispatch` and `loader` exist; the targets are registered
+in `verification/targets.json` in the state `planned`, with their names,
+modules, descriptions and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Their
 obligations, their mutants and the lists of the functions that they prove and
 reach are registered with their proofs, as this page plans them; until then
-a target is extracted and type-checked only when a run names it, and a run
-that names `dispatch` fails, since its root does not exist.
+a target is extracted and type-checked only when a run names it.
 
 The statements of the specification itself, its rules, its invariants, its
 properties, the alignment of its stops with the budget ledger and its
@@ -65,8 +64,9 @@ any table; the theorem takes a concrete one, a definition of the rows of the
 ABI inventory, each with its version, its number, the registers of its
 arguments and its operation, which the change that registers the obligation
 writes below `verification/Krepi/Statements/`, on the statement side. That
-change also states and proves that the table is well-formed, for the table of
-the default image, which has no diagnostic row, and for that of a test build.
+change also states and proves that the table is well-formed and has no
+diagnostic row. It is the table of every image, since a test image takes its
+diagnostic operations out of the calls before they reach the core.
 The five rules of the function
 ([rules](specification.md#rules)) then hold of the code, and the sixth, that it
 writes nothing, is its type.
@@ -107,7 +107,7 @@ of every value that another module holds.
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
 | A plan keeps `Plan.WellFormed`: at most `MAX_SEGMENTS` segments, each with ends below $2^{64}$ | `Plan::new` (`NewWellFormed`) | A segment step that accepts (`SegmentWellFormed`); guard 2, by which no other module builds or changes a plan | `validate`, whose index stays within the array of segments and whose sums of the start and the size of a segment of the plan do not overflow |
-| The dispatch table is well-formed, `Table.WellFormed` | The ABI inventory, which gives each number once within a version, in the range of its kind, and lists the argument registers of an operation each once. It is a theorem about the concrete table and not a hypothesis of the refinement | The check of the repository that compares the `match` of the core with the inventory ([extractability](contract.md#extractability)), planned | The rules `UnusedRefused` and `CallAccepted` and `EveryRowReached`, when they are read of the code |
+| The dispatch table is well-formed, `Table.WellFormed` | The ABI inventory, which gives each number once within a version, in the range of its kind, and lists the argument registers of an operation each once. It is a theorem about the concrete table and not a hypothesis of the refinement | The step `abi` of `cargo xtask check`, which compares the `match` of the core with the inventory ([extractability](contract.md#extractability)) | The rules `UnusedRefused` and `CallAccepted` and `EveryRowReached`, when they are read of the code |
 | The limits are those that the step `Limits` accepted, one value for every step | The boot wiring, which makes the step once and publishes the limits (`LimitsCompatible`, `bootPublishes`) | No transaction writes them ([state fields](contract.md#state-fields)) | The properties of a loaded image, whose plans are formed with one value of the limits. The refinement takes any limits, and so does each rule |
 | The entries of the directory of the boot bundle share no page | `Directory::parse` of the [address-space](../../memory/address-space/contract.md) component | The bundle is read-only | Check 8 of a segment, by which the bytes of an image reach the end of the last page of its own entry and no other. No theorem of the target takes it |
 
@@ -239,7 +239,7 @@ with an argument in an unused register (`syscall-unused-unchecked`), and an
 image with a segment on the guard (`segment-on-guard`) or with two segments
 that share a page (`overlap-last-skipped`). Each mutant is to be registered
 with its file, the text that it finds and replaces and the theorems that must
-fail once the code exists; the table describes the edit, and the final list
+fail once the proofs exist; the table describes the edit, and the final list
 follows the classes that the implementation finds applicable.
 
 | Name | Target | Line | Source change | Must fail |
@@ -278,15 +278,17 @@ qualification cases that record the outcome of the shape in
 
 1. **Functions at the roots.** The functions are defined at the paths of the
    roots, with the arguments of their rules: `syscall` takes the immediate, a
-   `u16`, and the registers of the call; `validate` a plan or none, a step and
-   the limits; `Plan::new` three `u64`. They return values and take no `&mut`
-   argument.
+   `u16`, and the registers of the call, a `&[u64; 9]`; `validate` a plan or
+   none, a step and the limits; `Plan::new` three `u64`. They return values and
+   take no `&mut` argument.
 2. **The table as a `match`.** The dispatch table is a `match` on the version
    and the number, whose arms give the operation and the registers that it uses
    ([R1](../../../conventions/provable-subset.md#r1-function-items-as-values),
    `r1-function-item-value`): no function is bound to a value or kept in a
    table. The operation of an arm is a variant of an enumeration, which `entry`
-   matches in turn.
+   matches in turn. No arm returns early and no statement follows the `match`,
+   since the pinned tools translate what follows a `match` that has a `return`
+   in an arm once for each arm.
 3. **The unused registers.** The six argument registers are read by index, in
    ascending order, in a loop with a counter or one comparison after another,
    not through an iterator (R2, `index-loop`, `iterator-adapters`).
@@ -321,17 +323,19 @@ qualification cases that record the outcome of the shape in
 8. **One shape for every image.** The modules have no `cfg` that changes the
    shape of a function ([rule
    7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
-   `cfg-shape`): whether an image serves diagnostic rows is a value that the
-   code branches on, so one proof covers the default image, whose table has
-   none, and a test build. The limits are values and not constants of a board.
+   `cfg-shape`): the dispatch table is the same in every image and has no
+   diagnostic row, and a test image serves its diagnostic operations before it
+   enters the core, so one proof covers every image. The limits are values and
+   not constants of a board.
 9. **Visibility.** The items are `pub(crate)`, except `validate` with its value
    types, which the boot wiring calls, and `entry` and `resume`, as
    [extractability](contract.md#extractability) states.
 
-The qualification cases cover these shapes one by one; a shape of the
-implementation that no case records, such as a `match` on two integers with
-one arm for each row, gets a case of its own before the targets are registered
-as formal.
+The qualification cases cover these shapes one by one, among them a `match` on
+two integers with one arm for each row, the shape of the dispatch table
+(`match-on-two-integers`), which the qualification of the gate is the first to
+extract; a shape of the implementation that no case records gets a case of its
+own before the targets are registered as formal.
 
 ## Not proved
 
@@ -364,8 +368,9 @@ as formal.
   inventory, that a number is never reused, the registers of the arguments and
   the results and the codes of the statuses
   ([DISP-R01](requirements.md#disp-r01)): the concrete table is a definition
-  that a person writes from the inventory, and the check that compares the code
-  with the inventory is no theorem.
+  that a person writes from the inventory. The step `abi` of `cargo xtask check`
+  compares the code with the inventory, and the inventory with the list of the
+  published numbers; it is a check and no theorem.
 - **The mapping of an image.** That the creation component maps the pages of R
   and RX segments from the bundle read-only and no private page executable,
   gives the top of the window as the initial stack pointer, and makes from it
@@ -383,8 +388,8 @@ as formal.
   board passes, and that the constants of the image window keep their relations
   with those of the address-space and VM components, are host tests.
 - **Names and numbers of the errors.** The replay compares the names of the
-  statuses and the errors with the contract; their numeric values belong to the
-  ABI inventory.
+  statuses and the errors with the contract; their numeric values are in the
+  ABI inventory, with which the step `abi` compares the code.
 - **Steps.** The [work bounds](contract.md#work-bounds) bound the steps of
   `syscall` and of `validate`; the refinement theorems show that each function
   returns, and no theorem states the number of its steps or its time.

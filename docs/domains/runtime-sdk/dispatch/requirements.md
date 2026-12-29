@@ -75,9 +75,9 @@ describes what the component provides so far.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release
   0.1, with one of its four Cortex-A76 cores running and the default
   capacity record of the board.
-- **Host.** The host tests of the modules `dispatch` (planned) and `loader`
-  of the core run on the development host and in CI, with the frozen
-  vectors and the tests that the
+- **Host.** The host tests of the modules `dispatch` and `loader` of the
+  core run on the development host and in CI, with the frozen vectors,
+  those of `dispatch` planned, and the tests that the
   [contract](contract.md#testing-obligations) adds, each with the dispatch
   table, the capacity record and the plans that it passes, and with a
   double of the architecture crate that executes the plans.
@@ -102,9 +102,9 @@ other version are refused; and every diagnostic number is refused in the
 default image, and a diagnostic number with a row of the test build
 reaches its operation there.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::syscall` (planned), with the constant
-  `dispatch::VERSION` (planned).
+- **Examples.** The accepted calls of ex4 and the refused ones of ex5 of the
+  [feature document](../../../features/kernel/dispatch.md#examples).
+- **Entry points.** `dispatch::syscall`, with the constant `dispatch::VERSION`.
 - **Contract.** [Operation numbers and versions](contract.md#operation-numbers-and-versions).
 - **Specification.** [DISP-R01](specification.md#disp-r01) of the
   specification.
@@ -114,8 +114,8 @@ reaches its operation there.
   ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-validation-1` as a host test, the
   host tests of rejection of the [contract](contract.md#testing-obligations),
-  among them a diagnostic number in the default image and in a test build,
-  and its QEMU tests of an unknown operation number and of an unknown
+  among them diagnostic numbers, which have no row in any image, and its
+  QEMU tests of an unknown operation number and of an unknown
   version from EL0.
 
 ### DISP-R02
@@ -134,8 +134,9 @@ kernel state as it was; a call that breaks two of the checks gets the
 error of the earlier; and the results of random registers equal those of
 an independent model of the table.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::syscall` (planned).
+- **Examples.** The refused calls of ex5 and ex7 of the
+  [feature document](../../../features/kernel/dispatch.md#examples).
+- **Entry points.** `dispatch::syscall`.
 - **Contract.** [Rejection](contract.md#rejection) and
   [Errors](contract.md#errors).
 - **Specification.** [DISP-R02](specification.md#disp-r02) of the
@@ -164,8 +165,9 @@ dispatch table, `x6` and each unused argument register with 1, $2^{63}$
 and $2^{64} - 1$ give `INVALID_ARGUMENT` and leave the state as it was,
 and the same call with these registers 0 reaches its operation.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::syscall` (planned).
+- **Examples.** The refused calls of ex6 of the
+  [feature document](../../../features/kernel/dispatch.md#examples).
+- **Entry points.** `dispatch::syscall`.
 - **Contract.** [Rejection](contract.md#rejection) and
   [Order of errors](contract.md#order-of-errors).
 - **Specification.** [DISP-R03](specification.md#disp-r03) of the
@@ -200,8 +202,9 @@ a call that breaks a check of the dispatch and one of its operation gets
 the error of the dispatch; and a malformed mask with a handle that names
 no capability gets the error of the mask.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::syscall` (planned) and `loader::validate`.
+- **Examples.** The calls of ex7, each of which breaks two rules, of the
+  [feature document](../../../features/kernel/dispatch.md#examples).
+- **Entry points.** `dispatch::syscall` and `loader::validate`.
 - **Contract.** [Order of errors](contract.md#order-of-errors).
 - **Specification.** [DISP-R04](specification.md#disp-r04) of the
   specification.
@@ -230,7 +233,7 @@ query it; GRANT and REVOKE imply no other right; and the same value of a
 handle in another process names a slot of that process's table.
 
 - **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::syscall` and `dispatch::entry` (planned).
+- **Entry points.** `dispatch::syscall`, and `dispatch::entry` (planned).
 - **Contract.** [Rights](contract.md#rights).
 - **Specification.** [DISP-R05](specification.md#disp-r05) of the
   specification.
@@ -500,7 +503,7 @@ values of a record changes neither the checks nor the bounds of the code.
 - The operation numbers, the registers of arguments and results, the codes
   of errors and statuses, the mapping of the errors of the contracts to
   statuses and the check that the dispatch table, the inventory and
-  `krepi-abi` agree belong to the ABI inventory (planned).
+  `krepi-abi` agree belong to the ABI inventory.
 - The operations that the table reaches belong to their components; the
   creation of a child, with the mapping of its image and the copy of its
   file bytes, to the creation component; the parsing of ELF files and the

@@ -1163,6 +1163,22 @@
       "contract": "docs/domains/objects-capabilities/creation/contract.md"
     },
     {
+      "item": "kernel/src/dispatch.rs#accept",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target dispatch",
+      "stage": "0.1",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
+      "item": "kernel/src/dispatch.rs#are_zero",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target dispatch",
+      "stage": "0.1",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
       "item": "kernel/src/dispatch.rs#compose_return",
       "kind": "code",
       "verified_state": "reads and writes",
@@ -1182,6 +1198,22 @@
       "item": "kernel/src/dispatch.rs#resume",
       "kind": "code",
       "verified_state": "reads and writes",
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
+      "item": "kernel/src/dispatch.rs#syscall",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target dispatch",
+      "stage": "0.1",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
+      "item": "kernel/src/dispatch/status.rs",
+      "kind": "code",
+      "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
       "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
