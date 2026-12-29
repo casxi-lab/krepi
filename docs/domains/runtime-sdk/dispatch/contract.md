@@ -108,14 +108,14 @@ and the [proof path](proof.md) plans the proof of the code against it.
 - **Segment.** A range of bytes of an image with the virtual address, the
   bytes in memory and the access, R, RX or RW, at which a child maps it:
   the five arguments of `spawn_segment` of the creation component.
-- **Plan of an image.** `loader::Plan` (planned): an image with the
-  segments that `validate` has accepted for it.
+- **Plan of an image.** `loader::Plan`: an image with the segments that
+  `validate` has accepted for it.
 - **Private pages.** The pages of the memory of the RW segments of an image
   and of its initial stack.
 - **Loading part.** Bytes 64 to 91 of the capacity record, which hold the
   limits of loading ([Loading configuration](#loading-configuration)).
-  **Limits** are `loader::Limits` (planned), the seven values of the
-  loading part.
+  **Limits** are `loader::Limits`, the seven values of the loading
+  part.
 - **Composer.** This component composes every entry from EL0: it calls the
   entries of the other components of the core in the order of
   [Composition of a transition](#composition-of-a-transition).
@@ -129,20 +129,20 @@ and the [proof path](proof.md) plans the proof of the code against it.
 
 ## Entry points
 
-The entries of the core are in the modules `dispatch` and `loader` of
-`krepi-kernel` (planned). No entry of this page is an operation of the ABI
+The entries of the core are in the modules `dispatch` (planned) and `loader`
+of `krepi-kernel`. No entry of this page is an operation of the ABI
 inventory: `syscall` decodes every operation of the table, and each
 operation is the entry of its own component. The rights that each needs
 are listed in [Rights](#rights). The first row holds constants.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `dispatch::VERSION`, `loader::IMAGE_BASE`, `IMAGE_END`, `MAX_WINDOW_PAGES`, `MAX_SEGMENTS` and `MAX_BUNDLE_PAGES` (planned) | Constants, host-testable | The entries of this page; the operations of the module `creation` (planned), for the image window and the segments of a plan; the ABI inventory, which gives the version and `IMAGE_BASE` to EL0 (planned) | None | [Operation numbers and versions](#operation-numbers-and-versions), [The image window](#the-image-window), [Loading configuration](#loading-configuration) |
+| `dispatch::VERSION` (planned), `loader::IMAGE_BASE`, `IMAGE_END`, `MAX_WINDOW_PAGES`, `MAX_SEGMENTS` and `MAX_BUNDLE_PAGES` | Constants, host-testable | The entries of this page; the operations of the module `creation` that begin and commit a child (planned), for the image window and the segments of a plan; the ABI crate `krepi-abi`, which gives the version and `IMAGE_BASE` to EL0 (planned) | None | [Operation numbers and versions](#operation-numbers-and-versions), [The image window](#the-image-window), [Loading configuration](#loading-configuration) |
 | `dispatch::entry` (planned), with the value types `dispatch::Event`, `dispatch::Transition` and `dispatch::Pending` | Write entry, host-testable; composes the entries of other components and gives plans | `el0_dispatch` of each kernel image (planned): at each exception taken from EL0, at an interrupt that is pending before a return, and at the wake of an idle CPU; the boot wiring, at an interrupt that is pending before the first return of the root | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
 | `dispatch::syscall` (planned), with the value type `dispatch::Call` | Function that writes nothing, host-testable | `dispatch::entry`, at each system call | None of its own: it decodes every operation of the table | [Operation numbers and versions](#operation-numbers-and-versions), [Rejection](#rejection), [Order of errors](#order-of-errors), [Rights](#rights) |
 | `dispatch::resume` (planned) | Write entry, host-testable; gives the next plan or the end of the transition | `el0_dispatch` (planned), after it has executed a plan that `entry` or `resume` gave, with the pending value of that plan | None | [The round trip of plans](#the-round-trip-of-plans) |
 | `dispatch::compose_return` (planned) | Write entry, host-testable; gives the return plan, the wait or, for a refused context of the root, the halt | `dispatch::entry` and `dispatch::resume`, at the end of every transition whose event or operation has not halted the system | None | [The return](#the-return) |
-| `loader::validate` (planned), with `Plan::new` and the value types `loader::Plan`, `Segment`, `Step`, `Boot`, `Limits`, `Accepted` and `loader::Error` | Function that writes nothing, host-testable | `creation::spawn_segment` and `creation::spawn_commit` (planned), for a segment and a commit, and `creation::spawn_begin` (planned), with `Plan::new`, for the plan of an image; the boot wiring, once, for the step `Limits`, after `vm::check_config` and before it carves any storage | None | [Load validation](#load-validation), [Loading configuration](#loading-configuration) |
+| `loader::validate`, with `Plan::new` and the value types `loader::Plan`, `Segment`, `Step`, `Boot`, `Limits`, `Accepted` and `loader::Error` | Function that writes nothing, host-testable | `creation::spawn_segment`, for a segment; `creation::spawn_commit` (planned), for a commit; `creation::spawn_begin` (planned), with `Plan::new`, for the plan of an image; the boot wiring of QEMU virt, once, for the step `Limits`, after the checks of the object part and after `vm::check_config` (planned), and before it carves any storage; that of the Raspberry Pi 5 (planned) | None | [Load validation](#load-validation), [Loading configuration](#loading-configuration) |
 
 ## Extractability
 
@@ -165,8 +165,8 @@ takes; `vm`, `waits` and `scheduler` of layer 5; `ipc` of layer 6;
 the table and their acknowledgements. It does not refer to `loader`, which
 the creation component and the boot wiring call.
 
-The module `loader` of the core (planned), in `kernel/src/loader.rs`
-(planned), follows the subset as well: the values of a plan and of the
+The module `loader` of the core, in `kernel/src/loader.rs`, follows the
+subset as well: the values of a plan and of the
 limits and the checks of `validate`. It is in layer 1 and refers to no
 other module of the core. The bounds of the image window are its own
 constants; the range of an image in the bundle comes in its plan, from the
@@ -231,14 +231,18 @@ checked by a host test
   [closures as callbacks](../../../conventions/provable-subset.md#r4-closures-as-callbacks);
   `Range::contains` and the `contains` of a slice (segments.rs, lines 24,
   26 and 72) as comparisons; and `is_multiple_of` (segments.rs, lines 45 to
-  47 and 87) as a remainder compared with 0. The porting record of the
-  change that adds the module names these sources
-  ([porting records](../../../conventions/porting.md#porting-records)).
+  47 and 87) as a remainder compared with 0. The
+  [porting record](../../../porting/loader.md) of the module names these
+  sources.
 
 The prototype's ABI module and its loader are sources of this page
-([References](#references)). The contract is written before its code, so
-this section lists no source paths; the change that adds the modules
-writes their `paths` block here.
+([References](#references)). The source paths of the module `loader`, to
+which the change that adds the module `dispatch` adds its own (planned):
+
+```paths
+kernel/src/loader.rs
+kernel/src/loader
+```
 
 ## Operation numbers and versions
 
@@ -759,9 +763,9 @@ serial console with `CASXI_HALTED` and halts with `krepi_arch::cpu::halt`.
 
 `loader::validate(plan, step, limits)` is a function that writes nothing.
 It takes the plan of an image, or none; a step; and the limits of the
-loading part. It gives what it accepts, a value of `loader::Accepted`
-(planned), or the error of the first check that fails. It has three steps,
-`loader::Step` (planned):
+loading part. It gives what it accepts, a value of `loader::Accepted`, or
+the error of the first check that fails. It has three steps,
+`loader::Step`:
 
 - `Segment(segment)`, for `spawn_segment`, which adds one segment to the
   plan ([Segments](#segments));
@@ -844,7 +848,7 @@ within a place the order of the lists below.
   components: a host test checks them, and the boot checks only the values
   of the record.
 - **The link address.** `IMAGE_BASE` is the address at which the runtime
-  of EL0 links its images, a constant of the ABI that the inventory gives
+  of EL0 links its images, a constant of the ABI that `krepi-abi` gives
   EL0 (planned).
 
 ### Segments
@@ -947,7 +951,7 @@ little-endian, without padding, in this order.
 **The step `Limits`.** The boot wiring calls `validate(none, Limits(boot),
 limits)` once. `limits` holds the seven fields as the boot wiring reads
 them from the record, a field beyond the end of the record being 0;
-`loader::Boot` (planned) holds the length of the record in bytes, that of
+`loader::Boot` holds the length of the record in bytes, that of
 the default record of the board when the directory holds none; the tables
 that the copy of the lower kernel set leaves to EL0, $N - K$
 ([table pools](../../memory/address-space/contract.md#table-pools)); and
@@ -988,10 +992,15 @@ fixed error:
 - **When.** The boot wiring makes the step after the checks of the object
   part of the
   [capacity record](../../objects-capabilities/objects/contract.md#capacity-record),
-  its check 6 included, and after `vm::check_config`, and before it carves
-  any storage; it stops the boot at the first error, without a fallback to
-  the defaults. The record is then read-only, and the creation component
-  and the boot of the root take the limits that the step accepted.
+  its check 6 included, and after `vm::check_config` (planned), and before
+  it carves any storage; it stops the boot at the first error, without a
+  fallback to the defaults. The record is then read-only, and the kernel
+  root keeps the limits that the step accepted, from which the creation
+  component and the boot of the root take them. The boot wiring of QEMU
+  virt makes the step. That of the Raspberry Pi 5, which has no boot bundle
+  yet, does not (planned): a host test makes it on the default record of
+  that board. An image without a boot bundle passes 0 for the root's
+  private pages, for the pages of the bundle and for its entries.
 - **The bound of a boot.** Check 4 bounds the image window of each boot by
   the tables that the lower kernel set leaves, with $N$ = 32, as the table
   after this list shows for the images of the
@@ -1008,7 +1017,7 @@ fixed error:
   each root's segment of the directory with the access RW, rounded up to a
   page, and `ROOT_STACK_PAGES`. The boot wiring counts them from the entries that
   `Directory::parse` has checked, so the step needs neither the carving
-  nor `Directory::root_plan`, which runs later and gives the same pages
+  nor `Directory::root_plan`, which gives the same pages
   and the page of the boot information. Check 5 keeps the charge of those
   pages to the root's item of private pages of loaded images within its
   starting limit, so the
@@ -1018,7 +1027,9 @@ fixed error:
   it limits. The build checks the bundle against the limits of its record
   (planned), and the boot can check them only after `Directory::parse`,
   which reads the record from the bundle: so check 6 refuses a bundle that
-  its own record does not admit, and says nothing of another bundle.
+  its own record does not admit, and says nothing of another bundle. Until
+  the boot wiring can take the record of a bundle (planned), it uses the
+  default record of the board and stops on a bundle that holds one.
 - **Units.** Every field counts pages, segments or entries, so a limit that
   a test exceeds by one page or one entry is refused at boot, or by the
   check of a segment or a commit.
@@ -1027,13 +1038,14 @@ fixed error:
   the values of a record, so a change of the values changes neither the
   checks nor the bounds.
 - **Defaults.** When the directory holds no capacity record, the default
-  record of the board, `DEFAULT_CAPACITIES` (planned) of the
+  record of the board, `DEFAULT_CAPACITIES` of the
   [objects](../../objects-capabilities/objects/contract.md#capacity-record)
   contract, gives the loading part, which is checked in the same way, with
   the length of that record, at least 92 bytes. Each default value is a
   constant of the board crate, named by its field as the last column
-  states, and passes these checks with the image of the board; the tests of
-  the limits of loading measure them (planned).
+  states, and passes these checks with the image of the board; the values
+  are provisional until the tests of the limits of loading measure them
+  (planned).
 
 The largest image window that check 4 admits, for the images of the
 [table pools](../../memory/address-space/contract.md#table-pools) of the
@@ -1049,7 +1061,7 @@ address-space component:
 
 The dispatch refuses a call with three statuses of the ABI, which the
 [architecture](../../../architecture.md#system-calls-and-the-abi) names;
-`loader::Error` (planned) holds the errors of `validate`.
+`loader::Error` holds the errors of `validate`.
 
 | Error | Rule broken | Entries | Place in the order of errors |
 | --- | --- | --- | --- |
@@ -1271,12 +1283,13 @@ contracts.
 
 ## Testing obligations
 
-- The host tests of the modules `dispatch` and `loader` (planned) replay
+- The host tests of the modules `dispatch` (planned) and `loader` replay
   every vector of [Legacy test vectors](#legacy-test-vectors) whose entry
   is on this page, with its expected output, and the cases of the vectors
   of other pages that this page names, and write their results for the
   comparison with the specification
-  ([host results](../../../formal-verification.md#host-results)).
+  ([host results](../../../formal-verification.md#host-results)). The tests
+  of `loader` write those of its 8,222 lines.
 - Rejection: one call for each row of the table of [Rejection](#rejection),
   with the immediates 1 and `0xFFFF`, the versions 0, 2, $2^{32}$ and
   $2^{64} - 1$, the values of `x8` 0, $2^{16}$, $2^{32}$ plus the number of
@@ -1345,7 +1358,9 @@ whose obligations are the six rules of the dispatch function of
 [Rejection](#rejection), over every row of the table, and `validate`,
 with its three steps. The value types of the rows of `syscall` and
 `validate`, `Plan::new`, which forms the input of `validate`, and the
-constants of the first row belong to these two targets. The entries that
+constants of the first row belong to these two targets. The rows of the two
+paths of the module `loader` cover its functions until the refinement proof
+of its target proves them. The entries that
 compose the entries of other components, `entry`, `resume` and
 `compose_return`, have effects on the state of those components that the
 specification of this component does not describe: the expiry of waits,
@@ -1354,7 +1369,7 @@ processes, the round trip of plans with the acknowledgements of the VM,
 creation and lifecycle components, and the return with the scheduler, the
 context and the address space. Each
 composed entry is covered by the targets of its own component, and the
-composition by none; the rows below record it, carried by the proof of
+composition by none; its rows below record it, carried by the proof of
 object lifetimes, waits and sequential composition, by release 0.2. The
 plans are executed by `krepi_arch::mmu::apply`,
 `krepi_arch::el0::invalidate_asid` and `krepi_arch::frames::apply`, rows of
@@ -1371,6 +1386,8 @@ states; and the halt is the fatal path of the boot contract.
 | `kernel/src/dispatch.rs#entry` (planned) | `code` | Reads and writes (composes the expiry of waits with `waits::first_deadline`, `waits::complete`, `ipc::settle` and `scheduler::enqueue`, `address_space::classify`, the entry of each operation of the table with the compositions of [Operations](#operations), `lifecycle::fault`, and the result registers with `Context::set_return_registers`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#resume` (planned) | `code` | Reads and writes (composes `vm::acknowledge`, `creation::acknowledge` and `lifecycle::acknowledge` after an executed plan, and ends the transition as `entry` does) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#compose_return` (planned) | `code` | Reads and writes (composes `scheduler::preempt`, `scheduler::choose` with `waits::first_deadline`, `Context::validate`, `lifecycle::fault` of a refused context, `Space::join` and `Space::ttbr0`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/loader.rs` | `code` | - | The refinement proof of the target loader | `0.1` |
+| `kernel/src/loader` | `code` | - | The refinement proof of the target loader | `0.1` |
 
 ## Legacy test vectors
 
@@ -1378,7 +1395,8 @@ The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 20 in all. Their
 expected outputs are those that the test bodies assert, written in the
 rules of this page. The vector file is the one that the block below names;
-the replay is named once the host tests write their results.
+the replay is named once the host tests write a result for every line of
+the file; those of `loader` write theirs.
 
 ```vectors
 vectors = "verification/vectors/runtime-sdk/dispatch.vectors"

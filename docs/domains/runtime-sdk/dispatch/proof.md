@@ -12,14 +12,14 @@ the [specification](specification.md) of the [contract](contract.md), the
 premises of their theorems with the guards that keep them, the code shapes
 that the implementation adopts so that the tools translate it into code a
 proof can rely on, their trusted boundary, their mutants and what no theorem
-states. The modules `dispatch` and `loader` do not exist yet, so the targets
-are registered in `verification/targets.json` in the state `planned`, with
-their names, modules, descriptions and roots alone
+states. The module `loader` exists and the module `dispatch` does not yet; the
+targets are registered in `verification/targets.json` in the state `planned`,
+with their names, modules, descriptions and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Their
 obligations, their mutants and the lists of the functions that they prove and
-reach are registered once the code exists, as this page plans them; until then
+reach are registered with their proofs, as this page plans them; until then
 a target is extracted and type-checked only when a run names it, and a run
-that names it fails, since its roots do not exist.
+that names `dispatch` fails, since its root does not exist.
 
 The statements of the specification itself, its rules, its invariants, its
 properties, the alignment of its stops with the budget ledger and its
@@ -52,7 +52,7 @@ function and no state, so each is a module of its own, as the
 | --- | --- |
 | Name | `dispatch`, in the state `planned` |
 | Module | `Dispatch`, the namespace of the generated definitions |
-| Feature | None: no feature document describes the component, whose requirements list no feature |
+| Feature | [`krepi.kernel.dispatch`](../../../features/kernel/dispatch.md) |
 | Entries | The row of `dispatch::syscall` of the [entry table](contract.md#entry-points), line 142 of the contract, with the constant `VERSION` of line 140. The rows of `entry`, `resume` and `compose_return`, lines 141, 143 and 144, are excluded ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | `krepi_kernel::dispatch::syscall` |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -77,7 +77,7 @@ writes nothing, is its type.
 | --- | --- |
 | Name | `loader`, in the state `planned` |
 | Module | `Loader`, the namespace of the generated definitions |
-| Feature | None, as above |
+| Feature | [`krepi.kernel.dispatch`](../../../features/kernel/dispatch.md), which describes the validation of a loading request |
 | Entries | The row of `loader::validate` of the [entry table](contract.md#entry-points), line 145 of the contract, with `Plan::new`, and the constants of the module of line 140 |
 | Roots | `krepi_kernel::loader::validate`, `krepi_kernel::loader::Plan::new` |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -122,13 +122,14 @@ that the boot wiring counts them as the contract states is of the wiring
 Premises that the translation does not show are fixed when the code compiles
 ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)), each
 with a compile-fail case that the `subset` step runs ([mechanical
-checks](../../../conventions/provable-subset.md#mechanical-checks)), which the
-change that adds the modules writes below `kernel/`:
+checks](../../../conventions/provable-subset.md#mechanical-checks)) and that
+lies below `kernel/compile-fail/`; the case of guard 1 comes with the change
+that adds `resume` (planned):
 
-1. **The constructor of a pending value.** `dispatch::Pending`, which `entry`
-   and `resume` give with a plan and `resume` takes back, is built by the
-   module `dispatch` alone, so that the architecture crate passes back only a
-   value that the core gave it
+1. **The constructor of a pending value (planned).** `dispatch::Pending`,
+   which `entry` and `resume` give with a plan and `resume` takes back, is
+   built by the module `dispatch` alone, so that the architecture crate passes
+   back only a value that the core gave it
    ([extractability](contract.md#extractability)). No theorem of the two
    targets reads it; it keeps the premise of the
    [round trip of plans](contract.md#the-round-trip-of-plans). The case builds
@@ -138,9 +139,11 @@ change that adds the modules writes below `kernel/`:
    segments and their number, private to the module `loader`, so that every
    plan comes from `Plan::new` and from segment steps, and keeps
    `Plan.WellFormed` and the functional invariants
-   ([invariants](specification.md#invariants)). The case writes a struct
-   literal of `Plan` in another module and expects `E0451`. The creation
-   component reads the plan through functions of the module.
+   ([invariants](specification.md#invariants)). The case
+   `loader-plan-private-fields` writes a struct literal of `Plan` in another
+   module and expects `E0451`. The creation component passes a plan to
+   `validate` and keeps the one that it gets back; functions of the module
+   through which it reads the segments come with the commit (planned).
 
 A copy of a plan is harmless: `validate` takes one and gives a new one, and the
 staging record holds the one that counts. `Segment`, `Step`, `Boot` and
@@ -371,7 +374,8 @@ as formal.
 - **The boot.** That the boot wiring reads the fields of the record, counts the
   facts of the boot, makes the step `Limits` once before it carves storage and
   stops at its error ([DISP-R12](requirements.md#disp-r12)): code of the board
-  crate, carried by the proof of the boot and board assembly, the kernel boot
+  crate of QEMU virt and, planned, of that of the Raspberry Pi 5, carried by
+  the proof of the boot and board assembly, the kernel boot
   and initialization code and the unsafe sites. That the default record of each
   board passes, and that the constants of the image window keep their relations
   with those of the address-space and VM components, are host tests.

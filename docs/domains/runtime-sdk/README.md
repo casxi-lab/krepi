@@ -95,7 +95,7 @@ window.
 
 | Feature | Scope | Feature documents | Components |
 | --- | --- | --- | --- |
-| [System-call dispatch](#system-call-dispatch) | The decoding of a native call, its rejection, the checks before those of an operation, rights, the results of a refusal, the composition of a transition, and the revalidation of the parameters of the calls that load an image | - | [dispatch](dispatch/requirements.md), with the revalidation of the parameters of the loading request calls |
+| [System-call dispatch](#system-call-dispatch) | The decoding of a native call, its rejection, the checks before those of an operation, rights, the results of a refusal, the composition of a transition, and the revalidation of the parameters of the calls that load an image | [`krepi.kernel.dispatch`](../../features/kernel/dispatch.md) | [dispatch](dispatch/requirements.md), with the revalidation of the parameters of the loading request calls |
 | [The operation inventory](#the-operation-inventory) | The committed list of native operations with their numbers, versions, arguments, results, rights and errors; the ranges of numbers, versions and deprecation | - | The operation inventory, with the ABI crate that gives its data to EL0 |
 | [Application entry and CRT](#application-entry-and-crt) | The start of a program: its image, its initial context and capabilities, its start message, and the CRT that runs before and after its main function | - | The CRT and the application entry of each runtime |
 | [Sysroots](#sysroots) | The headers, libraries and start-up objects against which native programs are built, isolated from those of other systems | - | The sysroot recipes |
