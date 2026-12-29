@@ -52,9 +52,9 @@ The tests named here are in `kernel/src/dispatch/tests.rs` and in
 
 - **The version.** The version 1 is served, and the prototype's 0 is refused;
   an immediate other than 0, which the scalar ABI did not see, is refused first
-  (`an_immediate_a_version_or_a_high_bit_of_the_number_is_refused`).
+  (`ex5_an_immediate_a_version_or_a_high_bit_of_the_number_is_refused`).
 - **The order of the checks.** The number comes before the reserved register
-  (`of_two_checks_that_follow_one_another_the_first_gives_the_status`).
+  (`ex7_of_two_checks_that_follow_one_another_the_first_gives_the_status`).
 - **The quota of the caller.** It gives `OVERFLOW`, where the prototype gave
   `NO_CAPACITY` (`an_error_of_objects_has_its_status_wherever_it_is_carried`).
 

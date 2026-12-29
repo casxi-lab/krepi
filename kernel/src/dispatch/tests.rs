@@ -36,7 +36,7 @@ fn refused(registers: [u64; 9]) -> Option<Status> {
 /// Each row, with other values in the registers of its arguments, among them
 /// the largest, gives its operation with these values.
 #[test]
-fn each_row_gives_its_operation_with_its_arguments() {
+fn ex4_each_row_gives_its_operation_with_its_arguments() {
     for values in [[1, 2, 3, 4, 5, 6], [ALL, 0, ALL - 1, 1 << 63, 1 << 32, 1]] {
         let accepted = ROWS.each_ref().map(|row| {
             let mut registers = call(1, row.number);
@@ -74,7 +74,7 @@ fn each_row_gives_its_operation_with_its_arguments() {
 /// `x8`; and values of `x8` with a bit above 15, among them the number of each
 /// row with each of these bits.
 #[test]
-fn an_immediate_a_version_or_a_high_bit_of_the_number_is_refused() {
+fn ex5_an_immediate_a_version_or_a_high_bit_of_the_number_is_refused() {
     let numbers = [0, 0x0010, 0x0023, 0x7FFF, 0x8001, 1 << 32 | 0x0010, ALL];
     for immediate in 1..=u16::MAX {
         for (version, number) in [(1, 0x0010), (0, 0), (2, 0x8001), (ALL, ALL)] {
@@ -122,7 +122,7 @@ fn every_number_of_16_bits_has_its_result() {
 /// For each operation `x6`, and each of the 28 argument registers that the
 /// seven operations do not use, must be 0.
 #[test]
-fn a_register_that_must_be_zero_is_checked_for_every_operation() {
+fn ex6_a_register_that_must_be_zero_is_checked_for_every_operation() {
     let mut unused = 0;
     for row in &ROWS {
         for register in row.uses..7 {
@@ -143,7 +143,7 @@ fn a_register_that_must_be_zero_is_checked_for_every_operation() {
 /// first; `x6` and the unused registers have the same status, so their order
 /// shows in no result. The model states which checks a call breaks.
 #[test]
-fn of_two_checks_that_follow_one_another_the_first_gives_the_status() {
+fn ex7_of_two_checks_that_follow_one_another_the_first_gives_the_status() {
     let with = |register: usize, value, mut registers: [u64; 9]| {
         registers[register] = value;
         registers
