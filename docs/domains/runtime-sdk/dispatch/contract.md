@@ -1135,13 +1135,16 @@ The dispatch refuses a call with three statuses of the ABI, which the
   gives `INVALID_STATE` for three, each with another way out:
   `SlotOccupied`, for which the caller names another slot; `InvalidBadge`,
   for which it changes the badge, the rights or the source; and
-  `RevocationPending`, for which it gives the source up: in release 0.1 a
-  source that a revocation withdraws is never usable again, and once it is
-  gone the same call gets `INVALID_HANDLE`. `copy`, which takes no badge,
-  gives it for the first and the last. With the badge 0 and a slot that the
-  caller knows to be free only the last is left. A free slot stays free until
-  the caller fills it: once a process runs, only its own calls fill a slot of
-  its table, each a slot that the call names
+  `RevocationPending`, for which it gives the source up. `copy`, which takes
+  no badge, gives it for the first and the last. With the badge 0 and a slot
+  that the caller knows to be free only the last is left; a call that
+  succeeds instead has filled the slot. Two facts make it so in release 0.1,
+  where a process has one thread
+  ([kernel objects](../../../architecture.md#kernel-objects-and-capabilities)).
+  A source that a revocation withdraws is never usable again, and once it is
+  gone the same call gets `INVALID_HANDLE`. A free slot stays free until the
+  caller fills it: once a process runs, only its own calls fill a slot of its
+  table, each a slot that the call names
   ([internal choices](../../../security.md#internal-choices)). `close` and
   `revoke` give `INVALID_STATE` for `RevocationPending` alone.
 
