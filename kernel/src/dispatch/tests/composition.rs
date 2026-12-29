@@ -299,6 +299,25 @@ fn an_interrupt_before_a_return_is_handled_first() {
     }
 }
 
+/// A transition some time after a deadline ends the wait and stops the dispatch as
+/// one at the deadline does, whether a call, an interrupt from EL0 or one before a
+/// return starts it.
+#[test]
+fn a_transition_after_a_deadline_ends_the_wait_and_the_dispatch() {
+    for event in [svc(0), IRQ, PENDING] {
+        let mut bench = Bench::booted();
+        let other = bench.thread(Class::Control, 8);
+        assert_eq!(bench.start(NOW), Ok(260));
+        assert_eq!(bench.call(7, 1, &[], 251), Given::Returns(other.slot, 259));
+        let slept = bench.call(other.slot, 2, &[255], 252);
+        assert_eq!(slept, Given::Returns(7, 255));
+        bench.load(7, 0x0010, &[handle(0), 5]);
+        // The root has run since 252, so 1 tick of its time slice is left.
+        assert_eq!(bench.enter(event, 261), Given::Returns(7, 262));
+        assert_eq!(bench.results(other.slot), [0; 6]);
+    }
+}
+
 /// A thread that becomes ready while one of a lower class runs, here by its
 /// admission, runs at the next return, before the deadline of the dispatch.
 #[test]

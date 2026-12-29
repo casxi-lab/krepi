@@ -7,6 +7,7 @@ use super::bench::{Bench, Given, NOW, PENDING, SVC, WAKE, handle, svc};
 use super::*;
 use crate::address_space::{EL0_END, EL0_START};
 use crate::creation::tests::{Registers, THREAD};
+use crate::ledger::Class;
 use crate::loader::{Plan, Segment};
 use crate::waits;
 
@@ -66,8 +67,9 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
     // The first return joins the CPU to the address space.
     assert_eq!(bench.enter(PENDING, NOW), Given::Returns(7, 260));
     let segment = [0, 0x1000, 0x40_2000_0000, 0, 5];
-    let calls: [(u16, u64, &[u64], u64); 9] = [
+    let calls: [(u16, u64, &[u64], u64); 12] = [
         (1, COPY, &[handle(0), 5], 5),
+        (1 << 15, COPY, &[handle(0), 5], 5),
         (0, 0x0014, &[], 5),
         // The unused `x2` comes before the handle, which names nothing.
         (0, COPY, &[handle(9), 5, 1], 3),
@@ -77,6 +79,9 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         (0, REVOKE, &[handle(9)], 2),
         (0, SPAWN_SEGMENT, &segment, 3),
         (0, COPY, &[handle(0), 1], 7),
+        // `x5`, which no operation uses, and `x6`.
+        (0, SLEEP, &[0, 0, 0, 0, 0, 1], 3),
+        (0, SLEEP, &[0, 0, 0, 0, 0, 0, 1], 3),
     ];
     for (immediate, number, arguments, status) in calls {
         bench.load(7, number, arguments);
@@ -195,6 +200,38 @@ fn a_call_made_again_keeps_its_registers_and_moves_elr_to_the_svc() {
     let gone = bench.call(7, CLOSE, &[handle(2)], NOW);
     assert_eq!(gone, Given::Returns(7, 260));
     assert_eq!(bench.results(7), [2, 0, 0, 0, 0, 0]);
+}
+
+/// After a step of a revocation that ends at a later time than the deadline of the
+/// dispatch the next thread runs, and the caller returns to its `SVC` after it.
+#[test]
+fn a_call_made_again_stops_at_the_deadline_of_its_dispatch() {
+    let mut bench = Bench::booted();
+    let other = bench.thread(Class::Control, 8);
+    assert_eq!(bench.start(NOW), Ok(260));
+    let derived = bench.call(7, DERIVE, &[handle(0), 1, 2, 0], NOW);
+    assert_eq!(derived, Given::Returns(7, 260));
+    let given = bench.call(7, REVOKE, &[handle(0)], 261);
+    assert_eq!(given, Given::Returns(other.slot, 269));
+    // The root has spent 11 of its 12 ticks of credit.
+    let given = bench.call(other.slot, YIELD, &[], 262);
+    assert_eq!(given, Given::Returns(7, 263));
+    assert_eq!(bench.context(7).elr, SVC);
+}
+
+/// A step of a revocation whose write set fails is refused, not made again.
+#[test]
+fn a_step_of_a_revocation_whose_write_set_fails_is_refused() {
+    let mut bench = Bench::started();
+    let derived = bench.call(7, DERIVE, &[handle(0), 1, 2, 0], NOW);
+    assert_eq!(derived, Given::Returns(7, 260));
+    bench.load(7, REVOKE, &[handle(0)]);
+    let entries = bench.fixture.root.objects.entries().to_vec();
+    let given = bench.enter_at_fault(svc(0), NOW);
+    assert_eq!(given, Given::Returns(7, 260));
+    assert_eq!(bench.results(7), [6, 0, 0, 0, 0, 0]);
+    assert_eq!(bench.context(7).elr, SVC + 4);
+    assert!(bench.fixture.root.objects.entries() == entries);
 }
 
 /// The codes of the outcomes of a wait, each by its name.
