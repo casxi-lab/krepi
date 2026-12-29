@@ -84,7 +84,8 @@ fn a_refused_context_halts() {
 /// or a segment of the table pool.
 #[test]
 fn a_thread_without_a_process_a_space_or_a_segment_halts() {
-    let changes: [(&str, fn(&mut KernelRoot<'_>)); 3] = [
+    type Change = fn(&mut KernelRoot<'_>);
+    let changes: [(&str, Change); 3] = [
         ("a process", |root| root.slots.processes[7] = None),
         ("a space", |root| root.slots.spaces[3] = None),
         ("a segment", |root| root.tables = TablePool::new(0, 3)),

@@ -215,7 +215,9 @@ static CONTEXT: AtomicPtr<Context> = AtomicPtr::new(ptr::null_mut());
 /// # Panics
 ///
 /// Panics with `kernel state missing` before [`first_return`] or
-/// `percpu::install`, and in a call from `compose`.
+/// `percpu::install`, and in a call from `compose`. It cannot see a call from
+/// `serve` of [`exception`], which holds a reference into the kernel root, so
+/// it is private to this module.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>) -> R) -> R {
     let lent = percpu::enter_masked(|record| {
@@ -348,8 +350,10 @@ unsafe fn leave(given: Given) -> ! {
 ///
 /// The image calls it once, on the boot CPU, the only CPU that runs, with
 /// every exception masked, after the boot of the root on `root` gave its end
-/// and after `irq::init` and `krepi_arch::el0::write_controls`. The slot
-/// tables of `root` are in a static of the image. The plans of the lower
+/// and after `irq::init` and `krepi_arch::el0::write_controls`. No thread but
+/// that of the root `process` has been admitted, so the scheduler dispatch is
+/// of the thread whose context is returned to. The slot tables of `root` are
+/// in a static of the image. The plans of the lower
 /// kernel set at `lower` have been executed, and it maps the code, the data
 /// and the stack of the CPU at the addresses that it uses. The call abandons
 /// the frames of the kernel stack.
