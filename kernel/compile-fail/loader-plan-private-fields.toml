@@ -1,0 +1,7 @@
+# The fields of a plan are private to the module loader: a struct literal of
+# `Plan` in another module does not compile, so every plan comes from
+# `Plan::new` and from the segment steps of `validate`.
+file = "kernel/src/lib.rs"
+find = "pub mod loader;"
+replace = "pub mod loader;\n\n/// A plan that no step accepted.\npub(crate) fn forged(plan: loader::Plan) -> loader::Plan {\n    loader::Plan { ..plan }\n}"
+error = "E0451"
