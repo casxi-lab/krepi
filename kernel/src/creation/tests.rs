@@ -67,8 +67,8 @@ pub(crate) const THREAD: ObjectRef = ObjectRef {
 const KERNEL: u64 = 0x4000_0000;
 const PRIVATE: u64 = 0x5000_0000;
 const BUNDLE: u64 = 0x6000_0000;
-const SEGMENTS: u64 = 0x8000_0000;
-pub(crate) const SEGMENT: u64 = SEGMENTS + 3 * 0x2_1000;
+pub(crate) const SEGMENTS: u64 = 0x8000_0000;
+const SEGMENT: u64 = SEGMENTS + 3 * 0x2_1000;
 const BITS: u8 = 40;
 
 /// The entry of the root, the start of its RX segment.

@@ -1,6 +1,7 @@
 //! The state of the tests of a transition: the kernel of the tests of the
 //! module `creation` after the boot of the root, with the copies of this module,
-//! further threads of the root, and the events that enter it.
+//! further threads of the root, which another process may take, and the events
+//! that enter it.
 //!
 //! Feature: krepi.kernel.dispatch
 //!
@@ -10,8 +11,9 @@
 //! that no write set is in progress, whatever the entry gave.
 
 use super::*;
+use crate::address_space::Space;
 use crate::context::USER_PSTATE;
-use crate::creation::tests::{Fixture, ROOT, SEGMENT, THREAD};
+use crate::creation::tests::{Fixture, ROOT, SEGMENTS, THREAD};
 use crate::ledger::{self, Admitter, Amounts, Class};
 use crate::objects::{AllocClass, ObjectKind, ObjectOwner, ObjectRef, Pool, WriteKey};
 use std::boxed::Box;
@@ -55,6 +57,16 @@ pub(super) const PENDING: Event = Event::Pending {
 pub(super) const WAKE: Event = Event::Wake {
     interrupt: Some(27),
 };
+
+/// The value of `TTBR0_EL1` for the process of the slot, its ASID above the base
+/// of its segment. Each process has the lowest free ASID: the root, in the slot
+/// 3, the first, and those that a bench makes after it the next ones, from the
+/// slot 0 on.
+fn ttbr0(process: ObjectRef) -> u64 {
+    let slot = process.slot as u64;
+    let asid = [2, 3, 4, 1][process.slot as usize];
+    asid << 48 | (SEGMENTS + slot * 0x2_1000)
+}
 
 /// What a transition gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,11 +180,13 @@ impl Bench {
         self.on(|root, cpu| start(root, cpu, now))
     }
 
-    /// Calls `entry` and checks the address space of a return, that of the root.
+    /// Calls `entry` and checks the address space of a return, that of the process
+    /// of its thread.
     pub(super) fn enter(&mut self, event: Event, now: u64) -> Given {
         self.on(|root, cpu| {
             let first = root.slots.contexts.as_ptr().addr();
-            given(entry(root, cpu, event, now), first)
+            let processes = root.slots.processes;
+            given(entry(root, cpu, event, now), first, &processes)
         })
     }
 
@@ -180,8 +194,9 @@ impl Bench {
     pub(super) fn enter_at_fault(&mut self, event: Event, now: u64) -> Given {
         self.on(|root, cpu| {
             let first = root.slots.contexts.as_ptr().addr();
-            let point = FaultPoint::armed();
-            given(entry::transition(root, cpu, event, now, point), first)
+            let (processes, point) = (root.slots.processes, FaultPoint::armed());
+            let transition = entry::transition(root, cpu, event, now, point);
+            given(transition, first, &processes)
         })
     }
 
@@ -281,16 +296,34 @@ impl Bench {
         self.fill(thread);
         thread
     }
+
+    /// A new process, which takes the thread, with an empty table and an address
+    /// space of its own.
+    pub(super) fn process(&mut self, thread: ObjectRef) -> ObjectRef {
+        let process = self.object(Pool::Process);
+        let root = &mut self.fixture.root;
+        let asid = root.asids.choose().expect("a free ASID");
+        let space = Space::new(root.asids.take(asid));
+        root.slots.spaces[process.slot as usize] = Some(space);
+        root.slots.processes[thread.slot as usize] = Some(process);
+        process
+    }
 }
 
-/// What a transition gave, with the saved contexts from the address `first`.
-fn given(transition: Transition<'_>, first: usize) -> Given {
+/// What a transition gave, with the saved contexts from the address `first` and
+/// the process of each thread.
+fn given(
+    transition: Transition<'_>,
+    first: usize,
+    processes: &[Option<ObjectRef>; THREADS],
+) -> Given {
     match transition {
         Transition::Return(plan) => {
-            assert_eq!(plan.ttbr0, 1 << 48 | SEGMENT);
             let place = (&raw const *plan.context).addr() - first;
             assert_eq!(place % size_of::<Context>(), 0);
-            Given::Returns((place / size_of::<Context>()) as u32, plan.deadline)
+            let thread = place / size_of::<Context>();
+            assert_eq!(plan.ttbr0, ttbr0(processes[thread].expect("a process")));
+            Given::Returns(thread as u32, plan.deadline)
         }
         Transition::Wait { deadline } => Given::Waits(deadline),
         Transition::Halt => Given::Halts,

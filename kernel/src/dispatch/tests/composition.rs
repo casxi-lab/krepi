@@ -1,6 +1,7 @@
-//! The composition of a transition: the first dispatch of the root, the expiry
-//! of waits before the event, an interrupt before a return, and the write set of
-//! an operation that fails.
+//! The composition of a transition: the first dispatch of the root, the address
+//! space of a return, the wake of a CPU that waits, the expiry of waits before the
+//! event, an interrupt before a return, and the write set of an operation that
+//! fails.
 //!
 //! Feature: krepi.kernel.dispatch
 
@@ -50,6 +51,56 @@ fn a_return_joins_the_cpu_to_the_address_space() {
         });
         let space = bench.fixture.state().spaces[3].clone();
         assert!(space.expect("a space").contains(cpus), "{number}");
+    }
+}
+
+/// The return of a thread of another process than that of the caller has the
+/// address space of its own process, whose value [`Bench::enter`] checks, and
+/// adds the CPU to the CPU record of that space alone.
+#[test]
+fn a_return_to_a_thread_of_another_process_has_its_address_space() {
+    let mut bench = Bench::booted();
+    let other = bench.thread(Class::Control, 8);
+    let process = bench.process(other);
+    assert_eq!(bench.start(NOW), Ok(260));
+    let cpus = |bench: &Bench| {
+        let spaces = bench.fixture.state().spaces;
+        [process, ROOT].map(|process| {
+            let space = spaces[process.slot as usize].as_deref();
+            space.expect("a space").contains("cpus: 1 ")
+        })
+    };
+    assert_eq!(bench.call(7, 1, &[], 251), Given::Returns(other.slot, 259));
+    assert_eq!(cpus(&bench), [true, false]);
+    assert_eq!(bench.call(other.slot, 1, &[], 252), Given::Returns(7, 262));
+    assert_eq!(cpus(&bench), [true, true]);
+}
+
+/// A CPU whose ready thread has no credit left waits until the end of the period,
+/// or until the first deadline of a wait when that is earlier, and then runs the
+/// thread that this time makes ready. The root spends its 20 ticks of the period
+/// in two time slices.
+#[test]
+fn a_cpu_whose_ready_thread_has_no_credit_wakes_at_the_end_of_the_period() {
+    let mut bench = Bench::started();
+    assert_eq!(bench.enter(IRQ, 260), Given::Returns(7, 270));
+    assert_eq!(bench.enter(IRQ, 270), Given::Waits(Some(300)));
+    assert_eq!(bench.enter(WAKE, 299), Given::Waits(Some(300)));
+    assert_eq!(bench.enter(WAKE, 300), Given::Returns(7, 310));
+
+    // The other thread, in the slot 0, sleeps until the deadline.
+    for (deadline, wake, next) in [
+        (290, 290, Given::Returns(0, 300)),
+        (350, 300, Given::Returns(7, 310)),
+    ] {
+        let mut bench = Bench::booted();
+        assert_eq!(bench.thread(Class::Interactive, 20).slot, 0);
+        assert_eq!(bench.start(NOW), Ok(260));
+        assert_eq!(bench.enter(IRQ, 260), Given::Returns(7, 270));
+        assert_eq!(bench.enter(IRQ, 270), Given::Returns(0, 280));
+        let slept = bench.call(0, 2, &[deadline], 272);
+        assert_eq!(slept, Given::Waits(Some(wake)));
+        assert_eq!(bench.enter(WAKE, wake), next);
     }
 }
 
