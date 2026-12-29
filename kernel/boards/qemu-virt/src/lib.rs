@@ -3,7 +3,8 @@
 //! wiring of memory, which builds the boot memory map and the kernel tables
 //! and turns the MMU on, the boot wiring of the object table, which carves
 //! its storage, the boot of the root, which executes the plans of the module
-//! `creation` of the core and gives the first return,
+//! `creation` of the core and gives the first return, the transitions of the
+//! CPU, which execute what the module `dispatch` of the core gives,
 //! and the platform parameters of the machine, with those of the
 //! budget ledger and the scheduler, which the boot wiring passes to the
 //! per-CPU record of `krepi-arch`, and the stop of the boot when they are
@@ -22,7 +23,9 @@
 //! run, and so are the default capacity record and the carving with a given
 //! zeroing in [`object_table`]. The PL011 driver, the interrupt wiring,
 //! `irq`, and the boot wirings themselves, `boot_memory::wire` and
-//! `object_table::carve`, are compiled only for the bare-metal target.
+//! `object_table::carve`, are compiled only for the bare-metal target; the
+//! module `transition` is compiled for it and for the host tests, which run
+//! the order of its steps.
 
 #![cfg_attr(not(test), no_std)]
 
@@ -31,6 +34,8 @@ pub mod boot_memory;
 pub mod irq;
 pub mod object_table;
 pub mod root;
+#[cfg(any(test, all(target_arch = "aarch64", target_os = "none")))]
+pub mod transition;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod uart;
 

@@ -16,26 +16,26 @@
 //! `creation` creates the process and the thread of the root and gives the
 //! plans of its lower tables one at a time; this module executes each and
 //! acknowledges it. It writes the tables through the direct map, while the
-//! descriptors hold physical addresses. The first return starts no dispatch
-//! of the scheduler: the root's thread runs while it is in its run queue, and
-//! no budget is charged for it. A test image that creates processes of its own
-//! takes the steps of a creation itself. The carving, the calls of the core,
-//! the execution of the plans, the copy and the publication are compiled only
-//! for the bare-metal target; the rest is plain code, which the host tests
-//! run.
+//! descriptors hold physical addresses. [`first_return`] starts the scheduler
+//! dispatch of the root's thread and gives its return, which the module
+//! `transition` makes. A test image that creates processes of its own takes the
+//! steps of a creation itself. The carving, the calls of the core that give the
+//! plans, their execution, the copy and the publication are compiled only for
+//! the bare-metal target; the rest is plain code, which the host tests run.
 
 use crate::{object_table, stop_install};
 use krepi_arch::cache_range::MAX_RANGE_BYTES;
 use krepi_arch::percpu::InstallError;
-use krepi_kernel::KernelRoot;
 use krepi_kernel::address_space::{
-    Access, AddressSpaceError, Directory, EntryKind, MAX_ROOT_SEGMENTS, PageSource, RootMapping,
-    RootPlan, SEGMENT_PAGES, TablePool,
+    Access, AddressSpaceError, Directory, EL0_END, EL0_START, EntryKind, MAX_ROOT_SEGMENTS,
+    PageSource, RootMapping, RootPlan, SEGMENT_PAGES, TablePool,
 };
 use krepi_kernel::capabilities::CapabilityError;
-use krepi_kernel::context::Context;
+use krepi_kernel::context::Bounds;
 use krepi_kernel::creation::{CreationError, Process};
+use krepi_kernel::dispatch::{self, Cpu, ReturnPlan, Transition};
 use krepi_kernel::page_tables::{Kind, OwnershipError, PhysRange, TableError, direct_address};
+use krepi_kernel::{FirstReturn, KernelRoot};
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use {
     crate::boot_memory::Wired,
@@ -58,9 +58,6 @@ const PAGE_SIZE: u64 = 0x1000;
 /// of a board is to give, until the boot takes it from `root_vm_pages` of the
 /// VM part of the capacity record.
 pub const COMMITTED_PAGES: u64 = 256;
-
-/// The number of the boot CPU, which makes the first return.
-const BOOT_CPU: u32 = 0;
 
 /// The copy of the file bytes of one RW segment of the root into the first
 /// of its private pages.
@@ -276,19 +273,46 @@ pub fn round_trip(
     expect(next(), Executed::End);
 }
 
-/// The first return of the root `process` on the boot CPU, which joins its
-/// address space: the saved context of its thread and the value of
-/// `TTBR0_EL1`, for `Context::validate` and `__el0_return`. The pointer is
-/// valid until something uses `root` again. The scheduler starts no dispatch.
+/// The first return of the root `process` on the CPU `cpu`, once the boot of
+/// the root has given its end: `dispatch::start` starts the scheduler dispatch
+/// of its thread at `now`, the CPU joins its address space, and
+/// `Context::validate` checks its saved context. It gives the return, or the
+/// halt for a refused context.
 ///
 /// # Panics
 ///
-/// Panics with `no first return of the root` before the boot of the root has
-/// given its end.
-pub fn first_return(root: &mut KernelRoot<'_>, process: Process) -> (*mut Context, u64) {
-    match root.first_return(process, BOOT_CPU) {
-        Some(first) => (&raw mut *first.context, first.ttbr0),
-        None => panic!("no first return of the root"),
+/// Panics as [`stop_install`] does with the error of `dispatch::start`, and
+/// with `no first return of the root` before the boot of the root has given
+/// its end.
+pub fn first_return<'r>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    process: Process,
+    now: u64,
+) -> Transition<'r> {
+    let deadline = dispatch::start(root, cpu, now)
+        .unwrap_or_else(|error| stop_install(InstallError::Scheduler(error)));
+    let Some(first) = root.first_return(process, cpu.number) else {
+        panic!("no first return of the root")
+    };
+    checked(first, deadline)
+}
+
+/// The return `first` of a dispatch with the deadline `deadline`, in the form
+/// in which the dispatch gives one, once `Context::validate` has passed for
+/// its saved context with the bounds of the EL0 window; for a refused context
+/// the halt, which the checks of the directory exclude at the first return of
+/// the root.
+fn checked(first: FirstReturn<'_>, deadline: u64) -> Transition<'_> {
+    let window = EL0_END - EL0_START;
+    let bounds = Bounds::new(EL0_START, window, EL0_START, window);
+    match bounds.and_then(|bounds| first.context.validate(&bounds)) {
+        Ok(()) => Transition::Return(ReturnPlan {
+            context: first.context,
+            ttbr0: first.ttbr0,
+            deadline,
+        }),
+        Err(_) => Transition::Halt,
     }
 }
 

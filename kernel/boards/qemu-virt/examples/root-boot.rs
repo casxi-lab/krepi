@@ -18,28 +18,32 @@
 //! writes `CASXI_PUBLISH start=0x<16> pages=<n>` with the start of its
 //! pages in the bundle and their number. The image then looks up the two
 //! handles that the boot of the root installs, with the test composition
-//! `capabilities_rig` of the core, and takes the context and the value of
-//! `TTBR0_EL1` of the first return. It writes
-//! `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>` and its self-check
+//! `capabilities_rig` of the core. It writes
+//! `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the ASID of the value
+//! of `TTBR0_EL1` of the first return, and its self-check
 //! `root-capabilities`, that the handles name the root's process (bit 0) and
-//! its thread (bit 1), and enters EL0 as the module `el0` composes a return,
-//! through `Context::validate` and `__el0_return`. It starts no dispatch of
-//! the scheduler.
+//! its thread (bit 1), sets the interrupt controller and the timer up and
+//! enters EL0 with the module `transition` of the board crate, which starts the
+//! scheduler dispatch of the root's thread, makes the first return and executes
+//! each result of the dispatch of the core.
 //!
-//! The root reports through the calls of the harness, which `el0_dispatch`
-//! of the image takes: a self-check is written as `CASXI_CHECK`, and the
-//! image returns to the root after the `SVC`; at the end the image writes its
-//! self-check `stack-depth`, that the boot stack held at most 48 KiB, and then
-//! `CASXI_RESUMED` and halts. Every other entry from EL0 is reported as an
-//! exception record from the saved context, with `CASXI_HALTED`. On the
-//! host the image is an empty program.
+//! The root reports through the calls of the harness, which the image serves
+//! before the core sees them: a self-check is written as `CASXI_CHECK`, and
+//! the core composes the return to the root after the `SVC`; at the end the
+//! image writes its self-check `stack-depth`, that the boot stack held at most
+//! 48 KiB, and then `CASXI_RESUMED` and halts. Every other entry from EL0 goes
+//! to the dispatch of the core: a timer interrupt, by which the root runs on
+//! its budget, and any other, of which a user fault halts the image with
+//! `CASXI_DISPATCH_HALT` and `CASXI_HALTED`. On the host the image is an empty
+//! program.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 mod common;
-// The core creates the process of this image, so the functions of the module
-// for a process that an image creates have no caller here.
+// The core creates the process of this image and the board crate returns to
+// it, so the functions of the module for a process that an image creates and
+// returns to have no caller here.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 #[allow(dead_code)]
 mod el0;
@@ -53,7 +57,6 @@ mod stack;
 mod image {
     use core::arch::global_asm;
     use core::mem::MaybeUninit;
-    use core::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
     use core::{ptr, slice};
 
     use crate::common;
@@ -64,7 +67,6 @@ mod image {
     use krepi_kernel::address_space::{Asids, ROOT_STACK_TOP};
     use krepi_kernel::capabilities::Tables;
     use krepi_kernel::capabilities_rig::{self, Process};
-    use krepi_kernel::context::Context;
     use krepi_kernel::creation::Buffers;
     use krepi_kernel::objects::{
         CapabilityEntry, ObjectError, ObjectSlot, ObjectTable, ProcessSlot, Storage,
@@ -72,7 +74,7 @@ mod image {
     use krepi_kernel::page_tables::{PhysRange, direct_address};
     use krepi_kernel::{CallTables, KernelRoot, SlotTables};
     use krepi_qemu_virt::object_table::{self, Carved, DEFAULT_CAPACITIES, FIRST_POOL};
-    use krepi_qemu_virt::{BUDGETS, SCHEDULING, root, stop_install, uart};
+    use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, uart};
 
     /// The deepest use of the stack that the self-check admits: 48 KiB of
     /// its 64 KiB.
@@ -104,13 +106,6 @@ mod image {
     /// The write-set buffer and the audit counters of the CPU, zeroed: an
     /// empty buffer and counters of 0, as the module `creation` states.
     static mut BUFFERS: MaybeUninit<Buffers> = MaybeUninit::zeroed();
-
-    /// The saved context of the root's thread, in [`SLOTS`], once the first
-    /// return has been composed.
-    static ROOT_CONTEXT: AtomicPtr<Context> = AtomicPtr::new(ptr::null_mut());
-
-    /// The value of `TTBR0_EL1` of the root's address space.
-    static ROOT_TTBR0: AtomicU64 = AtomicU64::new(0);
 
     // The entry of the image, the cold entry.
     global_asm!(
@@ -254,55 +249,50 @@ mod image {
             generation,
         };
         let capabilities = capabilities_rig::lookup_root(kernel, caller);
-        let (context, ttbr0) = root::first_return(kernel, process);
-        ROOT_CONTEXT.store(context, Ordering::Relaxed);
-        ROOT_TTBR0.store(ttbr0, Ordering::Relaxed);
+        let Some(first) = kernel.first_return(process, el0::CPU) else {
+            panic!("no first return of the root")
+        };
         uart::print(format_args!(
             "CASXI_EL0 entry={:#018x} stack={ROOT_STACK_TOP:#018x} asid={}\n",
             boot.plan.entry(),
-            ttbr0 >> 48
+            first.ttbr0 >> 48
         ));
         common::check("root-capabilities", &capabilities);
-        // SAFETY: every exception is masked since the cold entry; the context
-        // is in a static of the image, aligned to 16 bytes, which the lower
-        // kernel set and so the root's tables map for reads and writes at EL1,
-        // and nothing uses it or the kernel root, through which its pointer was
-        // formed, after the call; `ttbr0` is the value of the root's address
-        // space, whose tables copy the lower kernel set and which the boot CPU
-        // joined.
-        el0::refused(unsafe { el0::enter(context, ttbr0) })
+        irq::init();
+        // SAFETY: the image calls it once, on CPU 0, the only CPU that runs,
+        // with every exception masked since the cold entry; `root::boot` gave
+        // the process its end, `irq::init` ran above and `el0::boot` wrote the
+        // EL0 controls. The slot tables of the kernel root are the static
+        // `SLOTS`. `kernel_base` is the root of the lower kernel set, on which
+        // the boot wiring of memory turned the MMU on.
+        unsafe { transition::first_return(kernel, buffers, boot.wired.kernel_base, process) }
     }
 
     /// The Rust entry of an exception from EL0, which `__el0_entry` calls
-    /// after it saved the root's registers into its context: a diagnostic
-    /// call of the root is served, and every other entry reported, with
-    /// `CASXI_HALTED`. It returns with the context and the value of
-    /// `TTBR0_EL1` of the first return and does not use the kernel root.
+    /// after it saved the root's registers into its context: the board crate
+    /// executes it, but for a call of the harness, which [`serve`] takes.
     #[unsafe(no_mangle)]
     extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
-        let context = ROOT_CONTEXT.load(Ordering::Relaxed);
-        // SAFETY: the first return stored the pointer before the CPU first
-        // entered EL0, and the entry wrote the context; no reference to it
-        // exists while the CPU runs at EL1.
-        let x = unsafe { (*context).x };
+        // SAFETY: `__el0_entry` calls this function with the three arguments of
+        // the entry and with every exception masked.
+        unsafe { transition::exception(vector, esr, far, |context| serve(vector, esr, &context.x)) }
+    }
+
+    /// Serves the entry from EL0 at `vector` with `esr` and the registers `x`
+    /// when it is a call of the harness, and tells whether it was one.
+    fn serve(vector: u64, esr: u64, x: &[u64; 31]) -> bool {
         let mut bytes = [0; 16];
-        match el0::call(vector, esr, &x, &mut bytes) {
+        match el0::call(vector, esr, x, &mut bytes) {
             Some(Call::Check(name, mask)) => {
                 el0::report(name, mask);
-                // SAFETY: every exception is masked since the entry; the
-                // context is the root's, as the boot left it with the
-                // registers of the entry, and `ROOT_TTBR0` holds the value of
-                // its address space, which the boot CPU joined.
-                el0::refused(unsafe { el0::enter(context, ROOT_TTBR0.load(Ordering::Relaxed)) })
+                true
             }
             Some(Call::Finish) => {
                 let depth = stack_depth();
                 common::check("stack-depth", &[depth != 0, depth <= STACK_LIMIT]);
                 common::finish()
             }
-            // SAFETY: the entry wrote the context, and no reference to it
-            // exists.
-            _ => unsafe { el0::fatal(context, vector, esr, far) },
+            Some(Call::Other) | None => false,
         }
     }
 

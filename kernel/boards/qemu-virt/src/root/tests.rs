@@ -2,7 +2,8 @@
 //! segments with their private pages in the order of the directory, the
 //! kinds of the mappings, the physical page of each page of a mapping and
 //! the stop of the boot; the round trip of the boot of the root, its order and
-//! its first return; and the lower tables that the plans of the module
+//! its first return, with the scheduler dispatch that it starts and the stop
+//! when there is one already; and the lower tables that the plans of the module
 //! `creation` make of a zeroed segment of the table pool, executed one after
 //! the other on memory of the host, against the kind table of the page-tables
 //! contract and the mappings of the address-space contract.
@@ -19,7 +20,9 @@ use krepi_kernel::address_space::{
     Asids, EL0_START, ROOT_IMAGE_END, ROOT_IMAGE_START, ROOT_STACK_PAGES,
 };
 use krepi_kernel::capabilities_rig::{self, lookup_root};
+use krepi_kernel::context::Context;
 use krepi_kernel::creation::{self, RootBoot, Segment, Segments, acknowledge, boot_root};
+use krepi_kernel::dispatch::Working;
 use krepi_kernel::fdt::Span;
 use krepi_kernel::ledger::Ledger;
 use krepi_kernel::loader::{self, Error};
@@ -321,8 +324,10 @@ fn root_plan() -> RootPlan {
 /// The lower tables of the root in its segment of the table pool, zeroed at
 /// first, once each plan of its boot has been executed on them, their physical
 /// address, and what the round trip did after the copy, in its order. The root
-/// has no first return before the end, and there its context and tables; its
-/// two fixed handles name its process and its thread, for its reference alone.
+/// has no first return before the end, and there its context and tables, with
+/// the deadline of the scheduler dispatch that it starts, a time slice later;
+/// a second one stops the boot, as a dispatch runs already. Its two fixed
+/// handles name its process and its thread, for its reference alone.
 fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     let record = Record {
         processes: 4,
@@ -399,12 +404,24 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     };
     assert_eq!(lookup_root(&mut root, stale), [false; 2]);
     let base = POOL + u64::from(slot) * 0x2_1000;
-    let (context, ttbr0) = first_return(&mut root, process);
-    // SAFETY: the pointer is to a context of `slots`, which is alive, and
-    // nothing has used the root since it was formed.
-    let context = unsafe { &*context };
-    let expected = (0x40_0000_1000, 0x40_0020_0000, 1 << 48 | base);
-    assert_eq!((context.elr, context.sp, ttbr0), expected);
+    let mut cpu = Cpu {
+        number: 0,
+        ledger: &mut ledger,
+        queues: &mut queues,
+        buffers,
+        working: &mut Working::empty(),
+    };
+    let Transition::Return(first) = first_return(&mut root, &mut cpu, process, 5) else {
+        panic!("a return")
+    };
+    let expected = (0x40_0000_1000, 0x40_0020_0000, 1 << 48 | base, 15);
+    let (context, ttbr0) = (first.context, first.ttbr0);
+    assert_eq!((context.elr, context.sp, ttbr0, first.deadline), expected);
+    let again = || {
+        first_return(&mut root, &mut cpu, process, 6);
+    };
+    let stopped = catch_unwind(AssertUnwindSafe(again)).unwrap_err();
+    assert_eq!(stopped.downcast_ref(), Some(&"scheduler: InvalidState"));
     let tables = words(set(&mut segments[slot as usize]));
     (tables, base, done.into_inner())
 }
@@ -416,6 +433,22 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
 fn the_round_trip_fills_after_the_copy_and_publishes_after_the_last_page() {
     let expected = format!("fill {}publish End ", "Page ".repeat(27));
     assert_eq!(root_tables(&kernel()).2, expected);
+}
+
+/// A saved context that `validate` refuses, here with an entry below the EL0
+/// window, gives the halt in place of the first return.
+#[test]
+fn a_refused_context_is_no_first_return() {
+    for (entry, returns) in [(EL0_START, true), (EL0_START - 4, false)] {
+        let mut context = Context::new(entry, EL0_END);
+        let first = FirstReturn {
+            ttbr0: 0,
+            context: &mut context,
+        };
+        let given = checked(first, 1);
+        assert_eq!(matches!(given, Transition::Return(_)), returns);
+        assert_eq!(matches!(given, Transition::Halt), !returns);
+    }
 }
 
 /// Another first step than the copy, a page too few and one too many stop the
