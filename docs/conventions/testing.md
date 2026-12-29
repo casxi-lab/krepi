@@ -2184,12 +2184,12 @@ devices and storage still have to be written.
 
 The group covers illegal accesses and faults of processes, forged and stale
 handles, revocation and exit, the clearing of pages and the exhaustion of
-pages, quotas and object slots, with the control reserve of each pool left.
-Its cases are those of the pages
-[objects and capabilities](../domains/objects-capabilities/README.md) and
-[memory and address spaces](../domains/memory/README.md) and of their
-components. The group is accepted on QEMU first, with processes that really
-execute at EL0, and then again on the Pi 5.
+pages, quotas and object slots, with the control reserve of each object pool
+left. Its cases are those of the pages [objects and
+capabilities](../domains/objects-capabilities/README.md) and [memory and
+address spaces](../domains/memory/README.md) and of their components. The group
+is accepted on QEMU first, with processes that really execute at EL0, and then
+again on the Pi 5.
 
 ### IPC and waits
 
