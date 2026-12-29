@@ -166,6 +166,12 @@ New in krepi, and not taken from the CAS project:
   `flags-with-lent-table`, which record further
   [code shapes](../domains/ipc-waits/waits/proof.md#code-shapes) of the waits
   module;
+- the 2 cases after `flags-with-lent-table` in `cases.json` and their modules
+  at the end of `src/lib.rs`: `match-on-two-integers`, which records the
+  [code shape](../domains/runtime-sdk/dispatch/proof.md#code-shapes) of the
+  dispatch table, and `constant-from-const-fn`, which records how the
+  [creation](../domains/objects-capabilities/creation/proof.md#code-shapes)
+  module empties a staging record;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -289,6 +295,9 @@ New in krepi, and not taken from the CAS project:
 - The 3 further modules of the waits cases are appended after
   `plan_from_slice_element`: `update_from_call`, `queue_by_payload` and
   `flags_with_lent_table`. Each defines the types it uses.
+- The modules of the dispatch table and of the staging record are appended
+  after `flags_with_lent_table`: `match_on_two_integers` and
+  `constant_from_const_fn`. Each defines the types it uses.
 
 ### The cases
 
@@ -331,20 +340,22 @@ of its own:
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
 The other new cases record shapes of the device-tree, page-table,
-object-table, context, budget-ledger, capabilities, waits and IPC modules
-and of the kernel root with the creation module, and constructs that the tools
-reject in them, and `enum-in-two-parts` two extractions of one enumeration;
-`r8-variant-named-bool`, `r8-variant-named-result` and
-`r9-lean-keyword-binding` record items of the provable subset, and the 4 after
-them the bounds of `option-slice-join`. But for `result-array-by-value`,
-`plan-loop-descent`, `enum-in-two-parts`, `record-from-constant`,
-`slice-element-by-mut`, `match-on-pairs`, `borrowed-structure-in-field`,
-`root-lent-in-parts`, `plan-from-slice-element`, `update-from-call`,
-`queue-by-payload` and `flags-with-lent-table`, their expectations are what
-the same tools gave on `darwin-arm64` for the extraction with the arguments of
-the gate: the diagnostics, the external items and the loops. Those twelve were
-not extracted there: their expectations are what the qualification of the gate
-gives, which is the first to extract them and to build their generated code.
+object-table, context, budget-ledger, capabilities, waits and IPC modules, of
+the kernel root with the creation module and of the dispatch table, and
+constructs that the tools reject in them, and `enum-in-two-parts` two
+extractions of one enumeration; `r8-variant-named-bool`,
+`r8-variant-named-result` and `r9-lean-keyword-binding` record items of the
+provable subset, and the 4 after them the bounds of `option-slice-join`. But
+for `result-array-by-value`, `plan-loop-descent`, `enum-in-two-parts`,
+`record-from-constant`, `slice-element-by-mut`, `match-on-pairs`,
+`borrowed-structure-in-field`, `root-lent-in-parts`,
+`plan-from-slice-element`, `update-from-call`, `queue-by-payload`,
+`flags-with-lent-table`, `match-on-two-integers` and `constant-from-const-fn`,
+their expectations are what the same tools gave on `darwin-arm64` for the
+extraction with the arguments of the gate: the diagnostics, the external items
+and the loops. Those fourteen were not extracted there: their expectations are
+what the qualification of the gate gives, which is the first to extract them
+and to build their generated code.
 It is also the first to extract `components-in-one-write-set` in its present
 form, since the tools rejected a branch of its first form, and the first to
 build the generated code of the device-tree cases that are translated; that of
@@ -432,6 +443,8 @@ type errors of `r8-variant-named-bool`, `r8-variant-named-result` and
 | `update-from-call` | A structure update whose base is the result of a call, as the waits module ends a wait: a revocation of a wait on a wait set replaces the pause alone in the structure that another function returns, whose report a loop finds, and the end of any wait replaces an enumeration and an `Option` in the record that a function reads by slot number, a constant beyond the table, before it writes the record back; no `let` holds the base, and its other fields, an array and an `Option` of an enumeration with data among them, go into the new structure; in `record-from-constant` the base is a constant, and in `source-in-record-update` a parameter | Translated, without external items; the loop of the report |
 | `queue-by-payload` | An enumeration with data that chooses a place of storage, as the waits module names a queue: two variants carry the reference of a notification, whose record holds the ends of the queue, and the third, without data, names a table whose ends the state holds; one function gives the enumeration in an `Option` from an optional registration, and its caller takes it out and passes it on; by it a `match` reads the links of a thread and the ends of the queue and writes them back into the same place, in a record by a structure update; and the keys of two neighbours, of an enumeration with data as well, are returned by value in an array, which the caller takes apart into a longer one; in `queue-neighbours-in-copies` the enumeration of the queues has no data, and in `loop-through-mut-table` that of the keys chooses only where a value is written | Translated, without external items or loops |
 | `flags-with-lent-table` | A loop that writes an element of two arrays of `bool`, the fields of a local structure, and lends a table by `&mut` in the same turn, as the waits module checks the sources of a wait set: the table holds two `&'a mut` slices beside a number, and the function that takes it by `&mut` lends it by `&` to a lookup in an arm of a `match` and returns the `bool` that is the element of the one array and, with the element of an array of `bool` taken by value, decides that of the other; the caller of the loop lends the table again; in `plan-loop-descent` a loop writes one array of a local structure and lends no table by `&mut`, and in `loop-through-mut-table` and `mut-table-lent-shared` one lends the table and writes no array of its own | Translated, without external items; the loop of the check |
+| `match-on-two-integers` | A `match` on two integers with one arm for each row, as the dispatch table gives an operation by the version and the number of a call: a function that returns early for an immediate and a version that it refuses matches on the pair of two `u64` fields of a structure taken by `&`; each arm but the last has a literal in both places and passes the number of the registers that its row uses, and a variant of an enumeration with their values in its fields, to a function that makes the checks shared by the rows, and the last arm refuses every other pair; no arm returns early and nothing follows the `match`; the loop over the registers that a row does not use is left out, since `nested-array-index` has its shape; in `literal-variant-match` one integer literal stands in the pattern of a variant, and in `match-on-pairs` the pair holds enumerations | Translated, without external items or loops |
+| `constant-from-const-fn` | A constant whose initializer calls a `const fn`, written whole into an element of an array behind a `&mut`, as the creation module empties the staging record of a process slot: an associated constant of a structure that is not `Copy` holds another constant, a flag and the plan that the `const fn` gives, which fills an array of structures with a constant by a repeat expression, and a function that checks the index assigns the constant to the element; in `const-array-repeat` a constant holds such a repeat expression itself and a function returns it, and in `record-from-constant` constants without a call are returned or are the base of a structure update | Translated, without external items or loops |
 
 `r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
 CAS project has: their `start_from` is empty and their `parts` list two
