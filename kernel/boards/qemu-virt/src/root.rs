@@ -29,8 +29,8 @@ use krepi_arch::cache_range::MAX_RANGE_BYTES;
 use krepi_arch::percpu::InstallError;
 use krepi_kernel::KernelRoot;
 use krepi_kernel::address_space::{
-    Access, AddressSpaceError, Directory, EntryKind, MAX_ROOT_SEGMENTS, PageSource, ROOT_IMAGE_END,
-    ROOT_IMAGE_START, ROOT_STACK_PAGES, RootMapping, RootPlan, SEGMENT_PAGES, TablePool,
+    Access, AddressSpaceError, Directory, EntryKind, MAX_ROOT_SEGMENTS, PageSource, RootMapping,
+    RootPlan, SEGMENT_PAGES, TablePool,
 };
 use krepi_kernel::capabilities::CapabilityError;
 use krepi_kernel::context::Context;
@@ -58,11 +58,6 @@ const PAGE_SIZE: u64 = 0x1000;
 /// of a board is to give, until the boot takes it from `root_vm_pages` of the
 /// VM part of the capacity record.
 pub const COMMITTED_PAGES: u64 = 256;
-
-/// The root's limit of private pages of loaded images, 510, the most that a
-/// root plan charges: the 494 pages of the range of its segments and the 16 of
-/// its stack; until the boot takes it from `root_private_pages` of that record.
-pub const LOADED_PAGES: u64 = (ROOT_IMAGE_END - ROOT_IMAGE_START) / PAGE_SIZE + ROOT_STACK_PAGES;
 
 /// The number of the boot CPU, which makes the first return.
 const BOOT_CPU: u32 = 0;
@@ -471,9 +466,8 @@ pub unsafe fn boot(
 ) -> Process {
     let (wired, plan, [pool, private]) = (parts.wired, parts.plan, parts.storage);
     let (private_base, bundle_base) = (private.start(), wired.bundle.start);
-    let (committed, loaded) = (COMMITTED_PAGES, LOADED_PAGES);
     let now = cpu::virtual_counter();
-    let boot = RootBoot::new(*plan, private_base, bundle_base, committed, loaded, now);
+    let boot = RootBoot::new(*plan, private_base, bundle_base, COMMITTED_PAGES, now);
     let boot = boot.unwrap_or_else(|| panic!("root pages misaligned"));
     let lend = || {
         // SAFETY: the pool is the carved one, as the caller vouches. Each call

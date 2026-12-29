@@ -43,7 +43,7 @@ const CHECKS: [(CreationError, Break); 8] = [
         },
     ),
     (CreationError::Object(ObjectError::QuotaExceeded), |f| {
-        f.limits.1 = LOADED - 1;
+        f.root.limits.root_private_pages = LOADED as u32 - 1;
     }),
     (CreationError::Object(ObjectError::PoolExhausted), |f| {
         fill(f, Pool::Process, POOL)
@@ -91,7 +91,7 @@ fn ex5_a_table_of_one_slot_does_not_hold_the_root() {
 #[test]
 fn the_smallest_table_and_limit_that_hold_the_root_are_enough() {
     let mut fixture = Fixture::of([4, 8, 8, 8, 1, 2, 1, 1, 1, 0, 0, 0]);
-    fixture.limits.1 = LOADED;
+    fixture.root.limits.root_private_pages = LOADED as u32;
     assert_eq!(fixture.boots(), Ok(ROOT));
 }
 

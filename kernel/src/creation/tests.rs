@@ -20,6 +20,7 @@ use crate::address_space::{Asids, BOOT_INFO, BUNDLE_WINDOW, Directory, TablePool
 use crate::capabilities::Tables as CapabilityTables;
 use crate::context::Context;
 use crate::ledger::{Amounts, Class, Parameters};
+use crate::loader;
 use crate::objects::{
     AllocClass, AuditCounts, CapabilityEntry, Capacities, Counts, ItemQuota, ObjectKind,
     ObjectOwner, ObjectSlot, ObjectTable, Pool, ProcessSlot, QuotaItem, QuotaRecord, SlotState,
@@ -84,6 +85,18 @@ const IMAGE: [[u64; 5]; 4] = [
 /// The private pages of loaded images of [`IMAGE`]: the 3 pages of its RW
 /// segments and the 16 of the stack.
 const LOADED: u64 = 19;
+
+/// The limits of loading of the fixture, those of the frozen vectors but for
+/// the last three, which the default records of the boards have.
+const LIMITS: loader::Limits = loader::Limits {
+    image_window_pages: 512,
+    image_segments: 8,
+    image_private_pages: 64,
+    image_stack_pages: 4,
+    root_private_pages: 510,
+    bundle_pages: 256,
+    bundle_entries: 64,
+};
 
 /// The pools, in the order of their numbers.
 const POOLS: [Pool; 6] = [
@@ -152,8 +165,8 @@ struct Fixture {
     /// The number of the segments that a call lends.
     lent: usize,
     plan: RootPlan,
-    /// The limits of the root on committed pages and on loaded ones.
-    limits: (u64, u64),
+    /// The limit of the root on committed pages.
+    committed: u64,
     now: u64,
 }
 
@@ -199,6 +212,7 @@ impl Fixture {
             capabilities,
             Asids::new(processes, 255).expect("the ASIDs"),
             TablePool::new(SEGMENTS, processes),
+            LIMITS,
             Box::leak(Box::new(SlotTables::empty())),
             Box::leak(Box::new(CallTables::empty())),
         );
@@ -232,7 +246,7 @@ impl Fixture {
             segments: (0..processes).map(segment).collect(),
             lent: processes as usize,
             plan: plan(&IMAGE, 6),
-            limits: (256, 510),
+            committed: 256,
             now: 250,
         }
     }
@@ -246,8 +260,7 @@ impl Fixture {
 
     /// The arguments of the boot.
     fn arguments(&self) -> RootBoot {
-        let (committed, loaded) = self.limits;
-        let boot = RootBoot::new(self.plan, PRIVATE, BUNDLE, committed, loaded, self.now);
+        let boot = RootBoot::new(self.plan, PRIVATE, BUNDLE, self.committed, self.now);
         boot.expect("the arguments")
     }
 

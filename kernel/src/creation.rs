@@ -195,7 +195,7 @@ impl<'s> Segments<'s> {
 
 /// The arguments of the boot of the root that the boot wiring gives: the plan
 /// of the root, the physical bases of its private allocation and of the boot
-/// bundle, the two limits of the root that the capacities do not give, and the
+/// bundle, the limit of the root that the kernel root does not hold, and the
 /// time.
 pub struct RootBoot {
     /// The root plan.
@@ -206,22 +206,19 @@ pub struct RootBoot {
     bundle_base: u64,
     /// The limit of the root on committed VM pages.
     committed: u64,
-    /// The limit of the root on private pages of loaded images.
-    loaded: u64,
     /// The time of the boot of the root.
     now: u64,
 }
 
 impl RootBoot {
-    /// `RootBoot::new(plan, private_base, bundle_base, committed, loaded,
-    /// now)`: the arguments, or none for a base off a page boundary or one
-    /// with which the address of a page of the plan does not fit 64 bits.
+    /// `RootBoot::new(plan, private_base, bundle_base, committed, now)`: the
+    /// arguments, or none for a base off a page boundary or one with which the
+    /// address of a page of the plan does not fit 64 bits.
     pub fn new(
         plan: RootPlan,
         private_base: u64,
         bundle_base: u64,
         committed: u64,
-        loaded: u64,
         now: u64,
     ) -> Option<RootBoot> {
         if !pages_fit(plan.mappings(), private_base, bundle_base) {
@@ -232,7 +229,6 @@ impl RootBoot {
             private_base,
             bundle_base,
             committed,
-            loaded,
             now,
         })
     }
@@ -293,13 +289,13 @@ pub enum Step<'s> {
 /// order, before its first write: a capability table has a slot for each fixed
 /// slot of the root (`RootSlots`); no root has been admitted
 /// (`AdmissionRejected` of the ledger); an ASID is free; the private pages of
-/// loaded images of the plan do not exceed `loaded` (`QuotaExceeded`); the
-/// process pool and then the thread pool have a free slot; and the storage has
-/// the segment of the chosen process slot (`InvalidState`). After these checks
-/// no step fails for the storage and the plan that the boot wiring gives; an
-/// error that comes all the same is given as it is, and the write set in
-/// progress is discarded, while those that have been written back before it
-/// stay.
+/// loaded images of the plan do not exceed `root_private_pages` of the limits
+/// of loading that the kernel root holds (`QuotaExceeded`); the process pool
+/// and then the thread pool have a free slot; and the storage has the segment
+/// of the chosen process slot (`InvalidState`). After these checks no step
+/// fails for the storage and the plan that the boot wiring gives; an error
+/// that comes all the same is given as it is, and the write set in progress is
+/// discarded, while those that have been written back before it stay.
 pub fn boot_root<'s>(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
@@ -315,6 +311,7 @@ pub fn boot_root<'s>(
         &mut root.capabilities,
         &mut root.asids,
         root.tables,
+        root.limits,
         root.slots,
         ledger,
         run_queues,

@@ -15,7 +15,9 @@ use crate::BUDGETS;
 use crate::boot_memory::{self, TREE_BASE};
 use crate::object_table::{DEFAULT_CAPACITIES, Record};
 use krepi_arch::mmu::{ImageSpans, Plan, WriteSteps};
-use krepi_kernel::address_space::{Asids, EL0_START};
+use krepi_kernel::address_space::{
+    Asids, EL0_START, ROOT_IMAGE_END, ROOT_IMAGE_START, ROOT_STACK_PAGES,
+};
 use krepi_kernel::capabilities_rig::{self, lookup_root};
 use krepi_kernel::creation::{self, RootBoot, Segment, Segments, acknowledge, boot_root};
 use krepi_kernel::fdt::Span;
@@ -333,13 +335,14 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
         capabilities,
         Asids::new(4, 255).unwrap(),
         table_pool(PhysRange::new(POOL, 4 * 0x2_1000).unwrap()),
+        object_table::loading_limits(&record.encode()),
         &mut slots,
         &mut calls,
     )
     .unwrap();
     let mut ledger = Ledger::new(BUDGETS, 1_000_000, 0).unwrap();
     let mut queues = RunQueues::new(10);
-    let boot = RootBoot::new(root_plan(), PRIVATE, START, 256, 510, 0).unwrap();
+    let boot = RootBoot::new(root_plan(), PRIVATE, START, 256, 0).unwrap();
     let lent = Segments::new(segments, kernel, KERNEL, BITS);
     let first = boot_root(&mut root, &mut ledger, &mut queues, buffers, lent, boot);
     let (process, step) = first.unwrap();
@@ -421,7 +424,17 @@ fn a_segment_is_written_in_the_direct_map_at_its_physical_base() {
     assert_eq!(segment_address(pool(POOL), 63), Some(written));
     assert_eq!(segment_address(pool(POOL), 64), None);
     assert_eq!(segment_address(pool(1 << 39), 0), None);
-    assert_eq!((COMMITTED_PAGES, LOADED_PAGES), (256, 510));
+}
+
+/// The limit of committed VM pages is the least that a default record is to
+/// give, and that of private pages of loaded images, which the default record
+/// gives, the most that a root plan charges.
+#[test]
+fn the_limits_of_the_root_are_those_of_the_contracts() {
+    assert_eq!(COMMITTED_PAGES, 256);
+    let segments = (ROOT_IMAGE_END - ROOT_IMAGE_START) / PAGE_SIZE;
+    let most = u64::from(DEFAULT_CAPACITIES.root_private_pages);
+    assert_eq!((most, segments + ROOT_STACK_PAGES), (510, 510));
 }
 
 /// The bits that keep EL1 and EL0 from executing a page, and AP[2], which
@@ -508,7 +521,7 @@ fn a_zeroed_segment_takes_the_copy_without_a_zeroing() {
 #[test]
 fn the_arguments_of_the_boot_keep_every_page_in_64_bits() {
     let accepted = |private, bundle| {
-        let boot = RootBoot::new(root_plan(), private, bundle, 256, 510, 0);
+        let boot = RootBoot::new(root_plan(), private, bundle, 256, 0);
         boot.is_some()
     };
     let last = |pages: u64| 0u64.wrapping_sub(pages * PAGE_SIZE);

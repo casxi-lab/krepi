@@ -45,8 +45,9 @@ fn the_page_of_the_boot_information_is_not_charged() {
 
 /// The limits of the root on child processes, endpoints and notifications are
 /// what the control reserves leave of the pools, the child processes those of
-/// the smaller of the process and the thread pool; the limits on pages are
-/// the arguments. Without a reserve the root takes the first slot.
+/// the smaller of the process and the thread pool; the limit on committed
+/// pages is an argument, and that on private pages `root_private_pages` of the
+/// limits of loading. Without a reserve the root takes the first slot.
 #[test]
 fn the_limits_of_the_root_follow_the_capacity_record() {
     for (record_of_boot, slot, [children, endpoints, notifications]) in [

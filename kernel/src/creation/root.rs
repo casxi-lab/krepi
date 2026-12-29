@@ -19,6 +19,7 @@ use crate::SlotTables;
 use crate::address_space::{AsidChoice, Asids, RootPlan, Space, TablePool};
 use crate::capabilities::{self, CapabilityError, Handle, Rights};
 use crate::ledger::{self, Admitter, Amounts, Class, Ledger, LedgerError};
+use crate::loader;
 use crate::objects::{
     AllocClass, Capacities, FaultPoint, Limits, ObjectError, ObjectKind, ObjectOwner, ObjectRef,
     ObjectTable, Pool, QuotaItem, QuotaRecord, WriteKey, WriteSet,
@@ -46,13 +47,15 @@ const NO_AMOUNTS: Amounts = Amounts {
 };
 
 /// What the checks of the boot have fixed: the ASID, the private pages of
-/// loaded images, the two slots and the physical base of the segment of the
-/// process slot.
+/// loaded images with their limit, the two slots and the physical base of the
+/// segment of the process slot.
 pub(super) struct Checked {
     /// The choice of the ASID.
     asid: AsidChoice,
     /// The private pages that the root is charged.
     pages: u64,
+    /// The limit of the root on these pages.
+    loaded: u64,
     /// The process slot.
     process: u32,
     /// The thread slot.
@@ -72,6 +75,7 @@ pub(super) fn boot<'s>(
     capabilities: &mut capabilities::Tables,
     asids: &mut Asids,
     tables: TablePool,
+    limits: loader::Limits,
     slots: &mut SlotTables,
     ledger: &mut Ledger,
     queues: &mut RunQueues,
@@ -82,7 +86,7 @@ pub(super) fn boot<'s>(
 ) -> Result<(Process, Step<'s>), CreationError> {
     let lent = segments.segments.len();
     let checked = check(
-        objects, capacities, first_pool, asids, tables, ledger, lent, &boot,
+        objects, capacities, first_pool, asids, tables, limits, ledger, lent, &boot,
     )?;
     let base = checked.base;
     let written = write(
@@ -120,6 +124,7 @@ pub(super) fn check(
     first_pool: u64,
     asids: &Asids,
     tables: TablePool,
+    limits: loader::Limits,
     ledger: &Ledger,
     segments: usize,
     boot: &RootBoot,
@@ -136,7 +141,8 @@ pub(super) fn check(
         Err(error) => return Err(CreationError::AddressSpace(error)),
     };
     let pages = loaded_pages(&boot.plan);
-    if pages > boot.loaded {
+    let loaded = limits.root_private_pages as u64;
+    if pages > loaded {
         return Err(CreationError::Object(ObjectError::QuotaExceeded));
     }
     let process = match objects.choose(first_pool, AllocClass::Control) {
@@ -152,6 +158,7 @@ pub(super) fn check(
     Ok(Checked {
         asid,
         pages,
+        loaded,
         process,
         thread,
         base,
@@ -232,7 +239,7 @@ pub(super) fn create(
     charge(buffer, key, item, 1, AllocClass::Control)?;
     let key = WriteKey::Slot(Pool::Process, process.slot);
     let item = QuotaItem::LoadedPages;
-    let limits = capacities.root_limits(boot.committed, boot.loaded);
+    let limits = capacities.root_limits(boot.committed, checked.loaded);
     start(buffer, key, limits)?;
     charge(buffer, key, item, checked.pages, AllocClass::Ordinary)?;
     let kind = ObjectKind::Process;

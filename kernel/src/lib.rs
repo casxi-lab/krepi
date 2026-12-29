@@ -86,6 +86,8 @@ pub struct KernelRoot<'a> {
     pub(crate) asids: Asids,
     /// The table pool, which gives the base of the segment of each process.
     pub(crate) tables: TablePool,
+    /// The limits of loading that the boot accepted.
+    pub(crate) limits: loader::Limits,
     /// The records of the slots that no component keeps itself.
     pub(crate) slots: &'a mut SlotTables,
     /// The records of the waits and of the calls.
@@ -200,7 +202,8 @@ impl<'a> KernelRoot<'a> {
     /// the object table, and a `first_pool` that is not the number of its
     /// first pool. That the threads and the reserves of `capacities` are those
     /// of the object table rests on the wiring, which builds both from one
-    /// value. It writes nothing.
+    /// value, and so does that `limits` are those that the step `Limits` of
+    /// `loader::validate` accepted. It writes nothing.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         objects: ObjectTable<'a>,
@@ -209,6 +212,7 @@ impl<'a> KernelRoot<'a> {
         capabilities: capabilities::Tables,
         asids: Asids,
         tables: TablePool,
+        limits: loader::Limits,
         slots: &'a mut SlotTables,
         calls: &'a mut CallTables,
     ) -> Result<KernelRoot<'a>, ObjectError> {
@@ -236,6 +240,7 @@ impl<'a> KernelRoot<'a> {
             capabilities,
             asids,
             tables,
+            limits,
             slots,
             calls,
         })

@@ -153,8 +153,9 @@ mod image {
 
     /// The kernel root, in its static, of the object table and the capability
     /// tables on the storage `carved`, the ASIDs `asids`, the table pool on
-    /// `table_pool` and the statics of the tables that it borrows. Not inlined,
-    /// so that none of these values is in the frame of [`kernel_main`].
+    /// `table_pool`, the limits of loading of `carved` and the statics of the
+    /// tables that it borrows. Not inlined, so that none of these values is in
+    /// the frame of [`kernel_main`].
     ///
     /// # Panics
     ///
@@ -195,9 +196,9 @@ mod image {
         // once, so these are the only references to the three statics; the
         // kernel root keeps the two of its tables.
         let (root, slots, calls) = unsafe { (&mut *root, &mut *slots, &mut *calls) };
-        let pool = root::table_pool(table_pool);
+        let (pool, limits) = (root::table_pool(table_pool), carved.limits);
         match root.write(KernelRoot::new(
-            objects, capacities, FIRST_POOL, tables, asids, pool, slots, calls,
+            objects, capacities, FIRST_POOL, tables, asids, pool, limits, slots, calls,
         )) {
             Ok(root) => root,
             Err(error) => object_table::stop(*error),
