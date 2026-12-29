@@ -1,0 +1,300 @@
+//! The statuses of the ABI, and the status of each error of the components
+//! whose entries an operation composes.
+//!
+//! Feature: krepi.kernel.dispatch
+//!
+//! Both are written from the inventory of the operations,
+//! `kernel/abi/inventory.toml`. Each component has a function on its error
+//! enumeration, `of_` and the name of its module, without a wildcard arm, so an
+//! error that a component adds does not compile until it has a status here. An
+//! error that no program causes has a status as well: `NoCapacity` for a full
+//! write set and for a fault-injection point, `ObjectGone` for a stale
+//! reference and `InvalidState` for the others.
+
+use crate::address_space::AddressSpaceError;
+use crate::capabilities::CapabilityError;
+use crate::creation::CreationError;
+use crate::ipc::IpcError;
+use crate::ledger::LedgerError;
+use crate::loader;
+use crate::objects::ObjectError;
+use crate::page_tables::TableError;
+use crate::scheduler::SchedulerError;
+use crate::waits::WaitsError;
+
+/// A status, which a call gets in `x0`.
+// Those that no error has are of the results of a call, whose writing is
+// planned.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Status {
+    /// Success.
+    Ok,
+    /// A refused authority: a right that a capability lacks, or a caller that
+    /// is not the one that the operation asks for.
+    PermissionDenied,
+    /// A handle that names no capability of the caller.
+    InvalidHandle,
+    /// The form of an argument register, or a register that must be 0.
+    InvalidArgument,
+    /// A version that the kernel does not serve.
+    UnsupportedVersion,
+    /// An immediate or a number without an operation.
+    UnsupportedOperation,
+    /// A capacity that the processes share, which is used up.
+    NoCapacity,
+    /// The state of an object, which does not allow the operation.
+    InvalidState,
+    /// A capability whose object no longer exists.
+    ObjectGone,
+    /// The quota of the caller, or a generation that has run out. An end beyond
+    /// 64 bits, `loader::Error::Overflow`, is an `InvalidArgument`.
+    Overflow,
+    /// A capability for an object of another kind.
+    WrongType,
+    /// A wait whose deadline has passed.
+    TimedOut,
+    /// A wait whose peer is gone.
+    PeerClosed,
+    /// A call that would close a cycle of calls.
+    Deadlock,
+    /// A wait whose capability was revoked.
+    Revoked,
+}
+
+impl Status {
+    /// `code()`: the value of the status in `x0`. No status has the value 12.
+    // Called by the writing of the results of a call, which is planned.
+    #[allow(dead_code)]
+    pub(crate) fn code(self) -> u64 {
+        match self {
+            Status::Ok => 0,
+            Status::PermissionDenied => 1,
+            Status::InvalidHandle => 2,
+            Status::InvalidArgument => 3,
+            Status::UnsupportedVersion => 4,
+            Status::UnsupportedOperation => 5,
+            Status::NoCapacity => 6,
+            Status::InvalidState => 7,
+            Status::ObjectGone => 8,
+            Status::Overflow => 9,
+            Status::WrongType => 10,
+            Status::TimedOut => 11,
+            Status::PeerClosed => 13,
+            Status::Deadlock => 14,
+            Status::Revoked => 15,
+        }
+    }
+}
+
+/// The operation that made a request to the module `loader`, for its error whose
+/// status depends on the operation.
+// Built by the composition of the first, which is planned, as is the second.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Request {
+    /// `spawn_segment`, which asks for the step of a segment.
+    SpawnSegment,
+    /// `spawn_commit`, which asks for the step of a commit.
+    SpawnCommit,
+}
+
+/// The status of an error of the module `objects`.
+fn of_objects(error: ObjectError) -> Status {
+    match error {
+        ObjectError::StaleReference => Status::ObjectGone,
+        ObjectError::QuotaExceeded => Status::Overflow,
+        ObjectError::PoolExhausted | ObjectError::WriteSetFull | ObjectError::InjectedFault => {
+            Status::NoCapacity
+        }
+        ObjectError::InvalidConfiguration
+        | ObjectError::InsufficientMemory
+        | ObjectError::WrongPool
+        | ObjectError::InvalidState => Status::InvalidState,
+    }
+}
+
+/// The status of an error of the module `capabilities`.
+pub(crate) fn of_capabilities(error: CapabilityError) -> Status {
+    match error {
+        CapabilityError::InvalidRights | CapabilityError::InvalidSlot => Status::InvalidArgument,
+        CapabilityError::InvalidHandle
+        | CapabilityError::NoCapability
+        | CapabilityError::StaleHandle => Status::InvalidHandle,
+        CapabilityError::WrongType => Status::WrongType,
+        CapabilityError::StaleReference => Status::ObjectGone,
+        CapabilityError::PermissionDenied => Status::PermissionDenied,
+        CapabilityError::InvalidConfiguration
+        | CapabilityError::WrongPool
+        | CapabilityError::TransferGone
+        | CapabilityError::RevocationPending
+        | CapabilityError::TransferPending
+        | CapabilityError::InvalidBadge
+        | CapabilityError::SlotOccupied => Status::InvalidState,
+        CapabilityError::GenerationExhausted => Status::Overflow,
+        CapabilityError::DepthExceeded => Status::NoCapacity,
+        CapabilityError::Object(error) => of_objects(error),
+    }
+}
+
+/// The status of an error of the module `waits`.
+pub(crate) fn of_waits(error: WaitsError) -> Status {
+    match error {
+        WaitsError::InvalidBits | WaitsError::InvalidPosition => Status::InvalidArgument,
+        WaitsError::InvalidHandle | WaitsError::NoCapability | WaitsError::StaleHandle => {
+            Status::InvalidHandle
+        }
+        WaitsError::WrongType => Status::WrongType,
+        WaitsError::StaleReference => Status::ObjectGone,
+        WaitsError::PermissionDenied => Status::PermissionDenied,
+        WaitsError::WrongPool
+        | WaitsError::RevocationPending
+        | WaitsError::TransferPending
+        | WaitsError::DuplicateSource
+        | WaitsError::PositionOccupied
+        | WaitsError::PositionEmpty
+        | WaitsError::EmptyWaitSet
+        | WaitsError::InvalidState => Status::InvalidState,
+        WaitsError::GenerationExhausted => Status::Overflow,
+        WaitsError::Capability(error) => of_capabilities(error),
+    }
+}
+
+/// The status of an error of the module `ledger`.
+fn of_ledger(error: LedgerError) -> Status {
+    match error {
+        LedgerError::InvalidConfiguration => Status::InvalidArgument,
+        LedgerError::Overflow | LedgerError::WrongPool | LedgerError::OutstandingLoan => {
+            Status::InvalidState
+        }
+        LedgerError::StaleReference => Status::ObjectGone,
+        LedgerError::AdmissionRejected => Status::Overflow,
+        LedgerError::LoanDepth => Status::NoCapacity,
+    }
+}
+
+/// The status of an error of the module `scheduler`.
+pub(crate) fn of_scheduler(error: SchedulerError) -> Status {
+    match error {
+        SchedulerError::InvalidConfiguration
+        | SchedulerError::WrongPool
+        | SchedulerError::InvalidState => Status::InvalidState,
+        SchedulerError::StaleReference => Status::ObjectGone,
+        SchedulerError::AdmissionRejected => Status::Overflow,
+    }
+}
+
+/// The status of an error of the module `ipc`.
+// Called by the composition of an operation, which is planned.
+#[allow(dead_code)]
+pub(crate) fn of_ipc(error: IpcError) -> Status {
+    match error {
+        IpcError::InvalidRights
+        | IpcError::SelfTransfer
+        | IpcError::InvalidSlot
+        | IpcError::SameSlot => Status::InvalidArgument,
+        IpcError::InvalidHandle | IpcError::NoCapability | IpcError::StaleHandle => {
+            Status::InvalidHandle
+        }
+        IpcError::WrongType => Status::WrongType,
+        IpcError::StaleReference => Status::ObjectGone,
+        IpcError::PermissionDenied | IpcError::NotReceiver => Status::PermissionDenied,
+        IpcError::WrongPool
+        | IpcError::RevocationPending
+        | IpcError::TransferPending
+        | IpcError::ReplyPending
+        | IpcError::SlotOccupied
+        | IpcError::ReplyGone => Status::InvalidState,
+        IpcError::SelfCall | IpcError::Cycle => Status::Deadlock,
+        IpcError::SlotGenerationExhausted
+        | IpcError::ReplyExhausted
+        | IpcError::WaitGenerationExhausted => Status::Overflow,
+        IpcError::DepthExceeded | IpcError::LoanDepth => Status::NoCapacity,
+        IpcError::Object(error) => of_objects(error),
+        IpcError::Capability(error) => of_capabilities(error),
+        IpcError::Ledger(error) => of_ledger(error),
+        IpcError::Waits(error) => of_waits(error),
+        IpcError::Scheduler(error) => of_scheduler(error),
+    }
+}
+
+/// The status of an error of the module `address_space`. A process cannot be
+/// created without an ASID, so the end of their generations is one of a shared
+/// capacity.
+fn of_address_space(error: AddressSpaceError) -> Status {
+    match error {
+        AddressSpaceError::Exhausted | AddressSpaceError::GenerationExhausted => Status::NoCapacity,
+        AddressSpaceError::AsidCapacity
+        | AddressSpaceError::InvalidToken
+        | AddressSpaceError::TooLong
+        | AddressSpaceError::Address
+        | AddressSpaceError::KernelLayout
+        | AddressSpaceError::BundleRange
+        | AddressSpaceError::Magic
+        | AddressSpaceError::Version
+        | AddressSpaceError::DirectoryRange
+        | AddressSpaceError::Reserved
+        | AddressSpaceError::EntryKind
+        | AddressSpaceError::EntryRange
+        | AddressSpaceError::EntryForm
+        | AddressSpaceError::Segment
+        | AddressSpaceError::RootEntry
+        | AddressSpaceError::CapacityRecords
+        | AddressSpaceError::RootTables => Status::InvalidState,
+    }
+}
+
+/// The status of an error of the module `page_tables`.
+fn of_page_tables(error: TableError) -> Status {
+    match error {
+        TableError::OutOfTables => Status::Overflow,
+        TableError::Alignment
+        | TableError::AddressWidth
+        | TableError::TableBacking
+        | TableError::AlreadyMapped
+        | TableError::NotMapped
+        | TableError::InvalidDescriptor => Status::InvalidState,
+    }
+}
+
+/// The status of an error of the module `loader` in an operation. `Overflow` is
+/// an end beyond 64 bits, the form of an argument, and not [`Status::Overflow`].
+/// A full plan is the quota of the caller, and a plan without a segment, which
+/// a commit refuses with the same error, the state of its creation.
+fn of_loader(error: loader::Error, request: Request) -> Status {
+    match error {
+        loader::Error::Bounds
+        | loader::Error::Alignment
+        | loader::Error::Overflow
+        | loader::Error::Permissions => Status::InvalidArgument,
+        loader::Error::Entry
+        | loader::Error::NotStaged
+        | loader::Error::Truncated
+        | loader::Error::Overlap
+        | loader::Error::InvalidConfiguration
+        | loader::Error::WindowTables
+        | loader::Error::RootPrivatePages
+        | loader::Error::BundleLimits => Status::InvalidState,
+        loader::Error::Capacity => match request {
+            Request::SpawnSegment => Status::Overflow,
+            Request::SpawnCommit => Status::InvalidState,
+        },
+        loader::Error::PrivatePages => Status::Overflow,
+    }
+}
+
+/// The status of an error of the module `creation` in an operation.
+// Called by the composition of an operation, which is planned.
+#[allow(dead_code)]
+pub(crate) fn of_creation(error: CreationError, request: Request) -> Status {
+    match error {
+        CreationError::RootSlots | CreationError::InvalidState => Status::InvalidState,
+        CreationError::Object(error) => of_objects(error),
+        CreationError::Capability(error) => of_capabilities(error),
+        CreationError::AddressSpace(error) => of_address_space(error),
+        CreationError::Ledger(error) => of_ledger(error),
+        CreationError::Scheduler(error) => of_scheduler(error),
+        CreationError::Table(error) => of_page_tables(error),
+        CreationError::Loader(error) => of_loader(error, request),
+    }
+}
