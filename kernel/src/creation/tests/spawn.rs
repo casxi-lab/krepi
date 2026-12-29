@@ -70,7 +70,7 @@ impl Fixture {
 /// Each segment comes after those that the plan holds, and nothing else of the
 /// state changes.
 #[test]
-fn a_segment_joins_the_plan_of_its_caller_and_changes_nothing_else() {
+fn ex1_a_segment_joins_the_plan_of_its_caller_and_changes_nothing_else() {
     let mut fixture = Fixture::staged();
     let mut expected = fixture.state();
     assert_eq!(expected.plans[3], Some(IMAGE_PLAN));
@@ -87,7 +87,7 @@ fn a_segment_joins_the_plan_of_its_caller_and_changes_nothing_else() {
 /// the plan holds two pages, of which a third segment shares the first, and
 /// has 63 private pages left.
 #[test]
-fn a_refused_segment_leaves_the_plan() {
+fn ex2_a_refused_segment_leaves_the_plan() {
     let mut fixture = Fixture::staged();
     assert_eq!(fixture.spawn_segment(TEXT), Ok(()));
     assert_eq!(fixture.spawn_segment(DATA), Ok(()));
@@ -130,7 +130,7 @@ fn the_write_set_of_a_segment_is_the_process_slot_of_its_caller() {
 /// whose record holds a cursor, whatever the plan beside it, or a slot without
 /// a record; the end of the boot empties the plan too.
 #[test]
-fn a_caller_without_a_staged_creation_is_refused() {
+fn ex3_a_caller_without_a_staged_creation_is_refused() {
     let mut fixture = Fixture::new();
     fixture.refuses(NOT_STAGED, |f| f.spawn_segment(TEXT).err());
     assert_eq!(fixture.boots(), Ok(ROOT));
