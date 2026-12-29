@@ -1,0 +1,7 @@
+# The number of the segments of a plan bounds every index into them, so it is
+# private to the module loader on its own: another module does not read it, and
+# so does not write it either.
+file = "kernel/src/lib.rs"
+find = "pub mod loader;"
+replace = "pub mod loader;\n\n/// The number of the segments, read outside the module.\npub(crate) fn count(plan: &loader::Plan) -> usize {\n    plan.count\n}"
+error = "E0616"

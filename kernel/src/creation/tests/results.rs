@@ -44,7 +44,7 @@ fn start() -> Fixture {
     };
     fixture.ledger = Ledger::new(parameters, 1_000_000, 1000).expect("the ledger");
     fixture.plan = plan(&SEGMENTS_OF_START, 9);
-    fixture.limits = (128, 64);
+    (fixture.committed, fixture.root.limits.root_private_pages) = (128, 64);
     fixture.now = 1000;
     fixture
 }

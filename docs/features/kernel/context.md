@@ -272,8 +272,9 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
 ## Limitations
 
 - No operation composes the entries: of the creation component only the boot
-  of the root exists, which writes the initial context of the root's thread
-  with `Context::new`, the dispatch component is not implemented, the modules
+  of the root, which writes the initial context of the root's thread
+  with `Context::new`, and `spawn_segment`, which writes none, exist, the
+  dispatch component is not implemented, the modules
   `waits` and `ipc` write results with them
   only for composers that do not exist yet, and only the first return of
   the root and the returns that the test images compose run `validate`.

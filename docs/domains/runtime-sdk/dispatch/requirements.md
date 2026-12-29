@@ -1,5 +1,6 @@
 ---
-features: none
+features:
+  - krepi.kernel.dispatch
 ---
 
 # Dispatch requirements
@@ -13,8 +14,10 @@ operations, the results of a call, the composition of every entry from EL0
 into one transition with the round trip of its plans, the validation of
 the segments and of the commit of a request to load an image, the image
 window of a child, and the loading part of the capacity record. The rules
-that its code and tests follow are in the [contract](contract.md). No
-feature document covers the component, so the metadata lists none.
+that its code and tests follow are in the [contract](contract.md). The
+feature document
+[System-call dispatch and load validation](../../../features/kernel/dispatch.md)
+describes what the component provides so far.
 
 ## Sources
 
@@ -72,8 +75,8 @@ feature document covers the component, so the metadata lists none.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release
   0.1, with one of its four Cortex-A76 cores running and the default
   capacity record of the board.
-- **Host.** The host tests of the modules `dispatch` and `loader` of the
-  core (planned) run on the development host and in CI, with the frozen
+- **Host.** The host tests of the modules `dispatch` (planned) and `loader`
+  of the core run on the development host and in CI, with the frozen
   vectors and the tests that the
   [contract](contract.md#testing-obligations) adds, each with the dispatch
   table, the capacity record and the plans that it passes, and with a
@@ -99,7 +102,7 @@ other version are refused; and every diagnostic number is refused in the
 default image, and a diagnostic number with a row of the test build
 reaches its operation there.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::syscall` (planned), with the constant
   `dispatch::VERSION` (planned).
 - **Contract.** [Operation numbers and versions](contract.md#operation-numbers-and-versions).
@@ -131,7 +134,7 @@ kernel state as it was; a call that breaks two of the checks gets the
 error of the earlier; and the results of random registers equal those of
 an independent model of the table.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::syscall` (planned).
 - **Contract.** [Rejection](contract.md#rejection) and
   [Errors](contract.md#errors).
@@ -161,7 +164,7 @@ dispatch table, `x6` and each unused argument register with 1, $2^{63}$
 and $2^{64} - 1$ give `INVALID_ARGUMENT` and leave the state as it was,
 and the same call with these registers 0 reaches its operation.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::syscall` (planned).
 - **Contract.** [Rejection](contract.md#rejection) and
   [Order of errors](contract.md#order-of-errors).
@@ -197,8 +200,8 @@ a call that breaks a check of the dispatch and one of its operation gets
 the error of the dispatch; and a malformed mask with a handle that names
 no capability gets the error of the mask.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `dispatch::syscall` and `loader::validate` (planned).
+- **Examples.** None: the feature document has no example of this requirement.
+- **Entry points.** `dispatch::syscall` (planned) and `loader::validate`.
 - **Contract.** [Order of errors](contract.md#order-of-errors).
 - **Specification.** [DISP-R04](specification.md#disp-r04) of the
   specification.
@@ -226,7 +229,7 @@ kills nor revokes it; one with CONTROL alone kills a process and does not
 query it; GRANT and REVOKE imply no other right; and the same value of a
 handle in another process names a slot of that process's table.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::syscall` and `dispatch::entry` (planned).
 - **Contract.** [Rights](contract.md#rights).
 - **Specification.** [DISP-R05](specification.md#disp-r05) of the
@@ -257,7 +260,7 @@ context and of the kernel state is unchanged; a call whose capability table
 is full is refused by the slot that it names and keeps every capability
 that it held.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::entry` (planned).
 - **Contract.** [Results](contract.md#results),
   [Rejection](contract.md#rejection) and
@@ -289,7 +292,7 @@ the return is handled before the thread returns; a CPU with no ready thread
 waits and chooses again at its wake; and the exit of the root ends on the
 fatal path with `CASXI_HALTED`.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::entry` and `dispatch::compose_return`
   (planned).
 - **Contract.** [Composition of a transition](contract.md#composition-of-a-transition).
@@ -321,7 +324,7 @@ each step of a kill and of a release ends with the address of the `SVC` in
 `elr` and continues from its progress when it is executed again; and no
 frame of the pool is reused before its zero plan has been executed.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::entry` and `dispatch::resume` (planned).
 - **Contract.** [The round trip of plans](contract.md#the-round-trip-of-plans)
   and [Execution again](contract.md#execution-again).
@@ -352,8 +355,9 @@ with the plan unchanged after it; segments at the edges of the segment
 range accepted and one page beyond refused; and the frozen vectors of the
 prototype's loader hold.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `loader::validate` (planned), with the value types of
+- **Examples.** Those of the segments of an image in the
+  [feature document](../../../features/kernel/dispatch.md#examples).
+- **Entry points.** `loader::validate`, with the value types of
   its row.
 - **Contract.** [Load validation](contract.md#load-validation) and
   [Segments](contract.md#segments).
@@ -385,8 +389,10 @@ pages one page beyond the limit is refused; and no plan that the loading
 component accepts, among random plans, holds a page that would be mapped
 writable and executable.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `loader::validate` (planned).
+- **Examples.** None: the
+  [feature document](../../../features/kernel/dispatch.md) has no example
+  of this requirement.
+- **Entry points.** `loader::validate`.
 - **Contract.** [Commit](contract.md#commit) and
   [Load validation](contract.md#load-validation).
 - **Specification.** [DISP-R10](specification.md#disp-r10) of the
@@ -414,9 +420,11 @@ the stack are refused; the initial stack pointer of a child is the top of
 its window; and the constants keep their relations with the boot ranges
 and the VM window.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `loader::validate` (planned), with the constants
-  `loader::IMAGE_BASE`, `IMAGE_END` and `MAX_WINDOW_PAGES` (planned).
+- **Examples.** None: the
+  [feature document](../../../features/kernel/dispatch.md) has no example
+  of this requirement.
+- **Entry points.** `loader::validate`, with the constants
+  `loader::IMAGE_BASE`, `IMAGE_END` and `MAX_WINDOW_PAGES`.
 - **Contract.** [The image window](contract.md#the-image-window).
 - **Specification.** [DISP-R11](specification.md#disp-r11) of the
   specification.
@@ -448,10 +456,12 @@ error; the largest window that the tables admit is accepted and one page
 more refused; the default record of each board passes; and a change of the
 values of a record changes neither the checks nor the bounds of the code.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `loader::validate` (planned), its step `Limits`, with
+- **Examples.** None: the
+  [feature document](../../../features/kernel/dispatch.md) has no example
+  of this requirement.
+- **Entry points.** `loader::validate`, its step `Limits`, with
   the constants `loader::MAX_SEGMENTS`, `MAX_WINDOW_PAGES` and
-  `MAX_BUNDLE_PAGES` (planned).
+  `MAX_BUNDLE_PAGES`.
 - **Contract.** [Loading configuration](contract.md#loading-configuration).
 - **Specification.** [DISP-R12](specification.md#disp-r12) of the
   specification.
@@ -460,8 +470,10 @@ values of a record changes neither the checks nor the bounds of the code.
   once and stops at its error is the boot's, and that the default records
   pass is a host test ([not proved](proof.md#not-proved)).
 - **Evidence.** The host tests of the loading configuration of the
-  [contract](contract.md#testing-obligations), and the boots of the default
-  record of each board on QEMU virt and on the 8 GB Pi 5. No frozen vector
+  [contract](contract.md#testing-obligations), among them that of the
+  default record of each board, and the boots of QEMU virt with its default
+  record; the boot of the 8 GB Pi 5 makes the step once that board has a
+  boot bundle (planned). No frozen vector
   covers it: the prototype fixed its limits in its code. The tests of the
   limits of loading (planned) measure the default values.
 

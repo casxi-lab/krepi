@@ -158,11 +158,12 @@ pub fn boot<const N: usize>(image: &str, bundle: &'static [u8]) -> Boot<N> {
         None => record.encode(),
     };
     let pages = plan.private_pages();
+    let others = N as u64 * pages;
     // SAFETY: the image calls the wiring once, on CPU 0, right after the
     // boot wiring of memory turned the MMU on with the direct map of the
     // usable ranges; the free pages of the page ownership table are used
     // by nothing else, and `tree` is the tree of that wiring.
-    let carved = unsafe { object_table::carve(tree, &mut wired, &bytes, N as u64 * pages) };
+    let carved = unsafe { object_table::carve(tree, &mut wired, &bytes, others, Some(&directory)) };
     // SAFETY: as for the object table, after it.
     let [table_pool, first] = unsafe { root::carve_storage(&mut wired, record.processes, &plan) };
     let private = core::array::from_fn(|index| match index {

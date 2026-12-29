@@ -210,8 +210,8 @@ kernel/src/address_space
 - **The process capacity at boot.** `check_processes(processes, capacity)`
   refuses a process capacity above the ASID capacity, or above 255, the
   slots of an allocator, with `AsidCapacity`.
-  The boot wiring runs it as the last check of the capacity record, after
-  the checks of the
+  The boot wiring runs it as the last check of the object part of the
+  capacity record, after the checks of the
   [objects](../../objects-capabilities/objects/contract.md#capacity-record)
   component, and stops the boot with the error; it does not fall back to the
   defaults. `Asids::new(processes, capacity)` then gives the allocator of
@@ -727,12 +727,13 @@ The slice of the segments is formed from the carved pool through
 the direct map, anew for each call. The order follows the data: the image
 gives the root plan before it carves storage, since the carving takes the
 number of the root's private pages, and it writes the EL0 controls before the
-boot of the root. In place of the two values that the capacity record is to
-give, the boot wiring passes 256 as the root's limit of committed VM pages,
-the least that the default record of a board is to give
-([configuration](../vm/contract.md#configuration-and-the-page-pool)), and 510
-as its limit of private pages, the most that a root plan charges: the 494
-pages of the range of the root's segments and the 16 of its stack.
+boot of the root. The root's limit of private pages of loaded images is
+`root_private_pages` of the loading part of the capacity record, which the
+kernel root holds. In place of the value that the VM part is to give, the
+boot wiring passes 256 as the root's limit of committed VM pages, the least
+that the default record of a board is to give
+([configuration](../vm/contract.md#configuration-and-the-page-pool))
+(planned).
 
 The test images `el0-processes`, `asid-reuse`, `context-switch`,
 `context-validate` and `budget-schedule` do not call `creation`, whose
@@ -831,7 +832,7 @@ fallback.
 | Root segment | 1 | A segment of the root's image, which the kernel maps directly at boot | The boot of the root ([First process and boot information](#first-process-and-boot-information)) |
 | Capacity record | 2 | The capacity record, whose fields belong to the objects component and to the VM and loading components | The boot wiring, with `Directory::capacity_record` ([capacity record](../../objects-capabilities/objects/contract.md#capacity-record)) |
 | Service manifest | 3 | The manifest of the services, whose format belongs to the root | The root |
-| Image | 4 | A static ELF image that the root reads and asks the kernel to load | The root; `creation::spawn_begin` (planned), for its index; and the module `loader` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#load-validation) component, which checks it again |
+| Image | 4 | A static ELF image that the root reads and asks the kernel to load | The root; `creation::spawn_begin` (planned), for its index; and the module `loader` of the [dispatch](../../runtime-sdk/dispatch/contract.md#load-validation) component, which checks it again |
 
 **Checks.** `Directory::parse(bundle, start)`, for the bytes `bundle` of the
 bundle, whose length is that of `bundle`, at the address `start`, checks,
@@ -1025,7 +1026,7 @@ error enumerations of the other components:
 
 | Error | Rule broken | Entries | Order |
 | --- | --- | --- | --- |
-| `AsidCapacity` | A process capacity above the ASID capacity or above 255; a number of ASIDs of 0, above it or above 255 | `check_processes`, `Asids::new` | The last check of the capacity record, at boot |
+| `AsidCapacity` | A process capacity above the ASID capacity or above 255; a number of ASIDs of 0, above it or above 255 | `check_processes`, `Asids::new` | The last check of the object part of the capacity record, at boot |
 | `Exhausted` | Every ASID is held | `choose` | Shared capacity |
 | `GenerationExhausted` | The only free ASIDs have reached the last generation | `choose` | Shared capacity |
 | `InvalidToken` | A token of ASID 0 or above the capacity, of a free ASID or of another generation | `release_plan`, `release` | Object state |

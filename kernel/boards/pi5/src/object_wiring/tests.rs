@@ -15,6 +15,7 @@ use crate::resources::Resources;
 use crate::resources::tests::IMAGE;
 use crate::resources::tests::kernel::kernel_tree;
 use krepi_kernel::fdt::{Fdt, ReservedRegion, Span};
+use krepi_kernel::loader::{self, Accepted, Step, validate};
 use krepi_kernel::objects::validate_capacities;
 use std::{env, fs, path::PathBuf, vec::Vec};
 
@@ -59,7 +60,9 @@ fn allocations() -> [Allocation; 8] {
     capacities.unwrap().allocations()
 }
 
-/// The record encodes its twelve fields little-endian in their order.
+/// The record encodes its 23 fields little-endian in their order: those of
+/// the object part, of the VM part from byte 48 and of the loading part from
+/// byte 64.
 #[test]
 fn the_record_encodes_its_fields_in_order() {
     let record = Record {
@@ -75,13 +78,25 @@ fn the_record_encodes_its_fields_in_order() {
         reserved_endpoints: 10,
         reserved_notifications: 11,
         reserved_device_grants: 0xffff_fffe,
+        root_vm_pages: 13,
+        vm_page_cap: 14,
+        pool_pages: 15,
+        vm_reserved: 16,
+        image_window_pages: 17,
+        image_segments: 18,
+        image_private_pages: 19,
+        image_stack_pages: 20,
+        root_private_pages: 21,
+        bundle_pages: 22,
+        bundle_entries: 0x1716_1514,
     };
     let bytes = record.encode();
     assert_eq!(bytes[..8], [1, 2, 3, 4, 2, 0, 0, 0]);
-    for field in 1..11 {
+    for field in (1..11).chain(12..22) {
         assert_eq!(bytes[4 * field..4 * field + 4], [field as u8 + 1, 0, 0, 0]);
     }
-    assert_eq!(bytes[44..], [0xfe, 0xff, 0xff, 0xff]);
+    assert_eq!(bytes[44..48], [0xfe, 0xff, 0xff, 0xff]);
+    assert_eq!(bytes[88..], [0x14, 0x15, 0x16, 0x17]);
 }
 
 /// The default record takes the values of QEMU virt, which the host tests
@@ -99,6 +114,43 @@ fn the_default_record_is_that_of_the_object_tests() {
         .map(|field| field.parse().unwrap())
         .collect();
     assert_eq!(fields, DEFAULT_CAPACITIES.fields());
+}
+
+/// The loading part of the default record holds the provisional values, those
+/// of QEMU virt, and passes the step `Limits` with the 21 tables that the image
+/// of the board leaves to EL0, and with the 14 that the largest image leaves.
+/// The board has no boot bundle yet, so the other facts are 0; its VM part is 0.
+#[test]
+fn the_loading_part_of_the_default_record_passes_the_step_of_the_limits() {
+    let bytes = DEFAULT_CAPACITIES.encode();
+    assert_eq!(bytes[48..64], [0; 16]);
+    let words: Vec<u32> = (bytes[64..].as_chunks().0.iter())
+        .map(|word| u32::from_le_bytes(*word))
+        .collect();
+    assert_eq!(words, [512, 8, 64, 4, 510, 256, 64]);
+    let [window, segments, private, stack, root, pages, entries] = words[..] else {
+        panic!("a loading part of seven fields")
+    };
+    let limits = loader::Limits {
+        image_window_pages: window,
+        image_segments: segments,
+        image_private_pages: private,
+        image_stack_pages: stack,
+        root_private_pages: root,
+        bundle_pages: pages,
+        bundle_entries: entries,
+    };
+    for tables in [21, 14] {
+        let boot = loader::Boot {
+            record_bytes: bytes.len() as u64,
+            tables,
+            root_private_pages: 0,
+            bundle_pages: 0,
+            bundle_entries: 0,
+        };
+        let accepted = validate(None, Step::Limits(boot), limits);
+        assert_eq!(accepted, Ok(Accepted::Limits(limits)), "{tables}");
+    }
 }
 
 /// The CPU profile of the board is the profile `Pi5` that the vectors of

@@ -317,18 +317,19 @@ record, as untrusted input, in this order, and returns the first error:
 **Defaults.** When the directory holds no capacity record, the default
 record of the board, `DEFAULT_CAPACITIES` of the
 [objects](../../objects-capabilities/objects/contract.md#capacity-record)
-contract, gives the VM part (planned), which is checked in the same way. In the
-default record of every board, `root_vm_pages` and `vm_page_cap` are each
-at least 256 pages, 1 MiB. The pages that the root may commit are bounded
-by the smaller of the two, so by at least 1 MiB, and the cap bounds every
-other process by at least 1 MiB as well: the commit limit of each process
-of the [capacities](../../../architecture.md#kernel-objects-and-capabilities)
-of the default record. The pages that a child may commit are bounded in
+contract, gives the VM part, which is checked in the same way (planned).
+Until the module `vm` exists, the default records hold zeros there, which no
+code reads. With it, `root_vm_pages` and `vm_page_cap` are each at least 256
+pages, 1 MiB, in the default record of every board (planned). The pages that
+the root may commit are bounded by the smaller of the two, so by at least 1
+MiB, and the cap bounds every other process by at least 1 MiB as well: the
+commit limit of each process of the
+[capacities](../../../architecture.md#kernel-objects-and-capabilities) of
+the default record. The pages that a child may commit are bounded in
 addition by the share of the item that its creator splits to it
-([Quotas](#quotas)). The default `pool_pages` of each
-board, like the other default values, is a constant of its board crate,
-named by its field, which the tests of the limits of loading and VM measure
-(planned).
+([Quotas](#quotas)). The default `pool_pages` of each board, like the other
+default values, is a constant of its board crate, named by its field, which
+the tests of the limits of loading and VM measure (planned).
 
 **Carving.** The `Config` gives two allocations, each one holder of the
 page ownership table:

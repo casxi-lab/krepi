@@ -15,11 +15,14 @@ use crate::BUDGETS;
 use crate::boot_memory::{self, TREE_BASE};
 use crate::object_table::{DEFAULT_CAPACITIES, Record};
 use krepi_arch::mmu::{ImageSpans, Plan, WriteSteps};
-use krepi_kernel::address_space::{Asids, EL0_START};
+use krepi_kernel::address_space::{
+    Asids, EL0_START, ROOT_IMAGE_END, ROOT_IMAGE_START, ROOT_STACK_PAGES,
+};
 use krepi_kernel::capabilities_rig::{self, lookup_root};
 use krepi_kernel::creation::{self, RootBoot, Segment, Segments, acknowledge, boot_root};
 use krepi_kernel::fdt::Span;
 use krepi_kernel::ledger::Ledger;
+use krepi_kernel::loader::{self, Error};
 use krepi_kernel::objects::{ObjectTable, Storage, validate_capacities};
 use krepi_kernel::page_tables::{ENTRIES, KERNEL_TABLES, Step, Tables, kernel_map};
 use krepi_kernel::scheduler::RunQueues;
@@ -108,6 +111,44 @@ fn the_rw_segments_pair_with_their_private_pages_and_each_page_with_its_source()
     assert_eq!(kind(Access::ReadWrite), Kind::UserReadWrite);
 }
 
+/// The boot counts the pages of both RW segments of the bundle, 2 and 1, with
+/// the 16 of the stack, but not the page of the boot information; the pages of
+/// the bundle; and every entry of its directory. An image after the four
+/// segments adds a page and an entry to the bundle, and nothing to the root.
+#[test]
+fn the_facts_of_a_boot_with_a_bundle_are_counted_from_its_directory() {
+    let facts = |bytes: &[u8]| {
+        let directory = Directory::parse(bytes, START).unwrap();
+        let length = bytes.len() as u64;
+        object_table::boot_facts(&[0; 92], 7, length, Some(&directory))
+    };
+    let mut bytes = bundle();
+    let segments = loader::Boot {
+        record_bytes: 92,
+        tables: 25,
+        root_private_pages: 3 + 16,
+        bundle_pages: 5,
+        bundle_entries: 4,
+    };
+    assert_eq!(facts(&bytes), segments);
+    let image = 64 + 48 * 4;
+    bytes.resize(0x6000, 0);
+    let mut put = |at: usize, value: u64| bytes[at..at + 8].copy_from_slice(&value.to_le_bytes());
+    put(8, 1 | 5 << 32);
+    put(16, image as u64 + 48);
+    put(24, 0x6000);
+    put(image, 4);
+    put(image + 8, 0x5000);
+    put(image + 16, 0x10);
+    put(image + 24, 0x10);
+    let with_image = loader::Boot {
+        bundle_pages: 6,
+        bundle_entries: 5,
+        ..segments
+    };
+    assert_eq!(facts(&bytes), with_image);
+}
+
 /// The code of a mapping is published in parts of at most 64 KiB, 16 pages,
 /// that follow one another up to its last page.
 #[test]
@@ -146,6 +187,7 @@ fn a_stop_of_the_creation_names_the_component_and_its_error() {
         (CreationError::InvalidState, "creation: InvalidState"),
         (occupied, "capabilities: SlotOccupied"),
         (full, "page-tables: OutOfTables"),
+        (CreationError::Loader(Error::Overlap), "loader: Overlap"),
     ] {
         let stopped = catch_unwind(|| stop_creation(error)).unwrap_err();
         assert_eq!(stopped.downcast_ref(), Some(&text));
@@ -314,13 +356,14 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
         capabilities,
         Asids::new(4, 255).unwrap(),
         table_pool(PhysRange::new(POOL, 4 * 0x2_1000).unwrap()),
+        object_table::loading_limits(&record.encode()),
         &mut slots,
         &mut calls,
     )
     .unwrap();
     let mut ledger = Ledger::new(BUDGETS, 1_000_000, 0).unwrap();
     let mut queues = RunQueues::new(10);
-    let boot = RootBoot::new(root_plan(), PRIVATE, START, 256, 510, 0).unwrap();
+    let boot = RootBoot::new(root_plan(), PRIVATE, START, 256, 0).unwrap();
     let lent = Segments::new(segments, kernel, KERNEL, BITS);
     let first = boot_root(&mut root, &mut ledger, &mut queues, buffers, lent, boot);
     let (process, step) = first.unwrap();
@@ -402,7 +445,17 @@ fn a_segment_is_written_in_the_direct_map_at_its_physical_base() {
     assert_eq!(segment_address(pool(POOL), 63), Some(written));
     assert_eq!(segment_address(pool(POOL), 64), None);
     assert_eq!(segment_address(pool(1 << 39), 0), None);
-    assert_eq!((COMMITTED_PAGES, LOADED_PAGES), (256, 510));
+}
+
+/// The limit of committed VM pages is the least that a default record is to
+/// give, and that of private pages of loaded images, which the default record
+/// gives, the most that a root plan charges.
+#[test]
+fn the_limits_of_the_root_are_those_of_the_contracts() {
+    assert_eq!(COMMITTED_PAGES, 256);
+    let segments = (ROOT_IMAGE_END - ROOT_IMAGE_START) / PAGE_SIZE;
+    let most = u64::from(DEFAULT_CAPACITIES.root_private_pages);
+    assert_eq!((most, segments + ROOT_STACK_PAGES), (510, 510));
 }
 
 /// The bits that keep EL1 and EL0 from executing a page, and AP[2], which
@@ -489,7 +542,7 @@ fn a_zeroed_segment_takes_the_copy_without_a_zeroing() {
 #[test]
 fn the_arguments_of_the_boot_keep_every_page_in_64_bits() {
     let accepted = |private, bundle| {
-        let boot = RootBoot::new(root_plan(), private, bundle, 256, 510, 0);
+        let boot = RootBoot::new(root_plan(), private, bundle, 256, 0);
         boot.is_some()
     };
     let last = |pages: u64| 0u64.wrapping_sub(pages * PAGE_SIZE);

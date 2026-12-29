@@ -1435,6 +1435,22 @@
       "contract": "docs/domains/objects-capabilities/lifecycle/contract.md"
     },
     {
+      "item": "kernel/src/loader",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target loader",
+      "stage": "0.1",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
+      "item": "kernel/src/loader.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target loader",
+      "stage": "0.1",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
       "item": "kernel/src/objects/table.rs#ObjectTable::entry",
       "kind": "code",
       "verified_state": null,

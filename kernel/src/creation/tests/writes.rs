@@ -33,8 +33,10 @@ impl Fixture {
         let (boot, root) = (self.arguments(), &mut self.root);
         let (capacities, pool) = (root.capacities, root.tables);
         let (objects, ledger) = (&mut root.objects, &self.ledger);
-        let asids = &root.asids;
-        let checked = root::check(objects, capacities, POOL, asids, pool, ledger, 4, &boot);
+        let (asids, limits) = (&root.asids, root.limits);
+        let checked = root::check(
+            objects, capacities, POOL, asids, pool, limits, ledger, 4, &boot,
+        );
         let Ok(checked) = checked else {
             panic!("the checks pass")
         };
@@ -76,7 +78,7 @@ impl Fixture {
 
     /// Fills the empty buffer with the item `held`, when there is one, and
     /// items of no component until `room` more fit.
-    fn fill(&mut self, held: Option<WriteKey>, room: usize) {
+    pub(super) fn fill(&mut self, held: Option<WriteKey>, room: usize) {
         let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
         let others = (0..64).map(WriteKey::Other);
         for key in held.into_iter().chain(others).take(64 - room) {
@@ -96,6 +98,7 @@ impl Fixture {
             &mut root.capabilities,
             &mut root.asids,
             root.tables,
+            root.limits,
             root.slots,
             &mut self.ledger,
             &mut self.queues,
@@ -264,6 +267,17 @@ fn a_refused_admission_keeps_the_first_write_set_alone() {
     assert_eq!(fixture.state(), with_pair(&before));
     assert!((fixture.ledger.snapshot(), fixture.queues.snapshot()) == cpu);
     fixture.settled();
+}
+
+/// The items that [`Fixture::fill`] leaves are all counted, so a buffer that
+/// a test has filled does not pass for an empty one.
+#[test]
+fn the_items_of_a_filled_buffer_are_counted() {
+    let mut fixture = Fixture::new();
+    for room in [0, 1, 63, 64] {
+        fixture.fill(None, room);
+        assert_eq!(fixture.items_with(&[]), 64 - room);
+    }
 }
 
 /// With room for no item or for one, or with the second item in the full

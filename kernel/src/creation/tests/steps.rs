@@ -152,11 +152,13 @@ fn a_refused_mapping_changes_nothing_and_its_page_comes_next() {
     }
 }
 
-/// No process slot has a cursor in the tables that an image starts with.
+/// No process slot has a cursor or a staged plan in the tables that an image
+/// starts with.
 #[test]
-fn the_staging_records_start_without_a_cursor() {
+fn the_staging_records_start_empty() {
     let slots = Box::new(SlotTables::empty());
     for slot in 0..255 {
         assert!(staging::cursor_at(&slots, slot).is_none(), "{slot}");
+        assert!(staging::plan_at(&slots, slot).is_none(), "{slot}");
     }
 }

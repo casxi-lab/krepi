@@ -331,18 +331,20 @@ a second gives `QuotaExceeded` before any write.
 ## Limitations
 
 - The boards carve the storage and build the table only with their
-  default records: the boot bundle that could hold another record, and
-  the parts of the record and of the carving of the address-space and VM
-  components, are not implemented, so the checks take no pages for other
-  holders.
+  default records: the boot wiring stops on a boot bundle that holds a
+  record. The VM part of the record and of the carving is not implemented,
+  so the checks take no pages for the page pool. The loading part of the
+  record is checked on QEMU virt alone
+  ([load validation](dispatch.md)).
 - The boot wiring of QEMU virt reads the CPUs with the profile of the
   runner's machine, PSCI over HVC with one, two or four CPUs; on a machine
   with another CPU count or conduit it stops the boot with
   `CPU nodes rejected`. That of the Raspberry Pi 5 requires PSCI over SMC
   with four CPUs, and stops the boot with `CPU nodes rejected` otherwise,
   and carves a write-set buffer for each, while only CPU 0 runs.
-- No operation composes these entries yet: of the creation component only
-  the boot of the root exists, and the lifecycle and
+- No operation that a program can call composes these entries yet: of the
+  creation component only the boot of the root and `spawn_segment`, which has
+  no caller, exist, and the lifecycle and
   dispatch components are not implemented, so nothing lends the buffer that
   the boot carves for each CPU. Only the boot of the root
   ([kernel root](root.md)) and the test compositions `scheduling_rig`,

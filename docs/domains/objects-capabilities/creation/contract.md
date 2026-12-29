@@ -43,9 +43,9 @@ of the code against it.
   size in memory and the access, R, RX or RW, at which a child maps it, as
   the [loading component](../../runtime-sdk/dispatch/contract.md#segments)
   accepts it.
-- **Plan of an image.** `loader::Plan` (planned), the value of the loading
-  component that names an image and holds the segments that
-  `loader::validate` (planned) has accepted for it.
+- **Plan of an image.** `loader::Plan`, the value of the loading component
+  that names an image and holds the segments that `loader::validate` has
+  accepted for it.
 - **Private pages.** The pages of the memory of the RW segments of an image
   and of its initial stack. Those of a child are frames of the page pool,
   loaded frames of the child
@@ -68,13 +68,13 @@ of the code against it.
   instruction ([Initial capabilities](#initial-capabilities)).
 - **Staging record.** `creation::Staging`: the record that each process
   slot has for the creation of a child in progress
-  ([records](../objects/contract.md#object-kinds-and-pools)): the two slots
-  of the creator's table, the masks of the fixed slots, the shares, the
-  image, its plan and the grants (planned). It is empty when no creation is
-  staged or in progress. From the write-back of a commit to its result it
-  keeps what was staged, with the cursor of the commit beside it; the record
-  of the root holds the cursor of the boot from the first write-back of the
-  boot to its result. The last `acknowledge` empties the whole record.
+  ([records](../objects/contract.md#object-kinds-and-pools)): the plan of
+  the image, which names the image too, and, planned, the two slots of the
+  creator's table, the masks of the fixed slots, the shares and the grants.
+  It is empty when no creation is staged or in progress. From the write-back
+  of a commit to its result it keeps what was staged, with its cursor beside
+  it; the record of the root holds the cursor of the boot from the first
+  write-back to its result. The last `acknowledge` empties the whole record.
 - **Cursor.** The field of the staging record that holds, from the first
   write-back of a commit or of the boot of the root to its result, the
   step of the creation in progress and, for a commit, the child, the entry
@@ -110,8 +110,8 @@ of the code against it.
 
 The entries of the core are in the module `creation` of `krepi-kernel`.
 Seven entries are operations of the ABI inventory, in its production range:
-`create_endpoint`, `create_notification`, `spawn_begin`, `spawn_segment`,
-`spawn_grant`, `spawn_commit` and `spawn_abort` (planned). Every argument
+`spawn_segment` and, planned, `create_endpoint`, `create_notification`,
+`spawn_begin`, `spawn_grant`, `spawn_commit` and `spawn_abort`. Every argument
 of them is in a register, at most six for a call,
 so no operation of this page reads a user buffer. Their operation numbers,
 the registers of their arguments and results, the values of the classes
@@ -132,7 +132,7 @@ entry, which no register of the call carries.
 | `creation::create_endpoint` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_endpoint` | `create_endpoint` | [Rights](#rights), [Endpoints](#endpoints), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
 | `creation::create_notification` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_notification` | `create_notification` | [Rights](#rights), [Notifications](#notifications), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
 | `creation::spawn_begin` (planned), with the value type `creation::Staging` | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_begin` | `spawn_begin` | [Rights](#rights), [Child processes](#child-processes), [Quotas and admission](#quotas-and-admission) |
-| `creation::spawn_segment` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_segment` | `spawn_segment` | [Child processes](#child-processes) |
+| `creation::spawn_segment` | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_segment` | `spawn_segment` | [Child processes](#child-processes) |
 | `creation::spawn_grant` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_grant` | `spawn_grant` | [Initial capabilities](#initial-capabilities) |
 | `creation::spawn_commit` (planned), with the value type `creation::Step` | Write entry on the copies of a write set, host-testable; gives plans | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_commit` | `spawn_commit` | [Rights](#rights), [Child processes](#child-processes), [Initial capabilities](#initial-capabilities), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
 | `creation::spawn_abort` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_abort` | `spawn_abort` | [Child processes](#child-processes) |
@@ -143,13 +143,13 @@ entry, which no register of the call carries.
 
 The module `creation` of the core, in `kernel/src/creation.rs`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md). It holds
-the boot of the root, with the staging record that keeps its cursor, and
-the acknowledgement of its plans; the checks and write sets of the seven
-operations and the steps of a commit are added with these operations
-(planned). It is in layer 8 of the
+the boot of the root, with the staging record that keeps its cursor, the
+acknowledgement of its plans and the operation `spawn_segment`; the checks
+and write sets of the other six operations and the steps of a commit are
+added with these operations (planned). It is in layer 8 of the
 [module order](../../../architecture.md#module-order-in-the-core). It
 refers to `objects`, for slots, owners, quota records and write sets;
-`context`, for the initial context of a thread; `loader` (planned), for
+`context`, for the initial context of a thread; `loader`, for
 `loader::validate` and the plan of an image; and `address_space`, for the
 directory of the boot bundle, the ASIDs, the segments of the table pool and
 the layout of the EL0 window, all of layer 1; to `page_tables` of layer 2,
@@ -197,16 +197,17 @@ not to `waits`: a new notification already has its initial state
 - **The kernel root.** `KernelRoot`, in `kernel/src/lib.rs`, is in layer 3
   of the module order. Its fields are `pub(crate)`: the object table, the
   capacities of the record and the number of the first pool, the capability
-  tables, the ASID allocator, the table pool, and two groups of tables that
-  it borrows by `&mut`. `SlotTables` holds one row for each thread slot, the
+  tables, the ASID allocator, the table pool, the limits of loading that the
+  boot accepted, and two groups of tables that it borrows by `&mut`.
+  `SlotTables` holds one row for each thread slot, the
   saved context and the process of the thread, and one for each process
   slot, the record of the address space and the staging record; `CallTables`
   holds the records of the modules `ipc` and `waits`. The ledger, the
   scheduler record, the write-set buffer and the copies of each CPU are not
   in it, nor are the page ownership table and the storage of the lower
   tables, which the boot wiring keeps. The groups have room for 256 threads,
-  endpoints and notifications each and for 255 processes. The root has 5,768
-  bytes, `SlotTables` 359,888, of which a staging record has 528, and
+  endpoints and notifications each and for 255 processes. The root has 5,800
+  bytes, `SlotTables` 451,696, of which a staging record has 888, and
   `CallTables` 235,536; the tests of the crate root assert each of these
   sizes. `KernelRoot::new`
   refuses an object table with more of any of them, or with another number
@@ -243,7 +244,7 @@ not to `waits`: a new notification already has its initial state
   and gives no other part of the kernel root.
   [Open obligations](#open-obligations) lists its file.
 - **The size of the kernel root.** In the image `root-boot` of QEMU virt, as
-  it is linked, `SlotTables` takes 359,888 bytes of `.bss`, since an empty
+  it is linked, `SlotTables` takes 451,696 bytes of `.bss`, since an empty
   one is zero in every byte, and `CallTables` 235,536 bytes of `.data`, since
   the first values of the records of `ipc` and `waits` are not all zero.
 
@@ -506,10 +507,11 @@ flags)` adds one segment to the plan of the staging record: the range of
 virtual address `address` with `memory_bytes` bytes in memory and the
 access `flags`.
 
-- **Checks.** `loader::validate(plan, step, limits)` (planned), a function
+- **Checks.** `loader::validate(plan, step, limits)`, a function
   of the loading component that writes nothing, with the plan of the staging
-  record, none when the record is empty, the step of a segment and the
-  limits of the loading part of the capacity record. Its checks of the form
+  record, none when the record is empty or holds a cursor, the step of a
+  segment and the limits of the loading part of the capacity record, which
+  the kernel root keeps. Its checks of the form
   of the segment come first; a plan of none is refused with `NotStaged` at
   the first place of object state; its other checks of object state, the
   range within the image and no page shared with a staged segment, and of
@@ -518,6 +520,9 @@ access `flags`.
   [loading component](../../runtime-sdk/dispatch/contract.md#segments)
   fixes them. The errors of `spawn_segment` are those of `validate` in its
   order, and `NotStaged`.
+- **Caller.** The entry does not resolve the reference of its caller: the
+  dispatch passes that of the process of the running thread (planned), and
+  the staging record is the one of the slot that the reference names.
 - **Write.** 1 item: the caller's process slot, whose plan gains the
   segment. The result is `ok`.
 
@@ -548,7 +553,7 @@ the child's first.
      and every amount of a class above it is 0 (`InvalidConfiguration` of
      the budget-ledger component, the first check of `ledger::admit`);
      `entry` is a multiple of 4 (an error of the commit step of
-     `loader::validate`, planned);
+     `loader::validate`);
   2. handle resolution and rights: the lookup of `create` for a process
      with CREATE; then the lookup of the source of each grant, in the order
      in which they were staged, for any kind with GRANT and the rights of
@@ -558,7 +563,7 @@ the child's first.
      process of `create` is the caller's (`NotOwnProcess`); the staging
      record holds a creation (`NotStaged`); the plan holds at least one
      segment and `entry` lies in an RX segment (errors of the commit step of
-     `loader::validate`, planned); each of the two slots of the creator's
+     `loader::validate`); each of the two slots of the creator's
      table, both checks of the slot of the process before those of the slot
      of the thread, holds no capability (`SlotOccupied`) and has not retired
      (`GenerationExhausted`), by `Tables::check_slot`;
@@ -566,8 +571,8 @@ the child's first.
      the quota record of the caller at the time of the commit
      (`QuotaExceeded`); the private pages of the image, the pages of the
      memory of its RW segments and of its initial stack, within the limit of
-     the loading part (an error of the commit step of `loader::validate`,
-     planned) and at most the share of private pages (`ImageShare`); the
+     the loading part (an error of the commit step of `loader::validate`)
+     and at most the share of private pages (`ImageShare`); the
      class and the ceiling not above the class of the caller's thread
      (`AdmissionRejected` of the scheduler); each amount at most the holding
      of the caller's thread of its class (`AdmissionRejected` of the
@@ -944,12 +949,13 @@ follow it; the boot wiring makes the others. It is the boot of the root that
 the entry tables of the objects, capabilities, budget-ledger and scheduler
 components name, and not an operation of the ABI. The boot wiring calls it
 once, after it has checked the directory and the capacity record, the object
-part and, planned, the VM part and the loading part among them, carved the
+part and the loading part and, planned, the VM part among them, carved the
 storage of the objects component, the table pool, the root's private
 allocation and, planned, the page pool with its metadata, and built the
 object table, the capability tables, the ASID allocator, the ledger and the
-run queues of the boot CPU and the kernel root, with the page pool in it
-(planned). The module `root` of the board crate of QEMU virt makes these calls
+run queues of the boot CPU and the kernel root, with the limits of loading in
+it and, planned, the page pool. The module `root` of the board crate of QEMU
+virt makes these calls
 and executes the plans, for the test image `root-boot`; the default images do
 not boot the root yet, and the board crate of the Raspberry Pi 5 has no such
 wiring (planned).
@@ -960,15 +966,15 @@ wiring (planned).
   `RootBoot`: the root plan of `Directory::root_plan`, whose entry is the
   root entry of the header of the directory; the physical bases of the
   root's private allocation and of the boot bundle; the root's limit of
-  committed VM pages; its limit of private pages of loaded images; and the
-  time `now`. The capacities of the objects component are those that the
-  kernel root holds. The first limit is to be `root_vm_pages`, which the
+  committed VM pages; and the time `now`. The capacities of the objects
+  component are those that the kernel root holds, and so is the root's limit
+  of private pages of loaded images, `root_private_pages` of the
+  [loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration).
+  The limit of committed VM pages is to be `root_vm_pages`, which the
   `Config` of the VM part gives
-  ([configuration](../../memory/vm/contract.md#configuration-and-the-page-pool)),
-  and the second that of the
-  [loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration)
-  (planned); until the capacity record has these parts, the caller passes
-  constants.
+  ([configuration](../../memory/vm/contract.md#configuration-and-the-page-pool))
+  (planned); until the capacity record has a value for that part, the caller
+  passes a constant.
 - **Check.** Every check comes before the first write, in this order:
   1. `capability_slots` is at least 2, so that the table of the root holds
      its fixed slots (`RootSlots`); when the device-authority rules give the
@@ -999,8 +1005,9 @@ wiring (planned).
   owned by the kernel domain, and the reference of the root written into its
   thread slot as the process of the thread; `charge` of the pair to the
   control usage of the kernel domain's child processes; `start_root` of the
-  root's starting limits that `root_limits` gives, with the two limits of
-  pages above ([the root](../objects/contract.md#metadata-quotas)); then
+  root's starting limits that `root_limits` gives, with the limit of the
+  arguments and that of the kernel root
+  ([the root](../objects/contract.md#metadata-quotas)); then
   `charge` of the root's private pages, the pages of the memory of its RW
   segments and its 16 pages of stack, to its item of private pages of loaded
   images, ordinary; `install` of the root's capability to itself into
@@ -1079,11 +1086,12 @@ wiring (planned).
   boot information, like the pages of the boot bundle, counts in no item.
   `RootPlan::private_pages` gives the pages of the private allocation, that
   page among them, so the boot charges one page less. The root's starting
-  limit of the item is the second limit of the arguments, and check 4 keeps
+  limit of the item is the limit that the kernel root holds, and check 4 keeps
   it at least as large as the charge, so the charge, which follows
   `start_root` in the first write set, cannot fail; the
   [check of the loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration)
-  is to keep the same bound for the record (planned). The pages stay with
+  keeps the same bound for the record, on the board whose boot makes it. The
+  pages stay with
   the owner identity `OWNER_ROOT_PAGES` for the whole boot, since the root
   is never destroyed ([the root](../lifecycle/contract.md#the-root)).
 - **The root's capabilities.** Their slots are fixed: the root's process at
@@ -1231,12 +1239,15 @@ ASID or of frames, in which a commit and the boot of the root write the
 record of the address space and a commit the frame of its first private
 page into its cursor.
 
-`boot_root` and `acknowledge` end each of their write sets themselves:
-`WriteSet::commit` of the buffer; then, for the parts that the write set
-changed, `Tables::write_counts`, `Ledger::commit`, `RunQueues::commit` and
+`boot_root`, `acknowledge` and `spawn_segment` end each of their write sets
+themselves: `WriteSet::commit` of the buffer; then, for the parts that the
+write set changed, `Tables::write_counts`, `Ledger::commit`,
+`RunQueues::commit` and
 the rows of the tables of the kernel root. Only the first of these can
 refuse, at a fault-injection point, and the entry then drops the buffer, the
-counts and the copies of the ledger and of the scheduler.
+counts and the copies of the ledger and of the scheduler. `spawn_segment`
+writes the new plan into the staging record after its write set has been
+written back, so a refused write-back leaves the plan as it was.
 
 The copy of a slot in the buffer holds its state, its generation and its
 quota record. The other records of a slot that this page writes, the process
@@ -1324,8 +1335,8 @@ different items, 10 with the VM head.
   most the capacity of the notification pool.
 - `spawn_begin` makes one lookup, reads one entry of the directory and
   checks five items; `spawn_segment` makes the checks of `validate`, which
-  compares a segment with at most the 8 segments that a plan holds
-  (planned); `spawn_grant` makes one lookup and forms a path of at most
+  compares a segment with at most the 8 segments that a plan holds;
+  `spawn_grant` makes one lookup and forms a path of at most
   `MAX_DEPTH` references; `spawn_abort` makes a fixed number of steps. Each
   writes 1 item.
 - `spawn_commit` makes at most 1 + `SPAWN_GRANTS` = 5 lookups, the checks of
@@ -1456,7 +1467,9 @@ the child.
 - The host tests of the module `creation` replay the cases `cx-12.1` and
   `cx-12.2` of the vector file that
   [Legacy test vectors](#legacy-test-vectors) names, the boot of the root
-  and its initial context, with their expected outputs. Once the operations
+  and its initial context, with their expected outputs. The host tests of
+  `spawn_segment` stage a plan themselves, since no operation begins a
+  creation yet, and give each error of its row. Once the operations
   exist, they replay every line of the file and write their results for the
   comparison with the specification (planned)
   ([host results](../../../formal-verification.md#host-results)).
@@ -1556,8 +1569,9 @@ The module `creation` has no `unsafe` code, no assembly and no MMIO, and
 its entries are those that the [specification](specification.md) of the
 component covers and the planned target `creation` of its
 [proof path](proof.md) is to prove. The rows of the two paths of the module
-cover the functions that `boot_root` and `acknowledge` reach until the
-refinement proof of the target proves them. The crate root of the core, with
+cover the functions that `boot_root`, `acknowledge` and `spawn_segment`
+reach until the refinement proof of the target proves them. The crate root of
+the core, with
 the functions of the [kernel root](#extractability) and of its groups of
 tables, has a row of its own, which the composition carries. The effects of
 a creation on
@@ -1739,7 +1753,7 @@ creation to this page, and the count of 21 leaves them out.
 | --- | --- | ---: | --- | --- | --- |
 | `as-12` | The [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors), `src/execution/tests/creation.rs` | 142 | `out_of_memory_and_metadata_exhaustion_restore_partial_allocations` | A creation takes no page of the page ownership table at run time: the private pages of a child come from the page pool and its tables from the segment of its process slot. A commit whose page pool holds fewer free frames than the private pages of its image is `err=OutOfPages`, before any write, and leaves every field and the staging record as before; the exhaustion of the page ownership table stops the boot only | `spawn_commit` |
 | `as-14` | The address-space contract, `src/execution/tests/creation.rs` | 199 | `owner_generation_exhaustion_never_wraps_or_touches_backing` | No case: a creation takes no page of the page ownership table at run time, so it uses no owner identity of a page allocation | None |
-| `as-16` | The address-space contract, `src/execution/tests/layouts.rs` | 64 | `bad_layout_or_insufficient_quota_has_no_allocation_or_object_side_effects` | The layouts of the prototype are the segments of a plan, whose refusals of empty, unaligned and overflowing segments, the unaligned one a case of the rules of the loading component that no part of the test covers, are errors of `loader::validate` (planned) through `spawn_segment`; a share of private pages below the private pages of the image is `err=ImageShare` at the commit; each changes nothing, the next slots of the pools and the staging record included. Threads own no kernel stack, so its parts of the kernel stack do not apply | `spawn_segment`, `spawn_commit` |
+| `as-16` | The address-space contract, `src/execution/tests/layouts.rs` | 64 | `bad_layout_or_insufficient_quota_has_no_allocation_or_object_side_effects` | The layouts of the prototype are the segments of a plan, whose refusals of empty, unaligned and overflowing segments, the unaligned one a case of the rules of the loading component that no part of the test covers, are errors of `loader::validate` through `spawn_segment`; a share of private pages below the private pages of the image is `err=ImageShare` at the commit; each changes nothing, the next slots of the pools and the staging record included. Threads own no kernel stack, so its parts of the kernel stack do not apply | `spawn_segment`, `spawn_commit` |
 | `cx-12` | The [context contract](../../boot-platform/context/contract.md#legacy-test-vectors), `src/execution/tests/context.rs` | 26 | `configuration_is_once_only_and_cannot_observe_or_mutate_active_contexts` | A thread gets its initial context, `Context::new` of its entry and the top of its stack, in the creation that makes it, before it first runs, and no thread exists without one, so the prototype's unconfigured thread and its second configuration (`InvalidState`) have no case; its reads and writes of the context of a running thread (`Busy`) belong to the context component | `spawn_commit` and `acknowledge`; `boot_root`, for the root |
 | `ipc-admission-7` | The [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors), `src/ipc/tests/admission.rs` | 188 | `foreign_pool_receipts_cannot_alias_local_endpoint_or_thread` | `create_endpoint` passes `init_endpoint` the reference that its lookup of the thread capability gives, always a reference of this object table, so the reference of another pool reaches `init_endpoint` only from a host test, as `endpoints-admission-6` states; its cases are lines of the vector file of the IPC component | None |
 

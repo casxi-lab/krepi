@@ -20,6 +20,7 @@ use crate::address_space::{Asids, BOOT_INFO, BUNDLE_WINDOW, Directory, TablePool
 use crate::capabilities::Tables as CapabilityTables;
 use crate::context::Context;
 use crate::ledger::{Amounts, Class, Parameters};
+use crate::loader;
 use crate::objects::{
     AllocClass, AuditCounts, CapabilityEntry, Capacities, Counts, ItemQuota, ObjectKind,
     ObjectOwner, ObjectSlot, ObjectTable, Pool, ProcessSlot, QuotaItem, QuotaRecord, SlotState,
@@ -35,6 +36,7 @@ use std::vec::Vec;
 mod boot;
 mod checks;
 mod results;
+mod spawn;
 mod steps;
 mod writes;
 
@@ -84,6 +86,18 @@ const IMAGE: [[u64; 5]; 4] = [
 /// The private pages of loaded images of [`IMAGE`]: the 3 pages of its RW
 /// segments and the 16 of the stack.
 const LOADED: u64 = 19;
+
+/// The limits of loading of the fixture, those of the frozen vectors but for
+/// the last three, which the default records of the boards have.
+const LIMITS: loader::Limits = loader::Limits {
+    image_window_pages: 512,
+    image_segments: 8,
+    image_private_pages: 64,
+    image_stack_pages: 4,
+    root_private_pages: 510,
+    bundle_pages: 256,
+    bundle_entries: 64,
+};
 
 /// The pools, in the order of their numbers.
 const POOLS: [Pool; 6] = [
@@ -152,8 +166,8 @@ struct Fixture {
     /// The number of the segments that a call lends.
     lent: usize,
     plan: RootPlan,
-    /// The limits of the root on committed pages and on loaded ones.
-    limits: (u64, u64),
+    /// The limit of the root on committed pages.
+    committed: u64,
     now: u64,
 }
 
@@ -199,6 +213,7 @@ impl Fixture {
             capabilities,
             Asids::new(processes, 255).expect("the ASIDs"),
             TablePool::new(SEGMENTS, processes),
+            LIMITS,
             Box::leak(Box::new(SlotTables::empty())),
             Box::leak(Box::new(CallTables::empty())),
         );
@@ -232,7 +247,7 @@ impl Fixture {
             segments: (0..processes).map(segment).collect(),
             lent: processes as usize,
             plan: plan(&IMAGE, 6),
-            limits: (256, 510),
+            committed: 256,
             now: 250,
         }
     }
@@ -246,8 +261,7 @@ impl Fixture {
 
     /// The arguments of the boot.
     fn arguments(&self) -> RootBoot {
-        let (committed, loaded) = self.limits;
-        let boot = RootBoot::new(self.plan, PRIVATE, BUNDLE, committed, loaded, self.now);
+        let boot = RootBoot::new(self.plan, PRIVATE, BUNDLE, self.committed, self.now);
         boot.expect("the arguments")
     }
 
@@ -354,6 +368,9 @@ impl Fixture {
                 .spaces
                 .map(|space| space.map(|s| format!("{s:?}"))),
             cursors: (0..255).map(place).collect(),
+            plans: (0..255)
+                .map(|slot| staging::plan_at(root.slots, slot))
+                .collect(),
             contexts: root.slots.contexts.iter().map(registers).collect(),
             tables: self.segments.iter().map(|s| s.tables.used()).collect(),
             audit: self.buffers.audit,
@@ -401,6 +418,8 @@ struct State {
     spaces: [Option<String>; 255],
     /// The cursor of each process.
     cursors: Vec<Option<Place>>,
+    /// The plan that each process has staged.
+    plans: Vec<Option<loader::Plan>>,
     /// The saved context of each thread.
     contexts: Vec<Registers>,
     /// The tables in use of each segment.
@@ -436,14 +455,14 @@ fn registers(context: &Context) -> Registers {
 }
 
 /// The items in the buffer, which it empties: the room that is left is counted
-/// with keys that no component gives, which a write-back ignores.
+/// with keys that neither a component nor a test gives, since a key that the
+/// buffer holds takes no room.
 fn items(objects: &ObjectTable<'_>, buffer: &mut WriteSet) -> usize {
-    let mut room = 0;
-    while buffer.stage(objects, WriteKey::Other(room)).is_ok() {
-        room += 1;
-    }
+    let others = (0..).map(|number| WriteKey::Other(u64::MAX - number));
+    let taken = others.take_while(|key| buffer.stage(objects, *key).is_ok());
+    let room = taken.count();
     buffer.discard();
-    64 - room as usize
+    64 - room
 }
 
 /// An item of a quota record.

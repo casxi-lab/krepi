@@ -1,5 +1,6 @@
-//! The creation of processes: the boot of the root, and the round trip of the
-//! plans that fill the lower tables of a new process.
+//! The creation of processes: the boot of the root, the round trip of the
+//! plans that fill the lower tables of a new process, and the staging of a
+//! segment of an image.
 //!
 //! Feature: krepi.kernel.root
 //!
@@ -8,8 +9,9 @@
 //! [`acknowledge`], which gives the next one and, after the last, the result.
 //! At any error of either the caller stops the boot and calls neither again.
 //! Between two calls the staging record of the process holds the cursor, the
-//! page whose plan comes next. The operations of the page that create a child,
-//! an endpoint or a notification are planned.
+//! page whose plan comes next. [`spawn_segment`] adds a segment to the plan
+//! that the staging record of its caller holds. The other operations of the
+//! contract, which create a child, an endpoint or a notification, are planned.
 //!
 //! The module composes the entries of the components below it, so its entries
 //! take the kernel root by `&mut`; the ledger, the run queues and the
@@ -20,7 +22,9 @@
 //! the root. The checks of an entry come before its first write. Each write
 //! set is written back by this module, the buffer first and then the counts of
 //! the capability tables, the copies of the ledger and of the scheduler and
-//! the tables of the root, or discarded with every copy.
+//! the tables of the root, or discarded with every copy. The plan of a staging
+//! record is no part of a write set: `spawn_segment` writes it after the
+//! write-back.
 //!
 //! State:
 //!
@@ -66,6 +70,7 @@
 
 mod plans;
 mod root;
+mod segments;
 mod staging;
 
 #[cfg(test)]
@@ -79,6 +84,7 @@ use crate::address_space::{
 };
 use crate::capabilities::CapabilityError;
 use crate::ledger::{Ledger, LedgerError};
+use crate::loader;
 use crate::objects::{Audit, FaultPoint, ObjectError, ObjectRef, WriteSet};
 use crate::page_tables::{ClonePlan, KERNEL_TABLES, TableError, Tables, WritePlan};
 use crate::scheduler::{RunQueues, SchedulerError};
@@ -101,7 +107,9 @@ pub enum CreationError {
     /// A capability table with fewer slots than the root has fixed ones.
     RootSlots,
     /// An `acknowledge` whose process has no cursor, or storage of the lower
-    /// tables without the segment of the process.
+    /// tables without the segment of the process. `spawn_segment` gives it only
+    /// for a result that the step of a segment does not have, so no call gets
+    /// it there.
     InvalidState,
     /// An error of the objects component.
     Object(ObjectError),
@@ -115,6 +123,8 @@ pub enum CreationError {
     Scheduler(SchedulerError),
     /// An error of the page-tables component.
     Table(TableError),
+    /// An error of the loading component.
+    Loader(loader::Error),
 }
 
 /// The write-set buffer and the audit counters of one CPU. The layout is that
@@ -195,7 +205,7 @@ impl<'s> Segments<'s> {
 
 /// The arguments of the boot of the root that the boot wiring gives: the plan
 /// of the root, the physical bases of its private allocation and of the boot
-/// bundle, the two limits of the root that the capacities do not give, and the
+/// bundle, the limit of the root that the kernel root does not hold, and the
 /// time.
 pub struct RootBoot {
     /// The root plan.
@@ -206,22 +216,19 @@ pub struct RootBoot {
     bundle_base: u64,
     /// The limit of the root on committed VM pages.
     committed: u64,
-    /// The limit of the root on private pages of loaded images.
-    loaded: u64,
     /// The time of the boot of the root.
     now: u64,
 }
 
 impl RootBoot {
-    /// `RootBoot::new(plan, private_base, bundle_base, committed, loaded,
-    /// now)`: the arguments, or none for a base off a page boundary or one
-    /// with which the address of a page of the plan does not fit 64 bits.
+    /// `RootBoot::new(plan, private_base, bundle_base, committed, now)`: the
+    /// arguments, or none for a base off a page boundary or one with which the
+    /// address of a page of the plan does not fit 64 bits.
     pub fn new(
         plan: RootPlan,
         private_base: u64,
         bundle_base: u64,
         committed: u64,
-        loaded: u64,
         now: u64,
     ) -> Option<RootBoot> {
         if !pages_fit(plan.mappings(), private_base, bundle_base) {
@@ -232,7 +239,6 @@ impl RootBoot {
             private_base,
             bundle_base,
             committed,
-            loaded,
             now,
         })
     }
@@ -293,13 +299,13 @@ pub enum Step<'s> {
 /// order, before its first write: a capability table has a slot for each fixed
 /// slot of the root (`RootSlots`); no root has been admitted
 /// (`AdmissionRejected` of the ledger); an ASID is free; the private pages of
-/// loaded images of the plan do not exceed `loaded` (`QuotaExceeded`); the
-/// process pool and then the thread pool have a free slot; and the storage has
-/// the segment of the chosen process slot (`InvalidState`). After these checks
-/// no step fails for the storage and the plan that the boot wiring gives; an
-/// error that comes all the same is given as it is, and the write set in
-/// progress is discarded, while those that have been written back before it
-/// stay.
+/// loaded images of the plan do not exceed `root_private_pages` of the limits
+/// of loading that the kernel root holds (`QuotaExceeded`); the process pool
+/// and then the thread pool have a free slot; and the storage has the segment
+/// of the chosen process slot (`InvalidState`). After these checks no step
+/// fails for the storage and the plan that the boot wiring gives; an error
+/// that comes all the same is given as it is, and the write set in progress is
+/// discarded, while those that have been written back before it stay.
 pub fn boot_root<'s>(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
@@ -315,6 +321,7 @@ pub fn boot_root<'s>(
         &mut root.capabilities,
         &mut root.asids,
         root.tables,
+        root.limits,
         root.slots,
         ledger,
         run_queues,
@@ -347,5 +354,44 @@ pub fn acknowledge<'s>(
         buffers,
         segments,
         process.reference,
+    )
+}
+
+/// `spawn_segment(offset, file_bytes, address, memory_bytes, flags)`: adds the
+/// segment of these five arguments to the plan that the process `caller` has
+/// staged. The checks are those of the step of a segment of
+/// [`loader::validate`], whose errors it gives as they are (`Loader`), with
+/// `NotStaged` for a caller whose staging record is empty or holds a cursor.
+/// The entry does not resolve `caller`: the dispatch is to pass the process of
+/// the running thread, and the record is that of the slot, none for a slot
+/// beyond the table. It ends its write set itself, and after any error the
+/// plan is as it was.
+// Called by the module dispatch, which is planned.
+#[allow(dead_code)]
+pub(crate) fn spawn_segment(
+    root: &mut KernelRoot<'_>,
+    buffers: &mut Buffers,
+    caller: ObjectRef,
+    offset: u64,
+    file_bytes: u64,
+    address: u64,
+    memory_bytes: u64,
+    flags: u64,
+) -> Result<(), CreationError> {
+    let segment = loader::Segment {
+        offset,
+        file_bytes,
+        address,
+        memory_bytes,
+        flags,
+    };
+    segments::spawn_segment(
+        &mut root.objects,
+        root.limits,
+        root.slots,
+        buffers,
+        caller,
+        segment,
+        FaultPoint::NONE,
     )
 }

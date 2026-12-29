@@ -11,15 +11,15 @@ The proof path of the `creation` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `creation` holds two of the nine
-roots, `boot_root` and `acknowledge`; the other seven do not exist yet, so the
-target is registered in `verification/targets.json` in the state `planned`,
-with its name, module, description and roots alone ([proof
+and what no theorem states. The module `creation` holds three of the nine
+roots, `spawn_segment`, `boot_root` and `acknowledge`; the other six do not
+exist yet, so the target is registered in `verification/targets.json` in the
+state `planned`, with its name, module, description and roots alone ([proof
 targets](../../../formal-verification.md#proof-targets)). Its obligations, its
 mutants and the lists of the functions that it proves and reaches are
 registered once the code of every root exists, as this page plans them; until
 then the target is extracted and type-checked only when a run names it, and a
-run that names it fails, since seven of its roots do not exist.
+run that names it fails, since six of its roots do not exist.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it composes and its specification tests, 145
@@ -42,7 +42,7 @@ theorems take the invariants that they need as hypotheses
 | --- | --- |
 | Name | `creation`, in the state `planned` |
 | Module | `Creation`, the namespace of the generated definitions |
-| Feature | `krepi.kernel.root`, [kernel root and the boot of the root](../../../features/kernel/root.md), which describes `boot_root` and `acknowledge`; the operations have no feature document yet |
+| Feature | `krepi.kernel.root`, [kernel root and the boot of the root](../../../features/kernel/root.md), which describes `boot_root` and `acknowledge`; [`krepi.kernel.dispatch`](../../../features/kernel/dispatch.md) describes `spawn_segment` with the load validation; the other operations have no feature document yet |
 | Entries | The 9 rows of functions of the [entry table](contract.md#entry-points), lines 132 to 140 of the contract, with the constants of line 131: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO |
 | Roots | The 9 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -133,7 +133,7 @@ names by it.
 | `State.ThreadsPaired`: every live thread names its live process, of the same owner | The boot | The entries that occupy a pair (`<Entry>ThreadsPaired`); the reap, which releases both slots in one write set | `create_endpoint`, which reads the process of a thread; `spawn_commit`, for the charge of the current dispatch; the last `acknowledge` |
 | `State.PoolsAgree`: the ledger sees the thread pool of the object table, and each live process has an address space with an ASID of its own | The boot, which builds both from one object table | The entries that occupy a thread slot and take an ASID (`<Entry>PoolsAgree`); the end of a process, which releases its thread in both components and its ASID | `spawn_commit` and `boot_root`: the thread slot that `ObjectTable::choose` gives is free in the ledger, and the ASID that `Asids::choose` gives is that of no process |
 | The caller of a commit runs, `Core.CreatorRuns`: its thread is live, its process owns the staging record, and it is the current thread when there is a dispatch | The dispatch, which passes the running thread of the system call with the one process of that thread | - | `spawn_commit`, whose admission reads the class and the holdings of that thread and whose charge is that of its dispatch |
-| The private pages of the plan of the root are within `root_private_pages` of the loading part | The check of `boot_root` before its first write, which refuses a plan with more pages with `QuotaExceeded` ([the boot of the root](contract.md#the-boot-of-the-root)); the step `Limits` of `loader::validate` is to keep the same bound for the capacity record (planned) | - | `boot_root`, whose charge of these pages then lies within the limit that it has written |
+| The private pages of the plan of the root are within `root_private_pages` of the loading part | The check of `boot_root` before its first write, which refuses a plan with more pages with `QuotaExceeded` ([the boot of the root](contract.md#the-boot-of-the-root)); the step `Limits` of `loader::validate` keeps the same bound for the capacity record on QEMU virt, and is to keep it on the Raspberry Pi 5 (planned) | - | `boot_root`, whose charge of these pages then lies within the limit that it has written |
 | The limits of loading are those that the step `Limits` accepted, one value for every entry, and a staged plan keeps the premise `Plan.WellFormed` of the [loader target](../../runtime-sdk/dispatch/proof.md#premises) | The boot wiring; `Plan::new` | No entry writes the limits; a segment step that accepts, and the private fields of a plan in the module `loader` | `spawn_segment` and `spawn_commit`, which call `validate`; the plans, whose number the limits bound |
 | The time `now` does not decrease and stays below $2^{63}$, and the ledger keeps the premises of the [budget-ledger proof path](../../scheduling/budget-ledger/proof.md#premises) | The architecture crate, which reads the counter once on entry; the premises of that proof path | The entries of that component | `spawn_commit`, whose `scheduler::requeue` charges the dispatch up to `now`; `ledger::admit` in `spawn_commit` and `boot_root` |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: those of the process slots of the creator, the child and the former last child, and that of the thread pool; for a commit that of the child to its result and that of the page pool to its last take; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Creation.Tokens` |
@@ -231,7 +231,7 @@ theorem, is settled when its proofs are written.
 | Budget ledger | `ledger::check_root_flag` | None: an [open obligation](../../scheduling/budget-ledger/contract.md#open-obligations) of that component |
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
-| [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate` (planned) | None: the planned target `loader` is to prove them |
+| [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate` | None: the planned target `loader` is to prove them |
 | [VM](../../memory/vm/proof.md#vm) | `Regions::new`, `Pool::free`, `Pool::take` and `Pool::next` (planned) | None: the planned target `vm` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
@@ -437,8 +437,9 @@ that record the outcome of the shape in
    of the executing CPU by `&mut` ([rule
    8](../../../conventions/provable-subset.md#8-no-interior-mutability)), and
    the storage of the lower tables, which the boot wiring or the dispatch lends
-   for one call. The page pool joins the kernel root, and the directory and the
-   limits of loading come in by `&`, with the entries that need them (planned).
+   for one call. The page pool joins the kernel root (planned), which holds the
+   limits of loading; the directory comes in by `&`, with the entries that need
+   it (planned).
    An entry does no more with the kernel root than lend its parts apart, once
    and in one call, to the function that holds its body, since the tools run
    out of memory on a function that lends the whole root again and again
@@ -514,16 +515,17 @@ that record the outcome of the shape in
    4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)). No
    loop walks the plans of a creation: each `acknowledge` works out the one
    that follows from the staged plan and the cursor.
-7. **A record of fixed size.** A `Staging` holds the cursor. What is staged is
-   to be a second field beside it, as in the specification (planned): the fields
-   of the registers, the plan and an array of four grants with their number,
-   which starts from a grant of zeros by a repeat expression
-   (`const-array-repeat`); the state of the record is then a `match` on the two
-   by value (`element-enum-by-value`). The record has no collection ([rule
+7. **A record of fixed size.** A `Staging` holds the cursor and, beside it, the
+   plan of the image. The rest of what is staged joins them with the operations
+   that stage it, as in the specification (planned): the fields of the registers
+   and an array of four grants with their number, which starts from a grant of
+   zeros by a repeat expression (`const-array-repeat`). The record has no
+   collection ([rule
    2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time)), no
-   reference and no array of `Option`. Whether a cursor is held is a field of
-   its own beside the root plan, and an empty record is zero in every byte, so
-   that the table of the records lies in zeroed storage of the image.
+   reference and no array of `Option`. Whether a cursor is held and whether a
+   plan is staged are two fields of their own, from which the state of the
+   record is read, and an empty record is zero in every byte, so that the table
+   of the records lies in zeroed storage of the image.
 8. **The order of the writes of a creation.** The writes of the first write set
    of a creation are made on the copies, so their order is free where an entry
    reads what another has written, and the specification fixes the state after

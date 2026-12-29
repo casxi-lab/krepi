@@ -104,8 +104,8 @@ them.
 
 The rows of lines 97 to 102 of this page are no entries of the component.
 They are the functions of the module `capabilities_rig` of `krepi-kernel`, a
-test composition: while `creation` has the boot of the root alone and
-`dispatch` does not exist, they compose
+test composition: while `creation` has only the boot of the root and
+`spawn_segment`, and `dispatch` does not exist, they compose
 entries of the [objects](../objects/contract.md#entry-points) component and
 of this page for two test images of QEMU virt, and they go with the module once
 these two compose the entries.

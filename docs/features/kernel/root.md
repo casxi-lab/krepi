@@ -10,6 +10,7 @@ modules:
   - kernel/src/creation/staging.rs
   - kernel/boards/qemu-virt/src/root.rs
 tests:
+  - kernel/src/creation/staging/tests.rs
   - kernel/src/creation/tests.rs
   - kernel/src/creation/tests/boot.rs
   - kernel/src/creation/tests/checks.rs
@@ -25,6 +26,7 @@ related:
   - krepi.kernel.object-table
   - krepi.kernel.capabilities
   - krepi.kernel.context
+  - krepi.kernel.dispatch
   - krepi.kernel.scheduling
   - krepi.kernel.user-execution
 ---
@@ -35,9 +37,10 @@ related:
 
 The kernel root is the one structure of the core that holds the state which
 the kernel components share: the object table, the capability tables, the
-ASIDs, the table pool, the saved contexts, the address spaces and the records
-of the waits and calls. An operation that composes several components receives
-it, and lends each component the parts that it works on.
+ASIDs, the table pool, the limits of loading, the saved contexts, the address
+spaces and the records of the waits and calls. An operation that composes
+several components receives it, and lends each component the parts that it works
+on.
 
 The boot of the root is the first use of it. It creates the root, the first
 process, with its thread: their slots, the limits of the root, its first two
@@ -68,10 +71,11 @@ contract](../../domains/objects-capabilities/creation/contract.md#entry-points):
 
 Their value types are these:
 
-- `RootBoot::new(plan, private_base, bundle_base, committed, loaded, now)`:
-  the root plan of the boot bundle, the physical bases of the root's private
-  pages and of the bundle, the root's limits of committed VM pages and of
-  private pages of loaded images, and the time. It gives none for a base that
+- `RootBoot::new(plan, private_base, bundle_base, committed, now)`: the root
+  plan of the boot bundle, the physical bases of the root's private pages and of
+  the bundle, the root's limit of committed VM pages, and the time. The limit of
+  private pages of loaded images is one of the limits of loading that the kernel
+  root holds. The function gives none for a base that
   is not page aligned, or with which the address of a page of the plan does not
   fit 64 bits.
 - `Segments::new(segments, kernel, kernel_base, bits)`: the storage of the
@@ -90,7 +94,8 @@ Their value types are these:
 
 The boot wiring builds the root with `KernelRoot::new` from the object table,
 its capacities and the number of its first pool, the capability tables, the
-ASIDs, the table pool and two groups of tables, `SlotTables` and `CallTables`,
+ASIDs, the table pool, the limits of loading that the boot accepted and two
+groups of tables, `SlotTables` and `CallTables`,
 each made with its `empty` function. After the end of the boot it calls
 `KernelRoot::first_return(process, cpu)`, which adds the CPU to the CPU record
 of the address space of the process and gives the value of `TTBR0_EL1` and the
@@ -221,16 +226,16 @@ it gives `InvalidConfiguration`.
 
 ## Design
 
-- **One root, lent in parts.** In the module `creation` the two entries alone
+- **One root, lent in parts.** In the module `creation` the three entries alone
   take the root. Each of them, like `KernelRoot::first_return`, lends the parts
   that it needs once, in one call. The functions below take
   parts, so each names what it can change. The pinned extraction tools also
   need this shape: they run out of memory on a function that lends the whole
   root again and again ([provable
   subset](../../conventions/provable-subset.md#constructs-the-tools-do-not-support)).
-- **Tables behind the root.** The root itself has 5,768 bytes. It borrows two
+- **Tables behind the root.** The root itself has 5,800 bytes. It borrows two
   structures by `&mut`: the context and the process of each thread with the
-  address space and the staging record of each process, 359,888 bytes, and the
+  address space and the staging record of each process, 451,696 bytes, and the
   records of the waits and calls, 235,536 bytes. The image keeps the root and
   both structures in statics: each structure is larger than the boot stack, and
   the first return to EL0 abandons that stack. They are two since the empty
@@ -275,14 +280,15 @@ it gives `InvalidConfiguration`.
 
 - `kernel/src/lib.rs`: `KernelRoot` with `new` and `first_return`, and
   `SlotTables` and `CallTables` with `empty`.
-- `kernel/src/creation.rs`: the entries `boot_root` and `acknowledge`, their
-  value types and the error enumeration.
+- `kernel/src/creation.rs`: the entries `boot_root`, `acknowledge` and
+  `spawn_segment`, their value types and the error enumeration.
 - `kernel/src/creation/root.rs`: the checks of the boot, its write sets and
   their write-back.
 - `kernel/src/creation/plans.rs`: the first plan, the plan of each page, and
   the end of the boot.
-- `kernel/src/creation/staging.rs`: the staging record with its cursor, and
-  the writes into the tables of the kernel root.
+- `kernel/src/creation/staging.rs`: the staging record with its cursor and the
+  plan of an image, and the writes into the tables of the kernel root. The body
+  of `spawn_segment` is part of the [load validation](dispatch.md).
 - `kernel/boards/qemu-virt/src/root.rs`: the boot wiring of QEMU virt, `boot`
   with the execution of the plans, and `first_return`. The test image
   `kernel/boards/qemu-virt/examples/root-boot.rs` builds the kernel root, calls
@@ -304,7 +310,7 @@ it gives `InvalidConfiguration`.
   tables then map the kernel and the pages of the root, each with its kind, and
   nothing else, and no page is writable and executable. The other tests of the
   board crate show the place of the private pages and of the publication among
-  the plans, the stop at a step out of order, the texts of five of the stops at
+  the plans, the stop at a step out of order, the texts of six of the stops at
   an error, the parts in which long code is published, the address at which a
   segment is written, and that there is no first return before the end. Those of
   the crate root show what the first return gives and
@@ -327,8 +333,9 @@ it gives `InvalidConfiguration`.
 - **Board.** None: no run on the Raspberry Pi 5 boots a root.
 - **Proofs.** The specification of the creation component and its statements
   are proved. That the code refines it is not: the target `creation` of
-  `verification/targets.json` is planned, and two of its nine roots exist, the
-  entries of this feature. Its proof is planned in the [proof
+  `verification/targets.json` is planned, and three of its nine roots exist, the
+  two entries of this feature and `spawn_segment`. Its proof is planned in the
+  [proof
   path](../../domains/objects-capabilities/creation/proof.md). Three cases of
   the [tool qualification](../../formal-verification.md#qualification) record
   that the pinned tools translate the shapes of the kernel root:
@@ -350,17 +357,18 @@ it gives `InvalidConfiguration`.
   and no dispatch of the scheduler counts its time yet: no interval is charged
   to it and no timer deadline is armed. The change that adds the dispatch
   component is to start its dispatch before the first return (planned).
-- The boot wiring passes two constants as limits of the root, until the
-  capacity record has the parts that are to give them (planned). 256 committed
-  VM pages stand for `root_vm_pages` of the [VM
-  part](../../domains/memory/vm/contract.md#configuration-and-the-page-pool),
-  and 510 private pages of loaded images for `root_private_pages` of the
-  [loading
-  part](../../domains/runtime-sdk/dispatch/contract.md#loading-configuration).
+- The boot wiring passes a constant as the root's limit of committed VM pages,
+  256, which stands for `root_vm_pages` of the [VM
+  part](../../domains/memory/vm/contract.md#configuration-and-the-page-pool) of
+  the capacity record until that part has code (planned). The limit of private
+  pages of loaded images is `root_private_pages` of the [loading
+  part](../../domains/runtime-sdk/dispatch/contract.md#loading-configuration);
+  its default, 510, is provisional.
 - The boot information names no capability yet: its capability table is empty.
   It is to name the root's two capabilities by their fixed handles (planned).
-- The seven operations that create endpoints, notifications and child processes
-  are planned. The records of the waits and calls in the kernel root have no
-  reader until the dispatch exists.
+- Of the seven operations that create endpoints, notifications and child
+  processes only `spawn_segment` has code. No operation begins a creation yet
+  (planned), so it stages nothing. The records of the waits and calls in the
+  kernel root have no reader until the dispatch exists.
 - The root has two capabilities. The one to the device directory comes with the
   device-authority rules (planned).

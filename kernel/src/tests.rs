@@ -28,6 +28,17 @@ const POOL: u64 = 1;
 /// largest object table that a root takes.
 const LARGEST: [u32; 4] = [255, 256, 256, 256];
 
+/// The limits of loading, which these tests only keep.
+const LIMITS: loader::Limits = loader::Limits {
+    image_window_pages: 512,
+    image_segments: 8,
+    image_private_pages: 64,
+    image_stack_pages: 4,
+    root_private_pages: 510,
+    bundle_pages: 256,
+    bundle_entries: 64,
+};
+
 /// The capacities of a record with these four pools, one device grant and
 /// capability tables of two slots.
 fn capacities(pools: [u32; 4]) -> Capacities {
@@ -79,6 +90,7 @@ fn root(
         capabilities,
         Asids::new(255, 255).expect("the ASIDs"),
         TablePool::new(0x8000_0000, 255),
+        LIMITS,
         tables,
         Box::leak(Box::new(CallTables::empty())),
     )
@@ -98,9 +110,10 @@ fn assert_empty(tables: &SlotTables) {
 }
 
 /// The tables of the slots start empty; the tests of the module `creation`
-/// check that no staging record has a cursor. The plan of an empty record has
-/// every number 0, the first access and the first source, so that the tables
-/// can lie in zeroed storage, as in the image `root-boot`.
+/// check that no staging record has a cursor or a plan and that every field of
+/// an empty one is 0. The root plan of an empty record has every number 0, the
+/// first access and the first source, so that the tables can lie in zeroed
+/// storage, as in the image `root-boot`.
 #[test]
 fn the_tables_of_the_slots_start_empty() {
     assert_empty(&Box::new(SlotTables::empty()));
@@ -112,23 +125,24 @@ fn the_tables_of_the_slots_start_empty() {
     assert_eq!(Access::ReadExecute as u8, 0);
 }
 
-/// The bytes of the three types, of their 14 fields and of a staging record.
+/// The bytes of the three types, of their 15 fields and of a staging record.
 #[test]
 fn the_root_and_its_tables_have_their_sizes() {
-    assert_eq!(size_of::<KernelRoot<'_>>(), 5_768);
+    assert_eq!(size_of::<KernelRoot<'_>>(), 5_800);
     assert_eq!(size_of::<ObjectTable<'_>>(), 536);
     assert_eq!(size_of::<Capacities>(), 64);
     assert_eq!(size_of::<Tables>(), 1_040);
     assert_eq!(size_of::<Asids>(), 4_088);
     assert_eq!(size_of::<TablePool>(), 16);
+    assert_eq!(size_of::<loader::Limits>(), 28);
     // The two borrowed groups and the first pool number.
     assert_eq!(size_of::<(&mut SlotTables, &mut CallTables, u64)>(), 24);
     assert_eq!(size_of::<[Context; THREADS]>(), 208_896);
     assert_eq!(size_of::<[Option<Space>; PROCESSES]>(), 8_160);
     assert_eq!(size_of::<[Option<ObjectRef>; THREADS]>(), 8_192);
-    assert_eq!(size_of::<Staging>(), 528);
-    assert_eq!(size_of::<[Staging; PROCESSES]>(), 134_640);
-    assert_eq!(size_of::<SlotTables>(), 359_888);
+    assert_eq!(size_of::<Staging>(), 888);
+    assert_eq!(size_of::<[Staging; PROCESSES]>(), 226_440);
+    assert_eq!(size_of::<SlotTables>(), 451_696);
     assert_eq!(size_of::<Ipc>(), 67_584);
     assert_eq!(size_of::<Waits>(), 167_952);
     assert_eq!(size_of::<CallTables>(), 235_536);
