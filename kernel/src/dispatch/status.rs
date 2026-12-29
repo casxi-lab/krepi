@@ -7,9 +7,9 @@
 //! `kernel/abi/inventory.toml`. Each component has a function on its error
 //! enumeration, `of_` and the name of its module, without a wildcard arm, so an
 //! error that a component adds does not compile until it has a status here. An
-//! error that no program causes has a status as well: `NoCapacity` for a full
-//! write set and for a fault-injection point, `ObjectGone` for a stale
-//! reference and `InvalidState` for the others.
+//! error that no program causes in release 0.1 has a status as well:
+//! `NoCapacity` for a full write set and for a fault-injection point,
+//! `ObjectGone` for a stale reference and `InvalidState` for the others.
 
 use crate::address_space::AddressSpaceError;
 use crate::capabilities::CapabilityError;
@@ -47,8 +47,9 @@ pub(crate) enum Status {
     InvalidState,
     /// A capability whose object no longer exists.
     ObjectGone,
-    /// The quota of the caller, or a generation that has run out. An end beyond
-    /// 64 bits, `loader::Error::Overflow`, is an `InvalidArgument`.
+    /// The quota of the caller, or the exhausted generations of a capability
+    /// slot, a wait or a reply. An end beyond 64 bits, `loader::Error::Overflow`,
+    /// is an `InvalidArgument`.
     Overflow,
     /// A capability for an object of another kind.
     WrongType,

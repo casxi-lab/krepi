@@ -316,8 +316,8 @@ defines:
   directory and of MAP and INTERRUPT on a device grant are those of the
   device-authority rules of the devices and DMA domain; this page names
   their bits.
-- **Encoding.** The names and bits are those of `capabilities::Rights`;
-  the values that reach EL0 through the ABI belong to the inventory.
+- **Encoding.** The names and bits are those of `capabilities::Rights`,
+  which the ABI crate `krepi-abi` repeats for EL0.
 
 **Control and observation of a process.** CONTROL on a capability to a
 process authorizes the forced kill of the process, and its reaping by a

@@ -504,8 +504,9 @@ component and the bounds of the
   ([The return](#the-return)); the operation of the call has taken effect.
 - **Outcomes.** The outcomes that the contracts of the operations write as
   results, such as `Timeout`, `Revoked` and `PeerClosed`, are results of an
-  accepted call, not refusals; the statuses that they take belong to the
-  ABI inventory.
+  accepted call, not refusals. The ABI inventory is to hold the status of
+  each outcome with the operation that has it (planned). Of the operations
+  that it holds now only `sleep` ends with one, a success: `OK`.
 
 ## Composition of a transition
 
@@ -1125,9 +1126,10 @@ The dispatch refuses a call with three statuses of the ABI, which the
   ([The round trip of plans](#the-round-trip-of-plans)).
 - **Names.** The names are those of this contract; the numeric values of
   the statuses and the status of each error of a composed entry are in the
-  ABI inventory. An error that no program can cause has a status as well:
-  `NO_CAPACITY` for `WriteSetFull` and for a fault-injection point,
-  `OBJECT_GONE` for a stale reference and `INVALID_STATE` for every other.
+  ABI inventory. An error that no program can cause in release 0.1 has a
+  status as well: `NO_CAPACITY` for `WriteSetFull` and for a fault-injection
+  point, `OBJECT_GONE` for a stale reference and `INVALID_STATE` for every
+  other.
 
 The prototype's ABI had ten statuses besides those of IPC and waits, which
 the IPC and waits contracts map, and its loader nine errors. Here:
@@ -1137,13 +1139,13 @@ the IPC and waits contracts map, and its loader nine errors. Here:
 | `OK` | Kept: the status of success, in `x0` |
 | `PERMISSION_DENIED` | Not a status of this page: a status of the ABI inventory, for errors that refuse authority, such as `PermissionDenied` of the capabilities component, `NotReceiver` of the IPC component, `NotOwner` of the lifecycle component and `NotOwnProcess` of the creation component; the mapping and the value belong to the inventory |
 | `INVALID_HANDLE` | Not a status of this page: a status of the inventory for the errors of the resolution of a handle, `InvalidHandle`, `NoCapability` and `StaleHandle` of the capabilities component |
-| `INVALID_ARGUMENT` | Kept, for an `x6` or an unused argument register other than 0; the inventory gives the same status to the errors of the form of the register arguments of other contracts |
+| `INVALID_ARGUMENT` | Kept, for an `x6` or an unused argument register other than 0; the inventory gives the same status to the errors of the form of the register arguments that its operations give |
 | `UNSUPPORTED_VERSION` | Kept, for an `x7` other than 1, where the prototype refused every value other than 0 |
 | `UNSUPPORTED_OPERATION` | Kept, for an immediate other than 0, the bits of `x8` above bit 15, the number 0 and a number without a row, the diagnostic numbers among them |
 | `NO_CAPACITY` | Not a status of this page: a status of the inventory for errors of shared capacity; the full capability space of the prototype is `SlotOccupied` or `InvalidSlot` of the capabilities component, since the caller names the slot |
 | `INVALID_STATE` | Not a status of this page: a status of the inventory for errors of object state |
 | `OBJECT_GONE` | Not a status of this page: a status of the inventory for `StaleReference` of the objects component |
-| `OVERFLOW` | Not a status of this page: a status of the inventory for errors of the caller's quota and of exhausted generations; it is not the status of `Overflow` of the load validation, an error of the form of the arguments, which is `INVALID_ARGUMENT`; the prototype's overflow of its global token and transaction counters does not apply, since no identifier of the kernel is global |
+| `OVERFLOW` | Not a status of this page: a status of the inventory for errors of the caller's quota and of the exhausted generations of a capability slot, a wait or a reply; those of the ASIDs, a capacity that the processes share, are `NO_CAPACITY`; it is not the status of `Overflow` of the load validation, an error of the form of the arguments, which is `INVALID_ARGUMENT`; the prototype's overflow of its global token and transaction counters does not apply, since no identifier of the kernel is global |
 | `Truncated` | Rewritten: a range of the file beyond the entry of its image, rounded up to a page, not beyond the whole bundle; the truncations of an ELF file belong to the parser of the runtime of EL0 |
 | `Format` | Moved to the creation component: `NoImage` of `spawn_begin`, an index that names no entry of the kind Image; the format of an ELF file belongs to the parser of the runtime of EL0 |
 | `Capacity` | Kept, for a plan with no segment at a commit and for a segment beyond `image_segments` or `MAX_SEGMENTS` |
@@ -1311,8 +1313,9 @@ contracts.
   an operation and $2^{64} - 1$, a production number without a row, and a
   diagnostic number; `x6` with 1 and $2^{64} - 1$; and, for each operation of
   the table, each unused argument register with 1, $2^{63}$ and $2^{64} - 1$.
-  Each compares every field of the state before and after, the result registers
-  aside, and checks those registers.
+  Each that goes through `entry` (planned) compares every field of the state
+  before and after, the result registers aside, and checks those registers;
+  `syscall` alone takes no state.
 - Order: for each pair of consecutive checks of `syscall` and of each step
   of `validate`, a call that breaks both gets the error of the earlier;
   a call that breaks a check of `syscall` and one of its operation gets the

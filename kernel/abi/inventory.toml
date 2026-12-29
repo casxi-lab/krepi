@@ -14,8 +14,10 @@ version = 1
 # The values that no status takes: 12 was a status of the prototype.
 reserved_statuses = [12]
 
-# `OVERFLOW` is for the quota of the caller and for generations that have run
-# out; the error `Overflow` of `loader`, an end beyond 64 bits, is not one.
+# `OVERFLOW` is for the quota of the caller and for the exhausted generations of
+# a capability slot, a wait or a reply. It is not for those of the ASIDs, a
+# capacity that the processes share, nor for the error `Overflow` of `loader`,
+# an end beyond 64 bits.
 status = [
     { name = "OK", value = 0 },
     { name = "PERMISSION_DENIED", value = 1 },
@@ -38,8 +40,8 @@ status = [
 # and its name in the error enumeration of that module. A row has errors with
 # one status or, in `wraps`, errors that carry one of another component and have
 # its status. An error whose status depends on the operation that gives it has a
-# row for each `operation`. `internal` marks errors that no program causes,
-# whichever operations there are.
+# row for each `operation`. `internal` marks errors that no program causes in
+# release 0.1, whichever of its operations exist.
 error = [
     { component = "objects", errors = ["StaleReference"], status = "OBJECT_GONE" },
     { component = "objects", errors = ["QuotaExceeded"], status = "OVERFLOW" },
@@ -94,7 +96,8 @@ error = [
     { component = "loader", errors = ["Bounds", "Alignment", "Overflow", "Permissions"], status = "INVALID_ARGUMENT" },
     { component = "loader", errors = ["NotStaged", "Truncated", "Overlap"], status = "INVALID_STATE" },
     # `Entry` and the second row of `Capacity` are errors of `spawn_commit`,
-    # which is no operation yet.
+    # which is no operation yet. With it, an entry that is not a multiple of 4 is
+    # to have an error of its own, an `INVALID_ARGUMENT` (planned).
     { component = "loader", errors = ["Entry"], status = "INVALID_STATE" },
     { component = "loader", errors = ["Capacity"], operation = "spawn_segment", status = "OVERFLOW" },
     { component = "loader", errors = ["Capacity"], operation = "spawn_commit", status = "INVALID_STATE" },

@@ -260,10 +260,10 @@ before and after.
 **Description.** The operation inventory lists every native operation of the
 kernel: its name, its operation number, the major version that added it, the
 registers of its arguments and results, the encodings of their values, the
-rights it needs and its errors, with the numeric values of every error and
-status; the contracts of the components name the arguments and results and
-fix the fields of a register that packs several of them. Number 0 is not
-used; production operations take numbers from `0x0001` to `0x7FFF` and
+rights it needs and its errors, with the numeric value of every status and the
+status of every error; the contracts of the components name the arguments and
+results and fix the fields of a register that packs several of them. Number 0
+is not used; production operations take numbers from `0x0001` to `0x7FFF` and
 diagnostic operations from `0x8000` to `0xFFFF`, and the inventory assigns
 the production numbers. Diagnostic operations are in neither the inventory
 nor the dispatch table: a test image defines its own and serves them before
@@ -284,7 +284,7 @@ dispatch.
 [system calls and the ABI](../../architecture.md#system-calls-and-the-abi)
 of the architecture. The core of the kernel depends on no crate, so its
 dispatch table and the ABI crate each hold the operation numbers and the
-error codes, and a check of `cargo xtask check` keeps both equal to the
+status codes, and a check of `cargo xtask check` keeps both equal to the
 inventory
 ([kernel workspace crates](../../architecture.md#kernel-workspace-crates)).
 Flags that must be zero and structures that carry their size let an
