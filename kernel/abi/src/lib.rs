@@ -21,7 +21,8 @@ pub const IMAGE_BASE: u64 = 0x40_2000_0000;
 pub mod operation {
     /// Lets another thread run.
     pub const YIELD: u64 = 0x0001;
-    /// Sleeps until the time `deadline`, in ticks of `CNTVCT_EL0`.
+    /// Sleeps until the time `deadline`, in ticks of `CNTVCT_EL0`. Its end is a
+    /// success, `OK`, and not `TIMED_OUT`.
     pub const SLEEP: u64 = 0x0002;
     /// Copies the capability `source` into the slot `slot`; gives the handle.
     pub const COPY: u64 = 0x0010;
@@ -52,14 +53,17 @@ pub mod status {
     pub const UNSUPPORTED_VERSION: u64 = 4;
     /// The immediate is not 0, or `x8` is the number of no operation.
     pub const UNSUPPORTED_OPERATION: u64 = 5;
-    /// A capacity that the callers share is used up.
+    /// A capacity that the callers share is used up, or a chain of derivations
+    /// or of loans would be too long.
     pub const NO_CAPACITY: u64 = 6;
-    /// The state of an object does not allow the operation.
+    /// The state of an object, a capability, a slot or a staged image does not
+    /// allow the operation.
     pub const INVALID_STATE: u64 = 7;
     /// The object of a capability no longer exists.
     pub const OBJECT_GONE: u64 = 8;
-    /// The quota of the caller or a generation is used up. For an end beyond
-    /// 64 bits the status is [`INVALID_ARGUMENT`].
+    /// The quota of the caller is used up, or the generations of a capability
+    /// slot, a wait or a reply are. For an end beyond 64 bits the status is
+    /// [`INVALID_ARGUMENT`].
     pub const OVERFLOW: u64 = 9;
     /// The object of a capability is of another kind.
     pub const WRONG_TYPE: u64 = 10;
@@ -84,7 +88,12 @@ pub mod segment {
 }
 
 /// The rights of a capability, bits of a mask. The kind of the object gives
-/// bits 0 and 1 their meaning.
+/// bits 0 and 1 their meaning, so rights of different kinds have one value: in
+/// the mask of a notification, [`SEND`](right::SEND) is
+/// [`SIGNAL`](right::SIGNAL). The kind also says which of the other bits a
+/// capability can have: all three for a process, `GRANT` and `REVOKE` for a
+/// thread, an endpoint, a notification and a device grant, and none for the
+/// device directory and a reply.
 pub mod right {
     /// Query a process, a thread or the device directory, and watch a process.
     pub const OBSERVE: u64 = 1;
@@ -94,7 +103,7 @@ pub mod right {
     pub const REPLY: u64 = 1;
     /// Signal a notification.
     pub const SIGNAL: u64 = 1;
-    /// Map the window of a device.
+    /// Map the window of a device grant.
     pub const MAP: u64 = 1;
     /// Kill and reap a process, or bind a thread to an endpoint.
     pub const CONTROL: u64 = 2;
@@ -102,14 +111,14 @@ pub mod right {
     pub const RECEIVE: u64 = 2;
     /// Wait on a notification.
     pub const WAIT: u64 = 2;
-    /// Create device grants.
+    /// Create device grants from the device directory.
     pub const ISSUE: u64 = 2;
-    /// Bind and acknowledge the interrupt of a device.
+    /// Bind and acknowledge the interrupt of a device grant.
     pub const INTERRUPT: u64 = 2;
     /// Copy, derive and transfer the capability.
     pub const GRANT: u64 = 4;
     /// Revoke what is derived from the capability.
     pub const REVOKE: u64 = 8;
-    /// Create processes, endpoints and notifications.
+    /// Create processes, endpoints and notifications through a process.
     pub const CREATE: u64 = 16;
 }
