@@ -94,8 +94,8 @@ observable behaviour that these rules serve, with its evidence, is in the
 - **Death notification.** The signal of the notification of each
   registration of a process, with its bits, when the process leaves Alive.
 - **Composer.** The module of the core above this one that calls an entry
-  of this page: `dispatch` (planned), for the operations, the user faults
-  and the acknowledgement of plans, and for whether an endpoint is served
+  of this page: `dispatch`, which is to call them for the operations, the user
+  faults and the acknowledgement of plans, and for whether an endpoint is served
   ([dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition));
   and `creation`, for a new process and for the bound thread of a new
   endpoint (planned) ([creation](../creation/contract.md#entry-points)).
@@ -118,15 +118,15 @@ constants.
 | --- | --- | --- | --- | --- |
 | `lifecycle::WATCH_SLOTS` and `SCAN_BATCH` (planned) | Constants, host-testable | The entries of this page | None | [Death notifications](#death-notifications), [Destruction](#destruction), [Work bounds](#work-bounds) |
 | `lifecycle::init` (planned) | Write entry on the copies of a write set, host-testable | `creation::spawn_commit` (planned), in the write set of the commit of a child process, after `ObjectTable::occupy` of its process slot; `creation::boot_root`, in the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
-| `lifecycle::is_alive` (planned) | Read entry, host-testable | `creation::create_endpoint` (planned), for the process of the thread that a new endpoint binds; `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it passes to `ipc` as a value | None | [States and exit reasons](#states-and-exit-reasons) |
-| `lifecycle::exit` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `exit` | `exit` | [Exit](#exit), [The root](#the-root) |
-| `lifecycle::fault` (planned), with the value type `lifecycle::FaultRecord` | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a user fault that `address_space::classify` gives; `dispatch::compose_return` (planned), at a saved context that `validate` refuses at a return to EL0 | None | [Faults](#faults), [The root](#the-root) |
-| `lifecycle::kill` (planned), with the value type `lifecycle::Step` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives plans | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `kill`, also when the call is executed again | `kill` | [Kill](#kill), [Destruction](#destruction), [The root](#the-root) |
+| `lifecycle::is_alive` (planned) | Read entry, host-testable | `creation::create_endpoint` (planned), for the process of the thread that a new endpoint binds; `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it is to pass to `ipc` as a value (planned) | None | [States and exit reasons](#states-and-exit-reasons) |
+| `lifecycle::exit` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `exit` (planned) | `exit` | [Exit](#exit), [The root](#the-root) |
+| `lifecycle::fault` (planned), with the value type `lifecycle::FaultRecord` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a user fault that `address_space::classify` gives (planned); `dispatch::compose_return`, at a saved context that `validate` refuses at a return to EL0 (planned) | None | [Faults](#faults), [The root](#the-root) |
+| `lifecycle::kill` (planned), with the value type `lifecycle::Step` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `kill` (planned), also when the call is executed again | `kill` | [Kill](#kill), [Destruction](#destruction), [The root](#the-root) |
 | `lifecycle::destroy_step` (planned) | Write entry on the copies of a write set, host-testable; one step of the destruction of a process, which gives plans | `kill` of this page, for a target that is dying | None | [Destruction](#destruction), [Children](#children) |
 | `lifecycle::acknowledge` (planned) | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that a step of a destruction gave, with the target of the kill | None | [Destruction](#destruction) |
-| `lifecycle::reap` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reap` | `reap` | [Reaping](#reaping) |
-| `lifecycle::query` (planned), with the value type `lifecycle::Status` | Read entry, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `query` | `query` | [Queries and CPU time](#queries-and-cpu-time) |
-| `lifecycle::watch` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `watch` | `watch` | [Death notifications](#death-notifications) |
+| `lifecycle::reap` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reap` (planned) | `reap` | [Reaping](#reaping) |
+| `lifecycle::query` (planned), with the value type `lifecycle::Status` | Read entry, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `query` (planned) | `query` | [Queries and CPU time](#queries-and-cpu-time) |
+| `lifecycle::watch` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `watch` (planned) | `watch` | [Death notifications](#death-notifications) |
 
 The five operations, with the rights that each needs, as the
 [capabilities](../capabilities/contract.md#rights) component fixes them for
@@ -740,10 +740,10 @@ of [Testing obligations](#testing-obligations):
   dispatch of the core returns the halt as the result of the transition,
   and `el0_dispatch` takes the fatal path of the
   [boot](../../boot-platform/boot/contract.md#records) component, as for an
-  exception at EL1: it writes the record of the end of the root to the
-  serial console with `CASXI_HALTED`, and halts with
-  `krepi_arch::cpu::halt`. The record of the end of the root belongs to the
-  boot component (planned), and the serial diagnostics are not an output.
+  exception at EL1: it writes the record `CASXI_DISPATCH_HALT` to the serial
+  console, then `CASXI_HALTED`, and halts with `krepi_arch::cpu::halt`. The
+  record belongs to the boot component, and the serial diagnostics are not an
+  output.
 - **No destruction.** The root is not destroyed and never reaped, so its
   private allocation of the page ownership table, `OWNER_ROOT_PAGES`, is
   never released, and its own death notification is never signalled.

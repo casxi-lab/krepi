@@ -19,7 +19,7 @@ use crate::address_space::{
 
 mod model;
 mod order;
-mod results;
+pub(crate) mod results;
 
 /// A page in bytes, as the tests count them.
 const PAGE: u64 = 4096;
@@ -67,6 +67,14 @@ const fn seg(offset: u64, file_bytes: u64, address: u64, memory_bytes: u64, flag
         address,
         memory_bytes,
         flags,
+    }
+}
+
+impl Plan {
+    /// The segments of the plan, for the tests of the module `dispatch`. Only
+    /// this test module defines it.
+    pub(crate) fn held(&self) -> &[Segment] {
+        &self.segments[..self.count]
     }
 }
 

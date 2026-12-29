@@ -216,7 +216,8 @@ pub(crate) enum Returned {
 }
 
 /// The outcome with which `settle` ends a call or a receive.
-// Given by the composers of `settle`, which are planned.
+// The dispatch gives `Timeout`; the kill of a thread and the settlement of a
+// revocation, which give the others, are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SettleOutcome {
@@ -246,8 +247,8 @@ pub(crate) enum DrainResult {
     Drained(ObjectRef),
 }
 
-/// The codes that the inventory of the ABI is to give the outcomes of a wait
-/// (planned), for the register `x0` of its results.
+/// The codes of the outcomes of a wait, for the register `x0` of its results.
+/// The dispatch gives those of the statuses of the ABI.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Codes {
     /// The code of success.
@@ -635,8 +636,6 @@ pub(crate) fn reply(
 /// receive leaves the endpoint without a receiver. The wait is then completed,
 /// and the thread is ready after a timeout, paused after a revocation. It
 /// stages at most 17 items.
-// Called by the modules dispatch and lifecycle, which are planned.
-#[allow(dead_code)]
 pub(crate) fn settle(
     ipc: &Ipc,
     copies: &mut IpcCopies,
@@ -664,7 +663,8 @@ pub(crate) fn settle(
 /// `PeerClosed`, as `settle` does. It gives `None` without a write for a
 /// capability that is not live: its caller has been reaped or its call has
 /// ended. It stages at most 17 items.
-// Called by the modules dispatch and lifecycle, which are planned.
+// Called by the close of a reply capability in the dispatch and by the module
+// lifecycle, which are planned.
 #[allow(dead_code)]
 pub(crate) fn reply_deleted(
     ipc: &Ipc,
@@ -726,7 +726,7 @@ pub(crate) fn drain_step(
 /// `check_receiver(endpoint, thread)`: that `thread` is the bound thread of
 /// `endpoint` (`NotReceiver`), after the resolution of the endpoint. It
 /// writes nothing.
-// Called by the module dispatch, which is planned.
+// Called by the operation `wait_set_add` of the dispatch, which is planned.
 #[allow(dead_code)]
 pub(crate) fn check_receiver(
     ipc: &Ipc,

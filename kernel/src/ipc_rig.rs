@@ -9,15 +9,15 @@
 //! Feature: krepi.kernel.ipc
 //! Feature: krepi.kernel.waits
 //!
-//! Only the test image `budget-schedule` calls the module, while no operation
-//! of the core composes these entries; no production code calls it, and it is
-//! removed once the modules `creation` and `dispatch` compose them. The module
-//! is in layer 7 of the core: it refers to `ipc` and to the modules below it.
-//! It is outside the roles of the provable Rust subset, and it keeps the
-//! mechanical checks of the subset, as every listed file does; its functions
-//! are rows of the ipc contract's entry points and open obligations. Its value
-//! types are its own and an error is that of the component that gives it, so
-//! no `pub(crate)` type of another module leaves the core.
+//! Only the test image `budget-schedule` calls the module, whose threads the
+//! image creates itself; no production code calls it, and it is removed once
+//! the image makes its calls through the modules `creation` and `dispatch`. The
+//! module is in layer 7 of the core: it refers to `ipc` and to the modules
+//! below it. It is outside the roles of the provable Rust subset, and it keeps
+//! the mechanical checks of the subset, as every listed file does; its
+//! functions are rows of the ipc contract's entry points and open obligations.
+//! Its value types are its own and an error is that of the component that gives
+//! it, so no `pub(crate)` type of another module leaves the core.
 //!
 //! The image holds [`State`] in a static, which [`State::empty`] initializes
 //! at compile time, and [`Buffers`] in a zeroed static, and lends both in a

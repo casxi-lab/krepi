@@ -90,8 +90,8 @@ with its evidence, is in the [requirements](requirements.md). The
   of that counter, or 0 for none, as the
   [waits](../waits/contract.md#deadlines-and-sleep) component states.
 - **Composer.** A module of the core above this one that composes an entry
-  of this page into an operation: `dispatch`, `lifecycle` or `creation`
-  (planned).
+  of this page into an operation or into the end of an expired wait: `dispatch`
+  and, planned, `lifecycle` and `creation`.
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -103,8 +103,8 @@ them are operations of the ABI inventory, in its production range: `call`,
 `receive` and `reply` (planned). Their operation numbers, the registers of
 their arguments and results, and the numeric values of their errors and of
 the statuses of their outcomes belong to the inventory; this page names the
-arguments and the results. The other entries are called by the composers,
-all of which are planned.
+arguments and the results. The other entries are called by the composers;
+`dispatch` calls `settle`, and the others are planned.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ all of which are planned.
 | `ipc::call` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call` (planned), with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::receive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive` (planned), with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::reply` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` (planned) | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
-| `ipc::settle` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations) (planned): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle` (planned): for the call or the receive of a thread that a forced kill ends | None | [Settlement of a call](#settlement-of-a-call) |
+| `ipc::settle` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and, planned, in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle` (planned): for the call or the receive of a thread that a forced kill ends | None | [Settlement of a call](#settlement-of-a-call) |
 | `ipc::reply_deleted` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` of a reply capability (planned), with `Tables::close`; `lifecycle` (planned), for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
 | `ipc::drain_step` | Write entry, one settlement for each write set, host-testable | `lifecycle` (planned), in the steps of the destruction of the owner of an endpoint, before the release of its slot and `waits::drain`, and in the steps of the destruction of the process of its bound thread | None | [Release and peer closure](#release-and-peer-closure) |
 | `ipc::check_receiver` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` (planned) of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |
@@ -130,13 +130,13 @@ all of which are planned.
 
 The last ten rows, lines 120 to 129 of this page, are no entries of the
 component. They are the functions of the module `ipc_rig` of `krepi-kernel`,
-a test composition: while `creation` has only the boot of the root and
-`spawn_segment`, and `dispatch` does not exist, they compose
+a test composition: they compose
 entries of the [objects](../../objects-capabilities/objects/contract.md#entry-points),
 [capabilities](../../objects-capabilities/capabilities/contract.md#entry-points)
 and [waits](../waits/contract.md#entry-points) components and of this page for
-a test image of QEMU virt, and they go with the module once these two compose
-the entries.
+a test image of QEMU virt that creates its threads itself, and they go with the
+module once that image makes its calls through `creation` and `dispatch`
+(planned).
 
 ## Extractability
 
@@ -1301,7 +1301,7 @@ kernel classify them; no lock order is stated here.
   each fault-injection point, an operation that fails there leaves the
   state as before, and no settlement meets one.
 - QEMU tests: two processes call, receive and reply from EL0 with deadlines
-  and transfers, once the operations of the ABI inventory exist.
+  and transfers, once these operations exist (planned).
 - Time: every test passes its times; no test reads a counter, depends on the
   speed of the host or uses a fixed instruction count
   ([testing](../../../conventions/testing.md#determinism-and-time)).

@@ -50,12 +50,12 @@ const POOL: u64 = 1;
 
 /// The process of the root and its thread, in the reserved slots of
 /// [`RECORD`].
-const ROOT: ObjectRef = ObjectRef {
+pub(crate) const ROOT: ObjectRef = ObjectRef {
     pool: POOL,
     slot: 3,
     generation: 1,
 };
-const THREAD: ObjectRef = ObjectRef {
+pub(crate) const THREAD: ObjectRef = ObjectRef {
     pool: POOL + 1,
     slot: 7,
     generation: 1,
@@ -67,7 +67,7 @@ const THREAD: ObjectRef = ObjectRef {
 const KERNEL: u64 = 0x4000_0000;
 const PRIVATE: u64 = 0x5000_0000;
 const BUNDLE: u64 = 0x6000_0000;
-const SEGMENTS: u64 = 0x8000_0000;
+pub(crate) const SEGMENTS: u64 = 0x8000_0000;
 const SEGMENT: u64 = SEGMENTS + 3 * 0x2_1000;
 const BITS: u8 = 40;
 
@@ -153,12 +153,19 @@ fn tables() -> Tables<KERNEL_TABLES, false> {
     Tables::new([[0; ENTRIES]; KERNEL_TABLES])
 }
 
-/// The state of a kernel, with the arguments and the storage of its calls.
-struct Fixture {
-    root: KernelRoot<'static>,
-    ledger: Ledger,
-    queues: RunQueues,
-    buffers: Buffers,
+/// The value of `empty`, leaked. Each large value has a frame of its own, which
+/// ends before the next: the stack of a test thread has no room for all of them.
+fn leaked<T>(empty: fn() -> T) -> &'static mut T {
+    Box::leak(Box::new(empty()))
+}
+
+/// The state of a kernel, with the arguments and the storage of its calls,
+/// which the tests of the module `dispatch` use as well.
+pub(crate) struct Fixture {
+    pub(crate) root: KernelRoot<'static>,
+    pub(crate) ledger: Ledger,
+    pub(crate) queues: RunQueues,
+    pub(crate) buffers: Buffers,
     kernel: Box<Tables<KERNEL_TABLES, false>>,
     /// The physical base of the pool of the lower kernel set.
     kernel_base: u64,
@@ -176,7 +183,7 @@ impl Fixture {
     /// [`RECORD`], in the third period of the ledger. The record of every
     /// segment counts 3 tables, unlike that of the lower kernel set, so that
     /// the copy of that set is seen in the segment that it fills.
-    fn new() -> Fixture {
+    pub(crate) fn new() -> Fixture {
         Fixture::of(RECORD)
     }
 
@@ -214,8 +221,8 @@ impl Fixture {
             Asids::new(processes, 255).expect("the ASIDs"),
             TablePool::new(SEGMENTS, processes),
             LIMITS,
-            Box::leak(Box::new(SlotTables::empty())),
-            Box::leak(Box::new(CallTables::empty())),
+            leaked(|| const { SlotTables::empty() }),
+            leaked(|| const { CallTables::empty() }),
         );
         let parameters = Parameters {
             replenish_period: 100,
@@ -256,6 +263,17 @@ impl Fixture {
     fn booted() -> Fixture {
         let mut fixture = Fixture::new();
         assert_eq!(fixture.boots(), Ok(ROOT));
+        fixture
+    }
+
+    /// The state after the end of the boot of the root on tables of `slots`
+    /// capability slots.
+    pub(crate) fn completed(slots: u32) -> Fixture {
+        let mut record = RECORD;
+        record[5] = slots;
+        let mut fixture = Fixture::of(record);
+        assert_eq!(fixture.boots(), Ok(ROOT));
+        fixture.complete();
         fixture
     }
 
@@ -312,7 +330,7 @@ impl Fixture {
 
     /// Checks that no write set is in progress: the buffer, the changed counts
     /// and the copies of the ledger and of the scheduler are empty.
-    fn settled(&mut self) {
+    pub(crate) fn settled(&mut self) {
         assert_eq!(items(&self.root.objects, &mut self.buffers.buffer), 0);
         assert!(self.root.capabilities.settled(), "the changed counts");
         assert!(self.ledger.settled(), "the copies of the ledger");
@@ -335,7 +353,7 @@ impl Fixture {
     }
 
     /// The state between two calls.
-    fn state(&self) -> State {
+    pub(crate) fn state(&self) -> State {
         let (root, table) = (&self.root, &self.root.objects);
         let mut copies = WriteSet::empty();
         let mut slots = Vec::new();
@@ -393,7 +411,7 @@ type Place = (RootPlan, usize, u64, u64, u64, ObjectRef);
 /// The registers of a context: the general ones, the stack pointer, the return
 /// address, `SPSR_EL1`, the two of the thread, FPCR and FPSR; and the vector
 /// ones.
-type Registers = (Vec<u64>, [u128; 32]);
+pub(crate) type Registers = (Vec<u64>, [u128; 32]);
 
 /// An admitted thread: its reference, whether it is ready, its class, the
 /// class of its queue and its time slice left.
@@ -401,7 +419,7 @@ type Admitted = (ObjectRef, bool, Class, Class, u64);
 
 /// Every field of the state that the entries of the module may change.
 #[derive(Clone, Debug, PartialEq)]
-struct State {
+pub(crate) struct State {
     /// The slots of each pool.
     slots: Vec<Vec<Row>>,
     /// The counts of each pool.
@@ -415,13 +433,13 @@ struct State {
     /// The process of each thread.
     processes: Vec<Option<ObjectRef>>,
     /// The address space of each process.
-    spaces: [Option<String>; 255],
+    pub(crate) spaces: [Option<String>; 255],
     /// The cursor of each process.
     cursors: Vec<Option<Place>>,
     /// The plan that each process has staged.
-    plans: Vec<Option<loader::Plan>>,
+    pub(crate) plans: Vec<Option<loader::Plan>>,
     /// The saved context of each thread.
-    contexts: Vec<Registers>,
+    pub(crate) contexts: Vec<Registers>,
     /// The tables in use of each segment.
     tables: Vec<usize>,
     /// The audit counters.
@@ -432,7 +450,7 @@ struct State {
     /// The admitted threads, and whether the CPU has no dispatch.
     threads: (Vec<Admitted>, bool),
     /// The slots of each run queue, with the reschedule flag.
-    ready: [(Vec<u32>, bool); 3],
+    pub(crate) ready: [(Vec<u32>, bool); 3],
 }
 
 /// The items of a quota record.

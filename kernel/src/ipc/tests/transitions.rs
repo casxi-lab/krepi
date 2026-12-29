@@ -5,10 +5,11 @@
 //!
 //! Feature: krepi.kernel.ipc
 //!
-//! The bench stands in for the dispatch and the lifecycle, which are planned. A
-//! settlement takes the first wait of the deadline table while its deadline has
-//! passed, each in a write set of its own. The times and the budgets are small,
-//! so that a model counts them one tick after the other.
+//! The bench composes the entries in the order of the dispatch, also those that
+//! no operation composes yet, and stands in for the lifecycle, which is
+//! planned. A settlement takes the first wait of the deadline table while its
+//! deadline has passed, each in a write set of its own. The times and the
+//! budgets are small, so that a model counts them one tick after the other.
 
 use super::*;
 use crate::waits::{self, DrainTarget, Expiry, SignalTarget, WaitKind, WaitReturn, WaitsError};

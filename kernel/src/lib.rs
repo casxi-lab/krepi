@@ -7,10 +7,10 @@
 //! else is `pub(crate)`. The
 //! modules `capabilities_rig`, `scheduling_rig` and `ipc_rig`, whose functions
 //! are rows of the tables of the capabilities, of the scheduler and of ipc,
-//! compose entries for test images alone, until the composers of the core
-//! do. The core defines no callback for a hardware action: an entry that
-//! changes hardware state returns a plan, which the architecture crate carries
-//! out.
+//! compose entries for the calls that test images make at EL1, without the
+//! composers of the core. The core defines no callback for a hardware action:
+//! an entry that changes hardware state returns a plan, which the architecture
+//! crate carries out.
 //!
 //! Feature: krepi.kernel.root
 //!
@@ -92,8 +92,6 @@ pub struct KernelRoot<'a> {
     /// The records of the slots that no component keeps itself.
     pub(crate) slots: &'a mut SlotTables,
     /// The records of the waits and of the calls.
-    // Read by the operations of the module dispatch, which is planned.
-    #[allow(dead_code)]
     pub(crate) calls: &'a mut CallTables,
 }
 
@@ -111,8 +109,6 @@ pub struct SlotTables {
 }
 
 /// The records of `ipc` and of `waits`. It is neither `Clone` nor `Copy`.
-// Read by the operations of the module dispatch, which is planned.
-#[allow(dead_code)]
 pub struct CallTables {
     /// The endpoint records and the reply records.
     pub(crate) ipc: Ipc,
@@ -255,8 +251,9 @@ impl<'a> KernelRoot<'a> {
     /// reference that does not resolve, for a process without an address space,
     /// a thread or a segment of the table pool, as before the boot of the root,
     /// and for one whose creation has not given its result. The boot wiring
-    /// composes the first return of the root with it; it is no entry of a
-    /// component, and it gives no other part of the root.
+    /// composes the first return of the root with it, and the test images
+    /// `root-boot` and `dispatch` find the context of the root's thread with it;
+    /// it is no entry of a component, and it gives no other part of the root.
     pub fn first_return(&mut self, process: Process, cpu: u32) -> Option<FirstReturn<'_>> {
         let (pool, slot, generation) = process.parts();
         let process = ObjectRef {

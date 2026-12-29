@@ -7,19 +7,16 @@
 //!
 //! Feature: krepi.kernel.capabilities
 //!
-//! Only the test images of the object table and of the boot of the root call
-//! the module, while the core
-//! composes these entries in the boot of the root alone; no production code
-//! calls it, and it is
-//! removed once the modules `creation` and `dispatch` compose them. The
-//! module is in layer 5 of the core: it refers to `objects`,
-//! `capabilities` and the kernel root. It is outside the roles of the
-//! provable Rust subset, and
-//! it keeps the mechanical checks of the subset, as every listed file does;
-//! its functions are rows of the capabilities contract's entry points and
-//! open obligations. Its value types are its own, a handle and a slot are
-//! integers and the error is that of the capabilities component, so that no
-//! `pub(crate)` type of another module leaves the core.
+//! Only the test images of the object table, of the boot of the root and of the
+//! dispatch call the module, at EL1; no production code calls it, and it is
+//! removed once these images make their calls through the modules `creation`
+//! and `dispatch`. The module is in layer 5 of the core: it refers to
+//! `objects`, `capabilities` and the kernel root. It is outside the roles of
+//! the provable Rust subset, and it keeps the mechanical checks of the subset,
+//! as every listed file does; its functions are rows of the capabilities
+//! contract's entry points and open obligations. Its value types are its own, a
+//! handle and a slot are integers and the error is that of the capabilities
+//! component, so that no `pub(crate)` type of another module leaves the core.
 //!
 //! The image holds [`Buffers`], the write-set buffer and the audit counters
 //! of its CPU, in a zeroed static, which is an empty buffer and counters of

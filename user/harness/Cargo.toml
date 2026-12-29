@@ -45,6 +45,15 @@ path = "src/bin/budget-schedule.rs"
 test = false
 bench = false
 
+[[bin]]
+name = "dispatch"
+path = "src/bin/dispatch.rs"
+test = false
+bench = false
+
+[dependencies]
+krepi-abi.workspace = true
+
 [lints.rust]
 missing_docs = "warn"
 unsafe_op_in_unsafe_fn = "deny"

@@ -30,11 +30,11 @@
 //! time, which refuses a second lend while the first lasts, as a fault
 //! inside the first could ask for one. The write-set buffer of the CPU and
 //! its audit counters, which the core keeps to itself, are not part of the
-//! record: the composer of the first write entry that a system call makes
-//! lends them, and publishes the audit counters by the Release store that
-//! the objects contract describes. The statics, the masking and the lend
-//! are compiled only for the bare-metal target; the host tests run
-//! [`Cpu::new`] on storage of their own.
+//! record: the composer of an entry lends them. While one CPU runs, no other
+//! CPU reads the audit counters; their publication by the Release store that
+//! the objects contract describes comes with the secondary CPUs. The statics,
+//! the masking and the lend are compiled only for the bare-metal target; the
+//! host tests run [`Cpu::new`] on storage of their own.
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use core::arch::asm;

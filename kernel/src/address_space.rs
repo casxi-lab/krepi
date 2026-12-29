@@ -535,6 +535,8 @@ pub fn check_kernel_ranges(ranges: &[Range]) -> Result<(), AddressSpaceError> {
 /// when its end fits in 64 bits, `address` is at least `lower` and the end
 /// is at most `upper`, and refused with `Address` otherwise, an empty or
 /// reversed window among them. It reads no memory.
+// Called by the copies of the kernel from and to a buffer of a process and by
+// the operations with buffer arguments, which are planned.
 #[allow(dead_code)]
 pub(crate) fn check_range(
     address: u64,

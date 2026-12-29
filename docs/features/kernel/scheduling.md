@@ -19,6 +19,8 @@ modules:
   - kernel/src/scheduling_rig.rs
   - kernel/arch/src/percpu.rs
   - kernel/arch/src/timer.rs
+operations:
+  - yield
 tests:
   - kernel/src/ledger/tests.rs
   - kernel/src/ledger/tests/admission.rs
@@ -81,18 +83,18 @@ dispatch, each of which the ledger charges; blocking, readiness and
 removal; and the checks of admission and of the time slice.
 
 The ledger and the scheduler record are kernel state in EL1, one of each
-for each CPU, which the per-CPU record of the architecture crate holds; no
-entry is an operation of the ABI. When a thread blocks and when its wait
-completes belongs to the waits component and IPC, when a loan is made and
-withdrawn to IPC, and the creation and the reap of a process to the
-modules that compose the admission and the release. Of these the modules
-`waits` and `ipc` exist, and no operation reaches them. Each board gives the
-platform parameters of the ledger and the scheduler and installs the per-CPU
-record at boot, before any entry from EL0, and the test composition
-`scheduling_rig` of the core composes the entries for a test image of QEMU
-virt, which schedules threads at EL0 by their budgets under the timer of the
-board. So the status is `implemented` for the ledger, the scheduler and the
-per-CPU record; their composition in production belongs to the features of
+for each CPU, which the per-CPU record of the architecture crate holds; one
+entry, `yield_now`, is an operation of the ABI, `yield`. When a thread blocks
+and when its wait completes belongs to the waits component and IPC, when a loan
+is made and withdrawn to IPC, and the creation and the reap of a process to the
+modules that compose the admission and the release. The [dispatch](dispatch.md)
+composes the choice, the preemption, the yield, the block of a sleep and its
+end. Each board gives the platform parameters of the ledger and the scheduler
+and installs the per-CPU record at boot, before any entry from EL0, and the test
+composition `scheduling_rig` of the core composes the entries for a test image
+of QEMU virt, which schedules threads at EL0 by their budgets under the timer of
+the board. So the status is `implemented` for the ledger, the scheduler and the
+per-CPU record; the rest of their composition belongs to the features of
 the modules that compose them.
 
 ## Interface
@@ -132,8 +134,8 @@ references, and, for a write entry, the write-set buffer of that CPU by
 `Overflow`, `WrongPool`, `StaleReference`, `OutstandingLoan`,
 `AdmissionRejected` and `LoanDepth`.
 
-The module `scheduler` has no ABI operation either. Its entries are those
-of the component's
+The module `scheduler` serves the operation `yield` with `yield_now`. Its
+entries are those of the component's
 [contract](../../domains/scheduling/scheduler/contract.md#entry-points):
 
 - `validate_parameters(parameters, frequency)`, with the value type
@@ -146,6 +148,8 @@ of the component's
 - `scheduler::choose(now, external)`: the thread that runs with the
   deadline of its dispatch, `Selection::Thread`, or an idle CPU with its
   wake time, if it has one, `Selection::Idle`.
+- `scheduler::running()` and `scheduler::timer()`: the current thread with its
+  deadline and the reschedule flag, and the timer deadline of the record.
 - `scheduler::preempt(now)`, `scheduler::yield_now(now)` and
   `scheduler::block(now)`: the stops of the current dispatch.
 - `scheduler::remove(thread, now)` and `scheduler::requeue(thread, now)`: a
@@ -156,7 +160,8 @@ of the component's
 
 `validate_parameters`, `Parameters`, `RunQueues` with `RunQueues::new`, and
 `SchedulerError` are `pub`, for the boot wiring; every other item is
-`pub(crate)`. Every other entry takes the scheduler record of the
+`pub(crate)`. `running` and `timer` take the scheduler record alone, by `&`.
+Every other entry takes the scheduler record of the
 executing CPU by `&mut`, its ledger by `&mut` for the entries that charge
 and by `&` for `admit`, `enqueue` and `choose`, the object table by `&`
 and the write-set buffer by `&mut`. Every error is one of
@@ -442,7 +447,8 @@ runs H with the deadline 17.
   admission releases the slot in a third write set, which leaves its
   generation one higher. The boot of the root of the creation contract admits
   its thread after a write-back in the same way, but excludes every refusal
-  before its first write; the module goes once the composers exist.
+  before its first write; the module goes once its image makes its calls through
+  `creation` and `dispatch` (planned).
 - **One exception to the subset.** The entries hold no branch: they
   resolve, read the ledger, stage their keys and pass values to a
   submodule. The walk of a run queue calls an entry of the ledger, which
@@ -614,14 +620,10 @@ runs H with the deadline 17.
 
 ## Limitations
 
-- No operation composes the entries of the ledger and the scheduler: of the
-  creation component only the boot of the root and `spawn_segment`, which calls
-  none of them, exist, dispatch and the
-  creation and the reap of a child process are not implemented, and
-  no operation reaches the module `ipc`, which blocks threads, makes them
-  ready and lends budgets. For an image only the boot of the root
-  ([kernel root](root.md)), which admits the root's thread and starts no
-  dispatch, and the test compositions
+- The [dispatch](dispatch.md) schedules the thread of the root alone, for the
+  test images `root-boot` and `dispatch` of QEMU virt. The creation and the reap
+  of a child process are not implemented, and no operation reaches the module
+  `ipc`, which lends budgets. For several threads only the test compositions
   `scheduling_rig`, with a spawn that differs from the creation contract, and
   `ipc_rig` compose the entries.
 - The default images install the per-CPU record but run no thread at EL0

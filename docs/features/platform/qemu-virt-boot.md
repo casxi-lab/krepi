@@ -146,11 +146,11 @@ handle an exception of EL0.
 - **Interrupts.** `irq::init` enables the timer interrupt 27 of the GICv2,
   the only PPI that it leaves enabled, and arms the virtual timer for 10 ms,
   leaving IRQs masked; the code that waits for it unmasks them.
-  `irq::handle`, in the dispatch of an IRQ,
-  acknowledges the interrupt, re-arms the timer for the next period,
-  disables any other interrupt, and ends it, except a special ID from 1020
-  on, which it leaves alone. The default image sets no interrupt up and
-  never unmasks IRQs ([interrupts](../../domains/boot-platform/boot/contract.md#interrupts)).
+  `irq::handle`, with every exception masked, acknowledges the interrupt,
+  re-arms the timer for the next period, disables any other interrupt, and ends
+  it, except a special ID from 1020 on, which it leaves alone. The default image
+  sets no interrupt up and never unmasks IRQs
+  ([interrupts](../../domains/boot-platform/boot/contract.md#interrupts)).
 - **Undefined.** An exception before the cold entry has installed the
   vectors is not handled, and one that leaves `SP_EL1` without 304 bytes of
   room overwrites what lies below it.
@@ -286,7 +286,8 @@ input of the walk.
   `kernel/arch/src/exception.rs`: the vector table `__exception_vectors`;
   `exception.rs` also holds `Frame` and `Class`.
 - `kernel/arch/src/cpu.rs`: the readers of `CurrentEL`, `MIDR_EL1`,
-  `SCTLR_EL1`, `CNTFRQ_EL0`, `CNTVCT_EL0` and `CPACR_EL1`, and `halt`.
+  `SCTLR_EL1`, `CNTFRQ_EL0`, `CNTVCT_EL0`, `CPACR_EL1` and `ISR_EL1`, the wait
+  `wait_for_interrupt`, and `halt`.
 - `kernel/boards/qemu-virt/link.ld`, which
   `kernel/boards/qemu-virt/build.rs` hands the linker for the bare-metal
   target: the layout of the images at `0x4020_0000`, with the vectors after

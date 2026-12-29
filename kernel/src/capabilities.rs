@@ -242,8 +242,8 @@ pub(crate) struct Rights(pub(crate) u8);
 /// The rights by their names: bit 0 is OBSERVE, SEND, REPLY, SIGNAL or MAP,
 /// bit 1 CONTROL, RECEIVE, WAIT, ISSUE or INTERRUPT, and bits 2, 3 and 4 are
 /// GRANT, REVOKE and CREATE.
-// The rights are the constants of the operations that look up a handle, of
-// which only those of the modules ipc and waits exist.
+// The rights are the constants of the operations that look up a handle. Those of
+// a device, which take ISSUE, MAP and INTERRUPT, are planned.
 #[allow(dead_code)]
 impl Rights {
     /// Query a process, a thread or the device directory, and subscribe to
@@ -575,8 +575,6 @@ impl Tables {
     /// slot to the caller and adds one to the count of the object. Its write
     /// set is the new entry, the source, the former last child of the
     /// source, the object slot and the process slot of the caller.
-    // Called by the module dispatch, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn derive(
         &mut self,
         table: &ObjectTable<'_>,
@@ -611,8 +609,6 @@ impl Tables {
     /// `buffer`: `derive` with the rights and the badge of the source, which
     /// needs GRANT alone. It checks in the same order, without a mask and a
     /// badge, and has the same write set.
-    // Called by the module dispatch, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn copy(
         &mut self,
         table: &ObjectTable<'_>,
@@ -683,8 +679,6 @@ impl Tables {
     /// pending transition is the entry; that of a step, for each deleted
     /// entry, the items of its deletion, with the entry when its mark
     /// changes: at most 32 items.
-    // Called by the module dispatch, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn revoke(
         &mut self,
         table: &ObjectTable<'_>,

@@ -115,6 +115,12 @@
 //! of the pinned toolchain disassembles `__el0_return` of the image, which
 //! must write `TTBR0_EL1` and end in `ERET` without a `TLBI`, a call or a
 //! branch out of it ([`disassembly`]).
+//! The case `dispatch` boots the test image that boots the program `dispatch`
+//! of the harness in the same way once, and is judged as `root-boot` is, with
+//! the self-checks of its own program: the statuses, the results, the entries
+//! and the state of the kernel root of its calls, and its times. The program
+//! ends with a user fault, so an empty line, `CASXI_DISPATCH_HALT` and
+//! `CASXI_HALTED` come last, in place of `CASXI_RESUMED`.
 //!
 //! The case `el0-processes` boots the test image that runs processes of the
 //! program of its name at EL0 once. Its transcript must hold the start
@@ -533,6 +539,21 @@ pub enum End {
     /// The self-checks of the image in order, which its dispatch writes
     /// before it returns, and nothing after them: the vectors halted.
     Silent(&'static [&'static str]),
+    /// The self-checks of the image in order, then an empty line and the two
+    /// records of a halt of the core, `CASXI_DISPATCH_HALT` and `CASXI_HALTED`.
+    CoreHalted(&'static [&'static str]),
+}
+
+impl End {
+    /// The names of the self-checks, and the records after them.
+    fn records(self) -> (&'static [&'static str], &'static [&'static str]) {
+        match self {
+            End::Halted => (&[], &["CASXI_HALTED"]),
+            End::Resumed(names) => (names, &["CASXI_RESUMED"]),
+            End::Silent(names) => (names, &[]),
+            End::CoreHalted(names) => (names, &["", "CASXI_DISPATCH_HALT", "CASXI_HALTED"]),
+        }
+    }
 }
 
 /// How a case judges its runs.
@@ -563,7 +584,7 @@ pub enum Judgment {
     /// `InsufficientMemory`, its location and `CASXI_HALTED`; and a record
     /// that needs more pages than the same computation leaves free.
     RecordTooLarge,
-    /// The records of the test image that boots the root: the publication
+    /// The records of a test image whose root the core dispatches: the publication
     /// of the code of its RX segment, within the boot bundle of the image,
     /// the entry to EL0 at an address of the root's segments with the stack
     /// top and ASID 1, then the end; the runs identical, and the return to
@@ -658,7 +679,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 22] = [
+pub const CASES: [Case; 23] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -876,6 +897,22 @@ pub const CASES: [Case; 22] = [
             "bundle-directory",
             "root-segments",
             "virtual-counter",
+            "stack-depth",
+        ])),
+    },
+    Case {
+        name: "dispatch",
+        criterion: "One cold boot of the test image that boots a root which makes the operations of the ABI: each refused call gives the status of the ABI and 0 in x1 to x5 after one entry and leaves the two capabilities of the boot, the slots that it names and the address space of the root as they were, copy, derive, close, yield and a revocation of five capabilities, which enters the kernel three times and gives its result once, pass, a sleep does not end before its deadline, and the root stops when its budget is spent and then goes on; then a user fault of the root halts the core, which writes the two records of the halt; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
+        image: Image::Test("dispatch"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::RootBoot(End::CoreHalted(&[
+            "root-capabilities",
+            "call-status",
+            "call-results",
+            "call-entries",
+            "call-state",
+            "time",
             "stack-depth",
         ])),
     },
@@ -1396,7 +1433,7 @@ fn object_records(symbols: &[(String, u64)], tree: u64) -> Result<Vec<String>, F
     Ok(records)
 }
 
-/// The records of the test image that boots the root before its
+/// The records of a test image whose root the core dispatches before its
 /// self-checks: the publication of the code of its RX segment, then the
 /// entry to EL0.
 const ROOT_RECORDS: [&str; 2] = ["CASXI_PUBLISH", "CASXI_EL0"];
@@ -1405,7 +1442,7 @@ const ROOT_RECORDS: [&str; 2] = ["CASXI_PUBLISH", "CASXI_EL0"];
 const BUNDLE_SYMBOLS: [&str; 2] = ["__boot_bundle_start", "__boot_bundle_end"];
 
 /// The values that the directory of the boot bundle of an image gives the
-/// case that boots the root, beside the symbols of the image: the root
+/// cases of [`Judgment::RootBoot`], beside the symbols of the image: the root
 /// entry, and the address and the pages of the root's one RX segment.
 const ROOT_DIRECTORY: [&str; 3] = ["root entry", "root code", "root code pages"];
 
@@ -1715,11 +1752,7 @@ fn judge_processes(
     lines: &[Line],
     end: End,
 ) -> Vec<Check> {
-    let (names, last): (&[&str], Option<&[u8]>) = match end {
-        End::Halted => (&[], Some(b"CASXI_HALTED")),
-        End::Resumed(names) => (names, Some(b"CASXI_RESUMED")),
-        End::Silent(names) => (names, None),
-    };
+    let (names, last) = end.records();
     let held = |name: &str| format!("CASXI_CHECK name={name} failures=0x{:016x}", 0);
     let mut checks = Vec::new();
     for (index, run) in runs.iter().enumerate() {
@@ -1734,10 +1767,11 @@ fn judge_processes(
                 Line::Check(_) => "CASXI_CHECK ",
                 Line::Rounds => "CASXI_ROUNDS ",
             });
-            let expected = 1 + lines.len() + names.len() + usize::from(last.is_some());
+            let expected = 1 + lines.len() + names.len() + last.len();
             let shaped = records.len() == expected
                 && records[0] == start.as_bytes()
-                && last.is_none_or(|last| records[records.len() - 1] == last)
+                && (records[expected - last.len()..].iter().zip(last))
+                    .all(|(record, last)| *record == last.as_bytes())
                 && (records[1..].iter().zip(kinds))
                     .all(|(record, kind)| record.starts_with(kind.as_bytes()));
             require(shaped, || {
@@ -2058,8 +2092,9 @@ pub struct Records<'t> {
 /// name and a space; for each expected exception an empty line and an
 /// exception record; then, for [`End::Halted`], `CASXI_HALTED`, for
 /// [`End::Resumed`] one `CASXI_CHECK` record of each self-check in order and
-/// `CASXI_RESUMED`, or for [`End::Silent`] those self-check records alone;
-/// and nothing else.
+/// `CASXI_RESUMED`, for [`End::Silent`] those self-check records alone, or for
+/// [`End::CoreHalted`] them, an empty line and the records of a halt of the
+/// core; and nothing else.
 pub fn check_records<'t>(
     transcript: &'t [u8],
     image: &str,
@@ -2069,13 +2104,8 @@ pub fn check_records<'t>(
 ) -> Result<Records<'t>, Failure> {
     let lines = record_lines(transcript)?;
     let start = format!("CASXI_TEST image={image}");
-    let (checks, last_record): (&[&str], Option<&[u8]>) = match end {
-        End::Halted => (&[], Some(b"CASXI_HALTED")),
-        End::Resumed(checks) => (checks, Some(b"CASXI_RESUMED")),
-        End::Silent(checks) => (checks, None),
-    };
-    let expected =
-        1 + counts.len() + 2 * exceptions.len() + checks.len() + usize::from(last_record.is_some());
+    let (checks, last_records) = end.records();
+    let expected = 1 + counts.len() + 2 * exceptions.len() + checks.len() + last_records.len();
     require(lines.len() == expected, || {
         format!(
             "the transcript has {} records, not {expected}: {}",
@@ -2117,14 +2147,9 @@ pub fn check_records<'t>(
             format!("the record {} is not the check {name}", line.escape_ascii())
         })?;
     }
-    if let Some(last_record) = last_record {
-        let last = rest[checks.len()];
-        require(last == last_record, || {
-            format!(
-                "the last record is {}, not {}",
-                last.escape_ascii(),
-                last_record.escape_ascii()
-            )
+    for (line, last) in rest[checks.len()..].iter().zip(last_records) {
+        require(*line == last.as_bytes(), || {
+            format!("the last record is {}, not {last}", line.escape_ascii())
         })?;
     }
     Ok(Records {
@@ -2142,13 +2167,14 @@ pub fn check_records<'t>(
 /// the case of the object table each allocation record, which must be that
 /// of [`object_records`], for a case of [`Judgment::ChecksFirst`] each
 /// self-check before the exception records, which must report no failure,
-/// and for the case that boots the root its
-/// publication record, by [`check_publication`], and its record of the entry
+/// and for a case of [`Judgment::RootBoot`] its publication record, by
+/// [`check_publication`], and its record of the entry
 /// to EL0, by [`check_root_entry`]; each expected exception record; and
 /// each self-check, which passes when the image reports no failure; then
 /// the count of runs, for the case of kernel memory the edge of its image,
-/// for the cases of the boot memory, of the object table and of the boot
-/// of the root the identity of the transcripts, and for the last the
+/// for those of the boot memory, of the object table and of
+/// [`Judgment::RootBoot`], when they have more than one run, the identity of
+/// the transcripts, and for each case of [`Judgment::RootBoot`] the
 /// `disassembly` of the return to EL0 of its image, by
 /// [`disassembly::switches_without_invalidation`]. A case of the default
 /// image is judged by [`judge`], and the case of a record that does not fit
@@ -2256,17 +2282,15 @@ pub fn judge_records(
                 result,
             ));
         }
-        if let End::Resumed(names) | End::Silent(names) = end {
-            for (position, name) in names.iter().enumerate() {
-                let result = parsed.as_ref().map_err(|_| missing()).and_then(|records| {
-                    let line = records.checks[position];
-                    let held = format!("CASXI_CHECK name={name} failures=0x{:016x}", 0);
-                    require(line == held.as_bytes(), || {
-                        format!("the image reports {}", line.escape_ascii())
-                    })
-                });
-                checks.push(Check::of(format!("run {number} {name}"), result));
-            }
+        for (position, name) in end.records().0.iter().enumerate() {
+            let result = parsed.as_ref().map_err(|_| missing()).and_then(|records| {
+                let line = records.checks[position];
+                let held = format!("CASXI_CHECK name={name} failures=0x{:016x}", 0);
+                require(line == held.as_bytes(), || {
+                    format!("the image reports {}", line.escape_ascii())
+                })
+            });
+            checks.push(Check::of(format!("run {number} {name}"), result));
         }
     }
     let expected = case.runs;
@@ -2278,7 +2302,9 @@ pub fn judge_records(
     ));
     match case.judgment {
         Judgment::KernelMemory(..) => checks.push(Check::of("image edges", check_edges(symbols))),
-        Judgment::BootMemory(_) | Judgment::ObjectTable(_) | Judgment::RootBoot(_) => {
+        Judgment::BootMemory(_) | Judgment::ObjectTable(_) | Judgment::RootBoot(_)
+            if expected > 1 =>
+        {
             checks.push(Check::of(
                 "identical transcripts",
                 require(
@@ -2292,7 +2318,10 @@ pub fn judge_records(
         | Judgment::Records(..)
         | Judgment::RecordTooLarge
         | Judgment::Processes(..)
-        | Judgment::ChecksFirst(..) => {}
+        | Judgment::ChecksFirst(..)
+        | Judgment::BootMemory(_)
+        | Judgment::ObjectTable(_)
+        | Judgment::RootBoot(_) => {}
     }
     if let Judgment::RootBoot(_) = case.judgment {
         let unknown = || Failure::new("the disassembly of the image is not known");
@@ -2560,8 +2589,8 @@ pub struct Subject<'s> {
     /// The size of the device tree of the machine of the case, which the
     /// cases of the boot memory and of the object table need.
     pub tree: Option<u64>,
-    /// The disassembly of the return to EL0 of the image, which the case
-    /// that boots the root needs.
+    /// The disassembly of the return to EL0 of the image, which a case of
+    /// [`Judgment::RootBoot`] needs.
     pub disassembly: Option<&'s str>,
 }
 
@@ -2780,7 +2809,7 @@ pub fn machine_tree(
 
 /// What the judgment of a case reads beside its runs: the symbols of its
 /// image, for the cases of the boot memory and of the object table the size
-/// of the device tree of its machine, and for the case that boots the root
+/// of the device tree of its machine, and for a case of [`Judgment::RootBoot`]
 /// the disassembly of the return to EL0 of its image.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
@@ -2793,7 +2822,7 @@ pub struct Facts {
 /// `cargo xtask suite` take before the runs of the case: the symbols that
 /// the case needs, for the cases of the boot memory and of the object
 /// table the size that [`machine_tree`] dumps into `directory` with the
-/// QEMU `qemu`, and for the case that boots the root the disassembly of
+/// QEMU `qemu`, and for a case of [`Judgment::RootBoot`] the disassembly of
 /// [`disassembly::disassemble`] with the toolchain of the repository
 /// `root`.
 pub fn case_facts(
@@ -2828,7 +2857,7 @@ type Lookup = fn(&Path, &str) -> Result<u64, Failure>;
 /// `image`: those of its exception records, each in its section or
 /// absolute, and the link symbols of the edge of the image for the cases of
 /// kernel memory and of the object table, of all its parts for the case of
-/// the boot memory and of its boot bundle for the case that boots the root,
+/// the boot memory and of its boot bundle for a case of [`Judgment::RootBoot`],
 /// which may end their section; for the last, then, the values of
 /// [`ROOT_DIRECTORY`] that the directory of the bundle gives.
 fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure> {

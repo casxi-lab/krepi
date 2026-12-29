@@ -74,7 +74,7 @@ mod segments;
 mod staging;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub(crate) use staging::Staging;
 
@@ -127,14 +127,15 @@ pub enum CreationError {
     Loader(loader::Error),
 }
 
-/// The write-set buffer and the audit counters of one CPU. The layout is that
-/// of C, so zeroed storage holds an empty buffer and counters of 0.
+/// The write-set buffer and the audit counters of one CPU, which the entries of
+/// this module and the compositions of the module `dispatch` write. The layout
+/// is that of C, so zeroed storage holds an empty buffer and counters of 0.
 #[repr(C)]
 pub struct Buffers {
     /// The write-set buffer.
-    buffer: WriteSet,
+    pub(crate) buffer: WriteSet,
     /// The audit counters.
-    audit: Audit,
+    pub(crate) audit: Audit,
 }
 
 /// A process that an entry has created: its reference, which the caller gives
@@ -362,12 +363,10 @@ pub fn acknowledge<'s>(
 /// staged. The checks are those of the step of a segment of
 /// [`loader::validate`], whose errors it gives as they are (`Loader`), with
 /// `NotStaged` for a caller whose staging record is empty or holds a cursor.
-/// The entry does not resolve `caller`: the dispatch is to pass the process of
-/// the running thread, and the record is that of the slot, none for a slot
+/// The entry does not resolve `caller`: the dispatch passes the process of the
+/// running thread, and the record is that of the slot, none for a slot
 /// beyond the table. It ends its write set itself, and after any error the
 /// plan is as it was.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn spawn_segment(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,

@@ -11,6 +11,8 @@ modules:
   - kernel/src/waits/queues.rs
   - kernel/src/waits/records.rs
   - kernel/src/waits/registrations.rs
+operations:
+  - sleep
 tests:
   - kernel/src/ipc/tests/waits_results.rs
   - kernel/src/ipc/tests/waits_results/orders.rs
@@ -82,19 +84,19 @@ deadline in the order in which they expire; the sleep; the end of the waits on
 an object before its release and of those through a revoked capability; and
 the part of a kill that takes a thread out of its wait.
 
-This is kernel state in EL1, and no program can use it yet. No system call
-reaches the module: the modules that are to compose its entries into
-operations, the dispatch of a system call and the destruction of a process, do
-not exist, and neither does the creation of a notification. The module `ipc`
-composes four of the 17 entries for the waits of calls and receives
+This is kernel state in EL1. A program can use one operation of it, `sleep`,
+through the [dispatch](dispatch.md), which also ends the waits whose deadline
+has passed. The operations on notifications and wait sets, the creation of a
+notification and the destruction of a process do not exist yet (planned). The
+module `ipc` composes four of the 17 entries for the waits of calls and receives
 ([IPC](ipc.md)). The test composition `ipc_rig` of the core composes seven, one
 of the four among them, for a test image of QEMU virt, which makes three waits
-at EL1. Host tests alone call the other seven: `sleep`, `wait_set_remove`,
+at EL1. Host tests alone call six: `wait_set_remove`,
 `sources`, `drain`, `revoked`, `unpause` and `cancel`.
 
 So the status is `implemented` for the module, whose
 [entries](../../domains/ipc-waits/waits/contract.md#entry-points) all exist and
-answer the frozen vectors of the component. Its composition in production
+answer the frozen vectors of the component. The rest of its composition
 belongs to the features of the modules that compose it. The refinement of its
 code is proved under the premises of the
 [proof path](../../domains/ipc-waits/waits/proof.md)
@@ -103,10 +105,12 @@ code is proved under the premises of the
 
 ## Interface
 
-No ABI operation exists yet, and every item of the module `waits` of the core
-crate `krepi-kernel` is `pub(crate)`. The entries are rows of the component's
+The module serves the operation `sleep` of the ABI. Every item of the module
+`waits` of the core crate `krepi-kernel` is `pub(crate)`. The entries are rows
+of the component's
 [contract](../../domains/ipc-waits/waits/contract.md#entry-points). Those for
-the modules `dispatch` and `lifecycle` (planned):
+the modules `dispatch`, which calls `sleep`, `first_deadline` and `complete`,
+and `lifecycle` (planned):
 
 - `waits::signal(target, bits)`: the bits ORed into the word of a
   notification. The `SignalTarget` is the handle of a caller, with SIGNAL, or
@@ -261,9 +265,9 @@ entries ([IPC](ipc.md#the-module-ipc_rig)).
   them, returns at once with success. A later one blocks with that time as its
   deadline, and its end is a success, not a timeout.
 - **Expiry.** No wait expires by itself. Before the operation of each
-  transition the composer is to settle the first wait of the table while its
-  deadline has passed: with `complete` and `Timeout`, or success for a sleep,
-  and with `ipc::settle` for a call or a receive.
+  transition the [dispatch](dispatch.md) settles the first wait of the table
+  while its deadline has passed: with `complete` and `Timeout`, or success for a
+  sleep, and with `ipc::settle` for a call or a receive.
 - **Drains.** Before the release of an object its composer is to call `drain`
   until it gives none. Each call ends one wait, for a notification in the
   order in which the waits began: a wait on the notification itself with
@@ -666,15 +670,15 @@ the thread, once. The next wait of the thread on its wait set blocks.
 
 ## Limitations
 
-- No program can signal, wait, sleep or register a source: no operation of the
-  ABI reaches the entries, since the modules that are to compose them are not
-  implemented.
-- No wait expires by itself: no composer reads the time for the first
-  deadline yet, and the test composition ends a wait at the time that its image
+- A program can sleep, but not signal, wait or register a source: the operations
+  that are to call those entries do not exist yet (planned).
+- Of the waits of programs only a sleep expires, since no program makes another.
+  The test composition ends a wait at the time that its image
   passes.
 - No revocation and no release ends a wait yet: host tests alone call
-  `revoked`, `unpause` and `drain`, since the modules that are to compose them
-  with the steps of a revocation and of a release are not implemented.
+  `revoked`, `unpause` and `drain`, since the dispatch does not compose them
+  with the steps of a revocation yet, and no operation releases an object
+  (planned).
 - The tables are kept for a thread pool and a notification pool of at most 256
   slots each; a slot beyond them reads as new or as cleared. `KernelRoot::new`
   refuses an object table with more of either ([kernel root](root.md)); a

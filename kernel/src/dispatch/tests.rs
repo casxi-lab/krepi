@@ -3,22 +3,28 @@
 //! every number of 16 bits and some versions and larger numbers, each register
 //! that must be 0 is checked for each operation, and of two checks that follow
 //! one another the first gives the status. The model of the table with random
-//! calls, and the statuses, have modules of their own.
+//! calls, the statuses, the results, the composition and the halts of a
+//! transition, and the frozen vectors have modules of their own.
 //!
 //! Feature: krepi.kernel.dispatch
 //!
 //! The expected values come from the contract of the dispatch component and
-//! from the inventory of the operations, never from an earlier run. That a
-//! refused call changes nothing is the type of `syscall`, which borrows the
-//! registers and gives a value; no test here looks at a state.
+//! from the inventory of the operations, never from an earlier run. That
+//! `syscall` changes nothing is its type: it borrows the registers and gives a
+//! value. The tests of the results compare the state after a refused call.
 
 extern crate std;
 
 use super::*;
 use model::{ROWS, STATUSES, broken};
 
+mod bench;
+mod composition;
+mod halts;
 mod model;
+mod results;
 mod statuses;
+mod vectors;
 
 /// Every bit of a register.
 const ALL: u64 = u64::MAX;

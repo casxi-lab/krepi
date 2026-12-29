@@ -6,10 +6,11 @@
 //!
 //! The drivers are the GICv2 and the timer of `krepi-arch`; this module
 //! gives them the addresses, the interrupt ID, the priority and the period
-//! of QEMU virt. [`init`] runs with IRQs masked and leaves them masked; the
-//! code that takes the interrupt unmasks them, and its exception dispatch
-//! calls [`handle`]. One CPU uses the module. It is compiled only for the
-//! bare-metal target.
+//! of QEMU virt. [`init`] runs with IRQs masked and leaves them masked.
+//! [`handle`] runs with every exception masked: in the exception dispatch, for
+//! an IRQ that was taken, and, where IRQs stay masked, for one that is pending
+//! before a return to EL0 or after the wait of an idle CPU. One CPU uses the
+//! module. It is compiled only for the bare-metal target.
 
 use crate::{GIC_CPU, GIC_DISTRIBUTOR, TIMER_INTID, TIMER_PRIORITY, TIMER_RATE};
 use krepi_arch::gic::{self, Gic};
@@ -20,7 +21,7 @@ use krepi_arch::{cpu, timer};
 // interface of the GICv2 of QEMU virt, which the MMU, while it is off,
 // reaches as Device memory; a later MMU setup keeps them mapped with Device
 // attributes. Only the boot CPU uses this module, `init` with IRQs masked and
-// `handle` in the dispatch of an IRQ with every exception masked.
+// `handle` with every exception masked.
 const GIC: Gic = unsafe { Gic::new(GIC_DISTRIBUTOR, GIC_CPU) };
 
 /// The interrupt that [`handle`] took.
@@ -60,11 +61,10 @@ pub fn init() {
     gic::barrier();
 }
 
-/// Acknowledges the pending interrupt and ends it, from the dispatch of an
-/// IRQ with every exception masked. The timer is re-armed one period after
-/// now before the end of interrupt, so that its level drops first; another
-/// interrupt is disabled before its end, so that it does not come back; a
-/// special ID is not ended.
+/// Acknowledges the pending interrupt and ends it, with every exception masked.
+/// The timer is re-armed one period after now before the end of interrupt, so
+/// that its level drops first; another interrupt is disabled before its end, so
+/// that it does not come back; a special ID is not ended.
 pub fn handle() -> Interrupt {
     let acknowledged = GIC.acknowledge();
     let intid = gic::interrupt_id(acknowledged);

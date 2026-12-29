@@ -52,7 +52,7 @@ function and no state, so each is a module of its own, as the
 | Name | `dispatch`, in the state `planned` |
 | Module | `Dispatch`, the namespace of the generated definitions |
 | Feature | [`krepi.kernel.dispatch`](../../../features/kernel/dispatch.md) |
-| Entries | The row of `dispatch::syscall` of the [entry table](contract.md#entry-points), line 142 of the contract, with the constant `VERSION` of line 140. The rows of `entry`, `resume` and `compose_return`, lines 141, 143 and 144, are excluded ([unclosed dependencies](#unclosed-dependencies)) |
+| Entries | The row of `dispatch::syscall` of the [entry table](contract.md#entry-points), line 142 of the contract, with the constant `VERSION` of line 140. The rows of `entry`, `resume`, `compose_return` and `start`, lines 141, 143, 144 and 146, are excluded ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | `krepi_kernel::dispatch::syscall` |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
 
@@ -223,12 +223,13 @@ The targets are to add no item to the boundary:
 
 The targets leave open what the contract lists in
 [open obligations](contract.md#open-obligations): `dispatch::entry`,
-`dispatch::resume` and `dispatch::compose_return`, which compose the entries of
-other components and whose effects on their states the specification of this
-component does not describe. They are carried by the proof of object lifetimes,
-waits and sequential composition, by release 0.2. `entry` calls `syscall`, and
-its proof is to rely on the refinement of this page. The `unclosed` of each
-target is to be empty: it proves every function that it reaches and cuts none.
+`dispatch::resume` (planned), `dispatch::compose_return` and `dispatch::start`,
+which compose the entries of other components and whose effects on their states
+the specification of this component does not describe. They are carried by the
+proof of object lifetimes, waits and sequential composition, by release 0.2.
+`entry` calls `syscall`, and its proof is to rely on the refinement of this
+page. The `unclosed` of each target is to be empty: it proves every function
+that it reaches and cuts none.
 
 ## Mutants
 
@@ -328,8 +329,8 @@ qualification cases that record the outcome of the shape in
    enters the core, so one proof covers every image. The limits are values and
    not constants of a board.
 9. **Visibility.** The items are `pub(crate)`, except `validate` with its value
-   types, which the boot wiring calls, and `entry` and `resume`, as
-   [extractability](contract.md#extractability) states.
+   types, which the boot wiring calls, and `entry`, `start` and, planned,
+   `resume`, as [extractability](contract.md#extractability) states.
 
 The qualification cases cover these shapes one by one, among them a `match` on
 two integers with one arm for each row, the shape of the dispatch table
@@ -349,8 +350,9 @@ own before the targets are registered as formal.
   ([DISP-R02](requirements.md#disp-r02), [DISP-R03](requirements.md#disp-r03),
   [DISP-R04](requirements.md#disp-r04), [DISP-R06](requirements.md#disp-r06),
   [DISP-R07](requirements.md#disp-r07)).
-  The three composing entries are open obligations, carried by the proof of
-  object lifetimes, waits and sequential composition by release 0.2; the models
+  The composing entries, `entry`, `resume`, `compose_return` and `start`, are
+  open obligations, carried by the proof of object lifetimes, waits and
+  sequential composition by release 0.2; the models
   of the specification state one part of each, and no theorem relates them to
   code.
 - **The round trip of plans.** That each plan is executed after the write-back
@@ -358,7 +360,7 @@ own before the targets are registered as formal.
   pool, and that a call that ends with `Again` is executed again at once,
   unless an interrupt is pending, the deadline of the scheduler dispatch has
   passed or the reschedule flag is set ([DISP-R08](requirements.md#disp-r08)):
-  `entry` and `resume`, carried by the same proof by release 0.2.
+  `entry` and `resume` (planned), carried by the same proof by release 0.2.
 - **The rights in the code.** `rightsOfOperations` states the rights that the
   contract lists, and `OperationFromNumber` that the number alone selects an
   operation. That the entry of each operation makes these lookups on the table

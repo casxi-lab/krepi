@@ -11,8 +11,9 @@
 //! of these tools per platform, and the fault symbolization behind `cargo
 //! xtask symbolize`, which resolves the addresses of a fault record against
 //! the ELF of its image with the `llvm-objdump` of the pinned toolchain.
-//! For the test image that boots the root it builds the boot bundle of the
-//! root program and checks the disassembly of the return to EL0.
+//! For a test image that boots a root it builds the boot bundle of the root
+//! program, and it checks the disassembly of the return to EL0 where the core
+//! dispatches the root.
 //!
 //! The library runs on the development host and in CI, both Unix hosts. It
 //! is not part of any krepi image and never runs the files that it reads on

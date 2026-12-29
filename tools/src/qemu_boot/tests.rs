@@ -352,6 +352,8 @@ fn the_build_command_names_the_images() {
             "--example",
             "root-boot",
             "--example",
+            "dispatch",
+            "--example",
             "el0-processes",
             "--example",
             "asid-reuse",
@@ -1652,6 +1654,7 @@ fn the_cases_name_their_symbols_images_and_outcome() {
             "object-table",
             "object-table-too-large",
             "root-boot",
+            "dispatch",
             "el0-processes",
             "asid-reuse",
             "context-switch",
@@ -1966,5 +1969,6 @@ mod objects {
 
 mod budget;
 mod context;
+mod dispatch;
 mod el0;
 mod root;

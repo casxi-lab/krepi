@@ -243,7 +243,7 @@ fn a_name_that_is_not_once_in_its_place_fails() {
             r"
             fn of_ledger(error: LedgerError) ~ skip! { fn of_ledger() {} }\nfn ledger() ~ not one `fn of_ledger` in its place
             impl Status { ~ impl Old for Status { ~ not one `impl Status {` in its place
-            pub(crate) fn code(self) ~ pub(crate) fn value(self) ~ not one `fn code` in its place
+            const fn code(self) ~ const fn value(self) ~ not one `fn code` in its place
             ",
         ),
         (

@@ -84,11 +84,11 @@ observable behaviour that these rules serve, with its evidence, is in the
   context and executes `ERET`.
 - **Current thread.** The thread that a CPU runs, whose context an entry
   from EL0 on that CPU saves; the record of the CPU names it (planned).
-- **Composer of the return.** The module `dispatch` of the core (planned)
-  of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return)
-  component, which chooses the thread that is to run, has its saved
-  context validated and gives the return plan; for the first return of the
-  root, the boot wiring.
+- **Composer of the return.** The module `dispatch` of the core of the
+  [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, which
+  chooses the thread that is to run, has its saved context validated and gives
+  the return plan; for the first return of the root, the boot wiring; and a test
+  image for the processes that it creates itself.
 - **Return plan.** The address of the saved context of the thread that is
   to run, which has passed `validate`, with the value of `TTBR0_EL1` for its
   address space and the top of the kernel stack of the CPU.
@@ -117,21 +117,21 @@ EL0, for which `el0.S` holds a weak default in the other images.
 
 | Entry point | Kind | Called by | Rules |
 | --- | --- | --- | --- |
-| `address_space::EL0_START`, `EL0_END`, `BOOT_INFO`, `ROOT_IMAGE_START`, `ROOT_IMAGE_END`, `ROOT_STACK_TOP`, `ROOT_STACK_PAGES`, `BUNDLE_WINDOW`, `BUNDLE_WINDOW_END`, `TABLES_PER_SPACE`, `SEGMENT_PAGES`, `MAX_ROOT_SEGMENTS`, `MAX_BOOT_CAPABILITIES`, `OWNER_TABLE_POOL` and `OWNER_ROOT_PAGES` | Constants, host-testable | The entries of this page; the boot wiring; the module `creation` of the core, for the layout and the size of a segment; and the module `dispatch` of the core and the module `vm` of the [VM](../vm/contract.md#extractability) component (planned), for the layout | [EL0 address layout](#el0-address-layout), [Table pools](#table-pools), [First process and boot information](#first-process-and-boot-information) |
+| `address_space::EL0_START`, `EL0_END`, `BOOT_INFO`, `ROOT_IMAGE_START`, `ROOT_IMAGE_END`, `ROOT_STACK_TOP`, `ROOT_STACK_PAGES`, `BUNDLE_WINDOW`, `BUNDLE_WINDOW_END`, `TABLES_PER_SPACE`, `SEGMENT_PAGES`, `MAX_ROOT_SEGMENTS`, `MAX_BOOT_CAPABILITIES`, `OWNER_TABLE_POOL` and `OWNER_ROOT_PAGES` | Constants, host-testable | The entries of this page; the boot wiring; the module `creation` of the core, for the layout and the size of a segment; the module `dispatch` of the core, for the bounds of the EL0 window; and the module `vm` of the [VM](../vm/contract.md#extractability) component (planned), for the layout | [EL0 address layout](#el0-address-layout), [Table pools](#table-pools), [First process and boot information](#first-process-and-boot-information) |
 | `address_space::asid_capacity`, `check_processes` and `check_kernel_ranges` | Functions that write nothing, host-testable | The boot wiring, once, before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids), [EL0 address layout](#el0-address-layout) |
-| `TablePool::new`, `TablePool::pages` and `TablePool::segment`, with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the module `creation` of the core of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, for the root and, planned, for a child, `KernelRoot::first_return`, for the first return of the root, the boot wiring, for the segment on which it executes a plan, and the module `lifecycle` (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#entry-points) component | [Table pools](#table-pools) |
+| `TablePool::new`, `TablePool::pages` and `TablePool::segment`, with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the module `creation` of the core of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, for the root and, planned, for a child, `KernelRoot::first_return`, for the first return of the root, the module `dispatch` of the core, for every later return, the boot wiring, for the segment on which it executes a plan, and the module `lifecycle` (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#entry-points) component | [Table pools](#table-pools) |
 | `Asids::new`, with the value types `address_space::Asids` and `AsidToken` | Function that writes nothing, host-testable | The boot wiring, once, after the checks of the capacity record | [Address spaces and ASIDs](#address-spaces-and-asids) |
 | `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, for the root and, planned, for a child; until every process is created by it, the test images `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
 | `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process; until that module exists, the test images `el0-processes`, `asid-reuse` and `context-validate` of QEMU virt, which reclaim one | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation`; `join` and `ttbr0`: the module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and `KernelRoot::first_return`, for the first return of the root ([creation](../../objects-capabilities/creation/contract.md#extractability)); until every process is created and returned to by the core, the test images `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
+| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation`; `join` and `ttbr0`: the module `dispatch` of the core of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and `KernelRoot::first_return`, for the first return of the root ([creation](../../objects-capabilities/creation/contract.md#extractability)); until every process is created and returned to by the core, the test images `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
 | `address_space::check_range`, with the value types `address_space::Range` and `address_space::AddressSpaceError` | Function that writes nothing, host-testable | The user copies of the kernel and the system calls with buffer arguments (planned), in their checks | [EL0 address layout](#el0-address-layout) |
-| `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each entry from EL0; until that module exists, `el0_dispatch` of the test images of QEMU virt that enter EL0 | [Exception classes](#exception-classes), [User faults](#user-faults) |
+| `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each exception from EL0 that an image hands to it; the module `transition` of the QEMU virt board crate, to find an IRQ, which it acknowledges first; and `el0_dispatch` of the test images of QEMU virt | [Exception classes](#exception-classes), [User faults](#user-faults) |
 | `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage; `entry`: the boot wiring of QEMU virt, which pairs the root's RW segments with their private pages, and `creation::spawn_begin` (planned) of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
-| `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | For the root plan, the test images `root-boot`, `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt; for the boot information, the boot wiring of QEMU virt, which `root-boot` calls, and the other five of these images, for the processes that they create from the plan | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
+| `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | For the root plan, the test images `root-boot`, `dispatch`, `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt; for the boot information, the boot wiring of QEMU virt, which `root-boot` and `dispatch` call, and the other five of these images, for the processes that they create from the plan | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
 | `__el0_entry` in `kernel/arch/src/el0.S` | Hardware entry, assembly | The CPU, through vectors 8 and 9 of the exception vectors, at an exception taken from EL0 | [Entry and return](#entry-and-return), [Kernel stacks and blocking](#kernel-stacks-and-blocking) |
 | `el0_dispatch` of a kernel image that enters EL0; `el0.S` holds a weak default for the other images, which masks every exception and waits forever | Rust entry, `extern "C" fn(u64, u64, u64) -> !` | `__el0_entry`, with the vector number, `ESR_EL1` and `FAR_EL1`, on the kernel stack and with every exception masked | [Entry and return](#entry-and-return) |
-| `__el0_return` in `kernel/arch/src/el0.S` | Assembly routine that does not return | `el0_dispatch`, and the boot wiring for the first return of the root, each with a return plan of the composer | [Entry and return](#entry-and-return) |
-| `krepi_arch::el0::write_controls`, `load_kernel_tables` and `invalidate_asid` | `unsafe` functions | `write_controls`: the boot wiring on the boot CPU and the start of each other CPU, once, before the CPU first enters EL0; `load_kernel_tables`: a CPU that has no thread to run, before it waits (planned); `invalidate_asid`: `el0_dispatch`, on each CPU of a release plan that the dispatch of the core returns (planned); until they exist, the test images `el0-processes`, `asid-reuse` and `context-validate` of QEMU virt, for both, in the release of an address space | [EL0 controls](#el0-controls), [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `__el0_return` in `kernel/arch/src/el0.S` | Assembly routine that does not return | `el0_dispatch`, and the boot wiring for the first return of the root, each with a return plan of the composer; on QEMU virt, for the images whose root the core dispatches, the module `transition` of the board crate for both | [Entry and return](#entry-and-return) |
+| `krepi_arch::el0::write_controls`, `load_kernel_tables` and `invalidate_asid` | `unsafe` functions | `write_controls`: the boot wiring on the boot CPU and the start of each other CPU, once, before the CPU first enters EL0; `load_kernel_tables`: a CPU that has no thread to run, before it waits, in the module `transition` of the QEMU virt board crate; `invalidate_asid`: `el0_dispatch`, on each CPU of a release plan that the dispatch of the core returns (planned); and both: the test images `el0-processes`, `asid-reuse` and `context-validate` of QEMU virt, in the release of an address space | [EL0 controls](#el0-controls), [Address spaces and ASIDs](#address-spaces-and-asids) |
 | `krepi_arch::el0::asid_fields` | Function that reads two registers | The boot wiring, once, for `asid_capacity` before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids) |
 
 ## Extractability
@@ -152,12 +152,12 @@ kinds of `page_tables`. The operations that span several modules are
 composed above it: the lower tables of a process are built by the module
 `creation` and reset by the module `lifecycle` (planned), with the entries of
 `page_tables`, the root's by the boot wiring through `creation`, and each
-return to EL0 by `dispatch` (planned) of the
+return to EL0 by `dispatch` of the
 [dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition)
-component, each step by the module that this page names. Its
-items are `pub(crate)` except the rows of the entry table that the
-architecture crate or a board crate calls, with the value types that those
-rows take and return
+component, but for the test images that create their processes themselves, each
+step by the module that this page names. Its items are `pub(crate)` except the
+rows of the entry table that the architecture crate or a board crate calls, with
+the value types that those rows take and return
 ([provable core](../../../architecture.md#the-provable-core)). It touches
 no register and defines no callback for a hardware action: the release of
 an ASID gives a plan, which the architecture crate executes.
@@ -476,19 +476,21 @@ with D, A, I and F set in `PSTATE`, and takes vector 8 or 9 of the
 4. `el0_dispatch` hands them to the module `dispatch` of the core, which
    takes the [exception class](#exception-classes) from `classify` and
    handles the entry by it: native dispatch for a system call, the end of
-   the process for a user fault, the interrupt for an IRQ. The entry runs to
-   completion with every exception masked: EL1 never clears a bit of `DAIF`
+   the process for a user fault, the interrupt for an IRQ. Until the lifecycle
+   component has code (planned), a user fault halts the system. The entry runs
+   to completion with every exception masked: EL1 never clears a bit of `DAIF`
    ([execution model](../../../architecture.md#system-calls-and-the-abi)).
 
 **The return.** The composer of the return:
 
 1. after the entry has released every lock and every borrowed object,
-   chooses the thread that is to run, by the rules of scheduling (planned);
+   chooses the thread that is to run, by the rules of scheduling;
 2. runs `Context::validate` on the saved context of the thread with the
    bounds of the EL0 window; when it fails, the thread does not return to
    EL0, its process ends by a user fault
    ([a refused context](#user-faults)), and the composer starts again at
-   step 1;
+   step 1; until the lifecycle component has code (planned), it gives the halt
+   of the system instead;
 3. calls `Space::join` with the executing CPU, when the CPU record of the
    address space of the thread's process lacks it, and records the thread
    as the current thread of the CPU (planned);
@@ -519,8 +521,8 @@ calls `__el0_return` with the plan while no interrupt is pending; with one
 pending, it acknowledges it and enters the core with it, for the thread of
 the plan, instead
 ([the round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans)).
-The boot wiring is to make this check with the dispatch of the root (planned);
-until then no interrupt can be pending at the first return
+The boot wiring makes this check at the first return of the root, after it has
+armed the timer for the deadline of the root's dispatch
 ([first process](#first-process-and-boot-information)).
 `__el0_return`, with every exception masked:
 
@@ -702,30 +704,30 @@ by the module named:
    step 8 does, as at every return.
 8. The boot wiring calls `krepi_arch::el0::write_controls` and composes the
    first return by the steps of the [return](#entry-and-return), for the
-   root's thread: `KernelRoot::first_return` joins the boot CPU and gives the
-   value of `TTBR0_EL1` and the saved context; `Context::validate` with the
-   bounds of the EL0 window passes; and the boot wiring calls
-   `__el0_return` with the top of the kernel stack of the boot CPU. It starts
-   no dispatch of the scheduler: the root's thread stays in the run queue that
-   its admission put it in, and no budget is charged for the time that it
-   runs, until the first return starts its dispatch too (planned). The first
-   return abandons the frames of the boot on the
+   root's thread: `dispatch::start` of the core starts the dispatch of the
+   scheduler for it and gives the timer deadline; `KernelRoot::first_return`
+   joins the boot CPU and gives the value of `TTBR0_EL1` and the saved context;
+   `Context::validate` with the bounds of the EL0 window passes; and the boot
+   wiring arms the timer for the deadline and, while no interrupt is pending,
+   calls `__el0_return` with the top of the kernel stack of the boot CPU. So the
+   time that the root runs is charged to its budget. The
+   first return abandons the frames of the boot on the
    kernel stack.
 
-The test image `root-boot` of QEMU virt takes these steps
+The test images `root-boot` and `dispatch` of QEMU virt take these steps
 ([QEMU boot suite](../../../conventions/testing.md#entry-points)): the module
 `root` of the board crate takes steps 2, 4 and 6 and executes the plans; the
 entries `boot_root` and `acknowledge` of the
 [creation](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)
-component take steps 3, 5 and 7; and the image takes steps 1 and 8, the last
-with the context and the value of `TTBR0_EL1` that the module `root` gives. It
-does not look for a pending interrupt before the first return, since none can
-reach the CPU: the image sets no interrupt controller up and arms no timer. The
-kernel root, its groups of tables and the write-set buffer are statics of the
-image, since the first return abandons the boot stack.
-The slice of the segments is formed from the carved pool through
-the direct map, anew for each call. The order follows the data: the image
-gives the root plan before it carves storage, since the carving takes the
+component take steps 3, 5 and 7; and the image takes step 1, writes the EL0
+controls of step 8 and sets the interrupt controller and the timer up. The
+module `transition` of the board crate makes the first return: with an interrupt
+pending, it enters the core with it instead of returning. The kernel root, its
+groups of tables and the write-set buffer are statics of the image, and the
+working copies of the dispatch one of that module, since the first return
+abandons the boot stack. The slice of the segments is formed from the carved
+pool through the direct map, anew for each call. The order follows the data: the
+image gives the root plan before it carves storage, since the carving takes the
 number of the root's private pages, and it writes the EL0 controls before the
 boot of the root. The root's limit of private pages of loaded images is
 `root_private_pages` of the loading part of the capacity record, which the
@@ -1231,7 +1233,8 @@ that crate cover by its path, as those of the
 [boot](../../boot-platform/boot/contract.md#open-obligations) component do
 for QEMU virt; the weak default of `el0.S` for the other images has a row
 here, and so do the `unsafe` sites of the boot of the root in the board
-crate of QEMU virt.
+crate of QEMU virt and those of its module `transition`, which executes the
+results of the dispatch.
 
 | Obligation | Kind | Verified state | Carrier | Stage | Test |
 | --- | --- | --- | --- | --- | --- |
@@ -1260,6 +1263,11 @@ crate of QEMU virt.
 | `kernel/boards/qemu-virt/src/root.rs#segments` | `unsafe` | Neither (forms, through the direct map, on the zeroed pages that the page ownership table holds for the table pool, the slice of the segments that one call of `boot_root` or `acknowledge` borrows, while no reference of an earlier call is alive) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - |
 | `kernel/boards/qemu-virt/src/root.rs#execute` | `unsafe` | Writes the translation tables that the page-table logic describes: makes the pool of the segment that the slot number of the root names, at its address in the direct map, and executes one plan of the boot of the root on it, while no CPU holds a translation of the set | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | `root-boot`: the self-checks of the root |
 | `kernel/boards/qemu-virt/src/root.rs#boot` | `unsafe` | Neither (calls `segments` for each call of `boot_root` and `acknowledge`, `execute` for each plan that they give, and `fill_private` between the copy of the kernel tables and its acknowledgement) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | `root-boot`: the self-checks of the root |
+| `kernel/boards/qemu-virt/src/transition.rs#lend` | `unsafe` | Reads and writes the kernel state that the core describes (forms, inside one lend of the per-CPU record, the only references to the kernel root, the write-set buffer with its audit counters and the working copies of the dispatch, for one entry of the core or for the image before the core is entered) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | `dispatch`: the self-checks of its calls |
+| `kernel/boards/qemu-virt/src/transition.rs#Board::unload` | `unsafe` | Neither (loads the lower kernel set in place of the tables of a process, before the wait of an idle CPU) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | `dispatch`: the self-check `time`; `an_idle_cpu_waits_for_its_deadline_and_enters_with_the_wake` |
+| `kernel/boards/qemu-virt/src/transition.rs#leave` | `unsafe` | Reads the saved user context that the context logic describes (calls `__el0_return` with the last return that the core gave, once the timer is armed for its deadline and no interrupt is pending) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | `root-boot` and `dispatch`; `the_deadline_is_armed_after_the_interrupt_is_handled`, `an_interrupt_pending_before_a_return_enters_the_core_first` and `a_halt_writes_its_record_before_the_last_one` |
+| `kernel/boards/qemu-virt/src/transition.rs#first_return` | `unsafe` | Neither (keeps the kernel root, the write-set buffer and the root of the lower kernel set for every later transition, and calls `leave` with the first return of the root) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | `root-boot`: the self-checks of the root |
+| `kernel/boards/qemu-virt/src/transition.rs#exception` | `unsafe` | Neither (lends the kernel root to the image, enters the core with the exception, and calls `leave` with its result) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | `root-boot` and `dispatch`; `a_served_entry_composes_the_return_again` |
 
 ## Legacy test vectors
 

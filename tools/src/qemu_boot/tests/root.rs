@@ -1,4 +1,4 @@
-//! The tests of the case that boots the root: its records before the
+//! The tests of the case `root-boot`: its records before the
 //! self-checks, the identity of its runs and the disassembly of the return
 //! to EL0.
 //!

@@ -1,5 +1,5 @@
 //! The processor registers that EL1 code reads, the identity of the
-//! Cortex-A76, and the halt of the executing CPU.
+//! Cortex-A76, the wait for an interrupt and the halt of the executing CPU.
 //!
 //! Feature: krepi.platform.qemu-virt-boot
 //! Feature: krepi.platform.pi5-boot
@@ -19,6 +19,9 @@ pub const MIDR_PART_MASK: u64 = 0xff00_fff0;
 /// The identifying bits of a Cortex-A76: implementer `0x41` (Arm) and part
 /// number `0xd0b`.
 pub const MIDR_CORTEX_A76: u64 = 0x4100_d0b0;
+
+/// The bit of `ISR_EL1` that is set while an IRQ is pending.
+const IRQ_PENDING: u64 = 1 << 7;
 
 /// The exception level that the CPU executes at, from `CurrentEL`: 1 for the
 /// kernel.
@@ -117,6 +120,31 @@ pub fn cpacr() -> u64 {
     // the condition flags.
     unsafe { asm!("mrs {}, cpacr_el1", out(reg) value, options(nomem, nostack, preserves_flags)) };
     value
+}
+
+/// Whether an IRQ is pending for the executing CPU, masked or not: the bit `I`
+/// of the interrupt status register `ISR_EL1`.
+pub fn irq_pending() -> bool {
+    let value: u64;
+    // SAFETY: `ISR_EL1` is readable at EL1. The read acknowledges no
+    // interrupt, has no side effect and touches no memory, the stack or the
+    // condition flags. The asm is not marked pure or `nomem`, so that the
+    // compiler neither merges two reads nor moves one before the writes of the
+    // timer and of the interrupt controller that precede it.
+    unsafe { asm!("mrs {}, isr_el1", out(reg) value, options(nostack, preserves_flags)) };
+    value & IRQ_PENDING != 0
+}
+
+/// Waits with `WFI` until an interrupt is pending for the executing CPU, which
+/// ends the wait also while it is masked, or another event of the CPU ends it.
+/// It takes no interrupt itself.
+pub fn wait_for_interrupt() {
+    // SAFETY: `WFI` only suspends the CPU; EL2 traps it only with
+    // `HCR_EL2.TWI`, which no entry of krepi sets. It touches no memory, the
+    // stack or the condition flags. The asm is not `nomem`, so the compiler
+    // keeps the memory accesses before it, such as the end of an interrupt,
+    // before it.
+    unsafe { asm!("wfi", options(nostack, preserves_flags)) };
 }
 
 /// Masks every exception of the executing CPU and waits forever: the end of
