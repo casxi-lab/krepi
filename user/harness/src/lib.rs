@@ -81,6 +81,10 @@ pub const NUMBER: u64 = 0x800c;
 /// which the image changes the saved context of the calling process, unless
 /// that is the control, so that `validate` refuses it at the return.
 pub const REFUSE: u64 = 0x800d;
+/// The diagnostic operation of the test image `dispatch` that gives in `x0` the
+/// failed checks of the kernel root, 0 while it is as at its first return, and
+/// in `x1` the number of the entries by an `SVC` so far, this one among them.
+pub const STATE: u64 = 0x800e;
 /// What an `SVC` that is not a call gets in `x0`; no status of the ABI.
 pub const NOT_A_CALL: u64 = u64::MAX;
 /// What the test image `context-validate` returns for a field of a fault
@@ -373,6 +377,32 @@ mod bare {
         (first, second)
     }
 
+    /// The call `SVC #IMMEDIATE` with `registers` in `x0` to `x8`: the `x0` to
+    /// `x5` that the kernel returns.
+    pub fn svc<const IMMEDIATE: u16>(registers: [u64; 9]) -> [u64; 6] {
+        let [mut x0, mut x1, mut x2, mut x3, mut x4, mut x5, x6, x7, x8] = registers;
+        // SAFETY: no operation that the kernel has reads or writes the memory
+        // of the program by a call; the kernel returns after the `SVC` with
+        // every register as the call left it but `x0` to `x5`.
+        unsafe {
+            asm!(
+                "svc #{immediate}",
+                immediate = const IMMEDIATE,
+                inlateout("x0") x0,
+                inlateout("x1") x1,
+                inlateout("x2") x2,
+                inlateout("x3") x3,
+                inlateout("x4") x4,
+                inlateout("x5") x5,
+                in("x6") x6,
+                in("x7") x7,
+                in("x8") x8,
+                options(nostack),
+            );
+        }
+        [x0, x1, x2, x3, x4, x5]
+    }
+
     /// Ends the case: the kernel writes `CASXI_RESUMED` and halts.
     pub fn finish() -> ! {
         // SAFETY: the call passes its values in registers and does not
@@ -427,7 +457,7 @@ mod bare {
 }
 
 #[cfg(target_os = "none")]
-pub use bare::{call, check, counter, finish, mapped};
+pub use bare::{call, check, counter, finish, mapped, svc};
 
 #[cfg(test)]
 mod tests {
