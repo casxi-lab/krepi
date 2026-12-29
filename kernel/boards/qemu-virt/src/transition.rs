@@ -36,8 +36,7 @@
 //! - **References.** The kernel root, the write-set buffers and the working
 //!   copies of the dispatch are in statics, since no frame of the kernel
 //!   outlives a return to EL0. Only `lend` forms references to them, for one
-//!   entry of the core at a time; `exception` forms one to the saved context
-//!   of the thread that made the entry, which ends before the core is entered.
+//!   entry of the core at a time, or for the image before the core is entered.
 //!   The statics belong to the boot CPU, the one CPU that runs, so nothing
 //!   orders them against another CPU.
 
@@ -203,21 +202,15 @@ static mut WORKING: Working = Working::empty();
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 static LOWER: AtomicU64 = AtomicU64::new(0);
 
-/// The saved context of the thread that returned to EL0 last, none before the
-/// first return.
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
-static CONTEXT: AtomicPtr<Context> = AtomicPtr::new(ptr::null_mut());
-
-/// Lends the kernel root and the state of the CPU to `compose` for one entry of
-/// the core, with the interrupts of the CPU masked, and gives what it returns,
-/// which holds no borrow of either by the signature.
+/// Lends the kernel root and the state of the CPU to `compose`, for one entry of
+/// the core or for `serve` of [`exception`], with the interrupts of the CPU
+/// masked, and gives what it returns, which holds no borrow of either by the
+/// signature.
 ///
 /// # Panics
 ///
 /// Panics with `kernel state missing` before [`first_return`] or
-/// `percpu::install`, and in a call from `compose`. It cannot see a call from
-/// `serve` of [`exception`], which holds a reference into the kernel root, so
-/// it is private to this module.
+/// `percpu::install`, and in a call from `compose`.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>) -> R) -> R {
     let lent = percpu::enter_masked(|record| {
@@ -230,9 +223,8 @@ fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>) -> R) ->
         // to the three. `enter_masked` runs it for one caller at a time and
         // gives a call from inside it none, and there is one CPU. The
         // references end with the closure, since `compose` takes them for any
-        // lifetime, so its result cannot hold one. The reference of
-        // `exception` to a saved context has ended by then, and the pointer to
-        // one that an earlier result held is not used any more.
+        // lifetime, so its result cannot hold one. The pointer to a saved
+        // context that an earlier result held is not used any more.
         let (root, buffers, working) =
             unsafe { (root.as_mut()?, buffers.as_mut()?, &mut *working) };
         let (ledger, queues) = record.parts_mut();
@@ -319,7 +311,6 @@ unsafe fn leave(given: Given) -> ! {
     let Some(plan) = execute(&mut Board, given) else {
         cpu::halt()
     };
-    CONTEXT.store(plan.context, Ordering::Relaxed);
     // SAFETY: every exception is masked, as the caller vouches. The plan is
     // the last that the core gave: `Context::validate` passed for its context
     // with the bounds of the EL0 window, nothing has written it or formed a
@@ -374,12 +365,12 @@ pub unsafe fn first_return(
 }
 
 /// The transition of an exception from EL0, for `el0_dispatch` of an image
-/// that made its first return with [`first_return`]. `serve` gets the saved
-/// context of the thread first and tells whether it has served the entry
-/// itself, as a test image serves a diagnostic call, for which the core has no
-/// operation; the core then settles the waits that have expired and composes
-/// the return again, with a new check of the context. It gets every other
-/// entry.
+/// that made its first return with [`first_return`]. `serve` gets the kernel
+/// root first, which holds the saved context of the thread, and tells whether
+/// it has served the entry itself, as a test image serves a diagnostic call,
+/// for which the core has no operation; the core then settles the waits that
+/// have expired and composes the return again, with a new check of the context.
+/// It gets every other entry.
 ///
 /// # Panics
 ///
@@ -394,14 +385,9 @@ pub unsafe fn exception(
     vector: u64,
     esr: u64,
     far: u64,
-    serve: impl FnOnce(&mut Context) -> bool,
+    serve: impl FnOnce(&mut KernelRoot<'static>) -> bool,
 ) -> ! {
-    let context = CONTEXT.load(Ordering::Relaxed);
-    // SAFETY: the pointer is null or that of the last return, in the kernel
-    // root, to which no reference exists between two calls of `lend`;
-    // `__el0_entry` has written the context through the same pointer. The
-    // reference ends with `serve`, before the core is entered.
-    let served = unsafe { context.as_mut() }.is_some_and(serve);
+    let served = lend(|root, _| serve(root));
     let event = event(&mut Board, vector, esr, far, served);
     let given = transition(&mut Board, event);
     // SAFETY: as the caller vouches; `given` is the last result of the core.

@@ -15,8 +15,8 @@ use krepi_arch::exception::Frame;
 use krepi_arch::{cpu, percpu};
 use krepi_kernel::address_space::{Asids, ROOT_STACK_TOP};
 use krepi_kernel::capabilities::Tables;
-use krepi_kernel::capabilities_rig::{self, Process};
-use krepi_kernel::creation::Buffers;
+use krepi_kernel::capabilities_rig;
+use krepi_kernel::creation::{Buffers, Process};
 use krepi_kernel::objects::{
     CapabilityEntry, ObjectError, ObjectSlot, ObjectTable, ProcessSlot, Storage,
 };
@@ -62,6 +62,9 @@ static mut ROOT: MaybeUninit<Result<KernelRoot<'static>, ObjectError>> = MaybeUn
 /// The write-set buffer and the audit counters of the CPU, zeroed: an empty
 /// buffer and counters of 0, as the module `creation` states.
 static mut BUFFERS: MaybeUninit<Buffers> = MaybeUninit::zeroed();
+
+/// The process of the root, which [`boot_root`] writes before its first return.
+static mut PROCESS: Option<Process> = None;
 
 // The entry of the image, the cold entry.
 global_asm!(
@@ -196,7 +199,7 @@ fn boot_root(boot: Boot<1>) -> ! {
     // table pool of the same range.
     let process = unsafe { root::boot(kernel, buffers, &parts, published) };
     let (pool, slot, generation) = process.parts();
-    let caller = Process {
+    let caller = capabilities_rig::Process {
         pool,
         slot,
         generation,
@@ -211,6 +214,8 @@ fn boot_root(boot: Boot<1>) -> ! {
         first.ttbr0 >> 48
     ));
     common::check("root-capabilities", &capabilities);
+    // SAFETY: only the boot CPU runs, and nothing has read the static yet.
+    unsafe { PROCESS = Some(process) };
     irq::init();
     // SAFETY: the image calls it once, on CPU 0, the only CPU that runs, with
     // every exception masked since the cold entry; `root::boot` gave the process
@@ -228,14 +233,21 @@ fn boot_root(boot: Boot<1>) -> ! {
 extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
     // SAFETY: `__el0_entry` calls this function with the three arguments of the
     // entry and with every exception masked.
-    unsafe { transition::exception(vector, esr, far, |context| serve(vector, esr, &context.x)) }
+    unsafe { transition::exception(vector, esr, far, |kernel| serve(kernel, vector, esr)) }
 }
 
-/// Serves the entry from EL0 at `vector` with `esr` and the registers `x` when
-/// it is a call of the harness, and tells whether it was one.
-fn serve(vector: u64, esr: u64, x: &[u64; 31]) -> bool {
+/// Serves the entry from EL0 at `vector` with `esr` when it is a call of the
+/// harness, whose registers are in the saved context of the root's thread in
+/// `kernel`, and tells whether it was one.
+fn serve(kernel: &mut KernelRoot<'static>, vector: u64, esr: u64) -> bool {
+    // SAFETY: only the boot CPU runs, and `boot_root` wrote the static before
+    // the first entry from EL0.
+    let process = unsafe { PROCESS };
+    let Some(root) = process.and_then(|process| kernel.first_return(process, el0::CPU)) else {
+        return false;
+    };
     let mut bytes = [0; 16];
-    match el0::call(vector, esr, x, &mut bytes) {
+    match el0::call(vector, esr, &root.context.x, &mut bytes) {
         Some(Call::Check(name, mask)) => {
             el0::report(name, mask);
             true
