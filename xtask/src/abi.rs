@@ -12,10 +12,12 @@
 //!
 //! It finds slips, not a change that is made to pass it: it reads names, and not
 //! what a `use`, an alias, a macro or a `cfg` makes of them, nor which file a
-//! module takes. It does not read `accept` or the code that uses a constant, and
-//! compares the `results`, the `rights` and the `errors` of an operation with no
-//! code. The host tests of `dispatch` run `syscall`, `code` and the function of
-//! each component, whatever their text is; the rest is left to review.
+//! module takes. It does not read `accept`, the code that uses a constant or a
+//! right of the core outside the one `impl Rights` of its file, and compares the
+//! `results`, the `rights` and the `errors` of an operation and the mark
+//! `internal` of an error with no code. The host tests of `dispatch` run
+//! `syscall`, `code` and the function of each component, whatever their text is;
+//! the rest is left to review.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

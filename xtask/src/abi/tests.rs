@@ -83,12 +83,13 @@ fn a_change_of_a_place_fails_at_its_line() {
             VERSION: u64 = 1 ~ VERSION: u64 = 2 ~ 2 ~ 1
             ",
         ),
-        // The value of a status; the status of an error, that of one in an
-        // operation, the component of one that it carries; another `match`, and
-        // a statement and a method after a `match`.
+        // The type and the value of a status; the status of an error, that of one
+        // in an operation, the component of one that it carries; another `match`,
+        // and a statement and a method after a `match`.
         (
             STATUSES,
             r"
+            code(self) -> u64 ~ code(self) -> u32 ~ u32 ~ u64
             PeerClosed => 13 ~ PeerClosed => 12 ~ 12 ~ 13
             LedgerError::LoanDepth => Status::NoCapacity ~ LedgerError::LoanDepth => Status::InvalidState ~ InvalidState ~ NoCapacity
             Request::SpawnCommit => Status::InvalidState ~ Request::SpawnCommit => Status::Overflow ~ Overflow ~ InvalidState

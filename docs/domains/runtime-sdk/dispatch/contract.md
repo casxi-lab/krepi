@@ -1144,7 +1144,7 @@ The dispatch refuses a call with three statuses of the ABI, which the
   A source that a revocation withdraws is never usable again, and once it is
   gone the same call gets `INVALID_HANDLE`. A free slot stays free until the
   caller fills it: once a process runs, only its own calls fill a slot of its
-  table, each a slot that the call names
+  table, each a slot that the caller has named
   ([internal choices](../../../security.md#internal-choices)). `close` and
   `revoke` give `INVALID_STATE` for `RevocationPending` alone.
 

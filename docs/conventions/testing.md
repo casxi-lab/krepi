@@ -248,10 +248,12 @@ The steps are:
     not a change that is made to pass it: it reads names, and not what a
     `use`, an alias, a macro or a `cfg` makes of them, nor which file a
     module takes, and it does not read `accept` or the code that uses a
-    constant. The host tests of the module `dispatch` run `syscall`,
-    `Status::code` and the status of every error. The results, the rights
-    and the errors of an operation are compared with no code: they are left
-    to review;
+    constant. Of the rights of the core it reads those of the `impl Rights`
+    of `kernel/src/capabilities.rs`, and none that another `impl` adds. The
+    host tests of the module `dispatch` run `syscall`, `Status::code` and
+    the status of every error. The results, the rights and the errors of an
+    operation and the mark `internal` of an error are compared with no code:
+    they are left to review;
 11. `workflows`: every `.yml` or `.yaml` file below `.github/workflows/` is
     YAML without anchors, aliases, merge keys, repeated keys or characters
     that YAML parsers read differently, and never mentions
