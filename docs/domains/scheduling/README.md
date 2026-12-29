@@ -310,11 +310,12 @@ of its time slice left, of its credit or of its period; a system call that
 returns to its caller changes neither the start nor the deadline of its
 dispatch. Required counterexamples: each of the four limits deciding the
 deadline in turn, an interrupt before the deadline, a thread of a higher
-class made ready by a system call and by the expiry of a sleep, a late
-stop. Environments: host tests with the frozen vectors of the prototype's
-round robin and budget scheduler, each with the times that it passes; QEMU
-runs in which a thread of a higher class that the timer makes ready
-preempts a thread that loops at EL0.
+class made ready by a system call and by the expiry of a sleep, a thread
+that makes system calls without pause, a late stop. Environments: host
+tests with the frozen vectors of the prototype's round robin and budget
+scheduler, each with the times that it passes; QEMU runs in which a thread
+of a higher class that the timer makes ready preempts a thread that loops
+at EL0.
 
 ## Synchronous budget lending
 

@@ -135,6 +135,51 @@ code or assembly. Those layers need a method chosen for the real primitives,
 and every connection that is not proved stays an open obligation. An item is
 never moved into the trusted boundary to close a gap.
 
+### Composition conditions
+
+A proof about one function says nothing yet about the path that calls it. A
+composition proves a path only when both of these conditions hold as well,
+and otherwise the path keeps its open obligation:
+
+- For every call, the conditions under which the callee reaches no failing
+  `unwrap`, `expect` or `debug_assert!` are stated, and the proof of the
+  caller establishes them.
+- The invariants on which the path relies are preserved by every action that
+  its environment may take meanwhile: other components, other CPUs, devices
+  and the firmware. An action that can break an invariant is excluded by an
+  argument, not by leaving it out.
+
+### From sequential to concurrent proofs
+
+The sequential proofs are written so that the proofs for several CPUs add the
+connection to locks and publication and rewrite no sequential conclusion. A
+specification therefore states a change of shared state as a transaction that
+only the holder of the token of that state executes
+([multicore by design](architecture.md#multicore-by-design)). On one CPU the
+only executor holds every token; on several CPUs it remains to prove that the
+real locks provide it. The protocols of ownership, of the accounts and of
+reclamation keep apart what has not been requested, what is in flight and
+what is complete.
+
+The concurrent proofs (planned) then show, for the code that runs:
+
+- the guards of the real locks give the exclusive access that a token stands
+  for;
+- the real atomics and barriers give the publication that the protocols
+  assume
+  ([synchronization and memory order](conventions/smp.md#s2-synchronization-and-memory-order));
+- no IRQ path takes a transaction lock that the code it interrupted may hold;
+- scheduling, cancellation, budget lending, TLB invalidation and the reuse of
+  pages and objects, as the kernel performs them, are steps of the protocols.
+
+Each lock primitive is also checked by itself under weak memory (planned).
+Before a proof reaches into atomics, `unsafe` code or assembly, the real
+primitives are tried with the candidate tools, both their extraction and
+their semantics, and the model of the architecture and its memory that the
+proof takes is one that can be checked. A layer may be proved with another
+tool; its result still has to come with an explicit correspondence to the
+contract of the layer above.
+
 ## Layout
 
 | Path | Content | Status |
@@ -4475,7 +4520,12 @@ For kernel state, the specification states identity (pool, slot, generation
 and rights together), lifetime (which states are terminal and which
 transitions they allow), the frame of each operation for success and for
 failure, budget accounting including overshoot that preemption causes, and
-reclamation conditions, each tied to a real acknowledgement.
+reclamation conditions, each tied to a real acknowledgement. How many items
+are allocated, how many have not finished their termination and how many still
+admit work are three quantities, each with a definition of its own.
+Discarding a write set restores kernel memory and nothing else: an effect
+outside it is never taken as undone, and the specification states what
+becomes of it.
 
 ## Test vectors
 
@@ -5328,6 +5378,29 @@ points it covers, its open obligations and these trusted items. A result
 obtained on a host, on QEMU or on a board, and a proof of an earlier
 configuration, is never upgraded by a later theorem.
 
+## Release declaration
+
+No release has been declared yet. Besides what the
+[trusted boundary](#trusted-boundary) asks it to name, a release declaration
+requires, for its commit:
+
+- a run of the whole gate that was forced and left nothing out because of the
+  paths that a change touched, whose record
+  `cargo xtask formal receipt --require-fresh` accepts
+  ([current and fresh records](#current-and-fresh-records)), and no planned
+  statement;
+- the host tests, the builds of the images and the QEMU runs that concern it,
+  besides the proof gate;
+- a comparison, item by item, of the configuration of the
+  [extraction](#extraction) with the release profile that builds the image,
+  which lists each difference with the reason why the proofs still speak
+  about the code in the image. A difference that the comparison does not list
+  voids the declaration;
+- one more check of the declared set of targets, on the head that is about to
+  be merged, by the comparator and by an external checker, in the newest
+  version of it that supports the pinned Lean, and on the same day a review
+  of the security advisories of Lean, Aeneas and Charon.
+
 ## Code shapes and the provable subset
 
 `verification/qualification/` holds a small crate of the code shapes that
@@ -5423,7 +5496,10 @@ function is admitted without a proof as a legacy function. Every production
 function of the kernel workspace is instead in the `proves` or `unclosed`
 list of a target or covered by an open obligation that the contract of its
 component lists, and `cargo xtask formal check` holds the inventory of
-these functions against both. It runs no tool and proves nothing.
+these functions against both. It runs no tool and proves nothing. Admitting a
+function to `proves` also takes a review of its contract, of what the change
+affects and of the closure of what the function depends on; proving its
+theorems again does not replace that review.
 
 The inventory reads every tracked `.rs` file below `kernel/`, build
 scripts included, and parses it with `syn`. Its roots are the sources of
