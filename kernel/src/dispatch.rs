@@ -1,15 +1,17 @@
 //! The dispatch of system calls: the decoding of a call from EL0 into the
 //! operation that it names with the values of its arguments, or its refusal
-//! with a status, and the status of each error of an operation.
+//! with a status; the status of each error of an operation; and the
+//! composition of a transition, from an exception taken from EL0, a pending
+//! interrupt or a wake to the return to EL0, the wait of the CPU or the halt.
 //!
 //! Feature: krepi.kernel.dispatch
 //!
 //! The rules are those of the dispatch component's contract,
 //! `docs/domains/runtime-sdk/dispatch/contract.md`, in its sections Operation
-//! numbers and versions, Rejection and Errors. The module is in layer 9 of the
-//! module order of the core and keeps no state. [`syscall`] writes nothing, so
-//! a refused call changes nothing. The composition of a transition, which
-//! makes the operation, is planned.
+//! numbers and versions, Rejection, Errors, Results and Composition of a
+//! transition. The module is in layer 9 of the module order of the core and
+//! keeps no state. [`syscall`] writes nothing, so a call that it refuses changes
+//! only the registers of its result.
 //!
 //! The dispatch table is the `match` of [`syscall`], written from the inventory
 //! of the operations, `kernel/abi/inventory.toml`, with an arm for each row. An
@@ -17,14 +19,50 @@
 //! from `x0`, and ends with a call of `accept`, which makes the checks that
 //! follow the table. The table has no diagnostic number, in no image.
 //!
+//! [`entry()`] makes a transition. It settles the waits whose deadline has
+//! passed, then handles its event, for a system call with the operation and its
+//! result, and ends with [`compose_return`], which gives the thread that runs.
+//! [`start`] gives the root its first dispatch before any transition. The core
+//! gives its result as a value, a [`Transition`], and the board executes it.
+//!
+//! Each settlement, the operation, the stop of a dispatch and the choice of the
+//! next is a transaction of its own. Every one that this module composes ends
+//! exactly once, with `finish`, which writes the buffer and the copies back or
+//! discards them all, on each path, also after the first entry that fails; so
+//! each begins with an empty buffer and empty copies. `creation::spawn_segment`
+//! ends its own.
+//!
+//! State: [`Working`], the copies of the modules `ipc` and `waits`, is per-CPU,
+//! as `creation::Buffers` is: only the CPU that it belongs to uses it, and it is
+//! empty between two transactions.
+//!
 //! The module follows the provable Rust subset
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the
 //! component's proof path (`docs/domains/runtime-sdk/dispatch/proof.md`). No
 //! arm of the table returns early and no statement follows the `match`, since
 //! the pinned tools translate what follows a `match` that has a `return` in an
-//! arm once for each arm.
+//! arm once for each arm. The kernel root goes whole only to the entries that
+//! compose several components, [`entry()`] with its body, [`compose_return`],
+//! [`start`] and `creation::spawn_segment`; every other function takes the parts
+//! that it uses.
+
+// The code shapes of the proof path write a `match` where Clippy suggests a
+// combinator. The functions take the parts of the root and the arguments of
+// their rules one by one.
+#![allow(
+    clippy::manual_filter,
+    clippy::manual_map,
+    clippy::match_like_matches_macro,
+    clippy::question_mark,
+    clippy::redundant_pattern_matching,
+    clippy::single_match,
+    clippy::too_many_arguments
+)]
 
 mod call;
+mod entry;
+mod operations;
+mod returns;
 mod status;
 
 #[cfg(test)]
@@ -33,11 +71,260 @@ mod tests;
 pub(crate) use call::Call;
 pub(crate) use status::Status;
 
+use crate::address_space::{EL0_END, EL0_START};
+use crate::capabilities::Tables;
+use crate::context::{Bounds, Context, ContextError};
+use crate::creation::Buffers;
+use crate::ipc::{Codes, IpcCopies, IpcError};
+use crate::ledger::Ledger;
+use crate::objects::{FaultPoint, ObjectTable};
+use crate::scheduler::{self, RunQueues, SchedulerError};
+use crate::waits::WaitCopies;
+use crate::{CallTables, KernelRoot, THREADS};
+
 /// The major version of the ABI that the kernel serves.
 pub(crate) const VERSION: u64 = 1;
 
 /// The number of the argument registers, `x0` to `x5`.
 const ARGUMENTS: usize = 6;
+
+/// The codes of the outcomes of a wait, which its completion writes in `x0`:
+/// those of the statuses of the same names, and for a refused delivery those of
+/// the errors of the module `ipc`.
+const CODES: Codes = Codes {
+    success: Status::Ok.code(),
+    timeout: Status::TimedOut.code(),
+    peer_closed: Status::PeerClosed.code(),
+    revoked: Status::Revoked.code(),
+    stale_reference: Status::ObjectGone.code(),
+    loan_depth: Status::NoCapacity.code(),
+};
+
+/// The copies of the modules `ipc` and `waits` for the write set in progress of
+/// one CPU. Its fields are private.
+pub struct Working {
+    /// The copies of the module `ipc`.
+    ipc: IpcCopies,
+    /// The copies of the module `waits`.
+    waits: WaitCopies,
+}
+
+impl Working {
+    /// `Working::empty()`: copies that hold nothing. They are not all zero,
+    /// since the reply record of a new thread has the generation 1, so zeroed
+    /// storage does not hold them. An image initializes a static with the value,
+    /// whose 61,072 bytes are most of a boot stack.
+    pub const fn empty() -> Working {
+        Working {
+            ipc: IpcCopies::new(),
+            waits: WaitCopies::new(),
+        }
+    }
+}
+
+/// The state of the executing CPU, which the board lends for one entry, with
+/// interrupts masked.
+pub struct Cpu<'a> {
+    /// The logical number of the CPU.
+    pub number: u32,
+    /// Its budget ledger.
+    pub ledger: &'a mut Ledger,
+    /// Its scheduler record.
+    pub queues: &'a mut RunQueues,
+    /// Its write-set buffer and its audit counters.
+    pub buffers: &'a mut Buffers,
+    /// Its copies of the modules `ipc` and `waits`.
+    pub working: &'a mut Working,
+}
+
+/// What starts a transition. An interrupt is the number that the board has
+/// acknowledged, or none for a special one, which is not acknowledged; no rule
+/// of the core reads it yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// An exception taken from EL0.
+    Exception {
+        /// The number of the vector.
+        vector: u64,
+        /// `ESR_EL1`.
+        esr: u64,
+        /// `FAR_EL1`, for the record of a user fault, which is planned.
+        far: u64,
+        /// For an IRQ, the interrupt.
+        interrupt: Option<u32>,
+    },
+    /// An interrupt that the board found pending before a return, for the thread
+    /// of that return, whose saved context is complete.
+    Pending {
+        /// The interrupt.
+        interrupt: Option<u32>,
+    },
+    /// The wake of an idle CPU.
+    Wake {
+        /// The interrupt that woke it.
+        interrupt: Option<u32>,
+    },
+}
+
+/// The result of a transition, which the board executes.
+pub enum Transition<'r> {
+    /// The return of a thread to EL0.
+    Return(ReturnPlan<'r>),
+    /// The CPU has no thread to run and waits for an interrupt.
+    Wait {
+        /// The time at which it wakes at the latest, or none.
+        deadline: Option<u64>,
+    },
+    /// The halt of the system. Until the module `lifecycle` has the end of a
+    /// process, every user fault and every refused context gives it. The others
+    /// are broken premises of the core, which no normal build meets: an
+    /// exception at another vector than those of EL0, or with no dispatch; a
+    /// thread that runs or is chosen without a process, an address space or a
+    /// segment of the table pool; and a transaction that belongs to no call and
+    /// fails, the settlement of an expired wait, the stop of a dispatch or the
+    /// choice of the next.
+    Halt,
+}
+
+/// The return of a thread to EL0.
+pub struct ReturnPlan<'r> {
+    /// The saved context of the thread, which `Context::validate` accepted.
+    pub context: &'r mut Context,
+    /// The value of `TTBR0_EL1` for the address space of its process, whose CPU
+    /// record holds the CPU.
+    pub ttbr0: u64,
+    /// The deadline of its dispatch, for which the timer is armed.
+    pub deadline: u64,
+}
+
+/// `entry(root, cpu, event, now)`: one transition at the time `now`, which the
+/// board read once at its start. It settles every wait whose deadline is not
+/// later than `now`; it handles the event, for a system call with its operation
+/// and the result in the saved context of its caller; and it composes the
+/// return. An error of the call or of its write set is the status of the call.
+/// It gives [`Transition::Halt`] for the events and the failures named there,
+/// and then takes no further step.
+pub fn entry<'r>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    event: Event,
+    now: u64,
+) -> Transition<'r> {
+    entry::transition(root, cpu, event, now, FaultPoint::NONE)
+}
+
+/// `compose_return(root, cpu, now)`: the end of a transition. It stops the
+/// dispatch whose deadline is not later than `now` or whose reschedule flag is
+/// set; without a dispatch it chooses the next thread, each in a write set of
+/// its own; and it gives the return of the thread that runs, which has joined
+/// the CPU to its address space, or the wait of a CPU without one, or the halt.
+pub(crate) fn compose_return<'r>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    now: u64,
+) -> Transition<'r> {
+    let bounds = match window() {
+        Ok(bounds) => bounds,
+        Err(_) => return Transition::Halt,
+    };
+    let selected = returns::select(
+        &mut root.objects,
+        &mut root.capabilities,
+        &mut root.slots.contexts,
+        root.calls,
+        cpu,
+        &bounds,
+        now,
+    );
+    if !selected {
+        return Transition::Halt;
+    }
+    match scheduler::running(cpu.queues) {
+        Some(running) => returns::plan(root.tables, root.slots, running, cpu.number, &bounds),
+        None => Transition::Wait {
+            deadline: scheduler::timer(cpu.queues),
+        },
+    }
+}
+
+/// `start(root, cpu, now)`: the first dispatch of the CPU, which the boot wiring
+/// asks for once, after the boot of the root and before its first return. It is
+/// `scheduler::choose` in a write set of its own and gives the deadline of the
+/// dispatch. It gives the error of `choose`, `InvalidState` for a CPU with a
+/// dispatch among them, and `InvalidState` as well when no thread is ready. After
+/// an error the boot wiring halts.
+pub fn start(
+    root: &mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    now: u64,
+) -> Result<u64, SchedulerError> {
+    let bounds = match window() {
+        Ok(bounds) => bounds,
+        Err(_) => return Err(SchedulerError::InvalidState),
+    };
+    returns::choose(
+        &mut root.objects,
+        &mut root.capabilities,
+        &mut root.slots.contexts,
+        root.calls,
+        cpu,
+        &bounds,
+        now,
+    )?;
+    match scheduler::running(cpu.queues) {
+        Some(running) => Ok(running.deadline),
+        None => Err(SchedulerError::InvalidState),
+    }
+}
+
+/// The bounds of every saved context, the EL0 window for the code and for the
+/// stack. `Bounds::new` accepts these constants, as a host test checks, so no
+/// caller meets the error.
+fn window() -> Result<Bounds, ContextError> {
+    let length = EL0_END - EL0_START;
+    Bounds::new(EL0_START, length, EL0_START, length)
+}
+
+/// Whether an entry passed.
+fn succeeded<T, E>(result: &Result<T, E>) -> bool {
+    match result {
+        Ok(_) => true,
+        Err(_) => false,
+    }
+}
+
+/// The end of the write set in progress, which every transaction of this module
+/// makes exactly once: when its entries passed, the write-back at the
+/// fault-injection point `point`, and otherwise the discard. After an error,
+/// that of the write-back, it is discarded too, so the buffer and the copies
+/// are empty in each case.
+fn finish(
+    objects: &mut ObjectTable<'_>,
+    tables: &mut Tables,
+    contexts: &mut [Context; THREADS],
+    calls: &mut CallTables,
+    cpu: &mut Cpu<'_>,
+    bounds: &Bounds,
+    passed: bool,
+    point: FaultPoint,
+) -> Result<(), IpcError> {
+    cpu.working.ipc.finish(
+        &mut calls.ipc,
+        &mut calls.waits,
+        &mut cpu.working.waits,
+        tables,
+        cpu.queues,
+        cpu.ledger,
+        objects,
+        &mut cpu.buffers.buffer,
+        &mut cpu.buffers.audit,
+        contexts,
+        bounds,
+        &CODES,
+        passed,
+        point,
+    )
+}
 
 /// `syscall(immediate, registers)`: the operation of the system call with the
 /// immediate of its `SVC` and the registers `x0` to `x8`, or the status of the
@@ -46,8 +333,6 @@ const ARGUMENTS: usize = 6;
 /// `x8` (`UnsupportedOperation`); `x6` is 0, and then each argument register
 /// that the operation does not use (`InvalidArgument`). The arms compare all 64
 /// bits of `x8`, so the number 0 and a value above 16 bits have no row.
-// Called by the composition of a transition, which is planned.
-#[allow(dead_code)]
 pub(crate) fn syscall(immediate: u16, registers: &[u64; 9]) -> Result<Call, Status> {
     if immediate != 0 {
         return Err(Status::UnsupportedOperation);

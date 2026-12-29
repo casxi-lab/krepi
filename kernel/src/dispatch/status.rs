@@ -23,9 +23,6 @@ use crate::scheduler::SchedulerError;
 use crate::waits::WaitsError;
 
 /// A status, which a call gets in `x0`.
-// Those that no error has are of the results of a call, whose writing is
-// planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Status {
     /// Success.
@@ -65,9 +62,7 @@ pub(crate) enum Status {
 
 impl Status {
     /// `code()`: the value of the status in `x0`. No status has the value 12.
-    // Called by the writing of the results of a call, which is planned.
-    #[allow(dead_code)]
-    pub(crate) fn code(self) -> u64 {
+    pub(crate) const fn code(self) -> u64 {
         match self {
             Status::Ok => 0,
             Status::PermissionDenied => 1,
@@ -90,10 +85,10 @@ impl Status {
 
 /// The operation that made a request to the module `loader`, for its error whose
 /// status depends on the operation.
-// Built by the composition of the first, which is planned, as is the second.
+// `SpawnCommit` is built by the composition of `spawn_commit`, which is planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Request {
+pub(super) enum Request {
     /// `spawn_segment`, which asks for the step of a segment.
     SpawnSegment,
     /// `spawn_commit`, which asks for the step of a commit.
@@ -116,7 +111,7 @@ fn of_objects(error: ObjectError) -> Status {
 }
 
 /// The status of an error of the module `capabilities`.
-pub(crate) fn of_capabilities(error: CapabilityError) -> Status {
+pub(super) fn of_capabilities(error: CapabilityError) -> Status {
     match error {
         CapabilityError::InvalidRights | CapabilityError::InvalidSlot => Status::InvalidArgument,
         CapabilityError::InvalidHandle
@@ -139,7 +134,7 @@ pub(crate) fn of_capabilities(error: CapabilityError) -> Status {
 }
 
 /// The status of an error of the module `waits`.
-pub(crate) fn of_waits(error: WaitsError) -> Status {
+pub(super) fn of_waits(error: WaitsError) -> Status {
     match error {
         WaitsError::InvalidBits | WaitsError::InvalidPosition => Status::InvalidArgument,
         WaitsError::InvalidHandle | WaitsError::NoCapability | WaitsError::StaleHandle => {
@@ -175,7 +170,7 @@ fn of_ledger(error: LedgerError) -> Status {
 }
 
 /// The status of an error of the module `scheduler`.
-pub(crate) fn of_scheduler(error: SchedulerError) -> Status {
+pub(super) fn of_scheduler(error: SchedulerError) -> Status {
     match error {
         SchedulerError::InvalidConfiguration
         | SchedulerError::WrongPool
@@ -186,9 +181,7 @@ pub(crate) fn of_scheduler(error: SchedulerError) -> Status {
 }
 
 /// The status of an error of the module `ipc`.
-// Called by the composition of an operation, which is planned.
-#[allow(dead_code)]
-pub(crate) fn of_ipc(error: IpcError) -> Status {
+pub(super) fn of_ipc(error: IpcError) -> Status {
     match error {
         IpcError::InvalidRights
         | IpcError::SelfTransfer
@@ -285,9 +278,7 @@ fn of_loader(error: loader::Error, request: Request) -> Status {
 }
 
 /// The status of an error of the module `creation` in an operation.
-// Called by the composition of an operation, which is planned.
-#[allow(dead_code)]
-pub(crate) fn of_creation(error: CreationError, request: Request) -> Status {
+pub(super) fn of_creation(error: CreationError, request: Request) -> Status {
     match error {
         CreationError::RootSlots | CreationError::InvalidState => Status::InvalidState,
         CreationError::Object(error) => of_objects(error),

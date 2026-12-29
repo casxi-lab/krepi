@@ -92,8 +92,6 @@ pub struct KernelRoot<'a> {
     /// The records of the slots that no component keeps itself.
     pub(crate) slots: &'a mut SlotTables,
     /// The records of the waits and of the calls.
-    // Read by the operations of the module dispatch, which is planned.
-    #[allow(dead_code)]
     pub(crate) calls: &'a mut CallTables,
 }
 
@@ -111,8 +109,6 @@ pub struct SlotTables {
 }
 
 /// The records of `ipc` and of `waits`. It is neither `Clone` nor `Copy`.
-// Read by the operations of the module dispatch, which is planned.
-#[allow(dead_code)]
 pub struct CallTables {
     /// The endpoint records and the reply records.
     pub(crate) ipc: Ipc,

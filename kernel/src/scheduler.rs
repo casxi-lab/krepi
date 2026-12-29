@@ -140,6 +140,17 @@ pub(crate) enum Selection {
     Idle(Option<u64>),
 }
 
+/// What `running` gives of the dispatch that runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Running {
+    /// The current thread.
+    pub(crate) thread: ObjectRef,
+    /// The deadline of its dispatch.
+    pub(crate) deadline: u64,
+    /// The reschedule flag.
+    pub(crate) flag: bool,
+}
+
 /// The state of a thread in the scheduling state of its slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RunState {
@@ -358,6 +369,27 @@ pub(crate) fn enqueue(
     readiness::enqueue(queues, thread, thread_slot, credit)
 }
 
+/// `running()`: the current thread with the deadline of its dispatch and the
+/// reschedule flag, as the copies give them, or none for a CPU without a
+/// dispatch. It writes nothing.
+pub(crate) fn running(queues: &RunQueues) -> Option<Running> {
+    let record = copies::record(queues);
+    match record.current {
+        Some(dispatch) => Some(Running {
+            thread: dispatch.thread,
+            deadline: dispatch.deadline,
+            flag: record.flag,
+        }),
+        None => None,
+    }
+}
+
+/// `timer()`: the timer deadline, as the copies give it: that of the dispatch,
+/// or the wake time of an idle CPU, or none. It writes nothing.
+pub(crate) fn timer(queues: &RunQueues) -> Option<u64> {
+    copies::record(queues).timer
+}
+
 /// `choose(now, external)`: the selection on a CPU without a dispatch,
 /// `InvalidState` with one. From control to background, it takes the first
 /// thread of a run queue whose credit at `now` is above 0, passing over the
@@ -367,8 +399,6 @@ pub(crate) fn enqueue(
 /// external deadline $e$, also the timer deadline. Without one, the CPU is
 /// idle until the earlier of $p$, when a ready thread is throttled, and $e$.
 /// It stages the chosen slot, the slot before it and the record.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn choose(
     queues: &mut RunQueues,
     ledger: &Ledger,
@@ -396,8 +426,6 @@ pub(crate) fn choose(
 /// It clears the flag. It stages the thread slot, the slot of the last
 /// thread of the queue when the thread joins the tail and the record, with
 /// the items of `ledger::charge`.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn preempt(
     queues: &mut RunQueues,
     ledger: &mut Ledger,
@@ -419,8 +447,6 @@ pub(crate) fn preempt(
 /// current dispatch, `InvalidState` without one, charged as `preempt` does,
 /// with the thread at the tail of its queue with a whole time slice and the
 /// flag cleared. It stages the items of `preempt`.
-// Called by the module dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn yield_now(
     queues: &mut RunQueues,
     ledger: &mut Ledger,
