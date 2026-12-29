@@ -38,6 +38,7 @@ pub mod fdt;
 pub mod ipc;
 pub mod ipc_rig;
 pub mod ledger;
+pub mod loader;
 pub mod objects;
 pub mod page_tables;
 pub mod scheduler;
