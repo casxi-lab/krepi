@@ -193,7 +193,8 @@ its reply at EL1, through the test composition `ipc_rig`.
   and its outbox of completions: the module is written from the contract,
   whose error table states what each of its errors became.
 - The register form of the operations in `src/abi/ipc.rs` and the prototype's
-  operation numbers and statuses: the ABI inventory is to give those of krepi.
+  operation numbers and statuses: the ABI inventory gives the statuses of krepi
+  ([dispatch](dispatch.md)) and is to give the rest (planned).
 - The composition of the prototype's IPC with its waits, transfers and budgets
   outside the paths above: its tests are vectors of the waits contract, which
   the host tests of the module replay ([waits](waits.md#tests-carried-over)),
