@@ -243,7 +243,14 @@ The steps are:
     place must have, in the order of its source but for the errors, and
     reports the first that differs. So it also fails on a form that it does
     not know, and a change of the form or the order of these places changes
-    `xtask/src/abi.rs` too;
+    `xtask/src/abi.rs` too. The step finds slips,
+    not a change that is made to pass it: it reads names, and not what a
+    `use`, an alias, a macro or a `cfg` makes of them, nor which file a
+    module takes, and it does not read `accept` or the code that uses a
+    constant. The host tests of the module `dispatch` run `syscall`,
+    `Status::code` and the status of every error. The results, the rights
+    and the errors of an operation are compared with no code: they are left
+    to review;
 11. `workflows`: every `.yml` or `.yaml` file below `.github/workflows/` is
     YAML without anchors, aliases, merge keys, repeated keys or characters
     that YAML parsers read differently, and never mentions

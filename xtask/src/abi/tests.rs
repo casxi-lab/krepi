@@ -60,8 +60,8 @@ fn a_change_of_a_place_fails_at_its_line() {
     let tables = [
         // The dispatch table: a number, a version, the count of the registers, a
         // register, an operation; an arm less, one more, the last one; a pattern,
-        // a guard and a constant that the step does not know, and a check before
-        // the table.
+        // a guard and a constant that the step does not know, a check before the
+        // table, something after it, and the name of a parameter.
         (
             TABLE,
             r"
@@ -78,11 +78,14 @@ fn a_change_of_a_place_fails_at_its_line() {
             (1, 0x0013) ~ (1, 0x0013) if immediate == 0 ~ if ~ =>
             (1, 0x0013) ~ (1, REVOKE) ~ REVOKE ~ 0x0013
             if registers[7] != ~ if registers[8] == 0x8001 {\n        return Ok(Call::Yield);\n    }\n    if registers[7] != ~ 8 ~ 7
+            Err(Status::UnsupportedOperation),\n    } ~ Err(Status::UnsupportedOperation),\n    }.or(Ok(Call::Yield)) ~ . ~ }
+            syscall(immediate: u16 ~ syscall(number: u16 ~ number ~ immediate
             VERSION: u64 = 1 ~ VERSION: u64 = 2 ~ 2 ~ 1
             ",
         ),
         // The value of a status; the status of an error, that of one in an
-        // operation, the component of one that it carries; and another `match`.
+        // operation, the component of one that it carries; another `match`, and
+        // a statement and a method after a `match`.
         (
             STATUSES,
             r"
@@ -91,6 +94,9 @@ fn a_change_of_a_place_fails_at_its_line() {
             Request::SpawnCommit => Status::InvalidState ~ Request::SpawnCommit => Status::Overflow ~ Overflow ~ InvalidState
             Table(error) => of_page_tables ~ Table(error) => of_objects ~ of_objects ~ of_page_tables
             match error {\n        ObjectError ~ match *error {\n        ObjectError ~ * ~ error
+            ObjectError::InvalidState => Status::InvalidState,\n    } ~ ObjectError::InvalidState => Status::InvalidState,\n    };\n    Status::Ok ~ ; ~ }
+            LedgerError::LoanDepth => Status::NoCapacity,\n    } ~ LedgerError::LoanDepth => Status::NoCapacity,\n    }.max(Status::Ok) ~ . ~ }
+            Revoked => 15,\n        } ~ Revoked => 15,\n        }.max(1) ~ . ~ }
             ",
         ),
         // Constants of the inventory and of the core, one more, another item, and
@@ -117,12 +123,16 @@ fn a_change_of_a_place_fails_at_its_line() {
             VERSION: u64 = 1 ~ VERSION: u64 = 2 ~ 2 ~ 1
             CHECK: u64 = 0x8001 ~ CHECK: u64 = 0x8003 ~ 0x8003 ~ 0x8001
             FINISH: u64 = 0x8002 ~ FINISH: u64 = 0x8001 ~ 0x8001 ~ 0x8002
+            CHECK: u64 ~ CHECK: Word ~ Word ~ u64
             ",
         ),
         // Values of the core that the step does not know.
         (
             RIGHTS,
-            "GRANT: Rights = Rights(4 ~ GRANT: Rights = Rights(1 << 2 ~ << ~ )",
+            "
+            GRANT: Rights = Rights(4 ~ GRANT: Rights = Rights(1 << 2 ~ << ~ )
+            CREATE: Rights = Rights(16) ~ CREATE: Self = Self(16) ~ Self ~ Rights
+            ",
         ),
         (
             SEGMENTS,
@@ -148,7 +158,8 @@ fn a_change_that_shows_elsewhere_fails_there() {
     // What a change replaces and by what, the text at the line of the problem,
     // which is in the second file, and the problem.
     let tables = [
-        // An error in no row, a wildcard, an attribute, an error without an arm.
+        // An error in no row, a wildcard, an attribute, a constant of another
+        // module, an error without an arm.
         (
             STATUSES,
             STATUSES,
@@ -156,6 +167,7 @@ fn a_change_that_shows_elsewhere_fails_there() {
             IpcError::Cycle ~ IpcError::Knot ~ IpcError::Knot ~ `IpcError :: Knot` has no row
             TableError::OutOfTables ~ _ ~ _ => Status::Overflow ~ `_` has no row
             LedgerError::LoanDepth ~ #[cfg(test)]\n        LedgerError::LoanDepth ~ #[cfg(test)] ~ `# [ cfg ( test ) ] LedgerError :: LoanDepth` has no row
+            ObjectError::StaleReference ~ old::StaleReference ~ old::StaleReference ~ `old :: StaleReference` has no row
             WaitsError::WrongType => Status::WrongType,\n ~ ~ fn of_waits ~ no arm for `WrongType`
             ",
         ),
@@ -197,16 +209,63 @@ fn a_change_that_shows_elsewhere_fails_there() {
 }
 
 #[test]
-fn a_constant_that_is_not_there_once_fails() {
-    let ahead = "/// The CPU of the image, the boot CPU.";
-    let twice = format!("const CHECK: u64 = 0x8001;\n{ahead}");
-    for (file, from, to, what) in [
-        (SEGMENTS, "const READ: u64", "const R: u64", "const READ"),
-        (IMAGES, ahead, &*twice, "const CHECK"),
-    ] {
-        let problem = format!("{file}: not one `{what} : u64 =`");
-        assert_eq!(check(&edited(&[(file, from, to)])), Err(problem));
+fn a_name_that_is_not_once_in_its_place_fails() {
+    // What a change replaces and by what, and the problem of the file: a constant
+    // that is not there, one that is twice and one in a module; a function in a
+    // module, in a macro and in the `impl` of a trait; a right beside the others;
+    // and an arm without its arrow, after which nothing but the end is left.
+    let tables = [
+        (
+            SEGMENTS,
+            "const READ: u64 ~ const R: u64 ~ not one `const READ` in its place",
+        ),
+        (
+            IMAGES,
+            r"
+            /// The CPU of ~ const CHECK: u64 = 0x8001;\n/// The CPU of ~ not one `const CHECK` in its place
+            ",
+        ),
+        (
+            PROGRAMS,
+            "
+            pub const CHECK: u64 = 0x8001; ~ mod old { const CHECK: u64 = 0x8001; } ~ not one `const CHECK` in its place
+            ",
+        ),
+        (
+            TABLE,
+            r"
+            pub(crate) fn syscall(immediate: u16, registers: &[u64; 9]) ~ mod old { fn syscall() {} }\npub(crate) fn decode() ~ not one `fn syscall` in its place
+            ",
+        ),
+        (
+            STATUSES,
+            r"
+            fn of_ledger(error: LedgerError) ~ skip! { fn of_ledger() {} }\nfn ledger() ~ not one `fn of_ledger` in its place
+            impl Status { ~ impl Old for Status { ~ not one `impl Status {` in its place
+            pub(crate) fn code(self) ~ pub(crate) fn value(self) ~ not one `fn code` in its place
+            ",
+        ),
+        (
+            RIGHTS,
+            r"
+            /// A handle: ~ const ALL: Rights = Rights(31);\n/// A handle: ~ a right outside `impl Rights`
+            ",
+        ),
+    ];
+    for (file, table) in tables {
+        for [from, to, what] in rows(table) {
+            let problem = Err(format!("{file}: {what}"));
+            assert_eq!(check(&edited(&[(file, &from, &to)])), problem, "{to}");
+        }
     }
+    let arrow = "CreationError::Loader(error) =>";
+    let given = check(&edited(&[(
+        STATUSES,
+        arrow,
+        "CreationError::Loader(error)",
+    )]));
+    let problem = "a file ends, and its source has `=>`";
+    assert_eq!(given, Err(problem.into()));
 }
 
 #[test]

@@ -9,6 +9,13 @@
 //! The step writes what each place must have, in the form of the committed code
 //! and in the order of the source, and reports the first token that differs. So
 //! a form that it does not know fails at its line, as another number does.
+//!
+//! It finds slips, not a change that is made to pass it: it reads names, and not
+//! what a `use`, an alias, a macro or a `cfg` makes of them, nor which file a
+//! module takes. It does not read `accept` or the code that uses a constant, and
+//! compares the `results`, the `rights` and the `errors` of an operation with no
+//! code. The host tests of `dispatch` run `syscall`, `code` and the function of
+//! each component, whatever their text is; the rest is left to review.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -93,23 +100,26 @@ fn variant(name: &str) -> String {
     name.split('_').map(word).collect()
 }
 
-/// A token with its place, a file and a line.
-type Token = (String, String);
+/// A token with its place, a file and a line, and the number of the groups in
+/// brackets that it is in, the two brackets of a group not among them.
+type Token = (String, String, usize);
 
-/// Adds the tokens of `stream` in `file`; a mark such as `=>` is one.
-fn flatten(file: &str, stream: TokenStream, tokens: &mut Vec<Token>) {
+/// Adds the tokens of `stream` in `file`, in `depth` groups; a mark such as `=>`
+/// is one.
+fn flatten(file: &str, stream: TokenStream, depth: usize, tokens: &mut Vec<Token>) {
     let at = |span: Span| format!("{file}:{}", span.start().line);
     let mut joint = false;
     for tree in stream {
         let text = tree.to_string();
         match &tree {
             TokenTree::Group(group) => {
-                tokens.push((text[..1].into(), at(group.span_open())));
-                flatten(file, group.stream(), tokens);
-                tokens.push((text[text.len() - 1..].into(), at(group.span_close())));
+                tokens.push((text[..1].into(), at(group.span_open()), depth));
+                flatten(file, group.stream(), depth + 1, tokens);
+                let close = text[text.len() - 1..].into();
+                tokens.push((close, at(group.span_close()), depth));
             }
             _ if joint => tokens.last_mut().expect("the mark before").0 += &text,
-            _ => tokens.push((text, at(tree.span()))),
+            _ => tokens.push((text, at(tree.span()), depth)),
         }
         joint = matches!(&tree, TokenTree::Punct(mark) if mark.spacing() == Spacing::Joint);
     }
@@ -120,50 +130,64 @@ fn flatten(file: &str, stream: TokenStream, tokens: &mut Vec<Token>) {
 fn source(tree: &Tree, file: &str) -> Result<Vec<Token>, String> {
     let text = tree.text(file).ok_or(format!("{file}: not a text"))?;
     let text = text.replace("///", "// ").replace("//!", "// ");
-    let stream = text.replace("(error, request)", "(error)").parse();
+    let text = text.replace("(error, request)", "(error)");
+    let stream = text.replace(", request: Request)", ")").parse();
     let stream = stream.map_err(|error| format!("{file}: {error}"))?;
     let mut tokens = Vec::new();
-    flatten(file, stream, &mut tokens);
-    tokens.push(("<end>".into(), file.into()));
+    flatten(file, stream, 0, &mut tokens);
+    tokens.push(("<end>".into(), file.into(), 0));
     Ok(tokens)
+}
+
+/// The texts of `code`, separated by spaces.
+fn words(code: &[Token]) -> String {
+    Vec::from_iter(code.iter().map(|token| &*token.0)).join(" ")
 }
 
 /// What follows the tokens `asked`, separated by spaces, at the start of `code`,
 /// or the first token that differs.
 fn follow<'a>(code: &'a [Token], asked: &str) -> Result<&'a [Token], String> {
     let mut pairs = code.iter().zip(asked.split_whitespace());
-    if let Some(((found, at), asked)) = pairs.find(|(found, asked)| found.0 != *asked) {
+    if let Some(((found, at, _), asked)) = pairs.find(|(found, asked)| found.0 != *asked) {
         return Err(format!("{at}: `{found}`, and its source has `{asked}`"));
     }
-    Ok(&code[asked.split_whitespace().count()..])
+    match asked.split_whitespace().nth(code.len()) {
+        Some(next) => Err(format!("a file ends, and its source has `{next}`")),
+        None => Ok(&code[asked.split_whitespace().count()..]),
+    }
 }
 
-/// What follows each place in `code` that has the tokens of `start`.
-fn after<'a>(code: &'a [Token], start: &str) -> Vec<&'a [Token]> {
+/// What follows each place in `code` that has the tokens of `start`, with the
+/// depth of the place.
+fn after<'a>(code: &'a [Token], start: &str) -> Vec<(usize, &'a [Token])> {
     let start = Vec::from_iter(start.split(' '));
     let rests = (0..code.len()).map(|index| code[index..].split_at_checked(start.len()));
     let found = |(words, _): &(&[Token], _)| words.iter().map(|token| &token.0).eq(&start);
     let found = rests.flatten().filter(found);
-    found.map(|(_, rest)| rest).collect()
+    found.map(|(words, rest)| (words[0].2, rest)).collect()
 }
 
-/// What follows the one place in `code`, of `file`, that has those of `start`.
+/// What follows the one place in `code`, of `file`, that has those of `start`. It
+/// is beside the first token of `code`, not in a group further in: an item that
+/// a module or a macro has is not that of the file.
 fn one<'a>(code: &'a [Token], file: &str, start: &str) -> Result<&'a [Token], String> {
     match after(code, start)[..] {
-        [rest] => Ok(rest),
-        _ => Err(format!("{file}: not one `{start}`")),
+        [(depth, rest)] if depth == code[0].2 => Ok(rest),
+        _ => Err(format!("{file}: not one `{start}` in its place")),
     }
+}
+
+/// The content of the one `impl` of the type `name` in `code`, of `file`.
+fn own<'a>(code: &'a [Token], file: &str, name: &str) -> Result<&'a [Token], String> {
+    let rest = one(code, file, &format!("impl {name} {{"))?;
+    Ok(&rest[..rest.iter().take_while(|token| token.2 > 0).count()])
 }
 
 /// The value of the constant `name` of the type `u64` in `code`, of `file`.
 fn constant(code: &[Token], file: &str, name: &str) -> Result<Token, String> {
-    let rest = one(code, file, &format!("const {name} : u64 ="))?;
+    let rest = one(code, file, &format!("const {name}"))?;
+    let rest = follow(rest, ": u64 =")?;
     follow(&rest[1..], ";").map(|_| rest[0].clone())
-}
-
-/// `code` from its first `{`.
-fn block(code: &[Token]) -> &[Token] {
-    &code[code.iter().take_while(|token| token.0 != "{").count()..]
 }
 
 /// Checks the dispatch table, the `match` of `syscall`.
@@ -190,20 +214,22 @@ fn table(code: &[Token], inventory: &Inventory) -> Result<(), String> {
     }
     let refuse = "return Err ( Status ::";
     let asked = format!(
-        "{{ if immediate != 0 {{ {refuse} UnsupportedOperation ) ; }}
+        "( immediate : u16 , registers : & [ u64 ; 9 ] ) -> Result < Call , Status > {{
+        if immediate != 0 {{ {refuse} UnsupportedOperation ) ; }}
         if registers [ 7 ] != VERSION {{ {refuse} UnsupportedVersion ) ; }}
         match ( registers [ 7 ] , registers [ 8 ] ) {{
         {arms} _ => Err ( Status :: UnsupportedOperation ) , }} }}"
     );
-    follow(block(one(code, TABLE, "fn syscall")?), &asked).map(drop)
+    follow(one(code, TABLE, "fn syscall")?, &asked).map(drop)
 }
 
 /// Checks the values of the statuses and the status of each error.
 fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
     let arm = |row: &Status| format!("Status :: {} => {} , ", variant(&row.name), row.value);
     let arms = String::from_iter(inventory.status.iter().map(arm));
-    let function = block(one(code, STATUSES, "fn code")?);
-    follow(function, &format!("{{ match self {{ {arms} }} }}"))?;
+    let function = one(own(code, STATUSES, "Status")?, STATUSES, "fn code")?;
+    let asked = format!("( self ) -> u64 {{ match self {{ {arms} }} }}");
+    follow(function, &asked)?;
 
     // The errors of each component, as in a pattern, with the bodies of their arms.
     let mut components = BTreeMap::<&str, BTreeMap<String, String>>::new();
@@ -221,8 +247,10 @@ fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
             *bodies.entry(error.clone()).or_default() += &body;
         }
     }
-    for function in after(code, "fn") {
-        if let Some(component) = function[0].0.strip_prefix("of_") {
+    for (_, function) in after(code, "fn") {
+        let name = &function[0].0;
+        if let Some(component) = name.strip_prefix("of_") {
+            one(code, STATUSES, &format!("fn {name}"))?;
             errors(function, components.remove(component).unwrap_or_default())?;
         }
     }
@@ -231,19 +259,22 @@ fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
     left.map_or(Ok(()), Err)
 }
 
-/// Checks that the arms of `code`, from the name of the function of a component
-/// on, are those of `bodies`, in any order and with any errors together.
+/// Checks that `function`, that of a component from its name on, is one `match` on
+/// its error and nothing else, with the arms of `bodies`, in any order and with
+/// any errors together. A pattern names the type of the parameter.
 fn errors(function: &[Token], mut bodies: BTreeMap<String, String>) -> Result<(), String> {
-    let mut code = follow(block(function), "{ match error {")?;
+    let code = follow(&function[1..], "( error :")?;
+    let (kind, code) = code.split_at(code.iter().take_while(|t| t.0 != ")").count());
+    let kind = words(kind) + " :: ";
+    let mut code = follow(code, ") -> Status { match error {")?;
     while code[0].0 != "}" {
         let (patterns, body) = code.split_at(code.iter().take_while(|t| t.0 != "=>").count());
         let body = follow(body, "=>")?;
         for pattern in patterns.split(|token| token.0 == "|") {
             let at = &pattern.first().unwrap_or(&code[0]).1;
-            let words = Vec::from_iter(pattern.iter().map(|token| token.0.as_str())).join(" ");
-            // Without its path. An attribute would be a part of that.
-            let error = words.rsplit_once(":: ").map_or(&*words, |(_, error)| error);
-            let asked = bodies.remove(error).filter(|_| !words.starts_with('#'));
+            let words = words(pattern);
+            let asked = words.strip_prefix(&kind);
+            let asked = asked.and_then(|error| bodies.remove(error));
             let mut asked = asked.ok_or(format!("{at}: `{words}` has no row"))?;
             if asked.starts_with("Request") {
                 asked = format!("match request {{ {asked} }}");
@@ -254,6 +285,7 @@ fn errors(function: &[Token], mut bodies: BTreeMap<String, String>) -> Result<()
             };
         }
     }
+    follow(code, "} }")?;
     let left = bodies.keys().next();
     let left = left.map(|error| format!("{}: no arm for `{error}`", function[0].1));
     left.map_or(Ok(()), Err)
@@ -270,13 +302,18 @@ fn constants(tree: &Tree, code: &[Token], inventory: &Inventory) -> Result<(), S
     for Status { name, value } in &inventory.status {
         statuses += &of(name, &value.to_string());
     }
-    for rest in after(&source(tree, RIGHTS)?, "const") {
-        if let [name, _, kind, _, _, _, value, ..] = rest
-            && kind.0 == "Rights"
-        {
-            follow(&rest[1..], &format!(": Rights = Rights ( {} ) ;", value.0))?;
-            rights += &of(&name.0, &value.0);
-        }
+    // Every constant of `impl Rights` is a right, and no other constant is.
+    let core = source(tree, RIGHTS)?;
+    let named = after(own(&core, RIGHTS, "Rights")?, "const");
+    for (_, rest) in &named {
+        let value = follow(&rest[1..], ": Rights = Rights (")?;
+        follow(&value[1..], ") ;")?;
+        rights += &of(&rest[0].0, &value[0].0);
+    }
+    let all = after(&core, "const").into_iter();
+    let all = all.filter(|(_, rest)| words(&rest[1..3]) == ": Rights");
+    if all.count() != named.len() {
+        return Err(format!("{RIGHTS}: a right outside `impl Rights`"));
     }
     let loader = source(tree, SEGMENTS)?;
     let segment = |name| Ok(of(name, &constant(&loader, SEGMENTS, name)?.0));
@@ -313,8 +350,8 @@ fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
     let status = |status: &u64| format!("the status {status}");
     let mut names = Vec::from_iter(inventory.reserved_statuses.iter().map(status));
     let rights = after(abi, "pub mod right {").into_iter();
-    let rights = rights.flat_map(|rest| after(rest, "const"));
-    let mut given = BTreeSet::from_iter(rights.map(|right| right[0].0.clone()));
+    let rights = rights.flat_map(|(_, rest)| after(rest, "const"));
+    let mut given = BTreeSet::from_iter(rights.map(|(_, right)| right[0].0.clone()));
     for Status { name, value } in &inventory.status {
         names.extend([format!("the status {name}"), format!("the status {value}")]);
     }
