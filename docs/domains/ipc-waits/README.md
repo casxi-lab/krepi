@@ -352,11 +352,12 @@ VM of the core.
 **Verification.** Invariants: a party acts only on values of its snapshot;
 no page of a released buffer is reused while a mapping of it remains.
 Required counterexamples: indices that the other party changes between
-two reads, descriptors that point outside the buffer, the release of a
-buffer that the other party still maps. Environments: host tests of the
-snapshot and validation of each protocol against an independent model of
-an adversarial writer; QEMU runs of two processes that exchange data
-through a shared object while one of them writes concurrently.
+two reads, descriptors that point outside the buffer, an entry that a party
+adds to a full queue of the protocol, the release of a buffer that the
+other party still maps. Environments: host tests of the snapshot and
+validation of each protocol against an independent model of an adversarial
+writer; QEMU runs of two processes that exchange data through a shared
+object while one of them writes concurrently.
 
 ## Notifications
 

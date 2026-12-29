@@ -898,6 +898,22 @@ QEMU with one, two and four vCPUs checks function. A fixed instruction count
 reproduces function only; races are tested with multi-threaded TCG and then on
 the Pi 5. Four boot messages from four CPUs do not show that SMP works.
 
+The tests of SMP cover:
+
+- the start of the secondary CPUs and per-CPU state;
+- locks and memory order;
+- interrupts between CPUs;
+- migration with the FP/SIMD state;
+- the sum of a budget over all CPUs;
+- ASIDs, TLB invalidation on every CPU and the reclamation of pages.
+
+SMP is accepted with all of these together: an argument for every
+interleaving under weak memory
+([concurrent proofs](formal-verification.md#from-sequential-to-concurrent-proofs)),
+the function on one, two and four CPUs on QEMU and on the Pi 5, a measured
+[parallel speedup](conventions/testing.md#parallel-speedup), and the response
+of the control paths under full load.
+
 ## Storage
 
 Storage is served in EL0. Clients reach it through the file service, which
@@ -1278,7 +1294,14 @@ check range, alignment and monotonic progress. The build reports an upper
 bound of the stack used by every EL1 entry. Besides its guarded kernel
 stack, each CPU has an emergency stack, so fatal diagnostics still run when
 the kernel stack of that CPU is damaged or has overflowed into its guard.
-IRQ and fatal-diagnostic paths do not allocate.
+IRQ and fatal-diagnostic paths do not allocate. Apart from fatal diagnostics
+and from the [records](domains/boot-platform/boot/contract.md#records) that
+test images write, IRQ paths and paths that hold a lock neither format text nor
+wait for output. Event traces (planned) are bounded for each CPU and count the
+events that they drop. An event names only what the kernel knows, never a job
+or a version; a diagnostic service at EL0 (planned) relates it to those. How an
+event names processes and threads to that service follows the rules for
+[observable outputs](security.md#observable-outputs).
 
 ## Security model
 

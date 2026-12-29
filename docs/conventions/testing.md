@@ -4,7 +4,8 @@ Tests and test tooling are written in Rust. The kernel workspace, the
 repository tasks in `xtask/` and the host tooling crate in `tools/`, which
 holds the test tools, have host tests, and the QEMU boot suite runs the
 kernel on QEMU virt; this page states the rules that every test follows,
-and its command sections are filled in when the commands work.
+the faults and loads to test and how performance is measured, and its command
+sections are filled in when the commands work.
 
 ## Environments
 
@@ -19,7 +20,10 @@ and are reported separately:
 
 A passing simulation is not a board result, and a fixed-instruction-count
 QEMU run is a functional reproduction, not evidence about races or timing.
-Races are tested with multi-threaded TCG and then on the board.
+Races are tested with multi-threaded TCG and then on the board. While the
+obligations about concurrency are open, a check on the host (planned) also
+runs the shared structures that are designed for several CPUs through a
+bounded set of interleavings. It supplements the tests and is not a proof.
 
 ## Entry points
 
@@ -1907,6 +1911,12 @@ registry records, runs the HIL regression list, as
   is recorded by whatever builds the image; a run of an image that it did
   not build, such as `cargo xtask qemu`, records the image's digest, the
   QEMU version and command line and its inputs.
+- A check that has not run is reported as not run, never as passed or as
+  available. Where the checks of the proof gate pass because a change does not
+  affect the gate, they say so, and that is no evidence of a run
+  ([CI job](../formal-verification.md#ci-job)). Without a measurement on the
+  Pi 5, performance is reported as not run, also where the function has been
+  accepted on QEMU.
 
 ## Known failures
 
@@ -1972,6 +1982,10 @@ board booted that image over the network, because the firmware falls
 back to the SD card without a message when the TFTP server does not answer.
 The serial console is captured from power-on. A run never depends on watching
 LEDs.
+
+A change that touches hardware first passes what QEMU can cover. The board
+then boots the images that the same CI run built, and the run identifies them
+by their digests.
 
 The [kyto](https://github.com/casxi-lab/kyto) bench tool runs the HIL
 regression list, [`hil/regression.toml`](../../hil/regression.toml), at the
@@ -2156,6 +2170,112 @@ check kills the step, as it does when the release lane fails or a stop
 signal arrives, such processes outlive it: a sleep of the tests of the
 check, `cargo xtask formal run` or `cargo xtask formal vectors` for up to
 240 s.
+
+## Fault cases
+
+Faults and load are to be tested in four groups. The cases of a single
+mechanism are the required counterexamples of its
+[domain page](../domains/README.md) and the criteria in the requirements of
+its components; the groups add what only the running system shows. No group is
+complete yet: the stress tests, the restart of a service and every case of
+devices and storage still have to be written.
+
+### Domains and resources
+
+The group covers illegal accesses and faults of processes, forged and stale
+handles, revocation and exit, the clearing of pages and the exhaustion of
+pages, quotas and object slots, with the control reserve of each object pool
+left. Its cases are those of the pages [objects and
+capabilities](../domains/objects-capabilities/README.md) and [memory and
+address spaces](../domains/memory/README.md) and of their components. The group
+is accepted on QEMU first, with processes that really execute at EL0, and then
+again on the Pi 5.
+
+### IPC and waits
+
+Besides the cases of the page [IPC and waits](../domains/ipc-waits/README.md)
+and of its components, such as races between timeout, cancellation and death,
+cycles of calls and shared input that changes, stress tests keep many threads
+calling, waiting and cancelling for a long time. Races between CPUs are tested
+in the [environments](#environments) that show them.
+
+### Scheduling and recovery
+
+- Besides the cases of the page
+  [scheduling and budgets](../domains/scheduling/README.md), a service dies,
+  the root restarts it, and its clients connect to the new instance.
+- One run reports the progress of the control paths, the single terminal state
+  of each operation and the counts of the resources. A log that shows only the
+  restart is no result.
+
+### Devices and storage
+
+The group covers these cases:
+
+- a device raises interrupts without pause;
+- the process of a driver dies while it holds grants of its device;
+- a grant is revoked while DMA is in flight;
+- a service crashes after it has written, before and after its commit;
+- a client that does not know the result of its request connects again and asks
+  for it.
+
+A result with the devices of QEMU says nothing about those of the Pi 5.
+Recovery from a loss of power is accepted separately, on the real medium.
+
+## Performance measurements
+
+krepi has no performance result yet, and none of the measurements below has
+run. Performance is measured on the Pi 5; QEMU only shows that the measured
+paths work.
+
+Each result fixes and records:
+
+- the board, its memory size, the firmware and the build;
+- the frequency and the temperature of the CPU;
+- the configuration of the caches and of the ASIDs;
+- the counters and the method of sampling;
+- the sizes of messages and queues, whether the receiver runs or sleeps, how
+  the threads are placed on the CPUs, the permission checks on the path, and
+  the cases that were measured;
+- the calibration and the frequency of the cycle counter and of the monotonic
+  clock. A tick of the timer is not a CPU cycle.
+
+Target values are written into a versioned performance budget after the first
+baseline measured on the board and before any optimization. A number without a
+source is no target, and a threshold is not changed afterwards to hide a
+regression.
+
+### Communication
+
+The baseline of communication measures, on one CPU, a call, a reply and the
+round trip; several message sizes; putting data into a shared buffer, its
+delivery, the wake-up and the completion; each with cold and with warm
+caches. A comparison of copying with sharing gives both the same permission
+checks and the same work.
+
+### Interactive load
+
+While computer algebra, plotting, Python and the compilation of proofs run in
+the background, three times are measured: from an input to its presentation,
+from a stop request to the terminal state, and that of saving a file. The
+result gives the median, the 95th and 99th percentiles and the maximum, with
+the throughput, the use of CPU and memory, the temperature or throttling and
+the power conditions.
+
+Each of these has a measurement point of its own: an input and its
+presentation, the acknowledgement of a cancellation, the end of the
+computation, the end of the reclamation, and the energy used under a sustained
+load.
+
+### Parallel speedup
+
+Independent jobs, and a job that splits its own work, run on one, two and four
+CPUs. The result gives the time and the throughput, the computed values with
+their numerical errors, the total CPU time and the cost of synchronization.
+The speedup is accepted for the services and the runtime together, and the
+required checks of each component still have to pass. The measurement on the
+Pi 5 uses the same load for each number of CPUs, and under full load it also
+meets the target values of the [interactive load](#interactive-load).
 
 ## Dependencies
 

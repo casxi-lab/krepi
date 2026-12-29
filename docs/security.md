@@ -149,7 +149,9 @@ These rules are premises that a proof of confidentiality would need; they
 are not a confidentiality theorem. The kernel specification states
 determinism, the internal identifiers and the observable outputs, with the
 permitted nondeterminism as explicit inputs; instead of a theorem of output
-sources, it gives the source of every output.
+sources, it gives the source of every output. A proof of confidentiality comes
+after those of authority and integrity, and its specification would also
+define which flows are released on purpose.
 
 ### What the properties do not cover
 
