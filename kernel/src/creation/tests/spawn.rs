@@ -6,7 +6,7 @@
 //! Feature: krepi.kernel.dispatch
 
 use super::*;
-use crate::loader::{Accepted, Plan, validate};
+use crate::loader::{Accepted, Error, Plan, validate};
 
 /// A page of instructions at the start of the image window, from the start of
 /// the image, and a page for writing after it: the arguments of two calls.
@@ -17,7 +17,7 @@ const DATA: [u64; 5] = [0x1000, 0x800, 0x40_2000_1000, 0x1000, 6];
 const IMAGE_PLAN: Plan = Plan::new(3, 0x7000, 0x1800);
 
 /// The error of the check that the caller has staged a creation.
-const NOT_STAGED: CreationError = CreationError::Loader(loader::Error::NotStaged);
+const NOT_STAGED: CreationError = CreationError::Loader(Error::NotStaged);
 
 /// The segment of the five arguments.
 fn segment([offset, file_bytes, address, memory_bytes, flags]: [u64; 5]) -> loader::Segment {
@@ -83,18 +83,52 @@ fn a_segment_joins_the_plan_of_its_caller_and_changes_nothing_else() {
 }
 
 /// A segment that the loading component refuses gives the error of that
-/// component, here for a page that the plan has already.
+/// component as it is, by the limits of the kernel root, and leaves the plan:
+/// the plan holds two pages, of which a third segment shares the first, and
+/// has 63 private pages left.
 #[test]
 fn a_refused_segment_leaves_the_plan() {
     let mut fixture = Fixture::staged();
     assert_eq!(fixture.spawn_segment(TEXT), Ok(()));
-    let overlap = CreationError::Loader(loader::Error::Overlap);
-    fixture.refuses(overlap, |f| f.spawn_segment(TEXT).err());
+    assert_eq!(fixture.spawn_segment(DATA), Ok(()));
+    let next = 0x40_2000_2000;
+    let third = [0, 0x1000, next, 0x1000, 5];
+    for (error, arguments) in [
+        (Error::Bounds, [0, 0x1000, next, 0, 5]),
+        (Error::Alignment, [1, 0x1000, next, 0x1000, 5]),
+        (Error::Overflow, [0, 0, u64::MAX - 0xfff, 0x1000, 6]),
+        (Error::Permissions, [0, 0x1000, next, 0x1000, 7]),
+        (Error::Truncated, [0x2000, 0x1000, next, 0x1000, 5]),
+        (Error::Overlap, TEXT),
+        (Error::PrivatePages, [0, 0, next, 64 * 0x1000, 6]),
+    ] {
+        let error = CreationError::Loader(error);
+        fixture.refuses(error, |f| f.spawn_segment(arguments).err());
+    }
+    fixture.root.limits.image_segments = 2;
+    let full = CreationError::Loader(Error::Capacity);
+    fixture.refuses(full, |f| f.spawn_segment(third).err());
+    fixture.root.limits.image_segments = 3;
+    assert_eq!(fixture.spawn_segment(third), Ok(()));
+}
+
+/// The write set has 1 item, the process slot of the caller: it has room
+/// beside 63 others, and in a full buffer that holds that slot already.
+#[test]
+fn the_write_set_of_a_segment_is_the_process_slot_of_its_caller() {
+    let slot = WriteKey::Slot(Pool::Process, ROOT.slot);
+    for (held, room) in [(None, 1), (Some(slot), 0)] {
+        let mut fixture = Fixture::staged();
+        fixture.fill(held, room);
+        assert_eq!(fixture.spawn_segment(TEXT), Ok(()));
+        assert_eq!(fixture.state().plans[3], Some(planned(&[TEXT])));
+        fixture.settled();
+    }
 }
 
 /// A caller whose record is empty has staged nothing, and neither has one
-/// whose record holds a cursor, whatever the plan beside it; the end of the
-/// boot empties the plan too.
+/// whose record holds a cursor, whatever the plan beside it, or a slot without
+/// a record; the end of the boot empties the plan too.
 #[test]
 fn a_caller_without_a_staged_creation_is_refused() {
     let mut fixture = Fixture::new();
@@ -104,6 +138,8 @@ fn a_caller_without_a_staged_creation_is_refused() {
     fixture.refuses(NOT_STAGED, |f| f.spawn_segment(TEXT).err());
     fixture.complete();
     fixture.refuses(NOT_STAGED, |f| f.spawn_segment(TEXT).err());
+    staging::set_plan(fixture.root.slots, 255, IMAGE_PLAN);
+    assert_eq!(staging::plan_at(fixture.root.slots, 255), None);
 }
 
 /// A write set that fails, at its fault-injection point or for want of room in
@@ -116,12 +152,7 @@ fn a_failed_write_set_leaves_the_plan() {
     fixture.refuses(fault, |f| f.spawn_segment_at_fault(TEXT));
     let before = fixture.state();
     let full = CreationError::Object(ObjectError::WriteSetFull);
-    let (objects, buffer) = (&fixture.root.objects, &mut fixture.buffers.buffer);
-    // Other keys than those with which `settled` counts the items.
-    for key in 64..128 {
-        let staged = buffer.stage(objects, WriteKey::Other(key));
-        staged.expect("room in the buffer");
-    }
+    fixture.fill(None, 0);
     assert_eq!(fixture.spawn_segment(TEXT), Err(full));
     fixture.settled();
     assert_eq!(fixture.state(), before);

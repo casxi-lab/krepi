@@ -455,14 +455,14 @@ fn registers(context: &Context) -> Registers {
 }
 
 /// The items in the buffer, which it empties: the room that is left is counted
-/// with keys that no component gives, which a write-back ignores.
+/// with keys that neither a component nor a test gives, since a key that the
+/// buffer holds takes no room.
 fn items(objects: &ObjectTable<'_>, buffer: &mut WriteSet) -> usize {
-    let mut room = 0;
-    while buffer.stage(objects, WriteKey::Other(room)).is_ok() {
-        room += 1;
-    }
+    let others = (0..).map(|number| WriteKey::Other(u64::MAX - number));
+    let taken = others.take_while(|key| buffer.stage(objects, *key).is_ok());
+    let room = taken.count();
     buffer.discard();
-    64 - room as usize
+    64 - room
 }
 
 /// An item of a quota record.

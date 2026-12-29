@@ -50,12 +50,13 @@ fn the_page_of_the_boot_information_is_not_charged() {
 /// limits of loading. Without a reserve the root takes the first slot.
 #[test]
 fn the_limits_of_the_root_follow_the_capacity_record() {
-    for (record_of_boot, slot, [children, endpoints, notifications]) in [
-        ([4, 8, 8, 8, 1, 16, 1, 1, 1, 0, 0, 0], 3, [3, 8, 8]),
-        ([6, 7, 5, 6, 1, 16, 1, 1, 4, 2, 1, 0], 5, [3, 3, 5]),
-        ([5, 9, 4, 3, 1, 2, 1, 0, 0, 0, 3, 0], 0, [5, 4, 0]),
+    for (record_of_boot, slot, [children, endpoints, notifications, loaded]) in [
+        ([4, 8, 8, 8, 1, 16, 1, 1, 1, 0, 0, 0], 3, [3, 8, 8, 510]),
+        ([6, 7, 5, 6, 1, 16, 1, 1, 4, 2, 1, 0], 5, [3, 3, 5, 511]),
+        ([5, 9, 4, 3, 1, 2, 1, 0, 0, 0, 3, 0], 0, [5, 4, 0, 40]),
     ] {
         let mut fixture = Fixture::of(record_of_boot);
+        fixture.root.limits.root_private_pages = loaded as u32;
         let root = fixture.boots().expect("the root");
         assert_eq!(root.slot, slot);
         let record = record(&fixture, root);
@@ -64,7 +65,7 @@ fn the_limits_of_the_root_follow_the_capacity_record() {
         assert_eq!(limit(QuotaItem::Endpoints), endpoints);
         assert_eq!(limit(QuotaItem::Notifications), notifications);
         assert_eq!(limit(QuotaItem::CommittedPages), 256);
-        assert_eq!(limit(QuotaItem::LoadedPages), 510);
+        assert_eq!(limit(QuotaItem::LoadedPages), loaded);
     }
 }
 
