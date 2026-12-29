@@ -141,9 +141,12 @@ that adds `resume` (planned):
    `Plan.WellFormed` and the functional invariants
    ([invariants](specification.md#invariants)). The case
    `loader-plan-private-fields` writes a struct literal of `Plan` in another
-   module and expects `E0451`. The creation component passes a plan to
-   `validate` and keeps the one that it gets back; functions of the module
-   through which it reads the segments come with the commit (planned).
+   module and expects `E0451`, which one private field is enough to give; so
+   `loader-plan-private-count` reads the number of the segments, the bound of
+   every index into them, there and expects `E0616`. The creation component
+   passes a plan to `validate` and keeps the one that it gets back; functions of
+   the module through which it reads the segments come with the commit
+   (planned).
 
 A copy of a plan is harmless: `validate` takes one and gives a new one, and the
 staging record holds the one that counts. `Segment`, `Step`, `Boot` and
