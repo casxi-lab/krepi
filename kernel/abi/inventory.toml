@@ -1,0 +1,198 @@
+# The inventory of the native system calls: the operations, the statuses that a
+# call gives in `x0`, and the status of each error of the core. The dispatch
+# table of the core (`kernel/src/dispatch.rs`), its statuses
+# (`kernel/src/dispatch/status.rs`) and the constants of `krepi-abi`
+# (`kernel/abi/src/lib.rs`) are each written from it. The rules are those of
+# `docs/domains/runtime-sdk/dispatch/contract.md`.
+#
+# A change adds rows. A number, a value and a name keep their meaning, and none
+# is used again.
+
+# The major version of the ABI, which a call passes in `x7`.
+version = 1
+
+# The values that no status takes: 12 was a status of the prototype.
+reserved_statuses = [12]
+
+# `OVERFLOW` is for the quota of the caller and for generations that have run
+# out; the error `Overflow` of `loader`, an end beyond 64 bits, is not one.
+status = [
+    { name = "OK", value = 0 },
+    { name = "PERMISSION_DENIED", value = 1 },
+    { name = "INVALID_HANDLE", value = 2 },
+    { name = "INVALID_ARGUMENT", value = 3 },
+    { name = "UNSUPPORTED_VERSION", value = 4 },
+    { name = "UNSUPPORTED_OPERATION", value = 5 },
+    { name = "NO_CAPACITY", value = 6 },
+    { name = "INVALID_STATE", value = 7 },
+    { name = "OBJECT_GONE", value = 8 },
+    { name = "OVERFLOW", value = 9 },
+    { name = "WRONG_TYPE", value = 10 },
+    { name = "TIMED_OUT", value = 11 },
+    { name = "PEER_CLOSED", value = 13 },
+    { name = "DEADLOCK", value = 14 },
+    { name = "REVOKED", value = 15 },
+]
+
+# Each error of the components, once, by the component, a module of the core,
+# and its name in the error enumeration of that module. A row has errors with
+# one status or, in `wraps`, errors that carry one of another component and have
+# its status. An error whose status depends on the operation that gives it has a
+# row for each `operation`. `internal` marks errors that no program causes,
+# whichever operations there are.
+error = [
+    { component = "objects", errors = ["StaleReference"], status = "OBJECT_GONE" },
+    { component = "objects", errors = ["QuotaExceeded"], status = "OVERFLOW" },
+    { component = "objects", errors = ["PoolExhausted"], status = "NO_CAPACITY" },
+    { component = "objects", errors = ["InvalidConfiguration", "InsufficientMemory", "WrongPool", "InvalidState"], status = "INVALID_STATE", internal = true },
+    { component = "objects", errors = ["WriteSetFull", "InjectedFault"], status = "NO_CAPACITY", internal = true },
+    { component = "capabilities", errors = ["InvalidRights", "InvalidSlot"], status = "INVALID_ARGUMENT" },
+    { component = "capabilities", errors = ["InvalidHandle", "NoCapability", "StaleHandle"], status = "INVALID_HANDLE" },
+    { component = "capabilities", errors = ["WrongType"], status = "WRONG_TYPE" },
+    { component = "capabilities", errors = ["StaleReference"], status = "OBJECT_GONE" },
+    { component = "capabilities", errors = ["PermissionDenied"], status = "PERMISSION_DENIED" },
+    { component = "capabilities", errors = ["RevocationPending", "InvalidBadge", "SlotOccupied"], status = "INVALID_STATE" },
+    { component = "capabilities", errors = ["GenerationExhausted"], status = "OVERFLOW" },
+    { component = "capabilities", errors = ["DepthExceeded"], status = "NO_CAPACITY" },
+    { component = "capabilities", errors = ["InvalidConfiguration", "WrongPool", "TransferGone", "TransferPending"], status = "INVALID_STATE", internal = true },
+    { component = "capabilities", wraps = { Object = "objects" } },
+    { component = "waits", errors = ["InvalidBits", "InvalidPosition"], status = "INVALID_ARGUMENT" },
+    { component = "waits", errors = ["InvalidHandle", "NoCapability", "StaleHandle"], status = "INVALID_HANDLE" },
+    { component = "waits", errors = ["WrongType"], status = "WRONG_TYPE" },
+    { component = "waits", errors = ["StaleReference"], status = "OBJECT_GONE" },
+    { component = "waits", errors = ["PermissionDenied"], status = "PERMISSION_DENIED" },
+    { component = "waits", errors = ["RevocationPending", "DuplicateSource", "PositionOccupied", "PositionEmpty", "EmptyWaitSet"], status = "INVALID_STATE" },
+    { component = "waits", errors = ["GenerationExhausted"], status = "OVERFLOW" },
+    { component = "waits", errors = ["WrongPool", "TransferPending", "InvalidState"], status = "INVALID_STATE", internal = true },
+    { component = "waits", wraps = { Capability = "capabilities" } },
+    { component = "ledger", errors = ["InvalidConfiguration"], status = "INVALID_ARGUMENT" },
+    { component = "ledger", errors = ["AdmissionRejected"], status = "OVERFLOW" },
+    { component = "ledger", errors = ["LoanDepth"], status = "NO_CAPACITY" },
+    { component = "ledger", errors = ["Overflow", "WrongPool", "OutstandingLoan"], status = "INVALID_STATE", internal = true },
+    { component = "ledger", errors = ["StaleReference"], status = "OBJECT_GONE", internal = true },
+    { component = "scheduler", errors = ["AdmissionRejected"], status = "OVERFLOW" },
+    { component = "scheduler", errors = ["InvalidConfiguration", "WrongPool", "InvalidState"], status = "INVALID_STATE", internal = true },
+    { component = "scheduler", errors = ["StaleReference"], status = "OBJECT_GONE", internal = true },
+    { component = "ipc", errors = ["InvalidRights", "SelfTransfer", "InvalidSlot", "SameSlot"], status = "INVALID_ARGUMENT" },
+    { component = "ipc", errors = ["InvalidHandle", "NoCapability", "StaleHandle"], status = "INVALID_HANDLE" },
+    { component = "ipc", errors = ["WrongType"], status = "WRONG_TYPE" },
+    { component = "ipc", errors = ["StaleReference"], status = "OBJECT_GONE" },
+    { component = "ipc", errors = ["PermissionDenied", "NotReceiver"], status = "PERMISSION_DENIED" },
+    { component = "ipc", errors = ["RevocationPending", "ReplyPending", "SlotOccupied", "ReplyGone"], status = "INVALID_STATE" },
+    { component = "ipc", errors = ["SelfCall", "Cycle"], status = "DEADLOCK" },
+    { component = "ipc", errors = ["SlotGenerationExhausted", "ReplyExhausted", "WaitGenerationExhausted"], status = "OVERFLOW" },
+    { component = "ipc", errors = ["DepthExceeded", "LoanDepth"], status = "NO_CAPACITY" },
+    { component = "ipc", errors = ["WrongPool", "TransferPending"], status = "INVALID_STATE", internal = true },
+    { component = "ipc", wraps = { Object = "objects", Capability = "capabilities", Ledger = "ledger", Waits = "waits", Scheduler = "scheduler" } },
+    { component = "address_space", errors = ["Exhausted", "GenerationExhausted"], status = "NO_CAPACITY" },
+    { component = "address_space", errors = ["AsidCapacity", "InvalidToken", "TooLong", "Address"], status = "INVALID_STATE", internal = true },
+    { component = "address_space", errors = ["KernelLayout", "BundleRange", "Magic", "Version", "DirectoryRange"], status = "INVALID_STATE", internal = true },
+    { component = "address_space", errors = ["Reserved", "EntryKind", "EntryRange", "EntryForm", "Segment"], status = "INVALID_STATE", internal = true },
+    { component = "address_space", errors = ["RootEntry", "CapacityRecords", "RootTables"], status = "INVALID_STATE", internal = true },
+    { component = "page_tables", errors = ["OutOfTables"], status = "OVERFLOW" },
+    { component = "page_tables", errors = ["Alignment", "AddressWidth", "TableBacking", "AlreadyMapped", "NotMapped", "InvalidDescriptor"], status = "INVALID_STATE", internal = true },
+    { component = "loader", errors = ["Bounds", "Alignment", "Overflow", "Permissions"], status = "INVALID_ARGUMENT" },
+    { component = "loader", errors = ["NotStaged", "Truncated", "Overlap"], status = "INVALID_STATE" },
+    # `Entry` and the second row of `Capacity` are errors of `spawn_commit`,
+    # which is no operation yet.
+    { component = "loader", errors = ["Entry"], status = "INVALID_STATE" },
+    { component = "loader", errors = ["Capacity"], operation = "spawn_segment", status = "OVERFLOW" },
+    { component = "loader", errors = ["Capacity"], operation = "spawn_commit", status = "INVALID_STATE" },
+    { component = "loader", errors = ["PrivatePages"], status = "OVERFLOW" },
+    { component = "loader", errors = ["InvalidConfiguration", "WindowTables", "RootPrivatePages", "BundleLimits"], status = "INVALID_STATE", internal = true },
+    { component = "creation", errors = ["RootSlots", "InvalidState"], status = "INVALID_STATE", internal = true },
+    { component = "creation", wraps = { Object = "objects", Capability = "capabilities", AddressSpace = "address_space" } },
+    { component = "creation", wraps = { Ledger = "ledger", Scheduler = "scheduler", Table = "page_tables", Loader = "loader" } },
+]
+
+# The operations. `number` is from 0x0001 to 0x7FFF, 16 for each group: time and
+# the scheduler from 0x0001, capabilities 0x0010, creation 0x0020, IPC 0x0030,
+# notifications and waits 0x0040, memory 0x0050, processes 0x0060 and devices
+# 0x0070. `since` is the major version that added the operation. `arguments`
+# are the registers that it uses, from `x0` on without a gap, and `results`
+# those that it gives beside the status, from `x1` on. `rights` has each
+# argument that is a handle, with the rights that its lookup needs: those of
+# `krepi-abi` and, in lower case, an argument with a mask of further ones.
+# `errors` are those that a program can get, in the order of the checks; those
+# of the dispatch itself are the same for every operation.
+
+[[operation]]
+name = "yield"
+number = 0x0001
+since = 1
+arguments = {}
+results = {}
+rights = {}
+errors = []
+
+[[operation]]
+name = "sleep"
+number = 0x0002
+since = 1
+arguments = { x0 = "deadline" }
+results = {}
+rights = {}
+errors = ["waits.GenerationExhausted"]
+
+[[operation]]
+name = "copy"
+number = 0x0010
+since = 1
+arguments = { x0 = "source", x1 = "slot" }
+results = { x1 = "handle" }
+rights = { source = ["GRANT"] }
+errors = [
+    "capabilities.InvalidSlot", "capabilities.InvalidHandle", "capabilities.NoCapability", "capabilities.StaleHandle",
+    "capabilities.StaleReference", "capabilities.PermissionDenied", "capabilities.RevocationPending",
+    "capabilities.SlotOccupied", "capabilities.GenerationExhausted", "capabilities.DepthExceeded",
+]
+
+[[operation]]
+name = "derive"
+number = 0x0011
+since = 1
+arguments = { x0 = "source", x1 = "rights", x2 = "slot", x3 = "badge" }
+results = { x1 = "handle" }
+rights = { source = ["GRANT", "rights"] }
+errors = [
+    "capabilities.InvalidRights", "capabilities.InvalidSlot", "capabilities.InvalidHandle", "capabilities.NoCapability",
+    "capabilities.StaleHandle", "capabilities.StaleReference", "capabilities.PermissionDenied",
+    "capabilities.RevocationPending", "capabilities.InvalidBadge", "capabilities.SlotOccupied",
+    "capabilities.GenerationExhausted", "capabilities.DepthExceeded",
+]
+
+[[operation]]
+name = "close"
+number = 0x0012
+since = 1
+arguments = { x0 = "handle" }
+results = {}
+rights = { handle = [] }
+errors = [
+    "capabilities.InvalidHandle", "capabilities.NoCapability", "capabilities.StaleHandle",
+    "capabilities.RevocationPending",
+]
+
+[[operation]]
+name = "revoke"
+number = 0x0013
+since = 1
+arguments = { x0 = "handle" }
+results = {}
+rights = { handle = ["REVOKE"] }
+errors = [
+    "capabilities.InvalidHandle", "capabilities.NoCapability", "capabilities.StaleHandle",
+    "capabilities.PermissionDenied", "capabilities.RevocationPending",
+]
+
+[[operation]]
+name = "spawn_segment"
+number = 0x0023
+since = 1
+arguments = { x0 = "offset", x1 = "file_bytes", x2 = "address", x3 = "memory_bytes", x4 = "flags" }
+results = {}
+rights = {}
+errors = [
+    "loader.Bounds", "loader.Alignment", "loader.Overflow", "loader.Permissions", "loader.NotStaged",
+    "loader.Truncated", "loader.Overlap", "loader.Capacity", "loader.PrivatePages",
+]
