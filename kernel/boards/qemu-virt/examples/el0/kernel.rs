@@ -226,7 +226,8 @@ fn boot_root(boot: Boot<1>) -> ! {
     irq::init();
     // SAFETY: the image calls it once, on CPU 0, the only CPU that runs, with
     // every exception masked since the cold entry; `root::boot` gave the process
-    // its end, `irq::init` ran above and `el0::boot` wrote the EL0 controls. The
+    // its end and admitted its thread, and nothing has admitted another;
+    // `irq::init` ran above and `el0::boot` wrote the EL0 controls. The
     // slot tables of the kernel root are the static `SLOTS`. `kernel_base` is
     // the root of the lower kernel set, on which the boot wiring of memory
     // turned the MMU on.
@@ -271,6 +272,11 @@ extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
 /// `kernel`, and tells whether it was one. It first checks `kernel` as the last
 /// transition left it, for [`STATE`]. The fault that ends the program
 /// `dispatch` gets the last self-check here and its halt from the core.
+///
+/// The context is that of the thread that entered only while the root is the
+/// one process, with one thread and no creation in progress:
+/// `KernelRoot::first_return` gives the thread in the lowest slot of the
+/// process that it names, whichever entered, and none during a creation.
 fn serve(kernel: &mut KernelRoot<'static>, vector: u64, esr: u64) -> bool {
     // SAFETY: only the boot CPU runs, and `boot_root` wrote the static before
     // the first entry from EL0.

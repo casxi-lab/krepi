@@ -180,9 +180,10 @@ pub enum Transition<'r> {
     /// are broken premises of the core, which no normal build meets: an
     /// exception at another vector than those of EL0, or with no dispatch; a
     /// thread that runs or is chosen without a process, an address space or a
-    /// segment of the table pool; and a transaction that belongs to no call and
-    /// fails, the settlement of an expired wait, the stop of a dispatch or the
-    /// choice of the next.
+    /// segment of the table pool; constants of the EL0 window that give no
+    /// bounds; and a transaction that belongs to no call and fails, the
+    /// settlement of an expired wait, the stop of a dispatch or the choice of
+    /// the next.
     Halt,
 }
 

@@ -370,7 +370,7 @@ pub unsafe fn first_return(
 /// it has served the entry itself, as a test image serves a diagnostic call,
 /// for which the core has no operation; the core then settles the waits that
 /// have expired and composes the return again, with a new check of the context.
-/// It gets every other entry.
+/// It gets every other entry. `serve` is not told which thread entered.
 ///
 /// # Panics
 ///

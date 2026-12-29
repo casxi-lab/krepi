@@ -277,7 +277,9 @@ pub fn round_trip(
 /// the root has given its end: `dispatch::start` starts the scheduler dispatch
 /// of its thread at `now`, the CPU joins its address space, and
 /// `Context::validate` checks its saved context. It gives the return, or the
-/// halt for a refused context.
+/// halt for a refused context. The caller has admitted no thread but that of
+/// `process`: the dispatch is of the thread that the scheduler chooses, and the
+/// context is that of the thread of `process`.
 ///
 /// # Panics
 ///

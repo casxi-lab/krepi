@@ -242,8 +242,8 @@ pub(crate) struct Rights(pub(crate) u8);
 /// The rights by their names: bit 0 is OBSERVE, SEND, REPLY, SIGNAL or MAP,
 /// bit 1 CONTROL, RECEIVE, WAIT, ISSUE or INTERRUPT, and bits 2, 3 and 4 are
 /// GRANT, REVOKE and CREATE.
-// The rights are the constants of the operations that look up a handle, of
-// which only those of the modules ipc and waits exist.
+// The rights are the constants of the operations that look up a handle. Those of
+// a device, which take ISSUE, MAP and INTERRUPT, are planned.
 #[allow(dead_code)]
 impl Rights {
     /// Query a process, a thread or the device directory, and subscribe to
