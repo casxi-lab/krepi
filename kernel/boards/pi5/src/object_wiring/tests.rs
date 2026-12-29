@@ -116,10 +116,10 @@ fn the_default_record_is_that_of_the_object_tests() {
     assert_eq!(fields, DEFAULT_CAPACITIES.fields());
 }
 
-/// The loading part of the default record passes the step `Limits` with the
-/// 21 tables that the image of the board leaves to EL0, and with the 14 that
-/// the largest image leaves. The board has no boot bundle yet, so the other
-/// facts are 0; its VM part is 0.
+/// The loading part of the default record holds the provisional values, those
+/// of QEMU virt, and passes the step `Limits` with the 21 tables that the image
+/// of the board leaves to EL0, and with the 14 that the largest image leaves.
+/// The board has no boot bundle yet, so the other facts are 0; its VM part is 0.
 #[test]
 fn the_loading_part_of_the_default_record_passes_the_step_of_the_limits() {
     let bytes = DEFAULT_CAPACITIES.encode();
@@ -127,6 +127,7 @@ fn the_loading_part_of_the_default_record_passes_the_step_of_the_limits() {
     let words: Vec<u32> = (bytes[64..].as_chunks().0.iter())
         .map(|word| u32::from_le_bytes(*word))
         .collect();
+    assert_eq!(words, [512, 8, 64, 4, 510, 256, 64]);
     let [window, segments, private, stack, root, pages, entries] = words[..] else {
         panic!("a loading part of seven fields")
     };
