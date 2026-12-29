@@ -266,6 +266,17 @@ impl Fixture {
         fixture
     }
 
+    /// The state after the end of the boot of the root on tables of `slots`
+    /// capability slots.
+    pub(crate) fn completed(slots: u32) -> Fixture {
+        let mut record = RECORD;
+        record[5] = slots;
+        let mut fixture = Fixture::of(record);
+        assert_eq!(fixture.boots(), Ok(ROOT));
+        fixture.complete();
+        fixture
+    }
+
     /// The arguments of the boot.
     fn arguments(&self) -> RootBoot {
         let boot = RootBoot::new(self.plan, PRIVATE, BUNDLE, self.committed, self.now);

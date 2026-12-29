@@ -19,7 +19,7 @@ use crate::address_space::{
 
 mod model;
 mod order;
-mod results;
+pub(crate) mod results;
 
 /// A page in bytes, as the tests count them.
 const PAGE: u64 = 4096;

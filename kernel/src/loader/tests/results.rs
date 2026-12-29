@@ -2,15 +2,11 @@
 //! `verification/vectors/runtime-sdk/dispatch.vectors`. Each input is read in
 //! the vector notation of the specification, its steps are made on a plan of
 //! the image of the fixture, and the output of the last is compared with the
-//! expected output of the line. When `KREPI_VECTOR_RESULTS` names a directory,
-//! the outputs are written to `runtime-sdk/dispatch.results` below it, in the
-//! order of the file.
+//! expected output of the line. The tests of the module `dispatch` write the
+//! results of these lines, with those of the other lines of the file that they
+//! replay.
 //!
 //! Feature: krepi.kernel.dispatch
-//!
-//! The other lines of the file need the operations of the dispatch, which are
-//! planned; until every line is replayed, the contract names no replay, and
-//! nothing compares the results.
 
 use super::*;
 use std::format;
@@ -23,9 +19,6 @@ const VECTORS: &str = "verification/vectors/runtime-sdk/dispatch.vectors";
 /// The cases of the vectors of the loader: 8192 of the first, and 30 of the
 /// seven others that have a case.
 const CASES: usize = 8222;
-
-/// The result file below the directory of `KREPI_VECTOR_RESULTS`.
-const RESULTS: &str = "runtime-sdk/dispatch.results";
 
 /// A value: a decimal number or a name of the contract, or two of these with
 /// `+` or `-` between them.
@@ -79,7 +72,7 @@ fn output(plan: &mut Plan, text: &str) -> Option<String> {
 
 /// The output of a case, or none for an input that the notation does not
 /// allow.
-fn case(input: &str) -> Option<String> {
+pub(crate) fn case(input: &str) -> Option<String> {
     let rest = input.strip_prefix("fixture=loader bytes=")?;
     let (bytes, rest) = rest.split_once(" do=")?;
     let (steps, call) = rest.split_once(" call=")?;
@@ -94,7 +87,7 @@ fn case(input: &str) -> Option<String> {
 fn the_vectors_of_the_loader_give_their_expected_outputs() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let file = std::fs::read_to_string(root.join(VECTORS)).expect("the vector file");
-    let (mut results, mut cases) = (String::new(), 0);
+    let mut cases = 0;
     for line in file.lines().filter(|line| line.starts_with("loader-")) {
         let fields: Vec<&str> = line.split('\t').collect();
         let &[id, input, expected] = &fields[..] else {
@@ -102,13 +95,7 @@ fn the_vectors_of_the_loader_give_their_expected_outputs() {
         };
         let output = case(input).unwrap_or_else(|| "malformed".into());
         assert_eq!(output, expected, "{id}");
-        results.push_str(&format!("{id}\t{output}\n"));
         cases += 1;
     }
     assert_eq!(cases, CASES);
-    if let Some(directory) = std::env::var_os("KREPI_VECTOR_RESULTS") {
-        let path = std::path::Path::new(&directory).join(RESULTS);
-        std::fs::create_dir_all(path.parent().expect("a directory")).expect("the directory");
-        std::fs::write(&path, results).expect("the result file");
-    }
 }
