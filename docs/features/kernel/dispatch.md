@@ -217,16 +217,17 @@ after the end of the boot, which empties the record.
 ## Verification
 
 - **Host.** The tests of the module `loader` try each check at its edges, each
-  pair of checks that one request can break together, and random plans against a
-  model written from the contract, in which no page is writable and executable.
-  They also replay the 8,222 lines of the [vector
+  pair of consecutive checks with a request that breaks both, and random plans
+  against a model written from the contract, in which no page is writable and
+  executable. They also replay the 8,222 lines of the [vector
   file](../../domains/runtime-sdk/dispatch/contract.md#legacy-test-vectors) that
   belong to it. The tests of `spawn_segment` stage a plan themselves and compare
   the whole state of the kernel before and after a call. Tests of the board
   crates run the step on the default record of each board, and those of QEMU
   virt show that a refused limit stops the boot before any storage is carved.
-- **Compile-time guards.** The case `loader-plan-private-fields` below
-  `kernel/compile-fail/` builds a plan in another module and must fail.
+- **Compile-time guards.** Two cases below `kernel/compile-fail/` must fail:
+  `loader-plan-private-fields` builds a plan in another module, and
+  `loader-plan-private-count` reads the number of its segments there.
 - **QEMU.** An image of `cargo xtask qemu-boot` that builds the object table
   boots only when the step accepts the limits of its record. The transcript has
   no line for the step, and no image has a limit that it refuses.

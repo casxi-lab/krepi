@@ -26,6 +26,7 @@ related:
   - krepi.kernel.object-table
   - krepi.kernel.capabilities
   - krepi.kernel.context
+  - krepi.kernel.dispatch
   - krepi.kernel.scheduling
   - krepi.kernel.user-execution
 ---

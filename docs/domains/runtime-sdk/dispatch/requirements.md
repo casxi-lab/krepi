@@ -102,7 +102,7 @@ other version are refused; and every diagnostic number is refused in the
 default image, and a diagnostic number with a row of the test build
 reaches its operation there.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::syscall` (planned), with the constant
   `dispatch::VERSION` (planned).
 - **Contract.** [Operation numbers and versions](contract.md#operation-numbers-and-versions).
@@ -134,7 +134,7 @@ kernel state as it was; a call that breaks two of the checks gets the
 error of the earlier; and the results of random registers equal those of
 an independent model of the table.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::syscall` (planned).
 - **Contract.** [Rejection](contract.md#rejection) and
   [Errors](contract.md#errors).
@@ -164,7 +164,7 @@ dispatch table, `x6` and each unused argument register with 1, $2^{63}$
 and $2^{64} - 1$ give `INVALID_ARGUMENT` and leave the state as it was,
 and the same call with these registers 0 reaches its operation.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::syscall` (planned).
 - **Contract.** [Rejection](contract.md#rejection) and
   [Order of errors](contract.md#order-of-errors).
@@ -200,7 +200,7 @@ a call that breaks a check of the dispatch and one of its operation gets
 the error of the dispatch; and a malformed mask with a handle that names
 no capability gets the error of the mask.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::syscall` (planned) and `loader::validate`.
 - **Contract.** [Order of errors](contract.md#order-of-errors).
 - **Specification.** [DISP-R04](specification.md#disp-r04) of the
@@ -229,7 +229,7 @@ kills nor revokes it; one with CONTROL alone kills a process and does not
 query it; GRANT and REVOKE imply no other right; and the same value of a
 handle in another process names a slot of that process's table.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::syscall` and `dispatch::entry` (planned).
 - **Contract.** [Rights](contract.md#rights).
 - **Specification.** [DISP-R05](specification.md#disp-r05) of the
@@ -260,7 +260,7 @@ context and of the kernel state is unchanged; a call whose capability table
 is full is refused by the slot that it names and keeps every capability
 that it held.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::entry` (planned).
 - **Contract.** [Results](contract.md#results),
   [Rejection](contract.md#rejection) and
@@ -292,7 +292,7 @@ the return is handled before the thread returns; a CPU with no ready thread
 waits and chooses again at its wake; and the exit of the root ends on the
 fatal path with `CASXI_HALTED`.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::entry` and `dispatch::compose_return`
   (planned).
 - **Contract.** [Composition of a transition](contract.md#composition-of-a-transition).
@@ -324,7 +324,7 @@ each step of a kill and of a release ends with the address of the `SVC` in
 `elr` and continues from its progress when it is executed again; and no
 frame of the pool is reused before its zero plan has been executed.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `dispatch::entry` and `dispatch::resume` (planned).
 - **Contract.** [The round trip of plans](contract.md#the-round-trip-of-plans)
   and [Execution again](contract.md#execution-again).
