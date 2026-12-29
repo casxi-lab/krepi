@@ -61,8 +61,9 @@ use {
 #[cfg(test)]
 mod tests;
 
-/// The bytes of the object part of a capacity record.
-pub const RECORD_BYTES: usize = 48;
+/// The bytes of a capacity record: its object part, its VM part and its
+/// loading part.
+pub const RECORD_BYTES: usize = 92;
 
 /// The pages of the segment of one process slot in the table pool,
 /// `SEGMENT_PAGES` of the address-space contract, which carves the pool; the
@@ -103,8 +104,9 @@ pub const CPU_PROFILE: CpuProfile = CpuProfile {
     timer_interrupts: None,
 };
 
-/// The object part of a capacity record: its twelve unsigned 32-bit
-/// fields, named as the contract names them.
+/// A capacity record: the twelve fields of its object part, the four of its
+/// VM part and the seven of its loading part, unsigned 32-bit and named as
+/// the contracts name them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Record {
     /// The capacity of the process pool.
@@ -131,6 +133,28 @@ pub struct Record {
     pub reserved_notifications: u32,
     /// The control reserve of the device-grant pool.
     pub reserved_device_grants: u32,
+    /// The root's starting limit of committed VM pages.
+    pub root_vm_pages: u32,
+    /// The cap of the committed VM pages of each process.
+    pub vm_page_cap: u32,
+    /// The frames of the page pool.
+    pub pool_pages: u32,
+    /// The reserved field of the VM part, 0.
+    pub vm_reserved: u32,
+    /// The pages of the image window of every child.
+    pub image_window_pages: u32,
+    /// The segments of the plan of an image at most.
+    pub image_segments: u32,
+    /// The private pages of an image at most.
+    pub image_private_pages: u32,
+    /// The pages of the initial stack of every child.
+    pub image_stack_pages: u32,
+    /// The root's starting limit of private pages of loaded images.
+    pub root_private_pages: u32,
+    /// The pages of the boot bundle at most.
+    pub bundle_pages: u32,
+    /// The entries of the directory of the boot bundle at most.
+    pub bundle_entries: u32,
 }
 
 /// The default record of the Raspberry Pi 5, which the boot uses while the
@@ -139,7 +163,8 @@ pub struct Record {
 /// slots, 32 device grants, 64 VM regions and a control reserve of one
 /// process and one thread. With the table pools of its processes and the
 /// write-set buffers of the four CPUs it takes about 20 MiB of the RAM of
-/// the board.
+/// the board. The boot of this board does not check the loading part yet; a
+/// host test does.
 pub const DEFAULT_CAPACITIES: Record = Record {
     processes: 64,
     threads: 256,
@@ -153,10 +178,24 @@ pub const DEFAULT_CAPACITIES: Record = Record {
     reserved_endpoints: 0,
     reserved_notifications: 0,
     reserved_device_grants: 0,
+    // No code reads the VM part until the VM component exists.
+    root_vm_pages: 0,
+    vm_page_cap: 0,
+    pool_pages: 0,
+    vm_reserved: 0,
+    // The provisional values of QEMU virt, whose record says where each comes
+    // from.
+    image_window_pages: 512,
+    image_segments: 8,
+    image_private_pages: 64,
+    image_stack_pages: 4,
+    root_private_pages: 510,
+    bundle_pages: 256,
+    bundle_entries: 64,
 };
 
 impl Record {
-    /// The twelve fields in the order of the record.
+    /// The twelve fields of the object part in the order of the record.
     pub const fn fields(&self) -> [u32; 12] {
         [
             self.processes,
@@ -174,11 +213,31 @@ impl Record {
         ]
     }
 
-    /// The 48 bytes of the object part: the fields in their order, each
+    /// The four fields of the VM part and the seven of the loading part, which
+    /// follow the object part, in the order of the record.
+    pub const fn vm_and_loading_fields(&self) -> [u32; 11] {
+        [
+            self.root_vm_pages,
+            self.vm_page_cap,
+            self.pool_pages,
+            self.vm_reserved,
+            self.image_window_pages,
+            self.image_segments,
+            self.image_private_pages,
+            self.image_stack_pages,
+            self.root_private_pages,
+            self.bundle_pages,
+            self.bundle_entries,
+        ]
+    }
+
+    /// The 92 bytes of the record: the fields in their order, each
     /// little-endian, without padding.
     pub fn encode(&self) -> [u8; RECORD_BYTES] {
+        let fields = self.fields().into_iter();
+        let fields = fields.chain(self.vm_and_loading_fields());
         let mut bytes = [0; RECORD_BYTES];
-        for (chunk, field) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(self.fields()) {
+        for (chunk, field) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(fields) {
             *chunk = field.to_le_bytes();
         }
         bytes

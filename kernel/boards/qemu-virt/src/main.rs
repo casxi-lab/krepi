@@ -227,12 +227,13 @@ mod image {
     /// Panics as `object_table::carve` and [`place`] do.
     fn object_storage(tree: &[u8], memory: &mut Wired) -> ObjectStorage {
         let record = DEFAULT_CAPACITIES;
+        let bytes = record.encode();
         // SAFETY: `kernel_main` calls this function once, on CPU 0, right
         // after `boot_memory` returned `memory` with the MMU on and the
         // direct map, which maps every usable range `ReadWrite`; the free
         // pages of the page ownership table are used by nothing else, and
         // `tree` is the tree of the wiring.
-        let carved = unsafe { object_table::carve(tree, memory, &record.encode(), OTHER_PAGES) };
+        let carved = unsafe { object_table::carve(tree, memory, &bytes, OTHER_PAGES, None) };
         let [
             processes,
             threads,

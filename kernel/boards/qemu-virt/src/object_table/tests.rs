@@ -63,7 +63,9 @@ fn allocations(pages: [u64; 8]) -> [Allocation; 8] {
     out
 }
 
-/// The record encodes its twelve fields little-endian in their order.
+/// The record encodes its 23 fields little-endian in their order: those of
+/// the object part, of the VM part from byte 48 and of the loading part from
+/// byte 64.
 #[test]
 fn the_record_encodes_its_fields_in_order() {
     let record = Record {
@@ -79,13 +81,25 @@ fn the_record_encodes_its_fields_in_order() {
         reserved_endpoints: 10,
         reserved_notifications: 11,
         reserved_device_grants: 0xffff_fffe,
+        root_vm_pages: 13,
+        vm_page_cap: 14,
+        pool_pages: 15,
+        vm_reserved: 16,
+        image_window_pages: 17,
+        image_segments: 18,
+        image_private_pages: 19,
+        image_stack_pages: 20,
+        root_private_pages: 21,
+        bundle_pages: 22,
+        bundle_entries: 0x1716_1514,
     };
     let bytes = record.encode();
     assert_eq!(bytes[..8], [1, 2, 3, 4, 2, 0, 0, 0]);
-    for field in 1..11 {
+    for field in (1..11).chain(12..22) {
         assert_eq!(bytes[4 * field..4 * field + 4], [field as u8 + 1, 0, 0, 0]);
     }
-    assert_eq!(bytes[44..], [0xfe, 0xff, 0xff, 0xff]);
+    assert_eq!(bytes[44..48], [0xfe, 0xff, 0xff, 0xff]);
+    assert_eq!(bytes[88..], [0x14, 0x15, 0x16, 0x17]);
 }
 
 /// The default record is the one that the host tests of the core use, so
@@ -104,6 +118,50 @@ fn the_default_record_is_that_of_the_object_tests() {
         .map(|field| field.parse().unwrap())
         .collect();
     assert_eq!(fields, DEFAULT_CAPACITIES.fields());
+}
+
+/// The limits of loading of the default record, as the record states them.
+const LOADING: loader::Limits = loader::Limits {
+    image_window_pages: 512,
+    image_segments: 8,
+    image_private_pages: 64,
+    image_stack_pages: 4,
+    root_private_pages: 510,
+    bundle_pages: 256,
+    bundle_entries: 64,
+};
+
+/// The facts of a boot of the default image, whose lower kernel set takes 10
+/// tables and which has no boot bundle.
+fn facts(record: &[u8]) -> loader::Boot {
+    boot_facts(record, 10, 0, None)
+}
+
+/// The boot reads the seven fields of the loading part from the bytes of the
+/// record, a field beyond its end as 0, and the default record passes the
+/// step `Limits`, while one a byte short does not.
+#[test]
+fn the_loading_part_is_read_from_the_record_and_checked() {
+    let bytes = DEFAULT_CAPACITIES.encode();
+    assert_eq!(bytes[48..64], [0; 16]);
+    let boot = facts(&bytes);
+    let expected = loader::Boot {
+        record_bytes: 92,
+        tables: 22,
+        root_private_pages: 0,
+        bundle_pages: 0,
+        bundle_entries: 0,
+    };
+    assert_eq!(boot, expected);
+    assert_eq!(check_loading(&bytes, boot), Ok(LOADING));
+    let short = &bytes[..91];
+    let read = loader::Limits {
+        bundle_entries: 0,
+        ..LOADING
+    };
+    assert_eq!(loading_limits(short), read);
+    let refused = Err(CheckError::Loader(loader::Error::InvalidConfiguration));
+    assert_eq!(check_loading(short, facts(short)), refused);
 }
 
 /// The default record passes checks 2 to 5 on the runner's RAM with one CPU,
@@ -230,15 +288,18 @@ fn a_process_capacity_above_the_asid_capacity_stops_before_any_carving() {
     );
     let mut table = ownership(&map(&[])).unwrap();
     let mut zeroed = 0;
-    let result = carve_record(&mut table, &bytes, limits, |_| zeroed += 1);
+    let boot = facts(&bytes);
+    let result = carve_record(&mut table, &bytes, limits, boot, |_| zeroed += 1);
     assert_eq!(
         result.err(),
         Some(CheckError::AddressSpace(AddressSpaceError::AsidCapacity))
     );
     assert_eq!(zeroed, 0);
-    let (capacities, ranges) =
-        carve_record(&mut table, &DEFAULT_CAPACITIES.encode(), limits, |_| {}).unwrap();
+    let default = DEFAULT_CAPACITIES.encode();
+    let carved = carve_record(&mut table, &default, limits, boot, |_| {});
+    let (capacities, loading, ranges) = carved.unwrap();
     assert_eq!(capacities.allocations(), allocations(DEFAULT_PAGES));
+    assert_eq!(loading, LOADING);
     assert_eq!(ranges[0].start(), 0x4010_0000);
     let fits = Record {
         processes: 255,
@@ -246,6 +307,35 @@ fn a_process_capacity_above_the_asid_capacity_stops_before_any_carving() {
         ..DEFAULT_CAPACITIES
     };
     assert!(check_record(&fits.encode(), limits).is_ok());
+}
+
+/// A loading part that the step `Limits` refuses stops the boot with the error
+/// of that step before any storage is carved, after the checks of the object
+/// part, whose error a record that fails both gets.
+#[test]
+fn a_refused_loading_part_stops_before_any_carving() {
+    let record = |processes| Record {
+        processes,
+        bundle_entries: 0,
+        ..DEFAULT_CAPACITIES
+    };
+    let mut table = ownership(&map(&[])).unwrap();
+    let mut carve = |record: Record| {
+        let bytes = record.encode();
+        let zero = |_| panic!("an allocation is carved");
+        carve_record(&mut table, &bytes, limits(), facts(&bytes), zero).err()
+    };
+    let refused = CheckError::Loader(loader::Error::InvalidConfiguration);
+    assert_eq!(carve(record(64)), Some(refused));
+    let earlier = CheckError::AddressSpace(AddressSpaceError::AsidCapacity);
+    assert_eq!(carve(record(256)), Some(earlier));
+}
+
+/// The stop of the step `Limits` names the loading component and its error.
+#[test]
+#[should_panic(expected = "loader: WindowTables")]
+fn a_stop_of_the_step_of_the_limits_names_the_loading_component() {
+    stop_check(CheckError::Loader(loader::Error::WindowTables))
 }
 
 /// A record that fails both check 5 and check 6 gets the error of check 5,

@@ -61,7 +61,7 @@ mod image {
         // usable ranges; the free pages of the page ownership table are used
         // by nothing else, and `tree` is the tree of that wiring.
         let _carved =
-            unsafe { object_table::carve(tree, &mut wired, &RECORD.encode(), OTHER_PAGES) };
+            unsafe { object_table::carve(tree, &mut wired, &RECORD.encode(), OTHER_PAGES, None) };
         // Reached only when the wiring accepted the record: the case fails.
         common::check("object-table-too-large", &[false]);
         common::finish()

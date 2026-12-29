@@ -151,7 +151,7 @@ mod image {
         // usable ranges; the free pages of the page ownership table are used
         // by nothing else, and `tree` is the tree of that wiring.
         let carved =
-            unsafe { object_table::carve(tree, &mut wired, &record.encode(), OTHER_PAGES) };
+            unsafe { object_table::carve(tree, &mut wired, &record.encode(), OTHER_PAGES, None) };
         for (name, range) in NAMES.iter().zip(carved.ranges) {
             uart::print(format_args!(
                 "CASXI_ALLOCATION name={name} pages={} start={:#018x} end={:#018x}\n",

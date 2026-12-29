@@ -108,6 +108,25 @@ fn the_rw_segments_pair_with_their_private_pages_and_each_page_with_its_source()
     assert_eq!(kind(Access::ReadWrite), Kind::UserReadWrite);
 }
 
+/// The boot counts the pages of both RW segments of the bundle, 2 and 1, with
+/// the 16 of the stack, but not the page of the boot information; the five
+/// pages of the bundle; and its four entries.
+#[test]
+fn the_facts_of_a_boot_with_a_bundle_are_counted_from_its_directory() {
+    let bytes = bundle();
+    let directory = Directory::parse(&bytes, START).unwrap();
+    let expected = krepi_kernel::loader::Boot {
+        record_bytes: 92,
+        tables: 25,
+        root_private_pages: 3 + 16,
+        bundle_pages: 5,
+        bundle_entries: 4,
+    };
+    let length = bytes.len() as u64;
+    let facts = object_table::boot_facts(&[0; 92], 7, length, Some(&directory));
+    assert_eq!(facts, expected);
+}
+
 /// The code of a mapping is published in parts of at most 64 KiB, 16 pages,
 /// that follow one another up to its last page.
 #[test]
