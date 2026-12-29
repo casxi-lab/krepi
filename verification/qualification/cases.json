@@ -2761,6 +2761,30 @@
       "loop_sources": [
         "flags_with_lent_table.check_sources_loop src/lib.rs"
       ]
+    },
+    {
+      "name": "match-on-two-integers",
+      "module": "Qual.MatchOnTwoIntegers",
+      "start_from": [
+        "crate::match_on_two_integers"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "constant-from-const-fn",
+      "module": "Qual.ConstantFromConstFn",
+      "start_from": [
+        "crate::constant_from_const_fn"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

@@ -48,7 +48,7 @@
 //! of the three has a deadline or a transfer. The endpoint counts as served,
 //! since nothing destroys the process of its server. The results of a
 //! completed wait go to saved contexts of the module, which no thread enters,
-//! with codes of the module, since the inventory of the ABI is planned; those of
+//! with codes of its own, since it is no operation of the ABI; those of
 //! an operation that does not block, and its error, are only returned. The
 //! caller of the module, and not an operation, chooses the next thread.
 //!

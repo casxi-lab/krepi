@@ -332,5 +332,6 @@ times out, and one on a wait set.
   and records of completed waits: the module is written from the contract, whose
   error table states what each of their errors became.
 - The operation numbers, the registers and the statuses of `src/abi`: the ABI
-  inventory is to give those of krepi.
+  inventory gives the statuses of krepi ([dispatch](dispatch.md)) and, but for
+  `sleep`, is to give the rest (planned).
 - The waits and loans while other CPUs run, and joins, as above.

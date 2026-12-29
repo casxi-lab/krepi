@@ -1,6 +1,124 @@
 //! The krepi system call ABI.
 //!
+//! Feature: krepi.kernel.dispatch
+//!
 //! This crate is the only crate of the kernel workspace that user space may
-//! depend on. No interface is defined yet.
+//! depend on. It holds constants alone. A call is `svc #0` with [`VERSION`] in
+//! `x7`, an [`operation`] in `x8`, its arguments from `x0` on and 0 in the rest
+//! of `x0` to `x6`. It gives a [`status`] in `x0` and its results from `x1` on.
+//! The version, the operations and the statuses are those of the inventory,
+//! `kernel/abi/inventory.toml`; the other constants are those of the core.
 
 #![no_std]
+
+/// The major version of the ABI.
+pub const VERSION: u64 = 1;
+
+/// The start of the image window, at which a program links its image.
+pub const IMAGE_BASE: u64 = 0x40_2000_0000;
+
+/// The numbers of the operations, with their arguments in order.
+pub mod operation {
+    /// Lets another thread run.
+    pub const YIELD: u64 = 0x0001;
+    /// Sleeps until the time `deadline`, in ticks of `CNTVCT_EL0`. Its end is a
+    /// success, `OK`, and not `TIMED_OUT`.
+    pub const SLEEP: u64 = 0x0002;
+    /// Copies the capability `source` into the slot `slot`; gives the handle.
+    pub const COPY: u64 = 0x0010;
+    /// Derives a capability from `source` with the rights of the mask `rights`
+    /// into `slot`, with `badge`, or 0 to keep the badge; gives the handle.
+    pub const DERIVE: u64 = 0x0011;
+    /// Deletes the capability `handle`.
+    pub const CLOSE: u64 = 0x0012;
+    /// Withdraws every capability derived from `handle`.
+    pub const REVOKE: u64 = 0x0013;
+    /// Adds a segment to the staged image: `offset`, `file_bytes`, `address`,
+    /// `memory_bytes`, and `flags`, one of [`segment`](super::segment).
+    pub const SPAWN_SEGMENT: u64 = 0x0023;
+}
+
+/// The statuses. The value 12 is not used.
+pub mod status {
+    /// The call has succeeded.
+    pub const OK: u64 = 0;
+    /// A capability lacks a right, or the caller may not do this.
+    pub const PERMISSION_DENIED: u64 = 1;
+    /// A handle names no capability of the caller.
+    pub const INVALID_HANDLE: u64 = 2;
+    /// An argument has a form or a range that the operation refuses, or a
+    /// register that must be 0 is not.
+    pub const INVALID_ARGUMENT: u64 = 3;
+    /// The kernel does not serve the version in `x7`.
+    pub const UNSUPPORTED_VERSION: u64 = 4;
+    /// The immediate is not 0, or `x8` is the number of no operation.
+    pub const UNSUPPORTED_OPERATION: u64 = 5;
+    /// A capacity that the callers share is used up, or a chain of derivations
+    /// or of loans would be too long.
+    pub const NO_CAPACITY: u64 = 6;
+    /// The state of an object, a capability, a slot or a staged image does not
+    /// allow the operation.
+    pub const INVALID_STATE: u64 = 7;
+    /// The object of a capability no longer exists.
+    pub const OBJECT_GONE: u64 = 8;
+    /// The quota of the caller is used up, or the generations of a capability
+    /// slot, a wait or a reply are. For an end beyond 64 bits the status is
+    /// [`INVALID_ARGUMENT`].
+    pub const OVERFLOW: u64 = 9;
+    /// The object of a capability is of another kind.
+    pub const WRONG_TYPE: u64 = 10;
+    /// The deadline of a wait has passed.
+    pub const TIMED_OUT: u64 = 11;
+    /// The other side of a call is gone.
+    pub const PEER_CLOSED: u64 = 13;
+    /// The call would close a cycle of calls.
+    pub const DEADLOCK: u64 = 14;
+    /// A capability on which a wait rests was revoked.
+    pub const REVOKED: u64 = 15;
+}
+
+/// The access of a segment: the flags of an ELF program header.
+pub mod segment {
+    /// Read.
+    pub const READ: u64 = 4;
+    /// Read and execute.
+    pub const READ_EXECUTE: u64 = 5;
+    /// Read and write.
+    pub const READ_WRITE: u64 = 6;
+}
+
+/// The rights of a capability, bits of a mask. The kind of the object gives
+/// bits 0 and 1 their meaning, so rights of different kinds have one value: in
+/// the mask of a notification, [`SEND`](right::SEND) is
+/// [`SIGNAL`](right::SIGNAL). The kind also says which of the other bits a
+/// capability can have: all three for a process, `GRANT` and `REVOKE` for a
+/// thread, an endpoint, a notification and a device grant, and none for the
+/// device directory and a reply.
+pub mod right {
+    /// Query a process, a thread or the device directory, and watch a process.
+    pub const OBSERVE: u64 = 1;
+    /// Call an endpoint.
+    pub const SEND: u64 = 1;
+    /// Reply to a call.
+    pub const REPLY: u64 = 1;
+    /// Signal a notification.
+    pub const SIGNAL: u64 = 1;
+    /// Map the window of a device grant.
+    pub const MAP: u64 = 1;
+    /// Kill and reap a process, or bind a thread to an endpoint.
+    pub const CONTROL: u64 = 2;
+    /// Receive from an endpoint.
+    pub const RECEIVE: u64 = 2;
+    /// Wait on a notification.
+    pub const WAIT: u64 = 2;
+    /// Create device grants from the device directory.
+    pub const ISSUE: u64 = 2;
+    /// Bind and acknowledge the interrupt of a device grant.
+    pub const INTERRUPT: u64 = 2;
+    /// Copy, derive and transfer the capability.
+    pub const GRANT: u64 = 4;
+    /// Revoke what is derived from the capability.
+    pub const REVOKE: u64 = 8;
+    /// Create processes, endpoints and notifications through a process.
+    pub const CREATE: u64 = 16;
+}

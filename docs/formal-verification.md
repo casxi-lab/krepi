@@ -24,8 +24,8 @@ The registries `verification/targets.json`, `verification/models.json` and
 ([waivers](#waivers)). Eleven specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits, dispatch, creation and vm components. All their statements are proved.
-The dispatch component has two planned targets: `loader`, whose two roots
-exist, and `dispatch`, whose root does not exist yet; the creation component
+The dispatch component has two planned targets, `dispatch` and `loader`,
+whose three roots exist; the creation component
 one, `creation`, of whose nine roots `spawn_segment`, `boot_root` and
 `acknowledge` exist; and the vm component one, `vm`, whose thirteen roots do
 not exist yet
@@ -5484,8 +5484,11 @@ table by `&mut` in each turn (`flags-with-lent-table`), and those of the
 kernel root and the creation of processes: a structure with a field that
 borrows another structure by `&mut` (`borrowed-structure-in-field`), a
 structure with three fields that borrow for one lifetime, whose parts an entry
-lends apart once (`root-lent-in-parts`), and a plan that borrows from an
-element of a mutable slice (`plan-from-slice-element`). One more case
+lends apart once (`root-lent-in-parts`), a plan that borrows from an
+element of a mutable slice (`plan-from-slice-element`) and a constant whose
+initializer calls a `const fn`, written whole into an element of an array
+(`constant-from-const-fn`), and that of the dispatch table: a `match` on two
+integers with one arm for each row (`match-on-two-integers`). One more case
 records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do

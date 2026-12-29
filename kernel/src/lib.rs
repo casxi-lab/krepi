@@ -34,6 +34,7 @@ pub mod capabilities;
 pub mod capabilities_rig;
 pub mod context;
 pub mod creation;
+pub mod dispatch;
 pub mod fdt;
 pub mod ipc;
 pub mod ipc_rig;

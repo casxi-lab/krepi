@@ -838,6 +838,6 @@ host test of its values.
   calls `Plan::new` and `validate` and keeps the plan of an image in its
   staging record; the boot wiring gives the limits and the facts of the boot.
 - The dispatch table with its numbers and registers comes from the ABI
-  inventory (planned), which gives the premise `Table.WellFormed`.
+  inventory, which gives the premise `Table.WellFormed`.
 - The vectors come from the prototype tree at the commit of the contract's
   [legacy test vectors](contract.md#legacy-test-vectors).

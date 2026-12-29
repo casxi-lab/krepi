@@ -74,7 +74,7 @@ rules serve, with its evidence, is in the [requirements](requirements.md). The
 ## Entry points
 
 The entries of the core are in the module `capabilities` of
-`krepi-kernel`. Four of them are operations of the ABI inventory (planned),
+`krepi-kernel`. Four of them are operations of the ABI inventory,
 in its production range: `copy`, `derive`, `close` and `revoke`, each
 with the handles and slots of the caller's own table as arguments. Their
 operation numbers and the numeric values of their errors belong to the
@@ -316,8 +316,8 @@ defines:
   directory and of MAP and INTERRUPT on a device grant are those of the
   device-authority rules of the devices and DMA domain; this page names
   their bits.
-- **Encoding.** The names and bits are those of `capabilities::Rights`;
-  the values that reach EL0 through the ABI belong to the inventory.
+- **Encoding.** The names and bits are those of `capabilities::Rights`,
+  which the ABI crate `krepi-abi` repeats for EL0.
 
 **Control and observation of a process.** CONTROL on a capability to a
 process authorizes the forced kill of the process, and its reaping by a

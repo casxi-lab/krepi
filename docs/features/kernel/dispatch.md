@@ -8,11 +8,27 @@ modules:
   - kernel/src/loader/limits.rs
   - kernel/src/loader/segment.rs
   - kernel/src/creation/segments.rs
+  - kernel/src/dispatch.rs
+  - kernel/src/dispatch/call.rs
+  - kernel/src/dispatch/status.rs
+  - kernel/abi/inventory.toml
+  - kernel/abi/src/lib.rs
+operations:
+  - yield
+  - sleep
+  - copy
+  - derive
+  - close
+  - revoke
+  - spawn_segment
 tests:
   - kernel/boards/pi5/src/object_wiring/tests.rs
   - kernel/boards/qemu-virt/src/object_table/tests.rs
   - kernel/boards/qemu-virt/src/root/tests.rs
   - kernel/src/creation/tests/spawn.rs
+  - kernel/src/dispatch/tests.rs
+  - kernel/src/dispatch/tests/model.rs
+  - kernel/src/dispatch/tests/statuses.rs
   - kernel/src/loader/tests.rs
   - kernel/src/loader/tests/model.rs
   - kernel/src/loader/tests/order.rs
@@ -29,19 +45,25 @@ related:
 
 ## Summary
 
+A program asks the kernel for an operation with an `svc #0`: the version of the
+ABI, the number of the operation and its arguments are in registers. The first
+part of the feature decodes such a call into its operation, or refuses it with a
+status, and gives each error of an operation its status.
+
 A process creates a child by naming an image of the boot bundle and the
 segments at which the child is to map it. The kernel parses no ELF file, but it
-checks every such request itself, whatever a loader at EL0 has checked. The part
-of the feature that exists is this validation: the checks of one segment, of the
-commit of an image and of the limits of loading, and the operation
-`spawn_segment`, which adds a checked segment to the plan of its caller.
+checks every such request itself, whatever a loader at EL0 has checked. The
+second part is this validation: the checks of one segment, of the commit of an
+image and of the limits of loading, and the operation `spawn_segment`, which
+adds a checked segment to the plan of its caller.
 
-The dispatch of system calls, the other part, does not exist yet (planned): no
-table takes an operation number to its operation, so no program reaches
-`spawn_segment`, and in the kernel images nothing calls it. No operation begins
-the creation of a child either (planned), so a call would find nothing staged
-and every well-formed request would be refused with `NotStaged`. No image maps a
-segment for a child, and the kernel creates none.
+The two parts are not joined yet: nothing takes a call from EL0 to the decoding,
+makes its operation or writes its results (planned). So no program reaches the
+seven operations, and in the kernel images nothing calls the decoding or
+`spawn_segment`. No operation begins the creation of a child either (planned),
+so a call would find nothing staged and every well-formed request would be
+refused with `NotStaged`. No image maps a segment for a child, and the kernel
+creates none.
 
 What runs in an image is the check of the limits of loading: the boot of QEMU
 virt makes it once. The boot of the Raspberry Pi 5 does not make it yet
@@ -52,9 +74,23 @@ holds the limits, and the staging record of each process its plan.
 
 ## Interface
 
-The feature has no ABI operation yet. The module `loader` of the core crate
-`krepi-kernel` has one entry, a row of the [entry
-table](../../domains/runtime-sdk/dispatch/contract.md#entry-points):
+The ABI has seven operations: `yield`, `sleep`, `copy`, `derive`, `close`,
+`revoke` and `spawn_segment`. The inventory `kernel/abi/inventory.toml` gives
+each its number, its arguments from `x0` on, its results from `x1` on, the
+rights that it needs and its errors, and holds the statuses, which a call gets
+in `x0`: 15 values from 0 to 15, of which 12 stays unused. The crate `krepi-abi`
+gives a program these numbers and values as constants, with the version, the
+rights, the flags of a segment and the start of the image window.
+
+The core crate `krepi-kernel` has two entries, rows of the [entry
+table](../../domains/runtime-sdk/dispatch/contract.md#entry-points). That of the
+module `dispatch` is `pub(crate)` and has no caller yet:
+
+- `syscall(immediate, registers)`: gives the operation that a call asks for, a
+  `Call` with the values of its arguments, or the `Status` of the first check
+  that fails. `registers` is an array of the values of `x0` to `x8`.
+
+That of the module `loader` is:
 
 - `validate(plan, step, limits)`: makes the checks of one step and gives what it
   accepts, or the error of the first check that fails. The step
@@ -83,6 +119,24 @@ the text `loader: ` and the name of the error.
 
 ## Semantics
 
+- **A call.** Its checks come in this order: the immediate of the `SVC` is 0
+  (`UNSUPPORTED_OPERATION`); `x7` is the version 1 (`UNSUPPORTED_VERSION`);
+  `x8`, all 64 bits of it, is the number of an operation
+  (`UNSUPPORTED_OPERATION`); `x6` is 0, and then each argument register that the
+  operation does not use (`INVALID_ARGUMENT`). They come before every check of
+  the operation, and `syscall` writes nothing.
+- **Diagnostic numbers.** The numbers from `0x8000` to `0xFFFF` have no
+  operation in the dispatch table of any image. A test image serves its own
+  before it enters the core.
+- **The status of an error.** Each error of the ten components whose errors an
+  operation can carry has one status. Only `Capacity` of the module `loader`
+  has two: a full plan is the quota of the caller, `OVERFLOW`, and a plan
+  without a segment at a commit is `INVALID_STATE`. An end beyond 64 bits, the
+  error `Overflow`, is an `INVALID_ARGUMENT`. The errors that no program can
+  cause have a status too. Errors of one operation can share a status; for
+  `copy` and `derive` the
+  [contract](../../domains/runtime-sdk/dispatch/contract.md#errors) says how a
+  program tells them apart.
 - **The image window.** A child maps its segments and its initial stack from
   `0x4020000000` up. The limits give the size of this window. The stack takes
   its highest pages, and the page below the stack stays unmapped.
@@ -163,8 +217,41 @@ The first segment of ex1 is refused with `NotStaged` before the boot of the
 root, while the staging record of the root holds the cursor of its boot, and
 after the end of the boot, which empties the record.
 
+### ex4: Calls that are decoded
+
+With the immediate 0, the version 1 and every other register 0, the number
+`0x0011` with 1, 2, 3 and 4 in `x0` to `x3` gives `derive` with the source 1,
+the rights 2, the slot 3 and the badge 4. The number `0x0001` gives `yield`.
+
+### ex5: Calls without an operation
+
+A call of `copy`, `0x0010`, is refused with `UNSUPPORTED_OPERATION` when its
+immediate is 1, with `UNSUPPORTED_VERSION` when its version is 0 or 2, and with
+`UNSUPPORTED_OPERATION` when bit 32 of `x8` is set as well.
+
+### ex6: Registers that must be 0
+
+A call of `close`, which uses `x0` alone, is refused with `INVALID_ARGUMENT`
+when `x1` or `x6` is 1.
+
+### ex7: Two broken rules
+
+A call with the immediate 1 and the version 2 is refused with
+`UNSUPPORTED_OPERATION`, one with the version 0 and the unused number `0x7FFF`
+with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
+`x6` of 1 with `UNSUPPORTED_OPERATION`: the status is that of the earlier check.
+
 ## Design
 
+- **One inventory, written out twice.** The core depends on no crate, so the
+  dispatch table and `krepi-abi` each hold the numbers, by hand. The step `abi`
+  of `cargo xtask check` compares both with the inventory, and the inventory
+  with the published operations, so that a number keeps its meaning
+  ([testing](../../conventions/testing.md#entry-points)).
+- **A `match`, not a registry.** The dispatch table is a `match` on the version
+  and the number, with an arm for each operation: no function is kept in a
+  table, and no macro writes one. The status of an error is a `match` without a
+  wildcard arm, so an error that a component adds does not compile without one.
 - **Checked where the authority is.** The runtime of a creator parses the ELF
   file at EL0. The kernel sees five numbers for each segment and checks them
   again, so an error of a parser at EL0 cannot make a page writable and
@@ -183,9 +270,9 @@ after the end of the boot, which empties the record.
 - **Values, not constants.** The limits are data of the capacity record, and the
   loops are bounded by hard limits of the module. Another value of a record
   changes neither the code nor its bounds.
-- **Several CPUs.** `validate` works on values and keeps no state. A staging
-  record is per-process state under the token of the process slot, and the
-  limits are read-only after boot.
+- **Several CPUs.** `syscall` and `validate` work on values and keep no state. A
+  staging record is per-process state under the token of the process slot, and
+  the limits are read-only after boot.
 
 ## References
 
@@ -197,10 +284,17 @@ after the end of the boot, which empties the record.
   component, and the
   [contract](../../domains/objects-capabilities/creation/contract.md) of the
   creation component.
-- The [porting record](../../porting/loader.md) of the module `loader`.
+- The porting records of the modules [`dispatch`](../../porting/dispatch.md) and
+  [`loader`](../../porting/loader.md).
 
 ## Implementation
 
+- `kernel/abi/inventory.toml` and `kernel/abi/src/lib.rs`: the inventory of the
+  operations and the crate `krepi-abi`.
+- `kernel/src/dispatch.rs`: `VERSION`, `syscall` with the dispatch table, and
+  the checks of the registers that must be 0. `call.rs` beside it has the
+  operations with their arguments, and `status.rs` the statuses and a function
+  from the errors of each component to them.
 - `kernel/src/loader.rs`: the constants of the image window and the hard limits,
   the value types, `Plan::new` and `validate`.
 - `kernel/src/loader/segment.rs`, `commit.rs` and `limits.rs`: the checks of the
@@ -216,10 +310,20 @@ after the end of the boot, which empties the record.
 
 ## Verification
 
-- **Host.** The tests of the module `loader` try each check at its edges, each
-  pair of consecutive checks with a request that breaks both, and random plans
-  against a model written from the contract, in which no page is writable and
-  executable. They also replay the 8,222 lines of the [vector
+- **Host, a call.** The tests of the module `dispatch` give each operation two
+  sets of arguments, and try every immediate, every number of 16 bits with the
+  version 1, examples of other versions and of larger numbers, each register
+  that must be 0, and each pair of consecutive checks with a call that breaks
+  both. 64 fixed seeds of 1,024 random calls each are compared with a model
+  written from the inventory. Every error of the ten components gets the status
+  of the inventory.
+  The vectors of the prototype for calls are not replayed yet (planned).
+- **The step `abi`.** It compares the text of the inventory, of the core and of
+  `krepi-abi`; it runs none of the code.
+- **Host, a request to load.** The tests of the module `loader` try each check
+  at its edges, each pair of consecutive checks with a request that breaks both,
+  and random plans against a model written from the contract, in which no page
+  is writable and executable. They also replay the 8,222 lines of the [vector
   file](../../domains/runtime-sdk/dispatch/contract.md#legacy-test-vectors) that
   belong to it. The tests of `spawn_segment` stage a plan themselves and compare
   the whole state of the kernel before and after a call. Tests of the board
@@ -234,14 +338,16 @@ after the end of the boot, which empties the record.
 - **Board.** None: the boot of the Raspberry Pi 5 does not make the step.
 - **Proofs.** The statements of the
   [specification](../../domains/runtime-sdk/dispatch/specification.md) of the
-  component are proved. That the code refines it is not: the target `loader` of
-  `verification/targets.json` is planned, and so is `creation`, which has
-  `spawn_segment` as a root.
+  component are proved. That the code refines it is not: the targets `dispatch`
+  and `loader` of `verification/targets.json` are planned, and so is `creation`,
+  which has `spawn_segment` as a root. The status of an error is in no target.
 
 ## Limitations
 
-- There is no dispatch of system calls (planned). No program reaches the
-  feature, and `spawn_segment` has no caller.
+- Nothing calls `syscall` or makes an operation of a call (planned). No program
+  reaches the feature, and `spawn_segment` has no caller.
+- The other operations of the contracts, on messages, notifications, memory and
+  processes, have no number yet (planned).
 - No operation begins, commits or aborts the creation of a child (planned), so
   outside tests nothing is ever staged.
 - Only the boot of QEMU virt checks the limits of loading. That of the Raspberry

@@ -28,9 +28,9 @@ mod processes {
     use core::arch::global_asm;
     use core::ptr::{read_volatile, write_volatile};
     use krepi_harness::{
-        BLOCK, BUNDLE_WINDOW, CHECK, COMPLETE, EXIT, HEADER_BYTES, PAGE, RECORD, REGISTERS, RUN,
-        RW, SENTINEL, SPIN, UNSUPPORTED_OPERATION, VERSION, YIELD, call, check, counter, finish,
-        flags, le64, mapped, pattern, segments,
+        BLOCK, BUNDLE_WINDOW, CHECK, COMPLETE, EXIT, HEADER_BYTES, NOT_A_CALL, PAGE, RECORD,
+        REGISTERS, RUN, RW, SENTINEL, SPIN, VERSION, YIELD, call, check, counter, finish, flags,
+        le64, mapped, pattern, segments,
     };
 
     /// The value of `MINE` in the file.
@@ -339,10 +339,7 @@ mod processes {
         });
         check("own-value", &[in_page, after_rounds, holds_own(0)]);
         check("return-registers", &rounds);
-        check(
-            "svc",
-            &[recorded == 0, unsupported == UNSUPPORTED_OPERATION],
-        );
+        check("svc", &[recorded == 0, unsupported == NOT_A_CALL]);
         check("irq-loop", &looped);
         check("blocking", &[first == VALUES[0], second == VALUES[1]]);
         check("faults", &faults);

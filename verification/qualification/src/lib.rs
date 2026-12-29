@@ -15626,3 +15626,184 @@ pub mod flags_with_lent_table {
         report
     }
 }
+
+/// A `match` on two integers with one arm for each row, as the dispatch table
+/// gives an operation by the version and the number of a call: `decode`
+/// refuses an immediate other than 0 and another version with early returns
+/// and then matches on the pair of two `u64` fields of a structure taken by
+/// `&`. Each arm but the last has a literal in both places and hands the
+/// number of the argument registers that its row uses, and a variant of an
+/// enumeration with the values of those registers in its fields, to `accept`,
+/// which makes the checks that every row shares; the last arm refuses every
+/// other pair, also a number with a bit above those of a row, since the
+/// numbers are compared whole. No arm returns early, and nothing follows the
+/// `match`. Of the registers that a row does not use `accept` reads the first
+/// alone: the loop over all of them has the shape of `next_set` in
+/// `nested_array_index`. In `literal_variant_match` one integer literal stands
+/// in the pattern of a variant, and in `match_on_pairs` the pair holds
+/// enumerations.
+pub mod match_on_two_integers {
+    /// The version of the rows.
+    pub const VERSION: u64 = 1;
+
+    /// The argument registers of a call.
+    pub const ARGUMENTS: usize = 6;
+
+    /// The registers of a call: its arguments, one that must be 0, and the
+    /// version and the number that name its operation.
+    pub struct Registers {
+        pub arguments: [u64; ARGUMENTS],
+        pub reserved: u64,
+        pub version: u64,
+        pub number: u64,
+    }
+
+    /// The operation of a call with the values of its arguments.
+    #[derive(Clone, Copy)]
+    pub enum Call {
+        Yield,
+        Sleep { deadline: u64 },
+        Copy { source: u64, rights: u64 },
+    }
+
+    /// Why a call is refused.
+    #[derive(Clone, Copy)]
+    pub enum Status {
+        InvalidArgument,
+        UnsupportedVersion,
+        UnsupportedOperation,
+    }
+
+    /// The operation of the call with its arguments, or the status of the
+    /// first check that fails.
+    pub fn decode(immediate: u16, registers: &Registers) -> Result<Call, Status> {
+        if immediate != 0 {
+            return Err(Status::UnsupportedOperation);
+        }
+        if registers.version != VERSION {
+            return Err(Status::UnsupportedVersion);
+        }
+        match (registers.version, registers.number) {
+            (1, 0x0001) => accept(registers, 0, Call::Yield),
+            (1, 0x0002) => {
+                let deadline = registers.arguments[0];
+                accept(registers, 1, Call::Sleep { deadline })
+            }
+            (1, 0x0010) => {
+                let source = registers.arguments[0];
+                let rights = registers.arguments[1];
+                accept(registers, 2, Call::Copy { source, rights })
+            }
+            _ => Err(Status::UnsupportedOperation),
+        }
+    }
+
+    /// The call of a row that uses the first `used` argument registers, unless
+    /// the reserved register or the first one after those is not 0.
+    fn accept(registers: &Registers, used: usize, call: Call) -> Result<Call, Status> {
+        if registers.reserved != 0 {
+            return Err(Status::InvalidArgument);
+        }
+        if used < ARGUMENTS && registers.arguments[used] != 0 {
+            return Err(Status::InvalidArgument);
+        }
+        Ok(call)
+    }
+}
+
+/// A constant whose initializer calls a `const fn`, written whole into an
+/// element of an array behind a `&mut`, as the creation module empties the
+/// staging record of a process slot: `Staging::EMPTY`, an associated constant
+/// of a structure that is not `Copy`, holds another constant, a flag and the
+/// plan that `Plan::new` gives, which fills an array of structures with a
+/// constant by a repeat expression; `clear` checks the index and assigns the
+/// constant to the element, and changes nothing beyond the table. In
+/// `const_array_repeat` a constant holds such a repeat expression itself and a
+/// function returns it, in `record_from_constant` constants without a call
+/// are returned or are the base of a structure update, and the `const fn`
+/// constructors of `const_bool_parameter` and `repr_c_array_field` give the
+/// value of no constant.
+pub mod constant_from_const_fn {
+    /// The process slots.
+    pub const SLOTS: usize = 4;
+
+    /// The most segments of a plan.
+    pub const SEGMENTS: usize = 8;
+
+    /// A segment of an image.
+    #[derive(Clone, Copy)]
+    pub struct Segment {
+        pub address: u64,
+        pub bytes: u64,
+        pub flags: u64,
+    }
+
+    /// The segment at the places of a plan that nothing has filled.
+    const NO_SEGMENT: Segment = Segment {
+        address: 0,
+        bytes: 0,
+        flags: 0,
+    };
+
+    /// The plan of an image: its segments, the first `count` used.
+    #[derive(Clone, Copy)]
+    pub struct Plan {
+        pub image: u64,
+        pub segments: [Segment; SEGMENTS],
+        pub count: usize,
+    }
+
+    impl Plan {
+        /// The plan of the image, without a segment.
+        pub const fn new(image: u64) -> Plan {
+            Plan {
+                image,
+                segments: [NO_SEGMENT; SEGMENTS],
+                count: 0,
+            }
+        }
+    }
+
+    /// The cursor of the work of a slot.
+    #[derive(Clone, Copy)]
+    pub struct Cursor {
+        pub active: bool,
+        pub page: u64,
+    }
+
+    /// The cursor of a slot without work.
+    const IDLE: Cursor = Cursor {
+        active: false,
+        page: 0,
+    };
+
+    /// The staging record of a slot, neither `Clone` nor `Copy`.
+    pub struct Staging {
+        pub cursor: Cursor,
+        pub staged: bool,
+        pub plan: Plan,
+    }
+
+    impl Staging {
+        /// The record of a slot for which nothing is staged.
+        pub const EMPTY: Staging = Staging {
+            cursor: IDLE,
+            staged: false,
+            plan: Plan::new(0),
+        };
+    }
+
+    /// The tables of the slots: their generations and their staging records.
+    pub struct Tables {
+        pub generations: [u64; SLOTS],
+        pub staging: [Staging; SLOTS],
+    }
+
+    /// Empties the staging record of the slot; nothing beyond the table.
+    pub fn clear(tables: &mut Tables, slot: u32) {
+        let index = slot as usize;
+        if index < SLOTS {
+            tables.staging[index] = Staging::EMPTY;
+        }
+    }
+}

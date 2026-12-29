@@ -81,8 +81,8 @@ pub const NUMBER: u64 = 0x800c;
 /// which the image changes the saved context of the calling process, unless
 /// that is the control, so that `validate` refuses it at the return.
 pub const REFUSE: u64 = 0x800d;
-/// What a test image returns in `x0` for an `SVC` that is not a call.
-pub const UNSUPPORTED_OPERATION: u64 = u64::MAX;
+/// What an `SVC` that is not a call gets in `x0`; no status of the ABI.
+pub const NOT_A_CALL: u64 = u64::MAX;
 /// What the test image `context-validate` returns for a field of a fault
 /// record that the record does not hold: an exception class or an address.
 pub const NONE: u64 = u64::MAX;

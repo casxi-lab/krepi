@@ -96,7 +96,7 @@ window.
 | Feature | Scope | Feature documents | Components |
 | --- | --- | --- | --- |
 | [System-call dispatch](#system-call-dispatch) | The decoding of a native call, its rejection, the checks before those of an operation, rights, the results of a refusal, the composition of a transition, and the revalidation of the parameters of the calls that load an image | [`krepi.kernel.dispatch`](../../features/kernel/dispatch.md) | [dispatch](dispatch/requirements.md), with the revalidation of the parameters of the loading request calls |
-| [The operation inventory](#the-operation-inventory) | The committed list of native operations with their numbers, versions, arguments, results, rights and errors; the ranges of numbers, versions and deprecation | - | The operation inventory, with the ABI crate that gives its data to EL0 |
+| [The operation inventory](#the-operation-inventory) | The committed list of native operations with their numbers, versions, arguments, results, rights and errors; the ranges of numbers, versions and deprecation | [`krepi.kernel.dispatch`](../../features/kernel/dispatch.md) | The operation inventory, `kernel/abi/inventory.toml`, with the ABI crate that gives its data to EL0 |
 | [Application entry and CRT](#application-entry-and-crt) | The start of a program: its image, its initial context and capabilities, its start message, and the CRT that runs before and after its main function | - | The CRT and the application entry of each runtime |
 | [Sysroots](#sysroots) | The headers, libraries and start-up objects against which native programs are built, isolated from those of other systems | - | The sysroot recipes |
 | [Rust std](#rust-std) | The Rust standard library on the native ABI | - | The port of the Rust standard library |
@@ -121,8 +121,8 @@ arguments in registers before the resolution of handles, and the form of
 argument structures copied in from user memory after the rights and the
 range of their buffers, before the state of objects. A nonzero immediate, a
 number with a bit above bit 15 set and a number without an entry in the
-dispatch table of the running image, which includes every diagnostic number
-in the default image, return `UNSUPPORTED_OPERATION`; a version that the
+dispatch table, which includes every diagnostic number, return
+`UNSUPPORTED_OPERATION`; a version that the
 kernel does not serve returns `UNSUPPORTED_VERSION`; a reserved or unused
 register that is not 0 returns `INVALID_ARGUMENT`. None of these is a fault,
 and no refusal ends the process of the caller. A refused call writes its
@@ -246,7 +246,7 @@ window below the guard of the stack and shares no page with another, so no
 page of a loaded image is writable and executable. Required counterexamples:
 an immediate other than 0; version 0, which is never served, and a version
 above the current one; a number with a bit above bit 15 and a diagnostic
-number in the default image; an `x6` and an unused argument register that
+number; an `x6` and an unused argument register that
 are not 0, for each operation; overlapping segments, a segment with write
 and execute access, a segment outside the window or over the guard of the
 stack, a misaligned address and a size that overflows; an entry point
@@ -260,13 +260,14 @@ before and after.
 **Description.** The operation inventory lists every native operation of the
 kernel: its name, its operation number, the major version that added it, the
 registers of its arguments and results, the encodings of their values, the
-rights it needs and its errors, with the numeric values of every error and
-status; the contracts of the components name the arguments and results and
-fix the fields of a register that packs several of them. Number 0 is not
-used; production operations take numbers from `0x0001` to `0x7FFF` and
+rights it needs and its errors, with the numeric value of every status and the
+status of every error; the contracts of the components name the arguments and
+results and fix the fields of a register that packs several of them. Number 0
+is not used; production operations take numbers from `0x0001` to `0x7FFF` and
 diagnostic operations from `0x8000` to `0xFFFF`, and the inventory assigns
-the numbers within each range. Diagnostic operations are registered only in
-test builds, and a stable ABI contract freezes only the production range. A
+the production numbers. Diagnostic operations are in neither the inventory
+nor the dispatch table: a test image defines its own and serves them before
+the call enters the core. A stable ABI freezes only the production range. A
 new operation takes a new number and leaves the version unchanged; arguments
 are extended by flags that must be zero and by structures that carry their
 size, so there is no minor version and nothing to negotiate. An incompatible
@@ -283,7 +284,7 @@ dispatch.
 [system calls and the ABI](../../architecture.md#system-calls-and-the-abi)
 of the architecture. The core of the kernel depends on no crate, so its
 dispatch table and the ABI crate each hold the operation numbers and the
-error codes, and a check of `cargo xtask check` keeps both equal to the
+status codes, and a check of `cargo xtask check` keeps both equal to the
 inventory
 ([kernel workspace crates](../../architecture.md#kernel-workspace-crates)).
 Flags that must be zero and structures that carry their size let an
@@ -310,9 +311,9 @@ and the [rights](dispatch/contract.md#rights) of the dispatch contract.
 
 **Engineering notes.** The rights of an operation in the inventory are the
 constants of its contract, and its errors keep the order of that contract.
-The default image of a board serves every production operation and holds no
-diagnostic operation, so its dispatch table has no entry in the diagnostic
-range. The check of the repository fails when the dispatch table or the ABI
+The dispatch table has a row for each operation of the inventory and none in
+the diagnostic range, and is the same in every image. The step `abi` of
+`cargo xtask check` fails when the dispatch table or the ABI
 crate differs from the inventory, so a drift on either side stops the change
 that makes it. The inventory is data of the build and holds no state at run
 time.
@@ -321,7 +322,7 @@ time.
 production range and names one operation; no number names two operations in
 the major versions that the kernel serves. Required counterexamples: a
 dispatch table and an ABI crate that each differ from the inventory; a
-reused number; a diagnostic number in the default image. Environments: the
+reused number; a diagnostic number. Environments: the
 host check of the inventory against the dispatch table and the ABI crate;
 QEMU runs from EL0 with one refused argument for each operation number and
 one call each with an unknown number and an unknown version.

@@ -121,7 +121,7 @@ registration.
   `scheduler-budget-waits-4` as host tests, and the property test of the run
   queues of the [contract](contract.md#testing-obligations), against an
   independent model of one FIFO for each class. The operation `yield` from
-  EL0 is shown once the ABI inventory holds it.
+  EL0 is shown once the dispatch composes it (planned).
 
 ### SCHED-R03
 
