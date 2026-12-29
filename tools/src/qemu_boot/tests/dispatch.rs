@@ -67,17 +67,14 @@ fn judged(records: &[&str]) -> Vec<Check> {
     )
 }
 
-/// One good run passes, each record and each self-check a check of its own.
+/// One good run passes, each record and each self-check a check of its own, and no
+/// check compares it with another.
 #[test]
 fn the_records_of_a_good_run_pass() {
     let checks = judged(&RECORDS);
     assert_eq!(failed(&checks), Vec::<&str>::new());
     let names: Vec<&str> = checks.iter().map(|check| check.name.as_str()).collect();
-    let last = [
-        "runs",
-        "identical transcripts",
-        "switch without TLB invalidation",
-    ];
+    let last = ["runs", "switch without TLB invalidation"];
     assert_eq!(names, [&["run 1 receipt"][..], &READING, &last].concat());
     let dispatch = case("dispatch");
     assert_eq!((dispatch.runs, dispatch.machine), (1, Machine::Virt));

@@ -2173,7 +2173,8 @@ pub fn check_records<'t>(
 /// each self-check, which passes when the image reports no failure; then
 /// the count of runs, for the case of kernel memory the edge of its image,
 /// for those of the boot memory, of the object table and of
-/// [`Judgment::RootBoot`] the identity of the transcripts, and for the last the
+/// [`Judgment::RootBoot`], when they have more than one run, the identity of
+/// the transcripts, and for each case of [`Judgment::RootBoot`] the
 /// `disassembly` of the return to EL0 of its image, by
 /// [`disassembly::switches_without_invalidation`]. A case of the default
 /// image is judged by [`judge`], and the case of a record that does not fit
@@ -2301,7 +2302,9 @@ pub fn judge_records(
     ));
     match case.judgment {
         Judgment::KernelMemory(..) => checks.push(Check::of("image edges", check_edges(symbols))),
-        Judgment::BootMemory(_) | Judgment::ObjectTable(_) | Judgment::RootBoot(_) => {
+        Judgment::BootMemory(_) | Judgment::ObjectTable(_) | Judgment::RootBoot(_)
+            if expected > 1 =>
+        {
             checks.push(Check::of(
                 "identical transcripts",
                 require(
@@ -2315,7 +2318,10 @@ pub fn judge_records(
         | Judgment::Records(..)
         | Judgment::RecordTooLarge
         | Judgment::Processes(..)
-        | Judgment::ChecksFirst(..) => {}
+        | Judgment::ChecksFirst(..)
+        | Judgment::BootMemory(_)
+        | Judgment::ObjectTable(_)
+        | Judgment::RootBoot(_) => {}
     }
     if let Judgment::RootBoot(_) = case.judgment {
         let unknown = || Failure::new("the disassembly of the image is not known");
