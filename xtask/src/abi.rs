@@ -1,0 +1,395 @@
+//! The `abi` step of `cargo xtask check`: the places that repeat a part of the
+//! system call ABI agree with its source.
+//!
+//! The inventory, `kernel/abi/inventory.toml`, is the source of the version, the
+//! operations, the statuses and the status of each error; the step checks it by
+//! itself as well. The core is the source of the other constants of `krepi-abi`,
+//! and the test images are that of the numbers that their programs pass.
+//!
+//! The step writes what each place must have, in the form of the committed code
+//! and in the order of the source, and reports the first token that differs. So
+//! a form that it does not know fails at its line, as another number does.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use proc_macro2::{Spacing, Span, TokenStream, TokenTree};
+use serde::Deserialize;
+
+use crate::check::Facts;
+use crate::common::repo::Tree;
+
+const INVENTORY: &str = "kernel/abi/inventory.toml";
+/// The file of `syscall`, whose `match` is the dispatch table.
+const TABLE: &str = "kernel/src/dispatch.rs";
+/// The file of `Status::code` and of `of_<component>` for each component.
+const STATUSES: &str = "kernel/src/dispatch/status.rs";
+/// The file of `krepi-abi`, which has nothing but constants.
+const ABI: &str = "kernel/abi/src/lib.rs";
+const RIGHTS: &str = "kernel/src/capabilities.rs";
+const SEGMENTS: &str = "kernel/src/loader.rs";
+const IMAGES: &str = "kernel/boards/qemu-virt/examples/el0/mod.rs";
+const PROGRAMS: &str = "user/harness/src/lib.rs";
+
+/// The published operations: the number, the version that added it and the
+/// name. The inventory keeps each as it is and may have more. The change that
+/// publishes an operation adds its row here; no change edits or removes one.
+const PUBLISHED: [(u64, u64, &str); 7] = [
+    (0x0001, 1, "yield"),
+    (0x0002, 1, "sleep"),
+    (0x0010, 1, "copy"),
+    (0x0011, 1, "derive"),
+    (0x0012, 1, "close"),
+    (0x0013, 1, "revoke"),
+    (0x0023, 1, "spawn_segment"),
+];
+
+/// The inventory, whose comments give the meaning of its fields.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Inventory {
+    version: u64,
+    reserved_statuses: Vec<u64>,
+    status: Vec<Status>,
+    error: Vec<Errors>,
+    operation: Vec<Operation>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Status {
+    name: String,
+    value: u64,
+}
+
+/// Errors with their `status`, or the components of those that wrap one.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Errors {
+    component: String,
+    errors: Vec<String>,
+    status: String,
+    operation: Option<String>,
+    internal: bool,
+    wraps: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Operation {
+    name: String,
+    number: u64,
+    since: u64,
+    arguments: BTreeMap<String, String>,
+    results: BTreeMap<String, String>,
+    rights: BTreeMap<String, Vec<String>>,
+    errors: Vec<String>,
+}
+
+/// The variant of the name `name`: `NoCapacity` for `NO_CAPACITY`.
+fn variant(name: &str) -> String {
+    let part = |part: Option<&str>| part.unwrap_or_default().to_lowercase();
+    let word = |word: &str| part(word.get(..1)).to_uppercase() + &part(word.get(1..));
+    name.split('_').map(word).collect()
+}
+
+/// A token with its place, a file and a line.
+type Token = (String, String);
+
+/// Adds the tokens of `stream` in `file`; a mark such as `=>` is one.
+fn flatten(file: &str, stream: TokenStream, tokens: &mut Vec<Token>) {
+    let at = |span: Span| format!("{file}:{}", span.start().line);
+    let mut joint = false;
+    for tree in stream {
+        let text = tree.to_string();
+        match &tree {
+            TokenTree::Group(group) => {
+                tokens.push((text[..1].into(), at(group.span_open())));
+                flatten(file, group.stream(), tokens);
+                tokens.push((text[text.len() - 1..].into(), at(group.span_close())));
+            }
+            _ if joint => tokens.last_mut().expect("the mark before").0 += &text,
+            _ => tokens.push((text, at(tree.span()))),
+        }
+        joint = matches!(&tree, TokenTree::Punct(mark) if mark.spacing() == Spacing::Joint);
+    }
+}
+
+/// The tokens of `file` with one for its end. Its documentation becomes comments,
+/// and which functions pass their request on is for the compiler.
+fn source(tree: &Tree, file: &str) -> Result<Vec<Token>, String> {
+    let text = tree.text(file).ok_or(format!("{file}: not a text"))?;
+    let text = text.replace("///", "// ").replace("//!", "// ");
+    let stream = text.replace("(error, request)", "(error)").parse();
+    let stream = stream.map_err(|error| format!("{file}: {error}"))?;
+    let mut tokens = Vec::new();
+    flatten(file, stream, &mut tokens);
+    tokens.push(("<end>".into(), file.into()));
+    Ok(tokens)
+}
+
+/// What follows the tokens `asked`, separated by spaces, at the start of `code`,
+/// or the first token that differs.
+fn follow<'a>(code: &'a [Token], asked: &str) -> Result<&'a [Token], String> {
+    let mut pairs = code.iter().zip(asked.split_whitespace());
+    if let Some(((found, at), asked)) = pairs.find(|(found, asked)| found.0 != *asked) {
+        return Err(format!("{at}: `{found}`, and its source has `{asked}`"));
+    }
+    Ok(&code[asked.split_whitespace().count()..])
+}
+
+/// What follows each place in `code` that has the tokens of `start`.
+fn after<'a>(code: &'a [Token], start: &str) -> Vec<&'a [Token]> {
+    let start = Vec::from_iter(start.split(' '));
+    let rests = (0..code.len()).map(|index| code[index..].split_at_checked(start.len()));
+    let found = |(words, _): &(&[Token], _)| words.iter().map(|token| &token.0).eq(&start);
+    let found = rests.flatten().filter(found);
+    found.map(|(_, rest)| rest).collect()
+}
+
+/// What follows the one place in `code`, of `file`, that has those of `start`.
+fn one<'a>(code: &'a [Token], file: &str, start: &str) -> Result<&'a [Token], String> {
+    match after(code, start)[..] {
+        [rest] => Ok(rest),
+        _ => Err(format!("{file}: not one `{start}`")),
+    }
+}
+
+/// The value of the constant `name` of the type `u64` in `code`, of `file`.
+fn constant(code: &[Token], file: &str, name: &str) -> Result<Token, String> {
+    let rest = one(code, file, &format!("const {name} : u64 ="))?;
+    follow(&rest[1..], ";").map(|_| rest[0].clone())
+}
+
+/// `code` from its first `{`.
+fn block(code: &[Token]) -> &[Token] {
+    &code[code.iter().take_while(|token| token.0 != "{").count()..]
+}
+
+/// Checks the dispatch table, the `match` of `syscall`.
+fn table(code: &[Token], inventory: &Inventory) -> Result<(), String> {
+    let mut arms = String::new();
+    for row in &inventory.operation {
+        let (used, call) = (row.arguments.len(), variant(&row.name));
+        let fields = Vec::from_iter(row.arguments.values().cloned()).join(" , ");
+        let take = |(i, name)| format!("let {name} = registers [ {i} ] ; ");
+        let mut body = String::from_iter(row.arguments.values().enumerate().map(take));
+        // A call that is too long for its line has a name.
+        let named = !after(code, &format!("let call = Call :: {call}")).is_empty();
+        if named {
+            body += &format!("let call = Call :: {call} {{ {fields} , }} ;");
+        }
+        let body = match (used, named) {
+            (0, _) => format!("accept ( registers , 0 , Call :: {call} ) ,"),
+            (_, true) => format!("{{ {body} accept ( registers , {used} , call ) }}"),
+            _ => format!(
+                "{{ {body} accept ( registers , {used} , Call :: {call} {{ {fields} }} ) }}"
+            ),
+        };
+        arms += &format!("( {} , {:#06x} ) => {body} ", row.since, row.number);
+    }
+    let refuse = "return Err ( Status ::";
+    let asked = format!(
+        "{{ if immediate != 0 {{ {refuse} UnsupportedOperation ) ; }}
+        if registers [ 7 ] != VERSION {{ {refuse} UnsupportedVersion ) ; }}
+        match ( registers [ 7 ] , registers [ 8 ] ) {{
+        {arms} _ => Err ( Status :: UnsupportedOperation ) , }} }}"
+    );
+    follow(block(one(code, TABLE, "fn syscall")?), &asked).map(drop)
+}
+
+/// Checks the values of the statuses and the status of each error.
+fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
+    let arm = |row: &Status| format!("Status :: {} => {} , ", variant(&row.name), row.value);
+    let arms = String::from_iter(inventory.status.iter().map(arm));
+    let function = block(one(code, STATUSES, "fn code")?);
+    follow(function, &format!("{{ match self {{ {arms} }} }}"))?;
+
+    // The errors of each component, as in a pattern, with the bodies of their arms.
+    let mut components = BTreeMap::<&str, BTreeMap<String, String>>::new();
+    for row in &inventory.error {
+        let bodies = components.entry(&row.component).or_default();
+        for (error, other) in &row.wraps {
+            let body = format!("of_{other} ( error )");
+            bodies.insert(format!("{error} ( error )"), body);
+        }
+        let mut body = format!("Status :: {}", variant(&row.status));
+        if let Some(operation) = &row.operation {
+            body = format!("Request :: {} => {body} , ", variant(operation));
+        }
+        for error in &row.errors {
+            *bodies.entry(error.clone()).or_default() += &body;
+        }
+    }
+    for function in after(code, "fn") {
+        if let Some(component) = function[0].0.strip_prefix("of_") {
+            errors(function, components.remove(component).unwrap_or_default())?;
+        }
+    }
+    let left = components.keys().next();
+    let left = left.map(|name| format!("{STATUSES}: no function of_{name}"));
+    left.map_or(Ok(()), Err)
+}
+
+/// Checks that the arms of `code`, from the name of the function of a component
+/// on, are those of `bodies`, in any order and with any errors together.
+fn errors(function: &[Token], mut bodies: BTreeMap<String, String>) -> Result<(), String> {
+    let mut code = follow(block(function), "{ match error {")?;
+    while code[0].0 != "}" {
+        let (patterns, body) = code.split_at(code.iter().take_while(|t| t.0 != "=>").count());
+        let body = follow(body, "=>")?;
+        for pattern in patterns.split(|token| token.0 == "|") {
+            let at = &pattern.first().unwrap_or(&code[0]).1;
+            let words = Vec::from_iter(pattern.iter().map(|token| token.0.as_str())).join(" ");
+            // Without its path. An attribute would be a part of that.
+            let error = words.rsplit_once(":: ").map_or(&*words, |(_, error)| error);
+            let asked = bodies.remove(error).filter(|_| !words.starts_with('#'));
+            let mut asked = asked.ok_or(format!("{at}: `{words}` has no row"))?;
+            if asked.starts_with("Request") {
+                asked = format!("match request {{ {asked} }}");
+            }
+            code = match body[0].0 == "{" {
+                true => follow(body, &format!("{{ {asked} }}"))?,
+                false => follow(body, &format!("{asked} ,"))?,
+            };
+        }
+    }
+    let left = bodies.keys().next();
+    let left = left.map(|error| format!("{}: no arm for `{error}`", function[0].1));
+    left.map_or(Ok(()), Err)
+}
+
+/// Checks `krepi-abi`. Its constants that the inventory does not have are the
+/// rights of the core and those that its loader has for a segment.
+fn constants(tree: &Tree, code: &[Token], inventory: &Inventory) -> Result<(), String> {
+    let of = |name: &str, value: &str| format!("pub const {name} : u64 = {value} ; ");
+    let (mut operations, mut statuses, mut rights) = <(String, String, String)>::default();
+    for Operation { name, number, .. } in &inventory.operation {
+        operations += &of(&name.to_uppercase(), &format!("{number:#06x}"));
+    }
+    for Status { name, value } in &inventory.status {
+        statuses += &of(name, &value.to_string());
+    }
+    for rest in after(&source(tree, RIGHTS)?, "const") {
+        if let [name, _, kind, _, _, _, value, ..] = rest
+            && kind.0 == "Rights"
+        {
+            follow(&rest[1..], &format!(": Rights = Rights ( {} ) ;", value.0))?;
+            rights += &of(&name.0, &value.0);
+        }
+    }
+    let loader = source(tree, SEGMENTS)?;
+    let segment = |name| Ok(of(name, &constant(&loader, SEGMENTS, name)?.0));
+    let names = ["READ", "READ_EXECUTE", "READ_WRITE"].into_iter();
+    let access = names.map(segment).collect::<Result<String, String>>()?;
+    let first = of("VERSION", &inventory.version.to_string()) + &segment("IMAGE_BASE")?;
+    let asked = format!(
+        "#! [ no_std ] {first} pub mod operation {{ {operations} }} pub mod status {{ {statuses} }}
+        pub mod segment {{ {access} }} pub mod right {{ {rights} }} <end>"
+    );
+    follow(code, &asked).map(drop)
+}
+
+/// Checks the version elsewhere, and the diagnostic numbers of the programs.
+fn versions(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
+    let value = |file, name| constant(&source(tree, file)?, file, name);
+    for file in [TABLE, IMAGES, PROGRAMS] {
+        follow(&[value(file, "VERSION")?], &inventory.version.to_string())?;
+    }
+    for name in ["CHECK", "FINISH"] {
+        follow(&[value(PROGRAMS, name)?], &value(IMAGES, name)?.0)?;
+    }
+    Ok(())
+}
+
+/// The problems of the inventory by itself. `abi` are the tokens of `krepi-abi`,
+/// which names the rights.
+fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut check = |holds: bool, problem: String| {
+        problems.extend((!holds).then(|| format!("{INVENTORY}: {problem}")));
+    };
+    // What one row alone may have, and what the row of an operation may name.
+    let status = |status: &u64| format!("the status {status}");
+    let mut names = Vec::from_iter(inventory.reserved_statuses.iter().map(status));
+    let rights = after(abi, "pub mod right {").into_iter();
+    let rights = rights.flat_map(|rest| after(rest, "const"));
+    let mut given = BTreeSet::from_iter(rights.map(|right| right[0].0.clone()));
+    for Status { name, value } in &inventory.status {
+        names.extend([format!("the status {name}"), format!("the status {value}")]);
+    }
+    for row in &inventory.error {
+        let defined = names.contains(&format!("the status {}", row.status));
+        let of = row.operation.iter().map(|name| format!(" of {name}"));
+        let of = String::from_iter(of);
+        for error in row.errors.iter().chain(row.wraps.keys()) {
+            let name = format!("{}.{error}{of}", row.component);
+            let problem = format!("{name} has neither a defined status nor `wraps`");
+            check(defined == row.wraps.is_empty(), problem);
+            names.push(format!("the error {name}"));
+            given.extend((defined && !row.internal).then_some(name));
+        }
+    }
+    for row in &inventory.operation {
+        let (name, number) = (&row.name, format!("{:#06x}", row.number));
+        names.push(format!("the operation {name}"));
+        names.push(format!("the operation {number}"));
+        let production = (1..=0x7FFF).contains(&row.number);
+        check(production, format!("{name}: {number} is above 0x7fff or 0"));
+        for (first, given) in [(0, &row.arguments), (1, &row.results)] {
+            let mut registers = given.keys().zip(first..);
+            let holds = registers.all(|(name, i)| i < 6 && *name == format!("x{i}"));
+            check(holds, format!("{name}: a register not from x{first} on"));
+        }
+        let rights = row.rights.keys().chain(row.rights.values().flatten());
+        for used in rights.chain(&row.errors) {
+            let argument = row.arguments.values().any(|name| name == used);
+            let of = given.contains(&format!("{used} of {name}"));
+            let what = "is no argument, right or error that a program gets";
+            let holds = argument || of || given.contains(used);
+            check(holds, format!("{name}: {used} {what}"));
+        }
+    }
+    names.sort();
+    for pair in names.windows(2) {
+        check(pair[0] != pair[1], format!("{} is there twice", pair[0]));
+    }
+    let few = inventory.operation.len() <= 40;
+    check(few, "more than 40 operations".into());
+    for (number, since, name) in PUBLISHED {
+        let row = |row: &Operation| (row.number, row.since, &*row.name) == (number, since, name);
+        let problem = format!("{number:#06x} is published as {name} since {since}");
+        check(inventory.operation.iter().any(row), problem);
+    }
+    problems
+}
+
+/// The number of operations in `tree`, or the problems of the inventory and the
+/// first one of each place.
+fn check(tree: &Tree) -> Result<usize, String> {
+    let text = tree.text(INVENTORY).unwrap_or_default();
+    let inventory = toml::from_str::<Inventory>(text);
+    let inventory = inventory.map_err(|error| format!("{INVENTORY}: {error}"))?;
+    let abi = source(tree, ABI)?;
+    let mut problems = problems(&inventory, &abi);
+    let places = [
+        table(&source(tree, TABLE)?, &inventory),
+        statuses(&source(tree, STATUSES)?, &inventory),
+        constants(tree, &abi, &inventory),
+        versions(tree, &inventory),
+    ];
+    problems.extend(places.into_iter().filter_map(Result::err));
+    let (operations, problems) = (inventory.operation.len(), problems.join("\n"));
+    problems.is_empty().then_some(operations).ok_or(problems)
+}
+
+/// The `abi` step in `root`.
+pub fn run(root: &Path, facts: &mut Facts) -> Result<(), String> {
+    let operations = check(&Tree::load(root)?)?;
+    println!("abi: {operations} operations");
+    facts.push(("operations".to_string(), operations.to_string()));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

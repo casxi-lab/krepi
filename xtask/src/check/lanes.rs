@@ -783,6 +783,11 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn an_abi_failure_stops_the_check() {
+        assert_fails_at("abi");
+    }
+
+    #[test]
     fn a_workflows_failure_stops_the_check_before_the_formal_step() {
         assert_fails_at("workflows");
     }

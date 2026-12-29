@@ -5,7 +5,7 @@
 //! Clippy steps, one after another. Once it has passed, the second segment
 //! starts its lanes at once, and each lane runs its steps one after another:
 //! the debug lane holds the tests of every workspace and the documentation,
-//! Lean source, provable-subset and workflow checks; the release lane holds
+//! Lean source, provable-subset, ABI and workflow checks; the release lane holds
 //! the tests of the kernel and user-space workspaces in the release profile;
 //! the formal lane holds the formal step ([`formal`]), which runs
 //! `cargo xtask formal check` and the test vectors in the pinned image.
@@ -58,7 +58,7 @@ use crate::common::repo::{Entry, Tree};
 use crate::formal::lean::lean_problems;
 use crate::formal::toolchain as tools;
 use crate::krepi::layout;
-use crate::{docs, manifests, receipt, subset, toolchain, workflows};
+use crate::{abi, docs, manifests, receipt, subset, toolchain, workflows};
 
 /// The Cargo workspaces that the format, Clippy and test steps cover, as
 /// repository-relative directories.
@@ -429,6 +429,7 @@ pub fn steps(slow: bool, skip_formal: bool) -> Vec<Step> {
         internal("docs", Lane::Debug, Box::new(|root, _| docs::run(root))),
         internal("lean", Lane::Debug, Box::new(|root, _| check_lean(root))),
         internal("subset", Lane::Debug, Box::new(subset::run)),
+        internal("abi", Lane::Debug, Box::new(abi::run)),
         internal("workflows", Lane::Debug, Box::new(check_workflows)),
         Step {
             name: "formal",
@@ -877,7 +878,7 @@ mod tests {
     use crate::common::scratch::{self, Scratch};
 
     /// The steps in the order in which `--sequential` runs them.
-    pub(super) const ORDER: [&str; 11] = [
+    pub(super) const ORDER: [&str; 12] = [
         "toolchain",
         "manifests",
         "fmt",
@@ -887,6 +888,7 @@ mod tests {
         "docs",
         "lean",
         "subset",
+        "abi",
         "workflows",
         "formal",
     ];
@@ -1103,7 +1105,7 @@ mod tests {
             (Lane::Lint, vec!["toolchain", "manifests", "fmt", "clippy"]),
             (
                 Lane::Debug,
-                vec!["test", "docs", "lean", "subset", "workflows"],
+                vec!["test", "docs", "lean", "subset", "abi", "workflows"],
             ),
             (Lane::Release, vec!["test-release"]),
             (Lane::Formal, vec!["formal"]),
@@ -1789,7 +1791,7 @@ mod tests {
                 .map(|step| (step["name"].as_str(), step["detail"].as_str())),
         );
         let mut expected = Vec::from_iter(
-            ORDER[..10]
+            ORDER[..11]
                 .iter()
                 .map(|name| (Some(*name), Some("--lanes"))),
         );
