@@ -492,7 +492,8 @@ the thread, which has the count 1.
 ## Limitations
 
 - No operation composes the entries: of the creation component only the boot
-  of the root exists, the lifecycle and dispatch
+  of the root and `spawn_segment`, which calls none of them, exist, the
+  lifecycle and dispatch
   components are not implemented, and no operation reaches the module `ipc`,
   which composes the entries of a transfer and of a reply capability. For an
   image only the boot of the root ([kernel root](root.md)), which installs

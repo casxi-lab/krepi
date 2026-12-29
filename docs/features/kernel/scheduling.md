@@ -615,7 +615,8 @@ runs H with the deadline 17.
 ## Limitations
 
 - No operation composes the entries of the ledger and the scheduler: of the
-  creation component only the boot of the root exists, dispatch and the
+  creation component only the boot of the root and `spawn_segment`, which calls
+  none of them, exist, dispatch and the
   creation and the reap of a child process are not implemented, and
   no operation reaches the module `ipc`, which blocks threads, makes them
   ready and lends budgets. For an image only the boot of the root
