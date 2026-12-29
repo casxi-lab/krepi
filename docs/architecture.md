@@ -304,10 +304,15 @@ peer that a request body cannot forge.
 
 Every native system call enters through one SVC dispatch table. A call
 passes the major ABI version that it was built for in `x7` and the operation
-number in `x8`. The operations are listed in a committed inventory with
-their operation number, the major version that added them, their arguments
-and their error codes, and the dispatch table is generated from the
-inventory, keyed by major version and operation number. EL0 creates
+number in `x8`. The operations are listed in a committed inventory,
+`kernel/abi/inventory.toml`, with their operation number, the major version
+that added them, their arguments and their errors, and so are the statuses
+with the errors that give each. It is the one source of these data. The
+dispatch table of the core, keyed by major version and operation number, and
+the ABI crate `krepi-abi` are written by hand from it, and the step `abi` of
+`cargo xtask check` keeps both equal to it. The rights, the access flags of a
+segment and the start of the image window, which `krepi-abi` gives EL0 as
+well, come from the core, and the same step compares them. EL0 creates
 endpoints, notifications and child processes only by presenting a
 capability that authorizes it. The system calls of a Linux program never
 enter this table: the kernel hands each of them to the compatibility runtime
@@ -316,11 +321,12 @@ in the calling process as an upcall
 
 - **Operation numbers.** The low 16 bits of `x8` hold the operation number,
   and the bits above them are zero. Number 0 is not used. Production
-  operations take numbers from `0x0001` to `0x7FFF` and diagnostic
-  operations from `0x8000` to `0xFFFF`; the inventory assigns the numbers
-  within each range. The dispatch table of the default image has no entry in
-  the diagnostic range, and diagnostic operations are registered only in
-  test builds. A stable ABI contract freezes only the production range.
+  operations take numbers from `0x0001` to `0x7FFF`, which the inventory
+  assigns, and diagnostic operations from `0x8000` to `0xFFFF`. The dispatch
+  table has no entry in the diagnostic range: a test image defines its own
+  diagnostic operations and serves them before a call enters the core, and
+  no other image has any. A stable ABI contract freezes only the production
+  range.
 - **Versions.** The first kernel ABI is version 1, the only version that the
   kernel accepts at first; version 0, the experimental ABI of the prototype
   tree, is rejected. A new operation takes a new number and leaves the
@@ -331,13 +337,12 @@ in the calling process as an upcall
   number and deprecates the old one, or raises the major version. The kernel
   serves the current major version and the one before it.
 - **Rejection.** A call with an unsupported version in `x7` returns
-  `UNSUPPORTED_VERSION`. A call whose `x8` has no entry in the dispatch table
-  of the running image, which includes every diagnostic number in the
-  default image and every value beyond 16 bits, returns
-  `UNSUPPORTED_OPERATION`. Both checks come before the checks of reserved
-  registers, arguments and rights; the remaining checks follow one fixed
-  order that every contract applies to its operations, and a rejected call
-  changes no state.
+  `UNSUPPORTED_VERSION`. A call whose `x8` has no entry in the dispatch
+  table, which includes every diagnostic number and every value beyond 16
+  bits, returns `UNSUPPORTED_OPERATION`. Both checks come before the checks
+  of reserved registers, arguments and rights; the remaining checks follow
+  one fixed order that every contract applies to its operations, and a
+  rejected call changes no state.
 - **Deprecation.** Operation numbers are never reused. A deprecated
   operation keeps its meaning within its major version and is removed only
   with a new major version, after which its number returns
@@ -1338,7 +1343,7 @@ Cargo workspaces of their own, each in its own directory:
 
 | Path | Contents |
 | --- | --- |
-| `kernel/` | The kernel workspace: the EL1 kernel, board support, the ABI crate and the operation inventory; the input of proof extraction. Its root package is the provable core `krepi-kernel`, with its sources in `kernel/src/`. It holds the ABI crate `kernel/abi` (`krepi-abi`), which defines no interface yet, the architecture crate `kernel/arch` (`krepi-arch`) and one crate per board below `kernel/boards/`: the QEMU virt board crate `kernel/boards/qemu-virt` (`krepi-qemu-virt`) and the Raspberry Pi 5 board crate `kernel/boards/pi5` (`krepi-pi5`). The [kernel workspace crates](#kernel-workspace-crates) are described below. |
+| `kernel/` | The kernel workspace: the EL1 kernel, board support, the ABI crate and the operation inventory; the input of proof extraction. Its root package is the provable core `krepi-kernel`, with its sources in `kernel/src/`. It holds the ABI crate `kernel/abi` (`krepi-abi`), which holds the version, the operation numbers, the statuses and the other constants of the ABI for EL0, the architecture crate `kernel/arch` (`krepi-arch`) and one crate per board below `kernel/boards/`: the QEMU virt board crate `kernel/boards/qemu-virt` (`krepi-qemu-virt`) and the Raspberry Pi 5 board crate `kernel/boards/pi5` (`krepi-pi5`). The [kernel workspace crates](#kernel-workspace-crates) are described below. |
 | `tools/` | The host tooling crate `krepi-tools`, a Cargo workspace of its own: a bounded ELF64 reader, the JSON values of tool reports, the serial port transport, the serial capture behind `cargo xtask serial-capture`, the serial link over the standard streams of a guest's process with the process helpers it uses, the QEMU virt command with the serial capture of a guest on QEMU or behind a board's serial port, the QEMU runner behind `cargo xtask qemu` and the test image that its tests boot, the QEMU boot suite behind `cargo xtask qemu-boot`, the fault symbolization behind `cargo xtask symbolize`, the line matchers and record parsers of a guest's serial output, and the time values of these tools per platform |
 | `user/` | The user-space workspace: the resident root, services, drivers, the SDK and workers, which are members outside `default-members`. It holds the SDK crate `user/sdk` (`krepi-sdk`). |
 | `verification/` | The Lean proof project and its registries, and the definition of the proof tools: their manifest, the reviewed patches and the recipe of the image that holds them, kept beside the proof project that the tools check ([formal verification](formal-verification.md#tools)) |
@@ -1443,9 +1448,10 @@ normal, build and development, and for every target:
 
 So no board crate depends on another board crate or on `krepi-abi`, and no
 crate depends on a board crate. The core does not depend on `krepi-abi`
-either: the dispatch table of the core and `krepi-abi` are each to hold
-the operation numbers and error codes, and a check of `xtask` is to keep
-both equal to the operation inventory (planned). The `manifests` step of
+either: the dispatch table of the core and `krepi-abi` each hold the
+operation numbers and the status codes, and the step `abi` keeps both equal
+to the operation inventory
+([system calls](#system-calls-and-the-abi)). The `manifests` step of
 `cargo xtask check` and the proof gate check these edges in the
 dependencies that `cargo metadata` resolves, by the directory of each
 package: the core is `kernel/` itself, the ABI crate `kernel/abi`, the
@@ -1537,11 +1543,11 @@ of a higher layer or to another module of its own layer. An operation
 whose effect spans several modules, such as revocation, the release of a
 region or the destruction of a process, is composed by a module above all
 of them or by its entry in `dispatch`; each of those modules provides only
-the checks and the writes of its own part. The items `vm`, `lifecycle` and
-`dispatch` are planned, and of `creation` only the boot of the root and
-`spawn_segment` exist; every other item exists. The module names differ from
-those of the other kernel crates
-([porting records](conventions/porting.md#porting-records)).
+the checks and the writes of its own part. The items `vm` and `lifecycle`
+are planned; of `dispatch` only the decoding of a call and the statuses
+exist, and of `creation` only the boot of the root and `spawn_segment`;
+every other item exists. The module names differ from those of the other
+kernel crates ([porting records](conventions/porting.md#porting-records)).
 From the lowest layer:
 
 | Layer | Item | Role |
