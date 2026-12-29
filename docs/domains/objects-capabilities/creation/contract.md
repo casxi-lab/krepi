@@ -93,8 +93,8 @@ of the code against it.
   The result of a commit is the handles of the two new capabilities of the
   creator's table; that of the boot of the root carries no value, since the
   handles of the root's capabilities are fixed.
-- **Composer.** `dispatch` (planned), the module of the core above this one
-  that composes the operations of this page into transitions and
+- **Composer.** `dispatch`, the module of the core above this one that composes
+  the operations of this page into transitions and, planned,
   acknowledges their plans
   ([dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition));
   and the boot wiring, for the boot of the root.
@@ -129,13 +129,13 @@ entry, which no register of the call carries.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `creation::SPAWN_GRANTS` (planned), `PROCESS_SLOT` and `THREAD_SLOT` | Constants, host-testable | The entries of this page; the boot wiring, for the handles of the root's first capabilities in the boot information (planned); the ABI inventory, which gives the fixed slots to EL0 (planned) | None | [Initial capabilities](#initial-capabilities), [The boot of the root](#the-boot-of-the-root) |
-| `creation::create_endpoint` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_endpoint` | `create_endpoint` | [Rights](#rights), [Endpoints](#endpoints), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
-| `creation::create_notification` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_notification` | `create_notification` | [Rights](#rights), [Notifications](#notifications), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
-| `creation::spawn_begin` (planned), with the value type `creation::Staging` | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_begin` | `spawn_begin` | [Rights](#rights), [Child processes](#child-processes), [Quotas and admission](#quotas-and-admission) |
-| `creation::spawn_segment` | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_segment` | `spawn_segment` | [Child processes](#child-processes) |
-| `creation::spawn_grant` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_grant` | `spawn_grant` | [Initial capabilities](#initial-capabilities) |
-| `creation::spawn_commit` (planned), with the value type `creation::Step` | Write entry on the copies of a write set, host-testable; gives plans | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_commit` | `spawn_commit` | [Rights](#rights), [Child processes](#child-processes), [Initial capabilities](#initial-capabilities), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
-| `creation::spawn_abort` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_abort` | `spawn_abort` | [Child processes](#child-processes) |
+| `creation::create_endpoint` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_endpoint` (planned) | `create_endpoint` | [Rights](#rights), [Endpoints](#endpoints), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
+| `creation::create_notification` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_notification` (planned) | `create_notification` | [Rights](#rights), [Notifications](#notifications), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
+| `creation::spawn_begin` (planned), with the value type `creation::Staging` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_begin` (planned) | `spawn_begin` | [Rights](#rights), [Child processes](#child-processes), [Quotas and admission](#quotas-and-admission) |
+| `creation::spawn_segment` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_segment` | `spawn_segment` | [Child processes](#child-processes) |
+| `creation::spawn_grant` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_grant` (planned) | `spawn_grant` | [Initial capabilities](#initial-capabilities) |
+| `creation::spawn_commit` (planned), with the value type `creation::Step` | Write entry on the copies of a write set, host-testable; gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_commit` (planned) | `spawn_commit` | [Rights](#rights), [Child processes](#child-processes), [Initial capabilities](#initial-capabilities), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
+| `creation::spawn_abort` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_abort` (planned) | `spawn_abort` | [Child processes](#child-processes) |
 | `creation::acknowledge` | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that a commit gave, for the caller whose staging record holds the cursor; the boot wiring, after it has executed a plan of the boot of the root | None | [Child processes](#child-processes), [The boot of the root](#the-boot-of-the-root) |
 | `creation::boot_root`, with the value types `creation::Buffers`, `Segment`, `Segments`, `RootBoot` and `Process` | Write entry on the copies of a write set, host-testable; gives plans | The boot wiring, once, after it has built the kernel root, with the page pool (planned) in it, and before the first return of the root | None | [The boot of the root](#the-boot-of-the-root) |
 
@@ -955,10 +955,9 @@ allocation and, planned, the page pool with its metadata, and built the
 object table, the capability tables, the ASID allocator, the ledger and the
 run queues of the boot CPU and the kernel root, with the limits of loading in
 it and, planned, the page pool. The module `root` of the board crate of QEMU
-virt makes these calls
-and executes the plans, for the test image `root-boot`; the default images do
-not boot the root yet, and the board crate of the Raspberry Pi 5 has no such
-wiring (planned).
+virt makes these calls and executes the plans, for the test images `root-boot`
+and `dispatch`; the default images do not boot the root yet, and the board crate
+of the Raspberry Pi 5 has no such wiring (planned).
 
 - **Arguments.** The kernel root; the budget ledger, the scheduler record
   and the write-set buffer with its audit counters, all three of the boot

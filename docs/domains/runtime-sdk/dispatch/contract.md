@@ -138,11 +138,12 @@ are listed in [Rights](#rights). The first row holds constants.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `dispatch::VERSION`, `loader::IMAGE_BASE`, `IMAGE_END`, `MAX_WINDOW_PAGES`, `MAX_SEGMENTS` and `MAX_BUNDLE_PAGES` | Constants, host-testable | The entries of this page; the operations of the module `creation` that begin and commit a child (planned), for the image window and the segments of a plan; the ABI crate `krepi-abi`, which gives the version and `IMAGE_BASE` to EL0 | None | [Operation numbers and versions](#operation-numbers-and-versions), [The image window](#the-image-window), [Loading configuration](#loading-configuration) |
-| `dispatch::entry` (planned), with the value types `dispatch::Event`, `dispatch::Transition` and `dispatch::Pending` | Write entry, host-testable; composes the entries of other components and gives plans | `el0_dispatch` of each kernel image (planned): at each exception taken from EL0, at an interrupt that is pending before a return, and at the wake of an idle CPU; the boot wiring, at an interrupt that is pending before the first return of the root | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
-| `dispatch::syscall`, with the value types `dispatch::Call` and `dispatch::Status` | Function that writes nothing, host-testable | `dispatch::entry` (planned), at each system call | None of its own: it decodes every operation of the table | [Operation numbers and versions](#operation-numbers-and-versions), [Rejection](#rejection), [Order of errors](#order-of-errors), [Rights](#rights) |
-| `dispatch::resume` (planned) | Write entry, host-testable; gives the next plan or the end of the transition | `el0_dispatch` (planned), after it has executed a plan that `entry` or `resume` gave, with the pending value of that plan | None | [The round trip of plans](#the-round-trip-of-plans) |
-| `dispatch::compose_return` (planned) | Write entry, host-testable; gives the return plan, the wait or, for a refused context of the root, the halt | `dispatch::entry` and `dispatch::resume`, at the end of every transition whose event or operation has not halted the system | None | [The return](#the-return) |
+| `dispatch::entry`, with the value types `dispatch::Cpu`, `Working`, `Event`, `Transition` and `ReturnPlan`, and `dispatch::Pending` (planned) | Write entry, host-testable; composes the entries of other components and, planned, gives plans | The module `transition` of the QEMU virt board crate, for `el0_dispatch` of the test images `root-boot` and `dispatch`: at each exception taken from EL0, at an interrupt that is pending before a return, that of the first return of the root among them, and at the wake of an idle CPU; `el0_dispatch` of every other image that enters EL0 (planned) | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
+| `dispatch::syscall`, with the value types `dispatch::Call` and `dispatch::Status` | Function that writes nothing, host-testable | `dispatch::entry`, at each system call | None of its own: it decodes every operation of the table | [Operation numbers and versions](#operation-numbers-and-versions), [Rejection](#rejection), [Order of errors](#order-of-errors), [Rights](#rights) |
+| `dispatch::resume` (planned) | Write entry, host-testable; gives the next plan or the end of the transition | `el0_dispatch`, after it has executed a plan that `entry` or `resume` gave, with the pending value of that plan | None | [The round trip of plans](#the-round-trip-of-plans) |
+| `dispatch::compose_return` | Write entry, host-testable; gives the return plan, the wait or the halt | `dispatch::entry` and `dispatch::resume` (planned), at the end of every transition whose event or operation has not halted the system | None | [The return](#the-return) |
 | `loader::validate`, with `Plan::new` and the value types `loader::Plan`, `Segment`, `Step`, `Boot`, `Limits`, `Accepted` and `loader::Error` | Function that writes nothing, host-testable | `creation::spawn_segment`, for a segment; `creation::spawn_commit` (planned), for a commit; `creation::spawn_begin` (planned), with `Plan::new`, for the plan of an image; the boot wiring of QEMU virt, once, for the step `Limits`, after the checks of the object part and after `vm::check_config` (planned), and before it carves any storage; that of the Raspberry Pi 5 (planned) | None | [Load validation](#load-validation), [Loading configuration](#loading-configuration) |
+| `dispatch::start` | Write entry, host-testable; gives the timer deadline of the first scheduler dispatch, or an error | The boot wiring of QEMU virt, once, before `KernelRoot::first_return` and the first return of the root; that of the Raspberry Pi 5 (planned) | None | [The round trip of plans](#the-round-trip-of-plans) |
 
 ## Extractability
 
@@ -150,19 +151,19 @@ The module `dispatch` of the core, in `kernel/src/dispatch.rs` and the
 directory beside it, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the
 decoding of a system call with its dispatch table, the checks of the
-reserved and unused registers, the status of each error and, planned, the
+reserved and unused registers, the status of each error, the
 writing of results and the composition of a transition. It is in layer 9 of the
 [module order](../../../architecture.md#module-order-in-the-core), above
 every other module of the core, and refers to the modules below it whose
 entries it composes: `objects`, `context` and `address_space` of layer 1,
 for references, the saved context with its results and bounds, the
 classification of an exception and the return; `page_tables` of layer 2,
-for the write plans that it hands on; the kernel root; `capabilities` and
-`ledger` of layer 4, for the operations on capabilities and the lookup of a
+for the write plans that it hands on (planned); the kernel root; `capabilities`
+and `ledger` of layer 4, for the operations on capabilities and the lookup of a
 served endpoint, and for the budget ledger of the CPU that the scheduler
-takes; `vm`, `waits` and `scheduler` of layer 5; `ipc` of layer 6;
-`lifecycle` of layer 7; and `creation` of layer 8, for the operations of
-the table and their acknowledgements. Of `loader`, of layer 1, it refers to
+takes; `vm` (planned), `waits` and `scheduler` of layer 5; `ipc` of layer 6;
+`lifecycle` of layer 7 (planned); and `creation` of layer 8, for the operations
+of the table and their acknowledgements. Of `loader`, of layer 1, it refers to
 the error type alone, to give each error its status; it calls no entry of
 that module, which the creation component and the boot wiring call.
 
@@ -198,25 +199,28 @@ checked by a host test
   component, without a wildcard arm, so an error that a component adds has
   no status until the inventory and the code give it one.
 - **Visibility.** The items are `pub(crate)` except the rows that the
-  architecture crate and the boot wiring call, `entry`, `resume` and
-  `validate`, with the value types that those rows take and return
+  board crate and the boot wiring call, `entry`, `start`, `validate` and,
+  planned, `resume`, with the value types that those rows take and return
   ([provable core](../../../architecture.md#the-provable-core)); the
-  constructor of a pending value stays in the module, so the architecture
-  crate passes back only values that the core gave it
+  constructor of a pending value (planned) stays in the module, so the
+  architecture crate passes back only values that the core gave it
   ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)).
   The write entries receive the one kernel root by `&mut`
   ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root))
-  and the per-CPU record of the executing CPU, with its scheduler record and
-  budget ledger, by an explicit `&mut` argument
-  ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
-  the write-set buffer is not in that record
+  and the state of the executing CPU, `dispatch::Cpu`, by another explicit
+  `&mut` argument
+  ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)):
+  its number, its scheduler record and budget ledger, which the per-CPU record
+  holds, and its write-set buffer and the working copies of the IPC and waits
+  components, which that record does not hold
   ([objects](../../objects-capabilities/objects/contract.md#extractability)).
 - **No hardware action.** Neither module touches a register, writes a
   frame or defines a callback for a hardware action. The dispatch gives
   each plan to `el0_dispatch` as the result of `entry` or `resume`, and
   `el0_dispatch`, code of the board crate of each image, executes it with
   the adapter that its component names and enters the core again
-  ([The round trip of plans](#the-round-trip-of-plans)).
+  ([The round trip of plans](#the-round-trip-of-plans)). On QEMU virt the module
+  `transition` of the board crate does this for `el0_dispatch`.
 - **Forms to rewrite.** In the prototype tree at
   `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, `Segment::validate`
   and `validate` in `src/loader/segments.rs`, lines 41 to 111, and `Plan`
@@ -264,10 +268,10 @@ them.
 - **The diagnostic range.** The dispatch table has no row in the diagnostic
   range, whatever the image. A test image takes the diagnostic operations
   that it defines out of the calls in its `el0_dispatch`, before it enters
-  the core, and writes their results into the saved context; it is then to
-  enter the core at the return of the thread ([The entry](#the-entry),
-  planned). The core answers every diagnostic number that reaches it with
-  `UNSUPPORTED_OPERATION`. A stable ABI freezes only the production range
+  the core, and writes their results into the saved context; it then enters the
+  core at the return of the thread ([The entry](#the-entry)). The core answers
+  every diagnostic number that reaches it with `UNSUPPORTED_OPERATION`. A stable
+  ABI freezes only the production range
   ([operation numbers](../../../architecture.md#system-calls-and-the-abi)).
 - **The version.** `x7` holds the major version for which the caller was
   built. `VERSION` is 1, the only version that release 0.1 accepts; the
@@ -499,14 +503,16 @@ component and the bounds of the
   process, end the caller's thread, which gets no result and never runs
   again; a call that halts the system gets none either.
 - **A refused context.** When `set_return_registers` finds that the saved
-  context fails `validate`, it writes nothing, and the return composes the
-  end of the process of the thread as for every refused context
-  ([The return](#the-return)); the operation of the call has taken effect.
+  context fails `validate`, it writes nothing, and the return refuses the
+  context too ([The return](#the-return)); the operation of the call has taken
+  effect.
 - **Outcomes.** The outcomes that the contracts of the operations write as
   results, such as `Timeout`, `Revoked` and `PeerClosed`, are results of an
-  accepted call, not refusals. The ABI inventory is to hold the status of
-  each outcome with the operation that has it (planned). Of the operations
-  that it holds now only `sleep` ends with one, a success: `OK`.
+  accepted call, not refusals. The dispatch gives each outcome of a wait the
+  status of its name, and a refused delivery that of its error. The ABI
+  inventory is to hold the status of each outcome with the operation that has it
+  (planned). Of the operations that it holds now only `sleep` ends with one, a
+  success: `OK`.
 
 ## Composition of a transition
 
@@ -526,22 +532,26 @@ return plan, whose saved context is complete
 ([The round trip of plans](#the-round-trip-of-plans)); or the wake of an
 idle CPU, with the interrupt that woke it. `now` is the time that the
 architecture crate read once at the start of the transition, and every
-entry that the transition composes takes it
+entry that the transition composes and that takes a time takes it
 ([Platform parameters and time](../../scheduling/scheduler/contract.md#platform-parameters-and-time)).
 
 1. **Expiry first.** The dispatch settles every wait whose deadline is not
    later than `now`, each in a transaction of its own, before the event of
    the transition
    ([deadlines and sleep](../../ipc-waits/waits/contract.md#deadlines-and-sleep)).
-2. **The event.** For an exception, `address_space::classify` gives its
-   class
+2. **The event.** An exception that arrives while no thread has a scheduler
+   dispatch, or that `address_space::classify` gives no class, breaks a premise
+   of the core and gives the halt ([The halt](#the-halt)). For every other
+   exception the class decides
    ([exception classes](../../memory/address-space/contract.md#exception-classes)):
    - `Svc`: `syscall`, and then the operation ([Operations](#operations));
    - a user fault, every class but `Svc` and `Irq`: `lifecycle::fault` of
      the process of the current thread with the fault record that the
      [address-space](../../memory/address-space/contract.md#user-faults)
      component gives
-     ([faults](../../objects-capabilities/lifecycle/contract.md#faults));
+     ([faults](../../objects-capabilities/lifecycle/contract.md#faults)); until
+     `lifecycle::fault` has code (planned), a user fault of any process gives
+     the halt;
    - `Irq`: the interrupt. The timer interrupt needs no rule of its own:
      the return compares `now` with the deadline of the scheduler
      dispatch. An interrupt that the device-authority rules of the devices
@@ -555,16 +565,21 @@ entry that the transition composes takes it
 
 - **The end of an interrupt.** The architecture crate passes no special ID,
   1020 to 1023, to `entry`, and ends each interrupt that it acknowledged
-  once, after it has armed the timer for the next return or wait and
-  before that return or wait, as `irq::handle` of the
-  [boot](../../boot-platform/boot/contract.md#interrupts) component does;
-  it disables every interrupt that is neither the timer interrupt nor bound
+  once, in `irq::handle` of the
+  [boot](../../boot-platform/boot/contract.md#interrupts) component, before it
+  calls `entry`. For the timer interrupt, `irq::handle` first arms the timer for
+  a later time, so that the interrupt is no longer pending when it is ended; the
+  deadline of the return or of the wait is armed after `entry` has given it. It
+  disables every interrupt that is neither the timer interrupt nor bound
   to a notification by the device-authority rules (planned). An
   acknowledgement that gives a special ID is not ended: for an IRQ taken
   from EL0 the architecture crate calls `entry` with the IRQ and no
   interrupt, which is handled as an IRQ; at a return it returns as with no
   interrupt pending; at a wake it calls `entry` with the wake and no
-  interrupt.
+  interrupt. A test image that has served a diagnostic call itself calls `entry`
+  with an interrupt pending at a return and no interrupt, for the thread that
+  made the call: the core settles the expired waits and composes the return,
+  with a new check of the saved context.
 
 ### Operations
 
@@ -572,7 +587,9 @@ When `syscall` refuses a call, the dispatch writes its status
 ([Results](#results)) and composes the return. Otherwise it calls the
 entry of the operation with the values of its argument registers, `now`
 and the parts of the state that the entry takes, and composes it with the
-entries that its contract names:
+entries that its contract names. The dispatch table has the rows of `copy`,
+`derive`, `close`, `revoke`, `spawn_segment`, `yield` and `sleep`; those of the
+other operations follow with the code of their entries (planned):
 
 | Operation | What the dispatch composes | Rule |
 | --- | --- | --- |
@@ -581,8 +598,8 @@ entries that its contract names:
 | `wait`, `sleep` | `scheduler::block` when the wait blocks | [Deadlines and sleep](../../ipc-waits/waits/contract.md#deadlines-and-sleep) |
 | `wait_set_add` | `waits::check_source`; for an endpoint, `ipc::check_receiver`; then `waits::wait_set_add` | [Wait sets](../../ipc-waits/waits/contract.md#wait-sets) |
 | `wait_set_wait` | `waits::sources`; `ipc::has_call` of each endpoint that it gives; `waits::wait_set_wait` with the answers; `scheduler::block` when the wait blocks | [Wait sets](../../ipc-waits/waits/contract.md#wait-sets) |
-| `close` | For a reply capability, `ipc::reply_deleted` with `Tables::close` | [Replies](../../ipc-waits/ipc/contract.md#replies) |
-| `revoke` | In the transition that makes a revocation pending, the scan with `waits::revoked` and the settlement of each wait that it names; in each step, the drains of the revocation and `waits::unpause` with `scheduler::enqueue` for each capability that the step removes; `Again` | [Revocation](../../objects-capabilities/capabilities/contract.md#revocation), [revocation and release](../../ipc-waits/waits/contract.md#revocation-and-release) |
+| `close` | For a reply capability, `ipc::reply_deleted` with `Tables::close` (planned): no operation of the table makes a reply capability yet | [Replies](../../ipc-waits/ipc/contract.md#replies) |
+| `revoke` | Its steps, each but the last with `Again`; planned, in the transition that makes a revocation pending, the scan with `waits::revoked` and the settlement of each wait that it names, and in each step the drains of the revocation and `waits::unpause` with `scheduler::enqueue` for each capability that the step removes: no operation of the table makes a wait through a capability yet | [Revocation](../../objects-capabilities/capabilities/contract.md#revocation), [revocation and release](../../ipc-waits/waits/contract.md#revocation-and-release) |
 | `spawn_commit` | Its plans, with `creation::acknowledge` of the caller | [The round trip of plans](#the-round-trip-of-plans) |
 | `commit`, `decommit`, `mprotect`, `release` | Their plans, with `vm::acknowledge` of the caller; for `release`, `Again` | [The round trip of plans](#the-round-trip-of-plans) |
 | `exit` | No result: the thread is removed | [Exit](../../objects-capabilities/lifecycle/contract.md#exit) |
@@ -595,7 +612,8 @@ gives:
   composes the return;
 - a blocked wait, or no return: it writes nothing and composes the return,
   which runs another thread;
-- a plan: the round trip ([The round trip of plans](#the-round-trip-of-plans));
+- a plan (planned): the round trip
+  ([The round trip of plans](#the-round-trip-of-plans));
 - `Again`: execution again ([Execution again](#execution-again));
 - the halt ([The halt](#the-halt)).
 
@@ -604,8 +622,10 @@ settlement of an expired wait, the transaction of the operation, each
 death notification, each drain and release of a destruction, each
 settlement of a revocation and each acknowledgement of a plan is a
 transaction of its own, with the write set that its contract bounds. The
-dispatch merges none of them and adds no item to any: the largest is the
-54 items of a step of the teardown of a table
+dispatch merges none of them and adds no item to any. It ends each of its
+transactions with one call of `IpcCopies::finish`; an operation of the creation
+component ends its own. The largest is the 54 items of a step of the teardown of
+a table
 ([destruction](../../objects-capabilities/lifecycle/contract.md#destruction)),
 a commit of a child writes at most 31
 ([check and execute](../../objects-capabilities/creation/contract.md#check-and-execute))
@@ -623,14 +643,15 @@ of its write set
 ([write plans](../../memory/page-tables/contract.md#write-plans-and-publication)).
 The core sets no callback for a hardware action and writes no frame, so
 `entry` and `resume` give one of five results of a transition, a value of
-`dispatch::Transition` (planned):
+`dispatch::Transition`; the three with a plan and a pending value follow with
+the first operation that gives a plan (planned):
 
 | Result | What `el0_dispatch` does |
 | --- | --- |
 | The return: the return plan of a thread, or, when the CPU has no thread to run, the wait of the CPU | For a return plan, it arms the timer for the timer deadline of the scheduler record and, while no interrupt is pending, calls `__el0_return` with the plan; with an interrupt pending, it acknowledges it and calls `entry` with that IRQ for the thread of the plan, whose saved context is complete. For the wait, it calls `krepi_arch::el0::load_kernel_tables`, arms the timer for the wake time, waits for an interrupt and calls `entry` with the wake |
-| A write plan, with a pending value | `krepi_arch::mmu::apply`, then `resume` with the pending value |
-| The release plan of an ASID, with a pending value | `krepi_arch::el0::invalidate_asid`, then `resume` with the pending value |
-| A frame plan, with a pending value: the zeroing of a frame or the copy of bytes of the boot bundle into a frame | `krepi_arch::frames::apply`, then `resume` with the pending value |
+| A write plan, with a pending value (planned) | `krepi_arch::mmu::apply`, then `resume` with the pending value |
+| The release plan of an ASID, with a pending value (planned) | `krepi_arch::el0::invalidate_asid`, then `resume` with the pending value |
+| A frame plan, with a pending value (planned): the zeroing of a frame or the copy of bytes of the boot bundle into a frame | `krepi_arch::frames::apply`, then `resume` with the pending value |
 | The halt of the system | The fatal path of the [boot](../../boot-platform/boot/contract.md#records) component ([The halt](#the-halt)) |
 
 - **The first return of the root.** The boot wiring is the
@@ -639,28 +660,34 @@ The core sets no callback for a hardware action and writes no frame, so
   composes that return itself, by the steps of
   [entry and return](../../memory/address-space/contract.md#entry-and-return),
   and does not call `compose_return`, which `entry` and `resume` alone call.
-  Of the core it calls `KernelRoot::first_return`, which joins the boot CPU
-  and gives the value of `TTBR0_EL1` with the saved context, and
-  `Context::validate`; their callers and their visibility are in the
+  Of the core it calls `dispatch::start`, which starts the scheduler dispatch of
+  the root's thread, then `KernelRoot::first_return`, which joins the boot CPU
+  and gives the value of `TTBR0_EL1` with the saved context, and then
+  `Context::validate`; the callers and the visibility of the last two are in the
   [creation](../../objects-capabilities/creation/contract.md#extractability) and
   [context](../../boot-platform/context/contract.md#entry-points) contracts.
-- **The dispatch of the root.** The first return does not start a dispatch of
-  the scheduler yet: the root's thread is in its run queue while it runs, no
-  interval is charged to it and no timer deadline is armed. The change that
-  adds the entries of this page makes the boot wiring start the root's
-  dispatch with `scheduler::choose` before that return, and writes this caller
-  into the contract of the scheduler (planned). The boot wiring then does with
-  the return plan what `el0_dispatch` does with one: while no interrupt is
-  pending it calls `__el0_return`; with one pending, it acknowledges it and
-  calls `entry` with that IRQ for the root's thread, and from then on it
-  handles each result of a transition as `el0_dispatch` does, in the table
-  above (planned).
-- **Resume.** `resume(root, cpu, pending)` calls the acknowledgement of the
-  component that the pending value names, for its process: `vm::acknowledge`
-  of the caller, whose VM head holds the cursor of an operation of the VM
-  component; `creation::acknowledge` of the caller, whose staging record
-  holds the cursor of a commit; or `lifecycle::acknowledge` of the target
-  of a kill, below which the working process holds the progress of a
+- **The dispatch of the root.** `start(root, cpu, now)` is `scheduler::choose`
+  in a transaction of its own, with the external deadline that
+  `waits::first_deadline` gives, none at that time. After the boot of the root
+  one thread is ready, the root's; `start` gives the timer deadline of its
+  scheduler dispatch, or an error when `choose` fails or takes no thread or when
+  the CPU has a scheduler dispatch already. The boot wiring calls it once,
+  before the first return; at an error it stops the boot with a panic record
+  ([records](../../boot-platform/boot/contract.md#records)), not with the record
+  of [the halt](#the-halt). It then does with the return plan what
+  `el0_dispatch` does with one: it arms the timer for that deadline; while no
+  interrupt is pending it calls `__el0_return`; with one pending, it
+  acknowledges it and calls `entry` with that IRQ for the root's thread. From
+  then on each result of a transition is handled as the table above states; a
+  refused context at the first return is the halt. On QEMU virt the test images
+  `root-boot` and `dispatch` do this; every other test image that enters EL0
+  composes its returns itself.
+- **Resume.** `resume(root, cpu, pending)` (planned) calls the acknowledgement
+  of the component that the pending value names, for its process:
+  `vm::acknowledge` of the caller, whose VM head holds the cursor of an
+  operation of the VM component; `creation::acknowledge` of the caller, whose
+  staging record holds the cursor of a commit; or `lifecycle::acknowledge` of
+  the target of a kill, below which the working process holds the progress of a
   destruction, and which calls `vm::acknowledge` for the zero plans of the
   revocation of the frames of a process. The acknowledgement gives the next
   plan, which `resume` gives with a pending value; `Again`; or the result
@@ -691,8 +718,10 @@ The core sets no callback for a hardware action and writes no frame, so
 - **A pending value that names no plan.** The architecture crate passes
   only pending values that the core gave it, after their plans; one that
   names no plan in flight, which only a host test passes, makes the
-  acknowledgement refuse with `InvalidState` without a change, and `resume`
-  then gives the halt, the fatal path for a broken premise of the core.
+  acknowledgement refuse without a change, with the error of the entry that it
+  calls: `InvalidState`, or `WrongPool` or `StaleReference` when the reference
+  of the plan does not resolve. `resume` then gives the halt, the fatal path for
+  a broken premise of the core.
 
 ### Execution again
 
@@ -723,7 +752,7 @@ step runs in a transition of its own, between two preemption points.
 operation has not halted the system. It takes the four steps of the
 [return](../../memory/address-space/contract.md#entry-and-return) of the
 address-space component with the entries below, and gives the return plan,
-the wait of the CPU or, for a refused context of the root, the halt:
+the wait of the CPU or the halt:
 
 - **The choice, step 1.** When the current thread has a scheduler dispatch
   whose deadline is not later than `now`, or the reschedule flag of the
@@ -743,11 +772,14 @@ the wait of the CPU or, for a refused context of the root, the halt:
   after which the composer starts again at step 1. Each refusal removes one
   thread for good, so the composer starts again at most the thread capacity
   times; a refused context of the root gives the halt
-  ([The halt](#the-halt)).
-- **The address space and the plan, steps 3 and 4.** `Space::join` when
-  the CPU record of the address space lacks the executing CPU, the thread
-  as the current thread of the CPU, and the return plan with `Space::ttbr0`
-  of the address space.
+  ([The halt](#the-halt)). Until `lifecycle::fault` has code (planned), every
+  refused context gives the halt, and the composer does not start again.
+- **The address space and the plan, steps 3 and 4.** `Space::join`, after which
+  the CPU record of the address space holds the executing CPU, and the return
+  plan with the saved context, `Space::ttbr0` of the address space and the timer
+  deadline. `__el0_return` makes the thread the current thread of the CPU: it
+  writes the place of its saved context, by which the next entry from EL0 finds
+  it; that the dispatch writes the thread into the record of the CPU is planned.
 - **Interrupts before the return.** No thread returns to EL0 while an
   interrupt is pending: the architecture crate, which alone reads the
   interrupt controller, enters the core with that interrupt instead of
@@ -756,8 +788,8 @@ the wait of the CPU or, for a refused context of the root, the halt:
   before the thread returns, and is never left to be taken at EL0 after
   the `ERET`, where an `SVC` of the first instruction could come before it.
 - **The timer.** The scheduler record holds the timer deadline that the
-  choice gives, and the architecture crate arms the timer for it before it
-  returns or waits
+  choice gives, the return plan and the wait carry it, and the architecture
+  crate arms the timer for it before it returns or waits
   ([preemption](../../scheduling/scheduler/contract.md#preemption)).
 
 ### The halt
@@ -770,8 +802,17 @@ The entry makes no write, and the dispatch gives the halt as the result of
 the transition, without another step: no death notification, no return
 and no further transaction. `el0_dispatch` takes the fatal path of the
 [boot](../../boot-platform/boot/contract.md#records) component, as for an
-exception at EL1: it writes the record of the end of the root to the
-serial console with `CASXI_HALTED` and halts with `krepi_arch::cpu::halt`.
+exception at EL1: it writes the record `CASXI_DISPATCH_HALT` to the serial
+console, then `CASXI_HALTED`, and halts with `krepi_arch::cpu::halt`.
+
+Until the lifecycle component has code (planned), no operation ends the root,
+and the dispatch gives the halt itself: for a user fault and for a refused
+context, of whatever process, and when a premise of the core does not hold.
+These premises are that an exception has a class and arrives while a thread has
+a scheduler dispatch; that a current or chosen thread has a process, an address
+space and a segment of the table pool; and that no transaction that belongs to
+no call fails ([Check and execute](#check-and-execute)). A normal build does not
+break them.
 
 ## Load validation
 
@@ -1192,19 +1233,20 @@ checks before its first write
 changes only the copies in its write set and allows in its write phase
 only the failures that its contract lists. The dispatch writes outside
 write sets only fields that the executing CPU owns: the result registers
-and the saved `elr` of the saved context of the current thread, and the
-current thread in the record of the CPU, each after the write-back of the
+and the saved `elr` of the saved context of the current thread, and, planned,
+the current thread in the record of the CPU, each after the write-back of the
 transaction that decides it, and none of them changes anything else: a
 refused saved context makes `set_return_registers` write nothing, and the
-return then ends the process ([Results](#results)).
+return then refuses it too ([Results](#results)).
 
 | Entry | Checks before the first write | Write set | Writes after the write-back |
 | --- | --- | --- | --- |
 | `syscall` | The immediate, the version, the number, `x6` and the unused argument registers | Nothing: a function | Nothing |
 | `validate` | Those of its step | Nothing: a function | Nothing |
-| `entry` | The class of the event; for a system call, those of `syscall` and then those of the entry of the operation | None of its own: the settlements of expired waits, each a transaction of its own, and then the transactions of the operation, each with the write set of its contract | The result registers, or the `elr` moved back by 4; the first plan of the operation, if there is one; then those of `compose_return` |
-| `resume` | The pending value | None of its own: that of the acknowledgement that it calls | The next plan, if there is one; the result registers or the `elr`; then those of `compose_return` |
-| `compose_return` | The deadline of the scheduler dispatch and the reschedule flag; the saved context of the chosen thread | None of its own: those of `scheduler::preempt`, `scheduler::choose`, `lifecycle::fault` of a refused context and `Space::join` | The current thread of the CPU; the return plan, the wait or the halt |
+| `entry` | The class of the event; for a system call, those of `syscall` and then those of the entry of the operation | None of its own: the settlements of expired waits, each a transaction of its own, and then the transactions of the operation, each with the write set of its contract | The result registers, or the `elr` moved back by 4; the first plan of the operation, if there is one (planned); then those of `compose_return` |
+| `resume` (planned) | The pending value | None of its own: that of the acknowledgement that it calls | The next plan, if there is one; the result registers or the `elr`; then those of `compose_return` |
+| `compose_return` | The deadline of the scheduler dispatch and the reschedule flag; the saved context of the chosen thread | None of its own: those of `scheduler::preempt`, `scheduler::choose`, `lifecycle::fault` of a refused context (planned) and `Space::join` | The return plan, the wait or the halt; planned, the current thread of the CPU |
+| `start` | None of its own | None of its own: that of `scheduler::choose` | Nothing: it gives the timer deadline |
 
 - **Failures of a composed transaction.** A failure in the write phase of a
   composed entry, `WriteSetFull` or a fault-injection point of a test build
@@ -1213,6 +1255,14 @@ return then ends the process ([Results](#results)).
   transactions before it in the transition, the settlements of expired
   waits among them, stay. The dispatch then writes the status of the error
   of the call, `NO_CAPACITY` for both, as for every refused call.
+- **Transactions of no call.** The settlement of an expired wait, the stop by
+  `scheduler::preempt`, the choice by `scheduler::choose` and `start` belong
+  to no call, so no status could show their failure, which means that a
+  premise of the core does not hold. A failure of one of the first three gives
+  the halt ([The halt](#the-halt)), and `start` gives its error to the boot
+  wiring. A normal build does not reach these failures, and the
+  fault-injection points of test builds are in the transactions of operations
+  alone.
 - **Within W.** The dispatch adds no item to a composed write set, so each
   stays within the bound of its contract and of $W$ = 64, as the write sets
   of [Operations](#operations) state.
@@ -1235,6 +1285,7 @@ return then ends the process ([Results](#results)).
   calls of `is_alive`.
 - `resume` makes one acknowledgement, within the bounds of its contract,
   and then ends the transition as `entry` does.
+- `start` makes one `choose`.
 - `compose_return` makes at most one `preempt`, and for each start one
   `choose`, which walk at most the run queues of the CPU
   ([work bounds](../../scheduling/scheduler/contract.md#work-bounds)), and,
@@ -1276,8 +1327,8 @@ return then ends the process ([Results](#results)).
   contract; then the return. Each plan is executed before the next is
   given, in the order of the entry that gives them.
 - **Time.** A transition reads the time once on entry and passes it to
-  every entry that it composes, also after its plans, through the pending
-  value: the time source of
+  every entry that it composes and that takes a time, also after its plans,
+  through the pending value (planned): the time source of
   [ND-01](../../../security.md#nd-01) of the register of
   [permitted nondeterminism](../../../security.md#permitted-nondeterminism).
 - **Interrupts.** Which interrupt is pending at an entry or at a return,
@@ -1304,10 +1355,11 @@ The component leaves no other choice open.
 | The limits of the loading part, `loader::Limits` in the kernel root | Shared, read-only after boot | The boot CPU, which checks them with the step `Limits` before the first entry from EL0 | The acceptance of the step `Limits` at boot, before the first entry from EL0 | Once, at boot, before the first entry from EL0 and before any other CPU starts; the field does not change afterwards |
 
 The dispatch keeps no field of its own across a transition: the dispatch
-table is code, and a pending value lives in the frame of `el0_dispatch` on
-the kernel stack of the CPU, within one transition. The saved context of a
-thread, whose result registers and `elr` the dispatch writes, is classified
-by the [context](../../boot-platform/context/contract.md#state-fields)
+table is code, and a pending value (planned) lives in the frame of
+`el0_dispatch` on the kernel stack of the CPU, within one transition. The saved
+context of a thread, whose result registers and `elr` the dispatch writes, is
+classified by the
+[context](../../boot-platform/context/contract.md#state-fields)
 component, and the current thread of a CPU by the
 [address-space](../../memory/address-space/contract.md#state-fields)
 component; the plans of images in the staging records belong to the
@@ -1317,20 +1369,24 @@ contracts.
 
 ## Testing obligations
 
-- The host tests of the modules `dispatch` (planned) and `loader` replay
+- The host tests of the modules `dispatch` and `loader` replay
   every vector of [Legacy test vectors](#legacy-test-vectors) whose entry
   is on this page, with its expected output, and the cases of the vectors
   of other pages that this page names, and write their results for the
   comparison with the specification
-  ([host results](../../../formal-verification.md#host-results)). The tests
-  of `loader` write those of its 8,222 lines.
+  ([host results](../../../formal-verification.md#host-results)). The file has
+  8,222 lines of `loader`, which its own test replays too, and 158 of system
+  calls. One test of `dispatch` replays and writes those of `loader` and the 20
+  system calls that need no other operation than those of the table, as the call
+  or as a step before it. The other 138 follow with the operations that they
+  call (planned), and until then the comparison is not made.
 - Rejection: one call for each row of the table of [Rejection](#rejection),
   with the immediates 1 and `0xFFFF`, the versions 0, 2, $2^{32}$ and
   $2^{64} - 1$, the values of `x8` 0, $2^{16}$, $2^{32}$ plus the number of
   an operation and $2^{64} - 1$, a production number without a row, and a
   diagnostic number; `x6` with 1 and $2^{64} - 1$; and, for each operation of
   the table, each unused argument register with 1, $2^{63}$ and $2^{64} - 1$.
-  Each that goes through `entry` (planned) compares every field of the state
+  Each that goes through `entry` compares every field of the state
   before and after, the result registers aside, and checks those registers;
   `syscall` alone takes no state.
 - Order: for each pair of consecutive checks of `syscall` and of each step
@@ -1345,16 +1401,22 @@ contracts.
   `x0` to `x5` hold what [Results](#results) states and every other field of
   the saved context is unchanged; after execution again `elr` is the
   address of the `SVC`.
-- Composition, with a host double of `el0_dispatch` that executes plans: a
-  commit of the VM component gives its plans one at a time through `entry`
-  and `resume`; a commit of a child gives its plans and copies in their
-  order; a kill gives the release plan, the reset plan and the zero plans
-  of its steps, and ends each step with `Again` and the `elr` moved back;
-  an interrupt pending before a return is handled before the return; the
-  expiry of a wait in the transition of an operation settles first; a
-  refused context starts the return again, and one of the root halts; a CPU
-  with no thread to run waits and chooses again at its wake; the exit of
-  the root gives the halt.
+- Composition, through `entry` and `start`, and, for what the board crate
+  executes, with a host double of the CPU: `start` chooses the root and gives
+  its deadline, and gives an error without a ready thread; the waits whose
+  deadlines have passed settle before the event, a receive, a call, a wait on a
+  notification and a sleep each with its result; an interrupt pending before a
+  return is handled before the return; a CPU with no thread to run waits and
+  chooses again at its wake; a transaction of an operation that fails leaves the
+  settlements before it; and a user fault, a refused context and each broken
+  premise of [The halt](#the-halt) give the halt, but for a failure of `choose`,
+  which no state gives at a return. With the operations that give
+  plans (planned), a host double executes the plans: a commit of the VM
+  component gives its plans one at a time through `entry` and `resume`; a commit
+  of a child gives its plans and copies in their order; a kill gives the release
+  plan, the reset plan and the zero plans of its steps, and ends each step with
+  `Again` and the `elr` moved back; a refused context of a child starts the
+  return again; and the exit of the root gives the halt.
 - Load validation: each error of a segment step and of a commit step
   through a case that gives it, the plan given back unchanged; segments at
   the edges of the segment range, at `IMAGE_BASE`, at the last page below
@@ -1373,12 +1435,16 @@ contracts.
 - The image window: a host test checks the relations of `IMAGE_BASE` and
   `IMAGE_END` with the bundle window of the address-space component and
   the VM window of the VM component.
-- QEMU tests on QEMU virt, from EL0, once the operations exist: for each
-  operation of the inventory, one call with an argument that its checks
-  refuse; one call with an unknown operation number and one with an
-  unknown version; and a child whose segments the root stages with an
-  overlap, with W and X, outside the window and unaligned, each refused
-  with the state unchanged. The 8 GB Pi 5 runs the same.
+- QEMU tests on QEMU virt, from EL0: for each operation of the table, one call
+  that completes, but for `spawn_segment`, and one with an argument or an unused
+  register that is refused; calls with an unknown operation number, with an
+  unknown version, with an immediate other than 0 and with a nonzero `x6`;
+  segments with W and X, outside the window and unaligned, and one that only
+  lacks a staged creation; after each refused call the image finds the root's
+  first two capabilities and its address space unchanged; and a
+  sleep to its deadline and the end of the root's budget, after which it runs
+  again. A child whose segments the root stages with an overlap follows with
+  `spawn_begin` (planned). The 8 GB Pi 5 is to run the same (planned).
 - The tests take their expected values from this page, from the vectors
   and from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).
@@ -1398,31 +1464,40 @@ of its target proves them, and those of `syscall`, `accept` and `are_zero`
 do the same for the module `dispatch`. The status of each error, which
 `syscall` does not reach and the specification does not describe, has the
 row of `kernel/src/dispatch/status.rs`. The entries that
-compose the entries of other components, `entry`, `resume` and
-`compose_return`, have effects on the state of those components that the
-specification of this component does not describe: the expiry of waits,
-the operations of the table with their compositions, the faults of
-processes, the round trip of plans with the acknowledgements of the VM,
-creation and lifecycle components, and the return with the scheduler, the
-context and the address space. Each
-composed entry is covered by the targets of its own component, and the
-composition by none; its rows below record it, carried by the proof of
-object lifetimes, waits and sequential composition, by release 0.2. The
+compose the entries of other components, `entry`, `resume` (planned),
+`compose_return` and `start`, with the functions that they call, have effects on
+the state of those components that the specification of this component does not
+describe: the expiry of waits, the operations of the table with their
+compositions, the faults of processes, the round trip of plans with the
+acknowledgements of the VM, creation and lifecycle components, the return with
+the scheduler, the context and the address space, and the start of the scheduler
+dispatch of the root. Each composed entry is covered by the targets of its own
+component, and the composition by none; its rows below record it, carried by the
+proof of object lifetimes, waits and sequential composition, by release 0.2. The
 plans are executed by `krepi_arch::mmu::apply`,
 `krepi_arch::el0::invalidate_asid` and `krepi_arch::frames::apply`, rows of
 the [page-tables](../../memory/page-tables/contract.md#open-obligations),
 [address-space](../../memory/address-space/contract.md#open-obligations)
 and [VM](../../memory/vm/contract.md#open-obligations) obligations; the
 Rust entry `el0_dispatch` of an image, which calls `entry` and `resume` and
-executes their results, is code of its board crate, which the open
-obligations of that crate cover by its path, as the address-space contract
-states; and the halt is the fatal path of the boot contract.
+executes their results, is code of its board crate, on QEMU virt with the module
+`transition`; the open obligations of that crate cover it by its path, as the
+address-space contract states; and the halt is the fatal path of the boot
+contract.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/dispatch.rs#entry` (planned) | `code` | Reads and writes (composes the expiry of waits with `waits::first_deadline`, `waits::complete`, `ipc::settle` and `scheduler::enqueue`, `address_space::classify`, the entry of each operation of the table with the compositions of [Operations](#operations), `lifecycle::fault`, and the result registers with `Context::set_return_registers`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#entry` | `code` | Reads and writes (composes the expiry of waits with `waits::first_deadline`, `waits::complete`, `ipc::settle` and `scheduler::enqueue`, `address_space::classify`, the entry of each operation of the table with the compositions of [Operations](#operations), `IpcCopies::finish` at the end of each transaction, `lifecycle::fault` (planned), and the result registers with `Context::set_return_registers`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#resume` (planned) | `code` | Reads and writes (composes `vm::acknowledge`, `creation::acknowledge` and `lifecycle::acknowledge` after an executed plan, and ends the transition as `entry` does) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/dispatch.rs#compose_return` (planned) | `code` | Reads and writes (composes `scheduler::preempt`, `scheduler::choose` with `waits::first_deadline`, `Context::validate`, `lifecycle::fault` of a refused context, `Space::join` and `Space::ttbr0`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#compose_return` | `code` | Reads and writes (composes `scheduler::preempt`, `scheduler::choose` with `waits::first_deadline`, `Context::validate`, `lifecycle::fault` of a refused context (planned), `Space::join` and `Space::ttbr0`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#start` | `code` | Reads and writes (composes `scheduler::choose` with `waits::first_deadline` before the first return of the root) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#finish` | `code` | Reads and writes (writes the write set in progress back or discards it, with `IpcCopies::finish`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#Working::empty` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#window` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#succeeded` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch/entry.rs` | `code` | Reads and writes (the steps of `entry`: the expiry of waits and the event) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch/operations.rs` | `code` | Reads and writes (the end of a call, that of its write set and its results) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch/returns.rs` | `code` | Reads and writes (the steps of `compose_return` and `start`: the stop, the choice and the return plan) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#syscall` | `code` | - | The refinement proof of the target dispatch | `0.1` |
 | `kernel/src/dispatch.rs#accept` | `code` | - | The refinement proof of the target dispatch | `0.1` |
 | `kernel/src/dispatch.rs#are_zero` | `code` | - | The refinement proof of the target dispatch | `0.1` |
@@ -1437,7 +1512,8 @@ The vectors are host tests of the prototype tree at
 expected outputs are those that the test bodies assert, written in the
 rules of this page. The vector file is the one that the block below names;
 the replay is named once the host tests write a result for every line of
-the file; those of `loader` write theirs.
+the file; they write those of `loader` and those of the 20 system calls of
+[Testing obligations](#testing-obligations).
 
 ```vectors
 vectors = "verification/vectors/runtime-sdk/dispatch.vectors"

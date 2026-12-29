@@ -77,10 +77,11 @@ describes what the component provides so far.
   capacity record of the board.
 - **Host.** The host tests of the modules `dispatch` and `loader` of the
   core run on the development host and in CI, with the frozen vectors,
-  those of `dispatch` planned, and the tests that the
+  those that call an operation without code planned, and the tests that the
   [contract](contract.md#testing-obligations) adds, each with the dispatch
-  table, the capacity record and the plans that it passes, and with a
-  double of the architecture crate that executes the plans.
+  table and the capacity record that it passes, and with a double of the
+  architecture crate that executes the results of a transition and, planned, its
+  plans.
 - One CPU. The limits of the loading part are shared state, read-only
   after boot, and the composition of a transition runs on the CPU of the
   entry, also while one CPU runs; no requirement here covers the order in
@@ -114,9 +115,9 @@ reaches its operation there.
   ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-validation-1` as a host test, the
   host tests of rejection of the [contract](contract.md#testing-obligations),
-  among them diagnostic numbers, which have no row in any image, and its
-  QEMU tests of an unknown operation number and of an unknown
-  version from EL0.
+  among them diagnostic numbers, which have no row in any image, and the case
+  `dispatch` of the QEMU boot suite, with calls from EL0 of an unknown operation
+  number and of an unknown version.
 
 ### DISP-R02
 
@@ -233,7 +234,7 @@ query it; GRANT and REVOKE imply no other right; and the same value of a
 handle in another process names a slot of that process's table.
 
 - **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::syscall`, and `dispatch::entry` (planned).
+- **Entry points.** `dispatch::syscall` and `dispatch::entry`.
 - **Contract.** [Rights](contract.md#rights).
 - **Specification.** [DISP-R05](specification.md#disp-r05) of the
   specification.
@@ -264,7 +265,7 @@ is full is refused by the slot that it names and keeps every capability
 that it held.
 
 - **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::entry` (planned).
+- **Entry points.** `dispatch::entry`.
 - **Contract.** [Results](contract.md#results),
   [Rejection](contract.md#rejection) and
   [Check and execute](contract.md#check-and-execute).
@@ -296,8 +297,8 @@ waits and chooses again at its wake; and the exit of the root ends on the
 fatal path with `CASXI_HALTED`.
 
 - **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::entry` and `dispatch::compose_return`
-  (planned).
+- **Entry points.** `dispatch::entry` and `dispatch::compose_return`, and
+  `dispatch::start` for the first return of the root.
 - **Contract.** [Composition of a transition](contract.md#composition-of-a-transition).
 - **Specification.** [DISP-R07](specification.md#disp-r07) of the
   specification.
@@ -308,7 +309,10 @@ fatal path with `CASXI_HALTED`.
   tests of composition of the [contract](contract.md#testing-obligations),
   and the QEMU tests of user faults and of the end of the root of the
   [lifecycle contract](../../objects-capabilities/lifecycle/contract.md#testing-obligations),
-  which run through this composition.
+  which run through this composition. Until that component has code (planned), a
+  user fault and a refused context halt the system, as the
+  [contract](contract.md#the-halt) states and the host tests and the case
+  `dispatch` of the QEMU boot suite check.
 
 ### DISP-R08
 
@@ -319,16 +323,17 @@ fixed it, and none fails; a frame returns to the page pool only after the
 plan that zeroed it. A long operation, a revocation, a destruction or the
 release of a region, takes one bounded step in each transition, stores its
 progress in its object and is executed again from the saved user registers,
-at once unless an interrupt is pending or the step has set the reschedule
-flag, as making a thread of a higher class ready or a requeue of the
-current thread does. The criterion: a commit of pages, a commit of a child
-and the steps of a kill give their plans in order, one in flight at a time;
-each step of a kill and of a release ends with the address of the `SVC` in
-`elr` and continues from its progress when it is executed again; and no
-frame of the pool is reused before its zero plan has been executed.
+at once unless an interrupt is pending, the deadline of the scheduler dispatch
+has passed or the step has set the reschedule flag, as making a thread of a
+higher class ready or a requeue of the current thread does. The criterion: a
+commit of pages, a commit of a child and the steps of a kill give their plans in
+order, one in flight at a time; each step of a kill and of a release ends with
+the address of the `SVC` in `elr` and continues from its progress when it is
+executed again; and no frame of the pool is reused before its zero plan has been
+executed.
 
 - **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::entry` and `dispatch::resume` (planned).
+- **Entry points.** `dispatch::entry`, and `dispatch::resume` (planned).
 - **Contract.** [The round trip of plans](contract.md#the-round-trip-of-plans)
   and [Execution again](contract.md#execution-again).
 - **Specification.** [DISP-R08](specification.md#disp-r08) of the
@@ -340,7 +345,7 @@ frame of the pool is reused before its zero plan has been executed.
   revocation runs in steps through the dispatch, and the host tests of
   composition and of results of the
   [contract](contract.md#testing-obligations), with a double of the
-  architecture crate that executes the plans.
+  architecture crate that executes the plans (planned).
 
 ### DISP-R09
 
@@ -374,8 +379,8 @@ prototype's loader hold.
   [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors);
   the host tests of load validation of the
   [contract](contract.md#testing-obligations); and its QEMU tests of
-  children whose segments overlap, are writable and executable, lie
-  outside the window or are unaligned.
+  segments that are writable and executable, lie outside the window or are
+  unaligned; that of an overlap follows with `spawn_begin` (planned).
 
 ### DISP-R10
 

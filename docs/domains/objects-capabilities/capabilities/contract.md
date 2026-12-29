@@ -84,11 +84,11 @@ them.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Tables::new` | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
-| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc` and `waits`, and, planned, `vm`, `lifecycle`, the operations of `creation` and [`dispatch`](../../runtime-sdk/dispatch/contract.md); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
-| `Tables::derive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` (planned) | `derive` | [Derivation and badges](#derivation-and-badges) |
-| `Tables::copy` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` (planned) | `copy` | [Derivation and badges](#derivation-and-badges) |
-| `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` (planned); `ipc`, for a reply capability, in the write set of its reply | `close` | [Close](#close), [Capability counts](#capability-counts) |
-| `Tables::revoke` | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke` (planned), which composes with each step the drains of [Revocation](#revocation) | `revoke` | [Revocation](#revocation) |
+| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc` and `waits`, and, planned, `vm`, `lifecycle`, the operations of `creation` and, for a served endpoint, [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
+| `Tables::derive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` | `derive` | [Derivation and badges](#derivation-and-badges) |
+| `Tables::copy` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` | `copy` | [Derivation and badges](#derivation-and-badges) |
+| `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close`; `ipc`, for a reply capability, in the write set of its reply | `close` | [Close](#close), [Capability counts](#capability-counts) |
+| `Tables::revoke` | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke`, which is to compose with each step the drains of [Revocation](#revocation) (planned) | `revoke` | [Revocation](#revocation) |
 | `Tables::install` | Write entry on the copies of a write set, host-testable | `ipc`, for the reply capability of a received call; `creation`, for the first capability of a new object (planned); the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
 | `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, in the write set of its delivery; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
 | `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` of the capability that a message carries, in the write set of its `reserve`; `creation` (planned): `commit` of each initial capability of a child, in the write set of its `reserve`. No composer of this release calls `abort`: neither `ipc` nor `creation` keeps a reservation beyond a write set | None | [Transfer](#transfer) |
@@ -99,16 +99,16 @@ them.
 | `capabilities_rig::derive` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it derives: `derive` with every right and no badge | None | [Derivation and badges](#derivation-and-badges) |
 | `capabilities_rig::close` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it closes: `close` | None | [Close](#close) |
 | `capabilities_rig::revoke` | Test composition of a write set, host-testable | The test image `object-table`, for each call of a revocation: `revoke` | None | [Revocation](#revocation) |
-| `capabilities_rig::lookup_root` | Test composition that writes nothing, host-testable | The test image `root-boot` of QEMU virt, once, after the boot of the root has given its result: on the kernel root, `lookup` of the handle `0@1` for a process with every right of the root's first capability and of the handle `1@1` for a thread with every right of its second | None | [Lookup](#lookup) |
+| `capabilities_rig::lookup_root` | Test composition that writes nothing, host-testable | The test images `root-boot` and `dispatch` of QEMU virt, once the boot of the root has given its result and at each entry from EL0: on the kernel root, `lookup` of the handle `0@1` for a process with every right of the root's first capability and of the handle `1@1` for a thread with every right of its second | None | [Lookup](#lookup) |
 | `Tables::in_subtree` | Read entry, host-testable | `waits`, in `waits::revoked`, for each entry through which a thread waits | None | [Revocation](#revocation), [Derivation links](#derivation-links) |
 
 The rows of lines 97 to 102 of this page are no entries of the component.
 They are the functions of the module `capabilities_rig` of `krepi-kernel`, a
-test composition: while `creation` has only the boot of the root and
-`spawn_segment`, and `dispatch` does not exist, they compose
+test composition: they compose
 entries of the [objects](../objects/contract.md#entry-points) component and
-of this page for two test images of QEMU virt, and they go with the module once
-these two compose the entries.
+of this page for three test images of QEMU virt, at EL1, and they go with the
+module once these images make their calls through `creation` and `dispatch`
+(planned).
 
 ## Extractability
 
@@ -1065,9 +1065,11 @@ change are fields of the
 - The drains of device grants are tested by the device-authority rules, the
   settlement of waits by the waits and IPC components, with the steps of
   this page that carry them.
-- QEMU tests make lookups from EL0, with forged, out-of-range and stale
-  handles, and revoke long chains of derivation from EL0, once the
-  operations of the ABI inventory exist.
+- QEMU tests make the operations of this page from EL0: the case `dispatch` of
+  the QEMU boot suite, with a copy, derivations, closes and a revocation of
+  several steps, with the handle 0 and with handles of closed and of revoked
+  capabilities. Forged and out-of-range handles and long chains of derivation
+  from EL0 follow (planned).
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under test
   ([testing](../../../conventions/testing.md#independent-evidence)).

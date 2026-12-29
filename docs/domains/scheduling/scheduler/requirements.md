@@ -120,8 +120,8 @@ registration.
   `scheduler-3`, `scheduler-5`, `scheduler-budget-2` and
   `scheduler-budget-waits-4` as host tests, and the property test of the run
   queues of the [contract](contract.md#testing-obligations), against an
-  independent model of one FIFO for each class. The operation `yield` from
-  EL0 is shown once the dispatch composes it (planned).
+  independent model of one FIFO for each class. The case `dispatch` of the QEMU
+  boot suite makes the operation `yield` from EL0.
 
 ### SCHED-R03
 

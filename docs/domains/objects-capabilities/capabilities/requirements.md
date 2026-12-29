@@ -151,8 +151,8 @@ the frozen vectors hold.
 - **Evidence.** The frozen vectors `caps-admission-2`,
   `caps-endpoint-admission-1`, `caps-lifetime-5` and `caps-transfer-1` as
   host tests, and the host tests of the order of lookup of the
-  [contract](contract.md#testing-obligations); QEMU runs of lookups from
-  EL0 once the operations exist.
+  [contract](contract.md#testing-obligations); and the case `dispatch` of the
+  QEMU boot suite, whose calls look capabilities up from EL0.
 
 ### CAPS-R04
 
@@ -268,10 +268,10 @@ uninterrupted one, and the frozen vectors hold.
   host tests of revocation of the
   [contract](contract.md#testing-obligations); the QEMU boot of the test
   image `object-table`, which revokes a chain of ten derivations in one
-  table at EL1 in four calls, of which three give `Again`; QEMU runs that
-  revoke long chains from EL0 once the operations exist. The settlement of
-  waits and the drains of device grants are shown by the tests of the
-  waits, IPC and device-authority rules.
+  table at EL1 in four calls, of which three give `Again`; the case `dispatch`
+  of the QEMU boot suite, whose root revokes five derivations from EL0 in three
+  entries. The settlement of waits and the drains of device grants are shown by
+  the tests of the waits, IPC and device-authority rules.
 
 ### CAPS-R08
 
