@@ -4,7 +4,8 @@ Tests and test tooling are written in Rust. The kernel workspace, the
 repository tasks in `xtask/` and the host tooling crate in `tools/`, which
 holds the test tools, have host tests, and the QEMU boot suite runs the
 kernel on QEMU virt; this page states the rules that every test follows,
-and its command sections are filled in when the commands work.
+the faults and loads to test and how performance is measured, and its command
+sections are filled in when the commands work.
 
 ## Environments
 
@@ -1911,8 +1912,11 @@ registry records, runs the HIL regression list, as
   not build, such as `cargo xtask qemu`, records the image's digest, the
   QEMU version and command line and its inputs.
 - A check that has not run is reported as not run, never as passed or as
-  available. This holds for performance as well: without a measurement on the
-  Pi 5 it is not run, also where the function has been accepted on QEMU.
+  available. Where the checks of the proof gate pass because a change does not
+  affect the gate, they say so, and that is no evidence of a run
+  ([CI job](../formal-verification.md#ci-job)). Without a measurement on the
+  Pi 5, performance is reported as not run, also where the function has been
+  accepted on QEMU.
 
 ## Known failures
 
@@ -2169,35 +2173,37 @@ check, `cargo xtask formal run` or `cargo xtask formal vectors` for up to
 
 ## Fault cases
 
-Faults and load are tested in four groups. The cases of a single mechanism
-are the required counterexamples of its [domain page](../domains/README.md);
-the groups add what only the running system shows. No group is complete yet.
+Faults and load are to be tested in four groups. The cases of a single
+mechanism are the required counterexamples of its
+[domain page](../domains/README.md) and the criteria in the requirements of
+its components; the groups add what only the running system shows. No group is
+complete yet: the stress tests, the restart of a service and every case of
+devices and storage still have to be written.
 
 ### Domains and resources
 
 The group covers illegal accesses and faults of processes, forged and stale
 handles, revocation and exit, the clearing of pages and the exhaustion of
-pages, objects and quotas. Its cases are those of the pages
+pages, quotas and object slots, with the control reserve of each pool left.
+Its cases are those of the pages
 [objects and capabilities](../domains/objects-capabilities/README.md) and
-[memory and address spaces](../domains/memory/README.md). The group is
-accepted on QEMU first, with processes that really execute at EL0, and then
-again on the Pi 5.
+[memory and address spaces](../domains/memory/README.md) and of their
+components. The group is accepted on QEMU first, with processes that really
+execute at EL0, and then again on the Pi 5.
 
 ### IPC and waits
 
-Besides the cases of the page
-[IPC and waits](../domains/ipc-waits/README.md), such as races between
-timeout, cancellation and death, cyclic waits and shared input that changes,
-stress tests keep many threads calling, waiting and cancelling for a long
-time. Races between CPUs are tested in the
-[environments](#environments) that show them.
+Besides the cases of the page [IPC and waits](../domains/ipc-waits/README.md)
+and of its components, such as races between timeout, cancellation and death,
+cycles of calls and shared input that changes, stress tests keep many threads
+calling, waiting and cancelling for a long time. Races between CPUs are tested
+in the [environments](#environments) that show them.
 
 ### Scheduling and recovery
 
 - Besides the cases of the page
-  [scheduling and budgets](../domains/scheduling/README.md), a service dies
-  with calls in progress, the root restarts it, and its clients connect to the
-  new instance.
+  [scheduling and budgets](../domains/scheduling/README.md), a service dies,
+  the root restarts it, and its clients connect to the new instance.
 - One run reports the progress of the control paths, the single terminal state
   of each operation and the counts of the resources. A log that shows only the
   restart is no result.
@@ -2234,9 +2240,9 @@ Each result fixes and records:
 - the calibration and the frequency of the cycle counter and of the monotonic
   clock. A tick of the timer is not a CPU cycle.
 
-Target values are written into a versioned budget after the first baseline
-measured on the board and before any optimization. A number without a source
-is no target, and a threshold is not changed afterwards to hide a
+Target values are written into a versioned performance budget after the first
+baseline measured on the board and before any optimization. A number without a
+source is no target, and a threshold is not changed afterwards to hide a
 regression.
 
 ### Communication
@@ -2249,26 +2255,27 @@ checks and the same work.
 
 ### Interactive load
 
-While computer algebra, sampling, Python and the compilation of proofs run in
+While computer algebra, plotting, Python and the compilation of proofs run in
 the background, three times are measured: from an input to its presentation,
 from a stop request to the terminal state, and that of saving a file. The
 result gives the median, the 95th and 99th percentiles and the maximum, with
 the throughput, the use of CPU and memory, the temperature or throttling and
 the power conditions.
 
-An input and its presentation; the acknowledgement of a cancellation, the end
-of the computation and the reclamation; and the energy of a sustained load
-have measurement points of their own.
+Each of these has a measurement point of its own: an input and its
+presentation, the acknowledgement of a cancellation, the end of the
+computation, the end of the reclamation, and the energy used under a sustained
+load.
 
 ### Parallel speedup
 
 Independent jobs, and a job that splits its own work, run on one, two and four
-CPUs. The result gives the time and the throughput, the results with their
-errors, the total CPU time and the cost of synchronization. The services and
-the runtime are accepted together, and the required checks of each component
-still have to pass. The measurement on the Pi 5 uses the same load for each
-number of CPUs and meets the budget of the [interactive load](#interactive-load)
-under full load as well.
+CPUs. The result gives the time and the throughput, the computed values with
+their numerical errors, the total CPU time and the cost of synchronization.
+The speedup is accepted for the services and the runtime together, and the
+required checks of each component still have to pass. The measurement on the
+Pi 5 uses the same load for each number of CPUs, and under full load it also
+meets the target values of the [interactive load](#interactive-load).
 
 ## Dependencies
 

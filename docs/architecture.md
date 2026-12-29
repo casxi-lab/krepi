@@ -1294,11 +1294,14 @@ check range, alignment and monotonic progress. The build reports an upper
 bound of the stack used by every EL1 entry. Besides its guarded kernel
 stack, each CPU has an emergency stack, so fatal diagnostics still run when
 the kernel stack of that CPU is damaged or has overflowed into its guard.
-IRQ and fatal-diagnostic paths do not allocate. IRQ paths and paths that hold a
-lock neither format text nor wait for output. Event traces (planned) are
-bounded for each CPU and count the events that they drop. An event carries
-identities of the kernel only; the diagnostic service at EL0 can relate it to
-the job and the version that it belongs to.
+IRQ and fatal-diagnostic paths do not allocate. Apart from fatal diagnostics
+and from the exception and self-check records of test images, IRQ paths and
+paths that hold a lock neither format text nor wait for output. Event traces
+(planned) are bounded for each CPU and count the events that they drop. An
+event names only what the kernel knows, never a job or a version; a diagnostic
+service at EL0 (planned) relates it to those. How an event names processes and
+threads to that service follows the rules for
+[observable outputs](security.md#observable-outputs).
 
 ## Security model
 
