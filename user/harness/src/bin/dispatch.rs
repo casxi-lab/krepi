@@ -104,9 +104,12 @@ mod root {
         close(7, INVALID_HANDLE),
         close(8, INVALID_HANDLE),
         derive(handle(2, 2), 4, 2),
-        // 32, 33: the last with no register 0 that the kernel must clear.
+        // 32, 33: the last starts with `x1` to `x5` other than 0 and gets them 0.
         gets(YIELD, [0; 5], [OK, 0]),
-        ([1, 2, 3, 4, 5, 6, 0, VERSION, YIELD], [UNSUPPORTED_OPERATION, 0]),
+        (
+            [1, 2, 3, 4, 5, 6, 0, VERSION, YIELD],
+            [UNSUPPORTED_OPERATION, 0],
+        ),
     ];
 
     /// The number of times that the call 25, the `revoke` that passes, enters the
