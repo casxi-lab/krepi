@@ -104,9 +104,9 @@ mod root {
         close(7, INVALID_HANDLE),
         close(8, INVALID_HANDLE),
         derive(handle(2, 2), 4, 2),
-        // 32, 33.
+        // 32, 33: the last with no register 0 that the kernel must clear.
         gets(YIELD, [0; 5], [OK, 0]),
-        gets(YIELD, [0; 5], [UNSUPPORTED_OPERATION, 0]),
+        ([1, 2, 3, 4, 5, 6, 0, VERSION, YIELD], [UNSUPPORTED_OPERATION, 0]),
     ];
 
     /// The number of times that the call 25, the `revoke` that passes, enters the
@@ -161,7 +161,7 @@ mod root {
             passes(gets(SLEEP, [deadline, 0, 0, 0, 0], [OK, 0])),
             counter().0 >= deadline,
             runs_out(),
-            passes(gets(YIELD, [0; 5], [OK, 0])),
+            passes(gets(CLOSE, [handle(4, 2), 0, 0, 0, 0], [OK, 0])),
         ];
         check("time", &held);
         fault()
