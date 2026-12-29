@@ -1130,6 +1130,20 @@ The dispatch refuses a call with three statuses of the ABI, which the
   status as well: `NO_CAPACITY` for `WriteSetFull` and for a fault-injection
   point, `OBJECT_GONE` for a stale reference and `INVALID_STATE` for every
   other.
+- **Errors with one status.** Several errors of an operation can have one
+  status, and the result of the call does not tell them apart. `derive`
+  gives `INVALID_STATE` for three, each with another way out:
+  `SlotOccupied`, for which the caller names another slot; `InvalidBadge`,
+  for which it changes the badge, the rights or the source; and
+  `RevocationPending`, for which it gives the source up: in release 0.1 a
+  source that a revocation withdraws is never usable again, and once it is
+  gone the same call gets `INVALID_HANDLE`. `copy`, which takes no badge,
+  gives it for the first and the last. With the badge 0 and a slot that the
+  caller knows to be free only the last is left. A free slot stays free until
+  the caller fills it: once a process runs, only its own calls fill a slot of
+  its table, each a slot that the call names
+  ([internal choices](../../../security.md#internal-choices)). `close` and
+  `revoke` give `INVALID_STATE` for `RevocationPending` alone.
 
 The prototype's ABI had ten statuses besides those of IPC and waits, which
 the IPC and waits contracts map, and its loader nine errors. Here:

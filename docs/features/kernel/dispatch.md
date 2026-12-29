@@ -133,7 +133,10 @@ the text `loader: ` and the name of the error.
   has two: a full plan is the quota of the caller, `OVERFLOW`, and a plan
   without a segment at a commit is `INVALID_STATE`. An end beyond 64 bits, the
   error `Overflow`, is an `INVALID_ARGUMENT`. The errors that no program can
-  cause have a status too.
+  cause have a status too. Errors of one operation can share a status; for
+  `copy` and `derive` the
+  [contract](../../domains/runtime-sdk/dispatch/contract.md#errors) says how a
+  program tells them apart.
 - **The image window.** A child maps its segments and its initial stack from
   `0x4020000000` up. The limits give the size of this window. The stack takes
   its highest pages, and the page below the stack stays unmapped.
