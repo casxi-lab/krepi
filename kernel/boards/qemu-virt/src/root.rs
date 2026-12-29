@@ -217,6 +217,7 @@ pub fn stop_creation(error: CreationError) -> ! {
             TableError::NotMapped => panic!("page-tables: NotMapped"),
             TableError::InvalidDescriptor => panic!("page-tables: InvalidDescriptor"),
         },
+        CreationError::Loader(error) => object_table::stop_loader(error),
     }
 }
 

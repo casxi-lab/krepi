@@ -110,9 +110,10 @@ fn assert_empty(tables: &SlotTables) {
 }
 
 /// The tables of the slots start empty; the tests of the module `creation`
-/// check that no staging record has a cursor. The plan of an empty record has
-/// every number 0, the first access and the first source, so that the tables
-/// can lie in zeroed storage, as in the image `root-boot`.
+/// check that no staging record has a cursor or a plan and that every field of
+/// an empty one is 0. The root plan of an empty record has every number 0, the
+/// first access and the first source, so that the tables can lie in zeroed
+/// storage, as in the image `root-boot`.
 #[test]
 fn the_tables_of_the_slots_start_empty() {
     assert_empty(&Box::new(SlotTables::empty()));
@@ -139,9 +140,9 @@ fn the_root_and_its_tables_have_their_sizes() {
     assert_eq!(size_of::<[Context; THREADS]>(), 208_896);
     assert_eq!(size_of::<[Option<Space>; PROCESSES]>(), 8_160);
     assert_eq!(size_of::<[Option<ObjectRef>; THREADS]>(), 8_192);
-    assert_eq!(size_of::<Staging>(), 528);
-    assert_eq!(size_of::<[Staging; PROCESSES]>(), 134_640);
-    assert_eq!(size_of::<SlotTables>(), 359_888);
+    assert_eq!(size_of::<Staging>(), 888);
+    assert_eq!(size_of::<[Staging; PROCESSES]>(), 226_440);
+    assert_eq!(size_of::<SlotTables>(), 451_696);
     assert_eq!(size_of::<Ipc>(), 67_584);
     assert_eq!(size_of::<Waits>(), 167_952);
     assert_eq!(size_of::<CallTables>(), 235_536);

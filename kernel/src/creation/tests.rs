@@ -36,6 +36,7 @@ use std::vec::Vec;
 mod boot;
 mod checks;
 mod results;
+mod spawn;
 mod steps;
 mod writes;
 
@@ -367,6 +368,9 @@ impl Fixture {
                 .spaces
                 .map(|space| space.map(|s| format!("{s:?}"))),
             cursors: (0..255).map(place).collect(),
+            plans: (0..255)
+                .map(|slot| staging::plan_at(root.slots, slot))
+                .collect(),
             contexts: root.slots.contexts.iter().map(registers).collect(),
             tables: self.segments.iter().map(|s| s.tables.used()).collect(),
             audit: self.buffers.audit,
@@ -414,6 +418,8 @@ struct State {
     spaces: [Option<String>; 255],
     /// The cursor of each process.
     cursors: Vec<Option<Place>>,
+    /// The plan that each process has staged.
+    plans: Vec<Option<loader::Plan>>,
     /// The saved context of each thread.
     contexts: Vec<Registers>,
     /// The tables in use of each segment.

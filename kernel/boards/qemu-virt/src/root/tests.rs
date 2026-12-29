@@ -22,6 +22,7 @@ use krepi_kernel::capabilities_rig::{self, lookup_root};
 use krepi_kernel::creation::{self, RootBoot, Segment, Segments, acknowledge, boot_root};
 use krepi_kernel::fdt::Span;
 use krepi_kernel::ledger::Ledger;
+use krepi_kernel::loader::{self, Error};
 use krepi_kernel::objects::{ObjectTable, Storage, validate_capacities};
 use krepi_kernel::page_tables::{ENTRIES, KERNEL_TABLES, Step, Tables, kernel_map};
 use krepi_kernel::scheduler::RunQueues;
@@ -117,7 +118,7 @@ fn the_rw_segments_pair_with_their_private_pages_and_each_page_with_its_source()
 fn the_facts_of_a_boot_with_a_bundle_are_counted_from_its_directory() {
     let bytes = bundle();
     let directory = Directory::parse(&bytes, START).unwrap();
-    let expected = krepi_kernel::loader::Boot {
+    let expected = loader::Boot {
         record_bytes: 92,
         tables: 25,
         root_private_pages: 3 + 16,
@@ -167,6 +168,7 @@ fn a_stop_of_the_creation_names_the_component_and_its_error() {
         (CreationError::InvalidState, "creation: InvalidState"),
         (occupied, "capabilities: SlotOccupied"),
         (full, "page-tables: OutOfTables"),
+        (CreationError::Loader(Error::Overlap), "loader: Overlap"),
     ] {
         let stopped = catch_unwind(|| stop_creation(error)).unwrap_err();
         assert_eq!(stopped.downcast_ref(), Some(&text));

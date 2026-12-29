@@ -162,9 +162,7 @@ impl Plan {
     /// `Plan::new(image, offset, file_bytes)`: the plan of the image at the
     /// index `image`, whose entry in the boot bundle has `file_bytes` bytes at
     /// `offset`, without a segment.
-    // Called by `spawn_begin` of the module creation, which is planned.
-    #[allow(dead_code)]
-    pub(crate) fn new(image: u64, offset: u64, file_bytes: u64) -> Plan {
+    pub(crate) const fn new(image: u64, offset: u64, file_bytes: u64) -> Plan {
         Plan {
             image,
             offset,

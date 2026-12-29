@@ -1,5 +1,6 @@
-//! The creation of processes: the boot of the root, and the round trip of the
-//! plans that fill the lower tables of a new process.
+//! The creation of processes: the boot of the root, the round trip of the
+//! plans that fill the lower tables of a new process, and the staging of a
+//! segment of an image.
 //!
 //! Feature: krepi.kernel.root
 //!
@@ -8,8 +9,9 @@
 //! [`acknowledge`], which gives the next one and, after the last, the result.
 //! At any error of either the caller stops the boot and calls neither again.
 //! Between two calls the staging record of the process holds the cursor, the
-//! page whose plan comes next. The operations of the page that create a child,
-//! an endpoint or a notification are planned.
+//! page whose plan comes next. [`spawn_segment`] adds a segment to the plan
+//! that the staging record of its caller holds. The other operations of the
+//! contract, which create a child, an endpoint or a notification, are planned.
 //!
 //! The module composes the entries of the components below it, so its entries
 //! take the kernel root by `&mut`; the ledger, the run queues and the
@@ -20,7 +22,9 @@
 //! the root. The checks of an entry come before its first write. Each write
 //! set is written back by this module, the buffer first and then the counts of
 //! the capability tables, the copies of the ledger and of the scheduler and
-//! the tables of the root, or discarded with every copy.
+//! the tables of the root, or discarded with every copy. The plan of a staging
+//! record is no part of a write set: `spawn_segment` writes it after the
+//! write-back.
 //!
 //! State:
 //!
@@ -66,6 +70,7 @@
 
 mod plans;
 mod root;
+mod segments;
 mod staging;
 
 #[cfg(test)]
@@ -79,6 +84,7 @@ use crate::address_space::{
 };
 use crate::capabilities::CapabilityError;
 use crate::ledger::{Ledger, LedgerError};
+use crate::loader;
 use crate::objects::{Audit, FaultPoint, ObjectError, ObjectRef, WriteSet};
 use crate::page_tables::{ClonePlan, KERNEL_TABLES, TableError, Tables, WritePlan};
 use crate::scheduler::{RunQueues, SchedulerError};
@@ -115,6 +121,8 @@ pub enum CreationError {
     Scheduler(SchedulerError),
     /// An error of the page-tables component.
     Table(TableError),
+    /// An error of the loading component.
+    Loader(loader::Error),
 }
 
 /// The write-set buffer and the audit counters of one CPU. The layout is that
@@ -344,5 +352,41 @@ pub fn acknowledge<'s>(
         buffers,
         segments,
         process.reference,
+    )
+}
+
+/// `spawn_segment(offset, file_bytes, address, memory_bytes, flags)`: adds the
+/// segment of these five arguments to the plan that the process `caller` has
+/// staged. The checks are those of the step of a segment of
+/// [`loader::validate`], whose errors it gives as they are (`Loader`), with
+/// `NotStaged` for a caller whose staging record is empty or holds a cursor.
+/// It ends its write set itself, and after any error the plan is as it was.
+// Called by the module dispatch, which is planned.
+#[allow(dead_code)]
+pub(crate) fn spawn_segment(
+    root: &mut KernelRoot<'_>,
+    buffers: &mut Buffers,
+    caller: ObjectRef,
+    offset: u64,
+    file_bytes: u64,
+    address: u64,
+    memory_bytes: u64,
+    flags: u64,
+) -> Result<(), CreationError> {
+    let segment = loader::Segment {
+        offset,
+        file_bytes,
+        address,
+        memory_bytes,
+        flags,
+    };
+    segments::spawn_segment(
+        &mut root.objects,
+        root.limits,
+        root.slots,
+        buffers,
+        caller,
+        segment,
+        FaultPoint::NONE,
     )
 }
