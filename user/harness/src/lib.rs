@@ -12,8 +12,9 @@
 //! test images in `x8`, the interface of the testing conventions: [`check`],
 //! `0x8001`, gives the kernel a self-check, the mask of its failed checks in
 //! `x0` and its name in `x1` and `x2`, and [`finish`], `0x8002`, ends the
-//! case. A panic executes `BRK #0`, which the kernel reports as an
-//! exception and which fails the case.
+//! case. A panic executes `BRK #0`, a user fault, which fails the case. The
+//! program `dispatch` also makes the operations of the ABI, with the numbers
+//! and the statuses of `krepi-abi`.
 //!
 //! The values of the address-space contract that a root reads are repeated
 //! here, as user space reaches the kernel workspace only through the ABI
@@ -459,8 +460,8 @@ mod bare {
     #[panic_handler]
     fn panic(_: &core::panic::PanicInfo) -> ! {
         loop {
-            // SAFETY: the breakpoint changes no memory; the kernel reports
-            // it and halts.
+            // SAFETY: the breakpoint changes no memory; the kernel does not
+            // return after it.
             unsafe { asm!("brk #0", options(nomem, nostack)) }
         }
     }

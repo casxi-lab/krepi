@@ -127,8 +127,9 @@ pub enum CreationError {
     Loader(loader::Error),
 }
 
-/// The write-set buffer and the audit counters of one CPU. The layout is that
-/// of C, so zeroed storage holds an empty buffer and counters of 0.
+/// The write-set buffer and the audit counters of one CPU, which the entries of
+/// this module and the compositions of the module `dispatch` write. The layout
+/// is that of C, so zeroed storage holds an empty buffer and counters of 0.
 #[repr(C)]
 pub struct Buffers {
     /// The write-set buffer.

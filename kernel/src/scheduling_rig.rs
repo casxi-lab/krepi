@@ -6,16 +6,15 @@
 //!
 //! Feature: krepi.kernel.scheduling
 //!
-//! Only the test image of budgets and scheduling calls the module, while the
-//! core composes these entries in the boot of the root alone; no production
-//! code calls it, and
-//! it is removed once the modules `creation` and `dispatch` compose them.
-//! The module is in layer 6 of the core: it refers to `objects`, `ledger`
-//! and `scheduler`. It is outside the roles of the provable Rust subset, and
-//! it keeps the mechanical checks of the subset, as every listed file does;
-//! its functions are rows of the scheduler contract's entry points and open
-//! obligations, and its value types are its own, so that no `pub(crate)`
-//! type of another module leaves the core.
+//! Only the test image of budgets and scheduling calls the module, whose
+//! threads the image creates itself; no production code calls it, and it is
+//! removed once the image makes its calls through the modules `creation` and
+//! `dispatch`. The module is in layer 6 of the core: it refers to `objects`,
+//! `ledger` and `scheduler`. It is outside the roles of the provable Rust
+//! subset, and it keeps the mechanical checks of the subset, as every listed
+//! file does; its functions are rows of the scheduler contract's entry points
+//! and open obligations, and its value types are its own, so that no
+//! `pub(crate)` type of another module leaves the core.
 //!
 //! The image holds [`Buffers`], the write-set buffer and the audit counters
 //! of its CPU, in a zeroed static, which is an empty buffer and counters of

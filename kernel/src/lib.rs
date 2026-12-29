@@ -7,10 +7,10 @@
 //! else is `pub(crate)`. The
 //! modules `capabilities_rig`, `scheduling_rig` and `ipc_rig`, whose functions
 //! are rows of the tables of the capabilities, of the scheduler and of ipc,
-//! compose entries for test images alone, until the composers of the core
-//! do. The core defines no callback for a hardware action: an entry that
-//! changes hardware state returns a plan, which the architecture crate carries
-//! out.
+//! compose entries for the calls that test images make at EL1, without the
+//! composers of the core. The core defines no callback for a hardware action:
+//! an entry that changes hardware state returns a plan, which the architecture
+//! crate carries out.
 //!
 //! Feature: krepi.kernel.root
 //!

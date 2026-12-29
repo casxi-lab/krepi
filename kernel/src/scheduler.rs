@@ -11,7 +11,8 @@
 //! The module is in layer 5 of the core: it refers to `objects`, for the
 //! references, their resolution and the write sets, and to `ledger`, for the
 //! classes, the dispatch credit and the charge of a dispatch. Every entry but
-//! [`validate_parameters`] and [`RunQueues::new`] takes the scheduler record
+//! [`validate_parameters`], [`RunQueues::new`] and the two reads of the record,
+//! [`running`] and [`timer`], takes the scheduler record
 //! of the executing CPU and its budget ledger, the object table by `&`, with
 //! which it resolves its thread references and calls the ledger, and the
 //! write-set buffer of the CPU. Every entry makes all its checks before its

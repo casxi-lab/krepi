@@ -5,9 +5,9 @@
 //! script of each image places at the start of its RAM and which drops a
 //! CPU that enters at EL2 to EL1, the exception vectors of EL1 with the
 //! frame that they save, the functions that read the processor registers
-//! of EL1 and halt the executing CPU, the cache and TLB maintenance of the
-//! executing CPU by address with the cache-line walks of a range, the
-//! adapter of the page tables, which executes the write plans of the
+//! of EL1, wait for an interrupt and halt the executing CPU, the cache and TLB
+//! maintenance of the executing CPU by address with the cache-line walks of a
+//! range, the adapter of the page tables, which executes the write plans of the
 //! provable core `krepi-kernel`, turns the MMU on and zeroes frames through
 //! the direct map, the adapter of address spaces, with the entry from EL0,
 //! the return to it and the EL0 controls, the adapter of saved contexts,

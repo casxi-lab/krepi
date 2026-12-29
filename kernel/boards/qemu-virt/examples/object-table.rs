@@ -20,10 +20,10 @@
 //! builds the capability tables with `Tables::new` and then the object table
 //! with `ObjectTable::new`.
 //!
-//! In place of the operations of the core, which are planned, the image calls
-//! the test composition `capabilities_rig` of the core, at EL1: a lookup from
-//! EL0 needs the system calls. It lends the composition the write-set buffer
-//! and the audit counters from a zeroed static, so no buffer lies on the
+//! The image has no process at EL0, so it calls the test composition
+//! `capabilities_rig` of the core, at EL1; the test image `dispatch` makes the
+//! operations on capabilities from EL0. It lends the composition the write-set
+//! buffer and the audit counters from a zeroed static, so no buffer lies on the
 //! boot stack. Its self-checks, each with the bits of its failed parts:
 //!
 //! - `capability-tables`: the slice holds the 16,384 entries of 64 processes

@@ -25,21 +25,24 @@
 //! `Context::new` gives for the root entry and the stack top, with `x0` the
 //! value that the image gives, which `set_return_values` writes.
 //!
-//! The images compose each return to EL0 as the composer of the return of
-//! the address-space contract does: [`enter`] runs `Context::validate` on
+//! The images that create their processes themselves compose each return to
+//! EL0 as the composer of the return of the address-space contract does:
+//! [`enter`] runs `Context::validate` on
 //! the saved context with [`bounds`], those of the EL0 window, and calls
 //! `__el0_return` only when it passes, after the last write of the context.
 //! When `validate` refuses the context, the thread's process ends and the
 //! thread never returns to EL0: the image `context-validate` ends the
 //! processes whose contexts it changes by a user fault, and where an image
 //! has no case of the refusal, [`refused`] ends it by halting the image
-//! with a panic.
+//! with a panic. The images `root-boot` and `dispatch` return with the module
+//! `transition` of the board crate.
 //!
 //! A call of the harness is `SVC #0` with the version 1 in `x7` and a
 //! diagnostic operation of the test images in `x8`: `0x8001` gives a
 //! self-check, whose name `x1` and `x2` hold, 16 ASCII bytes little-endian
 //! padded with zeros, with the mask of its failed checks in `x0`; `0x8002`
-//! ends the case; the images that boot several processes define others.
+//! ends the case; other images define others. An image takes these calls before
+//! it enters the core, which has none of them.
 
 use krepi_arch::el0;
 use krepi_arch::el0::__el0_return;

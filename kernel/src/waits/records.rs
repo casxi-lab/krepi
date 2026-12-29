@@ -430,11 +430,10 @@ pub(super) fn clear_pause(waits: &Waits, copies: &mut WaitCopies, wait: Wait) {
 
 impl Completion {
     /// `write(context, bounds, code)`: writes the results into the saved
-    /// context of the thread, `code`, the code that the inventory of the ABI
-    /// is to give the outcome (planned), in `x0` and the values after it, in the
-    /// form of the wait and with the bounds of the EL0 window. When `validate`
-    /// refuses the context it writes no register: the refusal is no error of
-    /// the completion, which has taken effect.
+    /// context of the thread, `code`, the code of the outcome, in `x0` and the
+    /// values after it, in the form of the wait and with the bounds of the EL0
+    /// window. When `validate` refuses the context it writes no register: the
+    /// refusal is no error of the completion, which has taken effect.
     pub(crate) fn write(self, context: &mut Context, bounds: &Bounds, code: u64) {
         let v = match self.outcome {
             Outcome::Success(values) => values,

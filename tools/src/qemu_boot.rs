@@ -1433,7 +1433,7 @@ fn object_records(symbols: &[(String, u64)], tree: u64) -> Result<Vec<String>, F
     Ok(records)
 }
 
-/// The records of the test image that boots the root before its
+/// The records of a test image whose root the core dispatches before its
 /// self-checks: the publication of the code of its RX segment, then the
 /// entry to EL0.
 const ROOT_RECORDS: [&str; 2] = ["CASXI_PUBLISH", "CASXI_EL0"];
@@ -1442,7 +1442,7 @@ const ROOT_RECORDS: [&str; 2] = ["CASXI_PUBLISH", "CASXI_EL0"];
 const BUNDLE_SYMBOLS: [&str; 2] = ["__boot_bundle_start", "__boot_bundle_end"];
 
 /// The values that the directory of the boot bundle of an image gives the
-/// case that boots the root, beside the symbols of the image: the root
+/// cases of [`Judgment::RootBoot`], beside the symbols of the image: the root
 /// entry, and the address and the pages of the root's one RX segment.
 const ROOT_DIRECTORY: [&str; 3] = ["root entry", "root code", "root code pages"];
 
@@ -2167,13 +2167,13 @@ pub fn check_records<'t>(
 /// the case of the object table each allocation record, which must be that
 /// of [`object_records`], for a case of [`Judgment::ChecksFirst`] each
 /// self-check before the exception records, which must report no failure,
-/// and for the case that boots the root its
-/// publication record, by [`check_publication`], and its record of the entry
+/// and for a case of [`Judgment::RootBoot`] its publication record, by
+/// [`check_publication`], and its record of the entry
 /// to EL0, by [`check_root_entry`]; each expected exception record; and
 /// each self-check, which passes when the image reports no failure; then
 /// the count of runs, for the case of kernel memory the edge of its image,
-/// for the cases of the boot memory, of the object table and of the boot
-/// of the root the identity of the transcripts, and for the last the
+/// for those of the boot memory, of the object table and of
+/// [`Judgment::RootBoot`] the identity of the transcripts, and for the last the
 /// `disassembly` of the return to EL0 of its image, by
 /// [`disassembly::switches_without_invalidation`]. A case of the default
 /// image is judged by [`judge`], and the case of a record that does not fit
@@ -2583,8 +2583,8 @@ pub struct Subject<'s> {
     /// The size of the device tree of the machine of the case, which the
     /// cases of the boot memory and of the object table need.
     pub tree: Option<u64>,
-    /// The disassembly of the return to EL0 of the image, which the case
-    /// that boots the root needs.
+    /// The disassembly of the return to EL0 of the image, which a case of
+    /// [`Judgment::RootBoot`] needs.
     pub disassembly: Option<&'s str>,
 }
 
@@ -2803,7 +2803,7 @@ pub fn machine_tree(
 
 /// What the judgment of a case reads beside its runs: the symbols of its
 /// image, for the cases of the boot memory and of the object table the size
-/// of the device tree of its machine, and for the case that boots the root
+/// of the device tree of its machine, and for a case of [`Judgment::RootBoot`]
 /// the disassembly of the return to EL0 of its image.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
@@ -2816,7 +2816,7 @@ pub struct Facts {
 /// `cargo xtask suite` take before the runs of the case: the symbols that
 /// the case needs, for the cases of the boot memory and of the object
 /// table the size that [`machine_tree`] dumps into `directory` with the
-/// QEMU `qemu`, and for the case that boots the root the disassembly of
+/// QEMU `qemu`, and for a case of [`Judgment::RootBoot`] the disassembly of
 /// [`disassembly::disassemble`] with the toolchain of the repository
 /// `root`.
 pub fn case_facts(
@@ -2851,7 +2851,7 @@ type Lookup = fn(&Path, &str) -> Result<u64, Failure>;
 /// `image`: those of its exception records, each in its section or
 /// absolute, and the link symbols of the edge of the image for the cases of
 /// kernel memory and of the object table, of all its parts for the case of
-/// the boot memory and of its boot bundle for the case that boots the root,
+/// the boot memory and of its boot bundle for a case of [`Judgment::RootBoot`],
 /// which may end their section; for the last, then, the values of
 /// [`ROOT_DIRECTORY`] that the directory of the bundle gives.
 fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure> {

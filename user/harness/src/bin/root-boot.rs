@@ -1,4 +1,4 @@
-//! The root program of the test image that boots the root: it checks at
+//! The root program of the test image `root-boot`: it checks at
 //! EL0 what the kernel gave it and reports the self-checks
 //! `first-registers`, `boot-information`, `bundle-directory`,
 //! `root-segments` and `virtual-counter` in that order, then ends the case.
