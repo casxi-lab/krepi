@@ -328,13 +328,20 @@ fn a_wrong_row_of_the_inventory_fails() {
     // What a change replaces and by what, and the first problem.
     let table = r#"
         name = "revoke" ~ name = "undo" ~ 0x0013 is published as revoke since 1
-        number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 2 ~ 0x0013 is published as revoke since 1
+        number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 0 ~ revoke: no version 0
+        number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 2 ~ revoke: no version 2
+        reserved_statuses = [12] ~ reserved_statuses = [] ~ the status 12 is not reserved
         name = "sleep" ~ name = "yield" ~ the operation yield is there twice
         name = "REVOKED" ~ name = "DEADLOCK" ~ the status DEADLOCK is there twice
         errors = ["QuotaExceeded"] ~ errors = ["QuotaExceeded", "PoolExhausted"] ~ the error objects.PoolExhausted is there twice
         ["QuotaExceeded"], status = "OVERFLOW" ~ ["QuotaExceeded"], status = "QUOTA" ~ objects.QuotaExceeded has neither a defined status nor `wraps`
         ["QuotaExceeded"], status = "OVERFLOW" ~ ["QuotaExceeded"] ~ objects.QuotaExceeded has neither a defined status nor `wraps`
         "capabilities", wraps = ~ "capabilities", status = "OVERFLOW", wraps = ~ capabilities.Object has neither a defined status nor `wraps`
+        "capabilities", wraps = ~ "capabilities", status = "QUOTA", wraps = ~ capabilities: a row of neither kind
+        "capabilities", wraps = ~ "capabilities", operation = "copy", wraps = ~ capabilities: a row of neither kind
+        "capabilities", wraps = ~ "capabilities", internal = true, wraps = ~ capabilities: a row of neither kind
+        "capabilities", wraps = ~ "capabilities", errors = ["Full"], wraps = ~ capabilities: a row of neither kind
+        "capabilities", wraps = { Object = "objects" } ~ "capabilities", status = "OVERFLOW" ~ capabilities: a row of neither kind
         x0 = "deadline" ~ x1 = "deadline" ~ sleep: a register not from x0 on
         x4 = "flags" ~ x4 = "flags", x5 = "a", x6 = "b" ~ spawn_segment: a register not from x0 on
         { x1 = "handle" }\nrights = { source = ["GRANT"] } ~ { x0 = "handle" }\nrights = {} ~ copy: a register not from x1 on
@@ -342,19 +349,32 @@ fn a_wrong_row_of_the_inventory_fails() {
     for [from, to, what] in rows(table) {
         assert_eq!(first_problem(&[(INVENTORY, &from, &to)]), what);
     }
-    // Names that an operation cannot use: an argument, a right, and errors in no
-    // row, from no program, of another operation and of a component.
+    // A version that the ABI has, but not that of the published operation.
+    let [from, to] = [1, 2].map(|since| format!("number = 0x0013\nsince = {since}"));
+    let edits = [
+        (INVENTORY, "\nversion = 1", "\nversion = 2"),
+        (INVENTORY, &*from, &*to),
+    ];
+    let what = "0x0013 is published as revoke since 1";
+    assert_eq!(first_problem(&edits), what);
+    // Names that an operation cannot use: as an argument with rights, a name that
+    // is none and a right; as a right, an operation and an error; as an error, an
+    // argument, a right, and errors in no row, from no program, of another
+    // operation and of a component.
     let table = r#"
-        { handle = [] } ~ { slot = [] } ~ close: slot
-        ["REVOKE"] ~ ["COPY"] ~ revoke: COPY
-        ["waits.GenerationExhausted"] ~ ["waits.Exhausted"] ~ sleep: waits.Exhausted
-        ["waits.GenerationExhausted"] ~ ["waits.WrongPool"] ~ sleep: waits.WrongPool
-        ["waits.GenerationExhausted"] ~ ["loader.Capacity"] ~ sleep: loader.Capacity
-        ["waits.GenerationExhausted"] ~ ["ipc.Waits"] ~ sleep: ipc.Waits
+        { handle = [] } ~ { slot = [] } ~ close: slot is no argument
+        { handle = [] } ~ { GRANT = [] } ~ close: GRANT is no argument
+        ["REVOKE"] ~ ["COPY"] ~ revoke: COPY is no right or argument
+        ["REVOKE"] ~ ["capabilities.NoCapability"] ~ revoke: capabilities.NoCapability is no right or argument
+        ["waits.GenerationExhausted"] ~ ["deadline"] ~ sleep: deadline is no error for a program
+        ["waits.GenerationExhausted"] ~ ["GRANT"] ~ sleep: GRANT is no error for a program
+        ["waits.GenerationExhausted"] ~ ["waits.Exhausted"] ~ sleep: waits.Exhausted is no error for a program
+        ["waits.GenerationExhausted"] ~ ["waits.WrongPool"] ~ sleep: waits.WrongPool is no error for a program
+        ["waits.GenerationExhausted"] ~ ["loader.Capacity"] ~ sleep: loader.Capacity is no error for a program
+        ["waits.GenerationExhausted"] ~ ["ipc.Waits"] ~ sleep: ipc.Waits is no error for a program
     "#;
     for [from, to, what] in rows(table) {
-        let problem = format!("{what} is no argument, right or error that a program gets");
-        assert_eq!(first_problem(&[(INVENTORY, &from, &to)]), problem);
+        assert_eq!(first_problem(&[(INVENTORY, &from, &to)]), what);
     }
     // A field that lacks, one that the format does not have, and a component
     // without a function.

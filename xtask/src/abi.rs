@@ -51,6 +51,10 @@ const PUBLISHED: [(u64, u64, &str); 7] = [
     (0x0023, 1, "spawn_segment"),
 ];
 
+/// The values that no status takes, which the inventory keeps in its
+/// `reserved_statuses`. No change edits or removes one.
+const RESERVED: [u64; 1] = [12];
+
 /// The inventory, whose comments give the meaning of its fields.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -351,7 +355,8 @@ fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
     let mut names = Vec::from_iter(inventory.reserved_statuses.iter().map(status));
     let rights = after(abi, "pub mod right {").into_iter();
     let rights = rights.flat_map(|(_, rest)| after(rest, "const"));
-    let mut given = BTreeSet::from_iter(rights.map(|(_, right)| right[0].0.clone()));
+    let rights = BTreeSet::from_iter(rights.map(|(_, right)| right[0].0.clone()));
+    let mut given = BTreeSet::new();
     for Status { name, value } in &inventory.status {
         names.extend([format!("the status {name}"), format!("the status {value}")]);
     }
@@ -366,6 +371,10 @@ fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
             names.push(format!("the error {name}"));
             given.extend((defined && !row.internal).then_some(name));
         }
+        // A row has `errors` with what is theirs, or `wraps` alone.
+        let bare = row.status.is_empty() && of.is_empty() && !row.internal;
+        let holds = row.errors.is_empty() != row.wraps.is_empty() && (bare || row.wraps.is_empty());
+        check(holds, format!("{}: a row of neither kind", row.component));
     }
     for row in &inventory.operation {
         let (name, number) = (&row.name, format!("{:#06x}", row.number));
@@ -373,18 +382,24 @@ fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
         names.push(format!("the operation {number}"));
         let production = (1..=0x7FFF).contains(&row.number);
         check(production, format!("{name}: {number} is above 0x7fff or 0"));
+        let since = (1..=inventory.version).contains(&row.since);
+        check(since, format!("{name}: no version {}", row.since));
         for (first, given) in [(0, &row.arguments), (1, &row.results)] {
             let mut registers = given.keys().zip(first..);
             let holds = registers.all(|(name, i)| i < 6 && *name == format!("x{i}"));
             check(holds, format!("{name}: a register not from x{first} on"));
         }
-        let rights = row.rights.keys().chain(row.rights.values().flatten());
-        for used in rights.chain(&row.errors) {
-            let argument = row.arguments.values().any(|name| name == used);
-            let of = given.contains(&format!("{used} of {name}"));
-            let what = "is no argument, right or error that a program gets";
-            let holds = argument || of || given.contains(used);
-            check(holds, format!("{name}: {used} {what}"));
+        let argument = |used: &String| row.arguments.values().any(|name| name == used);
+        for used in row.rights.keys() {
+            check(argument(used), format!("{name}: {used} is no argument"));
+        }
+        for used in row.rights.values().flatten() {
+            let holds = argument(used) || rights.contains(used);
+            check(holds, format!("{name}: {used} is no right or argument"));
+        }
+        for used in &row.errors {
+            let holds = given.contains(&format!("{used} of {name}")) || given.contains(used);
+            check(holds, format!("{name}: {used} is no error for a program"));
         }
     }
     names.sort();
@@ -393,6 +408,10 @@ fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
     }
     let few = inventory.operation.len() <= 40;
     check(few, "more than 40 operations".into());
+    for value in RESERVED {
+        let holds = inventory.reserved_statuses.contains(&value);
+        check(holds, format!("the status {value} is not reserved"));
+    }
     for (number, since, name) in PUBLISHED {
         let row = |row: &Operation| (row.number, row.since, &*row.name) == (number, since, name);
         let problem = format!("{number:#06x} is published as {name} since {since}");

@@ -237,13 +237,14 @@ The steps are:
     core is that of the other constants of `krepi-abi`; and the test images
     are that of the two diagnostic numbers of the harness. The inventory by
     itself defines each thing once, gives every error a status, has at most
-    40 operations, numbered from `0x0001` to `0x7FFF`, and keeps those of
-    the list `PUBLISHED` in `xtask/src/abi.rs`, to which the change that
-    publishes an operation adds a row. The step writes the tokens that each
-    place must have, in the order of its source but for the errors, and
-    reports the first that differs. So it also fails on a form that it does
-    not know, and a change of the form or the order of these places changes
-    `xtask/src/abi.rs` too. The step finds slips,
+    40 operations, numbered from `0x0001` to `0x7FFF`, each since a version
+    that the ABI has, and keeps those of the list `PUBLISHED` in
+    `xtask/src/abi.rs`, to which the change that publishes an operation adds
+    a row, and the unused values of the list `RESERVED` there. The step
+    writes the tokens that each place must have, in the order of its source
+    but for the errors, and reports the first that differs. So it also fails
+    on a form that it does not know, and a change of the form or the order
+    of these places changes `xtask/src/abi.rs` too. The step finds slips,
     not a change that is made to pass it: it reads names, and not what a
     `use`, an alias, a macro or a `cfg` makes of them, nor which file a
     module takes, and it does not read `accept` or the code that uses a
