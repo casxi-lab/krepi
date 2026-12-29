@@ -902,7 +902,7 @@ pub const CASES: [Case; 23] = [
     },
     Case {
         name: "dispatch",
-        criterion: "One cold boot of the test image that boots a root which makes the operations of the ABI: each refused call gives the status of the ABI and 0 in x1 to x5 after one entry and leaves the kernel root as it was, copy, derive, close, yield and a revocation of five capabilities, which enters the kernel three times and gives its result once, pass, a sleep ends at its deadline and not before it, and the root stops when its budget is spent and then goes on; then a user fault of the root halts the core, which writes the two records of the halt; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
+        criterion: "One cold boot of the test image that boots a root which makes the operations of the ABI: each refused call gives the status of the ABI and 0 in x1 to x5 after one entry and leaves the two capabilities of the boot, the slots that it names and the address space of the root as they were, copy, derive, close, yield and a revocation of five capabilities, which enters the kernel three times and gives its result once, pass, a sleep does not end before its deadline, and the root stops when its budget is spent and then goes on; then a user fault of the root halts the core, which writes the two records of the halt; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
         image: Image::Test("dispatch"),
         machine: Machine::Virt,
         runs: 1,

@@ -7,8 +7,8 @@
 //! Its records before the entry to EL0 are those of `root-boot`. At each entry
 //! from EL0 the module `kernel` first checks the kernel root as the last
 //! transition left it and counts the entries by an `SVC`; the program asks for
-//! both before and after each of its calls. It ends with a user fault, for which
-//! the core halts, with the two records of the halt after the last self-check.
+//! both around each call of its table. It ends with a user fault, for which the
+//! core halts, with the two records of the halt after the last self-check.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
 

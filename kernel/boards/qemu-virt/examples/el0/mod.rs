@@ -118,7 +118,7 @@ pub struct Boot<const N: usize> {
     #[allow(dead_code)]
     pub carved: Carved,
     /// The table pool that the boot carved.
-    // Read by the test image whose root has its lower tables in the pool.
+    // Read by the test images whose root has its lower tables in the pool.
     #[allow(dead_code)]
     pub table_pool: PhysRange,
 }

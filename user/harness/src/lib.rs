@@ -83,8 +83,9 @@ pub const NUMBER: u64 = 0x800c;
 /// that is the control, so that `validate` refuses it at the return.
 pub const REFUSE: u64 = 0x800d;
 /// The diagnostic operation of the test image `dispatch` that gives in `x0` the
-/// failed checks of the kernel root, 0 while it is as at its first return, and
-/// in `x1` the number of the entries by an `SVC` so far, this one among them.
+/// failed checks of the kernel root, 0 while the root has its two capabilities
+/// of the boot and its address space, and in `x1` the number of the entries by
+/// an `SVC` so far, this one among them.
 pub const STATE: u64 = 0x800e;
 /// What an `SVC` that is not a call gets in `x0`; no status of the ABI.
 pub const NOT_A_CALL: u64 = u64::MAX;
