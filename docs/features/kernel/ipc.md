@@ -73,28 +73,28 @@ and every other end of a call. What a call and a receive need of a blocked
 thread, its wait record, its completion and the deadline table, is in the
 module `waits` ([Waits](waits.md)).
 
-The module is kernel state in EL1, and no program can use it yet. No
-operation of the ABI reaches it, since what composes the entries into
-operations does not exist: the creation of an endpoint, the dispatch of a
-system call and the destruction of a process. The test composition `ipc_rig`
-of the core composes five of the nine entries of `ipc` for a test image of
-QEMU virt, which makes one call with its reply at EL1, and seven entries of
-`waits` for three waits after it. So the status is
+The module is kernel state in EL1, and no program can use it yet: the operations
+that are to call it, the creation of an endpoint and the destruction of a
+process do not exist (planned). The [dispatch](dispatch.md) settles a call or a
+receive whose deadline has passed and ends its write sets with this module. The
+test composition `ipc_rig` of the core composes five of the nine entries of
+`ipc` for a test image of QEMU virt, which makes one call with its reply at EL1,
+and seven entries of `waits` for three waits after it. So the status is
 `implemented` for the module; its composition in production belongs to the
 features of the modules that compose it.
 
 ## Interface
 
-No ABI operation exists yet. Every item of the module `ipc` of the core crate
-`krepi-kernel` is `pub(crate)`; those of `ipc_rig` that are listed here are
-`pub`, for the test image.
+No operation of the ABI calls it yet. Every item of the module `ipc` of the core
+crate `krepi-kernel` is `pub(crate)`; those of `ipc_rig` that are listed here
+are `pub`, for the test image.
 
 ### The module ipc
 
 The entries are the rows of the
-[IPC contract](../../domains/ipc-waits/ipc/contract.md#entry-points). Their
-callers, operations of the modules `dispatch`, `creation` and `lifecycle`,
-are planned:
+[IPC contract](../../domains/ipc-waits/ipc/contract.md#entry-points). The module
+`dispatch` calls `settle`; the operations that are to call the others, of it and
+of the modules `creation` and `lifecycle`, are planned:
 
 - `ipc::init_endpoint(endpoint, thread)`: a new endpoint, bound to `thread`,
   the one thread that receives from it.
@@ -274,11 +274,11 @@ free slot 4 blocks.
   `capabilities`, `waits`, `ledger` and `scheduler`, which it calls to block a
   thread or to make it ready.
 - **A test composition.** `ipc_rig` stands in for the composers of the core
-  until they exist. Its `create` and `create_notification` are not the creation
-  of an object by an operation, and the thread of an operation is an argument,
-  not the one that entered the kernel; its module documentation lists what it
-  leaves out. The module goes once the creation and the dispatch compose the
-  entries.
+  for a test image that creates its threads itself. Its `create` and
+  `create_notification` are not the creation of an object by an operation, and
+  the thread of an operation is an argument, not the one that entered the
+  kernel; its module documentation lists what it leaves out. The module goes
+  once that image makes its calls through `creation` and `dispatch` (planned).
 - **Several CPUs.** The
   [state fields](../../domains/ipc-waits/ipc/contract.md#state-fields) name
   the owner or the token of each field; with one CPU the executing CPU holds
@@ -339,7 +339,7 @@ free slot 4 blocks.
   bounds for each step: the code alone shows them. Those of
   `transitions.rs` compose the entries of this module and of
   [`waits`](waits.md) with the scheduler and the budget ledger, as the dispatch
-  is to do, and settle the waits whose deadline has passed before the
+  does, and settle the waits whose deadline has passed before the
   operation. They cover a call that expires, in its period and in the next one,
   after which the caller has its budget back, less what the server spent of it,
   as a model gives it that counts each tick; the expiry and the kill of a
@@ -496,15 +496,15 @@ free slot 4 blocks.
 ## Limitations
 
 - No program can call, receive or reply: no operation of the ABI reaches the
-  entries, since the modules that are to compose them are not implemented. For
-  an image only the test composition composes them, and it creates an endpoint
-  but drains none.
+  entries, since the operations that are to call them do not exist yet
+  (planned). For an image only the test composition composes them, and it
+  creates an endpoint but drains none.
 - A reply carries two words and no capability.
-- No call or receive expires by itself: the module `waits` gives the first
-  deadline, but no composer reads the time for it.
+- No program makes a call or a receive, so host tests alone show the dispatch
+  settle one whose deadline has passed.
 - Outside the host tests no revocation pauses a thread or ends a pause: the
-  modules that are to compose `settle` and `waits::unpause` with its steps are
-  not implemented.
+  dispatch does not compose `settle` and `waits::unpause` with its steps yet
+  (planned).
 - The records are kept for a thread pool and an endpoint pool of at most 256
   slots each; a slot beyond them reads as new or as cleared.
 - One CPU: the order in which several CPUs take the tokens is not covered.

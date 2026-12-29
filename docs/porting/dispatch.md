@@ -16,9 +16,10 @@ features:
 
 ## Summary
 
-The module `dispatch` of the provable core `krepi-kernel` decodes a system call
-and gives each error its status; the inventory of the operations and the crate
-`krepi-abi` hold the numbers for both sides. They are written from the
+The module `dispatch` of the provable core `krepi-kernel` decodes a system call,
+makes its operation, gives each error its status and composes the return to EL0;
+the inventory of the operations and the crate `krepi-abi` hold the numbers for
+both sides. They are written from the
 [dispatch contract](../domains/runtime-sdk/dispatch/contract.md) in the
 [provable Rust subset](../conventions/provable-subset.md). Of the path above
 only this is taken:
@@ -34,16 +35,19 @@ only this is taken:
   inventory; the prototype had them as constants of its ABI module.
 - **One table.** The prototype had a dispatcher for each group of operations,
   which decoded the call and made it. Here one `match` gives an operation with
-  its arguments, and what makes it is planned.
+  its arguments, and another makes it with the entries of the components.
 - **Statuses.** The value 12, of a cancelled wait, is not used, and `REVOKED`,
   15, is new. The errors are those of the components of krepi, so their
   mapping to the statuses is new.
 
 ## Tests carried over
 
-None yet. The 11 tests of the scalar ABI below `src/abi/tests` are frozen as
+The 11 tests of the scalar ABI below `src/abi/tests` are frozen as
 [vectors](../domains/runtime-sdk/dispatch/contract.md#legacy-test-vectors) of
-the contract; their replay needs the operations (planned).
+the contract.
+`the_vectors_of_the_loader_and_of_calls_give_their_expected_outputs` of
+`kernel/src/dispatch/tests/vectors.rs` replays 20 of their 158 cases; the others
+need operations that do not exist yet (planned).
 
 ## Behaviour changes
 
@@ -60,8 +64,9 @@ The tests named here are in `kernel/src/dispatch/tests.rs` and in
 
 ## Hardware evidence to re-obtain
 
-The calls of processes at EL0 on QEMU virt and on the Raspberry Pi 5, once an
-entry from EL0 composes them (planned).
+The calls of processes at EL0 on QEMU virt, which the case `dispatch` of
+`cargo xtask qemu-boot` checks for the root, and on the Raspberry Pi 5
+(planned).
 
 ## Not carried over
 

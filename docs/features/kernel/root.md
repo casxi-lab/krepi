@@ -48,13 +48,13 @@ capabilities, the admission of its thread and its address space. It then gives
 the plans of the lower page tables of the root, one at a time, and at the end
 writes the initial context of its thread.
 
-Both are kernel state and kernel code in EL1. No operation of the ABI reaches
-them. The boot wiring of QEMU virt uses both: the test image `root-boot` boots
-its root through the feature and enters it at EL0. The default images boot no
-root yet, and the other test images that run processes at EL0 set them up
-themselves ([user execution](user-execution.md)). The feature creates no other
-process, endpoint or notification, and starts no dispatch of the scheduler for
-the thread that it creates.
+Both are kernel state and kernel code in EL1. No operation of the ABI makes a
+root; those that a program calls reach the kernel root through the
+[dispatch](dispatch.md). The boot wiring of QEMU virt uses both: the test images
+`root-boot` and `dispatch` boot their root through the feature and enter it at
+EL0. The default images boot no root yet, and the other test images that run
+processes at EL0 set them up themselves ([user execution](user-execution.md)).
+The feature creates no other process, endpoint or notification.
 
 ## Interface
 
@@ -108,8 +108,11 @@ On QEMU virt the boot wiring is the module `root` of the board crate
   each plan and acknowledges it, and gives the root process. `parts` holds the
   memory of the boot, the bundle with its directory and its root plan, and the
   carved storage; `published` gets each range of published code.
-- `root::first_return(root, process)`: the pointer to the saved context of the
-  root's thread and the value of `TTBR0_EL1`, for the return to EL0.
+- `root::first_return(root, cpu, process, now)`: starts the scheduler dispatch
+  of the root's thread and gives its first return as the dispatch gives one,
+  with the saved context, the value of `TTBR0_EL1` and the deadline for the
+  timer. The module `transition` of the [dispatch](dispatch.md) calls it and
+  makes the return.
 
 ## Semantics
 
@@ -148,8 +151,9 @@ On QEMU virt the boot wiring is the module `root` of the board crate
 - **First return.** `KernelRoot::first_return` gives none and changes nothing
   for a process that is not live, that has no address space or no thread, or
   whose creation has not given its result, and `root::first_return` then stops
-  the boot. The image checks the context with `Context::validate` before it
-  enters EL0. The first return starts no dispatch of the scheduler.
+  the boot. Before it `root::first_return` calls `dispatch::start`, whose error
+  stops the boot too, and after it `Context::validate`: a context that it
+  refuses is the halt of the dispatch.
 - **Refused acknowledgements.** `acknowledge` gives `InvalidState` for a
   process that is not live or has no cursor, and when the caller has not lent
   the segment of the process. If the page tables refuse a mapping, the cursor
@@ -290,9 +294,9 @@ it gives `InvalidConfiguration`.
   plan of an image, and the writes into the tables of the kernel root. The body
   of `spawn_segment` is part of the [load validation](dispatch.md).
 - `kernel/boards/qemu-virt/src/root.rs`: the boot wiring of QEMU virt, `boot`
-  with the execution of the plans, and `first_return`. The test image
-  `kernel/boards/qemu-virt/examples/root-boot.rs` builds the kernel root, calls
-  them and enters EL0.
+  with the execution of the plans, and `first_return`. The file
+  `kernel/boards/qemu-virt/examples/el0/kernel.rs` of the test images
+  `root-boot` and `dispatch` builds the kernel root and calls `boot`.
 
 ## Verification
 
@@ -324,7 +328,8 @@ it gives `InvalidConfiguration`.
 - **QEMU.** The case `root-boot` of `cargo xtask qemu-boot` boots its test image
   three times on QEMU virt with one CPU, with the MMU on and the caches off. The
   image boots the root through the entries and enters EL0 on the tables that
-  the plans made. The transcript must show ASID 1, both capabilities of the root
+  the plans made, with the scheduler dispatch of the root started and the timer
+  armed. The transcript must show ASID 1, both capabilities of the root
   at their handles, the five self-checks that the root makes at EL0, and that
   the boot stack held at most 48 KiB
   ([testing](../../conventions/testing.md#entry-points)). The case shows the
@@ -350,13 +355,9 @@ it gives `InvalidConfiguration`.
 
 ## Limitations
 
-- Only the test image `root-boot` of QEMU virt boots its root through the
-  feature. The default images boot no root, and the Raspberry Pi 5 has no boot
-  wiring for it.
-- The root's thread stays in the run queue of the class control while it runs,
-  and no dispatch of the scheduler counts its time yet: no interval is charged
-  to it and no timer deadline is armed. The change that adds the dispatch
-  component is to start its dispatch before the first return (planned).
+- Only the test images `root-boot` and `dispatch` of QEMU virt boot their root
+  through the feature. The default images boot no root, and the Raspberry Pi 5
+  has no boot wiring for it.
 - The boot wiring passes a constant as the root's limit of committed VM pages,
   256, which stands for `root_vm_pages` of the [VM
   part](../../domains/memory/vm/contract.md#configuration-and-the-page-pool) of
@@ -368,7 +369,8 @@ it gives `InvalidConfiguration`.
   It is to name the root's two capabilities by their fixed handles (planned).
 - Of the seven operations that create endpoints, notifications and child
   processes only `spawn_segment` has code. No operation begins a creation yet
-  (planned), so it stages nothing. The records of the waits and calls in the
-  kernel root have no reader until the dispatch exists.
+  (planned), so it stages nothing. The dispatch uses the records of the waits
+  for `sleep`; those of the calls stay empty, since no operation makes a call
+  yet (planned).
 - The root has two capabilities. The one to the device directory comes with the
   device-authority rules (planned).

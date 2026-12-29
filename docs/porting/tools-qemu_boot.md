@@ -68,7 +68,8 @@ command.
   records: the start record of the image, the expected exception records,
   each with its vector, class, syndrome and return address, and then
   `CASXI_HALTED`, or the self-checks of the image with no failure and
-  `CASXI_RESUMED`, or, for the image whose vectors halt after its dispatch,
+  `CASXI_RESUMED`, or, for `dispatch`, the records of the halt of the core, or,
+  for the image whose vectors halt after its dispatch,
   its self-checks alone; nothing else. The return address is that of a
   symbol of the ELF file, read with [`elf`](tools-elf.md), or lies between two
   symbols. The legacy suite of interrupts took the FP/SIMD trap from any

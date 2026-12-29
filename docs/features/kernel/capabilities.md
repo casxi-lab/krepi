@@ -13,6 +13,11 @@ modules:
   - kernel/src/capabilities/revocation.rs
   - kernel/src/capabilities/transfer.rs
   - kernel/src/capabilities_rig.rs
+operations:
+  - copy
+  - derive
+  - close
+  - revoke
 tests:
   - kernel/src/capabilities/tests.rs
   - kernel/src/capabilities/tests/close.rs
@@ -65,19 +70,20 @@ endpoint or a notification.
 
 The tables are kernel state in EL1, one for each process slot, in storage
 that the boot carves; the default images of QEMU virt and of the Raspberry
-Pi 5 build them, empty, at boot. No operation of the ABI reaches the module
-yet. The boot of the root ([kernel root](root.md)) installs the root's two
+Pi 5 build them, empty, at boot. The operations `copy`, `derive`, `close` and
+`revoke` reach the module through the [dispatch](dispatch.md). The boot of the
+root ([kernel root](root.md)) installs the root's two
 capabilities, and the test composition `capabilities_rig` of the core composes
-the entries for two test images of QEMU virt, of which one derives and revokes
-capabilities at EL1. So the status is `implemented` for the module; its
-composition in production belongs to the features of the modules that
-create objects, carry capabilities in messages, end processes and dispatch
-the system calls.
+the entries for three test images of QEMU virt, of which one derives and revokes
+capabilities at EL1. So the status is `implemented`; the composition in the
+creation of objects, in messages and in the end of a process belongs to the
+features of the modules that do these.
 
 ## Interface
 
-The module `capabilities` of the core crate `krepi-kernel` has no ABI
-operation yet. Its entries are rows of the component's
+The module `capabilities` of the core crate `krepi-kernel` serves the four
+operations `copy`, `derive`, `close` and `revoke` of the ABI, which the
+[dispatch](dispatch.md) decodes. Its entries are rows of the component's
 [contract](../../domains/objects-capabilities/capabilities/contract.md#entry-points):
 
 - `Tables::new(capacities, entries)`: writes every entry of the carved
@@ -141,11 +147,11 @@ production code calls. For the test image `object-table` of QEMU virt it has
 `root`, a process with the capability to itself in slot 0 of its table;
 `lookup`; `derive`, with every right of a process; `close`; and `revoke`,
 one call of a revocation. Each that writes ends with the write-back or the
-discard of its write set. For the test image `root-boot` it has `lookup_root`,
-which looks up the root's two capabilities, `0@1` and `1@1`, on the kernel root,
-each with every right of its kind. Its value types are `Buffers`, the write-set
-buffer and the audit counters of the CPU, and `Process`; handles and slots
-are `u64` values.
+discard of its write set. For the test images `root-boot` and `dispatch` it has
+`lookup_root`, which looks up the root's two capabilities, `0@1` and `1@1`, on
+the kernel root, each with every right of its kind. Its value types are
+`Buffers`, the write-set buffer and the audit counters of the CPU, and
+`Process`; handles and slots are `u64` values.
 
 ## Semantics
 
@@ -340,12 +346,11 @@ the thread, which has the count 1.
   keeps the counts that a write set changes until the composer writes them
   in place after the commit, where nothing can fail, or drops them.
 - **A test composition.** `capabilities_rig` stands in for the composers of
-  the core that do not exist yet. Its `root` occupies a process slot and
-  installs
-  one capability in one write set; it is not the boot of the root of the
-  creation contract, which among other steps makes the root's thread and
-  writes its starting limits. The module goes once the creation and the
-  dispatch compose the entries.
+  the core for calls of test images at EL1. Its `root` occupies a process slot
+  and installs one capability in one write set; it is not the boot of the root
+  of the creation contract, which among other steps makes the root's thread and
+  writes its starting limits. The module goes once these images make their calls
+  through `creation` and `dispatch` (planned).
 - **Several CPUs.** The entries and counts are shared under the tokens of
   the processes and pools that the
   [state fields](../../domains/objects-capabilities/capabilities/contract.md#state-fields)
@@ -479,27 +484,23 @@ the thread, which has the count 1.
   ten derivations in one table. The revocation takes four calls, of which
   three give `Again`, and they leave 10, 6, 2 and 0 of the ten, the last
   derived going first ([testing](../../conventions/testing.md#entry-points)).
-  The case covers one process at EL1, and no lookup comes from EL0. The case
-  `root-boot` looks up the two capabilities of the root at EL1, before the root
-  first runs. The case `object-table` does
-  not show what `Tables::new` writes, since zeroed storage already reads as
-  empty tables, nor the counts, the charges or the order of the deletions
-  within a step: the host tests alone show these, as they do several tables,
-  transfers and teardowns.
+  The case covers one process at EL1. The cases `root-boot` and `dispatch` look
+  up the two capabilities of the root at EL1, and the root of `dispatch` makes
+  copies, derivations, closes and a revocation of three steps from EL0. The case
+  `object-table` does not show what `Tables::new` writes, since zeroed storage
+  already reads as empty tables, nor the counts, the charges or the order of the
+  deletions within a step: the host tests alone show these, as they do several
+  tables, transfers and teardowns.
 - **Board.** None: CI builds the default image of the Raspberry Pi 5 with
   the tables, and no check of a run on the board covers them.
 
 ## Limitations
 
-- No operation composes the entries: of the creation component only the boot
-  of the root and `spawn_segment`, which calls none of them, exist, the
-  lifecycle and dispatch
-  components are not implemented, and no operation reaches the module `ipc`,
-  which composes the entries of a transfer and of a reply capability. For an
-  image only the boot of the root ([kernel root](root.md)), which installs
-  the root's two capabilities, and the test compositions `capabilities_rig`
-  and `ipc_rig` compose them. So the tables of the default images stay empty,
-  no message of a
+- The dispatch composes `copy`, `derive`, `close` and `revoke`, and the boot of
+  the root ([kernel root](root.md)) installs the root's two capabilities. The
+  lifecycle component is not implemented, and no operation reaches the module
+  `ipc`, which composes the entries of a transfer and of a reply capability. So
+  the tables of the default images stay empty, no message of a
   program carries a capability, no destruction of a process runs a teardown,
   and no revocation settles the calls that wait through a withdrawn
   capability or drains a device grant.

@@ -54,8 +54,8 @@ or schedule processes, which the creation, lifecycle and scheduler
 components compose from its entries. The module of the core holds the
 values and the checks; the adapter `el0`
 of the architecture crate holds the entry from EL0, the return to it and
-the EL0 controls, and a test image of QEMU virt boots the root at EL0 from
-its boot bundle. The default images do not enter EL0 yet.
+the EL0 controls, and two test images of QEMU virt boot the root at EL0 from
+their boot bundles. The default images do not enter EL0 yet.
 
 ## Interface
 
@@ -249,12 +249,14 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   to EL0 at its root entry with the stack top and ASID 1, the root's five
   self-checks and the two of the image, `root-capabilities` and
   `stack-depth`, with no failure, and
-  the three must be identical. The suite also requires the disassembly of
-  `__el0_return` to switch the tables without a TLB invalidation. The test
-  image `el0-processes` runs processes in two address spaces with the same
-  addresses and their own pages, switches between them at calls and at the
-  timer interrupt, continues a blocked call through the saved context and
-  ends thirteen processes at their user faults; the suite judges the
+  the three must be identical. The test image `dispatch` boots its own root in
+  the same way, once, and that root makes system calls
+  ([dispatch](dispatch.md)). The suite also requires the disassembly of
+  `__el0_return` to switch the tables without a TLB invalidation. The test image
+  `el0-processes` runs processes in two address spaces with the same addresses
+  and their own pages, switches between them at calls and at the timer
+  interrupt, continues a blocked call through the saved
+  context and ends thirteen processes at their user faults; the suite judges the
   record of each entry from EL0 against the classes and causes of the
   contract and the syndromes of the Arm Architecture Reference Manual, and
   the image checks the entry and return rules of the open obligations. The
@@ -268,7 +270,7 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 
 ## Limitations
 
-- Only the test images `root-boot`, `el0-processes`, `asid-reuse`,
+- Only the test images `root-boot`, `dispatch`, `el0-processes`, `asid-reuse`,
   `context-switch`, `context-validate` and `budget-schedule` of QEMU virt
   run code at EL0; the default images do not boot the root.
 - The FP/SIMD and TLS state of EL0 is saved and loaded by the adapter of
@@ -279,7 +281,8 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   the class `SpAlignment` has host tests and no QEMU case; and QEMU drops
   its cached translations at a change of ASID, so no QEMU case tells a
   missing invalidation of an ASID apart.
-- Of the modules of the core only `creation` composes the entries, in the
-  boot of the root: its operations are planned, and the lifecycle and
-  dispatch components are not implemented.
+- Of the modules of the core `creation` composes the entries in the boot of the
+  root, and [`dispatch`](dispatch.md) the class of an entry and the return. The
+  operations that create a process and the lifecycle component are planned, so a
+  user fault halts the system in the images whose root the core dispatches.
 - 16-bit ASIDs are not used: an allocator holds at most 255 ASIDs.

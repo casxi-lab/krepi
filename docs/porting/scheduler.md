@@ -356,7 +356,7 @@ priority budgets, reserved capacity and throttling, and of
   credit in every period under full load, through the test composition
   `scheduling_rig`: the case `budget-schedule` of `cargo xtask qemu-boot`,
   in CI.
-- The rest of those suites: they need dispatch, the waits and the creation
+- The rest of those suites: they need the creation
   of processes, which krepi does not have yet.
 
 ## Not carried over

@@ -73,15 +73,15 @@ Its entries are those of the component's
 
 Every entry is `pub`, with the value types that it takes and returns: the
 architecture crate takes the offsets, and the test images of the board
-crates call the entries for the threads that they create and run, until the
-modules of the core above it do; for the root's thread the module `creation`
-calls `Context::new`. The test images that run processes at EL0 create each
-thread with `Context::new`, write its first argument and the results of
-its calls with `set_return_values`, or with `set_return_registers` in the
-case of the number that `context-switch` gives a process and of the fault
-record that `context-validate` returns to its supervisor, and return to
-it only after `validate` has passed with the bounds of the EL0 window.
-Every error is one of `ContextError`.
+crates call the entries for the threads that they create and run. For the root's
+thread the module `creation` calls `Context::new`, and the module `dispatch`
+calls `validate` and writes the results of a call. The test images that run
+processes at EL0 create each thread with `Context::new`, write its first
+argument and the results of its calls with `set_return_values`, or with
+`set_return_registers` in the case of the number that `context-switch` gives a
+process and of the fault record that `context-validate` returns to its
+supervisor, and return to it only after `validate` has passed with the bounds of
+the EL0 window. Every error is one of `ContextError`.
 
 ## Semantics
 
@@ -230,7 +230,7 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
   `Bounds` outside the module, which its private fields refuse, and an
   offset constant that differs from the offset of its field, which its
   assertion refuses.
-- **QEMU and board.** The cases `root-boot`, `el0-processes`,
+- **QEMU and board.** The cases `root-boot`, `dispatch`, `el0-processes`,
   `asid-reuse`, `context-switch` and `context-validate` of
   `cargo xtask qemu-boot` run processes at EL0 whose contexts
   `Context::new` gives, which return to EL0 only when `validate` passes,
@@ -271,11 +271,8 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
 
 ## Limitations
 
-- No operation composes the entries: of the creation component only the boot
-  of the root, which writes the initial context of the root's thread
-  with `Context::new`, and `spawn_segment`, which writes none, exist, the
-  dispatch component is not implemented, the modules
-  `waits` and `ipc` write results with them
-  only for composers that do not exist yet, and only the first return of
-  the root and the returns that the test images compose run `validate`.
+- Only the test images `root-boot` and `dispatch` have their contexts from the
+  core, by the [dispatch](dispatch.md); the other test images compose their
+  returns themselves. Of the results that the end of a wait writes only that of
+  a `sleep` reaches a program, since no other operation waits yet (planned).
 - One CPU: the handover of a saved context between CPUs is not covered.
