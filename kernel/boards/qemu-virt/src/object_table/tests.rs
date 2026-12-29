@@ -9,6 +9,7 @@ use super::*;
 use crate::boot_memory::{memory_plan, ownership};
 use krepi_kernel::fdt::{ReservedRegion, Span};
 use krepi_kernel::objects::validate_capacities;
+use std::panic::catch_unwind;
 
 /// The RAM of the runner, 128 MiB at the start of RAM.
 const RAM: Span = Span {
@@ -331,11 +332,54 @@ fn a_refused_loading_part_stops_before_any_carving() {
     assert_eq!(carve(record(256)), Some(earlier));
 }
 
-/// The stop of the step `Limits` names the loading component and its error.
+/// A record that the facts of a boot with a bundle meet exactly is carved; one
+/// byte less of it, or a field beyond one of its bounds by one, stops the boot
+/// with the name of the error before any storage is carved, although the
+/// default record would pass.
 #[test]
-#[should_panic(expected = "loader: WindowTables")]
-fn a_stop_of_the_step_of_the_limits_names_the_loading_component() {
-    stop_check(CheckError::Loader(loader::Error::WindowTables))
+fn each_refused_limit_of_loading_stops_before_any_carving() {
+    let least = Record {
+        image_window_pages: 9_728,
+        image_private_pages: 4,
+        root_private_pages: 19,
+        bundle_pages: 5,
+        bundle_entries: 4,
+        ..DEFAULT_CAPACITIES
+    };
+    let carve = |bytes: &[u8], zero: fn(PhysRange)| {
+        let boot = loader::Boot {
+            root_private_pages: 19,
+            bundle_pages: 5,
+            bundle_entries: 4,
+            ..facts(bytes)
+        };
+        let mut table = ownership(&map(&[])).unwrap();
+        carve_record(&mut table, bytes, limits(), boot, zero).err()
+    };
+    for record in [least, DEFAULT_CAPACITIES] {
+        assert_eq!(carve(&record.encode(), |_| {}), None);
+    }
+    let changes: [(&str, usize, fn(&mut Record)); 7] = [
+        ("loader: InvalidConfiguration", 91, |_| {}),
+        ("loader: InvalidConfiguration", 92, |r| r.image_segments = 9),
+        ("loader: InvalidConfiguration", 92, |r| {
+            r.image_private_pages = 3
+        }),
+        ("loader: WindowTables", 92, |r| r.image_window_pages = 9_729),
+        ("loader: RootPrivatePages", 92, |r| {
+            r.root_private_pages = 18
+        }),
+        ("loader: BundleLimits", 92, |r| r.bundle_pages = 4),
+        ("loader: BundleLimits", 92, |r| r.bundle_entries = 3),
+    ];
+    for (text, length, change) in changes {
+        let mut record = least;
+        change(&mut record);
+        let error = carve(&record.encode()[..length], |_| panic!("a carving"));
+        let error = error.expect("a refusal");
+        let stopped = catch_unwind(|| stop_check(error)).unwrap_err();
+        assert_eq!(stopped.downcast_ref(), Some(&text));
+    }
 }
 
 /// A record that fails both check 5 and check 6 gets the error of check 5,
