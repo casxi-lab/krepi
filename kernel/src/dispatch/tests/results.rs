@@ -1,0 +1,203 @@
+//! The result of a call in the saved context of its caller: after a success, a
+//! failure, a blocked call and execution again.
+//!
+//! Feature: krepi.kernel.dispatch
+
+use super::bench::{Bench, Given, NOW, PENDING, SVC, WAKE, handle, svc};
+use super::*;
+use crate::address_space::{EL0_END, EL0_START};
+use crate::creation::tests::{Registers, THREAD};
+use crate::waits;
+
+/// The numbers of the operations.
+const YIELD: u64 = 0x0001;
+const SLEEP: u64 = 0x0002;
+const COPY: u64 = 0x0010;
+const DERIVE: u64 = 0x0011;
+const CLOSE: u64 = 0x0012;
+const REVOKE: u64 = 0x0013;
+const SPAWN_SEGMENT: u64 = 0x0023;
+
+/// Every register of the saved context of the root's thread.
+fn saved(bench: &Bench) -> Registers {
+    bench.fixture.state().contexts[7].clone()
+}
+
+/// The registers after the results are written, from those before the call.
+fn with(mut registers: Registers, results: [u64; 6]) -> Registers {
+    registers.0[..6].copy_from_slice(&results);
+    registers
+}
+
+/// Each operation that completes gives `OK` with its results from `x1` and 0 in
+/// the registers of `x1` to `x5` that it does not use, whatever they held, and
+/// changes no other field of the saved context.
+#[test]
+fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
+    let mut bench = Bench::started();
+    let segment = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
+    let calls: [(u64, &[u64], u64); 8] = [
+        (YIELD, &[], 0),
+        (SLEEP, &[NOW], 0),
+        (SLEEP, &[0], 0),
+        (COPY, &[handle(0), 5], handle(5)),
+        (DERIVE, &[handle(0), 31, 6, 0], handle(6)),
+        (CLOSE, &[handle(5)], 0),
+        (REVOKE, &[handle(6)], 0),
+        (SPAWN_SEGMENT, &segment, 0),
+    ];
+    for (number, arguments, result) in calls {
+        bench.load(7, number, arguments);
+        let before = saved(&bench);
+        assert_eq!(bench.enter(svc(0), NOW), Given::Returns(7, 260));
+        let expected = with(before, [0, result, 0, 0, 0, 0]);
+        assert_eq!(saved(&bench), expected, "{number:#x}");
+    }
+}
+
+/// A call that the dispatch refuses, or whose operation does, gets the status of
+/// the first check that fails and 0 in `x1` to `x5`. Nothing else changes: no
+/// other field of its context, and no field of the state of the kernel or of its
+/// records.
+#[test]
+fn a_refused_call_gets_its_status_and_changes_nothing_else() {
+    let mut bench = Bench::started();
+    // The first return joins the CPU to the address space.
+    assert_eq!(bench.enter(PENDING, NOW), Given::Returns(7, 260));
+    let segment = [0, 0x1000, 0x40_2000_0000, 0, 5];
+    let calls: [(u16, u64, &[u64], u64); 9] = [
+        (1, COPY, &[handle(0), 5], 5),
+        (0, 0x0014, &[], 5),
+        // The unused `x2` comes before the handle, which names nothing.
+        (0, COPY, &[handle(9), 5, 1], 3),
+        (0, COPY, &[handle(9), 5], 2),
+        (0, DERIVE, &[handle(0), 1 << 8, 5, 0], 3),
+        (0, CLOSE, &[handle(9)], 2),
+        (0, REVOKE, &[handle(9)], 2),
+        (0, SPAWN_SEGMENT, &segment, 3),
+        (0, COPY, &[handle(0), 1], 7),
+    ];
+    for (immediate, number, arguments, status) in calls {
+        bench.load(7, number, arguments);
+        let mut expected = bench.fixture.state();
+        let results = [status, 0, 0, 0, 0, 0];
+        expected.contexts[7] = with(expected.contexts[7].clone(), results);
+        let records = bench.records();
+        assert_eq!(bench.enter(svc(immediate), NOW), Given::Returns(7, 260));
+        assert_eq!(bench.fixture.state(), expected, "{number:#x}");
+        assert!(bench.records() == records, "{number:#x}");
+    }
+}
+
+/// A segment beyond the number that the limits allow has the status of a quota of
+/// its caller, which the same error of a commit does not have.
+#[test]
+fn a_segment_too_many_is_an_overflow() {
+    let mut bench = Bench::started();
+    bench.fixture.root.limits.image_segments = 0;
+    let segment = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
+    let given = bench.call(7, SPAWN_SEGMENT, &segment, NOW);
+    assert_eq!(given, Given::Returns(7, 260));
+    assert_eq!(bench.results(7), [9, 0, 0, 0, 0, 0]);
+}
+
+/// A sleep of a thread whose wait has the last generation is refused, and the
+/// thread keeps its dispatch.
+#[test]
+fn a_sleep_that_cannot_begin_its_wait_is_refused() {
+    let mut bench = Bench::started();
+    let waits = &mut bench.fixture.root.calls.waits;
+    waits.set_generation(THREAD, u64::MAX);
+    assert_eq!(bench.call(7, SLEEP, &[400], NOW), Given::Returns(7, 260));
+    assert_eq!(bench.results(7), [9, 0, 0, 0, 0, 0]);
+}
+
+/// A sleep whose second entry fails, here for a thread that is no longer live,
+/// leaves nothing of its first: no wait is pending, and the call is refused.
+#[test]
+fn an_operation_that_fails_after_its_first_entry_leaves_nothing() {
+    let mut bench = Bench::started();
+    bench.release(THREAD);
+    assert_eq!(bench.call(7, SLEEP, &[400], NOW), Given::Returns(7, 260));
+    assert_eq!(bench.results(7), [8, 0, 0, 0, 0, 0]);
+    let waits = &bench.fixture.root.calls.waits;
+    assert_eq!(waits::first_deadline(waits, &Working::empty().waits), None);
+}
+
+/// A sleep until a later time writes nothing. The CPU, which has no other thread,
+/// waits until that time, also after a wake before it. The transition at that
+/// time writes the result, and the thread runs with a whole time slice in the
+/// credit of a new period.
+#[test]
+fn a_blocked_call_gets_its_result_when_its_wait_ends() {
+    let mut bench = Bench::started();
+    bench.load(7, SLEEP, &[400]);
+    let before = saved(&bench);
+    assert_eq!(bench.enter(svc(0), 255), Given::Waits(Some(400)));
+    assert_eq!(saved(&bench), before);
+    assert_eq!(bench.enter(WAKE, 399), Given::Waits(Some(400)));
+    assert_eq!(saved(&bench), before);
+    assert_eq!(bench.enter(WAKE, 400), Given::Returns(7, 410));
+    assert_eq!(saved(&bench), with(before, [0; 6]));
+}
+
+/// Each step of a revocation but the last writes no result and moves `elr` from
+/// the address after the `SVC` to the `SVC`; the thread makes the same call, and
+/// the last step gives the result. The first call marks the capability, and the
+/// others delete four of its five descendants and the last.
+#[test]
+fn a_call_made_again_keeps_its_registers_and_moves_elr_to_the_svc() {
+    let mut bench = Bench::started();
+    for slot in 2..7 {
+        let arguments = [handle(0), 1, slot, 0];
+        let given = bench.call(7, DERIVE, &arguments, NOW);
+        assert_eq!(given, Given::Returns(7, 260));
+        assert_eq!(bench.results(7), [0, handle(slot), 0, 0, 0, 0]);
+    }
+    bench.load(7, REVOKE, &[handle(0)]);
+    let mut again = saved(&bench);
+    // The registers after the general ones are `sp` and `elr`.
+    assert_eq!(again.0[32], SVC + 4);
+    again.0[32] = SVC;
+    for _ in 0..2 {
+        assert_eq!(bench.enter(svc(0), NOW), Given::Returns(7, 260));
+        assert_eq!(saved(&bench), again);
+        // The thread executes the `SVC` again.
+        bench.context(7).elr = SVC + 4;
+    }
+    let before = saved(&bench);
+    assert_eq!(bench.enter(svc(0), NOW), Given::Returns(7, 260));
+    assert_eq!(saved(&bench), with(before, [0; 6]));
+    let gone = bench.call(7, CLOSE, &[handle(2)], NOW);
+    assert_eq!(gone, Given::Returns(7, 260));
+    assert_eq!(bench.results(7), [2, 0, 0, 0, 0, 0]);
+}
+
+/// The codes of the outcomes of a wait, each by its name.
+#[test]
+fn an_outcome_of_a_wait_has_the_code_of_its_status() {
+    assert_eq!(CODES.success, 0);
+    assert_eq!(CODES.timeout, 11);
+    assert_eq!(CODES.peer_closed, 13);
+    assert_eq!(CODES.revoked, 15);
+    assert_eq!(CODES.stale_reference, 8);
+    assert_eq!(CODES.loan_depth, 6);
+}
+
+/// The bounds of a saved context are the EL0 window: the code from its start to
+/// before its end, and the stack to its end.
+#[test]
+fn the_bounds_of_a_saved_context_are_the_window() {
+    let bounds = window().expect("the window");
+    for (elr, sp, accepted) in [
+        (EL0_START, EL0_START, true),
+        (EL0_END - 4, EL0_END, true),
+        (EL0_START - 4, EL0_END, false),
+        (EL0_END, EL0_END, false),
+        (EL0_START, EL0_START - 16, false),
+        (EL0_START, EL0_END + 16, false),
+    ] {
+        let context = Context::new(elr, sp);
+        assert_eq!(context.validate(&bounds).is_ok(), accepted, "{elr:#x}");
+    }
+}

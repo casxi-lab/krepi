@@ -667,6 +667,15 @@ impl<'a> Bench<'a> {
     }
 }
 
+impl WaitCopies {
+    /// Whether the copies are empty, as between two write sets, for the tests of
+    /// the module `dispatch`. Only this test module defines it.
+    pub(crate) fn settled(&self) -> bool {
+        let (sets, notifications) = (self.sets.len, self.notifications.len);
+        (self.len, sets, notifications) == (0, 0, 0) && !self.changed && self.completion.is_none()
+    }
+}
+
 impl Waits {
     /// Every field of the state and of `copies`, which the tests of the module
     /// `ipc` compare. Only this test module defines it.

@@ -215,6 +215,31 @@ struct Bench {
     ceiling: Class,
 }
 
+impl IpcCopies {
+    /// Whether the copies are empty, as between two write sets, for the tests of
+    /// the module `dispatch`. Only this test module defines it.
+    pub(crate) fn settled(&self) -> bool {
+        (self.endpoint_places.len, self.reply_places.len) == (0, 0)
+    }
+}
+
+impl Ipc {
+    /// Every endpoint record and every reply record, for the tests of the module
+    /// `dispatch`. Only this test module defines it.
+    pub(crate) fn snapshot(&self) -> impl PartialEq + use<> {
+        let endpoints: Vec<Endpoint> = self.endpoints.iter().map(|r| r.fields).collect();
+        let replies: Vec<Reply> = self.replies.iter().map(|r| r.fields).collect();
+        (endpoints, replies)
+    }
+
+    /// Whether no thread waits on the endpoint, neither in a receive nor in a
+    /// queued call, for the same tests. Only this test module defines it.
+    pub(crate) fn is_quiet(&self, endpoint: ObjectRef) -> bool {
+        let fields = self.endpoints[endpoint.slot as usize].fields;
+        (fields.first, fields.last, fields.receiver) == (None, None, None)
+    }
+}
+
 /// A leaked slice of `len` copies of `value`.
 fn leaked<T: Clone>(value: T, len: usize) -> &'static mut [T] {
     Box::leak(std::vec![value; len].into_boxed_slice())

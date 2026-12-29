@@ -1,0 +1,298 @@
+//! The state of the tests of a transition: the kernel of the tests of the
+//! module `creation` after the boot of the root, with the copies of this module,
+//! further threads of the root, and the events that enter it.
+//!
+//! Feature: krepi.kernel.dispatch
+//!
+//! The root and its thread have the slots 3 and 7. A period has 100 ticks and a
+//! time slice 10; the root holds 20 ticks of the class control, 50 of the class
+//! interactive and 25 of the class background. After every entry the bench checks
+//! that no write set is in progress, whatever the entry gave.
+
+use super::*;
+use crate::context::USER_PSTATE;
+use crate::creation::tests::{Fixture, ROOT, SEGMENT, THREAD};
+use crate::ledger::{self, Admitter, Amounts, Class};
+use crate::objects::{AllocClass, ObjectKind, ObjectOwner, ObjectRef, Pool, WriteKey};
+use std::boxed::Box;
+
+/// The time of the boot of the root, in the third period.
+pub(super) const NOW: u64 = 250;
+
+/// The address of the `SVC` of every thread, the entry of the root.
+pub(super) const SVC: u64 = 0x40_0000_1000;
+
+/// The handle of the first capability of a slot.
+pub(super) const fn handle(slot: u64) -> u64 {
+    1 << 16 | slot
+}
+
+/// The exception at vector 8 with the class `class` and the low bits `syndrome`.
+pub(super) fn synchronous(class: u64, syndrome: u64) -> Event {
+    Event::Exception {
+        vector: 8,
+        esr: class << 26 | 1 << 25 | syndrome,
+        far: 0,
+        interrupt: None,
+    }
+}
+
+/// The exception of an `SVC` with the immediate.
+pub(super) fn svc(immediate: u16) -> Event {
+    synchronous(0x15, immediate as u64)
+}
+
+/// The timer interrupt, taken from EL0, before a return or at a wake.
+pub(super) const IRQ: Event = Event::Exception {
+    vector: 9,
+    esr: 0,
+    far: 0,
+    interrupt: Some(27),
+};
+pub(super) const PENDING: Event = Event::Pending {
+    interrupt: Some(27),
+};
+pub(super) const WAKE: Event = Event::Wake {
+    interrupt: Some(27),
+};
+
+/// What a transition gives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Given {
+    /// The return of the thread of the slot, with the deadline.
+    Returns(u32, u64),
+    /// The wait of the CPU.
+    Waits(Option<u64>),
+    /// The halt.
+    Halts,
+}
+
+/// The state of the kernel and of its CPU. Each part is boxed by a function of
+/// its own, since the stack of a test thread has no room for both beside the
+/// tables of the kernel that its fixture builds.
+pub(super) struct Bench {
+    /// The kernel of the tests of the module `creation`.
+    pub(super) fixture: Box<Fixture>,
+    /// The copies of this module.
+    working: Box<Working>,
+}
+
+impl Bench {
+    /// The state of a kernel without a dispatch.
+    pub(super) fn of(fixture: fn() -> Fixture) -> Bench {
+        let working = Bench::copies();
+        let fixture = Bench::kernel(fixture);
+        Bench { fixture, working }
+    }
+
+    /// Copies that hold nothing.
+    fn copies() -> Box<Working> {
+        Box::new(Working::empty())
+    }
+
+    /// The kernel of the fixture.
+    fn kernel(fixture: fn() -> Fixture) -> Box<Fixture> {
+        Box::new(fixture())
+    }
+
+    /// The state after the boot of the root, which has staged an image, before
+    /// its first dispatch. Every field of its saved context has a value of its
+    /// own, and its `elr` is the address after its `SVC`.
+    pub(super) fn booted() -> Bench {
+        let mut bench = Bench::of(Fixture::staged);
+        bench.fill(THREAD);
+        bench
+    }
+
+    /// The same state with the first dispatch of the root.
+    pub(super) fn started() -> Bench {
+        let mut bench = Bench::booted();
+        assert_eq!(bench.start(NOW), Ok(260));
+        bench
+    }
+
+    /// What the state of the fixture does not hold: every field of the ledger, of
+    /// the scheduler record, of the waits and of the records of the module `ipc`.
+    pub(super) fn records(&self) -> impl PartialEq + use<> {
+        let (kernel, calls) = (&self.fixture, &self.fixture.root.calls);
+        let cpu = (kernel.ledger.snapshot(), kernel.queues.snapshot());
+        let waits = calls.waits.snapshot(&self.working.waits);
+        (cpu, waits, calls.ipc.snapshot())
+    }
+
+    /// Lends the state to an entry of this module or of a component, and checks
+    /// that it leaves no write set in progress.
+    pub(super) fn on<T>(
+        &mut self,
+        entry: impl FnOnce(&mut KernelRoot<'_>, &mut Cpu<'_>) -> T,
+    ) -> T {
+        let Fixture {
+            root,
+            ledger,
+            queues,
+            buffers,
+            ..
+        } = &mut *self.fixture;
+        let mut cpu = Cpu {
+            number: 0,
+            ledger,
+            queues,
+            buffers,
+            working: &mut self.working,
+        };
+        let given = entry(root, &mut cpu);
+        self.fixture.settled();
+        assert!(self.working.ipc.settled(), "the copies of the module ipc");
+        assert!(self.working.waits.settled(), "the copies of the waits");
+        given
+    }
+
+    /// Entries of the components in one write set, which it writes back.
+    pub(super) fn write<T>(
+        &mut self,
+        entries: impl FnOnce(&mut KernelRoot<'_>, &mut Cpu<'_>) -> T,
+    ) -> T {
+        self.on(|root, cpu| {
+            let given = entries(root, cpu);
+            let (objects, tables) = (&mut root.objects, &mut root.capabilities);
+            let (contexts, calls) = (&mut root.slots.contexts, &mut *root.calls);
+            let (bounds, point) = (window().expect("the window"), FaultPoint::NONE);
+            let written = finish(objects, tables, contexts, calls, cpu, &bounds, true, point);
+            assert_eq!(written, Ok(()));
+            given
+        })
+    }
+
+    /// Calls `start`.
+    pub(super) fn start(&mut self, now: u64) -> Result<u64, SchedulerError> {
+        self.on(|root, cpu| start(root, cpu, now))
+    }
+
+    /// Calls `entry` and checks the address space of a return, that of the root.
+    pub(super) fn enter(&mut self, event: Event, now: u64) -> Given {
+        self.on(|root, cpu| {
+            let first = root.slots.contexts.as_ptr().addr();
+            given(entry(root, cpu, event, now), first)
+        })
+    }
+
+    /// The same with the fault-injection point of the operation armed.
+    pub(super) fn enter_at_fault(&mut self, event: Event, now: u64) -> Given {
+        self.on(|root, cpu| {
+            let first = root.slots.contexts.as_ptr().addr();
+            let point = FaultPoint::armed();
+            given(entry::transition(root, cpu, event, now, point), first)
+        })
+    }
+
+    /// The system call of the number with these arguments and 0 in the unused
+    /// registers by the current thread, that of the slot.
+    pub(super) fn call(&mut self, slot: u32, number: u64, arguments: &[u64], now: u64) -> Given {
+        self.load(slot, number, arguments);
+        self.enter(svc(0), now)
+    }
+
+    /// Writes the registers of that call.
+    pub(super) fn load(&mut self, slot: u32, number: u64, arguments: &[u64]) {
+        let x = &mut self.context(slot).x;
+        x[..9].copy_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1, number]);
+        x[..arguments.len()].copy_from_slice(arguments);
+    }
+
+    /// The saved context of the thread slot.
+    pub(super) fn context(&mut self, slot: u32) -> &mut Context {
+        &mut self.fixture.root.slots.contexts[slot as usize]
+    }
+
+    /// The registers `x0` to `x5` of the thread slot.
+    pub(super) fn results(&mut self, slot: u32) -> [u64; 6] {
+        self.context(slot).x[..6].try_into().expect("six registers")
+    }
+
+    /// Gives every field of the saved context of the thread a value of its own.
+    fn fill(&mut self, thread: ObjectRef) {
+        let of = |field: u64| (thread.slot as u64) << 16 | field;
+        *self.context(thread.slot) = Context {
+            x: core::array::from_fn(|index| of(index as u64)),
+            sp: 0x40_0020_0000,
+            elr: SVC + 4,
+            spsr: USER_PSTATE | 1 << 30,
+            tpidr: of(0x101),
+            tpidrro: of(0x102),
+            q: core::array::from_fn(|index| (of(0x200 + index as u64) as u128) << 70),
+            fpcr: of(0x103),
+            fpsr: of(0x104),
+        };
+    }
+
+    /// A new object of the pool, in its lowest free slot.
+    pub(super) fn object(&mut self, pool: Pool) -> ObjectRef {
+        self.write(|root, cpu| {
+            let (objects, buffer) = (&root.objects, &mut cpu.buffers.buffer);
+            let number = root.first_pool + pool as u64;
+            let slot = objects.choose(number, AllocClass::Ordinary);
+            let slot = slot.expect("a free slot");
+            for key in [WriteKey::Slot(pool, slot), WriteKey::Counts(pool)] {
+                buffer.stage(objects, key).expect("room");
+            }
+            let made = objects.occupy(buffer, number, slot, ObjectOwner::Kernel);
+            made.expect("an object")
+        })
+    }
+
+    /// Releases the thread, which leaves every other component with a reference
+    /// that is no longer live, as no composition does.
+    pub(super) fn release(&mut self, thread: ObjectRef) {
+        self.write(|root, cpu| {
+            let (objects, buffer) = (&root.objects, &mut cpu.buffers.buffer);
+            let slot = WriteKey::Slot(Pool::Thread, thread.slot);
+            for key in [slot, WriteKey::Counts(Pool::Thread)] {
+                buffer.stage(objects, key).expect("room");
+            }
+            let released = objects.release(buffer, thread, ObjectKind::Thread);
+            released.expect("a release");
+        });
+    }
+
+    /// A new thread of the root in the run queue of the class, with `budget`
+    /// ticks that the thread of the root gives it.
+    pub(super) fn thread(&mut self, class: Class, budget: u64) -> ObjectRef {
+        let thread = self.object(Pool::Thread);
+        let of = |other| if class == other { budget } else { 0 };
+        let amounts = Amounts {
+            control: of(Class::Control),
+            interactive: of(Class::Interactive),
+            background: of(Class::Background),
+        };
+        let creator = Admitter::Creator(THREAD);
+        self.write(|root, cpu| {
+            let (objects, buffer) = (&root.objects, &mut cpu.buffers.buffer);
+            let (ledger, queues) = (&mut *cpu.ledger, &mut *cpu.queues);
+            ledger::admit(
+                ledger, objects, buffer, creator, thread, class, amounts, class, NOW,
+            )
+            .expect("a budget");
+            scheduler::admit(
+                queues, ledger, objects, buffer, creator, thread, class, class, NOW,
+            )
+            .expect("an admission");
+        });
+        self.fixture.root.slots.processes[thread.slot as usize] = Some(ROOT);
+        self.fill(thread);
+        thread
+    }
+}
+
+/// What a transition gave, with the saved contexts from the address `first`.
+fn given(transition: Transition<'_>, first: usize) -> Given {
+    match transition {
+        Transition::Return(plan) => {
+            assert_eq!(plan.ttbr0, 1 << 48 | SEGMENT);
+            let place = (&raw const *plan.context).addr() - first;
+            assert_eq!(place % size_of::<Context>(), 0);
+            Given::Returns((place / size_of::<Context>()) as u32, plan.deadline)
+        }
+        Transition::Wait { deadline } => Given::Waits(deadline),
+        Transition::Halt => Given::Halts,
+    }
+}

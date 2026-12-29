@@ -44,7 +44,7 @@ fn planned(segments: &[[u64; 5]]) -> Plan {
 
 impl Fixture {
     /// The state after the boot of the root, which has staged the image.
-    fn staged() -> Fixture {
+    pub(crate) fn staged() -> Fixture {
         let mut fixture = Fixture::booted();
         fixture.complete();
         staging::set_plan(fixture.root.slots, ROOT.slot, IMAGE_PLAN);
