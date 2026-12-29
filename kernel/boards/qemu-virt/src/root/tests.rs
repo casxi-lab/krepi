@@ -112,22 +112,41 @@ fn the_rw_segments_pair_with_their_private_pages_and_each_page_with_its_source()
 }
 
 /// The boot counts the pages of both RW segments of the bundle, 2 and 1, with
-/// the 16 of the stack, but not the page of the boot information; the five
-/// pages of the bundle; and its four entries.
+/// the 16 of the stack, but not the page of the boot information; the pages of
+/// the bundle; and every entry of its directory. An image after the four
+/// segments adds a page and an entry to the bundle, and nothing to the root.
 #[test]
 fn the_facts_of_a_boot_with_a_bundle_are_counted_from_its_directory() {
-    let bytes = bundle();
-    let directory = Directory::parse(&bytes, START).unwrap();
-    let expected = loader::Boot {
+    let facts = |bytes: &[u8]| {
+        let directory = Directory::parse(bytes, START).unwrap();
+        let length = bytes.len() as u64;
+        object_table::boot_facts(&[0; 92], 7, length, Some(&directory))
+    };
+    let mut bytes = bundle();
+    let segments = loader::Boot {
         record_bytes: 92,
         tables: 25,
         root_private_pages: 3 + 16,
         bundle_pages: 5,
         bundle_entries: 4,
     };
-    let length = bytes.len() as u64;
-    let facts = object_table::boot_facts(&[0; 92], 7, length, Some(&directory));
-    assert_eq!(facts, expected);
+    assert_eq!(facts(&bytes), segments);
+    let image = 64 + 48 * 4;
+    bytes.resize(0x6000, 0);
+    let mut put = |at: usize, value: u64| bytes[at..at + 8].copy_from_slice(&value.to_le_bytes());
+    put(8, 1 | 5 << 32);
+    put(16, image as u64 + 48);
+    put(24, 0x6000);
+    put(image, 4);
+    put(image + 8, 0x5000);
+    put(image + 16, 0x10);
+    put(image + 24, 0x10);
+    let with_image = loader::Boot {
+        bundle_pages: 6,
+        bundle_entries: 5,
+        ..segments
+    };
+    assert_eq!(facts(&bytes), with_image);
 }
 
 /// The code of a mapping is published in parts of at most 64 KiB, 16 pages,
