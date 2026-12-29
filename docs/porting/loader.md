@@ -33,6 +33,12 @@ gives it two things:
   [vectors](../domains/runtime-sdk/dispatch/contract.md#legacy-test-vectors) of
   the contract.
 
+The legacy area `src/loader` is classified as ported by
+[porting](../conventions/porting.md#classification-of-the-legacy-areas), but
+this part of it is redesigned, for the reasons above. The rest of the area, the
+parser of ELF files, the thread-local storage and the start-up code, is not
+carried over by this record.
+
 The operation that calls the checks, `spawn_segment`, is in the module
 `creation` ([porting record](creation.md)).
 
