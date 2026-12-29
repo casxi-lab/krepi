@@ -96,12 +96,12 @@ compose these entries.
 | `ObjectTable::choose` | Read entry, host-testable | The module `creation`, in its checks: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), and, planned, its operations | None | [Identities and generations](#identities-and-generations), [Determinism](#determinism) |
 | `ObjectTable::occupy` and `ObjectTable::release` | Write entries on the copies of a write set, host-testable | `occupy`: the module `creation`, in the boot of the root, `creation::boot_root`, and, planned, in its operations; `release`: the module `lifecycle` (planned), for a process and its thread when they are reaped, and for the endpoints and notifications of an owner that is destroyed, in the steps of its destruction; and the module `capabilities`, for an endpoint or a notification whose last capability of its current generation is deleted | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas), [Write-set transactions](#write-set-transactions) |
 | `QuotaRecord::check`, `charge`, `credit`, `split`, `merge` and `start_root` | A read entry and write entries on the copies of a write set, host-testable | `check`, `charge` and `split`: the operations of the module `creation` (planned); `credit` and `merge`: the module `lifecycle` (planned); `charge` and `credit` of capability slots, and `credit` of endpoints and notifications at their last capability: the module `capabilities`; `charge` and `credit` of committed VM pages, and `credit` of private pages of loaded images: the module [`vm`](../../memory/vm/contract.md#quotas) (planned); `charge` of private pages of loaded images: the module `creation`; `charge` and `start_root`: the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), `charge` for the root's pair in the control usage of the kernel domain | None | [Metadata quotas](#metadata-quotas) |
-| `WriteSet::stage`, `commit` and `discard` | Write entries on the write-set buffer of the executing CPU, host-testable | `stage`: every entry of the core that changes more than one item; `commit` and `discard`: the module `ipc`, at the end of a composer's write set and, `commit` alone, of each write set in which a receive ends a call that it refuses; the module `creation`, at the end of each write set of `boot_root` and of `acknowledge`; and the operations that compose these entries (planned) | None | [Write-set transactions](#write-set-transactions) |
+| `WriteSet::stage`, `commit` and `discard` | Write entries on the write-set buffer of the executing CPU, host-testable | `stage`: every entry of the core that changes more than one item; `commit` and `discard`: the module `ipc`, at the end of a composer's write set and, `commit` alone, of each write set in which a receive ends a call that it refuses; the module `creation`, at the end of each write set of `boot_root`, of `acknowledge` and of `spawn_segment`; and the operations that compose these entries (planned) | None | [Write-set transactions](#write-set-transactions) |
 | `ObjectTable::counts` and `QuotaRecord::usage` | Read entries, host-testable | `counts`: the module `ipc`, for the bounds of its loops over threads, and `KernelRoot::new`, for the capacities of the pools; both: the operations of the module `creation` and the module `lifecycle` (planned), and the tests | None | [Identities and generations](#identities-and-generations), [Metadata quotas](#metadata-quotas) |
 | `ObjectTable::entry`, `entries`, `capability_count` and `set_capability_count`, `WriteSet::slot`, `entry`, `set_entry`, `record` and `set_record`, and `Capacities::processes` and `capability_slots` | Read entries and write entries in place and on the copies of a write set, host-testable | `ObjectTable::entry`: the tests; the others: the module `capabilities`; and `WriteSet::record` and `set_record`: the module `creation`, for the limits and the charges of a new process, and the two of `Capacities`: `creation` and `KernelRoot::new` | None | [Storage carved at boot](#storage-carved-at-boot), [Write-set transactions](#write-set-transactions) |
 
-While `creation` has the boot of the root alone, and `lifecycle` and
-`dispatch` do not exist, the test
+While `creation` has only the boot of the root and `spawn_segment`, and
+`lifecycle` and `dispatch` do not exist, the test
 compositions `scheduling_rig`, `capabilities_rig` and `ipc_rig` of the core
 also call `choose`, `occupy` and the entries of the write-set buffer,
 `scheduling_rig` calls `release` and `ipc_rig` calls `resolve` as well, for
@@ -360,7 +360,9 @@ requires.
 The object part of the capacity record is its first 48 bytes: twelve
 unsigned 32-bit fields, little-endian, without padding, in this order. The
 VM and loading part follows it, from byte 48, and belongs to the VM and
-loading components.
+loading components. The default record of each board holds both parts, 92
+bytes in all; the fields of its VM part are 0, and no code reads them until
+the VM component exists (planned).
 
 | Offset | Field | Content |
 | ---: | --- | --- |
@@ -386,7 +388,7 @@ checks run in this order:
 
 1. The framing of the record in the boot-bundle directory, which is a rule
    of the address-space component, with its error. `vm::check_config` of
-   the VM component runs after it and before check 2.
+   the VM component (planned) runs after it and before check 2.
 2. The record holds the 48 bytes of its object part, and each of the seven
    fields from `processes` to `vm_regions` is at least 1; `capability_slots`
    is at most 65,536, the slots that the 16-bit slot number of a handle
@@ -414,6 +416,10 @@ checks run in this order:
 6. The process capacity is at most the number of ASIDs, which is a rule of
    the address-space component, with its error.
 
+The step `Limits` of `loader::validate` runs after check 6, on the board whose
+boot makes it
+([loading configuration](../../runtime-sdk/dispatch/contract.md#loading-configuration)).
+
 `validate_capacities(bytes, free, table_pool, cpus, others)` makes checks
 2 to 5, in this order, on the bytes of the record, with the free pages of
 the page ownership table, the pages of the segment of one process slot in
@@ -433,7 +439,8 @@ uses the default record of its board, `DEFAULT_CAPACITIES` of the
 board crate, and checks it in the same way. The default record of every
 board provides at least 64 processes and 256 threads; the other default
 values are constants of the board crates, named by the fields of the
-record.
+record. The values of the loading part are provisional until the tests of the
+limits of loading measure them (planned).
 
 ## Metadata quotas
 
@@ -521,8 +528,8 @@ record.
   a pool being its capacity less its control reserve; for
   endpoints and notifications, the ordinary capacity of their pool; for
   committed VM pages and private pages of loaded images, the two values that
-  its caller passes, those of the VM and loading part of the capacity record
-  (planned).
+  its caller passes: for private pages that of the loading part of the
+  capacity record, and for committed pages that of the VM part (planned).
   `start_root(record, limits)` writes them into the root's record, in the
   write set that occupies the root's process slot, after `occupy` has set
   the starting state; it refuses with `InvalidState` unless the limits and

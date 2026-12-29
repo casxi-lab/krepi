@@ -8,6 +8,7 @@ destination:
 treatment: redesigned
 features:
   - krepi.kernel.root
+  - krepi.kernel.dispatch
 ---
 
 # Porting record: kernel/src/creation.rs
@@ -16,10 +17,11 @@ features:
 
 The module `creation` of the provable core `krepi-kernel` holds the boot of the
 root and the round trip of its plans, `boot_root` and `acknowledge` of the
-[creation contract](../domains/objects-capabilities/creation/contract.md). It is
-new code, written from that contract in the
-[provable Rust subset](../conventions/provable-subset.md); no code of the
-prototype is taken. The prototype gives two things:
+[creation contract](../domains/objects-capabilities/creation/contract.md), and
+the staging of a segment, `spawn_segment`, whose checks are those of the module
+`loader` ([porting record](loader.md)). It is new code, written from that
+contract in the [provable Rust subset](../conventions/provable-subset.md); no
+code of the prototype is taken. The prototype gives two things:
 
 - **Rules.** The contract takes them as clauses of its own and lists their
   sources, with their lines, in its
@@ -101,7 +103,8 @@ on QEMU virt, in CI; a boot on the 8 GB Raspberry Pi 5 is still to be shown.
   a failed creation. The
   [current deviations](../domains/objects-capabilities/creation/contract.md#current-deviations)
   of the contract say what is there in their place.
-- The staging of a child process, its image and its first capabilities, whose
-  rules are in the contract and whose code is planned.
+- The beginning, the commit and the abort of the creation of a child process and
+  its first capabilities, whose rules are in the contract and whose code is
+  planned.
 - The other eight tests of the path above, `cx-13` to `cx-20`, which belong to
   the context component ([porting record](context.md)).

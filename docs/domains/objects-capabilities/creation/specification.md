@@ -36,8 +36,8 @@ and compose the specifications of the [objects](../objects/specification.md),
 [context](../../boot-platform/context/specification.md) components
 ([Dependencies](#dependencies)). The [proof path](proof.md) plans the proof of
 the code against this specification, as the planned target `creation`. The
-module `creation` of the core holds the entries `boot_root` and
-`acknowledge`; its other entries are planned.
+module `creation` of the core holds the entries `boot_root`, `acknowledge` and
+`spawn_segment`; its other entries are planned.
 
 This page describes the modules of the state machine: the errors, their places
 and the packed registers; the layer in which a creation fills the entries of

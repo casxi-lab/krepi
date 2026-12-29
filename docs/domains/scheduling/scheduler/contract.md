@@ -89,10 +89,10 @@ The entries of the core are in the module `scheduler` of `krepi-kernel`.
 One of them is an operation of the ABI inventory, in its
 production range: `yield` (planned), which takes no argument and returns
 success. Its operation number and the registers of its result belong to the
-inventory. The other entries are called by the boot wiring and by the
-composers. Three more, the functions of the module `scheduling_rig` of
-`krepi-kernel`, are a test composition: while `creation` has the boot of the
-root alone and `dispatch` does not exist, they compose entries of the
+inventory. The other entries are called by the boot wiring and by the composers.
+Three more, the functions of the module `scheduling_rig` of `krepi-kernel`,
+are a test composition: while `creation` has only the boot of the root and
+`spawn_segment`, and `dispatch` does not exist, they compose entries of the
 [objects](../../objects-capabilities/objects/contract.md#entry-points)
 component, of the [budget ledger](../budget-ledger/contract.md#entry-points)
 and of this page for a test image of QEMU virt, and they go with the module

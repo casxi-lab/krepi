@@ -1,6 +1,7 @@
 ---
 features:
   - krepi.kernel.root
+  - krepi.kernel.dispatch
 ---
 
 # Creation requirements
@@ -14,8 +15,9 @@ the first capabilities of new objects and the boot of the root. The rules
 that its code and tests follow are in the [contract](contract.md). The
 feature document
 [Kernel root and the boot of the root](../../../features/kernel/root.md)
-describes what the component provides so far, the boot of the root; the
-operations have none yet.
+describes the boot of the root, and
+[System-call dispatch and load validation](../../../features/kernel/dispatch.md)
+the staging of a segment; the other operations have none yet.
 
 ## Sources
 
@@ -199,10 +201,11 @@ creation right has been deleted, except for a grant whose source has been
 deleted or whose object has been released, for which the creator discards
 the staging and begins again.
 
-- **Examples.** None: no feature document covers the operations yet.
-- **Entry points.** `creation::spawn_begin`, `creation::spawn_segment`,
-  `creation::spawn_grant`, `creation::spawn_commit` and
-  `creation::spawn_abort` (planned).
+- **Examples.** None: no feature document has an example of a staged
+  creation yet.
+- **Entry points.** `creation::spawn_segment` and, planned,
+  `creation::spawn_begin`, `creation::spawn_grant`,
+  `creation::spawn_commit` and `creation::spawn_abort`.
 - **Contract.** [Child processes](contract.md#child-processes) and
   [Rights](contract.md#rights).
 - **Specification.** [CREA-R04](specification.md#crea-r04).
@@ -228,10 +231,11 @@ an image of which no segment is accepted creates no child; after the commit
 of an image that is accepted, every page holds the bytes and the kind of the
 rules, the stack reads 0, and the child runs its entry on QEMU virt.
 
-- **Examples.** None: no feature document covers the operations yet.
-- **Entry points.** `creation::spawn_segment` and `creation::spawn_commit`
-  (planned), and `creation::acknowledge`, which gives the plans of a commit
-  once `spawn_commit` exists.
+- **Examples.** Those of the segments of an image in the
+  [feature document](../../../features/kernel/dispatch.md#examples).
+- **Entry points.** `creation::spawn_segment` and, planned,
+  `creation::spawn_commit`, and `creation::acknowledge`, which gives the
+  plans of a commit once `spawn_commit` exists.
 - **Contract.** [Child processes](contract.md#child-processes).
 - **Specification.** [CREA-R05](specification.md#crea-r05).
 - **Proof path.** The planned target [`creation`](proof.md#creation).

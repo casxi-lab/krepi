@@ -130,8 +130,8 @@ all of which are planned.
 
 The last ten rows, lines 120 to 129 of this page, are no entries of the
 component. They are the functions of the module `ipc_rig` of `krepi-kernel`,
-a test composition: while `creation` has the boot of the root alone and
-`dispatch` does not exist, they compose
+a test composition: while `creation` has only the boot of the root and
+`spawn_segment`, and `dispatch` does not exist, they compose
 entries of the [objects](../../objects-capabilities/objects/contract.md#entry-points),
 [capabilities](../../objects-capabilities/capabilities/contract.md#entry-points)
 and [waits](../waits/contract.md#entry-points) components and of this page for
