@@ -7,6 +7,7 @@ use super::bench::{Bench, Given, NOW, PENDING, SVC, WAKE, handle, svc};
 use super::*;
 use crate::address_space::{EL0_END, EL0_START};
 use crate::creation::tests::{Registers, THREAD};
+use crate::loader::{Plan, Segment};
 use crate::waits;
 
 /// The numbers of the operations.
@@ -87,6 +88,29 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         assert_eq!(bench.fixture.state(), expected, "{number:#x}");
         assert!(bench.records() == records, "{number:#x}");
     }
+}
+
+/// The five argument registers of `spawn_segment` reach the fields of their names
+/// in the plan of the caller. No two values are equal, and with the offset in the
+/// place of the bytes of the file or of memory the segment would be accepted too,
+/// so that only its fields show such an exchange.
+#[test]
+fn each_register_of_a_segment_reaches_its_field_of_the_plan() {
+    let mut bench = Bench::started();
+    bench.fixture.stage(Plan::new(3, 0x7000, 0x4000));
+    let arguments = [0x2000, 0x1000, 0x40_2000_4000, 0x3000, 6];
+    let given = bench.call(7, SPAWN_SEGMENT, &arguments, NOW);
+    assert_eq!(given, Given::Returns(7, 260));
+    assert_eq!(bench.results(7), [0; 6]);
+    let segment = Segment {
+        offset: 0x2000,
+        file_bytes: 0x1000,
+        address: 0x40_2000_4000,
+        memory_bytes: 0x3000,
+        flags: 6,
+    };
+    let plan = bench.fixture.state().plans[3].expect("a plan");
+    assert_eq!(plan.held(), [segment]);
 }
 
 /// A segment beyond the number that the limits allow has the status of a quota of

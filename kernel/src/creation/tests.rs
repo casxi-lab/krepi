@@ -426,7 +426,7 @@ pub(crate) struct State {
     /// The cursor of each process.
     cursors: Vec<Option<Place>>,
     /// The plan that each process has staged.
-    plans: Vec<Option<loader::Plan>>,
+    pub(crate) plans: Vec<Option<loader::Plan>>,
     /// The saved context of each thread.
     pub(crate) contexts: Vec<Registers>,
     /// The tables in use of each segment.

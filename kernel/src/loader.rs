@@ -38,7 +38,7 @@ mod limits;
 mod segment;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// The start of the image window of every child, the start of the second half
 /// of the first 1 GiB slot of the EL0 window, just after the bundle window.

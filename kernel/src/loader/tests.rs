@@ -70,6 +70,14 @@ const fn seg(offset: u64, file_bytes: u64, address: u64, memory_bytes: u64, flag
     }
 }
 
+impl Plan {
+    /// The segments of the plan, for the tests of the module `dispatch`. Only
+    /// this test module defines it.
+    pub(crate) fn held(&self) -> &[Segment] {
+        &self.segments[..self.count]
+    }
+}
+
 /// The plan of the image of the fixtures, whose entry holds `file_bytes`
 /// bytes.
 fn image(file_bytes: u64) -> Plan {

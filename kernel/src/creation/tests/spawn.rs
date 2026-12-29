@@ -47,8 +47,13 @@ impl Fixture {
     pub(crate) fn staged() -> Fixture {
         let mut fixture = Fixture::booted();
         fixture.complete();
-        staging::set_plan(fixture.root.slots, ROOT.slot, IMAGE_PLAN);
+        fixture.stage(IMAGE_PLAN);
         fixture
+    }
+
+    /// Stages the plan as that of the creation of the root.
+    pub(crate) fn stage(&mut self, plan: Plan) {
+        staging::set_plan(self.root.slots, ROOT.slot, plan);
     }
 
     /// Calls `spawn_segment` for the root.
