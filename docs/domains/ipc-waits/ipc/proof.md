@@ -680,17 +680,18 @@ Its proofs and its budget:
   and the parts of a target have at most 7,200 s in all. The number of
   parts is the least for which no part takes more than 1,440 s: with three,
   the slowest would take about 1,606 s, by the times of the mutants. In the
-  three runs, at one commit, part 1 took TO BE MEASURED, part 2 TO BE
-  MEASURED, part 3 TO BE MEASURED, and part 4 TO BE MEASURED, so their
-  budgets are 1,800 s each. An earlier run took 1,452 s in one part of
-  another split, which was not registered. The target is so at each of its
-  limits, four parts and 7,200 s in all: a proof or a mutant that adds much
-  to a part calls for another division of the mutants, fewer of them or a
-  second target. The lane `ipc` holds the modules of the statement side of
-  the component and of its proofs, those of the refinement among them, with
-  the default budget of 2,400 s; in these runs and the earlier one it took TO
-  BE MEASURED. The replay of the 345 cases of the vector file takes a few
-  seconds on a Darwin host.
+  three runs, at one commit, part 1 took 1,297 s, 1,341 s and 865 s, part 2
+  took 1,429 s, 1,315 s and 1,404 s, part 3 took 1,344 s, 1,331 s and 1,345
+  s, and part 4 took 846 s, 1,336 s and 1,279 s, so their budgets are 1,800 s
+  each. An earlier run took 1,452 s in one part of another split, which was
+  not registered. The target is so at each of its limits, four parts and
+  7,200 s in all: a proof or a mutant that adds much to a part calls for
+  another division of the mutants, fewer of them or a second target. The lane
+  `ipc` holds the modules of the statement side of the component and of its
+  proofs, those of the refinement among them, with the default budget of
+  2,400 s; in these runs and the earlier one it took 1,004 s to 1,445 s. The
+  replay of the 345 cases of the vector file takes a few seconds on a Darwin
+  host.
 
 ## Trusted boundary
 

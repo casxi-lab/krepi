@@ -1081,27 +1081,25 @@ measured: `qualification`, `lane/<name>` for a lane of the [lanes](#lanes),
 or `target/<name>/<i>` for a part of a registered target, each named as its
 receipt names its part. It is written by hand from the receipts of runs on a
 standard `ubuntu-24.04-arm` runner, never by a run. The entries are those of
-the runs that measured the parts. In `verification/shards.json` those for its
-eleven lanes, the four parts of `ipc` and the two parts of `waits` come from
-four manual runs of the gate at two commits of a measuring branch that let
-the gate run by hand on a branch other than `main`, each from the run in
-which it took the most seconds: the parts of `ipc` from the three at the
-second commit, which divides their mutants as they are registered, and the
-others from all four, since the commits do not differ in what these parts do.
-That for `qualification` comes from the first, whose source mutants read its
-receipt, of three earlier such runs, at the commit of another measuring
-branch. The part of `capabilities` comes from the second of three earlier
-such runs, at the commit of a measuring branch that gave that part a budget
-of 3,300 s, the shard limit. The parts of `budget-ledger`, `context` and
-`objects` each come from an earlier manual run of the gate in three attempts,
-at the one commit of a measuring branch that gave that part a budget of 3,300
-s and let the gate run by hand on a branch other than `main`, from the
-attempt in which it took the most seconds, the second for `context` and the
-third for `budget-ledger` and `objects`. The two parts of each of the targets
-`fdt` and `page-tables` come from three earlier whole runs of the gate by
-hand at the one commit of a measuring branch that gave each of those parts a
-budget of 3,300 s, each from the run in which it took the most seconds. The
-plan of the calibration target has `qualification`, the lanes
+the runs that measured the parts. In `verification/shards.json` those for
+`qualification`, its eleven lanes, the four parts of `ipc` and the two parts
+of `waits` come from four manual runs of the gate at two commits of a
+measuring branch that let the gate run by hand on a branch other than `main`,
+each from the run in which it took the most seconds: the parts of `ipc` from
+the three at the second commit, which divides their mutants as they are
+registered, and the others from all four, since the commits do not differ in
+what these parts do. The part of `capabilities` comes from the second of
+three earlier such runs, at the commit of a measuring branch that gave that
+part a budget of 3,300 s, the shard limit. The parts of `budget-ledger`,
+`context` and `objects` each come from an earlier manual run of the gate in
+three attempts, at the one commit of a measuring branch that gave that part a
+budget of 3,300 s and let the gate run by hand on a branch other than `main`,
+from the attempt in which it took the most seconds, the second for `context`
+and the third for `budget-ledger` and `objects`. The two parts of each of the
+targets `fdt` and `page-tables` come from three earlier whole runs of the
+gate by hand at the one commit of a measuring branch that gave each of those
+parts a budget of 3,300 s, each from the run in which it took the most
+seconds. The plan of the calibration target has `qualification`, the lanes
 `lane/calibration` and `lane/lease`, the three parts of `calibration`,
 `target/calibration/1` to `target/calibration/3`, and the part of `lease`,
 `target/lease/1`, all of one run; a unit test holds it to these parts and to
