@@ -427,11 +427,11 @@ Its proofs and its budget:
   more than 1,440 s: at the pace of the first three runs one part of all 30
   would take 1,850 s to 2,360 s. In these part 1 took 844 s, 1,195 s and
   1,276 s and part 2 1,188 s, 846 s and 1,282 s. Since then the gate reads
-  the Lean sources by more rules before it builds the proofs of a part, 48 s
-  to 49 s and not about 3 s, and part 1 prints the terms, 18 s to 19 s. In
-  the four runs since, part 1 took 1,327 s, 1,355 s, 1,321 s and 1,285 s and
-  part 2 took 1,302 s, 1,241 s, 1,298 s and 1,241 s. So each has a budget of
-  1,800 s. The lane `waits` holds the modules of the statement side of the
+  the Lean sources by more rules before it builds the proofs of a part, about
+  48 s and not about 3 s, and part 1 prints the terms, 18 s to 19 s. In the
+  four runs since, part 1 took 1,327 s, 1,355 s, 1,321 s and 1,285 s and part
+  2 took 1,302 s, 1,241 s, 1,298 s and 1,241 s. So each has a budget of 1,800
+  s. The lane `waits` holds the modules of the statement side of the
   component and of its proofs, those of the refinement among them, with the
   budget of 2,400 s; it took 858 s to 900 s in the first three runs and 708 s
   to 1,011 s in the four. It imports the specifications, with their

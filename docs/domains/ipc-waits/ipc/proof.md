@@ -679,7 +679,7 @@ Its proofs and its budget:
   up to a minute, at most 1,800 s and at least 1.25 times those seconds,
   and the parts of a target have at most 7,200 s in all. The number of
   parts is the least for which no part takes more than 1,440 s: with three,
-  the slowest would take about 1,606 s, by the times of the mutants. In the
+  the slowest would take about 1,600 s, by the times of the mutants. In the
   three runs, at one commit, part 1 took 1,297 s, 1,341 s and 865 s, part 2
   took 1,429 s, 1,315 s and 1,404 s, part 3 took 1,344 s, 1,331 s and 1,345
   s, and part 4 took 846 s, 1,336 s and 1,279 s, so their budgets are 1,800 s
