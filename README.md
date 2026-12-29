@@ -21,7 +21,7 @@ space, with only the capabilities that the system grants them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
-  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context, ledger, capabilities, ipc and waits proved under the premises of their proof paths, that of ipc also under assumptions on waits and scheduler; dispatch and loader with a proved specification and no code yet; scheduler with code tested on the host and on QEMU virt and no specification yet; creation with a proved specification and code of the boot of the root alone, tested and not proved; the kernel root with code, tested, and no specification; the others planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
+  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context, ledger, capabilities, ipc and waits proved under the premises of their proof paths, that of ipc also under assumptions on waits and scheduler; loader, vm and the decoding of dispatch with a proved specification and no code yet; scheduler with code tested on the host and on QEMU virt and no specification yet; creation with a proved specification and code of the boot of the root alone, tested and not proved; the kernel root with code, tested, and no specification; lifecycle planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
 </picture>
 
 krepi is at an early stage, and it is not a verified kernel. It boots on
@@ -164,18 +164,19 @@ Where each component stands:
 | Address spaces (`address_space`) | ASIDs, the table pool, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
 | IPC (`ipc`) | Endpoints, calls, receives and one-shot replies, the transfer of a capability with a message and the loan of a budget | The code refines its specification under the premises of its [proof path](docs/domains/ipc-waits/ipc/proof.md) and under assumptions on five functions of the waits, which the proof of the waits covers on its own copy of the definitions, with a check that both state the same, and on three of the scheduler, which no theorem proves; three theorems, under all eight assumptions, follow budgets, the outcome of a wait and a revocation over a whole transaction. Tested on the host, with one call on QEMU virt; no system call reaches it |
 | Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | The code refines its specification under the premises of its [proof path](docs/domains/ipc-waits/waits/proof.md); the constructors of its state and the function that gives the endpoint of a source are open obligations. Tested on the host, with three waits on QEMU virt; no system call reaches it |
-| System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification and its properties proved; no code yet |
+| System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification of the decoding and its properties proved, none yet of the entries that compose; no code yet |
 | Loader validation (`loader`) | The kernel's validation of a program image that the EL0 loader loaded | Specification and its properties proved; no code yet |
 | Process creation (`creation`) | The boot of the first process, the root; the creation of objects and of child processes by a program comes later | Specification and its properties proved; the boot of the root has code, tested on the host and on QEMU virt, and is not proved |
-| VM and process lifecycle | The rest of the kernel's mechanisms | Requirements and contracts written |
+| Virtual memory (`vm`) | The private memory of a process: the regions of its VM window, the page pool and the limits of commits | Specification and its properties proved; no code yet |
+| Process lifecycle (`lifecycle`) | The exit, the faults and the kill of a process, and the release of what it holds | Requirements and contract written |
 | Kernel root (`KernelRoot`) | The state that the entries of the core share | Written, with the state of the components that have code, and tested; not proved |
 
 All code outside the eight proved targets is unverified. Each privileged
 site that no proof covers yet, such as `unsafe` code, assembly, MMIO and
 register state, is listed as an open obligation in
 [`verification/open.json`](verification/open.json) with the proof that is
-to close it. The tag `v0.1.0-dev.2` marks the latest checkpoint; its notes
-(`git show v0.1.0-dev.2`) list what was proved then and the CI runs that
+to close it. The tag `v0.1.0-dev.3` marks the latest checkpoint; its notes
+(`git show v0.1.0-dev.3`) list what was proved then and the CI runs that
 show it.
 
 The serial output of the QEMU virt default image in CI, at commit
