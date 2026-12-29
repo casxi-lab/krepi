@@ -241,7 +241,9 @@ not to `waits`: a new notification already has its initial state
   given its result. It is `pub` for the boot wiring, which
   composes the first return of the root with it
   ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)),
-  and gives no other part of the kernel root.
+  and for the test images `root-boot` and `dispatch`, which find the saved
+  context of the root's thread with it before the first return and at each entry
+  from EL0. It gives no other part of the kernel root.
   [Open obligations](#open-obligations) lists its file.
 - **The size of the kernel root.** In the image `root-boot` of QEMU virt, as
   it is linked, `SlotTables` takes 451,696 bytes of `.bss`, since an empty

@@ -503,9 +503,9 @@ component and the bounds of the
   process, end the caller's thread, which gets no result and never runs
   again; a call that halts the system gets none either.
 - **A refused context.** When `set_return_registers` finds that the saved
-  context fails `validate`, it writes nothing, and the return refuses the
-  context too ([The return](#the-return)); the operation of the call has taken
-  effect.
+  context fails `validate`, it writes nothing, and the return that chooses the
+  thread refuses the context too ([The return](#the-return)); the operation of
+  the call has taken effect.
 - **Outcomes.** The outcomes that the contracts of the operations write as
   results, such as `Timeout`, `Revoked` and `PeerClosed`, are results of an
   accepted call, not refusals. The dispatch gives each outcome of a wait the
@@ -810,9 +810,9 @@ and the dispatch gives the halt itself: for a user fault and for a refused
 context, of whatever process, and when a premise of the core does not hold.
 These premises are that an exception has a class and arrives while a thread has
 a scheduler dispatch; that a current or chosen thread has a process, an address
-space and a segment of the table pool; and that no transaction that belongs to
-no call fails ([Check and execute](#check-and-execute)). A normal build does not
-break them.
+space and a segment of the table pool; that the constants of the EL0 window give
+bounds; and that no transaction that belongs to no call fails
+([Check and execute](#check-and-execute)). A normal build does not break them.
 
 ## Load validation
 
@@ -1237,7 +1237,7 @@ and the saved `elr` of the saved context of the current thread, and, planned,
 the current thread in the record of the CPU, each after the write-back of the
 transaction that decides it, and none of them changes anything else: a
 refused saved context makes `set_return_registers` write nothing, and the
-return then refuses it too ([Results](#results)).
+return that chooses its thread refuses it too ([Results](#results)).
 
 | Entry | Checks before the first write | Write set | Writes after the write-back |
 | --- | --- | --- | --- |
@@ -1410,8 +1410,9 @@ contracts.
   chooses again at its wake; a transaction of an operation that fails leaves the
   settlements before it; and a user fault, a refused context and each broken
   premise of [The halt](#the-halt) give the halt, but for a failure of `choose`,
-  which no state gives at a return. With the operations that give
-  plans (planned), a host double executes the plans: a commit of the VM
+  which no state gives at a return, and for the bounds of the EL0 window, which
+  are constants that a test checks. With the operations that give plans
+  (planned), a host double executes the plans: a commit of the VM
   component gives its plans one at a time through `entry` and `resume`; a commit
   of a child gives its plans and copies in their order; a kill gives the release
   plan, the reset plan and the zero plans of its steps, and ends each step with
