@@ -21,7 +21,13 @@ The proof paths that the requirements name are those of the formal target
 `reply`, `settle`, `reply_deleted` and `drain_step` also take
 [assumptions](proof.md#assumptions) on functions of the waits and of the
 scheduler, which no theorem of this target proves; the target `waits` proves
-the propositions of those on the waits, of its own generated definitions.
+the propositions of those on the waits, of its own generated definitions, and
+the registry names them as
+[premises](../../../formal-verification.md#premises). Three statements of the
+[composition](proof.md#composition), which IPC-R07, IPC-R08 and IPC-R10 name,
+are each of one transaction: one of these six entries followed by
+`IpcCopies::finish`, on the conditions that its composer gives and under all
+eight assumptions.
 
 ## Sources
 
@@ -296,7 +302,8 @@ a ninth nested delivery is refused with `LoanDepth`.
   specification.
 - **Proof path.** The formal target `ipc`, whose obligations hold the
   refinement theorem of each of these entry points
-  ([proof path](proof.md#ipc)).
+  ([proof path](proof.md#ipc)) and `LendingKeepsBudgets`, of a transaction
+  ([composition](proof.md#composition)).
 - **Evidence.** The frozen vectors `ipc-admission-3`, `ipc-lifetime-2` and
   `abi-ipc-lifecycle-3` as host tests, the host tests of lending of the
   [contract](contract.md#testing-obligations), and the vectors of loans of
@@ -328,8 +335,9 @@ a kill and a drain at the time of the deadline of the call each leave
   specification.
 - **Proof path.** The formal target `ipc`, whose obligations hold the
   refinement theorem of each of these entry points
-  ([proof path](proof.md#ipc)); the settlement of an expiry first and the
-  order of the events of one transition are the composer's
+  ([proof path](proof.md#ipc)) and `OneOutcome`, of a transaction
+  ([composition](proof.md#composition)); the settlement of an expiry first
+  and the order of the events of one transition are the composer's
   ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vectors `ipc-closure-1`, `ipc-closure-4`,
   `ipc-ordering-1`, `ipc-ordering-2`, `ipc-ordering-4`, `ipc-ordering-5`,
@@ -388,10 +396,11 @@ the capability.
 - **Specification.** [IPC-R10](specification.md#ipc-r10) of the
   specification.
 - **Proof path.** The formal target `ipc`, whose obligations hold the
-  refinement theorem of `ipc::settle` ([proof path](proof.md#ipc)); the end
-  of the pause at the removal of the capability is the composition of the
-  waits and capabilities components
-  ([not proved](proof.md#not-proved)).
+  refinement theorem of `ipc::settle` ([proof path](proof.md#ipc)) and
+  `RevocationSettles`, of a transaction
+  ([composition](proof.md#composition)); the end of the pause at the removal
+  of the capability is the composition of the waits and capabilities
+  components ([not proved](proof.md#not-proved)).
 - **Evidence.** The frozen vector `abi-ipc-authority-7` as a host test, and
   the host tests of transfer and of outcomes of the
   [contract](contract.md#testing-obligations). The scan of the pending

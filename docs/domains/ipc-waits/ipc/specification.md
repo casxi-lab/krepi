@@ -56,8 +56,8 @@ a definition there, registered in
 [`verification/statements.json`](../../../../verification/statements.json)
 with its theorem below
 [`verification/Krepi/Proofs/Ipc/`](../../../../verification/Krepi/Proofs/Ipc/),
-which proves it, but for the six of `Composition`, which are planned
-([statements and proofs](../../../formal-verification.md#statements-and-proofs)).
+which proves it ([statements and
+proofs](../../../formal-verification.md#statements-and-proofs)).
 The witnesses that the specification is not vacuous are proved in
 `Witnesses` and, for the composed layer and the tokens, at the end of
 `Composed` and `Tokens` ([Witnesses](#witnesses)).
@@ -598,8 +598,7 @@ not yet apply to the calls of such a thread, nor those that take
 waits in a receive or a call is delivered; the builder of the tests gives
 each thread its own process as owner and so builds states of this
 reading. The statements of [Composition](#composition) take the process of
-each thread as a parameter and so speak of these states too; they are not
-proved yet.
+each thread as a parameter and so speak of these states too.
 Aligning the reading with those contracts, by a process of a
 thread in the objects specification or in this one, is left to the
 specifications of the creation and lifecycle components with the
@@ -676,10 +675,10 @@ that target proves.
 
 [`Composition.lean`](../../../../verification/Krepi/SpecProperties/Ipc/Composition.lean):
 one invariant of the whole state between two transactions, and six statements
-on it, registered as planned: none has a proof yet. The definitions take the
-process of the thread of each thread slot as a parameter, `own`, in the place
-of its owner, which is the process that created it. The composer gives `own`;
-no field of the state holds it, and nothing here compares it with the object
+on it, each proved. The definitions take the process of the thread of each
+thread slot as a parameter, `own`, in the place of its owner, which is the
+process that created it. The composer gives `own`; no field of the state
+holds it, and nothing here compares it with the object
 table.
 
 | Definition | States |
@@ -1122,7 +1121,8 @@ budget-ledger layer from a reachable state after the boot, whose
 conservation gives `LoansKeepBudgets`; the checks of `ledger::lend` give
 `LoanDepth` beyond `MAX_LOAN_DEPTH`, and check 4 of `receive` gives
 `ReplyPending`. That a budget has one user and that a period keeps the totals
-are the planned `SoundOneUser` and `PeriodKeepsTotals`.
+are `SoundOneUser` and `PeriodKeepsTotals`; of a transaction of the code
+`LendingKeepsBudgets` says the like ([composition](proof.md#composition)).
 
 ### IPC-R08
 
@@ -1137,8 +1137,7 @@ the vectors give it as the order of their steps, and the proof of object
 lifetimes, waits and sequential composition carries it by release 0.2
 ([not proved](proof.md#not-proved)). That a call or a receive in flight
 ends once in the transactions of the code, and that an entry which comes too
-late changes nothing, is the planned `OneOutcome`
-([proof path](proof.md#composition)).
+late changes nothing, is `OneOutcome` ([proof path](proof.md#composition)).
 
 ### IPC-R09
 
@@ -1168,7 +1167,7 @@ carried by the proof of object lifetimes, waits and sequential composition
 by release 0.2 ([not proved](proof.md#not-proved)). That no entry makes a
 thread wait in a call or a receive through the subtree of a marked
 capability, and that, once none waits through it, a step of the revocation
-deletes no capability on which one waits, are the planned `NoNewThrough` and
+deletes no capability on which one waits, are `NoNewThrough` and
 `RevokeStepSound`, and, of the transactions of the code, `RevocationSettles`
 ([proof path](proof.md#composition)).
 

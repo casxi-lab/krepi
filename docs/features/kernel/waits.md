@@ -57,6 +57,8 @@ theorems:
   - Krepi.Proofs.Waits.Refinement.Settled.waitSetsLinked
   - Krepi.Proofs.Waits.Refinement.Notices.bootNoticesCurrent
   - Krepi.Proofs.Waits.Refinement.Notices.stepNoticesCurrent
+  - Krepi.Proofs.Waits.Refinement.Notices.releaseKeepsNotices
+  - Krepi.Proofs.Waits.Refinement.Notices.occupyKeepsNotices
 related:
   - krepi.kernel.capabilities
   - krepi.kernel.context
@@ -633,17 +635,17 @@ the thread, once. The next wait of the thread on its wait set blocks.
   [proof path](../../domains/ipc-waits/waits/proof.md#premises). Five more
   state of `begin`, `deliver`, `complete`, `source_ready` and
   `Completion::write` what the proof target `ipc` ([IPC](ipc.md#verification))
-  [assumes](../../domains/ipc-waits/ipc/proof.md#assumptions) of its own
-  copies of them, two what the records of a state in which the invariants hold
-  read as, and two that a premise of seven entries holds after the boot and
-  after each write entry. The gate builds and audits the theorems and runs the
-  registered mutants of the target, which the proofs reject. The statements of
-  the component are proved but for two, which are planned: that the premise
-  stays when a notification slot is released with an empty queue or is
-  occupied. The target `ipc` proves the
-  function that reads a wait and those that write back and drop the copies. No
-  theorem covers the constructors of the state and of the copies, `Waits::new`
-  and `WaitCopies::new`; `Source::endpoint`; the functions of `ipc_rig`; or the
+  takes as [premises](../../domains/ipc-waits/ipc/proof.md#assumptions) on
+  its own copies of them, two what the records of a state in which the
+  invariants hold read as, and four that a premise of seven entries holds
+  after the boot and stays after each write entry, a release of a
+  notification with an empty waiter queue and an occupation of its slot. The
+  gate builds and audits the theorems and runs the registered mutants of the
+  target, which the proofs reject. The statements of the component are
+  proved. The target `ipc` proves the function that reads a wait and those
+  that write back and drop the copies. No theorem covers the constructors of
+  the state and of the copies, `Waits::new` and `WaitCopies::new`;
+  `Source::endpoint`; the functions of `ipc_rig`; or the
   composition of the entries by their callers, which are open obligations. The
   qualification crate has cases for the [code
   shapes](../../domains/ipc-waits/waits/proof.md#code-shapes) that the proof

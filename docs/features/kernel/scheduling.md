@@ -582,18 +582,18 @@ runs H with the deadline 17.
   specification of the component and its statements are proved. The proof
   target `ipc` ([IPC](ipc.md#verification)) proves `ledger::charge_if` (the
   charge of `ledger::charge` as the scheduler makes it),
-  `ledger::check_loan_depth` and the write-back of the copies,
-  `Ledger::commit`. No theorem covers the drop of the copies,
-  `Ledger::discard`, or the composition of the entries by their callers,
-  which are open obligations.
+  `ledger::check_loan_depth`, the write-back of the copies,
+  `Ledger::commit`, and their drop, `Ledger::discard`. No theorem covers the
+  composition of the entries by their callers, an open obligation.
 - **Proofs, scheduler.** The scheduler has no specification and no target
-  yet. The target `ipc` proves the write-back of its copies,
-  `RunQueues::commit`, and the read of the copy of the record of the CPU,
-  `record` of `copies.rs`, and assumes what it needs of `block`, `enqueue`
-  and `requeue`; no theorem covers the rest. The statics, the masking and the
-  init stack of `percpu`, the functions of `scheduling_rig`, the conversion
-  of `timer` and the calls of `percpu::install` by the boards are open
-  obligations of [`verification/open.json`](../../../verification/open.json).
+  yet. The target `ipc` proves the write-back and the drop of its copies,
+  `RunQueues::commit` and `RunQueues::discard`, and the read of the copy of
+  the record of the CPU, `record` of `copies.rs`, and assumes what it needs
+  of `block`, `enqueue` and `requeue`; no theorem covers the rest. The
+  statics, the masking and the init stack of `percpu`, the functions of
+  `scheduling_rig`, the conversion of `timer` and the calls of
+  `percpu::install` by the boards are open obligations of
+  [`verification/open.json`](../../../verification/open.json).
 - **QEMU.** The default image of `cargo xtask qemu-boot` installs the
   per-CPU record at each of its boots. Its case `budget-schedule` runs
   three spinning threads of the three classes on QEMU virt until it has

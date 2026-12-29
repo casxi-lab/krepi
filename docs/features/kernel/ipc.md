@@ -48,6 +48,10 @@ theorems:
   - Krepi.Proofs.Ipc.Refinement.Endpoints.hasCall
   - Krepi.Proofs.Ipc.Refinement.Ledger.ledgerChargeIf
   - Krepi.Proofs.Ipc.Refinement.Ledger.ledgerAvailable
+  - Krepi.Proofs.Ipc.Refinement.Finish.finish
+  - Krepi.Proofs.Ipc.Refinement.Composition.lendingKeepsBudgets
+  - Krepi.Proofs.Ipc.Refinement.Composition.oneOutcome
+  - Krepi.Proofs.Ipc.Refinement.Composition.revocationSettles
 related:
   - krepi.kernel.capabilities
   - krepi.kernel.context
@@ -450,17 +454,31 @@ free slot 4 blocks.
   `receive`, `reply`, `settle`, `reply_deleted` and `drain_step` also take
   [assumptions](../../domains/ipc-waits/ipc/proof.md#assumptions) on the
   functions of the waits and of the scheduler that the entry calls, among
-  eight in all, which no theorem of the target proves; the target `waits`
-  proves the propositions of the five on the waits of its own generated
-  definitions ([Waits](waits.md#verification)). The gate builds and audits the
+  eight in all. The five on the waits it takes as premises of the registry,
+  which restate what the target `waits` proves of its own generated
+  definitions ([Waits](waits.md#verification)): the gate checks that both
+  targets register the same propositions, and no theorem says that the two
+  generated copies agree; the three on the scheduler no theorem proves. Four
+  more are of the
+  [composition](../../domains/ipc-waits/ipc/proof.md#composition): that
+  `IpcCopies::finish` writes a write set back or discards it; and three of
+  one of the six write entries other than `init_endpoint` followed by
+  `finish`, whether the transaction is done or not: that it moves no amount
+  of a budget and leaves each budget at most one user; that a wait ends at
+  most once and with one outcome; and that it puts no thread into the subtree
+  of a revocation, from which a settlement with `Revoked` at the first entry
+  of the wait in it takes its thread and no other when it is done. The three
+  hold on the conditions that the caller gives for each transaction, which
+  the page lists, and under all eight assumptions, so also under the three on
+  the scheduler that no theorem proves; `finish` takes the one on
+  `Completion::write`. The gate builds and audits the
   theorems and runs the registered mutants of the target, which the proofs
-  reject. The statements of the component are proved but for ten, which are
-  [planned](../../domains/ipc-waits/ipc/proof.md#composition): that of `finish`
-  and nine for the composition of the entries. No
-  theorem covers the end of a write set, `IpcCopies::finish` with the function
-  `discard` of `transaction.rs`, which only it calls; the constructors of the
-  state and of the copies; the functions of `ipc_rig`; or the composition of
-  the entries by their callers, which are open obligations.
+  reject. The statements of the component are proved. No theorem on the code
+  covers the constructors of the state and of the copies; the functions of
+  `ipc_rig`; `init_endpoint` followed by `finish`; or how the callers compose
+  a transaction, what they do between two of them and a write set that holds
+  more than one entry or items of other components, which are open
+  obligations.
 - **QEMU.** The case `budget-schedule` of `cargo xtask qemu-boot` makes one
   call through the test composition, after its periods of scheduling: the
   control thread waits in a receive, the call of the interactive thread reaches
