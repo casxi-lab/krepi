@@ -107,7 +107,9 @@ pub enum CreationError {
     /// A capability table with fewer slots than the root has fixed ones.
     RootSlots,
     /// An `acknowledge` whose process has no cursor, or storage of the lower
-    /// tables without the segment of the process.
+    /// tables without the segment of the process. `spawn_segment` gives it only
+    /// for a result that the step of a segment does not have, so no call gets
+    /// it there.
     InvalidState,
     /// An error of the objects component.
     Object(ObjectError),
@@ -360,7 +362,10 @@ pub fn acknowledge<'s>(
 /// staged. The checks are those of the step of a segment of
 /// [`loader::validate`], whose errors it gives as they are (`Loader`), with
 /// `NotStaged` for a caller whose staging record is empty or holds a cursor.
-/// It ends its write set itself, and after any error the plan is as it was.
+/// The entry does not resolve `caller`: the dispatch is to pass the process of
+/// the running thread, and the record is that of the slot, none for a slot
+/// beyond the table. It ends its write set itself, and after any error the
+/// plan is as it was.
 // Called by the module dispatch, which is planned.
 #[allow(dead_code)]
 pub(crate) fn spawn_segment(

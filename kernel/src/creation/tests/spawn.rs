@@ -128,7 +128,8 @@ fn the_write_set_of_a_segment_is_the_process_slot_of_its_caller() {
 
 /// A caller whose record is empty has staged nothing, and neither has one
 /// whose record holds a cursor, whatever the plan beside it, or a slot without
-/// a record; the end of the boot empties the plan too.
+/// a record; after the end of the boot no plan is staged, though one lay beside
+/// the cursor.
 #[test]
 fn ex3_a_caller_without_a_staged_creation_is_refused() {
     let mut fixture = Fixture::new();

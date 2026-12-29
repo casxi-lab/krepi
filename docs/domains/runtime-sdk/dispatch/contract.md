@@ -799,9 +799,9 @@ within a place the order of the lists below.
   ELF program header, so that the runtime of EL0 passes them as it reads
   them.
 - **None.** A plan of none, which the creation component passes when the
-  staging record of its caller is empty, is refused with `NotStaged` at the
-  first check of object state of a segment step and of a commit step,
-  after the checks of form.
+  staging record of its caller is empty or holds a cursor, is refused with
+  `NotStaged` at the first check of object state of a segment step and of a
+  commit step, after the checks of form.
 - **The limits.** `loader::Limits` holds the seven fields of the loading
   part, and `loader::Boot` the facts of the boot that the step `Limits`
   checks them with. That step makes six checks, in this order, each with
@@ -1078,7 +1078,7 @@ The dispatch refuses a call with three statuses of the ABI, which the
 | `Overlap` | A segment that shares a page with a segment of the plan | `validate`, segment step | Object state, after `Truncated` |
 | `Capacity` | A plan that holds `image_segments` or `MAX_SEGMENTS` segments, at a segment; a plan without a segment, at a commit | `validate`, segment and commit steps | The caller's quota, first, at a segment; object state, after `NotStaged`, at a commit |
 | `PrivatePages` | Private pages of the image beyond `image_private_pages`: those of its RW segments at a segment, with the stack at a commit | `validate`, segment and commit steps | The caller's quota, last |
-| `InvalidConfiguration` | A record shorter than 92 bytes; a field of 0 or above its hard limit; an initial stack that leaves no page of the window to the segments or exceeds the private pages of an image | `validate`, step `Limits` | At boot, after the checks of the VM part |
+| `InvalidConfiguration` | A record shorter than 92 bytes; a field of 0 or above its hard limit; an initial stack that leaves no page of the window to the segments or exceeds the private pages of an image | `validate`, step `Limits` | At boot, after the checks of the object part and those of the VM part (planned) |
 | `WindowTables` | An image window whose tables, with those of the VM window, exceed the tables that the lower kernel set leaves | `validate`, step `Limits` | At boot, after `InvalidConfiguration` |
 | `RootPrivatePages` | A `root_private_pages` below the root's private pages | `validate`, step `Limits` | At boot, after `WindowTables` |
 | `BundleLimits` | A boot bundle with more pages than `bundle_pages` or more entries than `bundle_entries` | `validate`, step `Limits` | At boot, last |

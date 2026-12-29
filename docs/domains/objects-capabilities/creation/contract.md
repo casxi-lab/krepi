@@ -509,9 +509,9 @@ access `flags`.
 
 - **Checks.** `loader::validate(plan, step, limits)`, a function
   of the loading component that writes nothing, with the plan of the staging
-  record, none when the record is empty, the step of a segment and the
-  limits of the loading part of the capacity record, which the kernel root
-  keeps. Its checks of the form
+  record, none when the record is empty or holds a cursor, the step of a
+  segment and the limits of the loading part of the capacity record, which
+  the kernel root keeps. Its checks of the form
   of the segment come first; a plan of none is refused with `NotStaged` at
   the first place of object state; its other checks of object state, the
   range within the image and no page shared with a staged segment, and of
@@ -520,6 +520,9 @@ access `flags`.
   [loading component](../../runtime-sdk/dispatch/contract.md#segments)
   fixes them. The errors of `spawn_segment` are those of `validate` in its
   order, and `NotStaged`.
+- **Caller.** The entry does not resolve the reference of its caller: the
+  dispatch passes that of the process of the running thread (planned), and
+  the staging record is the one of the slot that the reference names.
 - **Write.** 1 item: the caller's process slot, whose plan gains the
   segment. The result is `ok`.
 
