@@ -74,7 +74,7 @@ rules serve, with its evidence, is in the [requirements](requirements.md). The
 ## Entry points
 
 The entries of the core are in the module `capabilities` of
-`krepi-kernel`. Four of them are operations of the ABI inventory (planned),
+`krepi-kernel`. Four of them are operations of the ABI inventory,
 in its production range: `copy`, `derive`, `close` and `revoke`, each
 with the handles and slots of the caller's own table as arguments. Their
 operation numbers and the numeric values of their errors belong to the

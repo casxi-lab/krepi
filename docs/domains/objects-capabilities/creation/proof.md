@@ -525,7 +525,10 @@ that record the outcome of the shape in
    reference and no array of `Option`. Whether a cursor is held and whether a
    plan is staged are two fields of their own, from which the state of the
    record is read, and an empty record is zero in every byte, so that the table
-   of the records lies in zeroed storage of the image.
+   of the records lies in zeroed storage of the image. The empty record is a
+   constant whose initializer calls the `const fn` `Plan::new`, and it is
+   written whole into the slot (`constant-from-const-fn`, which the
+   qualification of the gate is the first to extract).
 8. **The order of the writes of a creation.** The writes of the first write set
    of a creation are made on the copies, so their order is free where an entry
    reads what another has written, and the specification fixes the state after

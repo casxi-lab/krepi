@@ -910,7 +910,8 @@ carries it:
   [page-tables](../page-tables/specification.md#ownership) component, and the
   boot wiring calls it.
 - **Values of the interface.** The operation numbers, the registers and the
-  numeric values of the errors belong to the ABI inventory (planned), and the
+  numeric values of the errors belong to the ABI inventory, which is to hold
+  these operations (planned), and the
   time that a step takes is not stated.
 
 ### Vector notation
@@ -1334,6 +1335,6 @@ column names. The carriers are these:
   of the destruction, and to align them with the steps `reset` and `kernel` and
   with the calls of `revoke_step` here.
 - The operation numbers, their registers and the values of the errors come from
-  the ABI inventory (planned).
+  the ABI inventory, which is to hold these operations (planned).
 - The vectors come from the prototype tree at the commit of the contract's
   [legacy test vectors](contract.md#legacy-test-vectors).

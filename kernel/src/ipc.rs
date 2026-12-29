@@ -246,7 +246,7 @@ pub(crate) enum DrainResult {
     Drained(ObjectRef),
 }
 
-/// The codes that the inventory of the ABI (planned) gives the outcomes of a
+/// The codes that the inventory of the ABI gives the outcomes of a
 /// wait, for the register `x0` of its results.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Codes {

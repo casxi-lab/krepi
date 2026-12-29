@@ -166,8 +166,8 @@ returns at once, or `Blocked`. An `Outcome` is `Success` with five values,
 `Revoked` with the entry that is revoked and the positions of a wait set, or
 `Cancelled`. The word that a wait takes is the first of the five values. The
 report of a wait set takes two, the ready and the removed positions, with the
-bit $i$ for the position $i$, until the inventory of the ABI (planned) fixes
-their encoding. Every error is one of `WaitsError`: `InvalidBits`,
+bit $i$ for position $i$, until the ABI inventory has the operation (planned)
+and its encoding. Every error is one of `WaitsError`: `InvalidBits`,
 `InvalidPosition`, the errors of a [lookup](capabilities.md#interface) with
 their names, from `InvalidHandle` to `TransferPending`, `DuplicateSource`,
 `PositionOccupied`, `PositionEmpty`, `EmptyWaitSet`, `GenerationExhausted` and

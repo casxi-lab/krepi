@@ -587,7 +587,8 @@ registered as formal.
   ([entry points](contract.md#entry-points)), and no theorem of the target
   compares the two.
 - **Results at EL0.** The numbers of the operations and of the errors and the
-  registers of the results belong to the ABI inventory (planned), and their
+  registers of the results belong to the ABI inventory, which is to hold these
+  operations (planned), and their
   write to the dispatch.
 - **Faults.** The outcome of each fault-injection point of a test build is a
   host test; the specification states one armed point for each operation.

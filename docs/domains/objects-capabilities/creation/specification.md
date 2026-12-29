@@ -1158,7 +1158,7 @@ names, and "the orders" their witnesses `<entry>Order`.
 
 | Sentence | Governed by | Witnesses | Tests | Vectors | Carried elsewhere |
 | --- | --- | --- | --- | --- | --- |
-| 1. The sequence of `spawn_begin`, one to `image_segments` segments, at most four grants and `spawn_commit`, with `spawn_abort`, all in registers | `ErrorsAsListed`, `CommitRechecks`, `State.WellFormed` and `State.PlanWithin` for the bounds | The successes | `StagingsAccepted` | None | Which register holds which argument: the ABI inventory (planned) |
+| 1. The sequence of `spawn_begin`, one to `image_segments` segments, at most four grants and `spawn_commit`, with `spawn_abort`, all in registers | `ErrorsAsListed`, `CommitRechecks`, `State.WellFormed` and `State.PlanWithin` for the bounds | The successes | `StagingsAccepted` | None | Which register holds which argument: the ABI inventory, which holds `spawn_segment` and is to hold the others (planned) |
 | 2. At most one creation is staged for a process, and it holds no slot, page or ASID | The type of `State.records`; `WritesWithinKeys`, `OthersProject`, `OthersProjectLedger`, `State.StagingOfLive` | `spawnBeginStaged` | `StagingsRejected` | None | - |
 | 3. The commit makes again the checks whose outcome can have changed, and creates the child and its thread in one write set, admitted and alive | `CommitRechecks`; `SpawnCommitProjects`, `SpawnCommitProjectsLedger`; `ChildStartsWithGiven`, `State.ThreadsPaired`, `State.ChildrenLinked` | The four `commitRecheck...` | `StagingsAccepted`, `StagingsRejected` | None | That the code makes one write set: the refinement |
 | 4. Criterion: a second `spawn_begin` is `Staged`, and every other call without a staging `NotStaged` | `ErrorsAsListed` | `spawnBeginStaged` and the four `...NotStaged` | `StagingsRejected` | None | - |
@@ -1270,7 +1270,8 @@ names, and "the orders" their witnesses `<entry>Order`.
   scheduler, the address spaces and the dispatch belongs to the proof of
   object lifetimes, waits and sequential composition, by release 0.2.
 - The numbers of the operations, their registers and the values of the classes
-  come from the ABI inventory (planned), and the entries of the directory from
+  come from the ABI inventory, which is to hold each operation with its code
+  (planned), and the entries of the directory from
   the [boot
   bundle](../../memory/address-space/contract.md#boot-bundle-directory).
 - The vectors come from the prototype tree at the commit of the contract's

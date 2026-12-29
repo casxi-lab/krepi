@@ -560,8 +560,8 @@ fn mask(positions: Positions) -> u64 {
     bit(positions[0], 1) | bit(positions[1], 2) | bit(positions[2], 4) | bit(positions[3], 8)
 }
 
-/// The values of a report, until the inventory of the ABI (planned) gives their
-/// encoding: the ready set, the removed set and 0 for each unused one.
+/// The values of a report, until the ABI inventory has the operation (planned)
+/// and its encoding: the ready set, the removed set and 0 for each unused one.
 pub(super) fn values_of(report: Report) -> [u64; VALUES] {
     [mask(report.ready), mask(report.removed), 0, 0, 0]
 }
