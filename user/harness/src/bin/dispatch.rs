@@ -10,7 +10,8 @@
 //! `call-state` about the kernel root, which the image checks after it. The bits
 //! of the self-check `time` are: `sleep` passed; it did not end before its
 //! deadline; the root stopped at the end of its budget and went on; and a call
-//! passed after that.
+//! passed after that. After its self-checks it makes a user fault, with which
+//! the core halts.
 
 #![cfg_attr(target_os = "none", no_std, no_main)]
 
@@ -20,7 +21,7 @@ mod root {
     use krepi_abi::status::{INVALID_ARGUMENT, INVALID_HANDLE, INVALID_STATE, OK};
     use krepi_abi::status::{UNSUPPORTED_OPERATION, UNSUPPORTED_VERSION};
     use krepi_abi::{IMAGE_BASE, VERSION, right, segment::READ};
-    use krepi_harness::{PAGE, STATE, call, check, counter, finish, svc};
+    use krepi_harness::{PAGE, STATE, call, check, counter, fault, svc};
 
     /// `x0` to `x8` of a call, and the `x0` and `x1` that it gets; `x2` to `x5`
     /// are 0 after each.
@@ -163,7 +164,7 @@ mod root {
             passes(gets(YIELD, [0; 5], [OK, 0])),
         ];
         check("time", &held);
-        finish()
+        fault()
     }
 }
 

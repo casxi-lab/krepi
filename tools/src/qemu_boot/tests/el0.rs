@@ -174,8 +174,12 @@ fn a_transcript_of_another_shape_fails() {
     let renamed = String::from_utf8(renamed)
         .unwrap()
         .replace("image=el0-processes", "image=root-boot");
-    for bad in [transcript(&fewer), transcript(&more), renamed.into_bytes()] {
-        let checks = judged(&bad);
+    let halted = String::from_utf8(transcript(&RECORDS.map(str::to_string)))
+        .unwrap()
+        .replace("CASXI_RESUMED", "CASXI_HALTED");
+    let texts = [renamed, halted].map(String::into_bytes);
+    for bad in [transcript(&fewer), transcript(&more)].iter().chain(&texts) {
+        let checks = judged(bad);
         let failed = failed(&checks);
         assert_eq!(failed.len(), 1 + 19 + 14, "{failed:?}");
         assert_eq!(failed[0], "run 1 transcript");

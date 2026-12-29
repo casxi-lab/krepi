@@ -1,11 +1,12 @@
-//! The kernel of the test images whose root the core dispatches: only they, now
-//! `root-boot` alone, whose header describes it, declare this module, from this
-//! file. Each boots the root program that has its name.
+//! The kernel of the test images whose root the core dispatches, `root-boot`,
+//! whose header describes it, and `dispatch`: only they declare this module,
+//! from this file. Each boots the root program that has its name.
 //!
 //! Feature: krepi.kernel.root
 
 use core::arch::global_asm;
 use core::mem::MaybeUninit;
+use core::sync::atomic::{AtomicU64, Ordering};
 use core::{ptr, slice};
 
 use crate::common;
@@ -13,7 +14,7 @@ use crate::el0::{self, Aligned, Boot, Call};
 use crate::stack::stack_depth;
 use krepi_arch::exception::Frame;
 use krepi_arch::{cpu, percpu};
-use krepi_kernel::address_space::{Asids, ROOT_STACK_TOP};
+use krepi_kernel::address_space::{Asids, Exception, ROOT_STACK_TOP, classify};
 use krepi_kernel::capabilities::Tables;
 use krepi_kernel::capabilities_rig;
 use krepi_kernel::creation::{Buffers, Process};
@@ -28,6 +29,13 @@ use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, 
 /// The deepest use of the stack that the self-check admits: 48 KiB of its
 /// 64 KiB.
 const STACK_LIMIT: u64 = 48 * 1024;
+
+/// The diagnostic operation that gives in `x0` the mask of the failed checks of
+/// [`state`] and in `x1` the number of the entries by an `SVC` so far.
+const STATE: u64 = 0x800e;
+
+/// The immediate of the `BRK` with which the program `dispatch` ends.
+const LAST_FAULT: u64 = 2;
 
 /// The boot bundle that the build gives the image, that of the program of its
 /// name.
@@ -63,8 +71,12 @@ static mut ROOT: MaybeUninit<Result<KernelRoot<'static>, ObjectError>> = MaybeUn
 /// buffer and counters of 0, as the module `creation` states.
 static mut BUFFERS: MaybeUninit<Buffers> = MaybeUninit::zeroed();
 
-/// The process of the root, which [`boot_root`] writes before its first return.
-static mut PROCESS: Option<Process> = None;
+/// The process of the root and the value of `TTBR0_EL1` of its first return,
+/// which [`boot_root`] writes before that return.
+static mut STARTED: Option<(Process, u64)> = None;
+
+/// The number of the entries from EL0 by an `SVC`.
+static ENTRIES: AtomicU64 = AtomicU64::new(0);
 
 // The entry of the image, the cold entry.
 global_asm!(
@@ -198,24 +210,19 @@ fn boot_root(boot: Boot<1>) -> ! {
     // and private allocation nothing else uses, and the kernel root has the
     // table pool of the same range.
     let process = unsafe { root::boot(kernel, buffers, &parts, published) };
-    let (pool, slot, generation) = process.parts();
-    let caller = capabilities_rig::Process {
-        pool,
-        slot,
-        generation,
-    };
-    let capabilities = capabilities_rig::lookup_root(kernel, caller);
     let Some(first) = kernel.first_return(process, el0::CPU) else {
         panic!("no first return of the root")
     };
+    let ttbr0 = first.ttbr0;
     uart::print(format_args!(
         "CASXI_EL0 entry={:#018x} stack={ROOT_STACK_TOP:#018x} asid={}\n",
         boot.plan.entry(),
-        first.ttbr0 >> 48
+        ttbr0 >> 48
     ));
-    common::check("root-capabilities", &capabilities);
+    let [own, thread, _] = state(kernel, process, ttbr0);
+    common::check("root-capabilities", &[own, thread]);
     // SAFETY: only the boot CPU runs, and nothing has read the static yet.
-    unsafe { PROCESS = Some(process) };
+    unsafe { STARTED = Some((process, ttbr0)) };
     irq::init();
     // SAFETY: the image calls it once, on CPU 0, the only CPU that runs, with
     // every exception masked since the cold entry; `root::boot` gave the process
@@ -224,6 +231,29 @@ fn boot_root(boot: Boot<1>) -> ! {
     // the root of the lower kernel set, on which the boot wiring of memory
     // turned the MMU on.
     unsafe { transition::first_return(kernel, buffers, boot.wired.kernel_base, process) }
+}
+
+/// The checks of the kernel root between two transitions: that each of the two
+/// handles of the root names its process and its thread, and that a first
+/// return would still get the value `ttbr0` of `TTBR0_EL1`, which the core gives
+/// only for a live process without a creation in progress.
+fn state(kernel: &mut KernelRoot<'static>, process: Process, ttbr0: u64) -> [bool; 3] {
+    let first = kernel.first_return(process, el0::CPU);
+    let same = first.is_some_and(|first| first.ttbr0 == ttbr0);
+    let (pool, slot, generation) = process.parts();
+    let caller = capabilities_rig::Process {
+        pool,
+        slot,
+        generation,
+    };
+    let [own, thread] = capabilities_rig::lookup_root(kernel, caller);
+    [own, thread, same]
+}
+
+/// Writes the self-check of the depth of the boot stack, the last of a program.
+fn check_stack() {
+    let depth = stack_depth();
+    common::check("stack-depth", &[depth != 0, depth <= STACK_LIMIT]);
 }
 
 /// The Rust entry of an exception from EL0, which `__el0_entry` calls after it
@@ -238,27 +268,37 @@ extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
 
 /// Serves the entry from EL0 at `vector` with `esr` when it is a call of the
 /// harness, whose registers are in the saved context of the root's thread in
-/// `kernel`, and tells whether it was one.
+/// `kernel`, and tells whether it was one. It first checks `kernel` as the last
+/// transition left it, for [`STATE`]. The fault that ends the program
+/// `dispatch` gets the last self-check here and its halt from the core.
 fn serve(kernel: &mut KernelRoot<'static>, vector: u64, esr: u64) -> bool {
     // SAFETY: only the boot CPU runs, and `boot_root` wrote the static before
     // the first entry from EL0.
-    let process = unsafe { PROCESS };
-    let Some(root) = process.and_then(|process| kernel.first_return(process, el0::CPU)) else {
+    let Some((process, ttbr0)) = (unsafe { STARTED }) else {
         return false;
     };
+    let exception = classify(vector, esr).map(|(exception, _)| exception);
+    let svc = u64::from(exception == Some(Exception::Svc));
+    let entries = ENTRIES.fetch_add(svc, Ordering::Relaxed) + svc;
+    let failed = common::failures(&state(kernel, process, ttbr0));
+    if exception == Some(Exception::Breakpoint) && esr & 0xffff == LAST_FAULT {
+        check_stack();
+    }
+    let Some(root) = kernel.first_return(process, el0::CPU) else {
+        return false;
+    };
+    let x = &mut root.context.x;
     let mut bytes = [0; 16];
-    match el0::call(vector, esr, &root.context.x, &mut bytes) {
-        Some(Call::Check(name, mask)) => {
-            el0::report(name, mask);
-            true
-        }
+    match el0::call(vector, esr, x, &mut bytes) {
+        Some(Call::Check(name, mask)) => el0::report(name, mask),
         Some(Call::Finish) => {
-            let depth = stack_depth();
-            common::check("stack-depth", &[depth != 0, depth <= STACK_LIMIT]);
+            check_stack();
             common::finish()
         }
-        Some(Call::Other) | None => false,
+        Some(Call::Other) if x[8] == STATE => [x[0], x[1]] = [failed, entries],
+        Some(Call::Other) | None => return false,
     }
+    true
 }
 
 /// The exception dispatch of the image: every exception at EL1 is reported and

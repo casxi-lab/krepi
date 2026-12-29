@@ -446,6 +446,16 @@ mod bare {
         (first, second, frequency)
     }
 
+    /// Ends the program with a user fault, `BRK #2`, which no panic makes and for
+    /// which the core halts.
+    pub fn fault() -> ! {
+        loop {
+            // SAFETY: the breakpoint changes no memory; the kernel does not
+            // return after it.
+            unsafe { asm!("brk #2", options(nomem, nostack)) }
+        }
+    }
+
     #[panic_handler]
     fn panic(_: &core::panic::PanicInfo) -> ! {
         loop {
@@ -457,7 +467,7 @@ mod bare {
 }
 
 #[cfg(target_os = "none")]
-pub use bare::{call, check, counter, finish, mapped, svc};
+pub use bare::{call, check, counter, fault, finish, mapped, svc};
 
 #[cfg(test)]
 mod tests {
