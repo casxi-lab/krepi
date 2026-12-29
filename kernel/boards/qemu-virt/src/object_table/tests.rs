@@ -338,6 +338,7 @@ fn a_refused_loading_part_stops_before_any_carving() {
 /// default record would pass.
 #[test]
 fn each_refused_limit_of_loading_stops_before_any_carving() {
+    type Change = fn(&mut Record);
     let least = Record {
         image_window_pages: 9_728,
         image_private_pages: 4,
@@ -359,7 +360,7 @@ fn each_refused_limit_of_loading_stops_before_any_carving() {
     for record in [least, DEFAULT_CAPACITIES] {
         assert_eq!(carve(&record.encode(), |_| {}), None);
     }
-    let changes: [(&str, usize, fn(&mut Record)); 7] = [
+    let changes: [(&str, usize, Change); 7] = [
         ("loader: InvalidConfiguration", 91, |_| {}),
         ("loader: InvalidConfiguration", 92, |r| r.image_segments = 9),
         ("loader: InvalidConfiguration", 92, |r| {
