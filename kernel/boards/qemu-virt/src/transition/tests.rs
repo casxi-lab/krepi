@@ -211,14 +211,16 @@ fn an_idle_cpu_waits_for_its_deadline_and_enters_with_the_wake() {
 }
 
 /// An entry that the image has served enters the core as an interrupt pending
-/// at a return, without one, and none is acknowledged for it.
+/// at a return, without one, and none is acknowledged for it, whatever its vector.
 #[test]
 fn a_served_entry_composes_the_return_again() {
-    let mut bench = Bench::new([returns(0x10, 700)], &[]);
-    assert_eq!(bench.exception(SYNC, true), Some((0x10, 0x11, 700)));
-    assert_eq!(bench.line(), "now, enter, arm, pending");
-    let event = Event::Pending { interrupt: None };
-    assert_eq!(bench.entered, [(event, 101)]);
+    for vector in [SYNC, IRQ] {
+        let mut bench = Bench::new([returns(0x10, 700)], &[]);
+        assert_eq!(bench.exception(vector, true), Some((0x10, 0x11, 700)));
+        assert_eq!(bench.line(), "now, enter, arm, pending");
+        let event = Event::Pending { interrupt: None };
+        assert_eq!(bench.entered, [(event, 101)]);
+    }
 }
 
 /// The result of the core loses its borrow and nothing else: the return keeps
