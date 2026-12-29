@@ -74,7 +74,7 @@ mod image {
     const RUN: u64 = 0x8009;
     const SENTINEL: u64 = 0x800b;
     /// What an `SVC` that is not a call gets in `x0`; no status of the ABI.
-    const UNSUPPORTED_OPERATION: u64 = u64::MAX;
+    const NOT_A_CALL: u64 = u64::MAX;
     /// The first and the last role of a faulting process.
     const FAULTING: [u64; 2] = [2, 14];
     /// The role whose fault is a software step before its first
@@ -343,7 +343,7 @@ mod image {
                     Some((Exception::Svc, None)) => {
                         record(vector, esr, elr, far, None);
                         self.hold(ENTRY_SITES, 1, elr == x[9]);
-                        self.set(slot, UNSUPPORTED_OPERATION, x[1]);
+                        self.set(slot, NOT_A_CALL, x[1]);
                         self.resume(slot)
                     }
                     Some((Exception::Irq, None)) if self.spin.is_some() && slot == 0 => {
