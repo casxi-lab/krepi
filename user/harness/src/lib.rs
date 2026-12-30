@@ -13,9 +13,9 @@
 //! `0x8001`, gives the kernel a self-check, the mask of its failed checks in
 //! `x0` and its name in `x1` and `x2`, and [`finish`], `0x8002`, ends the
 //! case. A panic executes `BRK #0`, a user fault, which fails the case. The
-//! programs `root-boot`, `dispatch` and `creation` also make operations of the
-//! ABI, with the numbers and the statuses of `krepi-abi`. The program
-//! `creation-child` is that of a child, which the bundle of `creation` holds.
+//! programs `root-boot`, `dispatch`, `creation` and `creation-child` also make
+//! operations of the ABI, with the numbers and the statuses of `krepi-abi`. The
+//! last is the program of a child, which the bundle of `creation` holds.
 //!
 //! The values of the address-space contract that a root reads, the layout of
 //! the directory of the boot bundle among them, are repeated here, as user
@@ -320,6 +320,7 @@ mod bare {
     use super::{CHECK, COUNTS, FINISH, ROOT, THREAD, VERSION};
     use super::{counts_of, failures, name_words};
     use core::arch::{asm, global_asm};
+    use core::ptr::{read_volatile, write_volatile};
     use krepi_abi::operation::{CLOSE, CREATE_ENDPOINT, DERIVE};
     use krepi_abi::right::{CONTROL, CREATE, GRANT, OBSERVE, REVOKE};
     use krepi_abi::status::OK;
@@ -494,6 +495,24 @@ mod bare {
         (first, second, frequency)
     }
 
+    /// The value that [`round_trip`] writes.
+    const WRITTEN: u64 = 0x5752_4954_5445_4e21;
+
+    /// Whether the value at `pointer` is `value`, and another one after the
+    /// function writes that there.
+    ///
+    /// # Safety
+    ///
+    /// `pointer` is valid for reads and writes and nothing else uses it.
+    pub unsafe fn round_trip(pointer: *mut u64, value: u64) -> bool {
+        // SAFETY: as the caller states.
+        unsafe {
+            let read = read_volatile(pointer);
+            write_volatile(pointer, WRITTEN);
+            read == value && read_volatile(pointer) == WRITTEN
+        }
+    }
+
     /// Ends the program with a user fault, `BRK #2`, which no panic makes and for
     /// which the core halts.
     pub fn fault() -> ! {
@@ -517,7 +536,7 @@ mod bare {
 #[cfg(target_os = "none")]
 pub use bare::{call, check, check_root_handles, counter, counts, fault, finish};
 #[cfg(target_os = "none")]
-pub use bare::{first_handles, mapped, operate, svc};
+pub use bare::{first_handles, mapped, operate, round_trip, svc};
 
 #[cfg(test)]
 mod tests {
