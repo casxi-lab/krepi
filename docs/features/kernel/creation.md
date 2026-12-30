@@ -127,6 +127,14 @@ once it is written back. Its checks leave nothing to refuse after the first, so
 an error there halts the system. It then gives its plans one at a time, with a
 cursor in the staging record.
 
+A child is staged in several calls because every argument is in a register: no
+operation here reads user memory. A commit spread over several transitions is
+excluded, since other entries would then meet a child without its address space.
+With one CPU the executing CPU holds every token of the
+[state fields](../../domains/objects-capabilities/creation/contract.md#state-fields);
+with several an entry is to hold those of the slots and pools that it changes
+(planned).
+
 ## References
 
 The [requirements](../../domains/objects-capabilities/creation/requirements.md)
@@ -149,8 +157,15 @@ the case `creation` creates both kinds of object from EL0 and two children,
 which check their registers, segments, stack and capabilities at EL0 and sleep.
 Refused there are a begin without the right or beyond the quota, a segment that
 overlaps, an image whose segments are writable and executable, and a commit
-into a slot that is taken. No board run and no theorem covers the feature yet
-(planned).
+into a slot that is taken. The case runs once, on `virt-8.2` with one Cortex-A76
+and 128 MiB under TCG and with the caches off. So it shows nothing of the
+maintenance of the instruction cache or of several CPUs, and of the page pool
+only what the page on [kernel memory](kernel-memory.md#verification) states; and a
+child reads zeros in the three lower pages of its stack, not in the top one,
+which it uses. The case relies on the board code that executes the plans, whose
+`unsafe` sites are [open
+obligations](../../domains/memory/address-space/contract.md#open-obligations).
+No board run and no theorem covers the feature yet (planned).
 
 ## Limitations
 
