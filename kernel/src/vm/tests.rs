@@ -109,8 +109,9 @@ fn refused(live: ObjectRef) -> [(ObjectRef, Error); 7] {
     ]
 }
 
-/// Every field of a pool.
-fn snapshot(pool: &Pool<'_>) -> (u64, u32, u32, u32, Vec<u32>) {
-    let words = pool.metadata.to_vec();
-    (pool.base, pool.frames, pool.top, pool.count, words)
+/// Every field of a pool: the base, the frames, the process slots, the top and
+/// the count of the stack, and the metadata.
+fn snapshot(pool: &Pool<'_>) -> (u64, [u32; 4], Vec<u32>) {
+    let counts = [pool.frames, pool.processes, pool.top, pool.count];
+    (pool.base, counts, pool.metadata.to_vec())
 }

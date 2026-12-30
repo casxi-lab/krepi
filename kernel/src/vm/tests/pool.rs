@@ -33,21 +33,22 @@ fn the_metadata_links_the_stack_and_the_chains_in_both_directions() {
     let mut metadata = [UNWRITTEN; 18];
     let mut pool = Pool::new(BASE, 3, &mut metadata, 2);
     let fresh = words([free(1), free(2), free(NONE)], [NONE, NONE]);
-    assert_eq!(snapshot(&pool), (BASE, 3, 0, 3, fresh));
+    assert_eq!(snapshot(&pool), (BASE, [3, 2, 0, 3], fresh));
 
     // The take writes the link towards the head, whatever a free frame has.
     pool.metadata[1] = UNWRITTEN;
     assert_eq!(pool.take(&mut objects, second), Ok(BASE));
     let one = words([loaded(NONE, NONE), free(2), free(NONE)], [NONE, 0]);
-    assert_eq!(snapshot(&pool), (BASE, 3, 1, 2, one));
+    assert_eq!(snapshot(&pool), (BASE, [3, 2, 1, 2], one));
 
     assert_eq!(pool.take(&mut objects, second), Ok(BASE + PAGE));
     let two = [loaded(NONE, 1), loaded(0, NONE), free(NONE)];
-    assert_eq!(snapshot(&pool), (BASE, 3, 2, 1, words(two, [NONE, 1])));
+    let two = words(two, [NONE, 1]);
+    assert_eq!(snapshot(&pool), (BASE, [3, 2, 2, 1], two));
 
     assert_eq!(pool.take(&mut objects, first), Ok(BASE + 2 * PAGE));
     let three = [loaded(NONE, 1), loaded(0, NONE), loaded(NONE, NONE)];
-    let (.., count, held) = snapshot(&pool);
+    let (_, [.., count], held) = snapshot(&pool);
     assert_eq!((count, held), (0, words(three, [2, 1])));
 }
 
