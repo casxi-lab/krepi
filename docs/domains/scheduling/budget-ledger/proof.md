@@ -326,7 +326,7 @@ roots reach them, proves them, so no row covers them. No root of any
 formal target reaches `ledger::check_root_flag`, the check of the root flag that
 the boot of the root makes before its first write, or `ledger::check_amounts`
 and `ledger::check_holdings`, those of the amounts, which the commit of a child
-is to make (planned); each is a row of the contract. For a charge, `charge_if`
+makes; each is a row of the contract. For a charge, `charge_if`
 runs the function of `charging.rs` that holds the body of the root
 `ledger::charge`, which this target proves; that `charge_if` itself refines
 the charge of the specification is the statement `LedgerChargeIf` of that

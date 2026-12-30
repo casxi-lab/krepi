@@ -15,8 +15,8 @@ of the class and the ceiling belong to the
 the core, which reads the dispatch credit that this page gives;
 when a loan is made and withdrawn belongs to the
 [IPC](../../ipc-waits/ipc/contract.md) component, the module `ipc`;
-the creation and the reap of the thread of a process belong to `creation` (for
-a child, planned) and `lifecycle` (planned), which compose the admission and the
+the creation and the reap of the thread of a process belong to `creation` and
+`lifecycle` (planned), which compose the admission and the
 release of this page. The observable behaviour that these rules serve,
 with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
@@ -92,7 +92,7 @@ of the lifecycle component.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Ledger::new`, with the value types `ledger::Parameters` and `ledger::LedgerError` | Function that writes nothing but the ledger it returns, host-testable | The boot wiring of each board crate, once for each CPU that it starts, with the platform parameters of the board and the value of `CNTFRQ_EL0`, before any entry from EL0 | None | [Classes](#classes), [Replenishment](#replenishment) |
-| `ledger::admit` | Write entry on the copies of a write set, host-testable | The module `creation`, with the [admission](../scheduler/contract.md#admission) of the scheduler, after the write-back that occupies the thread slot of the new thread: the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root), once, for the root's thread; and, planned, the commit of a child, which makes the checks of the scheduler and those of this entry before its first write, in the order of errors | None | [Admission and release](#admission-and-release), [Budget records](#budget-records) |
+| `ledger::admit` | Write entry on the copies of a write set, host-testable | The module `creation`, with the [admission](../scheduler/contract.md#admission) of the scheduler, after the write-back that occupies the thread slot of the new thread: the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root), once, for the root's thread; and the commit of a child, which makes the checks of the scheduler and those of this entry before its first write, with `scheduler::check_class`, `ledger::check_amounts` and `ledger::check_holdings`, in the order of errors | None | [Admission and release](#admission-and-release), [Budget records](#budget-records) |
 | `ledger::release` | Write entry on the copies of a write set, host-testable | The module `lifecycle` (planned), in the write set that reaps a process and releases its thread slot | None | [Admission and release](#admission-and-release) |
 | `ledger::charge` | Write entry on the copies of a write set, host-testable | The tests. The [scheduler](../scheduler/contract.md#entry-points) makes this charge through `ledger::charge_if` ([Extractability](#extractability)), when the dispatch of the current thread stops, by its preemption, yield, block or removal, and when `requeue` charges the current dispatch up to a change of its context or of the record of the owner of its context, with the start of the dispatch or its last charge and the owner of its context | None | [Charging and debt](#charging-and-debt), [CPU time](#cpu-time) |
 | `ledger::replenish` | Write entry on the copies of a write set, host-testable | The write entries of this page, for each record and class ledger that they change, before they change it; and the tests. The scheduler needs no call of its own, since `available` gives the credit as brought up to date | None | [Replenishment](#replenishment) |
@@ -170,8 +170,9 @@ write: the boot of the root makes it before its first write
 `ledger::check_amounts` and `ledger::check_holdings` make the checks
 of `admit` on the form of the amounts (`InvalidConfiguration`)
 and on each amount against the holding of the creator (`AdmissionRejected`),
-with the functions of `admit`, without the new thread and without
-a write; the commit of a child is to call them before its first write (planned).
+with the functions of `admit`, without the new thread and without a write. The
+commit of a child makes them before its first write
+([child processes](../../objects-capabilities/creation/contract.md#child-processes)).
 
 The ledger of each CPU is in the per-CPU record of the architecture crate.
 Finding the record of the executing CPU and masking its

@@ -90,8 +90,8 @@ them.
 | `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close`; `ipc`, for a reply capability, in the write set of its reply | `close` | [Close](#close), [Capability counts](#capability-counts) |
 | `Tables::revoke` | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke`, which is to compose with each step the drains of [Revocation](#revocation) (planned) | `revoke` | [Revocation](#revocation) |
 | `Tables::install` | Write entry on the copies of a write set, host-testable | `ipc`, for the reply capability of a received call; `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
-| `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, in the write set of its delivery; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
-| `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` of the capability that a message carries, in the write set of its `reserve`; `creation` (planned): `commit` of each initial capability of a child, in the write set of its `reserve`. No composer of this release calls `abort`: neither `ipc` nor `creation` keeps a reservation beyond a write set | None | [Transfer](#transfer) |
+| `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, in the write set of its delivery; `creation`, for the initial capabilities of a child, in the first write set of its commit | None | [Transfer](#transfer) |
+| `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` of the capability that a message carries, in the write set of its `reserve`; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`. No composer of this release calls `abort`: neither `ipc` nor `creation` keeps a reservation beyond a write set | None | [Transfer](#transfer) |
 | `Tables::teardown_step` | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
 | `Tables::count` | Read entry, host-testable | The tests; the write entries of this page read a count with the changes of their write set | None | [Capability counts](#capability-counts) |
 | `Tables::in_subtree` | Read entry, host-testable | `waits`, in `waits::revoked`, for each entry through which a thread waits | None | [Revocation](#revocation), [Derivation links](#derivation-links) |
@@ -582,8 +582,8 @@ become visible together at its commit point, and a failure before it
 restores a moved source. The creation component composes `reserve` and
 `commit` for the
 [initial capabilities](../creation/contract.md#initial-capabilities) of a
-child: it reserves and commits each, as a copy, in the write set of the
-commit that creates the child, before the child first runs.
+child: it reserves and commits each, as a copy, in the write set of the commit
+that creates the child, the first of its two, before the child first runs.
 
 - **Reservation.** `reserve(root, buffer, sender, source, rights, mode,
   receiver, slot)` checks the source of the sender's table as a derivation
