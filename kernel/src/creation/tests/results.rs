@@ -8,11 +8,11 @@
 //! Feature: krepi.kernel.creation
 //! Feature: krepi.kernel.root
 //!
-//! 145 of the 155 lines of the file are here; the others need the commit of a
-//! child or, two of them, the end of a process, which are planned. Until every
-//! line is replayed, the contract names no replay, and nothing compares the
-//! results.
+//! 153 of the 155 lines of the file are here; the two others need the end of a
+//! process, which is planned. Until every line is replayed, the contract names no
+//! replay, and nothing compares the results.
 
+use super::commit::Call;
 use super::*;
 use crate::capabilities::Rights;
 use crate::ipc::{self, Party, Returned};
@@ -24,7 +24,7 @@ const VECTORS: &str = "verification/vectors/objects-capabilities/creation.vector
 
 /// The cases that the entries give, by their vector, from the first to the last,
 /// in the order of the file.
-const CASES: [(&str, usize, usize); 16] = [
+const CASES: [(&str, usize, usize); 17] = [
     ("endpoints-admission-1", 1, 7),
     ("endpoints-admission-2", 1, 5),
     ("endpoints-admission-3", 1, 34),
@@ -39,8 +39,19 @@ const CASES: [(&str, usize, usize); 16] = [
     ("notifications-admission-6", 1, 4),
     ("notifications-lifetime-1", 1, 11),
     ("notifications-lifetime-2", 1, 3),
-    ("as-16", 1, 6),
-    ("cx-12", 1, 2),
+    ("as-12", 1, 4),
+    ("as-16", 1, 8),
+    ("cx-12", 1, 4),
+];
+
+/// The steps that make the fixture `child` from `start`: the boot of the root and the
+/// creation of P with its thread S.
+const CHILD: [&str; 5] = [
+    "boot_root()",
+    "spawn_begin(0@1,0x1ff00030002,0x200000010,0x0,1)",
+    "spawn_segment(0,4096,0x4020000000,4096,5)",
+    "spawn_segment(4096,100,0x4020001000,4096,6)",
+    "spawn_commit(0@1,0x4020000000,0x101,0,20,10)",
 ];
 
 /// The result file below the directory of `KREPI_VECTOR_RESULTS`.
@@ -82,7 +93,14 @@ fn start() -> Fixture {
         ..LIMITS
     };
     fixture.now = 1000;
+    set_free(&mut fixture, 32);
     fixture
+}
+
+/// Gives the root a page pool of `pages` frames, each free.
+fn set_free(fixture: &mut Fixture, pages: u32) {
+    let words = std::vec![0; 4 * pages as usize + 2 * 4].leak();
+    fixture.root.pool = vm::Pool::new(FRAMES, pages, words, 4);
 }
 
 /// An argument: a number, in decimal or in hexadecimal after `0x`; a handle,
@@ -156,7 +174,7 @@ fn name(object: ObjectRef) -> Option<&'static str> {
 fn shown<E: core::fmt::Debug>(result: Result<u64, E>) -> String {
     match result {
         Ok(0) => "ok".into(),
-        Ok(handle) => format!("ok {}@{}", handle & 0xffff, handle >> 16),
+        Ok(handle) => format!("ok {}", handle_name(handle)),
         Err(error) => {
             let text = format!("{error:?}");
             let innermost = text.rsplit('(').next().expect("a name");
@@ -165,19 +183,24 @@ fn shown<E: core::fmt::Debug>(result: Result<u64, E>) -> String {
     }
 }
 
+/// The handle in the notation.
+fn handle_name(handle: u64) -> String {
+    format!("{}@{}", handle & 0xffff, handle >> 16)
+}
+
 impl Replay {
     /// The fixture of the name.
     fn of(fixture: &str) -> Option<Replay> {
-        let mut state = start();
-        if fixture == "child" {
-            assert_eq!(state.boots(), Ok(ROOT));
-            state.complete();
-            state.child();
-        }
-        (fixture == "child" || fixture == "start").then_some(Replay {
-            fixture: state,
+        let mut replay = Replay {
+            fixture: start(),
             alive: true,
-        })
+        };
+        if fixture == "child" {
+            for step in CHILD {
+                assert!(replay.step(step)?.starts_with("ok"), "{step}");
+            }
+        }
+        (fixture == "child" || fixture == "start").then_some(replay)
     }
 
     /// The output of the step, a call or a read, or none for one that the notation
@@ -197,6 +220,10 @@ impl Replay {
             ("set_generations", [named, generation]) => {
                 let objects = &mut self.fixture.root.objects;
                 objects.set_generations(kind(named)?.1, value(generation)?);
+                Some("ok".into())
+            }
+            ("set_free", [pages]) => {
+                set_free(&mut self.fixture, value(pages)? as u32);
                 Some("ok".into())
             }
             ("call", ["R", endpoint]) => self.call(value(endpoint)?),
@@ -239,6 +266,19 @@ impl Replay {
             }
             ("spawn_begin", _) => shown(state.begins(values.try_into().ok()?).map(|()| 0)),
             ("spawn_segment", _) => shown(state.spawn_segment(values.try_into().ok()?).map(|()| 0)),
+            ("spawn_commit", &[create, entry, classes, control, interactive, background]) => {
+                let call = Call {
+                    creator: THREAD,
+                    create,
+                    entry,
+                    classes,
+                    amounts: [control, interactive, background],
+                };
+                match state.commits(call) {
+                    Ok(None) => format!("ok {}", state.completes().map(handle_name).join(" ")),
+                    Ok(Some(error)) | Err(error) => shown(Err(error)),
+                }
+            }
             ("derive", &[source, mask, slot]) => {
                 shown(state.try_derive(source, mask, slot).map(|made| made.0))
             }
@@ -401,6 +441,7 @@ fn the_vectors_of_the_entries_give_their_expected_outputs() {
             results.push_str(&format!("{id}\t{output}\n"));
         }
     }
+    assert_eq!(results.lines().count(), 153);
     if let Some(directory) = std::env::var_os("KREPI_VECTOR_RESULTS") {
         let path = std::path::Path::new(&directory).join(RESULTS);
         std::fs::create_dir_all(path.parent().expect("a directory")).expect("the directory");

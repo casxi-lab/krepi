@@ -44,6 +44,7 @@ mod children;
 mod commit;
 mod handles;
 mod objects;
+mod quotas;
 mod results;
 mod round_trip;
 mod spawn;
