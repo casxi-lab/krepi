@@ -1,9 +1,11 @@
-//! The host tests of the creation of processes, and what they share: the
-//! state before the boot of the root on the tables of a capacity record, with
-//! the arguments and the storage of its calls; the state of the kernel,
-//! compared field by field; and the model of the root, written out from the
-//! contract. The tests are in the modules of their rules.
+//! The host tests of the creation of objects and processes, and what they share:
+//! the state before the boot of the root on the tables of a capacity record,
+//! with the arguments and the storage of its calls; the end of a write set as
+//! the dispatch makes it; a child of the root; the state of the kernel, compared
+//! field by field; and the model of the root, written out from the contract. The
+//! tests are in the modules of their rules.
 //!
+//! Feature: krepi.kernel.creation
 //! Feature: krepi.kernel.root
 //!
 //! The expected values come from the contracts of the component and of those
@@ -16,17 +18,19 @@
 extern crate std;
 
 use super::*;
-use crate::address_space::{Asids, BOOT_INFO, BUNDLE_WINDOW, Directory, TablePool};
-use crate::capabilities::Tables as CapabilityTables;
-use crate::context::Context;
+use crate::address_space::{Asids, BOOT_INFO, BUNDLE_WINDOW, TablePool};
+use crate::capabilities::{Tables as CapabilityTables, TransferMode};
+use crate::context::{Bounds, Context};
+use crate::ipc::Codes;
 use crate::ledger::{Amounts, Class, Parameters};
 use crate::loader;
 use crate::objects::{
-    AllocClass, AuditCounts, CapabilityEntry, Capacities, Counts, ItemQuota, ObjectKind,
+    AllocClass, AuditCounts, CapabilityEntry, Capacities, Counts, ItemQuota, Limits, ObjectKind,
     ObjectOwner, ObjectSlot, ObjectTable, Pool, ProcessSlot, QuotaItem, QuotaRecord, SlotState,
     Storage, WriteKey, validate_capacities,
 };
 use crate::page_tables::{ENTRIES, Kind};
+use crate::waits::WaitCopies;
 use crate::{CallTables, SlotTables};
 use std::boxed::Box;
 use std::format;
@@ -35,8 +39,11 @@ use std::vec::Vec;
 
 mod boot;
 mod checks;
+mod handles;
+mod objects;
 mod results;
 mod spawn;
+mod staged;
 mod steps;
 mod writes;
 
@@ -83,6 +90,15 @@ const IMAGE: [[u64; 5]; 4] = [
     [3, 5, 0x10, 0x10, ENTRY + 0x5000],
 ];
 
+/// The entries of the directory of a call after that of the root, those of the
+/// notation of the frozen vectors: the kind, the first page and the bytes of the
+/// image of a child, of the capacity record and of the service manifest.
+const FILES: [[u64; 3]; 3] = [[4, 3, 0x4000], [2, 7, 0x60], [3, 8, 0x100]];
+
+/// The index of the image in the directory, and its plan without a segment.
+const CHILD_IMAGE: u64 = 1;
+const IMAGE_PLAN: loader::Plan = loader::Plan::new(CHILD_IMAGE, 0x3000, 0x4000);
+
 /// The private pages of loaded images of [`IMAGE`]: the 3 pages of its RW
 /// segments and the 16 of the stack.
 const LOADED: u64 = 19;
@@ -126,10 +142,10 @@ fn capacities(record: [u32; 12]) -> Capacities {
     validate_capacities(&bytes, u64::MAX, 33, 1, 0).expect("the capacities")
 }
 
-/// The root plan of a bundle of `pages` pages whose directory names the
-/// segments of `image`.
-fn plan(image: &[[u64; 5]], pages: u64) -> RootPlan {
-    let count = image.len() as u64;
+/// The directory of a bundle of `pages` pages, which it leaks, with the segments
+/// of `image` and then the entries of `files`.
+fn directory(image: &[[u64; 5]], files: &[[u64; 3]], pages: u64) -> Directory<'static> {
+    let count = (image.len() + files.len()) as u64;
     let mut words = std::vec![u64::from_le_bytes(*b"KREPIBB1"), 1 | (count << 32)];
     words.extend([64 + 48 * count, pages * 0x1000, ENTRY, 0, 0, 0]);
     for [access, page, file, memory, address] in image {
@@ -142,10 +158,19 @@ fn plan(image: &[[u64; 5]], pages: u64) -> RootPlan {
             0,
         ]);
     }
+    for [kind, page, bytes] in files {
+        words.extend([*kind, page * 0x1000, *bytes, *bytes, 0, 0]);
+    }
     let mut bundle: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     bundle.resize(pages as usize * 0x1000, 0);
-    let directory = Directory::parse(&bundle, 0).expect("a valid bundle");
-    directory.root_plan(1).expect("a root plan")
+    Directory::parse(bundle.leak(), 0).expect("a valid bundle")
+}
+
+/// The root plan of a bundle of `pages` pages whose directory names the
+/// segments of `image`.
+fn plan(image: &[[u64; 5]], pages: u64) -> RootPlan {
+    let plan = directory(image, &[], pages).root_plan(1);
+    plan.expect("a root plan")
 }
 
 /// An empty set of lower tables.
@@ -166,6 +191,14 @@ pub(crate) struct Fixture {
     pub(crate) ledger: Ledger,
     pub(crate) queues: RunQueues,
     pub(crate) buffers: Buffers,
+    /// The copies of the modules `ipc` and `waits`.
+    copies: &'static mut IpcCopies,
+    waits: &'static mut WaitCopies,
+    /// The process whose calls the tests make: the root, unless a test names
+    /// another.
+    caller: ObjectRef,
+    /// The directory of the boot bundle.
+    directory: &'static Directory<'static>,
     kernel: Box<Tables<KERNEL_TABLES, false>>,
     /// The physical base of the pool of the lower kernel set.
     kernel_base: u64,
@@ -249,6 +282,10 @@ impl Fixture {
                 buffer: WriteSet::empty(),
                 audit: Audit { pools: [none; 6] },
             },
+            copies: leaked(IpcCopies::new),
+            waits: leaked(WaitCopies::new),
+            caller: ROOT,
+            directory: leaked(|| directory(&[[1, 1, 0x2000, 0x2000, ENTRY]], &FILES, 9)),
             kernel: Box::new(tables()),
             kernel_base: KERNEL,
             segments: (0..processes).map(segment).collect(),
@@ -328,13 +365,135 @@ impl Fixture {
         (0..64).find(&mut ended).expect("an end")
     }
 
+    /// Ends the write set in progress as the dispatch does: with the write-back at
+    /// `point` when its entries `passed`, and otherwise with the discard.
+    fn finish(&mut self, passed: bool, point: FaultPoint) -> Result<(), IpcError> {
+        let root = &mut self.root;
+        let calls = &mut *root.calls;
+        let codes = Codes {
+            success: 0,
+            timeout: 0,
+            peer_closed: 0,
+            revoked: 0,
+            stale_reference: 0,
+            loan_depth: 0,
+        };
+        self.copies.finish(
+            &mut calls.ipc,
+            &mut calls.waits,
+            self.waits,
+            &mut root.capabilities,
+            &mut self.queues,
+            &mut self.ledger,
+            &mut root.objects,
+            &mut self.buffers.buffer,
+            &mut self.buffers.audit,
+            &mut root.slots.contexts,
+            &Bounds::new(ENTRY, 0x1000, ENTRY, 0x1000).expect("the bounds"),
+            &codes,
+            passed,
+            point,
+        )
+    }
+
+    /// Makes the entry of the capability tables in a write set of its own.
+    fn table<T, E>(
+        &mut self,
+        entry: impl FnOnce(&mut CapabilityTables, &ObjectTable<'_>, &mut WriteSet) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let root = &mut self.root;
+        let buffer = &mut self.buffers.buffer;
+        let made = entry(&mut root.capabilities, &root.objects, buffer);
+        assert_eq!(self.finish(made.is_ok(), FaultPoint::NONE), Ok(()));
+        made
+    }
+
+    /// Changes the quota record of the process, as no operation of the module
+    /// does.
+    fn quota(&mut self, process: ObjectRef, change: impl FnOnce(&mut QuotaRecord)) {
+        let key = WriteKey::Slot(Pool::Process, process.slot);
+        let changed = self.table(|_, objects, buffer| {
+            buffer.stage(objects, key)?;
+            let mut record = buffer.record(key).expect("a record");
+            change(&mut record);
+            buffer.set_record(key, record)
+        });
+        changed.expect("a quota record");
+    }
+
+    /// Charges `n` of the item to the process.
+    fn charge(&mut self, process: ObjectRef, item: QuotaItem, n: u64) {
+        self.quota(process, |record| {
+            let charged = record.charge(item, n, AllocClass::Ordinary);
+            charged.expect("a charge within the limit");
+        });
+    }
+
+    /// A new object of the owner in the lowest free slot of the pool, charged to
+    /// no one and without a capability.
+    fn object(&mut self, pool: Pool, owner: ObjectOwner) -> ObjectRef {
+        let made = self.table(|_, objects, buffer| {
+            let number = POOL + pool as u64;
+            let slot = objects.choose(number, AllocClass::Ordinary)?;
+            buffer.stage(objects, WriteKey::Slot(pool, slot))?;
+            buffer.stage(objects, WriteKey::Counts(pool))?;
+            objects.occupy(buffer, number, slot, owner)
+        });
+        made.expect("a free slot")
+    }
+
+    /// Makes P, a process that the root owns, and its thread S: the root has the
+    /// capabilities to them in the slots 2 and 3, and P copies of these with every
+    /// right in its fixed slots, and a quota of one child process. No operation
+    /// creates a child yet, so the root is not charged for the two, and they have
+    /// no budget, no address space and no context.
+    fn child(&mut self) -> (ObjectRef, ObjectRef) {
+        let owner = ObjectOwner::Process(ROOT);
+        let pair = [Pool::Process, Pool::Thread].map(|pool| self.object(pool, owner));
+        let [process, thread] = pair;
+        self.root.slots.processes[thread.slot as usize] = Some(process);
+        self.quota(process, |record| {
+            let limits = Limits {
+                child_processes: 1,
+                ..Staging::EMPTY.held().shares
+            };
+            record.start_root(limits).expect("a new record");
+        });
+        let kinds = [(ObjectKind::Process, 31), (ObjectKind::Thread, 15)];
+        for (slot, (kind, rights)) in (0..).zip(kinds) {
+            let given = self.table(|tables, objects, buffer| {
+                let (object, own) = (pair[slot as usize], slot + 2);
+                tables.install(objects, buffer, ROOT, own, kind, object, rights, 0)
+            });
+            let (made, mode) = (given.expect("a capability"), TransferMode::Copy);
+            let given = self.table(|tables, objects, buffer| {
+                let kept =
+                    tables.reserve(objects, buffer, ROOT, made, rights, mode, process, slot)?;
+                tables.commit(objects, buffer, kept)
+            });
+            given.expect("a capability of P");
+        }
+        (process, thread)
+    }
+
     /// Checks that no write set is in progress: the buffer, the changed counts
-    /// and the copies of the ledger and of the scheduler are empty.
+    /// and the copies of the ledger, of the scheduler and of the modules `ipc` and
+    /// `waits` are empty.
     pub(crate) fn settled(&mut self) {
         assert_eq!(items(&self.root.objects, &mut self.buffers.buffer), 0);
         assert!(self.root.capabilities.settled(), "the changed counts");
         assert!(self.ledger.settled(), "the copies of the ledger");
         assert!(self.queues.settled(), "the copies of the scheduler");
+        assert!(self.copies.settled(), "the copies of the module ipc");
+        assert!(self.waits.settled(), "the copies of the waits");
+    }
+
+    /// Every field of the ledger, of the run queues and of the records of the
+    /// modules `ipc` and `waits`, with the copies of the first two.
+    fn records(&self) -> impl PartialEq + use<> {
+        let calls = &self.root.calls;
+        let cpu = (self.ledger.snapshot(), self.queues.snapshot());
+        (cpu, calls.ipc.snapshot(), calls.waits.snapshot(self.waits))
     }
 
     /// Checks that the call gives the error, that it changes no field of the
@@ -344,11 +503,10 @@ impl Fixture {
         error: CreationError,
         call: impl FnOnce(&mut Fixture) -> Option<CreationError>,
     ) {
-        let state = self.state();
-        let cpu = (self.ledger.snapshot(), self.queues.snapshot());
+        let (state, records) = (self.state(), self.records());
         assert_eq!(call(self), Some(error));
         assert_eq!(self.state(), state, "{error:?}");
-        assert!((self.ledger.snapshot(), self.queues.snapshot()) == cpu);
+        assert!(self.records() == records, "{error:?}");
         self.settled();
     }
 
@@ -386,9 +544,7 @@ impl Fixture {
                 .spaces
                 .map(|space| space.map(|s| format!("{s:?}"))),
             cursors: (0..255).map(place).collect(),
-            plans: (0..255)
-                .map(|slot| staging::plan_at(root.slots, slot))
-                .collect(),
+            staged: root.slots.staging.iter().map(Staging::held).collect(),
             contexts: root.slots.contexts.iter().map(registers).collect(),
             tables: self.segments.iter().map(|s| s.tables.used()).collect(),
             audit: self.buffers.audit,
@@ -417,7 +573,26 @@ pub(crate) type Registers = (Vec<u64>, [u128; 32]);
 /// class of its queue and its time slice left.
 type Admitted = (ObjectRef, bool, Class, Class, u64);
 
-/// Every field of the state that the entries of the module may change.
+/// What a staging record holds beside its cursor, whether or not an operation
+/// reads it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Held {
+    /// Whether a creation is staged.
+    pub(crate) staged: bool,
+    /// The plan of the image.
+    pub(crate) plan: loader::Plan,
+    /// The two slots of the table of the creator and the two masks.
+    pub(crate) request: [u64; 4],
+    /// The shares.
+    pub(crate) shares: Limits,
+    /// Each grant that there is room for: the source, the rights and the slot.
+    pub(crate) grants: [[u64; 3]; 4],
+    /// The number of the grants.
+    pub(crate) count: usize,
+}
+
+/// Every field of the state that the entries of the module may change, but for
+/// those of [`Fixture::records`].
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct State {
     /// The slots of each pool.
@@ -436,8 +611,8 @@ pub(crate) struct State {
     pub(crate) spaces: [Option<String>; 255],
     /// The cursor of each process.
     cursors: Vec<Option<Place>>,
-    /// The plan that each process has staged.
-    pub(crate) plans: Vec<Option<loader::Plan>>,
+    /// What each process has staged.
+    pub(crate) staged: Vec<Held>,
     /// The saved context of each thread.
     pub(crate) contexts: Vec<Registers>,
     /// The tables in use of each segment.

@@ -181,6 +181,14 @@ pub fn stop_creation(error: CreationError) -> ! {
     match error {
         CreationError::RootSlots => panic!("creation: RootSlots"),
         CreationError::InvalidState => panic!("creation: InvalidState"),
+        CreationError::ReservedBits => panic!("creation: ReservedBits"),
+        CreationError::SameSlot => panic!("creation: SameSlot"),
+        CreationError::NoImage => panic!("creation: NoImage"),
+        CreationError::NotOwnProcess => panic!("creation: NotOwnProcess"),
+        CreationError::Staged => panic!("creation: Staged"),
+        CreationError::NotStaged => panic!("creation: NotStaged"),
+        CreationError::SlotTaken => panic!("creation: SlotTaken"),
+        CreationError::GrantsFull => panic!("creation: GrantsFull"),
         CreationError::Object(error) => object_table::stop(error),
         CreationError::Capability(error) => match error {
             CapabilityError::InvalidConfiguration => panic!("capabilities: InvalidConfiguration"),
@@ -215,6 +223,9 @@ pub fn stop_creation(error: CreationError) -> ! {
             TableError::InvalidDescriptor => panic!("page-tables: InvalidDescriptor"),
         },
         CreationError::Loader(error) => object_table::stop_loader(error),
+        // The type of the error is private to the core, so no pattern names it,
+        // not even `_`.
+        CreationError::Ipc(..) => panic!("creation: Ipc"),
     }
 }
 

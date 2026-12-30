@@ -280,7 +280,16 @@ fn of_loader(error: loader::Error, request: Request) -> Status {
 /// The status of an error of the module `creation` in an operation.
 pub(super) fn of_creation(error: CreationError, request: Request) -> Status {
     match error {
-        CreationError::RootSlots | CreationError::InvalidState => Status::InvalidState,
+        CreationError::ReservedBits | CreationError::SameSlot | CreationError::NoImage => {
+            Status::InvalidArgument
+        }
+        CreationError::NotOwnProcess => Status::PermissionDenied,
+        CreationError::RootSlots
+        | CreationError::InvalidState
+        | CreationError::Staged
+        | CreationError::NotStaged
+        | CreationError::SlotTaken => Status::InvalidState,
+        CreationError::GrantsFull => Status::Overflow,
         CreationError::Object(error) => of_objects(error),
         CreationError::Capability(error) => of_capabilities(error),
         CreationError::AddressSpace(error) => of_address_space(error),
@@ -288,5 +297,6 @@ pub(super) fn of_creation(error: CreationError, request: Request) -> Status {
         CreationError::Scheduler(error) => of_scheduler(error),
         CreationError::Table(error) => of_page_tables(error),
         CreationError::Loader(error) => of_loader(error, request),
+        CreationError::Ipc(error) => of_ipc(error),
     }
 }

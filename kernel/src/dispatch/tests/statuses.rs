@@ -161,9 +161,10 @@ fn an_error_of_waits_has_its_status_wherever_it_is_carried() {
     check(&functions, rows);
 }
 
-/// The errors of `ipc` itself.
+/// The errors of `ipc` itself, of its own operations and inside those of
+/// `creation`.
 #[test]
-fn an_error_of_ipc_has_its_status() {
+fn an_error_of_ipc_has_its_status_wherever_it_is_carried() {
     use IpcError as E;
     let rows: Rows<'_, E> = &[
         (
@@ -207,7 +208,8 @@ fn an_error_of_ipc_has_its_status() {
         ),
         (Status::NoCapacity, &[E::DepthExceeded, E::LoanDepth]),
     ];
-    check(&[of_ipc], rows);
+    let functions: [fn(E) -> Status; 2] = [of_ipc, |error| of_segment(CreationError::Ipc(error))];
+    check(&functions, rows);
 }
 
 /// The errors of `ledger`, inside those of others, and of `scheduler`, of its
@@ -300,8 +302,26 @@ fn an_error_of_creation_or_of_the_address_space_has_its_status() {
     ];
     check(&[|error| of_segment(CreationError::Table(error))], rows);
 
-    let own: &[CreationError] = &[CreationError::RootSlots, CreationError::InvalidState];
-    check(&[of_segment], &[(Status::InvalidState, own)]);
+    use CreationError as E;
+    let rows: Rows<'_, E> = &[
+        (
+            Status::InvalidArgument,
+            &[E::ReservedBits, E::SameSlot, E::NoImage],
+        ),
+        (Status::PermissionDenied, &[E::NotOwnProcess]),
+        (
+            Status::InvalidState,
+            &[
+                E::RootSlots,
+                E::InvalidState,
+                E::Staged,
+                E::NotStaged,
+                E::SlotTaken,
+            ],
+        ),
+        (Status::Overflow, &[E::GrantsFull]),
+    ];
+    check(&[of_segment], rows);
 }
 
 /// The errors of `loader` in a request for a segment and in one for a commit.

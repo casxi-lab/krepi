@@ -68,7 +68,7 @@ impl Fixture {
 
     /// Stages the keys on top of the items in the buffer, counts the items
     /// and empties the buffer.
-    fn items_with(&mut self, keys: &[WriteKey]) -> usize {
+    pub(super) fn items_with(&mut self, keys: &[WriteKey]) -> usize {
         let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
         for key in keys {
             buffer.stage(objects, *key).expect("room in the buffer");
