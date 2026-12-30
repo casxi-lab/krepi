@@ -126,7 +126,8 @@ Its entries are those of the component's
   check that `lend` makes of the depth of a loan, without one.
 - `ledger::check_amounts`, `check_holdings` and `scheduler::check_class`: the
   checks of `admit` on the amounts, the holding of the creator, the class and
-  the ceiling, without a write, for the commit of a child (planned).
+  the ceiling, without a write; a commit of a child calls them before its first
+  write.
 
 `Ledger::new`, `Parameters`, `Ledger`, `LedgerError` and the constant
 `MAX_THREADS` are `pub`, for the boot wiring; every other item is
@@ -624,13 +625,13 @@ runs H with the deadline 17.
 
 ## Limitations
 
-- The [dispatch](dispatch.md) schedules the thread of the root alone, for the
+- The [dispatch](dispatch.md) schedules the thread of the root, for the
   test images `root-boot`, `dispatch` and `creation` of QEMU
-  virt. The creation and the reap of a child process are not
-  implemented, and no operation makes a call, by which the module
-  `ipc` lends budgets. For several threads only the test compositions
-  `scheduling_rig`, with a spawn that differs from the creation contract, and
-  `ipc_rig` compose the entries.
+  virt. In the image `creation` it schedules the threads of two children as
+  well. The reap of a child process is not implemented, and no operation makes
+  a call, by which the module `ipc` lends budgets. For more threads only the
+  test compositions `scheduling_rig`, with a spawn that differs from the
+  creation contract, and `ipc_rig` compose the entries.
 - The default images install the per-CPU record but run no thread at EL0
   and do not arm the timer by the scheduler.
 - The record table holds 256 records, one for each thread slot of a thread

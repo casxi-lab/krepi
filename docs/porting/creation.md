@@ -24,9 +24,9 @@ features:
 The module `creation` of the provable core `krepi-kernel` holds the boot of the
 root and the round trip of its plans, `boot_root` and `acknowledge` of the
 [creation contract](../domains/objects-capabilities/creation/contract.md),
-the creation of endpoints and notifications, and the
-staging of a child, with the checks of a segment in the module
-`loader` ([porting record](loader.md)). It is new code, written from that
+the creation of endpoints and notifications, and the staging and the commit of
+a child, with the checks of a segment in the module `loader`
+([porting record](loader.md)). It is new code, written from that
 contract in the [provable Rust subset](../conventions/provable-subset.md); no
 code of the prototype is taken. The prototype gives two things:
 
@@ -77,17 +77,19 @@ The frozen vectors of the page are the 155 lines of
 `verification/vectors/objects-capabilities/creation.vectors`,
 75 of the prototype's endpoint pool and 64 of its notification
 pool. `the_vectors_of_the_entries_give_their_expected_outputs`
-of `kernel/src/creation/tests/results.rs` replays 145 with their
-expected outputs: 73 and 64 of these pools, six of the eight of
-`as-16`, and two of the four of `cx-12`, which need the boot of the root alone:
+of `kernel/src/creation/tests/results.rs` replays 153 with their expected
+outputs: 73 and 64 of these pools, the 12 of `as-12` and `as-16`, and the four
+of `cx-12`:
 
 | Case | Input | Expected output |
 | --- | --- | --- |
 | `cx-12.1` | The boot of the root | `ok` |
 | `cx-12.2` | The saved context of the root's thread after it | The initial context of the root entry and the top of the stack |
+| `cx-12.3` | The commit of a child of two segments | `ok 2@1 3@1`, the handles to it and to its thread |
+| `cx-12.4` | The saved context of the child's thread after it | The initial context of its entry and the top of its image window |
 
-Of the other ten, eight wait for the commit of a child (planned), and
-`endpoints-admission-2.6` and `.7` for the end of a process (planned).
+Of the 155 lines of the file 153 are replayed; two of the endpoints,
+`endpoints-admission-2.6` and `.7`, wait for the end of a process (planned).
 
 ## Behaviour changes
 
@@ -114,8 +116,5 @@ boot; a boot on the 8 GB Raspberry Pi 5 is still to be shown.
   a failed creation. The
   [current deviations](../domains/objects-capabilities/creation/contract.md#current-deviations)
   of the contract say what is there in their place.
-- The commit of the creation of a child process with
-  its first capabilities, whose rules are in the contract and whose code is
-  planned.
 - The other eight tests of `src/execution/tests/context.rs`, `cx-13` to `cx-20`,
   which belong to the context component ([porting record](context.md)).

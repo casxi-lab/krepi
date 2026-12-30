@@ -320,7 +320,7 @@ The prototype ran the QEMU suites of `tools/src/suites/kernel/notifications.rs`,
 signals, waits, deadlines, cancellation, closure and capacity from EL0, and of
 `tools/src/suites/kernel/waits.rs`, waits of notifications, calls, receives and
 joins together. krepi has none of it from EL0 yet: it needs the operations of
-the ABI and the creation of processes, and the QEMU tests that the contract's
+the ABI on waits, and the QEMU tests that the contract's
 [testing obligations](../domains/ipc-waits/waits/contract.md#testing-obligations)
 name. The case `budget-schedule` of `cargo xtask qemu-boot` makes three waits at
 EL1, through the test composition `ipc_rig`: one that a signal ends, one that

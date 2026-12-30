@@ -88,10 +88,10 @@ operation. Its entries are those of the component's
   information.
 
 The boot wiring, code of the board crates, and the module `creation` of the
-core, for the root, call the entries that are `pub`; `release_plan`,
-`release`, `check_range` and
-`classify` are `pub(crate)`, for the modules of the core that compose them.
-Every error is one of `AddressSpaceError`.
+core, for the root and a child, call the entries that are `pub`;
+`release_plan`, `release`, `check_range` and `classify` are `pub(crate)`, for
+the modules of the core that compose them. Every error is one of
+`AddressSpaceError`.
 
 ## Semantics
 
@@ -281,7 +281,7 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   its cached translations at a change of ASID, so no QEMU case tells a
   missing invalidation of an ASID apart.
 - Of the modules of the core `creation` composes the entries in the boot of the
-  root, and [`dispatch`](dispatch.md) the class of an entry and the return. The
-  operations that create a process and the lifecycle component are planned, so a
-  user fault halts the system in the images whose root the core dispatches.
+  root and in the commit of a child, and [`dispatch`](dispatch.md) the class of
+  an entry and the return. The lifecycle component is planned, so a user fault
+  halts the system in the images whose root the core dispatches.
 - 16-bit ASIDs are not used: an allocator holds at most 255 ASIDs.

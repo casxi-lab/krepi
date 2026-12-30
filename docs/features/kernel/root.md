@@ -89,8 +89,10 @@ Their value types are these:
   storage holds an empty one.
 - `Process`: a reference to the created process. `parts` gives its pool
   number, its slot number and its generation.
-- `Step`: `CloneKernel` with the plan that copies the lower kernel set,
-  `MapPage` with the plan of one page, or `Complete`.
+- `Step`: `CloneKernel` with the plan that copies the lower kernel set and
+  `MapPage` with the plan of one page, each with the number of the process slot
+  whose segment it writes, or `Complete`; the commit of a child also gives
+  `CopyFrame`, `Created` and `Failed`.
 - `CreationError`: `RootSlots` and `InvalidState`, or the error of the
   component that refused; the others are those of the [operations](creation.md).
 - `PROCESS_SLOT`, 0, and `THREAD_SLOT`, 1: the slots of the root's first two
@@ -110,7 +112,8 @@ On QEMU virt the boot wiring is the module `root` of the board crate
 
 - `root::page_pool(wired, config, processes)`: carves the page pool and then
   its metadata after the private pages of the root, and gives the pool, which
-  the image puts into the kernel root.
+  the image puts into the kernel root, with the range of its pages, in which
+  the frame of every frame plan must lie.
 - `root::boot(root, buffers, parts, published)`: calls `boot_root`, executes
   each plan and acknowledges it, and gives the root process. `parts` holds the
   memory of the boot, the bundle with its directory and its root plan, and the
@@ -152,7 +155,8 @@ On QEMU virt the boot wiring is the module `root` of the board crate
 - **What the boot wiring does between the plans.** It writes the private pages
   of the root and the boot information after it has executed the copy of the
   lower kernel set, before it acknowledges that copy. It publishes the code of
-  the root after the plan of the last page, before it acknowledges that one. It
+  the whole boot bundle, that of the images of children included, after the
+  plan of the last page, before it acknowledges that one. It
   knows the last page by the number of pages of the root plan, and a step of
   another kind than the expected one stops the boot.
 - **First return.** `KernelRoot::first_return` gives none and changes nothing
@@ -246,7 +250,7 @@ it gives `InvalidConfiguration`.
   subset](../../conventions/provable-subset.md#constructs-the-tools-do-not-support)).
 - **Tables behind the root.** The root itself has 5,840 bytes. It borrows two
   structures by `&mut`: the context and the process of each thread with the
-  address space and the staging record of each process, 496,576 bytes, and the
+  address space and the staging record of each process, 510,848 bytes, and the
   records of the waits and calls, 235,536 bytes. The image keeps the root and
   both structures in statics: each structure is larger than the boot stack, and
   the first return to EL0 abandons that stack. They are two since the empty
@@ -317,8 +321,8 @@ it gives `InvalidConfiguration`.
   replay the cases `cx-12.1` and `cx-12.2` of the [vector
   file](../../domains/objects-capabilities/creation/contract.md#legacy-test-vectors);
   the other cases are those of the [operations](creation.md), of
-  which ten are not answered yet, so no comparison with the specification
-  reads the results (planned). The tests of the core execute no plan.
+  which two are not answered yet, so no comparison with the specification
+  reads the results (planned). The tests of the core execute no boot plan.
   A test of the board crate of QEMU virt executes them on host memory: the
   tables then map the kernel and the pages of the root, each with its kind, and
   nothing else, and no page is writable and executable. The other tests of the
@@ -347,8 +351,8 @@ it gives `InvalidConfiguration`.
 - **Board.** None: no run on the Raspberry Pi 5 boots a root.
 - **Proofs.** The specification of the creation component and its statements
   are proved. That the code refines it is not: the target `creation` of
-  `verification/targets.json` is planned, and eight of its nine roots exist,
-  the two entries of this feature among them. Its proof is planned in the [proof
+  `verification/targets.json` is planned, and its nine roots exist, the two
+  entries of this feature among them. Its proof is planned in the [proof
   path](../../domains/objects-capabilities/creation/proof.md). Three cases of
   the [tool qualification](../../formal-verification.md#qualification) record
   that the pinned tools translate the shapes of the kernel root:

@@ -344,11 +344,11 @@ a second gives `QuotaExceeded` before any write.
   and carves a write-set buffer for each, while only CPU 0 runs.
 - The operations of the [dispatch](dispatch.md) commit write sets with a buffer
   that the test image holds, and nothing uses the one that the boot carves for
-  each CPU. Of the operations those that create an endpoint or a notification
-  occupy a slot, and the close of its last capability releases it. A process and
-  a thread are never released yet (planned). Beside them the boot of the root
-  ([kernel root](root.md)) and the test compositions `scheduling_rig` and
-  `ipc_rig` of the core occupy slots.
+  each CPU. The operations that create an object occupy its slot, and the close
+  or the revocation of the last capability of an endpoint or a notification
+  releases it. A process and a thread are never released yet (planned). Beside
+  them the boot of the root ([kernel root](root.md)) and the test compositions
+  `scheduling_rig` and `ipc_rig` of the core occupy slots.
 - The size of a VM region row is that of the specification's tests until
   its component gives its type; a capability entry takes the 736 bytes of
   the fields of the capabilities contract.

@@ -470,8 +470,9 @@ the thread, which has the count 1.
 
 - The dispatch composes `copy`, `derive`, `close` and `revoke`, the boot of the
   root ([kernel root](root.md)) installs the root's two capabilities, and the
-  creation of an endpoint or a notification its first one. The lifecycle
-  component is not implemented, and no operation sends a message, by which the
+  creation of an endpoint or a notification its first one, and the commit of a
+  child the initial ones of its table. The lifecycle component is not
+  implemented, and no operation sends a message, by which the
   module `ipc` composes the entries of a transfer and of a reply capability. So
   the tables of the default images stay empty, no message of a
   program carries a capability, no destruction of a process runs a teardown,

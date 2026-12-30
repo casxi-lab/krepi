@@ -99,9 +99,9 @@ in `kernel/src/loader/tests/order.rs`.
 ## Hardware evidence to re-obtain
 
 The bootstrap diagnostic of the prototype loaded the children of its root on
-QEMU virt. Nothing of it is shown here yet: a child that is loaded and runs, on
-QEMU virt and on the 8 GB Raspberry Pi 5, waits for the operations that begin
-and commit a creation (planned).
+QEMU virt. The case `creation` of `cargo xtask qemu-boot` shows a child that is
+loaded and runs on QEMU virt; one on the 8 GB Raspberry Pi 5 is still to be
+shown (planned).
 
 ## Not carried over
 
