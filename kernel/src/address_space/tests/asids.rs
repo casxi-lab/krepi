@@ -6,6 +6,16 @@
 
 use super::*;
 
+impl Asids {
+    /// Gives every free ASID the last generation, which the tests of the module
+    /// `creation` cannot reach. Only this test module defines it.
+    pub(crate) fn spend(&mut self) {
+        for slot in self.slots.iter_mut().filter(|slot| !slot.held) {
+            slot.generation = u64::MAX;
+        }
+    }
+}
+
 /// The four combinations of `ASIDBits` `0b0010` or another value and
 /// `TCR_EL1.AS` 1 or 0: 16-bit ASIDs only for `0b0010` with `AS` 1.
 #[test]

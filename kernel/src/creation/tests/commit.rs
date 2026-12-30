@@ -55,6 +55,7 @@ const NO_SEGMENT: CreationError = E::Loader(L::Capacity);
 const TOO_LARGE: CreationError = E::Loader(L::PrivatePages);
 pub(super) const MALFORMED: CreationError = E::Ledger(LedgerError::InvalidConfiguration);
 pub(super) const NOT_HELD: CreationError = E::Ledger(LedgerError::AdmissionRejected);
+const NO_GENERATION: CreationError = E::AddressSpace(AddressSpaceError::GenerationExhausted);
 const NOT_LIVE: CreationError = E::Capability(C::StaleHandle);
 const MOVED: CreationError = E::Capability(C::TransferPending);
 pub(super) const TOO_HIGH: CreationError = E::Scheduler(SchedulerError::AdmissionRejected);
@@ -316,7 +317,7 @@ const CHECKS: [(CreationError, Break); 25] = [
 /// Other changes that fail one check: every bit and value of the two classes, the
 /// forms of the amounts, the empty record and one that holds a cursor, the other
 /// slot, each of the shares, and a creator that no dispatch gives.
-const OTHERS: [(CreationError, Break); 19] = [
+const OTHERS: [(CreationError, Break); 20] = [
     (E::InvalidClass, |_, call| call.classes = 1 | 1 << 63),
     (E::InvalidClass, |_, call| call.classes = 3),
     (E::InvalidClass, |_, call| call.classes = 1 | 3 << 8),
@@ -345,6 +346,7 @@ const OTHERS: [(CreationError, Break); 19] = [
     (E::Scheduler(SchedulerError::StaleReference), |_, call| {
         call.creator.generation = 2;
     }),
+    (NO_GENERATION, |f, _| f.root.asids.spend()),
 ];
 
 #[test]
@@ -396,6 +398,8 @@ fn of_two_failed_checks_of_a_commit_the_first_gives_the_error() {
         (CHECKS[11], OTHERS[8]),
         (OTHERS[8], OTHERS[9]),
         (CHECKS[12], CHECKS[14]),
+        (CHECKS[20], OTHERS[19]),
+        (OTHERS[19], CHECKS[22]),
     ];
     let shares = (10..14).map(|share| (OTHERS[share], CHECKS[15]));
     for ((error, first), (other, second)) in adjacent.chain(others).chain(shares) {
