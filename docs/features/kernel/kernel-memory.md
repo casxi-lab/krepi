@@ -630,9 +630,9 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   The code of the page pool has no proof: its target `vm` is planned
   ([proof path](../../domains/memory/vm/proof.md)).
 - **Unverified.** The page pool in a running kernel, which `page_pool` of the
-  module `root` carves in the images that boot a root: no test reaches this
-  function or its place in the boot, and nothing takes a frame yet; the copy
-  into a frame on a board; the bank shapes of the 1, 2, 4 and 16 GB models,
+  module `root` carves in the images that boot a root: no test reads what it
+  carves or checks its place in the boot, and nothing takes a frame yet; the
+  copy into a frame on a board; the bank shapes of the 1, 2, 4 and 16 GB models,
   which the tests take from the ranges that the fdt contract infers; the tables
   on a Raspberry Pi 5 and with the caches on; the ordering that the
   barriers give on several CPUs; the panic of `apply` on a step outside its

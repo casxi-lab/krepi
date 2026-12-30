@@ -107,6 +107,7 @@ mod tests {
     fn a_copy_that_leaves_its_frame_or_the_bundle_stops_with_a_static_message() {
         for (source, frame, bytes, message) in [
             (0, 0x1000, PAGE_SIZE + 1, "frame copy over a page"),
+            (0, 0x1001, 1, "frame misaligned"),
             (0, 0x1800, 1, "frame misaligned"),
             (0, 1 << 39, 1, "frame unmapped"),
             (0, !0xfff, 1, "frame unmapped"),
