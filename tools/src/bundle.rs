@@ -281,6 +281,7 @@ mod image;
 mod tests {
     use super::*;
     use crate::scratch::Scratch;
+    use krepi_kernel::address_space::{Directory, EntryKind};
     use serde_json::json;
 
     /// An ELF file of an AArch64 executable whose entry is `entry` and whose
@@ -399,6 +400,13 @@ mod tests {
         }
         let bundle = bundle(&root, &images).unwrap();
         assert!(bundle == expected);
+        // The core accepts the bundle, here at the address 0, and gives both images.
+        let directory = Directory::parse(&bundle, 0).unwrap();
+        for (index, offset) in [(1, 0x2000), (2, 0xd000)] {
+            let entry = directory.entry(index).unwrap();
+            let form = (entry.kind, entry.offset, entry.file_bytes);
+            assert_eq!(form, (EntryKind::Image, offset, images[0].len() as u64));
+        }
         let found: Vec<_> = image::images(&bundle).collect();
         assert!(found == [(1, &images[0][..]), (2, &images[1][..])]);
         for (_, file) in found {
