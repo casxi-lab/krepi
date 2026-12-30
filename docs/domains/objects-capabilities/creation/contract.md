@@ -243,9 +243,9 @@ not to `waits`: a new notification already has its initial state
   the process slot, and the saved context of the root's thread, the one
   thread of its process, by `&mut`. It gives none, and changes nothing, for a
   reference that does not resolve, for a process without an address space, a
-  thread or a segment of the table pool, and for one whose creation has not
-  given its result. It is `pub` for the boot wiring, which
-  composes the first return of the root with it
+  thread or a segment of the table pool, and for one whose staging record holds
+  a cursor, as that of the root before its result. It is `pub` for the boot
+  wiring, which composes the first return of the root with it
   ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)),
   and for the test images `root-boot`, `dispatch` and `creation`, which take the
   root's value of `TTBR0_EL1` from it before the first return and compare it when

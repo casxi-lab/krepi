@@ -75,7 +75,8 @@ pub(super) struct Grants {
 /// The cursor of the boot of the root or of the commit of a child, from its first
 /// write-back to its result: the plan and the bases of the pages, the thread, and
 /// the page whose plan comes next; and of a commit the child, its entry, the two
-/// handles of its result and the frame of its next private page.
+/// handles of its result and the frame of the first private page without a mapping
+/// plan.
 #[derive(Clone, Copy)]
 pub(super) struct Cursor {
     /// Whether a creation is in progress. The mark is a field of its own, so
@@ -104,8 +105,8 @@ pub(super) struct Cursor {
     pub(super) handles: [Handle; 2],
     /// The virtual address of the first instruction of the child.
     pub(super) entry: u64,
-    /// The physical address of the frame of the private page of the child whose
-    /// plans come next.
+    /// The physical address of the frame of the first private page of the child
+    /// that has no mapping plan yet, or 0 after the last.
     pub(super) frame: u64,
 }
 

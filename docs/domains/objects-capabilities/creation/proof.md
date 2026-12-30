@@ -237,7 +237,7 @@ theorem, is settled when its proofs are written.
 | [Scheduler](../../scheduling/scheduler/contract.md#open-obligations) | `scheduler::check_class` | None: an open obligation of that component |
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
-| [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate` | None: the planned target `loader` is to prove them |
+| [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate`; `Plan::offset` and `Plan::segment`, which only read a plan | None: the planned target `loader` is to prove the first two, and this target the reads |
 | [VM](../../memory/vm/proof.md#vm) | `Pool::free`, `Pool::take` and `Pool::next`, and `Regions::new` (planned) | None: the planned target `vm` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
@@ -356,7 +356,7 @@ not prove, those of components without a specification:
 
 | Functions | Component | Local abstraction |
 | --- | --- | --- |
-| `scheduler::check_class`, `scheduler::requeue`, `scheduler::admit` and `RunQueues::commit` | [Scheduler](../../scheduling/scheduler/contract.md#open-obligations); no specification in release 0.1 | `Core.ready` and `Core.dispatch`; the charge and the admission are steps of the budget-ledger layer |
+| `scheduler::check_class`, `scheduler::running`, `scheduler::requeue`, `scheduler::admit` and `RunQueues::commit` | [Scheduler](../../scheduling/scheduler/contract.md#open-obligations); no specification in release 0.1 | `Core.ready` and `Core.dispatch`; the charge and the admission are steps of the budget-ledger layer |
 | `Directory::entry`, `TablePool::segment`, `Asids::choose`, `Asids::take` and `Space::new` | [Address space](../../memory/address-space/contract.md#open-obligations); its target is planned, without a specification | `State.directory`, `Core.asids` and `Core.spaces` |
 | `lifecycle::is_alive` and `lifecycle::init` (planned) | [Lifecycle](../lifecycle/contract.md); its specification is to state the state of a process and its children | `Core.alive` and `Core.links` |
 

@@ -161,7 +161,7 @@ On QEMU virt the boot wiring is the module `root` of the board crate
   another kind than the expected one stops the boot.
 - **First return.** `KernelRoot::first_return` gives none and changes nothing
   for a process that is not live, that has no address space or no thread, or
-  whose creation has not given its result, and `root::first_return` then stops
+  whose staging record holds a cursor, and `root::first_return` then stops
   the boot. Before it `root::first_return` calls `dispatch::start`, whose error
   stops the boot too, and after it `Context::validate`: a context that it
   refuses is the halt of the dispatch.

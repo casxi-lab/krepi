@@ -624,8 +624,8 @@ type Row = (SlotState, u64, [ItemQuota; 7], u64);
 type Place = (RootPlan, usize, u64, u64, u64, ObjectRef, Child);
 
 /// What a cursor holds of a commit alone: the child, the handles of its creator to it
-/// and to its thread, its entry, the frame of its next private page, and whether the
-/// copy into that frame has been given.
+/// and to its thread, its entry, the frame of its first private page that has no mapping
+/// plan yet, and whether the copy into that frame has been given.
 type Child = (ObjectRef, [u64; 2], u64, u64, bool);
 
 /// The registers of a context: the general ones, the stack pointer, the return

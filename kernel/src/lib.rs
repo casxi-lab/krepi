@@ -256,7 +256,9 @@ impl<'a> KernelRoot<'a> {
     /// be the one in the lowest slot. It gives none and changes nothing for a
     /// reference that does not resolve, for a process without an address space,
     /// a thread or a segment of the table pool, as before the boot of the root,
-    /// and for one whose creation has not given its result. The boot wiring
+    /// and for one whose staging record holds a cursor, as that of the root before
+    /// its result. A child has its cursor in the record of its creator, so it is not
+    /// refused in the middle of its commit. The boot wiring
     /// composes the first return of the root with it, and the test images that
     /// the core dispatches check the root with it; it is no entry of a component,
     /// and it gives no other part of the root.

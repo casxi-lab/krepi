@@ -147,8 +147,9 @@ pub enum CreationError {
     NotOwnProcess,
     /// A `spawn_begin` of a caller whose staging record is not empty.
     Staged,
-    /// A `spawn_grant` or a `spawn_abort` of a caller without a staged creation.
-    /// `spawn_segment` gives the error of this name of the loading component.
+    /// A `spawn_grant`, a `spawn_commit` or a `spawn_abort` of a caller without a
+    /// staged creation. `spawn_segment` gives the error of this name of the loading
+    /// component.
     NotStaged,
     /// A grant for a fixed slot or for the slot of a staged grant.
     SlotTaken,
