@@ -29,12 +29,12 @@
 //! On the host, where the repository checks build, lint and test the
 //! workspace, the crate holds the exception frame, the classes of
 //! exceptions, the cache-line walks of a range, the plan cursors of the
-//! adapter, the per-CPU record without its statics, the console logic and
-//! the exception record, which its tests run with the register values of
-//! the adapter and with a device and a counter as callbacks. The host side
-//! also holds the conversion of a timer deadline in the virtual count into
-//! the compare value of the physical timer, without the register writes of
-//! the timer.
+//! adapter, the checks of a frame plan, the per-CPU record without its
+//! statics, the console logic and the exception record, which its tests run
+//! with the register values of the adapter and with a device and a counter as
+//! callbacks. The host side also holds the conversion of a timer deadline in
+//! the virtual count into the compare value of the physical timer, without the
+//! register writes of the timer.
 
 #![cfg_attr(not(test), no_std)]
 
@@ -50,7 +50,7 @@ pub mod el0;
 pub mod exception;
 pub mod fault;
 pub mod fpsimd;
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+#[cfg(any(test, all(target_arch = "aarch64", target_os = "none")))]
 pub mod frames;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod gic;

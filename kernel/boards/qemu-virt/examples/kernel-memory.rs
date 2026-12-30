@@ -317,8 +317,7 @@ mod image {
         };
         // SAFETY: the MMU is on with the direct map, which maps the usable
         // page `frame` `ReadWrite`; at boot nothing else uses it, no reference
-        // to its bytes exists and the image maps nothing at EL0. The image
-        // copies at most a page.
+        // to its bytes exists and the image maps nothing at EL0.
         unsafe { frames::apply(plan, &BUNDLE) };
         let byte = |word: u64, index: u64| word.to_le_bytes()[index as usize % 8];
         let read = |index| byte(read_word(frame, index / 8), index);
