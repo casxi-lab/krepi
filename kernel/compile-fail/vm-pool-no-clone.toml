@@ -1,0 +1,7 @@
+# The page pool is neither `Clone` nor `Copy`: once `Pool` derives `Clone`, the
+# assertion of rule 6 on it is ambiguous and the module does not compile, so no
+# copy gives a frame twice.
+file = "kernel/src/vm.rs"
+find = "pub struct Pool<'a> {"
+replace = "#[derive(Clone)]\npub struct Pool<'a> {"
+error = "E0283"
