@@ -2,9 +2,10 @@
 //! system call ABI agree with its source.
 //!
 //! The inventory, `kernel/abi/inventory.toml`, is the source of the version, the
-//! operations, the statuses and the status of each error; the step checks it by
-//! itself as well. The core is the source of the other constants of `krepi-abi`,
-//! and the test images are that of the numbers that their programs pass.
+//! operations, the statuses, the status of each error, the classes and what is
+//! fixed in a new process; the step checks it by itself as well. The core is the
+//! source of the other constants of `krepi-abi`, and the test images are that of
+//! the numbers that their programs pass.
 //!
 //! The step writes what each place must have, in the form of the committed code
 //! and in the order of the source, and reports the first token that differs. So
@@ -40,7 +41,11 @@ const RIGHTS: &str = "kernel/src/capabilities.rs";
 const SEGMENTS: &str = "kernel/src/loader.rs";
 /// The file of the fixed slots of a new process and of the number of its grants.
 const SLOTS: &str = "kernel/src/creation.rs";
+/// The file of `class_of`, whose `match` gives the class of a number.
+const CLASSES: &str = "kernel/src/creation/commit.rs";
 const IMAGES: &str = "kernel/boards/qemu-virt/examples/el0/mod.rs";
+/// The file of the numbers that only the images with a kernel root serve.
+const KERNEL_IMAGES: &str = "kernel/boards/qemu-virt/examples/el0/kernel.rs";
 const PROGRAMS: &str = "user/harness/src/lib.rs";
 
 /// The published operations: the number, the version that added it and the
@@ -71,14 +76,16 @@ const RESERVED: [u64; 1] = [12];
 struct Inventory {
     version: u64,
     reserved_statuses: Vec<u64>,
-    status: Vec<Status>,
+    status: Vec<Named>,
+    class: Vec<Named>,
+    process: Vec<Named>,
     error: Vec<Errors>,
     operation: Vec<Operation>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Status {
+struct Named {
     name: String,
     value: u64,
 }
@@ -244,7 +251,7 @@ fn table(code: &[Token], inventory: &Inventory) -> Result<(), String> {
 
 /// Checks the values of the statuses and the status of each error.
 fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
-    let arm = |row: &Status| format!("Status :: {} => {} , ", variant(&row.name), row.value);
+    let arm = |row: &Named| format!("Status :: {} => {} , ", variant(&row.name), row.value);
     let arms = String::from_iter(inventory.status.iter().map(arm));
     let function = one(own(code, STATUSES, "Status")?, STATUSES, "fn code")?;
     let asked = format!("( self ) -> u64 {{ match self {{ {arms} }} }}");
@@ -276,6 +283,29 @@ fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
     let left = components.keys().next();
     let left = left.map(|name| format!("{STATUSES}: no function of_{name}"));
     left.map_or(Ok(()), Err)
+}
+
+/// Checks the classes of the core and what it fixes in a new process, where the
+/// number of the grants is a `usize`.
+fn processes(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
+    let arm = |row: &Named| format!("{} => Ok ( Class :: {} ) , ", row.value, variant(&row.name));
+    let arms = String::from_iter(inventory.class.iter().map(arm));
+    let asked = format!(
+        "( number : u64 ) -> Result < Class , CreationError > {{ match number {{
+        {arms} _ => Err ( CreationError :: InvalidClass ) , }} }}"
+    );
+    let classes = source(tree, CLASSES)?;
+    follow(one(&classes, CLASSES, "fn class_of")?, &asked)?;
+    let creation = source(tree, SLOTS)?;
+    for Named { name, value } in &inventory.process {
+        let kind = match &**name {
+            "SPAWN_GRANTS" => "usize",
+            _ => "u64",
+        };
+        let core = constant_of(&creation, SLOTS, name, kind)?;
+        follow(&[core], &value.to_string())?;
+    }
+    Ok(())
 }
 
 /// Checks that `function`, that of a component from its name on, is one `match` on
@@ -311,17 +341,17 @@ fn errors(function: &[Token], mut bodies: BTreeMap<String, String>) -> Result<()
 }
 
 /// Checks `krepi-abi`. Its constants that the inventory does not have are the
-/// rights of the core, those that its loader has for a segment, and the slots and
-/// the number of grants of a new process, a `usize` in the core.
+/// rights of the core and those that its loader has for a segment.
 fn constants(tree: &Tree, code: &[Token], inventory: &Inventory) -> Result<(), String> {
     let of = |name: &str, value: &str| format!("pub const {name} : u64 = {value} ; ");
-    let (mut operations, mut statuses, mut rights) = <(String, String, String)>::default();
+    let (mut operations, mut rights) = <(String, String)>::default();
     for Operation { name, number, .. } in &inventory.operation {
         operations += &of(&name.to_uppercase(), &format!("{number:#06x}"));
     }
-    for Status { name, value } in &inventory.status {
-        statuses += &of(name, &value.to_string());
-    }
+    let row = |row: &Named| of(&row.name, &row.value.to_string());
+    let statuses = String::from_iter(inventory.status.iter().map(row));
+    let classes = String::from_iter(inventory.class.iter().map(row));
+    let slots = String::from_iter(inventory.process.iter().map(row));
     // Every constant of `impl Rights` is a right, and no other constant is.
     let core = source(tree, RIGHTS)?;
     let named = after(own(&core, RIGHTS, "Rights")?, "const");
@@ -339,16 +369,10 @@ fn constants(tree: &Tree, code: &[Token], inventory: &Inventory) -> Result<(), S
     let segment = |name| Ok(of(name, &constant(&loader, SEGMENTS, name)?.0));
     let names = ["READ", "READ_EXECUTE", "READ_WRITE"].into_iter();
     let access = names.map(segment).collect::<Result<String, String>>()?;
-    let creation = source(tree, SLOTS)?;
-    let slot = |name, kind| {
-        let value = constant_of(&creation, SLOTS, name, kind)?;
-        Ok::<_, String>(of(name, &value.0))
-    };
-    let slots = slot("PROCESS_SLOT", "u64")? + &slot("THREAD_SLOT", "u64")?;
-    let slots = slots + &slot("SPAWN_GRANTS", "usize")?;
     let first = of("VERSION", &inventory.version.to_string()) + &segment("IMAGE_BASE")? + &slots;
     let asked = format!(
         "#! [ no_std ] {first} pub mod operation {{ {operations} }} pub mod status {{ {statuses} }}
+        pub mod class {{ {classes} }}
         pub mod segment {{ {access} }} pub mod right {{ {rights} }} <end>"
     );
     follow(code, &asked).map(drop)
@@ -362,6 +386,9 @@ fn versions(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
     }
     for name in ["CHECK", "FINISH"] {
         follow(&[value(PROGRAMS, name)?], &value(IMAGES, name)?.0)?;
+    }
+    for name in ["STATE", "COUNTS"] {
+        follow(&[value(PROGRAMS, name)?], &value(KERNEL_IMAGES, name)?.0)?;
     }
     Ok(())
 }
@@ -380,8 +407,10 @@ fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
     let rights = rights.flat_map(|(_, rest)| after(rest, "const"));
     let rights = BTreeSet::from_iter(rights.map(|(_, right)| right[0].0.clone()));
     let mut given = BTreeSet::new();
-    for Status { name, value } in &inventory.status {
-        names.extend([format!("the status {name}"), format!("the status {value}")]);
+    for (kind, rows) in [("status", &inventory.status), ("class", &inventory.class)] {
+        for Named { name, value } in rows {
+            names.extend([format!("the {kind} {name}"), format!("the {kind} {value}")]);
+        }
     }
     for row in &inventory.error {
         let defined = names.contains(&format!("the status {}", row.status));
@@ -454,6 +483,7 @@ fn check(tree: &Tree) -> Result<usize, String> {
     let places = [
         table(&source(tree, TABLE)?, &inventory),
         statuses(&source(tree, STATUSES)?, &inventory),
+        processes(tree, &inventory),
         constants(tree, &abi, &inventory),
         versions(tree, &inventory),
     ];

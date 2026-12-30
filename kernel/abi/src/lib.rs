@@ -6,8 +6,9 @@
 //! depend on. It holds constants alone. A call is `svc #0` with [`VERSION`] in
 //! `x7`, an [`operation`] in `x8`, its arguments from `x0` on and 0 in the rest
 //! of `x0` to `x6`. It gives a [`status`] in `x0` and its results from `x1` on.
-//! The version, the operations and the statuses are those of the inventory,
-//! `kernel/abi/inventory.toml`; the other constants are those of the core.
+//! The version, the operations, the statuses, the classes and what is fixed in a
+//! new process are those of the inventory, `kernel/abi/inventory.toml`; the other
+//! constants are those of the core.
 
 #![no_std]
 
@@ -106,6 +107,16 @@ pub mod status {
     pub const DEADLOCK: u64 = 14;
     /// A capability on which a wait rests was revoked.
     pub const REVOKED: u64 = 15;
+}
+
+/// The classes of the threads, from the lowest on.
+pub mod class {
+    /// The lowest class.
+    pub const BACKGROUND: u64 = 0;
+    /// The middle class.
+    pub const INTERACTIVE: u64 = 1;
+    /// The highest class.
+    pub const CONTROL: u64 = 2;
 }
 
 /// The access of a segment: the flags of an ELF program header.
