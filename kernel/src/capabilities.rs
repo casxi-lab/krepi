@@ -397,7 +397,7 @@ pub(crate) struct Found {
 }
 
 /// How a transfer passes its capability on.
-// The variants are given by the composers of `ipc::call`, which are planned.
+// `Move` is given by the composers of `ipc::call`, which are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TransferMode {

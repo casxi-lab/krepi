@@ -45,7 +45,8 @@ pub(crate) enum Status {
     InvalidState,
     /// A capability whose object no longer exists.
     ObjectGone,
-    /// The quota of the caller, or the exhausted generations of a capability
+    /// The quota of the caller, a class, a ceiling or an amount above that of the
+    /// caller, or the exhausted generations of a capability
     /// slot, a wait or a reply. An end beyond 64 bits, `loader::Error::Overflow`,
     /// is an `InvalidArgument`.
     Overflow,

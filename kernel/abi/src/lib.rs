@@ -100,7 +100,8 @@ pub mod status {
     pub const INVALID_STATE: u64 = 7;
     /// The object of a capability no longer exists.
     pub const OBJECT_GONE: u64 = 8;
-    /// The quota of the caller is used up, or the generations of a capability
+    /// The quota of the caller is used up, or a class, a ceiling or an amount is
+    /// above that of the caller, or the generations of a capability
     /// slot, a wait or a reply are. For an end beyond 64 bits the status is
     /// [`INVALID_ARGUMENT`].
     pub const OVERFLOW: u64 = 9;

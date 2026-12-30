@@ -103,7 +103,7 @@ pub(super) fn write_back(
 
 /// The first plan of the lower tables of the process slot: the copy of the
 /// lower kernel set into its segment, whose physical base is `base`. The plan
-/// borrows the segment and the lower kernel set.
+/// holds a reference to its source alone, the lower kernel set.
 pub(super) fn clone_kernel(
     segments: Segments<'_>,
     slot: u32,
