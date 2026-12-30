@@ -45,7 +45,7 @@ pub fn images(bundle: &[u8]) -> impl Iterator<Item = (u64, &[u8])> {
 /// maps whole pages, so the size in memory is rounded up to a page, and a segment
 /// without W has as many bytes in the file, to the end of the last page.
 pub fn load_segments(image: &[u8]) -> impl Iterator<Item = [u64; 5]> {
-    (0..le32(image, 56) & 0xffff)
+    (0..(le32(image, 56) & 0xffff))
         .map(|index| le64(image, 32) + 56 * index)
         .filter(|&at| le32(image, at) == 1 && le64(image, at + 40) > 0)
         .map(|at| {

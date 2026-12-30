@@ -718,9 +718,9 @@ mod tests {
     #[test]
     fn an_image_is_found_in_the_directory_and_gives_the_arguments_of_its_segments() {
         const BASE: u64 = 0x40_2000_0000;
-        let entry = (0, 0x2000, 0x1c8, 0, 0);
-        let mut bundle = bundle(0x4000, START, &[entry; 3]);
-        (bundle[64 + 48], bundle[64 + 96]) = (4, 3);
+        let entry = (0, 0x2000, 0x1c8, 0x1c8, 0);
+        let mut bundle = bundle(0x4000, START, &[entry; 4]);
+        (bundle[64 + 48], bundle[64 + 96], bundle[64 + 144]) = (4, 3, 5);
         // The type and the flags, the offset, the two addresses, the bytes in the
         // file and in memory, and the alignment of each program header, of which the
         // last is beyond their number; and before them their offset and their number.

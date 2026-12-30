@@ -308,10 +308,13 @@ mod root {
         // SAFETY: as above, for the bytes of the bundle that its header gives.
         let bundle = unsafe { mapped(BUNDLE_WINDOW, le64(header, 24)) };
         let (image, file) = images(bundle).next().expect("an image");
-        // A capability to the process of the root without CREATE.
-        let weak = operate(DERIVE, [ROOT, OBSERVE | GRANT, 50, 0, 0])[1];
-        check("child-denied", &refusal(weak, 0, image, PERMISSION_DENIED));
-        close(weak);
+        // A capability to the process of the root without CREATE. Its derivation and
+        // its close are the last two steps of the self-check.
+        let weak = handle(50, 1);
+        let derived = operate(DERIVE, [ROOT, OBSERVE | GRANT, 50, 0, 0]) == gives(weak);
+        let [a, b, c, d, e] = refusal(weak, 0, image, PERMISSION_DENIED);
+        let closed = close(weak) == gives(0);
+        check("child-denied", &[a, b, c, d, e, derived, closed]);
         check("child-quota", &refusal(ROOT, CHILDREN, image, OVERFLOW));
         check("child-staging", &child_staging(image, file));
         finish()
