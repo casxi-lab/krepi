@@ -215,7 +215,7 @@ fn boot_root(boot: Boot<1>) -> ! {
             "CASXI_PUBLISH start={start:#018x} pages={pages}\n"
         ))
     };
-    // SAFETY: the image calls it once, on CPU 0, after `el0::boot` turned the
+    // SAFETY: the image calls it once, on CPU 0, after `el0::boot_with` turned the
     // MMU on with the direct map, with every exception masked since the cold
     // entry; `parts` is what that boot gave, of its one bundle, whose table pool
     // and private allocation nothing else uses, and the kernel root has the
@@ -232,7 +232,8 @@ fn boot_root(boot: Boot<1>) -> ! {
     ));
     let directory = &raw mut DIRECTORY;
     // SAFETY: only the boot CPU runs, and nothing has read either static yet;
-    // the reference to the directory is the only one, for the rest of the run.
+    // no other code names the directory, so every later reference to it derives
+    // from this one, through which it is written once, before any of them.
     let directory = unsafe {
         STARTED = Some((process, ttbr0));
         &mut *directory
@@ -242,7 +243,8 @@ fn boot_root(boot: Boot<1>) -> ! {
     // SAFETY: the image calls it once, on CPU 0, the only CPU that runs, with
     // every exception masked since the cold entry; `root::boot` gave the process
     // its end and admitted its thread, and nothing has admitted another;
-    // `irq::init` ran above and `el0::boot` wrote the EL0 controls. The
+    // `irq::init` ran above and `el0::boot_with` wrote the EL0 controls. The
+    // directory is that of the bundle at the address beside it. The
     // slot tables of the kernel root are the static `SLOTS`. `kernel_base` is
     // the root of the lower kernel set, on which the boot wiring of memory
     // turned the MMU on.
@@ -273,7 +275,7 @@ fn check_stack() {
 }
 
 /// The Rust entry of an exception from EL0, which `__el0_entry` calls after it
-/// saved the root's registers into its context: the board crate executes it,
+/// saved the registers of the current thread: the board crate executes it,
 /// but for a call of the harness, which [`serve`] takes.
 #[unsafe(no_mangle)]
 extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
@@ -288,8 +290,8 @@ extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
 
 /// Serves the entry from EL0 at `vector` with `esr` when it is a call of the
 /// harness, whose registers are in the saved context of the current thread in
-/// `kernel`, and tells whether it was one. It first checks `kernel` as the last
-/// transition left it, for [`STATE`]. For [`COUNTS`] it gives the use of the
+/// `kernel`, and tells whether it was one. For [`STATE`] it checks `kernel` as the
+/// last transition left it, and for [`COUNTS`] it gives the use of the
 /// pools. The fault that ends the program `dispatch` gets the last self-check here
 /// and its halt from the core.
 ///
@@ -304,7 +306,9 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64)
     let exception = classify(vector, esr).map(|(exception, _)| exception);
     let svc = u64::from(exception == Some(Exception::Svc));
     let entries = ENTRIES.fetch_add(svc, Ordering::Relaxed) + svc;
-    let failed = common::failures(&[state(kernel, process, ttbr0)]);
+    // `state` adds the CPU to the root's address space, so it runs only when asked.
+    let asks = dispatch::running(kernel, cpu).is_some_and(|current| current.context.x[8] == STATE);
+    let failed = u64::from(svc == 1 && asks && !state(kernel, process, ttbr0));
     if exception == Some(Exception::Breakpoint) && esr & 0xffff == LAST_FAULT {
         check_stack();
     }

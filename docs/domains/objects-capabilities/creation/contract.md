@@ -247,8 +247,8 @@ not to `waits`: a new notification already has its initial state
   composes the first return of the root with it
   ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)),
   and for the test images `root-boot`, `dispatch` and `creation`, which take the
-  root's value of `TTBR0_EL1` from it before the first return and compare it at
-  each entry from EL0. It gives no other part of the kernel root.
+  root's value of `TTBR0_EL1` from it before the first return and compare it when
+  their program asks, as `dispatch` does. It gives no other part of the kernel root.
   [Open obligations](#open-obligations) lists its file.
 - **The size of the kernel root.** In the image `root-boot` of QEMU virt, as
   it is linked, `SlotTables` takes 496,576 bytes of `.bss`, since an empty

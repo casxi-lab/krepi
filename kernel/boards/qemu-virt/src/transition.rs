@@ -214,7 +214,7 @@ static BUNDLE: AtomicU64 = AtomicU64::new(0);
 /// Lends the kernel root, the state of the CPU and the boot bundle to `compose`,
 /// for one entry of the core or for `serve` of [`exception`], with the interrupts
 /// of the CPU masked, and gives what it returns, which holds no borrow of the
-/// first two by the signature.
+/// three by the signature.
 ///
 /// # Panics
 ///
@@ -364,7 +364,8 @@ unsafe fn leave(given: Given) -> ! {
 /// and after `irq::init` and `krepi_arch::el0::write_controls`. No thread but
 /// that of the root `process` has been admitted, so the scheduler dispatch is
 /// of the thread whose context is returned to. The slot tables of `root` are
-/// in a static of the image. The plans of the lower
+/// in a static of the image, and `directory` is that of the bundle at the
+/// physical address `bundle`. The plans of the lower
 /// kernel set at `lower` have been executed, and it maps the code, the data
 /// and the stack of the CPU at the addresses that it uses. The call abandons
 /// the frames of the kernel stack.
