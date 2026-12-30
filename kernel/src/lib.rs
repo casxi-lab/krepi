@@ -89,6 +89,10 @@ pub struct KernelRoot<'a> {
     pub(crate) tables: TablePool,
     /// The limits of loading that the boot accepted.
     pub(crate) limits: loader::Limits,
+    /// The page pool, whose frames the boot carves.
+    // Read by the commit of a child in the module creation, which is planned.
+    #[allow(dead_code)]
+    pub(crate) pool: vm::Pool<'a>,
     /// The records of the slots that no component keeps itself.
     pub(crate) slots: &'a mut SlotTables,
     /// The records of the waits and of the calls.
@@ -195,12 +199,12 @@ impl<'a> KernelRoot<'a> {
     /// `KernelRoot::new(…)`: the root of the parts that the boot wiring has
     /// built. It refuses, with `InvalidConfiguration`, an object table with
     /// more processes, threads, endpoints or notifications than the tables of
-    /// the root have rows, capacities with another number of processes than
-    /// the object table, and a `first_pool` that is not the number of its
-    /// first pool. That the threads and the reserves of `capacities` are those
-    /// of the object table rests on the wiring, which builds both from one
-    /// value, and so does that `limits` are those that the step `Limits` of
-    /// `loader::validate` accepted. It writes nothing.
+    /// the root have rows, capacities or a page pool with another number of
+    /// processes than the object table, and a `first_pool` that is not the
+    /// number of its first pool. That the threads and the reserves of
+    /// `capacities` are those of the object table rests on the wiring, which
+    /// builds both from one value, and so does that `limits` are those that
+    /// the step `Limits` of `loader::validate` accepted. It writes nothing.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         objects: ObjectTable<'a>,
@@ -210,6 +214,7 @@ impl<'a> KernelRoot<'a> {
         asids: Asids,
         tables: TablePool,
         limits: loader::Limits,
+        pool: vm::Pool<'a>,
         slots: &'a mut SlotTables,
         calls: &'a mut CallTables,
     ) -> Result<KernelRoot<'a>, ObjectError> {
@@ -219,6 +224,8 @@ impl<'a> KernelRoot<'a> {
             || capacity(objects.counts(Pool::Endpoint)) > ENDPOINTS as u64
             || capacity(objects.counts(Pool::Notification)) > NOTIFICATIONS as u64
             || processes != capacities.processes() as u64
+            // A take writes the head of the chain of a process slot.
+            || processes != pool.processes() as u64
         {
             return Err(ObjectError::InvalidConfiguration);
         }
@@ -238,6 +245,7 @@ impl<'a> KernelRoot<'a> {
             asids,
             tables,
             limits,
+            pool,
             slots,
             calls,
         })

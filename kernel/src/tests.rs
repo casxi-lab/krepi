@@ -55,21 +55,24 @@ fn capacities(pools: [u32; 4]) -> Capacities {
 /// The error of [`root`], if any, which leaves the tables of the slots empty.
 fn error(pools: [u32; 4], stated: [u32; 4], first_pool: u64) -> Option<ObjectError> {
     let mut tables = Box::new(SlotTables::empty());
-    let error = root(pools, stated, first_pool, &mut tables).err();
+    let error = root(pools, stated, first_pool, pools[0], &mut tables).err();
     assert_empty(&tables);
     error
 }
 
 /// The result of `KernelRoot::new` for an object table of the pools `pools`,
-/// whose first pool is [`POOL`], with the capacities of the pools `stated` and
-/// the first pool number `first_pool`.
+/// whose first pool is [`POOL`], with the capacities of the pools `stated`, the
+/// first pool number `first_pool` and a page pool of one frame for `chains`
+/// process slots.
 fn root(
     pools: [u32; 4],
     stated: [u32; 4],
     first_pool: u64,
+    chains: u32,
     tables: &mut SlotTables,
 ) -> Result<KernelRoot<'_>, ObjectError> {
     let capacity = capacities(pools);
+    let words = std::vec![0; 4 + 2 * chains as usize].leak();
     let slots = |count: u32| -> &'static mut [ObjectSlot] {
         std::vec![ObjectSlot::UNWRITTEN; count as usize].leak()
     };
@@ -91,6 +94,7 @@ fn root(
         Asids::new(255, 255).expect("the ASIDs"),
         TablePool::new(0x8000_0000, 255),
         LIMITS,
+        vm::Pool::new(0x9000_0000, 1, words, chains),
         tables,
         Box::leak(Box::new(CallTables::empty())),
     )
@@ -125,16 +129,17 @@ fn the_tables_of_the_slots_start_empty() {
     assert_eq!(Access::ReadExecute as u8, 0);
 }
 
-/// The bytes of the three types, of their 15 fields and of a staging record.
+/// The bytes of the three types, of their 16 fields and of a staging record.
 #[test]
 fn the_root_and_its_tables_have_their_sizes() {
-    assert_eq!(size_of::<KernelRoot<'_>>(), 5_800);
+    assert_eq!(size_of::<KernelRoot<'_>>(), 5_840);
     assert_eq!(size_of::<ObjectTable<'_>>(), 536);
     assert_eq!(size_of::<Capacities>(), 64);
     assert_eq!(size_of::<Tables>(), 1_040);
     assert_eq!(size_of::<Asids>(), 4_088);
     assert_eq!(size_of::<TablePool>(), 16);
     assert_eq!(size_of::<loader::Limits>(), 28);
+    assert_eq!(size_of::<vm::Pool<'_>>(), 40);
     // The two borrowed groups and the first pool number.
     assert_eq!(size_of::<(&mut SlotTables, &mut CallTables, u64)>(), 24);
     assert_eq!(size_of::<[Context; THREADS]>(), 208_896);
@@ -176,11 +181,24 @@ fn a_root_refuses_capacities_and_a_pool_number_of_another_table() {
     assert_eq!(error(pools, pools, POOL - 1), refused);
 }
 
+/// A page pool with a chain for one process slot more or less than the object
+/// table has is refused.
+#[test]
+fn a_root_refuses_a_page_pool_of_another_number_of_process_slots() {
+    let pools = [4, 6, 3, 2];
+    for (chains, accepted) in [(3, false), (4, true), (5, false)] {
+        let mut tables = Box::new(SlotTables::empty());
+        let root = root(pools, pools, POOL, chains, &mut tables);
+        let refused = (!accepted).then_some(ObjectError::InvalidConfiguration);
+        assert_eq!(root.err(), refused, "{chains}");
+    }
+}
+
 /// A root after the creation of process 3, with ASID 1 and thread 5, and the
 /// references of both; process 2 is live too and has thread 4 alone.
 fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, [ObjectRef; 2]) {
     let pools = [4, 6, 3, 2];
-    let mut root = root(pools, pools, POOL, tables).expect("a root");
+    let mut root = root(pools, pools, POOL, 4, tables).expect("a root");
     let counts = AuditCounts {
         occupied: 0,
         released: 0,

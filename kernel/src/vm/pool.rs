@@ -45,10 +45,10 @@ impl<'a> Pool<'a> {
     /// writes the words of each frame and of each process slot once and no
     /// other word of `metadata`. The boot wiring calls it once, after it has
     /// carved the range of the frames and their metadata. It makes no check:
-    /// that the frames are the carved and zeroed range of the pool, that the
-    /// metadata has room for the words and that `processes` is the capacity of
-    /// the process pool rest on the wiring. It panics on metadata that is too
-    /// short.
+    /// that the frames are the carved and zeroed range of the pool and that the
+    /// metadata has room for the words rest on the wiring, and `KernelRoot::new`
+    /// checks that `processes` is the capacity of the process pool. It panics
+    /// on metadata that is too short.
     pub fn new(base: u64, pages: u32, metadata: &'a mut [u32], processes: u32) -> Pool<'a> {
         free_frames(metadata, pages);
         empty_chains(metadata, pages, processes);
@@ -57,8 +57,14 @@ impl<'a> Pool<'a> {
             frames: pages,
             top: 0,
             count: pages,
+            processes,
             metadata,
         }
+    }
+
+    /// The number of process slots with a chain. It writes nothing.
+    pub(crate) fn processes(&self) -> u32 {
+        self.processes
     }
 
     /// `free()`: the number of free frames. It writes nothing.

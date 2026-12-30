@@ -939,14 +939,6 @@
       "contract": "docs/domains/boot-platform/boot/contract.md"
     },
     {
-      "item": "kernel/boards/qemu-virt/src/main.rs#image::frame_metadata",
-      "kind": "unsafe",
-      "verified_state": "neither",
-      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
-      "stage": "0.2",
-      "contract": "docs/domains/memory/vm/contract.md"
-    },
-    {
       "item": "kernel/boards/qemu-virt/src/main.rs#image::initialize",
       "kind": "unsafe",
       "verified_state": "neither",
@@ -1017,6 +1009,22 @@
       "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
       "stage": "0.2",
       "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
+      "item": "kernel/boards/qemu-virt/src/root.rs#frame_metadata",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/vm/contract.md"
+    },
+    {
+      "item": "kernel/boards/qemu-virt/src/root.rs#page_pool",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/vm/contract.md"
     },
     {
       "item": "kernel/boards/qemu-virt/src/root.rs#segments",
@@ -1809,6 +1817,22 @@
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
       "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/vm",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target vm",
+      "stage": "0.1",
+      "contract": "docs/domains/memory/vm/contract.md"
+    },
+    {
+      "item": "kernel/src/vm.rs",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target vm",
+      "stage": "0.1",
+      "contract": "docs/domains/memory/vm/contract.md"
     },
     {
       "item": "kernel/src/waits.rs#Source::endpoint",

@@ -23,6 +23,7 @@ use krepi_kernel::objects::{
     CapabilityEntry, ObjectError, ObjectSlot, ObjectTable, ProcessSlot, Storage,
 };
 use krepi_kernel::page_tables::{PhysRange, direct_address};
+use krepi_kernel::vm::Pool;
 use krepi_kernel::{CallTables, KernelRoot, SlotTables};
 use krepi_qemu_virt::object_table::{self, Carved, FIRST_POOL};
 use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, uart};
@@ -127,9 +128,9 @@ fn slots<T>(range: PhysRange, count: u32) -> &'static mut [T] {
 
 /// The kernel root, in its static, of the object table and the capability
 /// tables on the storage `carved`, the ASIDs `asids`, the table pool on
-/// `table_pool`, the limits of loading of `carved` and the statics of the
-/// tables that it borrows. Not inlined, so that none of these values is in the
-/// frame of [`kernel_main`].
+/// `table_pool`, the limits of loading of `carved`, the page pool `pages` and
+/// the statics of the tables that it borrows. Not inlined, so that none of these
+/// values is in the frame of [`kernel_main`].
 ///
 /// # Panics
 ///
@@ -139,6 +140,7 @@ fn kernel_root(
     asids: Asids,
     carved: &Carved,
     table_pool: PhysRange,
+    pages: Pool<'static>,
 ) -> &'static mut KernelRoot<'static> {
     let (record, capacities) = (CAPACITIES, carved.capacities);
     let [
@@ -172,7 +174,7 @@ fn kernel_root(
     let (root, slots, calls) = unsafe { (&mut *root, &mut *slots, &mut *calls) };
     let (pool, limits) = (root::table_pool(table_pool), carved.limits);
     match root.write(KernelRoot::new(
-        objects, capacities, FIRST_POOL, tables, asids, pool, limits, slots, calls,
+        objects, capacities, FIRST_POOL, tables, asids, pool, limits, pages, slots, calls,
     )) {
         Ok(root) => root,
         Err(error) => object_table::stop(*error),
@@ -186,11 +188,12 @@ extern "C" fn kernel_main() -> ! {
     boot_root(el0::boot_with::<1>(image, &BUNDLE.0, &CAPACITIES))
 }
 
-/// Builds the per-CPU record and the kernel root, boots the root and enters it.
+/// Builds the per-CPU record, carves the page pool, builds the kernel root,
+/// boots the root and enters it.
 /// Not inlined, so that its frame is not that of [`kernel_main`], from which
 /// the deepest path of the boot stack goes through the boot wiring of memory.
 #[inline(never)]
-fn boot_root(boot: Boot<1>) -> ! {
+fn boot_root(mut boot: Boot<1>) -> ! {
     let (frequency, epoch) = (cpu::counter_frequency(), cpu::virtual_counter());
     // SAFETY: the image calls it once, on CPU 0, the only CPU that runs, before
     // any call of `enter_masked` and with every exception masked; nothing else
@@ -198,7 +201,12 @@ fn boot_root(boot: Boot<1>) -> ! {
     if let Err(error) = unsafe { percpu::install(BUDGETS, frequency, epoch, SCHEDULING) } {
         stop_install(error)
     }
-    let kernel = kernel_root(boot.asids, &boot.carved, boot.table_pool);
+    let (config, processes) = (&boot.carved.config, CAPACITIES.processes);
+    // SAFETY: the image calls it once, on CPU 0, after `el0::boot_with` turned
+    // the MMU on with the direct map and carved the table pool and the private
+    // allocation; nothing else uses the free pages of the table.
+    let pages = unsafe { root::page_pool(&mut boot.wired, config, processes) };
+    let kernel = kernel_root(boot.asids, &boot.carved, boot.table_pool, pages);
     // SAFETY: the zeroed static is an empty buffer and audit counters of 0, as
     // the module `creation` states for the layout of `Buffers`; the image calls
     // this function once, and it forms the only reference.
@@ -207,6 +215,7 @@ fn boot_root(boot: Boot<1>) -> ! {
         wired: &boot.wired,
         directory: &boot.directory,
         plan: &boot.plan,
+        config: &boot.carved.config,
         bundle: boot.bundle,
         storage: [boot.table_pool, boot.private[0]],
     };

@@ -9,8 +9,10 @@
 //! `docs/domains/objects-capabilities/objects/contract.md`. Once the boot
 //! wiring of memory has built the page ownership table and turned the MMU
 //! on, this wiring checks the bytes of the record before it carves
-//! anything: checks 2 to 5 with `objects::validate_capacities` against the
-//! free pages of the table, then the check of the budget ledger, the thread
+//! anything: the VM part with `vm::check_config`, then checks 2 to 5 with
+//! `objects::validate_capacities` against the free pages of the table, where
+//! the page pool and its metadata, which the module `root` carves, count as
+//! pages for other holders, then the check of the budget ledger, the thread
 //! capacity against the records of a ledger, `ledger::MAX_THREADS`, then
 //! check 6, the process capacity against the ASID capacity of the CPU, with
 //! `address_space::check_processes`, and then the limits of loading, with the
@@ -21,7 +23,7 @@
 //! without a window, the zeroing of the chosen pages through the direct map,
 //! and `Ownership::assign`. A check or an allocation that fails stops the
 //! boot with a panic whose static message names the component and its
-//! error, `objects: <error>`, `ledger: RecordCapacity`,
+//! error, `vm: <error>`, `objects: <error>`, `ledger: RecordCapacity`,
 //! `address-space: <error>` or `loader: <error>`.
 //!
 //! The parts of the boot that later components carve are passed as they
@@ -42,8 +44,9 @@ use krepi_kernel::ledger::MAX_THREADS;
 use krepi_kernel::loader;
 use krepi_kernel::objects::{Allocation, Capacities, ObjectError, validate_capacities};
 use krepi_kernel::page_tables::{
-    Direction, EXCLUSION_RECORDS, EXTENTS, Ownership, PhysRange, Placement,
+    Direction, EXCLUSION_RECORDS, EXTENTS, Ownership, OwnershipError, PhysRange, Placement,
 };
+use krepi_kernel::vm::{self, Config, check_config};
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use {
     crate::boot_memory::Wired,
@@ -64,15 +67,15 @@ pub const RECORD_BYTES: usize = 92;
 pub const TABLE_POOL: u64 = SEGMENT_PAGES;
 
 /// The pages that the boot carves for other holders before the root in an
-/// image that creates no root: none, as no other component carves its
-/// storage yet.
+/// image that creates no root, beside the page pool and its metadata, which
+/// [`check_record`] counts itself: none.
 pub const OTHER_PAGES: u64 = 0;
 
 /// The number of the first pool of the object table of the kernel root.
 pub const FIRST_POOL: u64 = 1;
 
-/// The start of the loading part in a capacity record.
-const LOADING_PART: usize = 64;
+/// The first field of the loading part in a capacity record, at byte 64.
+const LOADING_PART: usize = 16;
 
 /// A page, 4 KiB.
 const PAGE_SIZE: u64 = 0x1000;
@@ -151,13 +154,15 @@ pub struct Record {
 
 /// The default record of QEMU virt, which the boot uses while the boot
 /// bundle holds no capacity record: 64 processes, 256 threads, endpoints,
-/// notifications and capability slots, 32 device grants, 64 VM regions and a
-/// control reserve of one process and one thread. With the table pools of
-/// its processes it takes about 20 MiB of the 128 MiB that the runner gives
-/// the machine. Its limits of loading are provisional, until the tests of
-/// these limits measure them: an image window of 512 pages, 8 segments, 64
-/// private pages and a stack of 4 for a child, 510 private pages for the root,
-/// and a boot bundle of 256 pages and 64 entries.
+/// notifications and capability slots, 32 device grants, 64 VM regions, a
+/// control reserve of one process and one thread, limits of 256 committed VM
+/// pages for the root and for each process, and 4,096 frames in the page pool.
+/// With the table pools of its processes and the page pool it takes about 36
+/// MiB of the 128 MiB that the runner gives the machine. Its limits of loading
+/// are provisional, until the tests of these limits measure them: an image
+/// window of 512 pages, 8 segments, 64 private pages and a stack of 4 for a
+/// child, 510 private pages for the root, and a boot bundle of 256 pages and 64
+/// entries.
 pub const DEFAULT_CAPACITIES: Record = Record {
     processes: 64,
     threads: 256,
@@ -171,10 +176,12 @@ pub const DEFAULT_CAPACITIES: Record = Record {
     reserved_endpoints: 0,
     reserved_notifications: 0,
     reserved_device_grants: 0,
-    // No code reads the VM part until the VM component exists.
-    root_vm_pages: 0,
-    vm_page_cap: 0,
-    pool_pages: 0,
+    // The least limits that the contract of the VM component allows, and a pool
+    // of 16 MiB, a provisional value, which holds the 64 private pages of an
+    // image for each of the 64 processes.
+    root_vm_pages: 256,
+    vm_page_cap: 256,
+    pool_pages: 4_096,
     vm_reserved: 0,
     // The limits of the test vectors of the dispatch contract. The prototype
     // had a window of 512 KiB, 4 segments, 64 KiB of data and 16 KiB of stack.
@@ -253,43 +260,49 @@ pub fn free_pages(map: &MemoryPlan) -> u64 {
     pages
 }
 
-/// The ranges of the eight allocations `allocations`, carved from
-/// `ownership` in their order, each in one step: `choose` for the owner
-/// identity of the allocation with its pages at an alignment of one page
-/// and the low placement without a window, then `zero` on the chosen pages,
-/// then `assign`. `zero` must complete the zeroing of every range that it
-/// is given. The first allocation for which the table gives no range, or
-/// whose pages it does not take, is `InsufficientMemory`; the allocations
+/// The ranges of the allocations `allocations`, carved from `ownership` in
+/// their order, each in one step: `choose` for the owner identity of the
+/// allocation with its pages at an alignment of one page and the low
+/// placement without a window, then `zero` on the chosen pages, then
+/// `assign`. `zero` must complete the zeroing of every range that it is
+/// given. The first error of the table ends the carving; the allocations
 /// before it stay held.
-pub fn carve_with(
+pub fn carve_pages<const N: usize>(
     ownership: &mut Ownership<EXTENTS, EXCLUSION_RECORDS>,
-    allocations: &[Allocation; 8],
+    allocations: &[Allocation; N],
     mut zero: impl FnMut(PhysRange),
-) -> Result<[PhysRange; 8], ObjectError> {
-    let short = |_| ObjectError::InsufficientMemory;
-    let unused = PhysRange::new(0, PAGE_SIZE).map_err(short)?;
-    let mut ranges = [unused; 8];
+) -> Result<[PhysRange; N], OwnershipError> {
+    let mut ranges = [PhysRange::new(0, PAGE_SIZE)?; N];
     for (range, allocation) in ranges.iter_mut().zip(allocations) {
-        let choice = ownership
-            .choose(allocation.owner, allocation.pages, 1, LOW)
-            .map_err(short)?;
+        let choice = ownership.choose(allocation.owner, allocation.pages, 1, LOW)?;
         zero(choice.range());
-        *range = ownership.assign(choice, true).map_err(short)?.range;
+        *range = ownership.assign(choice, true)?.range;
     }
     Ok(ranges)
 }
 
+/// The ranges of the eight allocations of the objects component, carved by
+/// [`carve_pages`], whose errors are `InsufficientMemory` here.
+pub fn carve_with(
+    ownership: &mut Ownership<EXTENTS, EXCLUSION_RECORDS>,
+    allocations: &[Allocation; 8],
+    zero: impl FnMut(PhysRange),
+) -> Result<[PhysRange; 8], ObjectError> {
+    carve_pages(ownership, allocations, zero).map_err(|_| ObjectError::InsufficientMemory)
+}
+
 /// What the checks of a capacity record are given beside its bytes: the
 /// free pages of the page ownership table, the CPUs, the pages that the boot
-/// carves for other holders before the root and the ASID capacity of the
-/// CPU.
+/// carves for other holders before the root, beside the page pool and its
+/// metadata, and the ASID capacity of the CPU.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// The free pages of the page ownership table.
     pub free: u64,
     /// The number of CPUs.
     pub cpus: u64,
-    /// The pages for other holders of check 5.
+    /// The pages for other holders of check 5, but for those of the page pool
+    /// and its metadata, which the record gives.
     pub others: u64,
     /// The ASID capacity.
     pub asids: u32,
@@ -299,6 +312,8 @@ pub struct Limits {
 /// check gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CheckError {
+    /// The error of the check of the VM part, of the VM component.
+    Vm(vm::Error),
     /// An error of checks 2 to 5, of the objects component.
     Objects(ObjectError),
     /// The error of the check of the budget ledger: more threads than a
@@ -310,34 +325,40 @@ pub enum CheckError {
     Loader(loader::Error),
 }
 
-/// Checks 2 to 6 of the capacity record `bytes` with `limits`, in this
-/// order: checks 2 to 5 with `validate_capacities`, with [`TABLE_POOL`];
-/// the check of the budget ledger, the thread capacity of the record at
-/// most `ledger::MAX_THREADS`; then check 6, the process capacity of the
-/// record against the ASID capacity, with `check_processes`. The
-/// capacities, or the error of the first check that fails with its
-/// component. It writes nothing.
-pub fn check_record(bytes: &[u8], limits: Limits) -> Result<Capacities, CheckError> {
-    let capacities =
-        validate_capacities(bytes, limits.free, TABLE_POOL, limits.cpus, limits.others)
-            .map_err(CheckError::Objects)?;
-    let threads = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
-    if threads as usize > MAX_THREADS {
+/// The checks of the capacity record `bytes` with `limits` but for those of
+/// its loading part, in this order: the check of its VM part with
+/// `check_config`, for the process capacity of the record; checks 2 to 5 with
+/// `validate_capacities`, with [`TABLE_POOL`] and, for other holders, the
+/// pages of `limits` with those of the page pool and its metadata; the check
+/// of the budget ledger, the thread capacity of the record at most
+/// `ledger::MAX_THREADS`; then check 6, the process capacity of the record
+/// against the ASID capacity, with `check_processes`. The capacities and the
+/// VM part, or the error of the first check that fails with its component. It
+/// writes nothing.
+pub fn check_record(bytes: &[u8], limits: Limits) -> Result<(Capacities, Config), CheckError> {
+    let processes = field(bytes, 0);
+    let config = check_config(bytes, processes).map_err(CheckError::Vm)?;
+    let [pool, metadata] = config.allocations();
+    let others = limits.others + pool.pages + metadata.pages;
+    let capacities = validate_capacities(bytes, limits.free, TABLE_POOL, limits.cpus, others)
+        .map_err(CheckError::Objects)?;
+    if field(bytes, 1) as usize > MAX_THREADS {
         return Err(CheckError::RecordCapacity);
     }
-    let processes = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     check_processes(processes, limits.asids).map_err(CheckError::AddressSpace)?;
-    Ok(capacities)
+    Ok((capacities, config))
+}
+
+/// Field `index` of the record `bytes`, or 0 for a field beyond its end.
+fn field(bytes: &[u8], index: usize) -> u32 {
+    let field = bytes.get(4 * index..).and_then(|rest| rest.first_chunk());
+    field.map_or(0, |field| u32::from_le_bytes(*field))
 }
 
 /// The limits of loading of the record `bytes`, the seven fields of its
 /// loading part; a field beyond the end of the record is 0.
 pub fn loading_limits(bytes: &[u8]) -> loader::Limits {
-    let field = |index: usize| {
-        let field = bytes.get(LOADING_PART + 4 * index..);
-        let field = field.and_then(|rest| rest.first_chunk());
-        field.map_or(0, |field| u32::from_le_bytes(*field))
-    };
+    let field = |index| field(bytes, LOADING_PART + index);
     loader::Limits {
         image_window_pages: field(0),
         image_segments: field(1),
@@ -391,8 +412,8 @@ pub fn check_loading(bytes: &[u8], boot: loader::Boot) -> Result<loader::Limits,
     }
 }
 
-/// The capacities of the record `bytes`, its limits of loading and the ranges
-/// of the eight allocations of the capacities, carved from `ownership` by
+/// The parts of the record `bytes` that the checks accept and the ranges of the
+/// eight allocations of its capacities, carved from `ownership` by
 /// [`carve_with`] once [`check_record`] has passed with `limits` and then
 /// [`check_loading`] with `boot`; the error of the first check that fails
 /// before anything is carved, or the error of the carving.
@@ -402,21 +423,28 @@ pub fn carve_record(
     limits: Limits,
     boot: loader::Boot,
     zero: impl FnMut(PhysRange),
-) -> Result<(Capacities, loader::Limits, [PhysRange; 8]), CheckError> {
-    let capacities = check_record(bytes, limits)?;
-    let loading = check_loading(bytes, boot)?;
+) -> Result<Carved, CheckError> {
+    let (capacities, config) = check_record(bytes, limits)?;
+    let limits = check_loading(bytes, boot)?;
     let ranges =
         carve_with(ownership, &capacities.allocations(), zero).map_err(CheckError::Objects)?;
-    Ok((capacities, loading, ranges))
+    Ok(Carved {
+        capacities,
+        config,
+        limits,
+        ranges,
+    })
 }
 
-/// Stops the boot with `error` of the checks: as [`stop`] for the objects
-/// component, with the static message `ledger: RecordCapacity` for the
-/// check of the budget ledger, with `address-space: AsidCapacity` for
-/// check 6, the only error that it gives, and as [`stop_loader`] for the
-/// loading component.
+/// Stops the boot with `error` of the checks: with the static message
+/// `vm: InvalidConfiguration` for the check of the VM part, the only error that
+/// it gives, as [`stop`] for the objects component, with
+/// `ledger: RecordCapacity` for the check of the budget ledger, with
+/// `address-space: AsidCapacity` for check 6, the only error that it gives, and
+/// as [`stop_loader`] for the loading component.
 pub fn stop_check(error: CheckError) -> ! {
     match error {
+        CheckError::Vm(_) => panic!("vm: InvalidConfiguration"),
         CheckError::Objects(error) => stop(error),
         CheckError::RecordCapacity => panic!("ledger: RecordCapacity"),
         CheckError::AddressSpace(_) => panic!("address-space: AsidCapacity"),
@@ -462,13 +490,14 @@ pub fn stop(error: ObjectError) -> ! {
 }
 
 /// What the boot wiring of the object table leaves: the capacities of the
-/// record, its limits of loading and the ranges of its eight allocations, in
-/// their order, zeroed and held by the page ownership table for their owner
-/// identities.
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+/// record, its VM part, its limits of loading and the ranges of its eight
+/// allocations, in their order, zeroed and held by the page ownership table for
+/// their owner identities.
 pub struct Carved {
     /// The capacities.
     pub capacities: Capacities,
+    /// The VM part, which `check_config` accepted.
+    pub config: Config,
     /// The limits of loading that the step `Limits` accepted.
     pub limits: loader::Limits,
     /// The ranges of the allocations.
@@ -530,12 +559,6 @@ pub unsafe fn carve(
         // map maps, so the zeroing completes.
         unsafe { mmu::zero_frames(range) }
     };
-    match carve_record(wired.ownership, record, limits, boot, zero) {
-        Ok((capacities, limits, ranges)) => Carved {
-            capacities,
-            limits,
-            ranges,
-        },
-        Err(error) => stop_check(error),
-    }
+    carve_record(wired.ownership, record, limits, boot, zero)
+        .unwrap_or_else(|error| stop_check(error))
 }

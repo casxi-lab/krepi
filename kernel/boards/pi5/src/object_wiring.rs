@@ -160,11 +160,12 @@ pub struct Record {
 /// The default record of the Raspberry Pi 5, which the boot uses while the
 /// boot bundle holds no capacity record, with the values of that of QEMU
 /// virt: 64 processes, 256 threads, endpoints, notifications and capability
-/// slots, 32 device grants, 64 VM regions and a control reserve of one
-/// process and one thread. With the table pools of its processes and the
-/// write-set buffers of the four CPUs it takes about 20 MiB of the RAM of
-/// the board. The boot of this board does not check the loading part yet; a
-/// host test does.
+/// slots, 32 device grants, 64 VM regions, a control reserve of one process and
+/// one thread, limits of 256 committed VM pages for the root and for each
+/// process, and 4,096 frames in the page pool. With the table pools of its
+/// processes, the write-set buffers of the four CPUs and the page pool it takes
+/// about 36 MiB of the RAM of the board. The boot of this board does not check
+/// the VM part and the loading part yet; a host test does.
 pub const DEFAULT_CAPACITIES: Record = Record {
     processes: 64,
     threads: 256,
@@ -178,10 +179,10 @@ pub const DEFAULT_CAPACITIES: Record = Record {
     reserved_endpoints: 0,
     reserved_notifications: 0,
     reserved_device_grants: 0,
-    // No code reads the VM part until the VM component exists.
-    root_vm_pages: 0,
-    vm_page_cap: 0,
-    pool_pages: 0,
+    // The values of QEMU virt, whose record says where each comes from.
+    root_vm_pages: 256,
+    vm_page_cap: 256,
+    pool_pages: 4_096,
     vm_reserved: 0,
     // The provisional values of QEMU virt, whose record says where each comes
     // from.

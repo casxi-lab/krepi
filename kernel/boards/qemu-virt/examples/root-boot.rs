@@ -8,9 +8,10 @@
 //!
 //! After its start record, written with the MMU off, the image boots as the
 //! module `el0` states, with one private allocation. It installs the per-CPU
-//! record and builds the object table and the capability tables on the carved
-//! storage and the kernel root, which is a static of the image, as are the
-//! tables that the root borrows and the write-set buffer. It boots the root
+//! record, carves the page pool with its metadata, and builds the object table
+//! and the capability tables on the carved storage and the kernel root, which
+//! is a static of the image, as are the tables that the root borrows and the
+//! write-set buffer. It boots the root
 //! with the module `root` of the board crate: `creation::boot_root` and
 //! `creation::acknowledge` of the core give the plans, and the board crate
 //! executes them; the root has ASID 1 and `x0` 0. Before the last plan is

@@ -3,10 +3,11 @@
 //! kinds of the mappings, the physical page of each page of a mapping and
 //! the stop of the boot; the round trip of the boot of the root, its order and
 //! its first return, with the scheduler dispatch that it starts and the stop
-//! when there is one already; and the lower tables that the plans of the module
-//! `creation` make of a zeroed segment of the table pool, executed one after
-//! the other on memory of the host, against the kind table of the page-tables
-//! contract and the mappings of the address-space contract.
+//! when there is one already; the limits of the root; and the lower tables
+//! that the plans of the module `creation` make of a zeroed segment of the
+//! table pool, executed one after the other on memory of the host, against the
+//! kind table of the page-tables contract and the mappings of the address-space
+//! contract.
 //!
 //! Feature: krepi.kernel.user-execution
 //! Feature: krepi.kernel.root
@@ -20,7 +21,7 @@ use krepi_kernel::address_space::{
     Asids, EL0_START, ROOT_IMAGE_END, ROOT_IMAGE_START, ROOT_STACK_PAGES,
 };
 use krepi_kernel::context::Context;
-use krepi_kernel::creation::{self, Images, RootBoot, Segment, Segments, acknowledge, boot_root};
+use krepi_kernel::creation::{self, Images, Segment, Segments, acknowledge, boot_root};
 use krepi_kernel::dispatch::{Event, Lent, Working};
 use krepi_kernel::fdt::Span;
 use krepi_kernel::ledger::Ledger;
@@ -28,6 +29,7 @@ use krepi_kernel::loader::{self, Error};
 use krepi_kernel::objects::{ObjectTable, Storage, validate_capacities};
 use krepi_kernel::page_tables::{ENTRIES, KERNEL_TABLES, Step, Tables, kernel_map};
 use krepi_kernel::scheduler::RunQueues;
+use krepi_kernel::vm::{Pool, check_config};
 use krepi_kernel::{CallTables, SlotTables, capabilities};
 use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -124,7 +126,6 @@ fn the_facts_of_a_boot_with_a_bundle_are_counted_from_its_directory() {
         let length = bytes.len() as u64;
         object_table::boot_facts(&[0; 92], 7, length, Some(&directory))
     };
-    let mut bytes = bundle();
     let segments = loader::Boot {
         record_bytes: 92,
         tables: 25,
@@ -132,7 +133,19 @@ fn the_facts_of_a_boot_with_a_bundle_are_counted_from_its_directory() {
         bundle_pages: 5,
         bundle_entries: 4,
     };
-    assert_eq!(facts(&bytes), segments);
+    assert_eq!(facts(&bundle()), segments);
+    let with_image = loader::Boot {
+        bundle_pages: 6,
+        bundle_entries: 5,
+        ..segments
+    };
+    assert_eq!(facts(&bundle_with_image()), with_image);
+}
+
+/// The bundle of [`bundle`] with an image of 16 bytes after its segments, entry
+/// 4 of its directory.
+fn bundle_with_image() -> Vec<u8> {
+    let mut bytes = bundle();
     let image = 64 + 48 * 4;
     bytes.resize(0x6000, 0);
     let mut put = |at: usize, value: u64| bytes[at..at + 8].copy_from_slice(&value.to_le_bytes());
@@ -143,12 +156,7 @@ fn the_facts_of_a_boot_with_a_bundle_are_counted_from_its_directory() {
     put(image + 8, 0x5000);
     put(image + 16, 0x10);
     put(image + 24, 0x10);
-    let with_image = loader::Boot {
-        bundle_pages: 6,
-        bundle_entries: 5,
-        ..segments
-    };
-    assert_eq!(facts(&bytes), with_image);
+    bytes
 }
 
 /// The code of a mapping is published in parts of at most 64 KiB, 16 pages,
@@ -217,11 +225,12 @@ const IMAGE: ImageSpans = ImageSpans {
 };
 
 /// The physical bases of the pool of the lower kernel set, a page of the data
-/// of the image, of the root's private allocation and of the table pool; and
-/// the physical address size of the Cortex-A76 of QEMU virt.
+/// of the image, of the root's private allocation, of the table pool and of the
+/// page pool; and the physical address size of the Cortex-A76 of QEMU virt.
 const KERNEL: u64 = 0x4021_4000;
 const PRIVATE: u64 = 0x4100_0000;
 const POOL: u64 = 0x4200_0000;
+const FRAMES: u64 = 0x4300_0000;
 const BITS: u8 = 40;
 
 /// A set of lower tables.
@@ -335,14 +344,19 @@ fn root_plan() -> RootPlan {
 /// has no first return before the end, and there its context and tables, with
 /// the deadline of the scheduler dispatch that it starts, a time slice later;
 /// a second one stops the boot, as a dispatch runs already. Between the two it
-/// derives with every right from each of its two first capabilities.
-fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
+/// derives with every right from each of its two first capabilities, and may
+/// give a child `root_vm_pages` committed pages of the capacity record, but not
+/// one more.
+fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, String) {
     let record = Record {
         processes: 4,
         threads: 8,
+        root_vm_pages,
+        pool_pages: 1,
         ..DEFAULT_CAPACITIES
     };
     let capacities = validate_capacities(&record.encode(), u64::MAX, 33, 1, 0).unwrap();
+    let config = check_config(&record.encode(), 4).unwrap();
     // SAFETY: the core documents of the slots of the object table, of the
     // entries of the capability tables, of the buffers of a CPU and of a
     // segment that zeroed storage holds them.
@@ -362,6 +376,7 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     let capabilities = capabilities::Tables::new(capacities, entries).unwrap();
     let mut slots = Box::new(SlotTables::empty());
     let mut calls = Box::new(CallTables::empty());
+    let mut metadata = [0; 4 + 2 * 4];
     let mut root = KernelRoot::new(
         ObjectTable::new(capacities, 1, storage(entries)).unwrap(),
         capacities,
@@ -370,13 +385,14 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
         Asids::new(4, 255).unwrap(),
         table_pool(PhysRange::new(POOL, 4 * 0x2_1000).unwrap()),
         object_table::loading_limits(&record.encode()),
+        Pool::new(FRAMES, 1, &mut metadata, 4),
         &mut slots,
         &mut calls,
     )
     .unwrap();
     let mut ledger = Ledger::new(BUDGETS, 1_000_000, 0).unwrap();
     let mut queues = RunQueues::new(10);
-    let boot = RootBoot::new(root_plan(), PRIVATE, START, 256, 0).unwrap();
+    let boot = root_boot(&root_plan(), &config, PRIVATE, START, 0);
     let lent = Segments::new(segments, kernel, KERNEL, BITS);
     let first = boot_root(&mut root, &mut ledger, &mut queues, buffers, lent, boot);
     let (process, step) = first.unwrap();
@@ -414,11 +430,20 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     let expected = (0x40_0000_1000, 0x40_0020_0000, 1 << 48 | base, 15);
     let (context, ttbr0) = (first.context, first.ttbr0);
     assert_eq!((context.elr, context.sp, ttbr0, first.deadline), expected);
-    let bytes = bundle();
+    let bytes = bundle_with_image();
     let directory = Directory::parse(&bytes, START).unwrap();
-    for (source, rights, slot) in [(0x1_0000, 31, 2), (0x1_0001, 15, 3)] {
+    // A `spawn_begin` with every right to the child and its thread, in slots 4
+    // and 5, and the image of the bundle; status 9 is `OVERFLOW`.
+    let (packed, pages) = (4 | 5 << 16 | 31 << 32 | 15 << 37, u64::from(root_vm_pages));
+    for (call, arguments, results) in [
+        (0x11, [0x1_0000, 31, 2, 0, 0], [0, 0x1_0002]),
+        (0x11, [0x1_0001, 15, 3, 0, 0], [0, 0x1_0003]),
+        (0x22, [0x1_0000, packed, pages + 1, 0, 4], [9, 0]),
+        (0x22, [0x1_0000, packed, pages, 0, 4], [0, 0]),
+    ] {
         let current = dispatch::running(&mut root, &cpu).expect("the root");
-        current.context.x[..9].copy_from_slice(&[source, rights, slot, 0, 0, 0, 0, 1, 0x11]);
+        current.context.x[..5].copy_from_slice(&arguments);
+        current.context.x[5..9].copy_from_slice(&[0, 0, 1, call]);
         let images = Images::new(&directory, START);
         // An `SVC #0` from EL0 at AArch64.
         let call = Event::Exception {
@@ -431,7 +456,7 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
         let Transition::Return(plan) = given else {
             panic!("a return")
         };
-        assert_eq!(plan.context.x[..2], [0, 0x1_0000 | slot], "{source:#x}");
+        assert_eq!(plan.context.x[..2], results, "{arguments:?}");
     }
     let again = || {
         first_return(&mut root, &mut cpu, process, 6);
@@ -448,7 +473,7 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
 #[test]
 fn the_round_trip_fills_after_the_copy_and_publishes_after_the_last_page() {
     let expected = format!("fill {}publish End ", "Page ".repeat(27));
-    assert_eq!(root_tables(&kernel()).2, expected);
+    assert_eq!(root_tables(&kernel(), 256).2, expected);
 }
 
 /// A saved context that `validate` refuses, here with an entry below the EL0
@@ -496,12 +521,22 @@ fn a_segment_is_written_in_the_direct_map_at_its_physical_base() {
     assert_eq!(segment_address(pool(1 << 39), 0), None);
 }
 
-/// The limit of committed VM pages is the least that a default record is to
-/// give, and that of private pages of loaded images, which the default record
-/// gives, the most that a root plan charges.
+/// The boot gives the root the limit of committed VM pages of the capacity
+/// record, here two values that differ from that of the default record, as
+/// [`root_tables`] checks.
+#[test]
+fn the_limit_of_committed_pages_is_that_of_the_record() {
+    for root_vm_pages in [1, 300] {
+        root_tables(&kernel(), root_vm_pages);
+    }
+}
+
+/// The limits of the root in the default record: that of committed VM pages is
+/// the least that a default record gives, and that of private pages of loaded
+/// images the most that a root plan charges.
 #[test]
 fn the_limits_of_the_root_are_those_of_the_contracts() {
-    assert_eq!(COMMITTED_PAGES, 256);
+    assert_eq!(DEFAULT_CAPACITIES.root_vm_pages, 256);
     let segments = (ROOT_IMAGE_END - ROOT_IMAGE_START) / PAGE_SIZE;
     let most = u64::from(DEFAULT_CAPACITIES.root_private_pages);
     assert_eq!((most, segments + ROOT_STACK_PAGES), (510, 510));
@@ -527,7 +562,7 @@ const RW: u64 = USER | UXN;
 #[test]
 fn the_executed_plans_map_the_kernel_and_the_root_and_nothing_else() {
     let mut kernel = kernel();
-    let (tables, base, _) = root_tables(&kernel);
+    let (tables, base, _) = root_tables(&kernel, 256);
     let mut expected = leaves(words(&mut kernel), KERNEL);
     assert!(expected.iter().all(|(address, _)| *address < EL0_START));
     for (address, physical, pages, bits) in [
@@ -548,7 +583,7 @@ fn the_executed_plans_map_the_kernel_and_the_root_and_nothing_else() {
 /// No page of the tables of the root is writable and executable at EL1 or EL0.
 #[test]
 fn no_page_of_the_root_is_writable_and_executable() {
-    let (tables, base, _) = root_tables(&kernel());
+    let (tables, base, _) = root_tables(&kernel(), 256);
     for (address, leaf) in leaves(tables, base) {
         let executable = leaf & PXN == 0 || leaf & UXN == 0;
         assert!(leaf & READ_ONLY != 0 || !executable, "{address:#x}");
@@ -563,7 +598,7 @@ fn the_root_uses_the_tables_that_the_contract_counts() {
     let mut kernel = kernel();
     let used = |words: &Words| words[KERNEL_TABLES * ENTRIES];
     assert_eq!(used(words(&mut kernel)), 7);
-    assert_eq!(used(root_tables(&kernel).0), 7 + 2 + 1);
+    assert_eq!(used(root_tables(&kernel, 256).0), 7 + 2 + 1);
 }
 
 /// A segment as the carving leaves it, zeroed, is a target of the copy: it has

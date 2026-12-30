@@ -195,9 +195,13 @@ wiring, code of the board crates, forms the slice of the frame metadata on
 the pages that it carves. Both are
 [open obligations](#open-obligations). The prototype's VM controller called
 its backend for each hardware action, which this page replaces by plans;
-its rules are sources of this page ([References](#references)). The
-contract is written before its code, so this section lists no source paths;
-the change that adds the module writes its `paths` block here.
+its rules are sources of this page ([References](#references)). The source
+paths of the module:
+
+```paths
+kernel/src/vm.rs
+kernel/src/vm
+```
 
 ## VM window and regions
 
@@ -1192,9 +1196,12 @@ with its board crate.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/arch/src/frames.rs` (planned) | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` |
-| `kernel/arch/src/frames.rs#apply` (planned) | `unsafe` | Neither (executes one frame plan: zeroes one frame of the page pool through `krepi_arch::mmu::zero_frames`, or copies at most 4096 bytes of the boot bundle, read through the kernel's read-only mapping of the image, to the start of one frame of the page pool through the direct map; it changes the bytes of frames, which no proof describes, and no table, metadata or quota) | The proof of contexts, user copies and the private VM | `0.2` |
-| `kernel/boards/qemu-virt/src/main.rs#image::frame_metadata` (planned) | `unsafe` | Neither (forms, through the direct map, the slice of the frame metadata on the pages that the page ownership table holds for `OWNER_PAGE_FRAMES`, after their zeroing, of the size that `Config` gives; it reads and writes none of its contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/arch/src/frames.rs` | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` |
+| `kernel/arch/src/frames.rs#apply` | `unsafe` | Neither (executes one frame plan: copies at most 4096 bytes of the boot bundle, read through the kernel's read-only mapping of the image, to the start of one frame of the page pool through the direct map; it changes the bytes of frames, which no proof describes, and no table, metadata or quota) | The proof of contexts, user copies and the private VM | `0.2` |
+| `kernel/boards/qemu-virt/src/root.rs#page_pool` | `unsafe` | Neither (writes zeros, through the direct map, into the pages that the page ownership table chooses for the page pool and the frame metadata, before it takes them for their owner identities, and calls `frame_metadata` once, on the pages of the metadata) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/boards/qemu-virt/src/root.rs#frame_metadata` | `unsafe` | Neither (forms, through the direct map, the slice of the frame metadata on the pages that the page ownership table holds for `OWNER_PAGE_FRAMES`, after their zeroing, of the size that `Config` gives; it reads and writes none of its contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
+| `kernel/src/vm.rs` | `code` | - | The refinement proof of the target vm | `0.1` |
+| `kernel/src/vm` | `code` | - | The refinement proof of the target vm | `0.1` |
 
 ## Legacy test vectors
 

@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::capabilities::{CapabilityError, Handle, Rights};
+use crate::vm::check_config;
 
 /// The record of the root process of the reference.
 fn record(fixture: &Fixture, root: ObjectRef) -> QuotaRecord {
@@ -46,16 +47,36 @@ fn the_page_of_the_boot_information_is_not_charged() {
 /// The limits of the root on child processes, endpoints and notifications are
 /// what the control reserves leave of the pools, the child processes those of
 /// the smaller of the process and the thread pool; the limit on committed
-/// pages is an argument, and that on private pages `root_private_pages` of the
-/// limits of loading. Without a reserve the root takes the first slot.
+/// pages is an argument, here `root_vm_pages` of the VM part of a record that
+/// `check_config` accepts, and that on private pages `root_private_pages` of
+/// the limits of loading. Without a reserve the root takes the first slot.
 #[test]
 fn the_limits_of_the_root_follow_the_capacity_record() {
-    for (record_of_boot, slot, [children, endpoints, notifications, loaded]) in [
-        ([4, 8, 8, 8, 1, 16, 1, 1, 1, 0, 0, 0], 3, [3, 8, 8, 510]),
-        ([6, 7, 5, 6, 1, 16, 1, 1, 4, 2, 1, 0], 5, [3, 3, 5, 511]),
-        ([5, 9, 4, 3, 1, 2, 1, 0, 0, 0, 3, 0], 0, [5, 4, 0, 40]),
+    for (record_of_boot, vm_part, slot, [children, endpoints, notifications, loaded]) in [
+        (
+            [4, 8, 8, 8, 1, 16, 1, 1, 1, 0, 0, 0],
+            [256, 300, 9, 0],
+            3,
+            [3, 8, 8, 510],
+        ),
+        (
+            [6, 7, 5, 6, 1, 16, 1, 1, 4, 2, 1, 0],
+            [257, 1, 9, 0],
+            5,
+            [3, 3, 5, 511],
+        ),
+        (
+            [5, 9, 4, 3, 1, 2, 1, 0, 0, 0, 3, 0],
+            [u32::MAX, 2, 9, 0],
+            0,
+            [5, 4, 0, 40],
+        ),
     ] {
         let mut fixture = Fixture::of(record_of_boot);
+        let fields = record_of_boot.into_iter().chain(vm_part);
+        let bytes: Vec<u8> = fields.flat_map(u32::to_le_bytes).collect();
+        let config = check_config(&bytes, record_of_boot[0]).expect("a configuration");
+        fixture.committed = config.root_vm_pages() as u64;
         fixture.root.limits.root_private_pages = loaded as u32;
         let root = fixture.boots().expect("the root");
         assert_eq!(root.slot, slot);
@@ -64,7 +85,7 @@ fn the_limits_of_the_root_follow_the_capacity_record() {
         assert_eq!(limit(QuotaItem::ChildProcesses), children);
         assert_eq!(limit(QuotaItem::Endpoints), endpoints);
         assert_eq!(limit(QuotaItem::Notifications), notifications);
-        assert_eq!(limit(QuotaItem::CommittedPages), 256);
+        assert_eq!(limit(QuotaItem::CommittedPages), vm_part[0] as u64);
         assert_eq!(limit(QuotaItem::LoadedPages), loaded);
     }
 }

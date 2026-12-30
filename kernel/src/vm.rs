@@ -234,6 +234,8 @@ pub struct Pool<'a> {
     top: u32,
     /// The number of free frames.
     count: u32,
+    /// The number of process slots, each with a chain.
+    processes: u32,
     /// The words of the frames and then those of the process slots.
     metadata: &'a mut [u32],
 }
