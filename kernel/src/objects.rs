@@ -281,9 +281,6 @@ pub(crate) enum QuotaItem {
 }
 
 /// The five quota items whose limits a creator splits to its child.
-// The variants are given by the commit of a child in the module creation and the
-// module lifecycle, which are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SplitItem {
     /// Child processes.
