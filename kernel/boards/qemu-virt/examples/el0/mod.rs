@@ -9,14 +9,14 @@
 //! which turns the MMU on, checks the directory of the bundle with
 //! `Directory::parse` and gives the root plan with `root_plan`, the tables
 //! of the lower kernel set being $K$. It checks the default capacity record
-//! of the board, as the bundle holds none, and carves the storage of the
-//! object table, with the private allocations of the image as the pages for
-//! other holders, which [`Boot`] keeps for an image that builds the table
-//! on it; then it carves the table pool, which [`Boot`] keeps as well, and
-//! the first private allocation, and the others in the same way, builds the
-//! ASID allocator and writes the
-//! EL0 controls. [`create`] takes steps that the module `creation` is to
-//! take for a further process, for the address space and the initial
+//! of the board, or with [`boot_with`] one of the image, as the bundle holds
+//! none, and carves the storage of the object table, with the private
+//! allocations of the image as the pages for other holders, which [`Boot`]
+//! keeps for an image that builds the table on it; then it carves the table
+//! pool, which [`Boot`] keeps as well, and the first private allocation, and
+//! the others in the same way, builds the ASID allocator and writes the
+//! EL0 controls. [`create`] takes the steps that the module `creation`
+//! takes for a process of its own, for the address space and the initial
 //! context of a process: it takes the lowest free ASID, builds the record
 //! of the address space, copies the RW segments and the boot information
 //! into a private allocation, copies the lower kernel set into lower tables
@@ -34,8 +34,8 @@
 //! thread never returns to EL0: the image `context-validate` ends the
 //! processes whose contexts it changes by a user fault, and where an image
 //! has no case of the refusal, [`refused`] ends it by halting the image
-//! with a panic. The images `root-boot` and `dispatch` return with the module
-//! `transition` of the board crate.
+//! with a panic. The images `root-boot`, `dispatch` and `creation` return with
+//! the module `transition` of the board crate.
 //!
 //! A call of the harness is `SVC #0` with the version 1 in `x7` and a
 //! diagnostic operation of the test images in `x8`: `0x8001` gives a
@@ -55,7 +55,7 @@ use krepi_kernel::address_space::{
 use krepi_kernel::context::{Bounds, Context, ContextError};
 use krepi_kernel::page_tables::{Direction, ENTRIES, KERNEL_TABLES, PhysRange, Placement, Tables};
 use krepi_qemu_virt::boot_memory::Wired;
-use krepi_qemu_virt::object_table::{self, Carved, DEFAULT_CAPACITIES};
+use krepi_qemu_virt::object_table::{self, Carved, DEFAULT_CAPACITIES, Record};
 use krepi_qemu_virt::{root, uart};
 
 use crate::{common, memory};
@@ -78,7 +78,7 @@ pub struct Aligned<T>(pub T);
 /// The lower tables of a process, a set with its record of tables in use
 /// after its 32 tables, 33 pages. An image holds the set of each of its
 /// processes in a static, not in a segment of the table pool, since the
-/// module `creation` does not create these processes yet.
+/// module `creation` does not create these processes.
 pub type Lower = Aligned<Tables<KERNEL_TABLES, false>>;
 
 /// Lower tables that map nothing, with only their root in use.
@@ -107,7 +107,7 @@ pub struct Boot<const N: usize> {
     pub directory: Directory<'static>,
     /// The root plan of the directory.
     pub plan: RootPlan,
-    /// The ASID allocator of the default capacity record.
+    /// The ASID allocator of the capacity record.
     pub asids: Asids,
     /// The private allocations of the image, each of the pages of the plan.
     pub private: [PhysRange; N],
@@ -131,18 +131,25 @@ pub fn stack_top() -> u64 {
     (&raw const __stack_top).addr() as u64
 }
 
+/// [`boot_with`] on the default capacity record of the board.
+// Always inlined, as that one.
+#[inline(always)]
+pub fn boot<const N: usize>(image: &str, bundle: &'static [u8]) -> Boot<N> {
+    boot_with(image, bundle, &DEFAULT_CAPACITIES)
+}
+
 /// Boots the image `image` with the boot bundle `bundle` and `N` private
-/// allocations, as the module states.
+/// allocations on the capacity record `record`, as the module states.
 ///
 /// # Panics
 ///
 /// Panics when the bundle is not at its link symbols, when the bundle holds
 /// a capacity record, and as the steps of the boot do.
-// Always inlined into the entry of the image, its one caller: `Boot` takes
+// Always inlined into the entry of the image, its only user: `Boot` takes
 // about 5 KiB, and without that the frame of the entry and that of this
 // function each hold one at the deepest point of the boot stack.
 #[inline(always)]
-pub fn boot<const N: usize>(image: &str, bundle: &'static [u8]) -> Boot<N> {
+pub fn boot_with<const N: usize>(image: &str, bundle: &'static [u8], record: &Record) -> Boot<N> {
     common::start(image);
     let tree = memory::device_tree();
     let mut wired = memory::wire();
@@ -155,7 +162,6 @@ pub fn boot<const N: usize>(image: &str, bundle: &'static [u8]) -> Boot<N> {
         Directory::parse(bundle, wired.bundle.start).unwrap_or_else(|error| root::stop(error));
     let plan =
         (directory.root_plan(wired.lower.tables as u64)).unwrap_or_else(|error| root::stop(error));
-    let record = DEFAULT_CAPACITIES;
     let bytes = match directory.capacity_record() {
         Some(_) => panic!("capacity record of the bundle unused"),
         None => record.encode(),

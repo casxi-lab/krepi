@@ -1,6 +1,7 @@
 //! The kernel of the test images whose root the core dispatches, `root-boot`,
-//! whose header describes it, and `dispatch`: only they declare this module,
-//! from this file. Each boots the root program that has its name.
+//! whose header describes it, `dispatch` and `creation`: only they declare this
+//! module, from this file. Each boots the root program that has its name, on its
+//! capacity record `CAPACITIES`.
 //!
 //! Feature: krepi.kernel.root
 
@@ -9,9 +10,9 @@ use core::mem::MaybeUninit;
 use core::sync::atomic::{AtomicU64, Ordering};
 use core::{ptr, slice};
 
-use crate::common;
 use crate::el0::{self, Aligned, Boot, Call};
 use crate::stack::stack_depth;
+use crate::{CAPACITIES, common};
 use krepi_arch::exception::Frame;
 use krepi_arch::{cpu, percpu};
 use krepi_kernel::address_space::{Asids, Directory, Exception, ROOT_STACK_TOP, classify};
@@ -24,7 +25,7 @@ use krepi_kernel::objects::{
 };
 use krepi_kernel::page_tables::{PhysRange, direct_address};
 use krepi_kernel::{CallTables, KernelRoot, SlotTables};
-use krepi_qemu_virt::object_table::{self, Carved, DEFAULT_CAPACITIES, FIRST_POOL};
+use krepi_qemu_virt::object_table::{self, Carved, FIRST_POOL};
 use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, uart};
 
 /// The deepest use of the stack that the self-check admits: 48 KiB of its
@@ -140,7 +141,7 @@ fn kernel_root(
     carved: &Carved,
     table_pool: PhysRange,
 ) -> &'static mut KernelRoot<'static> {
-    let (record, capacities) = (DEFAULT_CAPACITIES, carved.capacities);
+    let (record, capacities) = (CAPACITIES, carved.capacities);
     let [
         processes,
         threads,
@@ -182,7 +183,8 @@ fn kernel_root(
 /// The Rust entry of the image, which `_start` calls once on CPU 0.
 #[unsafe(no_mangle)]
 extern "C" fn kernel_main() -> ! {
-    boot_root(el0::boot::<1>(env!("CARGO_BIN_NAME"), &BUNDLE.0))
+    let image = env!("CARGO_BIN_NAME");
+    boot_root(el0::boot_with::<1>(image, &BUNDLE.0, &CAPACITIES))
 }
 
 /// Builds the per-CPU record and the kernel root, boots the root and enters it.

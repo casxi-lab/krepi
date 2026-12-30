@@ -121,6 +121,9 @@
 //! and the state of the kernel root of its calls, and its times. The program
 //! ends with a user fault, so an empty line, `CASXI_DISPATCH_HALT` and
 //! `CASXI_HALTED` come last, in place of `CASXI_RESUMED`.
+//! The case `creation` boots the test image that boots the program `creation`
+//! of the harness in the same way once, and is judged as `root-boot` is, with
+//! the self-checks of its own program.
 //!
 //! The case `el0-processes` boots the test image that runs processes of the
 //! program of its name at EL0 once. Its transcript must hold the start
@@ -679,7 +682,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 23] = [
+pub const CASES: [Case; 24] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -913,6 +916,22 @@ pub const CASES: [Case; 23] = [
             "call-entries",
             "call-state",
             "time",
+            "stack-depth",
+        ])),
+    },
+    Case {
+        name: "creation",
+        criterion: "One cold boot of the test image that boots a root which creates endpoints and notifications: a creation without the right, beyond the limit of the root or into a slot that is taken is refused with the status of the ABI and changes no count, and passes once the cause is gone; three rounds of creation, copy and close leave the counts of the pools as they were; the staging calls of a child are refused, as the boot bundle holds no image; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
+        image: Image::Test("creation"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::RootBoot(End::Resumed(&[
+            "created",
+            "denied",
+            "quota",
+            "occupied",
+            "rounds",
+            "staging",
             "stack-depth",
         ])),
     },

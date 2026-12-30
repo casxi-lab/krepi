@@ -28,5 +28,9 @@ mod memory;
 #[path = "common/stack.rs"]
 mod stack;
 
+// The capacity record of the image.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+use krepi_qemu_virt::object_table::DEFAULT_CAPACITIES as CAPACITIES;
+
 #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
 fn main() {}
