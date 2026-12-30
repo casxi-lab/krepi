@@ -1556,7 +1556,7 @@ bytes do not change: the directory of the contract with a root's segment
 entry for each load segment, its access by the flags of the segment, and
 the segments from page boundaries in their order, for `creation` followed by
 the two images of its child, each an entry too, with no capacity record,
-so that the image takes the default record of the board. The build script
+so that the image takes the record that it gives itself. The build script
 of the board crate writes an empty `<image>.bundle` into the build for
 each test image and copies over them the bundles of the directory that
 `KREPI_BUNDLES` names, so that a test image finds the bundle of the

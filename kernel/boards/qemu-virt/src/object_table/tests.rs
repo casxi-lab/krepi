@@ -148,8 +148,8 @@ fn facts(record: &[u8]) -> loader::Boot {
 }
 
 /// The VM part of the default record passes `check_config`: the least limits
-/// that the contract of the VM component allows, 256 pages each, and a pool of
-/// 4,096 frames.
+/// that the contract of the VM component allows in a default record, 256 pages
+/// each, and a pool of 4,096 frames.
 #[test]
 fn the_vm_part_of_the_default_record_passes_its_check() {
     let bytes = DEFAULT_CAPACITIES.encode();

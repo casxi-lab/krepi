@@ -159,8 +159,8 @@ and, planned, the window and its constants, the region tables, the five
 operations with their checks and steps, the revocation at the destruction of
 a process and the acknowledgement of plans. It is in layer 5 of the
 [module order](../../../architecture.md#module-order-in-the-core). It refers
-to `objects` of layer 1, for references and, planned, for write sets and
-quota records; and, planned, to `address_space` of layer 1, for the EL0
+to `objects` of layer 1, for references, `Allocation` and, planned, write sets
+and quota records; and, planned, to `address_space` of layer 1, for the EL0
 window and the table pool, and to `page_tables` of layer 2, for the entries
 of the lower tables of a process and their write plans. It works on the page
 pool and, planned, the region tables of the kernel root. It refers to no module
@@ -1177,11 +1177,15 @@ entries are those that the [specification](specification.md) of the
 component covers and the planned target `vm` of its
 [proof path](proof.md) is to prove. The rows of the two paths of the module
 cover the functions of the page pool and of the check of the configuration
-until the refinement proof of the target proves them. The composition of its
-entries into a transition by the dispatch of the core, with the round trip of
-plans, into the creation of a process by the creation component, and into
-the destruction of a process by the lifecycle component are effects across
-components, open obligations of the
+until the refinement proof of the target proves them. No root that exists
+reaches the four readers of `Config`, `root_vm_pages`, `vm_page_cap`,
+`pool_pages` and `allocations`, nor `Pool::processes`, which serve the boot
+wiring, `KernelRoot::new` and, planned, the commit of pages: the rows cover
+these five until the registration of the target decides which of them it
+proves. The composition of its entries into a transition by the dispatch of
+the core, with the round trip of plans, into the creation of a process by the
+creation component, and into the destruction of a process by the lifecycle
+component are effects across components, open obligations of the
 [dispatch](../../runtime-sdk/dispatch/contract.md#open-obligations),
 [creation](../../objects-capabilities/creation/contract.md#open-obligations)
 and [lifecycle](../../objects-capabilities/lifecycle/contract.md#open-obligations)

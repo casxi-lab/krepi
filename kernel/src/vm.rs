@@ -30,7 +30,8 @@
 //!   are per-process, under the token of the process, to which a frame passes
 //!   from the pool token when it is taken.
 //! - The [`Config`] is shared and read-only: the boot CPU checks it, publishes
-//!   it once, before the secondary CPUs start, and never changes it.
+//!   it once, before the secondary CPUs start, and never changes it. So far only
+//!   the boot reads it.
 //!
 //! The metadata is one slice of 32-bit words on the storage that the boot
 //! carves. Each frame has four, in the order of the frames: its link away
@@ -129,7 +130,8 @@ impl Config {
     }
 
     /// `vm_page_cap()`: the cap of the committed VM pages of each process, the
-    /// root included. It writes nothing.
+    /// root included. Read by the commit of pages, which is planned. It writes
+    /// nothing.
     pub fn vm_page_cap(&self) -> u32 {
         self.vm_page_cap
     }

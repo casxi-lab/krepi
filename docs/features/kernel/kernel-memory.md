@@ -39,6 +39,7 @@ tests:
   - kernel/src/vm/tests/config.rs
   - kernel/src/vm/tests/model.rs
   - kernel/src/vm/tests/pool.rs
+  - kernel/arch/src/frames.rs
   - kernel/arch/src/mmu/tests.rs
   - kernel/boards/qemu-virt/src/boot_memory/tests.rs
 suites:
@@ -284,8 +285,9 @@ VM part nor carves a pool (planned).
   metadata that is too short.
 - **Copy into a frame.** `apply` of the adapter `frames` writes the bytes of
   the plan from the start of the frame, through the direct map, and no other
-  byte. It panics for a frame without a direct address and for bytes beyond the
-  bundle.
+  byte. Before the first byte it panics for more bytes than a page, for a frame
+  that is not aligned to a page or has no direct address, and for bytes beyond
+  the bundle.
 - **Bounds.** The pool of the direct map holds 80 tables, the lower kernel
   set 32, and the page ownership table of the kernel root 160 extents and
   132 exclusion records over at most 32 banks; a request beyond them fails
@@ -571,10 +573,11 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   the construction and after takes, and run random takes of four processes
   against a model of its own. Those of the board crates check the VM part of
   both default records; on QEMU virt also the place of the check, check 5 at
-  its limit, the carving after the pages of the root and the stop when the page
-  ownership table has no range or no extent; and on the 8 GB model of the
-  Raspberry Pi 5 that the pool and its metadata add one extent each. No vector
-  of the VM contract is replayed yet (planned).
+  its limit, the step `carve_pages` after the pages of the root and the stop
+  when the page ownership table has no range or no extent; and on the 8 GB model
+  of the Raspberry Pi 5 that the pool and its metadata add one extent each.
+  Those of the adapter `frames` try each refusal of a copy. No vector of the VM
+  contract is replayed yet (planned).
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   the four compile-fail cases of the module `page_tables` below
   `kernel/compile-fail/`: a
@@ -626,10 +629,11 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   `cargo xtask formal vectors`.
   The code of the page pool has no proof: its target `vm` is planned
   ([proof path](../../domains/memory/vm/proof.md)).
-- **Unverified.** The page pool in a running kernel, which the images that boot
-  a root carve and from which nothing takes a frame; the copy into a frame on a
-  board; the bank shapes of the 1, 2, 4 and 16 GB models, which
-  the tests take from the ranges that the fdt contract infers; the tables
+- **Unverified.** The page pool in a running kernel, which `page_pool` of the
+  module `root` carves in the images that boot a root: no test reaches this
+  function or its place in the boot, and nothing takes a frame yet; the copy
+  into a frame on a board; the bank shapes of the 1, 2, 4 and 16 GB models,
+  which the tests take from the ranges that the fdt contract infers; the tables
   on a Raspberry Pi 5 and with the caches on; the ordering that the
   barriers give on several CPUs; the panic of `apply` on a step outside its
   pool and the panics of the boot wiring, which no test takes; and the
@@ -656,6 +660,8 @@ unchanged. The page `0x8000` of the process, mapped into the target as
 - One CPU: the acknowledgement of a TLB invalidation by the other CPUs is
   not covered.
 - The default pool of 4,096 frames, 16 MiB, is a provisional value.
+- The cap of committed VM pages of a process, `vm_page_cap`, is checked at boot
+  and enforced by no operation yet (planned).
 - The modules of the core that take pages and fill the tables of address
   spaces are planned, so the entries that only they call have no caller
   yet.

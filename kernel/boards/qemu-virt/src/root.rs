@@ -374,8 +374,10 @@ pub unsafe fn carve_storage(wired: &mut Wired, processes: u32, plan: &RootPlan) 
 ///
 /// # Panics
 ///
-/// Panics as [`stop_ownership`] does with the error of the table, and with
-/// `frame metadata unmapped` when the direct map lacks the metadata.
+/// Panics as [`stop_ownership`] does with the error of the table, with
+/// `frame metadata unmapped` when the direct map lacks the metadata, and as
+/// `vm::Pool::new` does when the metadata, sized for the process capacity with
+/// which `config` was checked, has no room for `processes` slots.
 ///
 /// # Safety
 ///

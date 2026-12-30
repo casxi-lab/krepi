@@ -176,9 +176,9 @@ pub const DEFAULT_CAPACITIES: Record = Record {
     reserved_endpoints: 0,
     reserved_notifications: 0,
     reserved_device_grants: 0,
-    // The least limits that the contract of the VM component allows, and a pool
-    // of 16 MiB, a provisional value, which holds the 64 private pages of an
-    // image for each of the 64 processes.
+    // The least limits that the contract of the VM component allows in a default
+    // record, and a pool of 16 MiB, a provisional value, which holds the 64
+    // private pages of an image for each of the 64 processes.
     root_vm_pages: 256,
     vm_page_cap: 256,
     pool_pages: 4_096,

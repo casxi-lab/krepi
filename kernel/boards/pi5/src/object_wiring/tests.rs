@@ -120,8 +120,8 @@ fn the_default_record_is_that_of_the_object_tests() {
 }
 
 /// The VM part of the default record holds the values of QEMU virt, the least
-/// limits that the contract of the VM component allows and a pool of 4,096
-/// frames, and passes `check_config`.
+/// limits that the contract of the VM component allows in a default record and a
+/// pool of 4,096 frames, and passes `check_config`.
 #[test]
 fn the_vm_part_of_the_default_record_passes_its_check() {
     let bytes = DEFAULT_CAPACITIES.encode();

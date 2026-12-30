@@ -484,10 +484,10 @@ that record the outcome of the shape in
    `checked`), so that no sum wraps. The usage with the pages of a commit, and
    the tables in use with those that it needs, are sums of 64 bits whose
    operands their fields bound. An alignment is a mask of the low 12 bits, a
-   page number a shift, and the pages of the metadata a quotient by 4096 with
-   one more for a remainder. The four fields of a record are read byte by byte
-   and put together with shifts, after the check of its length (`slices`,
-   `integer-conversions`).
+   page number a shift or a quotient by 4096, and the pages of the metadata a
+   quotient with one more for a remainder. The four fields of a record are
+   read byte by byte and put together with shifts, after the check of its
+   length (`slices`, `integer-conversions`).
 5. **Index loops, bounded.** The walk of the rows, the pages of a range, the
    takes of a commit, the pages that a step of a release examines, the pages
    that `acknowledge` passes over, and the entries that `Pool::new` writes are
