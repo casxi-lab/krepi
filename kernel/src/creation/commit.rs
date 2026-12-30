@@ -20,7 +20,7 @@
 use super::staging::{self, Grants, Request};
 use super::{
     Buffers, CreationError, PROCESS_SLOT, SPAWN_GRANTS, Segments, Step, THREAD_SLOT, checks, plans,
-    root,
+    root, spawn,
 };
 use crate::address_space::{AsidChoice, Asids, Space, TablePool};
 use crate::capabilities::{self, CapabilityError, Handle, Rights, TransferMode};
@@ -28,7 +28,7 @@ use crate::ledger::{self, Admitter, Amounts, Class, Ledger, LedgerError};
 use crate::loader::{self, Accepted, Plan};
 use crate::objects::{
     AllocClass, FaultPoint, Limits, ObjectError, ObjectKind, ObjectOwner, ObjectRef, ObjectTable,
-    Pool, QuotaItem, QuotaRecord, SplitItem, WriteKey, WriteSet,
+    Pool, QuotaItem, SplitItem, WriteKey, WriteSet,
 };
 use crate::scheduler::{self, RunQueues, SchedulerError};
 use crate::{SlotTables, vm};
@@ -138,7 +138,7 @@ pub(super) fn commit<'s>(
     let (process, thread) = match made {
         Ok(pair) => pair,
         Err(error) => {
-            discard(capabilities, ledger, queues, &mut buffers.buffer);
+            root::discard(capabilities, ledger, queues, &mut buffers.buffer);
             return Err(error);
         }
     };
@@ -164,7 +164,7 @@ pub(super) fn commit<'s>(
     match written {
         Ok(()) => {}
         Err(error) => {
-            discard(capabilities, ledger, queues, &mut buffers.buffer);
+            root::discard(capabilities, ledger, queues, &mut buffers.buffer);
             return Ok(Step::Failed(error));
         }
     }
@@ -225,7 +225,7 @@ pub(super) fn check(
     checks::checked(capabilities.check_slot(objects, buffer, caller, other))?;
     // 4. The quota of the caller.
     let record = checks::record_of(objects.resolve(caller, ObjectKind::Process))?;
-    check_shares(record, request.shares)?;
+    spawn::check_shares(record, request.shares)?;
     let pages = loaded?;
     if pages > request.shares.loaded_pages {
         return Err(CreationError::ImageShare);
@@ -388,17 +388,6 @@ fn decided(both: Result<((), ()), CreationError>) -> Result<(), CreationError> {
     }
 }
 
-/// The shares are within what the record has left, that of child processes with
-/// 1 more for the child itself, as at the begin of the creation.
-fn check_shares(record: QuotaRecord, shares: Limits) -> Result<(), CreationError> {
-    let children = shares.child_processes + 1;
-    plans::carried(record.check(QuotaItem::ChildProcesses, children))?;
-    plans::carried(record.check(QuotaItem::Endpoints, shares.endpoints))?;
-    plans::carried(record.check(QuotaItem::Notifications, shares.notifications))?;
-    plans::carried(record.check(QuotaItem::CommittedPages, shares.committed_pages))?;
-    plans::carried(record.check(QuotaItem::LoadedPages, shares.loaded_pages))
-}
-
 /// The result of an entry of the budget ledger.
 fn in_ledger(result: Result<(), LedgerError>) -> Result<(), CreationError> {
     match result {
@@ -529,8 +518,8 @@ fn share(
     shares: Limits,
     pages: u64,
 ) -> Result<(), CreationError> {
-    let mut own = record_of(buffer, creator)?;
-    let mut new = record_of(buffer, child)?;
+    let mut own = root::record_of(buffer, creator)?;
+    let mut new = root::record_of(buffer, child)?;
     plans::carried(own.split(&mut new, SplitItem::ChildProcesses, shares.child_processes))?;
     plans::carried(own.split(&mut new, SplitItem::Endpoints, shares.endpoints))?;
     plans::carried(own.split(&mut new, SplitItem::Notifications, shares.notifications))?;
@@ -540,15 +529,6 @@ fn share(
     plans::carried(new.charge(QuotaItem::LoadedPages, pages, AllocClass::Ordinary))?;
     plans::carried(buffer.set_record(creator, own))?;
     plans::carried(buffer.set_record(child, new))
-}
-
-/// The quota record in the copy of the key, or `InvalidState` of the objects
-/// component for a key without one in the buffer.
-fn record_of(buffer: &WriteSet, key: WriteKey) -> Result<QuotaRecord, CreationError> {
-    match buffer.record(key) {
-        Some(record) => Ok(record),
-        None => Err(CreationError::Object(ObjectError::InvalidState)),
-    }
 }
 
 /// The handle of a capability that is placed.
@@ -751,18 +731,4 @@ fn take_frames(
         taken += 1;
     }
     Ok(frame)
-}
-
-/// Discards the write set in progress: the buffer, the changed counts and the
-/// copies of the ledger and of the run queues.
-fn discard(
-    capabilities: &mut capabilities::Tables,
-    ledger: &mut Ledger,
-    queues: &mut RunQueues,
-    buffer: &mut WriteSet,
-) {
-    buffer.discard();
-    capabilities.drop_counts();
-    ledger.discard();
-    queues.discard();
 }

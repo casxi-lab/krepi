@@ -146,7 +146,7 @@ fn check_begin(
 /// The shares are within what the record has left, that of child processes with
 /// 1 more for the child itself. A share of child processes has 21 bits, so the
 /// sum fits.
-fn check_shares(record: QuotaRecord, shares: Limits) -> Result<(), CreationError> {
+pub(super) fn check_shares(record: QuotaRecord, shares: Limits) -> Result<(), CreationError> {
     let children = shares.child_processes + 1;
     plans::carried(record.check(QuotaItem::ChildProcesses, children))?;
     plans::carried(record.check(QuotaItem::Endpoints, shares.endpoints))?;
