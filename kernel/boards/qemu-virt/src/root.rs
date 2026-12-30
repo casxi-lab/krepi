@@ -387,14 +387,16 @@ pub unsafe fn carve_storage(wired: &mut Wired, processes: u32, plan: &RootPlan) 
 /// the page ownership table of `wired`, as [`carve_storage`] carves its two
 /// ranges, with the owner identities that `config` gives, and builds the pool,
 /// with a chain for each of `processes` process slots, on them. It gives the pool
-/// with the range that the table holds for `OWNER_PAGE_POOL`.
+/// with the range of its frames.
 ///
 /// # Panics
 ///
 /// Panics as [`stop_ownership`] does with the error of the table, with
-/// `frame metadata unmapped` when the direct map lacks the metadata, and as
-/// `vm::Pool::new` does when the metadata, sized for the process capacity with
-/// which `config` was checked, has no room for `processes` slots.
+/// `page pool misplaced` when the range of the frames is not that of
+/// `OWNER_PAGE_POOL` or has another size, with `frame metadata unmapped` when the
+/// direct map lacks the metadata, and as `vm::Pool::new` does when the metadata,
+/// sized for the process capacity with which `config` was checked, has no room for
+/// `processes` slots.
 ///
 /// # Safety
 ///
@@ -410,16 +412,17 @@ pub unsafe fn page_pool(
     // SAFETY: as in `carve_storage`, whose caller vouches for the same.
     let zero = |range| unsafe { mmu::zero_frames(range) };
     let allocations = config.allocations();
-    let ranges = object_table::carve_pages(wired.ownership, &allocations, zero)
+    let [frames, metadata] = object_table::carve_pages(wired.ownership, &allocations, zero)
         .unwrap_or_else(|error| stop_ownership(error));
-    // By its owner: a pool on the other range stops at its first frame plan.
-    let held = ranges[usize::from(allocations[0].owner != vm::OWNER_PAGE_POOL)];
-    let [frames, metadata] = ranges;
+    // The metadata has another owner and, for more than one frame, another size.
+    let (pages, owner) = (config.pool_pages(), allocations[0].owner);
+    let placed = owner == vm::OWNER_PAGE_POOL && frames.size() == u64::from(pages) * PAGE_SIZE;
+    assert!(placed, "page pool misplaced");
     // SAFETY: the MMU is on with the direct map; the pages were just carved and
     // zeroed for the metadata, and this is the one call for them.
     let metadata = unsafe { frame_metadata(metadata) };
-    let pool = vm::Pool::new(frames.start(), config.pool_pages(), metadata, processes);
-    (pool, held)
+    let pool = vm::Pool::new(frames.start(), pages, metadata, processes);
+    (pool, frames)
 }
 
 /// The words of the frame metadata on `range`, 1,024 for each page, formed
@@ -555,7 +558,7 @@ pub fn publish_with(
     mut invalidate: impl FnMut(u64, u64),
     mut published: impl FnMut(u64, u64),
 ) {
-    for (part, bytes) in code_parts(bundle.start, bundle.size / PAGE_SIZE) {
+    for (part, bytes) in code_parts(bundle.start, bundle.size.div_ceil(PAGE_SIZE)) {
         invalidate(part, bytes);
     }
     for mapping in plan.mappings() {

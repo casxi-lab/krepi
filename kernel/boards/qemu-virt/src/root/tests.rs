@@ -3,7 +3,8 @@
 //! kinds of the mappings, the physical page of each page of a mapping and
 //! the stop of the boot; the round trip of the boot of the root, its order and
 //! its first return, with the scheduler dispatch that it starts and the stop
-//! when there is one already; the limits of the root; and the lower tables
+//! when there is one already; the limits of the root; the plans of two children
+//! that it commits, as the board gets them; and the lower tables
 //! that the plans of the module `creation` make of a zeroed segment of the
 //! table pool, executed one after the other on memory of the host, against the
 //! kind table of the page-tables contract and the mappings of the address-space
@@ -16,20 +17,21 @@ use super::*;
 use crate::BUDGETS;
 use crate::boot_memory::{self, TREE_BASE};
 use crate::object_table::{DEFAULT_CAPACITIES, Record};
+use crate::transition::{Given, Plan as Planned};
 use krepi_arch::mmu::{ImageSpans, Plan, WriteSteps};
 use krepi_kernel::address_space::{
     Asids, EL0_START, ROOT_IMAGE_END, ROOT_IMAGE_START, ROOT_STACK_PAGES,
 };
 use krepi_kernel::context::Context;
 use krepi_kernel::creation::{self, Images, Segment, Segments, acknowledge, boot_root};
-use krepi_kernel::dispatch::{Event, Lent, Working};
+use krepi_kernel::dispatch::{Event, Lent, TablePlan, Working};
 use krepi_kernel::fdt::Span;
 use krepi_kernel::ledger::Ledger;
 use krepi_kernel::loader::{self, Error};
 use krepi_kernel::objects::{ObjectTable, Storage, validate_capacities};
 use krepi_kernel::page_tables::{ENTRIES, KERNEL_TABLES, Step, Tables, kernel_map};
 use krepi_kernel::scheduler::RunQueues;
-use krepi_kernel::vm::{Pool, check_config};
+use krepi_kernel::vm::{FramePlan, Pool, check_config};
 use krepi_kernel::{CallTables, SlotTables, capabilities};
 use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -172,16 +174,16 @@ fn the_code_is_published_in_parts_of_at_most_64_kib() {
     assert_eq!(parts(494).last(), Some(&(START + 0x1e_0000, 0xe000)));
 }
 
-/// The maintenance covers the whole boot bundle, here of 37 pages, from its first
-/// page to its last, each once: also the pages after the segments of the root,
-/// which hold the images of its children. Only the pages of the RX segment of the
+/// The maintenance covers the whole boot bundle, here of 37 pages, the last in part,
+/// from its first page to its last, each once: also the pages after the segments of the
+/// root, which hold the images of its children. Only the pages of the RX segment of the
 /// root are given for a record.
 #[test]
 fn the_code_of_the_whole_bundle_is_published() {
     let (mut kept, mut records) = (vec![0; 39], Vec::new());
     let bundle = Span {
         start: START,
-        size: 37 * PAGE_SIZE,
+        size: 37 * PAGE_SIZE - 8,
     };
     let invalidate = |start: u64, bytes| {
         for at in (start..start + bytes).step_by(PAGE_SIZE as usize) {
@@ -392,13 +394,14 @@ fn root_plan() -> RootPlan {
 /// a second one stops the boot, as a dispatch runs already. Between the two it
 /// derives with every right from each of its two first capabilities, and may
 /// give a child `root_vm_pages` committed pages of the capacity record, but not
-/// one more.
+/// one more. It commits that child and a second one, and the board gets each plan as
+/// the core gave it, those of the tables with the slot of the child.
 fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, String) {
     let record = Record {
         processes: 4,
         threads: 8,
         root_vm_pages,
-        pool_pages: 1,
+        pool_pages: 9,
         ..DEFAULT_CAPACITIES
     };
     let capacities = validate_capacities(&record.encode(), u64::MAX, 33, 1, 0).unwrap();
@@ -422,7 +425,7 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
     let capabilities = capabilities::Tables::new(capacities, entries).unwrap();
     let mut slots = Box::new(SlotTables::empty());
     let mut calls = Box::new(CallTables::empty());
-    let mut metadata = [0; 4 + 2 * 4];
+    let mut metadata = [0; 4 * 9 + 2 * 4];
     let mut root = KernelRoot::new(
         ObjectTable::new(capacities, 1, storage(entries)).unwrap(),
         capacities,
@@ -431,7 +434,7 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
         Asids::new(4, 255).unwrap(),
         table_pool(PhysRange::new(POOL, 4 * 0x2_1000).unwrap()),
         object_table::loading_limits(&record.encode()),
-        Pool::new(FRAMES, 1, &mut metadata, 4),
+        Pool::new(FRAMES, 9, &mut metadata, 4),
         &mut slots,
         &mut calls,
     )
@@ -481,19 +484,26 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
     let bytes = bundle_with_image();
     let directory = Directory::parse(&bytes, START).unwrap();
     // A `spawn_begin` with every right to the child and its thread, in slots 4
-    // and 5, and the image of the bundle; status 9 is `OVERFLOW`.
+    // and 5, the image of the bundle and five loaded pages; status 9 is `OVERFLOW`. The
+    // second child has no RW segment.
     let (packed, pages) = (4 | 5 << 16 | 31 << 32 | 15 << 37, u64::from(root_vm_pages));
+    let (pages, text) = (5 << 32 | pages, 0x40_2000_0000);
+    let (mut plans, mut copies) = (Vec::new(), Vec::new());
     for (call, arguments, results) in [
         (0x11, [0x1_0000, 31, 2, 0, 0], [0, 0x1_0002]),
         (0x11, [0x1_0001, 15, 3, 0, 0], [0, 0x1_0003]),
         (0x22, [0x1_0000, packed, pages + 1, 0, 4], [9, 0]),
         (0x22, [0x1_0000, packed, pages, 0, 4], [0, 0]),
+        (0x23, [0, 0x1000, text, 0x1000, 5], [0, 0]),
+        (0x23, [0, 0x10, text + 0x1000, 0x1000, 6], [0, 0]),
+        (0x25, [0x1_0000, text, 0x101, 0, 1], [0, 0x1_0004]),
+        (0x22, [0x1_0000, 6 | 7 << 16, 4 << 32, 0, 4], [0, 0]),
+        (0x23, [0, 0x1000, text, 0x1000, 5], [0, 0]),
+        (0x25, [0x1_0000, text, 0x101, 0, 1], [0, 0x1_0006]),
     ] {
         let current = dispatch::running(&mut root, &cpu).expect("the root");
         current.context.x[..5].copy_from_slice(&arguments);
         current.context.x[5..9].copy_from_slice(&[0, 0, 1, call]);
-        let images = Images::new(&directory, START);
-        let segments = Segments::new(segments, kernel, KERNEL, BITS);
         // An `SVC #0` from EL0 at AArch64.
         let call = Event::Exception {
             vector: 8,
@@ -501,12 +511,49 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
             far: 0,
             interrupt: None,
         };
-        let given = dispatch::entry(&mut root, &mut cpu, Lent { segments, images }, call, 5);
-        let Transition::Return(plan) = given else {
-            panic!("a return")
-        };
-        assert_eq!(plan.context.x[..2], results, "{arguments:?}");
+        let mut pending = None;
+        loop {
+            let lent = Lent {
+                segments: Segments::new(segments, kernel, KERNEL, BITS),
+                images: Images::new(&directory, START),
+            };
+            let given = match pending.take() {
+                None => dispatch::entry(&mut root, &mut cpu, lent, call, 5),
+                Some(pending) => dispatch::resume(&mut root, &mut cpu, lent, pending),
+            };
+            let Given::Plan(plan) = given.into() else {
+                break;
+            };
+            pending = Some(match plan {
+                Planned::Table(plan, child, pending) => {
+                    let (copy, steps) = match plan {
+                        TablePlan::Clone(plan) => (true, steps(plan)),
+                        TablePlan::Map(plan) => (false, steps(WriteSteps::new(plan))),
+                    };
+                    execute(words(set(&mut segments[child as usize])), &steps);
+                    plans.push((child, copy));
+                    pending
+                }
+                Planned::Frame(plan, pending) => {
+                    copies.push(plan);
+                    pending
+                }
+            });
+        }
+        // A thread runs, the root, with the results of its call.
+        let current = dispatch::running(&mut root, &cpu).expect("the root");
+        assert_eq!(current.context.x[..2], results, "{arguments:?}");
     }
+    // The copy of the kernel tables, and the pages of the segments and of the stack; and
+    // the bytes of the file of the one RW page, the first of five on the pool.
+    let child = |slot, pages| std::iter::once((slot, true)).chain(vec![(slot, false); pages]);
+    assert_eq!(plans, Vec::from_iter(child(0, 6).chain(child(1, 5))));
+    let copy = FramePlan::Copy {
+        source: 0x5000,
+        frame: FRAMES + 0x4000,
+        bytes: 0x10,
+    };
+    assert_eq!(copies, [copy]);
     let again = || {
         first_return(&mut root, &mut cpu, process, 6);
     };

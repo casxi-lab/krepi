@@ -73,7 +73,7 @@ mod tests;
 
 /// A return to EL0, without the borrow of the kernel root that the core gives
 /// it with.
-struct Return {
+pub(crate) struct Return {
     /// The saved context of the thread.
     context: *mut Context,
     /// The value of `TTBR0_EL1` for the address space of its process.
@@ -83,7 +83,7 @@ struct Return {
 }
 
 /// The result of a transition, without a borrow, with a plan of the type `P`.
-enum Given<P> {
+pub(crate) enum Given<P> {
     /// The return of a thread.
     Return(Return),
     /// The wait of the CPU, with the time at which it wakes at the latest, or
@@ -96,11 +96,9 @@ enum Given<P> {
 }
 
 /// A plan of the core, with the value for `dispatch::resume` after it.
-// One plan is in flight at a time, and the kernel has no allocator for a box. The
-// host tests have plans of their own.
+// One plan is in flight at a time, and the kernel has no allocator for a box.
 #[allow(clippy::large_enum_variant)]
-#[cfg_attr(test, allow(dead_code))]
-enum Plan<'s> {
+pub(crate) enum Plan<'s> {
     /// A plan of the lower tables in the segment of the process slot.
     Table(TablePlan<'s>, u32, Pending),
     /// A plan of a frame of the page pool.
@@ -392,9 +390,10 @@ impl Machine for Board {
                 // SAFETY: the frame is a page of the page pool, by the check above, which
                 // the direct map maps `ReadWrite`, as the caller of `first_return` vouched,
                 // and to whose bytes nothing forms a reference: the core holds numbers of
-                // frames alone. It took the frame from the pool for the child, and gives
-                // the plan that maps it only for `pending`, which leaves this function after
-                // the copy, so no mapping of EL0 names it.
+                // frames alone. It took the frame from the pool for the child, and no
+                // process had it before, since the core gives no frame back to the pool
+                // yet. It gives the plan that maps the frame only for `pending`, which
+                // leaves this function after the copy, so no mapping of EL0 names it.
                 unsafe { frames::apply(plan, kept.bundle) };
                 pending
             }
@@ -502,8 +501,6 @@ pub unsafe fn first_return(
     pools: [PhysRange; 2],
     process: Process,
 ) -> ! {
-    ROOT.store(root, Ordering::Relaxed);
-    BUFFERS.store(buffers, Ordering::Relaxed);
     let directory = Directory::parse(bundle, bundle.as_ptr().addr() as u64);
     let kept = Kept {
         bundle,
@@ -517,6 +514,8 @@ pub unsafe fn first_return(
     // SAFETY: the image calls the function once, on the one CPU, so nothing has
     // read the static yet and no reference to it exists.
     unsafe { KEPT = Some(kept) };
+    ROOT.store(root, Ordering::Relaxed);
+    BUFFERS.store(buffers, Ordering::Relaxed);
     let now = cpu::virtual_counter();
     let given = lend(|root, cpu| root::first_return(root, cpu, process, now).into());
     // SAFETY: as the caller vouches; `given` is the first result of the core.

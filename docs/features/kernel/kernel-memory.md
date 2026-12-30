@@ -630,10 +630,13 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   The code of the page pool has no proof: its target `vm` is planned
   ([proof path](../../domains/memory/vm/proof.md)).
 - **Unverified.** The page pool in a running kernel, which `page_pool` of the
-  module `root` carves in the images that boot a root: before each copy the
-  module `transition` checks that the frame lies in the carved range, and a
-  child of the case `creation` reads its data and its zeros, but no test reads
-  the metadata or checks the place of the pool in the boot; the
+  module `root` carves in the images that boot a root: the boot checks the owner
+  and the size of its range, and before each copy the module `transition` that
+  the frame lies in it. No check covers a frame that takes no bytes of the file,
+  such as one of a stack, so a pool that starts a page off passes them. A child
+  of the case `creation` reads its data and its zeros, but the RAM of QEMU starts
+  as zeros, so these do not show that the boot zeroed the pool, and no test
+  reads the metadata; the
   copy into a frame on a board; the bank shapes of the 1, 2, 4 and 16 GB models,
   which the tests take from the ranges that the fdt contract infers; the tables
   on a Raspberry Pi 5 and with the caches on; the ordering that the
