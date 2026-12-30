@@ -1195,9 +1195,16 @@ refused and passes once its cause is gone; and three rounds of the creation, the
 copy and the closes, after which both handles are refused. The program checks
 the counts of the four pools, which `COUNTS` gives, once an object is there,
 after each refusal and at the end of each case. `staging` is that `spawn_begin`,
-`spawn_grant` and `spawn_abort` are refused, since the boot bundle holds no
-image for a child yet (planned). The run ends with `stack-depth` and
-`CASXI_RESUMED`.
+`spawn_grant` and `spawn_abort` are refused while nothing is staged. The boot
+bundle holds two images for a child: the program `creation-child` and a copy
+whose segments are all writable and executable, which the root does not use yet
+(planned). `child-denied` and `child-quota` are a `spawn_begin` of the first
+without CREATE and with a share of 63 child processes, the limit of the root:
+each is refused, stages nothing and passes once its cause is gone.
+`child-staging` stages the three segments of its program headers, the last page
+of the first once more, which is refused, and a grant of an endpoint, and
+discards them, since no operation commits a child yet (planned). The run ends
+with `stack-depth` and `CASXI_RESUMED`.
 
 The case `el0-processes` runs its test image once. The image runs
 processes of the program `el0-processes` of the harness in two slots, each

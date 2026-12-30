@@ -111,9 +111,10 @@ operations, `checks.rs` what they share, and `staging.rs` the staging record.
 
 Host tests cover each error, the order of adjacent checks, the write sets with a
 fault at their end, and 145 of the 155 frozen vectors. On QEMU virt the case
-`creation` creates both kinds of object from EL0, but has every staging call
-refused, since its bundle has no image for a child. No board run and no theorem
-covers the feature yet (planned).
+`creation` creates both kinds of object from EL0, and stages a child from an image
+of its bundle and discards it; a begin without the right or beyond the quota and a
+segment that overlaps are refused. No board run and no theorem covers the feature
+yet (planned).
 
 ## Limitations
 

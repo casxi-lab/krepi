@@ -1565,7 +1565,9 @@ the child.
 - QEMU tests on QEMU virt, from EL0: the root creates endpoints
   and notifications until its limit refuses the next; the counts
   of the pools show each object, none after a refusal, and the
-  start again after three rounds in which each is closed. With
+  start again after three rounds in which each is closed. The begin of a
+  child is refused without CREATE and beyond the limit of the root, which then
+  stages the child from an image of the boot bundle and discards it. With
   `spawn_commit` (planned) it creates a child from an image of the
   boot bundle with a grant of SEND on an endpoint of its own; the child
   runs its entry, calls that endpoint for its start information, reads its
