@@ -1137,7 +1137,7 @@ boot the root yet, and the board crate of the Raspberry Pi 5 has no such wiring
 | `Exhausted`, `GenerationExhausted` of the address-space component | No ASID that can be taken | `spawn_commit`, `boot_root` | Shared capacity, after the pools; for `boot_root`, at boot, after the root flag |
 | `OutOfPages` of the VM component | Fewer free frames than the private pages of the image | `spawn_commit` | Shared capacity, after the ASIDs |
 | `DepthExceeded` of the capabilities component | A grant whose copy would have a path longer than `MAX_DEPTH` | `spawn_grant`, `spawn_commit` | Shared capacity, last |
-| `InvalidState` | An `acknowledge` whose process does not resolve or has no cursor, or a call whose `Segments` does not hold the segment of the process slot; calls that no composer makes | `acknowledge`, `boot_root` | Object state; for `boot_root`, at boot, last |
+| `InvalidState` | An `acknowledge` whose process does not resolve or has no cursor, or a call whose `Segments` does not hold the segment of the process slot, which for a commit is that of the child; calls that no composer makes, the dispatch included | `spawn_commit`, `acknowledge`, `boot_root` | Object state; for `spawn_commit`, the last of its checks, after `DepthExceeded`; for `boot_root`, at boot, last |
 
 The errors of `loader::validate` for a segment and a commit are those of
 the [loading component](../../runtime-sdk/dispatch/contract.md#errors),
