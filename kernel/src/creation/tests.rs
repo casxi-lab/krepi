@@ -393,7 +393,7 @@ impl Fixture {
     fn completes(&mut self) -> [u64; 2] {
         let caller = self.caller;
         let cursor = staging::cursor_at(self.root.slots, caller.slot).expect("a cursor");
-        loop {
+        for _ in 0..64 {
             self.segments[cursor.child.slot as usize].tables = tables();
             match self.acknowledge(caller) {
                 Ok(Step::Created(handles)) => return handles.map(|handle| handle.0),
@@ -401,6 +401,7 @@ impl Fixture {
                 Err(error) => panic!("{error:?}"),
             }
         }
+        panic!("no end")
     }
 
     /// Ends the write set in progress as the dispatch does: with the write-back at
