@@ -19,8 +19,6 @@ use super::{
 impl QuotaRecord {
     /// `check(item, n)`: `QuotaExceeded` when the ordinary usage of the item
     /// plus `n` exceeds its limit. It writes nothing.
-    // Called by the operations of the module creation, which are planned.
-    #[allow(dead_code)]
     pub(crate) fn check(&self, item: QuotaItem, n: u64) -> Result<(), ObjectError> {
         if within(self.items[item_index(item)], n) {
             Ok(())
@@ -112,7 +110,7 @@ impl QuotaRecord {
     /// and no usage of this record. It refuses with `QuotaExceeded` when the
     /// share exceeds this record's limit less its ordinary usage, and then
     /// when the child's limit would not fit 64 bits.
-    // Called by the operations of the module creation, which are planned.
+    // Called by the commit of a child in the module creation, which is planned.
     #[allow(dead_code)]
     pub(crate) fn split(
         &mut self,

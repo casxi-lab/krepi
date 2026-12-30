@@ -281,7 +281,7 @@ pub(crate) enum QuotaItem {
 }
 
 /// The five quota items whose limits a creator splits to its child.
-// The variants are given by the operations of the module creation and by the
+// The variants are given by the commit of a child in the module creation and the
 // module lifecycle, which are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -313,9 +313,6 @@ pub(crate) struct ObjectRef {
 
 /// The owner of an allocated slot: the kernel domain, or the reference of a
 /// process.
-// The variant `Process` is given by the operations of the module creation,
-// which are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
 pub(crate) enum ObjectOwner {

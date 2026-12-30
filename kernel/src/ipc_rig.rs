@@ -10,8 +10,8 @@
 //! Feature: krepi.kernel.waits
 //!
 //! Only the test image `budget-schedule` calls the module, whose threads the
-//! image creates itself; no production code calls it, and it is removed once
-//! the image makes its calls through the modules `creation` and `dispatch`. The
+//! image creates itself; no production code calls it, and it is removed once the
+//! operations on calls and waits exist and the image uses them from EL0. The
 //! module is in layer 7 of the core: it refers to `ipc` and to the modules
 //! below it. It is outside the roles of the provable Rust subset, and it keeps
 //! the mechanical checks of the subset, as every listed file does; its
