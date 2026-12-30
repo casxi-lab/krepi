@@ -195,7 +195,7 @@ fn a_stop_of_the_creation_names_the_component_and_its_error() {
     let full = CreationError::Table(TableError::OutOfTables);
     for (error, text) in [
         (CreationError::InvalidState, "creation: InvalidState"),
-        // No boot gives one of these eight, nor `Ipc`, which no other crate can make.
+        // No boot gives one of these twelve, nor `Ipc`, which no other crate can make.
         (CreationError::ReservedBits, "creation: ReservedBits"),
         (CreationError::SameSlot, "creation: SameSlot"),
         (CreationError::NoImage, "creation: NoImage"),
@@ -204,8 +204,13 @@ fn a_stop_of_the_creation_names_the_component_and_its_error() {
         (CreationError::NotStaged, "creation: NotStaged"),
         (CreationError::SlotTaken, "creation: SlotTaken"),
         (CreationError::GrantsFull, "creation: GrantsFull"),
+        (CreationError::InvalidClass, "creation: InvalidClass"),
+        (CreationError::EntryAlignment, "creation: EntryAlignment"),
+        (CreationError::EntrySegment, "creation: EntrySegment"),
+        (CreationError::ImageShare, "creation: ImageShare"),
         (occupied, "capabilities: SlotOccupied"),
         (full, "page-tables: OutOfTables"),
+        (CreationError::Vm(vm::Error::OutOfPages), "vm: OutOfPages"),
         (CreationError::Loader(Error::Overlap), "loader: Overlap"),
     ] {
         let stopped = catch_unwind(|| stop_creation(error)).unwrap_err();
@@ -401,6 +406,7 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
         creation::Step::CloneKernel(plan) => (Executed::Kernel, steps(plan)),
         creation::Step::MapPage(plan) => (Executed::Page, steps(WriteSteps::new(plan))),
         creation::Step::Complete => (Executed::End, Vec::new()),
+        creation::Step::Failed(error) => stop_creation(error),
     };
     let (first, copy) = run(step);
     execute(words(set(&mut segments[slot as usize])), &copy);

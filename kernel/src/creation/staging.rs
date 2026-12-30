@@ -30,9 +30,7 @@ pub(crate) struct Staging {
     staged: bool,
     /// The plan of the image of that creation, read only when one is staged.
     plan: Plan,
-    /// The request of that creation.
-    // Read by the commit of a child, which is planned.
-    #[allow(dead_code)]
+    /// The request of that creation, read only when one is staged.
     request: Request,
     /// The grants of that creation, read only when one is staged.
     grants: Grants,
@@ -53,17 +51,15 @@ pub(super) struct Request {
     pub(super) shares: Limits,
 }
 
-/// A capability of the creator that the commit is to copy to the child.
-// The source and the rights are read by the commit, which is planned.
-#[allow(dead_code)]
+/// A capability of the creator that the commit copies to the child.
 #[derive(Clone, Copy)]
-struct Grant {
+pub(super) struct Grant {
     /// The handle of the source in the table of the creator.
-    source: u64,
-    /// The rights of the copy.
-    rights: u64,
+    pub(super) source: u64,
+    /// The rights of the copy, or 0 for no capability.
+    pub(super) rights: u64,
     /// The slot of the table of the child.
-    slot: u64,
+    pub(super) slot: u64,
 }
 
 /// The staged grants, in the order of their calls.
@@ -75,26 +71,40 @@ pub(super) struct Grants {
     count: usize,
 }
 
-/// The cursor of the boot of the root, from its first write-back to its
-/// result: the plan and the bases of the pages, the thread, and the page whose
-/// mapping comes next.
+/// The cursor of the boot of the root or of the commit of a child, from its first
+/// write-back to its result: the plan and the bases of the pages, the thread, and
+/// the page whose mapping comes next; and of a commit the child, its entry and the
+/// frame of its next private page.
 #[derive(Clone, Copy)]
 pub(super) struct Cursor {
     /// Whether a creation is in progress. The mark is a field of its own, so
     /// that an empty record is zero in every byte.
     active: bool,
-    /// The root plan.
+    /// The root plan; that of a child is staged beside the cursor, and this one
+    /// empty.
     pub(super) plan: RootPlan,
-    /// The index of the mapping of the page.
+    /// The index of the mapping of the page, or of the segment of a child.
     pub(super) mapping: usize,
     /// The number of the page in that mapping.
     pub(super) page: u64,
-    /// The physical base of the private allocation.
+    /// The physical base of the private allocation of the root.
     pub(super) private_base: u64,
     /// The physical base of the boot bundle.
     pub(super) bundle_base: u64,
-    /// The thread of the root.
+    /// The new thread.
     pub(super) thread: ObjectRef,
+    /// The child, or a reference of zeros at the boot of the root.
+    // The acknowledgement of the plans of a child, which is planned, reads this
+    // field and the two after it.
+    #[allow(dead_code)]
+    pub(super) child: ObjectRef,
+    /// The virtual address of the first instruction of the child.
+    #[allow(dead_code)]
+    pub(super) entry: u64,
+    /// The physical address of the frame of the private page of the child whose
+    /// plans come next.
+    #[allow(dead_code)]
+    pub(super) frame: u64,
 }
 
 // A staging record is neither `Clone` nor `Copy`: with a copy, two cursors of
@@ -134,13 +144,16 @@ const NO_REQUEST: Request = Request {
     },
 };
 
+/// The place of a grant that is not staged.
+const NO_GRANT: Grant = Grant {
+    source: 0,
+    rights: 0,
+    slot: 0,
+};
+
 /// The grants of an empty record and of a creation that begins.
-const NO_GRANTS: Grants = Grants {
-    items: [Grant {
-        source: 0,
-        rights: 0,
-        slot: 0,
-    }; SPAWN_GRANTS],
+pub(super) const NO_GRANTS: Grants = Grants {
+    items: [NO_GRANT; SPAWN_GRANTS],
     count: 0,
 };
 
@@ -155,6 +168,15 @@ impl Grants {
             index += 1;
         }
         false
+    }
+
+    /// The grant at the place, or one without a right beyond the last.
+    pub(super) fn at(&self, index: usize) -> Grant {
+        if index < self.count && index < SPAWN_GRANTS {
+            self.items[index]
+        } else {
+            NO_GRANT
+        }
     }
 
     /// The grants with one of these values after them, or none when they are
@@ -175,6 +197,13 @@ impl Grants {
     }
 }
 
+/// A reference of zeros, which names no object.
+const NO_OBJECT: ObjectRef = ObjectRef {
+    pool: 0,
+    slot: 0,
+    generation: 0,
+};
+
 /// The cursor of an empty record.
 const IDLE: Cursor = Cursor {
     active: false,
@@ -183,14 +212,13 @@ const IDLE: Cursor = Cursor {
     page: 0,
     private_base: 0,
     bundle_base: 0,
-    thread: ObjectRef {
-        pool: 0,
-        slot: 0,
-        generation: 0,
-    },
+    thread: NO_OBJECT,
+    child: NO_OBJECT,
+    entry: 0,
+    frame: 0,
 };
 
-/// The cursor at the first page of the plan.
+/// The cursor of the boot of the root at the first page of the plan.
 pub(super) fn first(boot: &RootBoot, thread: ObjectRef) -> Cursor {
     Cursor {
         active: true,
@@ -200,6 +228,32 @@ pub(super) fn first(boot: &RootBoot, thread: ObjectRef) -> Cursor {
         private_base: boot.private_base,
         bundle_base: boot.bundle_base,
         thread,
+        child: NO_OBJECT,
+        entry: 0,
+        frame: 0,
+    }
+}
+
+/// The cursor of a commit at the first page of the staged plan, before the takes
+/// of the frames: the child with its thread and its entry, and the physical base
+/// of the boot bundle.
+pub(super) fn first_of_child(
+    child: ObjectRef,
+    thread: ObjectRef,
+    entry: u64,
+    bundle_base: u64,
+) -> Cursor {
+    Cursor {
+        active: true,
+        plan: RootPlan::EMPTY,
+        mapping: 0,
+        page: 0,
+        private_base: 0,
+        bundle_base,
+        thread,
+        child,
+        entry,
+        frame: 0,
     }
 }
 
@@ -218,6 +272,14 @@ pub(super) fn set_cursor(slots: &mut SlotTables, slot: u32, cursor: Cursor) {
     let index = slot as usize;
     if index < PROCESSES {
         slots.staging[index].cursor = cursor;
+    }
+}
+
+/// Writes the frame of the cursor of the process slot.
+pub(super) fn set_frame(slots: &mut SlotTables, slot: u32, frame: u64) {
+    let index = slot as usize;
+    if index < PROCESSES {
+        slots.staging[index].cursor.frame = frame;
     }
 }
 
@@ -250,6 +312,19 @@ pub(super) fn begin(slots: &mut SlotTables, slot: u32, request: Request, plan: P
         slots.staging[index].grants = NO_GRANTS;
         slots.staging[index].staged = true;
     }
+}
+
+/// The request that the process slot has staged, or none. A record that holds a
+/// cursor is answered as an empty one.
+pub(super) fn request_at(slots: &SlotTables, slot: u32) -> Option<Request> {
+    let index = slot as usize;
+    if index >= PROCESSES {
+        return None;
+    }
+    if slots.staging[index].cursor.active || !slots.staging[index].staged {
+        return None;
+    }
+    Some(slots.staging[index].request)
 }
 
 /// The grants that the process slot has staged, or none when it has staged no

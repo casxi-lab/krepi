@@ -36,7 +36,7 @@ use krepi_kernel::context::Bounds;
 use krepi_kernel::creation::{CreationError, Process, RootBoot};
 use krepi_kernel::dispatch::{self, Cpu, ReturnPlan, Transition};
 use krepi_kernel::page_tables::{Kind, OwnershipError, PhysRange, TableError, direct_address};
-use krepi_kernel::vm::Config;
+use krepi_kernel::vm::{self, Config};
 use krepi_kernel::{FirstReturn, KernelRoot};
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use {
@@ -48,7 +48,6 @@ use {
         creation::{self, Buffers, Segment, Segments, Step},
         objects::Allocation,
         page_tables::KERNEL_TABLES,
-        vm,
     },
 };
 
@@ -188,6 +187,10 @@ pub fn stop_creation(error: CreationError) -> ! {
         CreationError::NotStaged => panic!("creation: NotStaged"),
         CreationError::SlotTaken => panic!("creation: SlotTaken"),
         CreationError::GrantsFull => panic!("creation: GrantsFull"),
+        CreationError::InvalidClass => panic!("creation: InvalidClass"),
+        CreationError::EntryAlignment => panic!("creation: EntryAlignment"),
+        CreationError::EntrySegment => panic!("creation: EntrySegment"),
+        CreationError::ImageShare => panic!("creation: ImageShare"),
         CreationError::Object(error) => object_table::stop(error),
         CreationError::Capability(error) => match error {
             CapabilityError::InvalidConfiguration => panic!("capabilities: InvalidConfiguration"),
@@ -222,6 +225,12 @@ pub fn stop_creation(error: CreationError) -> ! {
             TableError::InvalidDescriptor => panic!("page-tables: InvalidDescriptor"),
         },
         CreationError::Loader(error) => object_table::stop_loader(error),
+        CreationError::Vm(error) => match error {
+            vm::Error::InvalidConfiguration => panic!("vm: InvalidConfiguration"),
+            vm::Error::WrongPool => panic!("vm: WrongPool"),
+            vm::Error::StaleReference => panic!("vm: StaleReference"),
+            vm::Error::OutOfPages => panic!("vm: OutOfPages"),
+        },
         // The type of the error is private to the core, so no pattern names it,
         // not even `_`.
         CreationError::Ipc(..) => panic!("creation: Ipc"),
@@ -675,5 +684,7 @@ unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
             Executed::Page
         }
         Step::Complete => Executed::End,
+        // No step of the boot of the root is a failure: its entries return theirs.
+        Step::Failed(error) => stop_creation(error),
     }
 }

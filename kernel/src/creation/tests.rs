@@ -68,6 +68,13 @@ pub(crate) const THREAD: ObjectRef = ObjectRef {
     generation: 1,
 };
 
+/// The reference of zeros, in the place of a child at the boot of the root.
+const NO_OBJECT: ObjectRef = ObjectRef {
+    pool: 0,
+    slot: 0,
+    generation: 0,
+};
+
 /// The physical bases of the pool of the lower kernel set, of the private
 /// allocation, of the boot bundle, of the table pool and of the segment of
 /// process slot 3 in it, and of the page pool, and the physical width.
@@ -569,8 +576,17 @@ impl Fixture {
 type Row = (SlotState, u64, [ItemQuota; 7], u64);
 
 /// A cursor: the plan, the index of the mapping and the page in it, the bases
-/// of the private allocation and of the bundle, and the thread.
-type Place = (RootPlan, usize, u64, u64, u64, ObjectRef);
+/// of the private allocation and of the bundle, the thread, and the child with
+/// its entry and the frame of its next private page.
+type Place = (
+    RootPlan,
+    usize,
+    u64,
+    u64,
+    u64,
+    ObjectRef,
+    (ObjectRef, u64, u64),
+);
 
 /// The registers of a context: the general ones, the stack pointer, the return
 /// address, `SPSR_EL1`, the two of the thread, FPCR and FPSR; and the vector
@@ -645,7 +661,16 @@ fn quota(record: QuotaRecord) -> [ItemQuota; 7] {
 fn place(cursor: staging::Cursor) -> Place {
     let (private, bundle) = (cursor.private_base, cursor.bundle_base);
     let (mapping, page) = (cursor.mapping, cursor.page);
-    (cursor.plan, mapping, page, private, bundle, cursor.thread)
+    let child = (cursor.child, cursor.entry, cursor.frame);
+    (
+        cursor.plan,
+        mapping,
+        page,
+        private,
+        bundle,
+        cursor.thread,
+        child,
+    )
 }
 
 /// The registers of a context.
@@ -706,7 +731,8 @@ fn with_pair(before: &State) -> State {
     root[0].words[..7].copy_from_slice(&[1, 1, 1, 31 << 8, 1, 3, 1]);
     root[1].words[..7].copy_from_slice(&[1, 1, 1, 1 | 15 << 8, 2, 7, 1]);
     state.processes[7] = Some(ROOT);
-    state.cursors[3] = Some((plan(&IMAGE, 6), 0, 0, PRIVATE, BUNDLE, THREAD));
+    let no_child = (NO_OBJECT, 0, 0);
+    state.cursors[3] = Some((plan(&IMAGE, 6), 0, 0, PRIVATE, BUNDLE, THREAD, no_child));
     state
 }
 
