@@ -100,7 +100,7 @@ pub(super) fn plan<'r>(
     running: Running,
     cpu: u32,
     bounds: &Bounds,
-) -> Transition<'r> {
+) -> Transition<'r, 'static> {
     let process = match process_of(&slots.processes, running.thread) {
         Some(process) => process,
         None => return Transition::Halt,

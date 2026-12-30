@@ -286,6 +286,21 @@ errors = [
     "capabilities.DepthExceeded",
 ]
 
+# The source of each staged grant needs GRANT and the rights of the grant again.
+[[operation]]
+name = "spawn_commit"
+number = 0x0025
+since = 1
+arguments = { x0 = "create", x1 = "entry", x2 = "class_and_ceiling", x3 = "amount_control", x4 = "amount_interactive", x5 = "amount_background" }
+results = { x1 = "process", x2 = "thread" }
+rights = { create = ["CREATE"] }
+errors = [
+    "creation.InvalidClass", "ledger.InvalidConfiguration", "creation.EntryAlignment", "capabilities.InvalidHandle", "capabilities.NoCapability", "capabilities.StaleHandle",
+    "capabilities.WrongType", "capabilities.StaleReference", "capabilities.PermissionDenied", "capabilities.RevocationPending", "creation.NotOwnProcess", "creation.NotStaged",
+    "loader.Capacity", "creation.EntrySegment", "capabilities.SlotOccupied", "capabilities.GenerationExhausted", "objects.QuotaExceeded", "loader.PrivatePages", "creation.ImageShare",
+    "scheduler.AdmissionRejected", "ledger.AdmissionRejected", "objects.PoolExhausted", "address_space.Exhausted", "address_space.GenerationExhausted", "vm.OutOfPages",
+]
+
 [[operation]]
 name = "spawn_abort"
 number = 0x0026

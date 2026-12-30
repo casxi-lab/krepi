@@ -253,17 +253,19 @@ fn boot_root(mut boot: Boot<1>) -> ! {
     // every exception masked since the cold entry; `root::boot` gave the process
     // its end and admitted its thread, and nothing has admitted another;
     // `irq::init` ran above and `el0::boot_with` wrote the EL0 controls. The
-    // directory is that of the bundle at the address beside it. The
-    // slot tables of the kernel root are the static `SLOTS`. `kernel_base` is
-    // the root of the lower kernel set, on which the boot wiring of memory
-    // turned the MMU on.
+    // directory is that of the bundle of `boot.wired`. The slot tables of the
+    // kernel root are the static `SLOTS`. The boot wiring of memory turned the
+    // MMU on with the lower kernel set of `boot.wired` and with the direct map,
+    // in which `root::boot` wrote the table pool, the range of the last argument
+    // but one. Only the plans of that boot have written it, whose references to
+    // its segments ended with it.
     unsafe {
         transition::first_return(
             kernel,
             buffers,
             directory,
-            boot.wired.bundle.start,
-            boot.wired.kernel_base,
+            &boot.wired,
+            boot.table_pool,
             process,
         )
     }

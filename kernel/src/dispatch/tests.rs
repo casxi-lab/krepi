@@ -52,7 +52,7 @@ fn ex4_each_row_gives_its_operation_with_its_arguments() {
             registers[..row.uses].copy_from_slice(&values[..row.uses]);
             syscall(0, &registers)
         });
-        let [a, b, c, d, e, _] = values;
+        let [a, b, c, d, e, f] = values;
         let expected = [
             Call::Yield,
             Call::Sleep { deadline: a },
@@ -89,6 +89,14 @@ fn ex4_each_row_gives_its_operation_with_its_arguments() {
                 source: a,
                 rights: b,
                 slot: c,
+            },
+            Call::SpawnCommit {
+                create: a,
+                entry: b,
+                class_and_ceiling: c,
+                amount_control: d,
+                amount_interactive: e,
+                amount_background: f,
             },
             Call::SpawnAbort,
         ];
@@ -143,7 +151,7 @@ fn every_number_of_16_bits_has_its_result() {
             assert_eq!(given, Some(Status::UnsupportedOperation), "{number:#x}");
         }
     }
-    assert_eq!(served, 12);
+    assert_eq!(served, 13);
     assert!(ROWS.iter().all(|row| (1..0x8000).contains(&row.number)));
 }
 
@@ -184,7 +192,9 @@ fn ex7_of_two_checks_that_follow_one_another_the_first_gives_the_status() {
             (0, with(6, 1, call(1, 1 << 16 | number)), [2, 3]),
             (0, with(6, 1, with(5, 1, call(1, number))), [3, 4]),
         ];
-        for (immediate, registers, checks) in calls {
+        // The operation with six arguments has no unused register for the last pair.
+        let pairs = if row.uses < 6 { 4 } else { 3 };
+        for (immediate, registers, checks) in calls.into_iter().take(pairs) {
             let expected = core::array::from_fn(|check| checks.contains(&check));
             assert_eq!(broken(immediate, &registers), expected, "{registers:x?}");
             let given = syscall(immediate, &registers);

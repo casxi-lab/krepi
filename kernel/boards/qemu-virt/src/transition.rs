@@ -37,7 +37,8 @@
 //!   copies of the dispatch are in statics, since no frame of the kernel
 //!   outlives a return to EL0. Only `lend` forms references to them, for one
 //!   entry of the core at a time, or for the image before the core is entered.
-//!   With them it lends the directory of the boot bundle, which nothing writes.
+//!   With them it lends the directory of the boot bundle and the lower kernel
+//!   set, which nothing writes, and the segments of the table pool.
 //!   The statics belong to the boot CPU, the one CPU that runs, so nothing
 //!   orders them against another CPU.
 
@@ -47,16 +48,18 @@ use krepi_kernel::context::Context;
 use krepi_kernel::dispatch::{Event, Transition};
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use {
+    crate::boot_memory::Wired,
     crate::irq::{self, Interrupt},
     crate::{TIMER_INTID, root, uart},
     core::ptr,
-    core::sync::atomic::{AtomicPtr, AtomicU64, Ordering},
+    core::sync::atomic::{AtomicPtr, AtomicU8, AtomicU64, Ordering},
     krepi_arch::el0::{__el0_return, load_kernel_tables},
     krepi_arch::{cpu, percpu, timer},
     krepi_kernel::KernelRoot,
     krepi_kernel::address_space::Directory,
-    krepi_kernel::creation::{Buffers, Images, Process},
+    krepi_kernel::creation::{Buffers, Images, Process, Segments},
     krepi_kernel::dispatch::{self, Cpu, Lent, Working},
+    krepi_kernel::page_tables::{KERNEL_TABLES, PhysRange, Tables},
 };
 
 #[cfg(test)]
@@ -84,8 +87,12 @@ enum Given {
     Halt,
 }
 
-impl From<Transition<'_>> for Given {
-    fn from(transition: Transition<'_>) -> Given {
+impl From<Transition<'_, '_>> for Given {
+    /// # Panics
+    ///
+    /// Panics with `a plan of a commit`: no program of an image commits a child,
+    /// and the module executes no plan yet (planned).
+    fn from(transition: Transition<'_, '_>) -> Given {
         match transition {
             Transition::Return(plan) => Given::Return(Return {
                 context: plan.context,
@@ -93,6 +100,7 @@ impl From<Transition<'_>> for Given {
                 deadline: plan.deadline,
             }),
             Transition::Wait { deadline } => Given::Wait(deadline),
+            Transition::Write(..) | Transition::Frame(..) => panic!("a plan of a commit"),
             Transition::Halt => Given::Halt,
         }
     }
@@ -211,10 +219,20 @@ static DIRECTORY: AtomicPtr<Directory<'static>> = AtomicPtr::new(ptr::null_mut()
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 static BUNDLE: AtomicU64 = AtomicU64::new(0);
 
-/// Lends the kernel root, the state of the CPU and the boot bundle to `compose`,
-/// for one entry of the core or for `serve` of [`exception`], with the interrupts
-/// of the CPU masked, and gives what it returns, which holds no borrow of the
-/// three by the signature.
+/// The lower kernel set, none before [`first_return`], and the physical width.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+static KERNEL: AtomicPtr<Tables<KERNEL_TABLES, false>> = AtomicPtr::new(ptr::null_mut());
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+static BITS: AtomicU8 = AtomicU8::new(0);
+
+/// The start and the size of the range of the table pool.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+static POOL: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+
+/// Lends the kernel root, the state of the CPU, the boot bundle and the storage of
+/// the lower tables to `compose`, for one entry of the core or for `serve` of
+/// [`exception`], with the interrupts of the CPU masked, and gives what it returns,
+/// which holds no borrow of them by the signature.
 ///
 /// # Panics
 ///
@@ -227,6 +245,9 @@ fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>, Lent<'_>
         let buffers = BUFFERS.load(Ordering::Relaxed);
         let working = &raw mut WORKING;
         let directory = DIRECTORY.load(Ordering::Relaxed);
+        let kernel = KERNEL.load(Ordering::Relaxed);
+        let [start, size] = POOL.each_ref().map(|word| word.load(Ordering::Relaxed));
+        let pool = PhysRange::new(start, size).ok()?;
         // SAFETY: `first_return` stored the pointers to the root and to the
         // buffers from exclusive references for the rest of the run, which it
         // took by value, and nothing else names `WORKING`, so only this closure
@@ -235,16 +256,24 @@ fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>, Lent<'_>
         // The references end with the closure, since `compose` takes them for
         // any lifetime, so its result cannot hold one. The pointer to a saved
         // context that an earlier result held is not used any more. The
-        // directory was stored from a shared reference for the rest of the run,
-        // so nothing writes it.
-        let (root, buffers, working, directory) = unsafe {
+        // directory and the lower kernel set were stored from shared references
+        // for the rest of the run, so nothing writes them.
+        let (root, buffers, working, directory, kernel) = unsafe {
             (
                 root.as_mut()?,
                 buffers.as_mut()?,
                 &mut *working,
                 directory.as_ref()?,
+                kernel.as_ref()?,
             )
         };
+        // SAFETY: the caller of `first_return` vouched for the direct map, which
+        // stays as it is, for the table pool on `pool`, and that no reference to a
+        // segment from before is used again. This closure alone forms the slice
+        // since then, for one caller at a time, and that of an earlier call is
+        // used no more: `compose` takes it for any lifetime, so its result holds
+        // no borrow of it.
+        let segments = unsafe { crate::root::segments(pool) };
         let (ledger, queues) = record.parts_mut();
         let cpu = &mut Cpu {
             number: BOOT_CPU,
@@ -253,8 +282,10 @@ fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>, Lent<'_>
             buffers,
             working,
         };
+        let (base, bits) = (LOWER.load(Ordering::Relaxed), BITS.load(Ordering::Relaxed));
+        let segments = Segments::new(segments, kernel, base, bits);
         let images = Images::new(directory, BUNDLE.load(Ordering::Relaxed));
-        Some(compose(root, cpu, Lent { images }))
+        Some(compose(root, cpu, Lent { segments, images }))
     });
     lent.flatten()
         .unwrap_or_else(|| panic!("kernel state missing"))
@@ -346,9 +377,9 @@ unsafe fn leave(given: Given) -> ! {
 /// The first return of the root `process`: `root::first_return`, which starts
 /// its scheduler dispatch, on the kernel root `root` with the write-set
 /// buffers `buffers`, which the module keeps for every later transition, as it
-/// does the directory `directory` of the boot bundle at the physical address
-/// `bundle`, and the execution of its result. `lower` is the physical address
-/// of the root of the lower kernel set. The timer is armed for the deadline of
+/// does the directory `directory` of the boot bundle, the bundle and the lower
+/// kernel set of `wired` and the range `pool` of the table pool, and the
+/// execution of its result. The timer is armed for the deadline of
 /// the dispatch, and an interrupt that is pending enters the core first, as
 /// before every return.
 ///
@@ -364,25 +395,32 @@ unsafe fn leave(given: Given) -> ! {
 /// and after `irq::init` and `krepi_arch::el0::write_controls`. No thread but
 /// that of the root `process` has been admitted, so the scheduler dispatch is
 /// of the thread whose context is returned to. The slot tables of `root` are
-/// in a static of the image, and `directory` is that of the bundle at the
-/// physical address `bundle`. The plans of the lower
-/// kernel set at `lower` have been executed, and it maps the code, the data
-/// and the stack of the CPU at the addresses that it uses. The call abandons
-/// the frames of the kernel stack.
+/// in a static of the image, and `directory` is that of the bundle of `wired`.
+/// The plans of the lower kernel set of `wired` have been executed, and it maps
+/// the code, the data and the stack of the CPU at the addresses that it uses.
+/// The MMU is on with the direct map, which maps `pool` `ReadWrite`. `pool` is
+/// the table pool from which `root` was built, carved and zeroed at boot; only
+/// the plans of its segments have written it, and no reference to a segment is
+/// used again. The call abandons the frames of the kernel stack.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub unsafe fn first_return(
     root: &'static mut KernelRoot<'static>,
     buffers: &'static mut Buffers,
     directory: &'static Directory<'static>,
-    bundle: u64,
-    lower: u64,
+    wired: &Wired,
+    pool: PhysRange,
     process: Process,
 ) -> ! {
     ROOT.store(root, Ordering::Relaxed);
     BUFFERS.store(buffers, Ordering::Relaxed);
     DIRECTORY.store(ptr::from_ref(directory).cast_mut(), Ordering::Relaxed);
-    BUNDLE.store(bundle, Ordering::Relaxed);
-    LOWER.store(lower, Ordering::Relaxed);
+    BUNDLE.store(wired.bundle.start, Ordering::Relaxed);
+    let kernel = ptr::from_ref(wired.kernel_tables).cast_mut();
+    KERNEL.store(kernel, Ordering::Relaxed);
+    LOWER.store(wired.kernel_base, Ordering::Relaxed);
+    BITS.store(wired.bits, Ordering::Relaxed);
+    POOL[0].store(pool.start(), Ordering::Relaxed);
+    POOL[1].store(pool.size(), Ordering::Relaxed);
     let now = cpu::virtual_counter();
     let given = lend(|root, cpu, _| root::first_return(root, cpu, process, now).into());
     // SAFETY: as the caller vouches; `given` is the first result of the core.

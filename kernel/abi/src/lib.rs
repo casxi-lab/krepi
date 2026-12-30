@@ -66,6 +66,13 @@ pub mod operation {
     /// Adds to the staged creation a copy of the capability `source` with the
     /// rights of the mask `rights`, for the slot `slot` of the child.
     pub const SPAWN_GRANT: u64 = 0x0024;
+    /// Creates the staged child, by `create`, with a thread that starts at `entry`:
+    /// `class_and_ceiling`, the class of the thread and then its ceiling, 8 bits each
+    /// from bit 0 on, each one of [`class`](super::class); and `amount_control`,
+    /// `amount_interactive` and `amount_background`, the ticks of each class in a
+    /// period that the thread of the caller gives it. Gives the handles of the caller
+    /// to the child and to its thread.
+    pub const SPAWN_COMMIT: u64 = 0x0025;
     /// Discards the staged creation.
     pub const SPAWN_ABORT: u64 = 0x0026;
 }

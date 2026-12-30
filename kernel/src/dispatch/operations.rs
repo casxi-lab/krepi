@@ -13,7 +13,7 @@ use super::status::{self, Request};
 use super::{Cpu, Status, finish, succeeded};
 use crate::capabilities::{CapabilityError, Handle, RevokeResult, Tables};
 use crate::context::{Bounds, Context};
-use crate::creation::CreationError;
+use crate::creation::{CreationError, Step};
 use crate::objects::{FaultPoint, ObjectRef, ObjectTable};
 use crate::scheduler::{self, SchedulerError};
 use crate::waits::{self, Outcome, Party, VALUES, WaitReturn, Waits};
@@ -36,16 +36,19 @@ pub(super) enum Ending {
 }
 
 /// The end of a call before that of its write set.
-pub(super) enum Staged {
+pub(super) enum Staged<'s> {
     /// The write set is in progress, to be written back for an ending and
     /// discarded for the status of an error.
     Open(Result<Ending, Status>),
     /// No write set is in progress.
     Closed(Ending),
+    /// No write set is in progress, and the call may go on: the first step of a
+    /// commit that its checks have passed.
+    Step(Step<'s>),
 }
 
 /// The end of `yield`.
-pub(super) fn yielded(result: Result<(), SchedulerError>) -> Staged {
+pub(super) fn yielded(result: Result<(), SchedulerError>) -> Staged<'static> {
     Staged::Open(match result {
         Ok(()) => Ok(Ending::Success(NO_RESULTS)),
         Err(error) => Err(status::of_scheduler(error)),
@@ -61,7 +64,7 @@ pub(super) fn sleep(
     caller: Party,
     deadline: u64,
     now: u64,
-) -> Staged {
+) -> Staged<'static> {
     let (copies, buffer) = (&mut cpu.working.waits, &mut cpu.buffers.buffer);
     let slept = waits::sleep(waits, copies, objects, buffer, caller, deadline, now);
     Staged::Open(match slept {
@@ -80,7 +83,7 @@ pub(super) fn sleep(
 
 /// The end of `copy` or of `derive`, whose result is the handle of the new
 /// capability.
-pub(super) fn placed(result: Result<Handle, CapabilityError>) -> Staged {
+pub(super) fn placed(result: Result<Handle, CapabilityError>) -> Staged<'static> {
     Staged::Open(match result {
         Ok(handle) => Ok(Ending::Success([handle.0, 0, 0, 0, 0])),
         Err(error) => Err(status::of_capabilities(error)),
@@ -88,7 +91,7 @@ pub(super) fn placed(result: Result<Handle, CapabilityError>) -> Staged {
 }
 
 /// The end of `close`.
-pub(super) fn closed(result: Result<(), CapabilityError>) -> Staged {
+pub(super) fn closed(result: Result<(), CapabilityError>) -> Staged<'static> {
     Staged::Open(match result {
         Ok(()) => Ok(Ending::Success(NO_RESULTS)),
         Err(error) => Err(status::of_capabilities(error)),
@@ -96,7 +99,7 @@ pub(super) fn closed(result: Result<(), CapabilityError>) -> Staged {
 }
 
 /// The end of `revoke`, whose steps but the last end with `Again`.
-pub(super) fn revoked(result: Result<RevokeResult, CapabilityError>) -> Staged {
+pub(super) fn revoked(result: Result<RevokeResult, CapabilityError>) -> Staged<'static> {
     Staged::Open(match result {
         Ok(RevokeResult::Again) => Ok(Ending::Again),
         Ok(RevokeResult::Complete) => Ok(Ending::Success(NO_RESULTS)),
@@ -107,7 +110,7 @@ pub(super) fn revoked(result: Result<RevokeResult, CapabilityError>) -> Staged {
 /// The end of `create_endpoint` or of `create_notification`, whose result is the
 /// handle of the first capability of the new object. Neither asks the module
 /// `loader`, so no error of theirs has a status that depends on the request.
-pub(super) fn created(result: Result<Handle, CreationError>) -> Staged {
+pub(super) fn created(result: Result<Handle, CreationError>) -> Staged<'static> {
     Staged::Open(match result {
         Ok(handle) => Ok(Ending::Success([handle.0, 0, 0, 0, 0])),
         Err(error) => Err(status::of_creation(error, Request::SpawnSegment)),
@@ -117,15 +120,27 @@ pub(super) fn created(result: Result<Handle, CreationError>) -> Staged {
 /// The end of `spawn_begin`, `spawn_segment`, `spawn_grant` or `spawn_abort`,
 /// whose entries have ended their write sets. Of the four `spawn_segment` alone
 /// asks the module `loader`.
-pub(super) fn spawned(result: Result<(), CreationError>) -> Staged {
+pub(super) fn spawned(result: Result<(), CreationError>) -> Staged<'static> {
     Staged::Closed(match result {
         Ok(()) => Ending::Success(NO_RESULTS),
         Err(error) => Ending::Failure(status::of_creation(error, Request::SpawnSegment)),
     })
 }
 
-/// The end of the write set of the operation at the fault-injection point
-/// `point`, if it is in progress, and that of the call: a failure of the
+/// The end of `spawn_commit`, whose entry has ended its write sets: its first step,
+/// or the refusal of a call that has changed nothing.
+pub(super) fn committed(result: Result<Step<'_>, CreationError>) -> Staged<'_> {
+    match result {
+        Ok(step) => Staged::Step(step),
+        Err(error) => Staged::Closed(Ending::Failure(status::of_creation(
+            error,
+            Request::SpawnCommit,
+        ))),
+    }
+}
+
+/// The end of the write set of an operation that gave `result`, at the
+/// fault-injection point `point`, and that of the call: a failure of the
 /// write-back takes the place of what the operation gave.
 pub(super) fn end(
     objects: &mut ObjectTable<'_>,
@@ -134,13 +149,9 @@ pub(super) fn end(
     calls: &mut CallTables,
     cpu: &mut Cpu<'_>,
     bounds: &Bounds,
-    staged: Staged,
+    result: Result<Ending, Status>,
     point: FaultPoint,
 ) -> Ending {
-    let result = match staged {
-        Staged::Open(result) => result,
-        Staged::Closed(ending) => return ending,
-    };
     let passed = succeeded(&result);
     let written = finish(objects, tables, contexts, calls, cpu, bounds, passed, point);
     match (result, written) {

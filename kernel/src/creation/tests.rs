@@ -337,6 +337,22 @@ impl Fixture {
         Images::new(self.directory, BUNDLE)
     }
 
+    /// The kernel root, the parts of the CPU and the storage of the lower tables, as
+    /// the board lends them.
+    #[allow(clippy::type_complexity)] // The parts of one call.
+    pub(crate) fn parts(
+        &mut self,
+    ) -> (
+        &mut KernelRoot<'static>,
+        (&mut Ledger, &mut RunQueues, &mut Buffers),
+        Segments<'_>,
+    ) {
+        let lent = &mut self.segments[..self.lent];
+        let segments = Segments::new(lent, &self.kernel, self.kernel_base, BITS);
+        let cpu = (&mut self.ledger, &mut self.queues, &mut self.buffers);
+        (&mut self.root, cpu, segments)
+    }
+
     /// The arguments of the boot.
     fn arguments(&self) -> RootBoot {
         let boot = RootBoot::new(self.plan, PRIVATE, BUNDLE, self.committed, self.now);

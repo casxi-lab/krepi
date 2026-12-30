@@ -44,10 +44,9 @@ fn start_chooses_the_root_and_gives_its_deadline() {
 fn a_return_joins_the_cpu_to_the_address_space() {
     let mut bench = Bench::started();
     for (number, cpus) in [(0, "cpus: 1 "), (3, "cpus: 9 ")] {
-        let images = bench.fixture.images();
-        bench.on(|root, cpu| {
+        bench.lend(|root, cpu, lent| {
             cpu.number = number;
-            let given = entry(root, cpu, Lent { images }, IRQ, NOW);
+            let given = entry(root, cpu, lent, IRQ, NOW);
             assert!(matches!(given, Transition::Return(_)));
         });
         let space = bench.fixture.state().spaces[3].clone();

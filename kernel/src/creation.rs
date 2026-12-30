@@ -667,8 +667,6 @@ pub(crate) fn spawn_grant(
 /// error after the first write-back, which the checks exclude, is
 /// [`Step::Failed`]. The thread is ready before the plans of its lower tables are
 /// executed, so no choice of a thread may come before the last of them.
-// Called by the dispatch for the operation `spawn_commit`, which is planned.
-#[allow(dead_code)]
 pub(crate) fn spawn_commit<'s>(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,

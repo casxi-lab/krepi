@@ -86,8 +86,6 @@ impl Status {
 
 /// The operation that made a request to the module `loader`, for its error whose
 /// status depends on the operation.
-// `SpawnCommit` is built by the composition of `spawn_commit`, which is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Request {
     /// `spawn_segment`, which asks for the step of a segment.

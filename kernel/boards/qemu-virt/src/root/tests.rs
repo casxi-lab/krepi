@@ -452,6 +452,7 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
         current.context.x[..5].copy_from_slice(&arguments);
         current.context.x[5..9].copy_from_slice(&[0, 0, 1, call]);
         let images = Images::new(&directory, START);
+        let segments = Segments::new(segments, kernel, KERNEL, BITS);
         // An `SVC #0` from EL0 at AArch64.
         let call = Event::Exception {
             vector: 8,
@@ -459,7 +460,7 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
             far: 0,
             interrupt: None,
         };
-        let given = dispatch::entry(&mut root, &mut cpu, Lent { images }, call, 5);
+        let given = dispatch::entry(&mut root, &mut cpu, Lent { segments, images }, call, 5);
         let Transition::Return(plan) = given else {
             panic!("a return")
         };

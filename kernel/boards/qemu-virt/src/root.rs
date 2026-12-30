@@ -310,7 +310,7 @@ pub fn first_return<'r>(
     cpu: &mut Cpu<'_>,
     process: Process,
     now: u64,
-) -> Transition<'r> {
+) -> Transition<'r, 'static> {
     let deadline = dispatch::start(root, cpu, now)
         .unwrap_or_else(|error| stop_install(InstallError::Scheduler(error)));
     let Some(first) = root.first_return(process, cpu.number) else {
@@ -324,7 +324,7 @@ pub fn first_return<'r>(
 /// its saved context with the bounds of the EL0 window; for a refused context
 /// the halt, which the checks of the directory exclude at the first return of
 /// the root.
-fn checked(first: FirstReturn<'_>, deadline: u64) -> Transition<'_> {
+fn checked(first: FirstReturn<'_>, deadline: u64) -> Transition<'_, 'static> {
     let window = EL0_END - EL0_START;
     let bounds = Bounds::new(EL0_START, window, EL0_START, window);
     match bounds.and_then(|bounds| first.context.validate(&bounds)) {
@@ -633,7 +633,7 @@ pub unsafe fn boot(
 /// is the table pool, carved and zeroed at boot, which only the plans of its
 /// segments write; and no other reference to a segment is used again.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
+pub(crate) unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
     let address = direct_address(range).unwrap_or_else(|| panic!("table pool unmapped"));
     let count = range.size() as usize / size_of::<Segment>();
     // SAFETY: `address` is the start of the pages in the direct map, aligned to

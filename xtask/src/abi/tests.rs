@@ -380,6 +380,7 @@ fn a_wrong_row_of_the_inventory_fails() {
         number = 0x0021 ~ number = 0x0027 ~ 0x0021 is published as create_notification since 1
         name = "spawn_begin" ~ name = "begin" ~ 0x0022 is published as spawn_begin since 1
         number = 0x0024 ~ number = 0x0027 ~ 0x0024 is published as spawn_grant since 1
+        number = 0x0025 ~ number = 0x0027 ~ 0x0025 is published as spawn_commit since 1
         name = "spawn_abort" ~ name = "abort" ~ 0x0026 is published as spawn_abort since 1
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 0 ~ revoke: no version 0
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 2 ~ revoke: no version 2

@@ -96,6 +96,21 @@ pub(crate) enum Call {
         /// The slot of the table of the child.
         slot: u64,
     },
+    /// `spawn_commit`, of the module `creation`.
+    SpawnCommit {
+        /// The handle of the creation right of the caller.
+        create: u64,
+        /// The virtual address of the first instruction of the child.
+        entry: u64,
+        /// The class of the thread of the child and its ceiling.
+        class_and_ceiling: u64,
+        /// The ticks of the class control that the thread receives.
+        amount_control: u64,
+        /// Those of the class interactive.
+        amount_interactive: u64,
+        /// Those of the class background.
+        amount_background: u64,
+    },
     /// `spawn_abort`, of the module `creation`.
     SpawnAbort,
 }

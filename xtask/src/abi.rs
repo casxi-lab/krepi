@@ -51,7 +51,7 @@ const PROGRAMS: &str = "user/harness/src/lib.rs";
 /// The published operations: the number, the version that added it and the
 /// name. The inventory keeps each as it is and may have more. The change that
 /// publishes an operation adds its row here; no change edits or removes one.
-const PUBLISHED: [(u64, u64, &str); 12] = [
+const PUBLISHED: [(u64, u64, &str); 13] = [
     (0x0001, 1, "yield"),
     (0x0002, 1, "sleep"),
     (0x0010, 1, "copy"),
@@ -63,6 +63,7 @@ const PUBLISHED: [(u64, u64, &str); 12] = [
     (0x0022, 1, "spawn_begin"),
     (0x0023, 1, "spawn_segment"),
     (0x0024, 1, "spawn_grant"),
+    (0x0025, 1, "spawn_commit"),
     (0x0026, 1, "spawn_abort"),
 ];
 
