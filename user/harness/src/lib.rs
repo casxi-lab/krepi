@@ -13,8 +13,8 @@
 //! `0x8001`, gives the kernel a self-check, the mask of its failed checks in
 //! `x0` and its name in `x1` and `x2`, and [`finish`], `0x8002`, ends the
 //! case. A panic executes `BRK #0`, a user fault, which fails the case. The
-//! programs `dispatch` and `creation` also make operations of the ABI, with the
-//! numbers and the statuses of `krepi-abi`.
+//! programs `root-boot`, `dispatch` and `creation` also make operations of the
+//! ABI, with the numbers and the statuses of `krepi-abi`.
 //!
 //! The values of the address-space contract that a root reads are repeated
 //! here, as user space reaches the kernel workspace only through the ABI
@@ -84,10 +84,9 @@ pub const NUMBER: u64 = 0x800c;
 /// which the image changes the saved context of the calling process, unless
 /// that is the control, so that `validate` refuses it at the return.
 pub const REFUSE: u64 = 0x800d;
-/// The diagnostic operation of the test image `dispatch` that gives in `x0` the
-/// failed checks of the kernel root, 0 while the root has its two capabilities
-/// of the boot and its address space, and in `x1` the number of the entries by
-/// an `SVC` so far, this one among them.
+/// The diagnostic operation of the test images whose root the core dispatches
+/// that gives in `x0` 0 while the root has its value of `TTBR0_EL1`, and else 1,
+/// and in `x1` the number of the entries by an `SVC` so far, this one among them.
 pub const STATE: u64 = 0x800e;
 /// The diagnostic operation of the test images whose root the core dispatches
 /// that gives in `x1` the numbers of the allocated slots of the pools of
@@ -332,8 +331,12 @@ pub fn loaded(bundle: &[u8], segment: &Segment, memory: &[u8]) -> bool {
 
 #[cfg(target_os = "none")]
 mod bare {
-    use super::{CHECK, COUNTS, FINISH, VERSION, counts_of, failures, name_words};
+    use super::{CHECK, COUNTS, FINISH, ROOT, THREAD, VERSION};
+    use super::{counts_of, failures, name_words};
     use core::arch::{asm, global_asm};
+    use krepi_abi::operation::{CLOSE, CREATE_ENDPOINT, DERIVE};
+    use krepi_abi::right::{CONTROL, CREATE, GRANT, OBSERVE, REVOKE};
+    use krepi_abi::status::OK;
 
     // The root entry: the OR of x0 to x30 into x30, which the first ORR
     // reads as it is, then `root_main(registers, sp, nzcv)`, which does not
@@ -439,6 +442,29 @@ mod bare {
         counts_of(call(COUNTS, 0, 0).1)
     }
 
+    /// Whether the call that gave `results` passed with the handle in `x1`, and
+    /// the close of that capability passes.
+    fn made(results: [u64; 6]) -> bool {
+        results[0] == OK && operate(CLOSE, [results[1], 0, 0, 0, 0]) == [0; 6]
+    }
+
+    /// Whether a derivation with every right passes from [`ROOT`] and from
+    /// [`THREAD`], each into slot 254 of the table, which is empty again after it.
+    pub fn first_handles() -> [bool; 2] {
+        let thread = OBSERVE | CONTROL | GRANT | REVOKE;
+        [(ROOT, thread | CREATE), (THREAD, thread)]
+            .map(|(source, rights)| made(operate(DERIVE, [source, rights, 254, 0, 0])))
+    }
+
+    /// Reports the self-check `root-handles`. Bits 0 and 1 are those of
+    /// [`first_handles`]. Bit 2: the root creates an endpoint by the right of
+    /// [`ROOT`], bound to [`THREAD`], so these are its own process and a thread.
+    pub fn check_root_handles() {
+        let [process, thread] = first_handles();
+        let bound = made(operate(CREATE_ENDPOINT, [ROOT, THREAD, 254, 0, 0]));
+        check("root-handles", &[process, thread, bound]);
+    }
+
     /// Ends the case: the kernel writes `CASXI_RESUMED` and halts.
     pub fn finish() -> ! {
         // SAFETY: the call passes its values in registers and does not
@@ -503,7 +529,9 @@ mod bare {
 }
 
 #[cfg(target_os = "none")]
-pub use bare::{call, check, counter, counts, fault, finish, mapped, operate, svc};
+pub use bare::{call, check, check_root_handles, counter, counts, fault, finish};
+#[cfg(target_os = "none")]
+pub use bare::{first_handles, mapped, operate, svc};
 
 #[cfg(test)]
 mod tests {

@@ -17,7 +17,6 @@ use krepi_arch::exception::Frame;
 use krepi_arch::{cpu, percpu};
 use krepi_kernel::address_space::{Asids, Directory, Exception, ROOT_STACK_TOP, classify};
 use krepi_kernel::capabilities::Tables;
-use krepi_kernel::capabilities_rig;
 use krepi_kernel::creation::{Buffers, Process};
 use krepi_kernel::dispatch::{self, Cpu};
 use krepi_kernel::objects::{
@@ -32,8 +31,8 @@ use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, 
 /// 64 KiB.
 const STACK_LIMIT: u64 = 48 * 1024;
 
-/// The diagnostic operation that gives in `x0` the mask of the failed checks of
-/// [`state`] and in `x1` the number of the entries by an `SVC` so far.
+/// The diagnostic operation that gives in `x0` 0 if [`state`] holds, and else 1,
+/// and in `x1` the number of the entries by an `SVC` so far.
 const STATE: u64 = 0x800e;
 
 /// The diagnostic operation that gives in `x1` the numbers of the allocated slots
@@ -231,8 +230,6 @@ fn boot_root(boot: Boot<1>) -> ! {
         boot.plan.entry(),
         ttbr0 >> 48
     ));
-    let [own, thread, _] = state(kernel, process, ttbr0);
-    common::check("root-capabilities", &[own, thread]);
     // SAFETY: only the boot CPU runs, and nothing has read either static yet;
     // the reference to the directory is the only one, for the rest of the run.
     let directory = unsafe {
@@ -260,21 +257,12 @@ fn boot_root(boot: Boot<1>) -> ! {
     }
 }
 
-/// The checks of the kernel root between two transitions: that each of the two
-/// handles of the root names its process and its thread, and that a first
+/// The check of the kernel root between two transitions: that a first
 /// return would still get the value `ttbr0` of `TTBR0_EL1`, which the core gives
 /// only for a live process without a creation in progress.
-fn state(kernel: &mut KernelRoot<'static>, process: Process, ttbr0: u64) -> [bool; 3] {
+fn state(kernel: &mut KernelRoot<'static>, process: Process, ttbr0: u64) -> bool {
     let first = kernel.first_return(process, el0::CPU);
-    let same = first.is_some_and(|first| first.ttbr0 == ttbr0);
-    let (pool, slot, generation) = process.parts();
-    let caller = capabilities_rig::Process {
-        pool,
-        slot,
-        generation,
-    };
-    let [own, thread] = capabilities_rig::lookup_root(kernel, caller);
-    [own, thread, same]
+    first.is_some_and(|first| first.ttbr0 == ttbr0)
 }
 
 /// Writes the self-check of the depth of the boot stack, the last of a program.
@@ -315,7 +303,7 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64)
     let exception = classify(vector, esr).map(|(exception, _)| exception);
     let svc = u64::from(exception == Some(Exception::Svc));
     let entries = ENTRIES.fetch_add(svc, Ordering::Relaxed) + svc;
-    let failed = common::failures(&state(kernel, process, ttbr0));
+    let failed = common::failures(&[state(kernel, process, ttbr0)]);
     if exception == Some(Exception::Breakpoint) && esr & 0xffff == LAST_FAULT {
         check_stack();
     }

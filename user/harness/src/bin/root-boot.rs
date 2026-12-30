@@ -1,11 +1,11 @@
 //! The root program of the test image `root-boot`: it checks at
-//! EL0 what the kernel gave it and reports the self-checks
+//! EL0 what the kernel gave it and reports the self-checks `root-handles`,
 //! `first-registers`, `boot-information`, `bundle-directory`,
 //! `root-segments` and `virtual-counter` in that order, then ends the case.
 //!
 //! Feature: krepi.kernel.user-execution
 //!
-//! It makes every check before it reports the first, so that its segments
+//! It makes every other check before `root-handles`, so that its segments
 //! still hold the bytes of the bundle when it compares them: the RX, RO and
 //! RW segments of the directory each with the bytes of its file, and zeros
 //! after them; its code in an RX segment; a constant in the RO segment; a
@@ -20,8 +20,8 @@ mod root {
     use core::ptr::{read_volatile, write_volatile};
     use krepi_harness::{
         BOOT_INFO, BUNDLE_WINDOW, HEADER_BYTES, PAGE, RO, ROOT_STACK_PAGES, ROOT_STACK_TOP, RW, RX,
-        boot_information, bundle_directory, check, counter, finish, first_registers, le64, loaded,
-        mapped, segments,
+        boot_information, bundle_directory, check, check_root_handles, counter, finish,
+        first_registers, le64, loaded, mapped, segments,
     };
 
     unsafe extern "C" {
@@ -128,6 +128,7 @@ mod root {
         let directory = bundle_directory(bundle, entry);
         let segments = root_segments(bundle);
         let (before, after, frequency) = counter();
+        check_root_handles();
         check("first-registers", &first);
         check("boot-information", &information);
         check("bundle-directory", &directory);

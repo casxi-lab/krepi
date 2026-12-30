@@ -85,8 +85,8 @@
 //! The case `object-table` boots the test image that runs the boot wirings
 //! of memory and of the object table with the default capacity record of
 //! the board three times. Each transcript must hold the start record, the
-//! eight allocation records, the ten self-checks of the tables, of the
-//! capabilities of a process and of the stack with no failure and
+//! eight allocation records, the three self-checks of the tables and of the
+//! stack with no failure and
 //! `CASXI_RESUMED`, and the three must be identical byte for byte. The
 //! pages and the ranges of the allocations must be those that the suite
 //! computes from the objects contract for the record, the runner's RAM, the
@@ -108,17 +108,16 @@
 //! EL0, `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the root entry
 //! of that directory, in the range of the root's segments of the
 //! address-space contract, the stack top of the root and ASID 1, the
-//! self-check `root-capabilities` of the image, the five self-checks of the
-//! root and the self-check `stack-depth` of the image, each with no failure,
-//! and `CASXI_RESUMED`, and the
-//! three must be identical byte for byte. Before the runs the `llvm-objdump`
-//! of the pinned toolchain disassembles `__el0_return` of the image, which
-//! must write `TTBR0_EL1` and end in `ERET` without a `TLBI`, a call or a
-//! branch out of it ([`disassembly`]).
+//! six self-checks of the root and the self-check `stack-depth` of the image,
+//! each with no failure, and `CASXI_RESUMED`, and the three must be identical
+//! byte for byte. Before the runs the `llvm-objdump` of the pinned toolchain
+//! disassembles `__el0_return` of the image, which must write `TTBR0_EL1` and
+//! end in `ERET` without a `TLBI`, a call or a branch out of it
+//! ([`disassembly`]).
 //! The case `dispatch` boots the test image that boots the program `dispatch`
 //! of the harness in the same way once, and is judged as `root-boot` is, with
 //! the self-checks of its own program: the statuses, the results, the entries
-//! and the state of the kernel root of its calls, and its times. The program
+//! and the state after each of its calls, and its times. The program
 //! ends with a user fault, so an empty line, `CASXI_DISPATCH_HALT` and
 //! `CASXI_HALTED` come last, in place of `CASXI_RESUMED`.
 //! The case `creation` boots the test image that boots the program `creation`
@@ -862,20 +861,13 @@ pub const CASES: [Case; 24] = [
     },
     Case {
         name: "object-table",
-        criterion: "Three cold boots of the test image that runs the boot wirings of the board with the default capacity record give identical transcripts, whose eight allocation records hold the pages and the physical ranges that the objects contract gives for the record, each allocation carved in its order at the lowest free pages of the runner's RAM, and whose self-checks hold that the capability tables and the object table were built on them, that a process holds its first capability, that forged, out-of-range and stale handles are refused, that a revocation withdraws a chain of ten derived capabilities in four calls from its end, and that the stack stayed within 48 KiB",
+        criterion: "Three cold boots of the test image that runs the boot wirings of the board with the default capacity record give identical transcripts, whose eight allocation records hold the pages and the physical ranges that the objects contract gives for the record, each allocation carved in its order at the lowest free pages of the runner's RAM, and whose self-checks hold that the capability tables and the object table were built on them, and that the stack stayed within 48 KiB",
         image: Image::Test("object-table"),
         machine: Machine::Virt,
         runs: RUNS,
         judgment: Judgment::ObjectTable(End::Resumed(&[
             "capability-tables",
             "object-table",
-            "first-capability",
-            "forged-handle",
-            "out-of-range-handle",
-            "stale-handle",
-            "revocation-steps",
-            "revocation-order",
-            "revocation-end",
             "stack-depth",
         ])),
     },
@@ -889,12 +881,12 @@ pub const CASES: [Case; 24] = [
     },
     Case {
         name: "root-boot",
-        criterion: "Three cold boots of the test image that boots the root from a read-only boot bundle through the boot of the root of the core give identical transcripts, in which the kernel publishes the code of each RX segment before the first return, enters EL0 at the root entry with the stack top and ASID 1, finds the root's process and its thread at its two fixed handles, and the root's self-checks of its first registers, boot information, bundle directory, segments and virtual counter hold, and that the stack stayed within 48 KiB, without serial input",
+        criterion: "Three cold boots of the test image that boots the root from a read-only boot bundle through the boot of the root of the core give identical transcripts, in which the kernel publishes the code of each RX segment before the first return, enters EL0 at the root entry with the stack top and ASID 1, and the root's self-checks of its two first capabilities, its first registers, boot information, bundle directory, segments and virtual counter hold, and that the stack stayed within 48 KiB, without serial input",
         image: Image::Test("root-boot"),
         machine: Machine::Virt,
         runs: RUNS,
         judgment: Judgment::RootBoot(End::Resumed(&[
-            "root-capabilities",
+            "root-handles",
             "first-registers",
             "boot-information",
             "bundle-directory",
@@ -905,12 +897,12 @@ pub const CASES: [Case; 24] = [
     },
     Case {
         name: "dispatch",
-        criterion: "One cold boot of the test image that boots a root which makes the operations of the ABI: each refused call gives the status of the ABI and 0 in x1 to x5 after one entry and leaves the two capabilities of the boot, the slots that it names and the address space of the root as they were, copy, derive, close, yield and a revocation of five capabilities, which enters the kernel three times and gives its result once, pass, a sleep does not end before its deadline, and the root stops when its budget is spent and then goes on; then a user fault of the root halts the core, which writes the two records of the halt; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
+        criterion: "One cold boot of the test image that boots a root which makes the operations of the ABI: each refused call gives the status of the ABI and 0 in x1 to x5 after one entry and leaves the two capabilities of the boot, the slots that it names and the address space of the root as they were, copy, derive, close, yield and the revocations of five capabilities and of a chain of ten, which enter the kernel three and four times and give their result once, pass, a sleep does not end before its deadline, and the root stops when its budget is spent and then goes on; then a user fault of the root halts the core, which writes the two records of the halt; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
         image: Image::Test("dispatch"),
         machine: Machine::Virt,
         runs: 1,
         judgment: Judgment::RootBoot(End::CoreHalted(&[
-            "root-capabilities",
+            "root-handles",
             "call-status",
             "call-results",
             "call-entries",

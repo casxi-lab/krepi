@@ -16,20 +16,19 @@
 //! executes them; the root has ASID 1 and `x0` 0. Before the last plan is
 //! acknowledged the code of each RX segment is published, and the image
 //! writes `CASXI_PUBLISH start=0x<16> pages=<n>` with the start of its
-//! pages in the bundle and their number. The image then looks up the two
-//! handles that the boot of the root installs, with the test composition
-//! `capabilities_rig` of the core. It writes
+//! pages in the bundle and their number. The image then writes
 //! `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the ASID of the value
-//! of `TTBR0_EL1` of the first return, and its self-check
-//! `root-capabilities`, that the handles name the root's process (bit 0) and
-//! its thread (bit 1), sets the interrupt controller and the timer up and
-//! enters EL0 with the module `transition` of the board crate, which starts the
-//! scheduler dispatch of the root's thread, makes the first return and executes
-//! each result of the dispatch of the core.
+//! of `TTBR0_EL1` of the first return, sets the interrupt controller and the
+//! timer up and enters EL0 with the module `transition` of the board crate,
+//! which starts the scheduler dispatch of the root's thread, makes the first
+//! return and executes each result of the dispatch of the core.
 //!
 //! The root reports through the calls of the harness, which the image serves
 //! before the core sees them: a self-check is written as `CASXI_CHECK`, and
-//! the core composes the return to the root after the `SVC`; at the end the
+//! the core composes the return to the root after the `SVC`. The first is
+//! `root-handles`: a derivation with every right passes for its process at `0@1`
+//! (bit 0) and for its thread at `1@1` (bit 1), and the root creates an endpoint
+//! by the right of the first, bound to the second (bit 2). At the end the
 //! image writes its self-check `stack-depth`, that the boot stack held at most
 //! 48 KiB, and then `CASXI_RESUMED` and halts. Every other entry from EL0 goes
 //! to the dispatch of the core: a timer interrupt, by which the root runs on

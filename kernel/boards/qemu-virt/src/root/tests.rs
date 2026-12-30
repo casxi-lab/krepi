@@ -19,10 +19,9 @@ use krepi_arch::mmu::{ImageSpans, Plan, WriteSteps};
 use krepi_kernel::address_space::{
     Asids, EL0_START, ROOT_IMAGE_END, ROOT_IMAGE_START, ROOT_STACK_PAGES,
 };
-use krepi_kernel::capabilities_rig::{self, lookup_root};
 use krepi_kernel::context::Context;
-use krepi_kernel::creation::{self, RootBoot, Segment, Segments, acknowledge, boot_root};
-use krepi_kernel::dispatch::Working;
+use krepi_kernel::creation::{self, Images, RootBoot, Segment, Segments, acknowledge, boot_root};
+use krepi_kernel::dispatch::{Event, Lent, Working};
 use krepi_kernel::fdt::Span;
 use krepi_kernel::ledger::Ledger;
 use krepi_kernel::loader::{self, Error};
@@ -326,8 +325,8 @@ fn root_plan() -> RootPlan {
 /// address, and what the round trip did after the copy, in its order. The root
 /// has no first return before the end, and there its context and tables, with
 /// the deadline of the scheduler dispatch that it starts, a time slice later;
-/// a second one stops the boot, as a dispatch runs already. Its two fixed
-/// handles name its process and its thread, for its reference alone.
+/// a second one stops the boot, as a dispatch runs already. Between the two it
+/// derives with every right from each of its two first capabilities.
 fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     let record = Record {
         processes: 4,
@@ -372,7 +371,7 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     let lent = Segments::new(segments, kernel, KERNEL, BITS);
     let first = boot_root(&mut root, &mut ledger, &mut queues, buffers, lent, boot);
     let (process, step) = first.unwrap();
-    let (pool, slot, generation) = process.parts();
+    let (_, slot, _) = process.parts();
     let run = |step: creation::Step<'_>| match step {
         creation::Step::CloneKernel(plan) => (Executed::Kernel, steps(plan)),
         creation::Step::MapPage(plan) => (Executed::Page, steps(WriteSteps::new(plan))),
@@ -392,17 +391,6 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     };
     let (fill, publish) = (|| mark("fill "), || mark("publish "));
     round_trip(first, &root_plan(), next, fill, publish);
-    let caller = capabilities_rig::Process {
-        pool,
-        slot,
-        generation,
-    };
-    assert_eq!(lookup_root(&mut root, caller), [true; 2]);
-    let stale = capabilities_rig::Process {
-        generation: 2,
-        ..caller
-    };
-    assert_eq!(lookup_root(&mut root, stale), [false; 2]);
     let base = POOL + u64::from(slot) * 0x2_1000;
     let mut cpu = Cpu {
         number: 0,
@@ -417,6 +405,25 @@ fn root_tables(kernel: &Lower) -> (&'static Words, u64, String) {
     let expected = (0x40_0000_1000, 0x40_0020_0000, 1 << 48 | base, 15);
     let (context, ttbr0) = (first.context, first.ttbr0);
     assert_eq!((context.elr, context.sp, ttbr0, first.deadline), expected);
+    let bytes = bundle();
+    let directory = Directory::parse(&bytes, START).unwrap();
+    for (source, rights, slot) in [(0x1_0000, 31, 2), (0x1_0001, 15, 3)] {
+        let current = dispatch::running(&mut root, &cpu).expect("the root");
+        current.context.x[..9].copy_from_slice(&[source, rights, slot, 0, 0, 0, 0, 1, 0x11]);
+        let images = Images::new(&directory, START);
+        // An `SVC #0` from EL0 at AArch64.
+        let call = Event::Exception {
+            vector: 8,
+            esr: 0x5600_0000,
+            far: 0,
+            interrupt: None,
+        };
+        let given = dispatch::entry(&mut root, &mut cpu, Lent { images }, call, 5);
+        let Transition::Return(plan) = given else {
+            panic!("a return")
+        };
+        assert_eq!(plan.context.x[..2], [0, 0x1_0000 | slot], "{source:#x}");
+    }
     let again = || {
         first_return(&mut root, &mut cpu, process, 6);
     };

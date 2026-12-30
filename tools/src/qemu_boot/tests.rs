@@ -1697,18 +1697,7 @@ mod objects {
     ];
 
     /// The self-checks of `object-table`, in the order of their records.
-    const CHECKS: [&str; 10] = [
-        "capability-tables",
-        "object-table",
-        "first-capability",
-        "forged-handle",
-        "out-of-range-handle",
-        "stale-handle",
-        "revocation-steps",
-        "revocation-order",
-        "revocation-end",
-        "stack-depth",
-    ];
+    const CHECKS: [&str; 3] = ["capability-tables", "object-table", "stack-depth"];
 
     /// The transcript of a run of `object-table` with the allocation records
     /// `records` and its self-checks, of which `failing` has the mask 1.
@@ -1766,11 +1755,11 @@ mod objects {
             None,
             &[run],
         );
-        assert_eq!(checks.len(), 2 + 8 + 10 + 2);
+        assert_eq!(checks.len(), 2 + 8 + 3 + 2);
         assert_eq!(checks[2].name, "run 1 allocation processes");
         assert_eq!(checks[9].name, "run 1 allocation write-sets");
         assert_eq!(checks[10].name, "run 1 capability-tables");
-        assert_eq!(checks[19].name, "run 1 stack-depth");
+        assert_eq!(checks[12].name, "run 1 stack-depth");
         let object_table = case("object-table");
         assert_eq!(
             (object_table.runs, object_table.machine),

@@ -178,7 +178,7 @@ fn a_root_refuses_capacities_and_a_pool_number_of_another_table() {
 
 /// A root after the creation of process 3, with ASID 1 and thread 5, and the
 /// references of both; process 2 is live too and has thread 4 alone.
-pub(crate) fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, [ObjectRef; 2]) {
+fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, [ObjectRef; 2]) {
     let pools = [4, 6, 3, 2];
     let mut root = root(pools, pools, POOL, tables).expect("a root");
     let counts = AuditCounts {

@@ -11,10 +11,10 @@ use super::*;
 const PUBLISH: &[u8] = b"CASXI_PUBLISH start=0x0000000040291000 pages=2";
 /// The record of the entry to EL0 of a good run.
 const EL0: &[u8] = b"CASXI_EL0 entry=0x0000004000001000 stack=0x0000004000200000 asid=1";
-/// The self-checks of the image: its lookup of the two fixed handles before the
-/// first entry to EL0, those of the root and the depth of the stack.
+/// The self-checks of the root, of its two first capabilities at first, and that
+/// of the image, the depth of the stack.
 const NAMES: [&str; 7] = [
-    "root-capabilities",
+    "root-handles",
     "first-registers",
     "boot-information",
     "bundle-directory",
@@ -80,7 +80,7 @@ fn three_identical_runs_that_enter_the_root_pass() {
             "run 1 transcript",
             "run 1 publication",
             "run 1 root entry",
-            "run 1 root-capabilities",
+            "run 1 root-handles",
             "run 1 first-registers",
             "run 1 boot-information",
             "run 1 bundle-directory",
@@ -163,13 +163,13 @@ fn the_order_the_identity_and_the_switch_are_required() {
     }
 }
 
-/// A handle that does not name the process, bit 0, or its thread, bit 1, and a
-/// depth of 0, bit 0, or above the limit, bit 1, each fail their check, and so
+/// A failure of one of the two first capabilities of the root, bits 0 and 1, and
+/// a depth of 0, bit 0, or above the limit, bit 1, each fail their check, and so
 /// does a transcript without the record or with it after the end of the root.
 #[test]
 fn the_two_handles_and_the_depth_of_the_stack_are_required() {
     let good = String::from_utf8(transcript(PUBLISH, EL0)).expect("ASCII");
-    for name in ["root-capabilities", "stack-depth"] {
+    for name in ["root-handles", "stack-depth"] {
         let record = format!("CASXI_CHECK name={name} failures=0x{:016x}\r\n", 0);
         assert!(good.contains(&record));
         for bits in 1..4 {
