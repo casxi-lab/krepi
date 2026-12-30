@@ -80,8 +80,7 @@ describes what the component provides so far.
   those that call an operation without code planned, and the tests that the
   [contract](contract.md#testing-obligations) adds, each with the dispatch
   table and the capacity record that it passes, and with a double of the
-  architecture crate that executes the results of a transition and, planned, its
-  plans.
+  architecture crate that executes the results of a transition and its plans.
 - One CPU. The limits of the loading part are shared state, read-only
   after boot, and the composition of a transition runs on the CPU of the
   entry, also while one CPU runs; no requirement here covers the order in
@@ -333,7 +332,7 @@ executed again; and no frame of the pool is reused before its zero plan has been
 executed.
 
 - **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `dispatch::entry`, and `dispatch::resume` (planned).
+- **Entry points.** `dispatch::entry`, and `dispatch::resume`.
 - **Contract.** [The round trip of plans](contract.md#the-round-trip-of-plans)
   and [Execution again](contract.md#execution-again).
 - **Specification.** [DISP-R08](specification.md#disp-r08) of the
@@ -345,7 +344,8 @@ executed.
   revocation runs in steps through the dispatch, and the host tests of
   composition and of results of the
   [contract](contract.md#testing-obligations), with a double of the
-  architecture crate that executes the plans (planned).
+  architecture crate that executes the plans, those of a commit of a child so
+  far.
 
 ### DISP-R09
 
