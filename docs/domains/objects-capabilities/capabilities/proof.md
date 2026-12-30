@@ -201,12 +201,12 @@ fails when a module other than `objects` and `capabilities` names one of
 the functions that replace an entry, a count or the copy of a quota record,
 the function `ObjectTable::entries`, the field `words` of an entry or the
 type `CapabilityEntry`, renames `WriteSet` or `ObjectTable`
-or reaches one of these functions by a qualified path, or when
+or reaches one of these functions by a path through any type, or when
 a source declares a macro or holds a nested comment, a raw
 literal or a raw identifier, which it does not read. It does not look for
 the other functions, which give an entry, a count or a record without
-replacing it. It guards against a slip, not against a detour such as a type
-alias or a new function of the two modules.
+replacing it. It guards against a slip, not against a detour such as a new
+function of the two modules or production code in a file named `tests`.
 
 The guards of the handle type that rule 6 names are those of `Tables`,
 the value on which the premises of the target rest. `Handle` and

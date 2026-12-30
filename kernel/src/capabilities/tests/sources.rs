@@ -6,12 +6,12 @@
 //! compiler cannot refuse this: the
 //! objects component keeps the entries without a meaning and `capabilities`
 //! gives them theirs, so what lies between the two is visible in the whole
-//! crate. A rename of the two types, a qualified path to one of them and a
-//! macro, which would hide a name, are refused as well.
+//! crate. A rename of the two types, a path to one of the functions through any
+//! type and a macro, which would hide a name, are refused as well.
 //!
-//! The search does not see a `type` alias of one of the two types, nor what a
-//! new function of the two modules passes on for its caller. These are left to
-//! review.
+//! The search does not see what a new function of the two modules passes on for
+//! its caller, nor production code in a file that it does not read, such as one
+//! with the name `tests`. These are left to review.
 //!
 //! Feature: krepi.kernel.capabilities
 
@@ -23,21 +23,18 @@ use std::string::{String, ToString};
 /// each as the tokens of its use: a
 /// method call or a path of its type, the field, or the type of an entry; and
 /// what would hide one of them.
-const NAMES: [&[&str]; 12] = [
+const NAMES: [&[&str]; 10] = [
     &["set_entry"],
     &["set_capability_count"],
     &[".", "set_record"],
     &["WriteSet", ":", ":", "set_record"],
     &[".", "entries", "("],
-    &["ObjectTable", ":", ":", "entries"],
+    &[":", ":", "entries"],
     &[".", "words"],
     &["CapabilityEntry"],
-    // A type under another name, and the paths whose type ends with `>`, such as
-    // `<WriteSet>::set_record` and `ObjectTable::<'_>::entries`.
+    // A type under another name.
     &["WriteSet", "as"],
     &["ObjectTable", "as"],
-    &[">", ":", ":", "set_record"],
-    &[">", ":", ":", "entries"],
 ];
 
 /// The name by which a source defines a macro. No production source has it, the
@@ -118,6 +115,12 @@ fn module(path: &str) -> &str {
 fn refused(path: &str, tokens: &[String]) -> Option<String> {
     let allowed = |name| module(path) == "creation" && name == OF_CREATION;
     let mut used = NAMES.into_iter().filter(|name| names(tokens, name));
+    // A path through any type, such as `Self`, an alias or `<T as Trait>::Type`. The
+    // ledger and the scheduler have functions of this name in modules `copies`.
+    let foreign = |w: &[String]| w[0] != "copies" && w[1..] == [":", ":", "set_record"];
+    if tokens.windows(4).any(foreign) {
+        return Some("::set_record".to_string());
+    }
     used.find(|name| !allowed(*name)).map(|name| name.concat())
 }
 
@@ -230,19 +233,21 @@ fn a_name_is_found_in_the_code_alone() {
     }
 }
 
-/// The three ways around a name: a type under another name, a qualified path and
-/// a macro. A path of the scheduler or of the ledger to their own functions, a
-/// comparison and a conversion of a value are none.
+/// The three ways around a name: a type under another name, a path through another
+/// type and a macro. A path of the scheduler or of the ledger to their own
+/// functions, a comparison and a conversion of a value are none.
 #[test]
 fn a_name_behind_another_is_refused() {
     let tokens = |source| tokens(source).expect("no refusal");
     for (name, source) in [
         ("WriteSetas", "use crate::objects::WriteSet as W;"),
         ("ObjectTableas", "use objects::{ObjectTable as T, Pool};"),
-        (">::set_record", "<WriteSet>::set_record(b, key, r)"),
-        (">::entries", "<ObjectTable>::entries(t)"),
-        (">::entries", "<ObjectTable<'_>>::entries(t)"),
-        (">::entries", "ObjectTable::<'_>::entries(t)"),
+        ("::set_record", "<WriteSet>::set_record(b, key, r)"),
+        ("::set_record", "Self::set_record(self, key, r)"),
+        ("::set_record", "<T as Of>::Set::set_record(b, key, r)"),
+        ("::entries", "<ObjectTable>::entries(t)"),
+        ("::entries", "ObjectTable::<'_>::entries(t)"),
+        ("::entries", "Self::entries(t)"),
     ] {
         let found = refused("vm.rs", &tokens(source));
         assert_eq!(found.as_deref(), Some(name), "{source}");
