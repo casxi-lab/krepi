@@ -80,7 +80,7 @@ fn with_object(before: &State, pool: Pool, slot: u64) -> State {
 /// of the records of `ipc` and `waits` only an endpoint writes one, its own, which
 /// has no wait and the thread of the capability, here one of another process.
 #[test]
-fn a_creation_makes_an_object_with_its_first_capability() {
+fn ex1_a_creation_makes_an_object_with_its_first_capability() {
     for pool in KINDS {
         let mut fixture = Fixture::completed(SLOTS as u32);
         let (_, thread) = fixture.child();
@@ -109,7 +109,7 @@ fn a_creation_makes_an_object_with_its_first_capability() {
 /// Each error of the two operations but `ProcessNotAlive`, whose check is
 /// planned, by a call that fails one check: nothing of the state changes.
 #[test]
-fn each_failed_check_refuses_a_creation_and_changes_nothing() {
+fn ex3_each_failed_check_refuses_a_creation_and_changes_nothing() {
     let (mut fixture, _) = Fixture::furnished();
     for pool in KINDS {
         let mut calls = std::vec![
@@ -249,7 +249,7 @@ fn a_fault_at_the_end_of_a_creation_leaves_the_state_from_before() {
 /// the usage of the root of objects and of capability slots are those from before
 /// the first.
 #[test]
-fn three_rounds_of_creations_give_back_what_they_took() {
+fn ex2_three_rounds_of_creations_give_back_what_they_took() {
     for pool in KINDS {
         let mut fixture = Fixture::completed(16);
         let measure = |fixture: &Fixture| {

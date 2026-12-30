@@ -58,7 +58,7 @@ impl Fixture {
 /// field of its name, the plan is that of the image, without a segment, and nothing
 /// else of the state changes.
 #[test]
-fn a_begin_stages_what_its_registers_ask_for() {
+fn ex4_a_begin_stages_what_its_registers_ask_for() {
     let mut fixture = Fixture::completed(SLOTS as u32);
     let mut expected = fixture.state();
     let records = fixture.records();
