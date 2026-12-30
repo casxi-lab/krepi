@@ -11,7 +11,7 @@ use super::*;
 const RECORDS: [&str; 12] = [
     "CASXI_PUBLISH start=0x0000000040291000 pages=2",
     "CASXI_EL0 entry=0x0000004000001000 stack=0x0000004000200000 asid=1",
-    "CASXI_CHECK name=root-capabilities failures=0x0000000000000000",
+    "CASXI_CHECK name=root-handles failures=0x0000000000000000",
     "CASXI_CHECK name=call-status failures=0x0000000000000000",
     "CASXI_CHECK name=call-results failures=0x0000000000000000",
     "CASXI_CHECK name=call-entries failures=0x0000000000000000",
@@ -30,7 +30,7 @@ const READING: [&str; 10] = [
     "run 1 transcript",
     "run 1 publication",
     "run 1 root entry",
-    "run 1 root-capabilities",
+    "run 1 root-handles",
     "run 1 call-status",
     "run 1 call-results",
     "run 1 call-entries",
@@ -101,7 +101,7 @@ fn a_missing_record_and_another_order_fail() {
 #[test]
 fn a_failed_self_check_fails_alone() {
     for at in 2..HALT {
-        for bit in [0, 10, 33] {
+        for bit in [0, 10, 53] {
             let wrong = format!("{:#018x}", 1_u64 << bit);
             let record = RECORDS[at].replace("0x0000000000000000", &wrong);
             let mut records = RECORDS;

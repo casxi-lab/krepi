@@ -17,6 +17,17 @@ pub const VERSION: u64 = 1;
 /// The start of the image window, at which a program links its image.
 pub const IMAGE_BASE: u64 = 0x40_2000_0000;
 
+/// The slot of the table of a new process that holds its capability to itself.
+pub const PROCESS_SLOT: u64 = 0;
+
+/// The slot of the table of a new process that holds its capability to its
+/// thread.
+pub const THREAD_SLOT: u64 = 1;
+
+/// The capabilities that a creation grants its child at most, beside those of
+/// the two slots above.
+pub const SPAWN_GRANTS: u64 = 4;
+
 /// The numbers of the operations, with their arguments in order.
 pub mod operation {
     /// Lets another thread run.
@@ -33,9 +44,29 @@ pub mod operation {
     pub const CLOSE: u64 = 0x0012;
     /// Withdraws every capability derived from `handle`.
     pub const REVOKE: u64 = 0x0013;
+    /// Creates an endpoint bound to the thread of the capability `thread`, by the
+    /// right `create` of the caller to its own process, with its first capability
+    /// in `slot`; gives the handle.
+    pub const CREATE_ENDPOINT: u64 = 0x0020;
+    /// Creates a notification, by `create`, with its first capability in `slot`;
+    /// gives the handle.
+    pub const CREATE_NOTIFICATION: u64 = 0x0021;
+    /// Stages the creation of a child, by `create`: `slots_and_masks`, the slots
+    /// of the caller for the child and for its thread, 16 bits each, and the
+    /// rights of the child to itself and to its thread, 5 bits each; `page_shares`
+    /// of committed pages and of private pages of its image, 32 bits each;
+    /// `object_shares` of child processes, endpoints and notifications, 21 bits
+    /// each; and `image`, its index in the boot bundle. The fields of a register
+    /// are in this order from bit 0 on.
+    pub const SPAWN_BEGIN: u64 = 0x0022;
     /// Adds a segment to the staged image: `offset`, `file_bytes`, `address`,
     /// `memory_bytes`, and `flags`, one of [`segment`](super::segment).
     pub const SPAWN_SEGMENT: u64 = 0x0023;
+    /// Adds to the staged creation a copy of the capability `source` with the
+    /// rights of the mask `rights`, for the slot `slot` of the child.
+    pub const SPAWN_GRANT: u64 = 0x0024;
+    /// Discards the staged creation.
+    pub const SPAWN_ABORT: u64 = 0x0026;
 }
 
 /// The statuses. The value 12 is not used.

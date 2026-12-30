@@ -1099,78 +1099,6 @@
       "contract": "docs/domains/memory/address-space/contract.md"
     },
     {
-      "item": "kernel/src/capabilities_rig.rs#close",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities_rig.rs#derive",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities_rig.rs#finish",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities_rig.rs#lookup",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities_rig.rs#lookup_root",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities_rig.rs#occupy",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities_rig.rs#reference",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities_rig.rs#revoke",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
-      "item": "kernel/src/capabilities_rig.rs#root",
-      "kind": "code",
-      "verified_state": null,
-      "carrier": "The proof of object lifetimes, waits and sequential composition",
-      "stage": "0.2",
-      "contract": "docs/domains/objects-capabilities/capabilities/contract.md"
-    },
-    {
       "item": "kernel/src/creation",
       "kind": "code",
       "verified_state": null,
@@ -1251,6 +1179,14 @@
       "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
     },
     {
+      "item": "kernel/src/dispatch.rs#counts",
+      "kind": "code",
+      "verified_state": "reads",
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
       "item": "kernel/src/dispatch.rs#entry",
       "kind": "code",
       "verified_state": "reads and writes",
@@ -1270,6 +1206,14 @@
       "item": "kernel/src/dispatch.rs#resume",
       "kind": "code",
       "verified_state": "reads and writes",
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
+      "item": "kernel/src/dispatch.rs#running",
+      "kind": "code",
+      "verified_state": "reads",
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
       "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
@@ -1515,9 +1459,33 @@
       "contract": "docs/domains/ipc-waits/ipc/contract.md"
     },
     {
+      "item": "kernel/src/ledger.rs#check_amounts",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger.rs#check_holdings",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
       "item": "kernel/src/ledger.rs#check_root_flag",
       "kind": "code",
       "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/budget-ledger/contract.md"
+    },
+    {
+      "item": "kernel/src/ledger/admission.rs",
+      "kind": "code",
+      "verified_state": "reads",
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
       "contract": "docs/domains/scheduling/budget-ledger/contract.md"
@@ -1684,6 +1652,14 @@
     },
     {
       "item": "kernel/src/scheduler.rs#block",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/scheduling/scheduler/contract.md"
+    },
+    {
+      "item": "kernel/src/scheduler.rs#check_class",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",

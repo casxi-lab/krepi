@@ -2,11 +2,17 @@
 source: prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e
 paths:
   - src/execution/tests/context.rs
+  - src/execution/tests/layouts.rs
+  - src/objects/endpoints/tests/admission.rs
+  - src/objects/endpoints/tests/lifetime.rs
+  - src/objects/notifications/tests/admission.rs
+  - src/objects/notifications/tests/lifetime.rs
 destination:
   - kernel/src/creation.rs
   - kernel/src/creation
 treatment: redesigned
 features:
+  - krepi.kernel.creation
   - krepi.kernel.root
   - krepi.kernel.dispatch
 ---
@@ -17,8 +23,9 @@ features:
 
 The module `creation` of the provable core `krepi-kernel` holds the boot of the
 root and the round trip of its plans, `boot_root` and `acknowledge` of the
-[creation contract](../domains/objects-capabilities/creation/contract.md), and
-the staging of a segment, `spawn_segment`, whose checks are those of the module
+[creation contract](../domains/objects-capabilities/creation/contract.md),
+the creation of endpoints and notifications, and the
+staging of a child, with the checks of a segment in the module
 `loader` ([porting record](loader.md)). It is new code, written from that
 contract in the [provable Rust subset](../conventions/provable-subset.md); no
 code of the prototype is taken. The prototype gives two things:
@@ -33,7 +40,9 @@ code of the prototype is taken. The prototype gives two things:
   and quotas first and gives a process together with its first thread; and
   `docs/features/kernel/user-execution.md`, the charge of the pages of a
   process.
-- **One test.** `cx-12`, the first test of the path above, is a vector of the
+- **Tests.** Those of the endpoint pool and of the notification
+  pool are vectors of the contract. `cx-12`, the first
+  test of `src/execution/tests/context.rs`, is a vector of the
   [context contract](../domains/boot-platform/context/contract.md#legacy-test-vectors)
   whose rule on the initial context of a thread is on the page of the creation
   contract ([vectors of other
@@ -64,20 +73,21 @@ code of the prototype is taken. The prototype gives two things:
 
 ## Tests carried over
 
-`cx-12` has four cases in
-`verification/vectors/objects-capabilities/creation.vectors`. Two of them need
-the boot of the root alone, and
-`the_vectors_of_the_boot_give_their_expected_outputs` of
-`kernel/src/creation/tests/results.rs` replays them with their expected outputs:
+The frozen vectors of the page are the 155 lines of
+`verification/vectors/objects-capabilities/creation.vectors`,
+75 of the prototype's endpoint pool and 64 of its notification
+pool. `the_vectors_of_the_entries_give_their_expected_outputs`
+of `kernel/src/creation/tests/results.rs` replays 145 with their
+expected outputs: 73 and 64 of these pools, six of the eight of
+`as-16`, and two of the four of `cx-12`, which need the boot of the root alone:
 
 | Case | Input | Expected output |
 | --- | --- | --- |
 | `cx-12.1` | The boot of the root | `ok` |
 | `cx-12.2` | The saved context of the root's thread after it | The initial context of the root entry and the top of the stack |
 
-The other two cases, the commit of a child and its initial context, and the
-vectors of the endpoints, the notifications and the other pages wait for the
-operations that they call (planned).
+Of the other ten, eight wait for the commit of a child (planned), and
+`endpoints-admission-2.6` and `.7` for the end of a process (planned).
 
 ## Behaviour changes
 
@@ -94,8 +104,8 @@ operations that they call (planned).
 
 The prototype ran its bootstrap diagnostic on QEMU virt, on its own execution
 manager. The test image `root-boot` of krepi boots its root through this module
-on QEMU virt, in CI, and the test image `dispatch` has the same boot; a boot on
-the 8 GB Raspberry Pi 5 is still to be shown.
+on QEMU virt, in CI, and the test images `dispatch` and `creation` have the same
+boot; a boot on the 8 GB Raspberry Pi 5 is still to be shown.
 
 ## Not carried over
 
@@ -104,8 +114,8 @@ the 8 GB Raspberry Pi 5 is still to be shown.
   a failed creation. The
   [current deviations](../domains/objects-capabilities/creation/contract.md#current-deviations)
   of the contract say what is there in their place.
-- The beginning, the commit and the abort of the creation of a child process and
+- The commit of the creation of a child process with
   its first capabilities, whose rules are in the contract and whose code is
   planned.
-- The other eight tests of the path above, `cx-13` to `cx-20`, which belong to
-  the context component ([porting record](context.md)).
+- The other eight tests of `src/execution/tests/context.rs`, `cx-13` to `cx-20`,
+  which belong to the context component ([porting record](context.md)).

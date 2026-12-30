@@ -52,7 +52,7 @@ function and no state, so each is a module of its own, as the
 | Name | `dispatch`, in the state `planned` |
 | Module | `Dispatch`, the namespace of the generated definitions |
 | Feature | [`krepi.kernel.dispatch`](../../../features/kernel/dispatch.md) |
-| Entries | The row of `dispatch::syscall` of the [entry table](contract.md#entry-points), line 142 of the contract, with the constant `VERSION` of line 140. The rows of `entry`, `resume`, `compose_return` and `start`, lines 141, 143, 144 and 146, are excluded ([unclosed dependencies](#unclosed-dependencies)) |
+| Entries | The row of `dispatch::syscall` of the [entry table](contract.md#entry-points), line 142 of the contract, with the constant `VERSION` of line 140. The rows of `entry`, `resume`, `compose_return`, `start`, `running` and `counts`, lines 141, 143, 144 and 146 to 148, are excluded ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | `krepi_kernel::dispatch::syscall` |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
 
@@ -329,7 +329,8 @@ qualification cases that record the outcome of the shape in
    enters the core, so one proof covers every image. The limits are values and
    not constants of a board.
 9. **Visibility.** The items are `pub(crate)`, except `validate` with its value
-   types, which the boot wiring calls, and `entry`, `start` and, planned,
+   types, which the boot wiring calls,
+   and `entry`, `start`, `running`, `counts` and, planned,
    `resume`, as [extractability](contract.md#extractability) states.
 
 The qualification cases cover these shapes one by one, among them a `match` on

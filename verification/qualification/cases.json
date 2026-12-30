@@ -2785,6 +2785,19 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "field-named-as-module",
+      "module": "Qual.FieldNamedAsModule",
+      "start_from": [
+        "crate::field_named_as_module"
+      ],
+      "expect": "ill-typed",
+      "type_errors_in": "Types.lean",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

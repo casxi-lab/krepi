@@ -11,15 +11,15 @@ The proof path of the `creation` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `creation` holds three of the nine
-roots, `spawn_segment`, `boot_root` and `acknowledge`; the other six do not
+and what no theorem states. The module `creation`
+holds eight of the nine roots; `spawn_commit` does not
 exist yet, so the target is registered in `verification/targets.json` in the
 state `planned`, with its name, module, description and roots alone ([proof
 targets](../../../formal-verification.md#proof-targets)). Its obligations, its
 mutants and the lists of the functions that it proves and reaches are
 registered once the code of every root exists, as this page plans them; until
 then the target is extracted and type-checked only when a run names it, and a
-run that names it fails, since six of its roots do not exist.
+run that names it fails, since one of its roots does not exist.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it composes and its specification tests, 145
@@ -42,7 +42,7 @@ theorems take the invariants that they need as hypotheses
 | --- | --- |
 | Name | `creation`, in the state `planned` |
 | Module | `Creation`, the namespace of the generated definitions |
-| Feature | `krepi.kernel.root`, [kernel root and the boot of the root](../../../features/kernel/root.md), which describes `boot_root` and `acknowledge`; [`krepi.kernel.dispatch`](../../../features/kernel/dispatch.md) describes `spawn_segment` with the load validation; the other operations have no feature document yet |
+| Feature | `krepi.kernel.root`, [kernel root and the boot of the root](../../../features/kernel/root.md), which describes `boot_root` and `acknowledge`; [`krepi.kernel.dispatch`](../../../features/kernel/dispatch.md) describes `spawn_segment` with the load validation; [`krepi.kernel.creation`](../../../features/kernel/creation.md) describes the other operations |
 | Entries | The 9 rows of functions of the [entry table](contract.md#entry-points), lines 132 to 140 of the contract, with the constants of line 131: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO |
 | Roots | The 9 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -439,10 +439,9 @@ that record the outcome of the shape in
    the storage of the lower tables, which the boot wiring or the dispatch lends
    for one call. The page pool joins the kernel root (planned), which holds the
    limits of loading; the directory comes in by `&`, with the entries that need
-   it (planned).
-   An entry does no more with the kernel root than lend its parts apart, once
-   and in one call, to the function that holds its body, since the tools run
-   out of memory on a function that lends the whole root again and again
+   it. An entry does no more with the kernel root than lend its parts apart,
+   once and in one call, to the function that holds its body, since the tools
+   run out of memory on a function that lends the whole root again and again
    ([constructs the tools do not
    support](../../../conventions/provable-subset.md#constructs-the-tools-do-not-support),
    `root-lent-in-parts`). That function and those below it take the parts that
@@ -484,18 +483,19 @@ that record the outcome of the shape in
 4. **The checks of an admission before the choice of a slot.** The contract
    places the class and the ceiling, and then the amounts, in the caller's
    quota, before `ObjectTable::choose` ([quotas and
-   admission](contract.md#quotas-and-admission)). The code has these two checks
-   inside `scheduler::admit` and `ledger::admit` alone, which take the
+   admission](contract.md#quotas-and-admission)).
+   `scheduler::admit` and `ledger::admit` take the
    reference of the new thread and refuse one that does not resolve, so they
    run after the occupation of its slot, when a refusal would no longer be one
    before the first write. The same holds of the form of the amounts, which the
-   contract places with the form of the arguments. So the scheduler and the
-   budget-ledger components are to give functions that make these checks alone,
-   for a creator that exists, and write nothing: the class and the ceiling
-   against the class of the creator, the form of the amounts, and each amount
-   against its holding. The specification states each apart
-   (`Core.checkClasses`, `BudgetLedger.amountsValid`, `Core.checkAmounts`), and
-   `admit` is to call the same functions, so that each check is proved once.
+   contract places with the form of the arguments. So functions
+   of their own make these checks alone, for a creator that exists,
+   and write nothing: `scheduler::check_class`, the class and the
+   ceiling against the class of the creator; `ledger::check_amounts`,
+   the form of the amounts; and `ledger::check_holdings`, each amount against
+   its holding. The specification states each apart (`Core.checkClasses`,
+   `BudgetLedger.amountsValid`, `Core.checkAmounts`), and `admit`
+   makes them with the same functions below, so that each check is proved once.
    The boot of the root has one check of this kind, that of the root flag, which
    `ledger::check_root_flag` makes. `ledger::admit` keeps its own comparison of
    the flag and does not call that function: the target `budget-ledger` proves
@@ -516,8 +516,8 @@ that record the outcome of the shape in
    loop walks the plans of a creation: each `acknowledge` works out the one
    that follows from the staged plan and the cursor.
 7. **A record of fixed size.** A `Staging` holds the cursor and, beside it, the
-   plan of the image. The rest of what is staged joins them with the operations
-   that stage it, as in the specification (planned): the fields of the registers
+   plan of the image and the rest of what is staged,
+   as in the specification: the fields of the registers
    and an array of four grants with their number, which starts from a grant of
    zeros by a repeat expression (`const-array-repeat`). The record has no
    collection ([rule

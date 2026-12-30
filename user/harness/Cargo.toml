@@ -51,6 +51,12 @@ path = "src/bin/dispatch.rs"
 test = false
 bench = false
 
+[[bin]]
+name = "creation"
+path = "src/bin/creation.rs"
+test = false
+bench = false
+
 [dependencies]
 krepi-abi.workspace = true
 

@@ -34,8 +34,10 @@ tests:
   - kernel/src/dispatch/tests.rs
   - kernel/src/dispatch/tests/bench.rs
   - kernel/src/dispatch/tests/composition.rs
+  - kernel/src/dispatch/tests/creations.rs
   - kernel/src/dispatch/tests/halts.rs
   - kernel/src/dispatch/tests/model.rs
+  - kernel/src/dispatch/tests/reads.rs
   - kernel/src/dispatch/tests/results.rs
   - kernel/src/dispatch/tests/statuses.rs
   - kernel/src/dispatch/tests/vectors.rs
@@ -49,6 +51,7 @@ theorems: none
 related:
   - krepi.kernel.capabilities
   - krepi.kernel.context
+  - krepi.kernel.creation
   - krepi.kernel.object-table
   - krepi.kernel.root
   - krepi.kernel.scheduling
@@ -68,7 +71,8 @@ Every entry from EL0 is one transition of the core. The waits whose deadlines
 have passed end first; then the call or the interrupt is handled; and then the
 thread that the scheduler chooses returns to EL0, or the CPU waits when no
 thread can run. On QEMU virt a module of the board crate enters the core and
-executes what it gives, for two test images whose root the core dispatches.
+executes what it gives, for the three test images whose root the core
+dispatches.
 
 A process creates a child by naming an image of the boot bundle and the
 segments at which the child is to map it. The kernel parses no ELF file, but it
@@ -77,9 +81,8 @@ second part is this validation: the checks of one segment, of the commit of an
 image and of the limits of loading, and the operation `spawn_segment`, which
 adds a checked segment to the plan of its caller.
 
-No operation begins the creation of a child yet (planned), so `spawn_segment`
-finds nothing staged, and a well-formed request is refused with `NotStaged`. No
-image maps a segment for a child, and the kernel creates none.
+A creation begins with `spawn_begin` ([creation](creation.md)). No operation
+commits one yet (planned), so the kernel creates no child.
 
 The default images run no program. The boot of QEMU virt checks the limits of
 loading once in every image; that of the Raspberry Pi 5 does not make this check
@@ -91,20 +94,24 @@ keeps no state from one transition to the next.
 
 ## Interface
 
-The ABI has seven operations: `yield`, `sleep`, `copy`, `derive`, `close`,
-`revoke` and `spawn_segment`. The inventory `kernel/abi/inventory.toml` gives
+The ABI has twelve operations: `yield`, `sleep`, `copy`,
+`derive`, `close`, `revoke`, `spawn_segment` and the five of the
+[creation](creation.md). The inventory `kernel/abi/inventory.toml` gives
 each its number, its arguments from `x0` on, its results from `x1` on, the
 rights that it needs and its errors, and holds the statuses, which a call gets
 in `x0`: 15 values from 0 to 15, of which 12 stays unused. The crate `krepi-abi`
 gives a program these numbers and values as constants, with the version, the
-rights, the flags of a segment and the start of the image window.
+rights, the flags of a segment, the start of the image window,
+the two fixed slots of a child and the number of its grants.
 
 The entries of the core crate `krepi-kernel` are rows of the [entry
 table](../../domains/runtime-sdk/dispatch/contract.md#entry-points). Those of
-the module `dispatch` are, the last two `pub(crate)`:
+the module `dispatch` are, of which `compose_return` and `syscall` are
+`pub(crate)`:
 
-- `entry(root, cpu, event, now)`: one transition at the time `now`. The `Cpu`
-  lends the state of the executing CPU. The `Event` is an exception from EL0, an
+- `entry(root, cpu, lent, event, now)`: one transition at the
+  time `now`. The `Cpu` lends the state of the executing CPU, and
+  `lent` the boot bundle. The `Event` is an exception from EL0, an
   interrupt that is pending before a return, or the wake of an idle CPU. The
   `Transition` that it gives is the return of a thread, with its saved context,
   the value of `TTBR0_EL1` and the deadline for the timer; the wait of the CPU,
@@ -112,6 +119,9 @@ the module `dispatch` are, the last two `pub(crate)`:
 - `start(root, cpu, now)`: starts the first scheduler dispatch, that of the
   root, before its first return, and gives the deadline or an error.
 - `compose_return(root, cpu, now)`: the end of every transition.
+- `running(root, cpu)` and `counts(root)`: the process, the thread
+  slot and the saved context of the current thread, and the allocated
+  slots of four pools, for the diagnostic calls of a test image.
 - `syscall(immediate, registers)`: gives the operation that a call asks for, a
   `Call` with the values of its arguments, or the `Status` of the first check
   that fails. `registers` is an array of the values of `x0` to `x8`.
@@ -123,8 +133,8 @@ That of the module `loader` is:
   `Segment(segment)` gives the plan with the segment, `Commit(entry)` the number
   of private pages of the image, and `Limits(boot)` the limits.
 - `Plan::new(image, offset, file_bytes)`: the plan of an image without a
-  segment. It is `pub(crate)`, and only tests and the empty staging record call
-  it.
+  segment. It is `pub(crate)`: `spawn_begin`, the empty staging record and tests
+  call it.
 
 `validate` is `pub`, with its value types `Plan`, `Segment`, `Step`, `Limits`,
 `Boot`, `Accepted` and `Error`, since the boot wiring calls it. A `Segment`
@@ -183,7 +193,7 @@ the text `loader: ` and the name of the error.
   without a segment at a commit is `INVALID_STATE`. An end beyond 64 bits, the
   error `Overflow`, is an `INVALID_ARGUMENT`. The errors that no program can
   cause have a status too. Errors of one operation can share a status; for
-  `copy` and `derive` the
+  `copy`, `derive` and the operations that create the
   [contract](../../domains/runtime-sdk/dispatch/contract.md#errors) says how a
   program tells them apart.
 - **The image window.** A child maps its segments and its initial stack from
@@ -379,8 +389,8 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   both. 64 fixed seeds of 1,024 random calls each are compared with a model
   written from the inventory. Every error of the ten components gets the status
   of the inventory. Of the 158 lines of the prototype's vectors for calls the 20
-  that need no other operation are replayed; the others follow with their
-  operations (planned).
+  that need no operation on messages, notifications, memory or processes are
+  replayed; the others follow with their operations (planned).
 - **Host, a transition.** Other tests enter the core with a kernel after the
   boot of its root and further threads. They compare the whole state after a
   refused call, the saved context after each end of a call, the order of waits,
@@ -393,7 +403,8 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   and random plans against a model written from the contract, in which no page
   is writable and executable. They also replay the 8,222 lines of the [vector
   file](../../domains/runtime-sdk/dispatch/contract.md#legacy-test-vectors) that
-  belong to it. The tests of `spawn_segment` stage a plan themselves and compare
+  belong to it. The tests of `spawn_segment`
+  stage a plan through `spawn_begin` and compare
   the whole state of the kernel before and after a call. Tests of the board
   crates run the step on the default record of each board, and those of QEMU
   virt show that a refused limit stops the boot before any storage is carved.
@@ -401,14 +412,15 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   `loader-plan-private-fields` builds a plan in another module, and
   `loader-plan-private-count` reads the number of its segments there.
 - **QEMU.** The case `dispatch` of `cargo xtask qemu-boot` boots a root that
-  makes 34 calls: each of the seven operations refused; `copy`, `derive`,
-  `close`, `yield` and `revoke` accepted, the revocation in three entries;
-  unknown numbers and versions; and another immediate. It checks each status and
-  result, the number of entries and, in the image, the root's first two
-  capabilities and its `TTBR0_EL1` after each call. The root then sleeps, uses
-  up its budget and goes on, and ends with a user fault, which halts the system.
-  The case `root-boot`, whose root makes diagnostic calls alone, enters and
-  leaves the core with each. Both have one process on one CPU, so they show no
+  makes 54 calls: each of seven operations refused; `copy`, `derive`,
+  `close`, `yield` and `revoke` accepted, two revocations in three
+  and in four entries; bad handles; unknown numbers and versions;
+  and another immediate. It checks each status and result, the number of entries
+  and, after each call, that the root can derive from its first two capabilities
+  and that its `TTBR0_EL1` is the same. The root then sleeps, uses up its budget
+  and goes on, and ends with a user fault, which halts the system. The case
+  `creation` makes the other operations ([creation](creation.md)), and the root
+  of `root-boot` a few. All three have one process on one CPU, so they show no
   switch to another thread. An image of `cargo xtask qemu-boot` that builds the
   object table boots only when the step accepts the limits of its record. The
   transcript has no line for the step, and no image has a limit that it refuses.
@@ -421,19 +433,20 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
 
 ## Limitations
 
-- Only the test images `root-boot` and `dispatch` of QEMU virt enter and leave
+- Only the test images `root-boot`,
+  `dispatch` and `creation` of QEMU virt enter and leave
   EL0 through the feature. The default images run no program, the other test
   images compose their returns themselves, and the Raspberry Pi 5 has no such
   wiring (planned).
 - A user fault or a refused context of any process halts the system (planned:
   the end of that process).
-- The other operations of the contracts, on messages, notifications, memory and
-  processes, have no number yet (planned). None of the seven gives a plan for
+- The other operations of the contracts, on messages, notifications
+  and memory, the commit of a child and the end of a process, have
+  no number yet (planned). None of the twelve gives a plan for
   the hardware, so `resume`, which continues an operation after its plan, has no
   code (planned), and a revocation ends no wait (planned).
 - One CPU runs.
-- No operation begins, commits or aborts the creation of a child (planned), so
-  outside tests nothing is ever staged.
+- No operation commits the creation of a child (planned).
 - Only the boot of QEMU virt checks the limits of loading. That of the Raspberry
   Pi 5, which has no boot bundle yet, does not (planned); a host test checks the
   default record of that board.

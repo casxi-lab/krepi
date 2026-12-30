@@ -13,8 +13,8 @@
 //! `0x8001`, gives the kernel a self-check, the mask of its failed checks in
 //! `x0` and its name in `x1` and `x2`, and [`finish`], `0x8002`, ends the
 //! case. A panic executes `BRK #0`, a user fault, which fails the case. The
-//! program `dispatch` also makes the operations of the ABI, with the numbers
-//! and the statuses of `krepi-abi`.
+//! programs `root-boot`, `dispatch` and `creation` also make operations of the
+//! ABI, with the numbers and the statuses of `krepi-abi`.
 //!
 //! The values of the address-space contract that a root reads are repeated
 //! here, as user space reaches the kernel workspace only through the ABI
@@ -22,6 +22,8 @@
 //! functions alone, with their tests.
 
 #![cfg_attr(target_os = "none", no_std)]
+
+use krepi_abi::{PROCESS_SLOT, THREAD_SLOT};
 
 /// The page of the boot information of the root.
 pub const BOOT_INFO: u64 = 0x40_0000_0000;
@@ -82,11 +84,15 @@ pub const NUMBER: u64 = 0x800c;
 /// which the image changes the saved context of the calling process, unless
 /// that is the control, so that `validate` refuses it at the return.
 pub const REFUSE: u64 = 0x800d;
-/// The diagnostic operation of the test image `dispatch` that gives in `x0` the
-/// failed checks of the kernel root, 0 while the root has its two capabilities
-/// of the boot and its address space, and in `x1` the number of the entries by
-/// an `SVC` so far, this one among them.
+/// The diagnostic operation of the test images whose root the core dispatches
+/// that gives in `x0` 0 while the root has its value of `TTBR0_EL1`, and else 1,
+/// and in `x1` the number of the entries by an `SVC` so far, this one among them.
 pub const STATE: u64 = 0x800e;
+/// The diagnostic operation of the test images whose root the core dispatches
+/// that gives in `x1` the numbers of the allocated slots of the pools of
+/// processes, threads, endpoints and notifications, each in 16 bits, from bit 0
+/// on.
+pub const COUNTS: u64 = 0x800f;
 /// What an `SVC` that is not a call gets in `x0`; no status of the ABI.
 pub const NOT_A_CALL: u64 = u64::MAX;
 /// What the test image `context-validate` returns for a field of a fault
@@ -94,6 +100,10 @@ pub const NOT_A_CALL: u64 = u64::MAX;
 pub const NONE: u64 = u64::MAX;
 /// The FPCR of a new thread, `DEFAULT_FPCR` of the context contract.
 pub const DEFAULT_FPCR: u64 = 0;
+/// The handle of the root's process, which the root has from its boot.
+pub const ROOT: u64 = handle(PROCESS_SLOT, 1);
+/// The handle of the root's thread, which it has from its boot too.
+pub const THREAD: u64 = handle(THREAD_SLOT, 1);
 
 /// The words of the record of a round of the test image `context-switch`:
 /// `x0` to `x30` at their numbers, `SP_EL0`, `NZCV`, `TPIDR_EL0`,
@@ -176,6 +186,17 @@ pub const fn flags(role: u64) -> u64 {
     } else {
         0x5000_0000
     }
+}
+
+/// The handle of the slot `slot` of a capability table at the generation
+/// `generation`.
+pub const fn handle(slot: u64, generation: u64) -> u64 {
+    generation << 16 | slot
+}
+
+/// The four counts of the result `word` of [`COUNTS`].
+pub fn counts_of(word: u64) -> [u64; 4] {
+    core::array::from_fn(|pool| word >> (16 * pool) & 0xffff)
 }
 
 /// The two words of the name of a self-check: its at most 16 ASCII bytes,
@@ -310,8 +331,12 @@ pub fn loaded(bundle: &[u8], segment: &Segment, memory: &[u8]) -> bool {
 
 #[cfg(target_os = "none")]
 mod bare {
-    use super::{CHECK, FINISH, VERSION, failures, name_words};
+    use super::{CHECK, COUNTS, FINISH, ROOT, THREAD, VERSION};
+    use super::{counts_of, failures, name_words};
     use core::arch::{asm, global_asm};
+    use krepi_abi::operation::{CLOSE, CREATE_ENDPOINT, DERIVE};
+    use krepi_abi::right::{CONTROL, CREATE, GRANT, OBSERVE, REVOKE};
+    use krepi_abi::status::OK;
 
     // The root entry: the OR of x0 to x30 into x30, which the first ORR
     // reads as it is, then `root_main(registers, sp, nzcv)`, which does not
@@ -405,6 +430,41 @@ mod bare {
         [x0, x1, x2, x3, x4, x5]
     }
 
+    /// The call of the operation `operation` of the ABI with `x0` to `x4`, and 0
+    /// in `x5` and `x6`: the `x0` to `x5` that the kernel returns.
+    pub fn operate(operation: u64, [x0, x1, x2, x3, x4]: [u64; 5]) -> [u64; 6] {
+        svc::<0>([x0, x1, x2, x3, x4, 0, 0, VERSION, operation])
+    }
+
+    /// The numbers of the allocated slots of the pools of processes, threads,
+    /// endpoints and notifications.
+    pub fn counts() -> [u64; 4] {
+        counts_of(call(COUNTS, 0, 0).1)
+    }
+
+    /// Whether the call that gave `results` passed with the handle in `x1`, and
+    /// the close of that capability passes.
+    fn made(results: [u64; 6]) -> bool {
+        results[0] == OK && operate(CLOSE, [results[1], 0, 0, 0, 0]) == [0; 6]
+    }
+
+    /// Whether a derivation with every right passes from [`ROOT`] and from
+    /// [`THREAD`], each into slot 254 of the table, which is empty again after it.
+    pub fn first_handles() -> [bool; 2] {
+        let thread = OBSERVE | CONTROL | GRANT | REVOKE;
+        [(ROOT, thread | CREATE), (THREAD, thread)]
+            .map(|(source, rights)| made(operate(DERIVE, [source, rights, 254, 0, 0])))
+    }
+
+    /// Reports the self-check `root-handles`. Bits 0 and 1 are those of
+    /// [`first_handles`]. Bit 2: the root creates an endpoint by the right of
+    /// [`ROOT`], bound to [`THREAD`], so these are its own process and a thread.
+    pub fn check_root_handles() {
+        let [process, thread] = first_handles();
+        let bound = made(operate(CREATE_ENDPOINT, [ROOT, THREAD, 254, 0, 0]));
+        check("root-handles", &[process, thread, bound]);
+    }
+
     /// Ends the case: the kernel writes `CASXI_RESUMED` and halts.
     pub fn finish() -> ! {
         // SAFETY: the call passes its values in registers and does not
@@ -469,7 +529,9 @@ mod bare {
 }
 
 #[cfg(target_os = "none")]
-pub use bare::{call, check, counter, fault, finish, mapped, svc};
+pub use bare::{call, check, check_root_handles, counter, counts, fault, finish};
+#[cfg(target_os = "none")]
+pub use bare::{first_handles, mapped, operate, svc};
 
 #[cfg(test)]
 mod tests {
@@ -604,6 +666,16 @@ mod tests {
         assert_eq!(failures(&[true; 3]), 0);
         assert_eq!(failures(&[false, true, false]), 0b101);
         assert_eq!(failures(&[false; 70]), u64::MAX);
+    }
+
+    #[test]
+    fn a_handle_and_the_counts_hold_their_fields_from_bit_0_on() {
+        assert_eq!(
+            [ROOT, THREAD, handle(65_535, 3)],
+            [0x1_0000, 0x1_0001, 0x3_ffff]
+        );
+        assert_eq!(counts_of(0x0004_0003_0002_0001), [1, 2, 3, 4]);
+        assert_eq!(counts_of(u64::MAX), [0xffff; 4]);
     }
 
     #[test]

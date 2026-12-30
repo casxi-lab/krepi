@@ -182,6 +182,14 @@ runs = 1
 timeout = 13
 
 [[suite.case]]
+name = "creation"
+image = "creation"
+smoke = false
+slow = false
+runs = 1
+timeout = 13
+
+[[suite.case]]
 name = "el0-processes"
 image = "el0-processes"
 smoke = false

@@ -42,6 +42,37 @@ pub(crate) enum Call {
         /// The handle of the capability whose descendants go.
         handle: u64,
     },
+    /// `create_endpoint`, of the module `creation`.
+    CreateEndpoint {
+        /// The handle of the creation right of the caller.
+        create: u64,
+        /// The handle of the thread to which the endpoint is bound.
+        thread: u64,
+        /// The slot of the first capability of the endpoint.
+        slot: u64,
+    },
+    /// `create_notification`, of the module `creation`.
+    CreateNotification {
+        /// The handle of the creation right of the caller.
+        create: u64,
+        /// The slot of the first capability of the notification.
+        slot: u64,
+    },
+    /// `spawn_begin`, of the module `creation`, which takes the fields of its
+    /// packed registers apart.
+    SpawnBegin {
+        /// The handle of the creation right of the caller.
+        create: u64,
+        /// The slots of the table of the caller for the capabilities to the child
+        /// and to its thread, and the rights of the child to both.
+        slots_and_masks: u64,
+        /// The shares of the two kinds of pages.
+        page_shares: u64,
+        /// The shares of the three kinds of objects.
+        object_shares: u64,
+        /// The index of the image in the directory of the boot bundle.
+        image: u64,
+    },
     /// `spawn_segment`, of the module `creation`, whose arguments are the
     /// fields of `loader::Segment`.
     SpawnSegment {
@@ -56,4 +87,15 @@ pub(crate) enum Call {
         /// The access of the segment.
         flags: u64,
     },
+    /// `spawn_grant`, of the module `creation`.
+    SpawnGrant {
+        /// The handle of the capability of the caller.
+        source: u64,
+        /// The mask of the rights of the copy.
+        rights: u64,
+        /// The slot of the table of the child.
+        slot: u64,
+    },
+    /// `spawn_abort`, of the module `creation`.
+    SpawnAbort,
 }

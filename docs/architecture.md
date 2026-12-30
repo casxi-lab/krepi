@@ -1547,8 +1547,8 @@ whose effect spans several modules, such as revocation, the release of a
 region or the destruction of a process, is composed by a module above all
 of them or by its entry in `dispatch`; each of those modules provides only
 the checks and the writes of its own part. The items `vm` and `lifecycle`
-are planned, and of `creation` only the boot of the root and `spawn_segment`
-exist; every other item exists. The module names differ from those of the other
+are planned, and of `creation` all but `spawn_commit` exists; every
+other item exists. The module names differ from those of the other
 kernel crates ([porting records](conventions/porting.md#porting-records)).
 From the lowest layer:
 
@@ -1563,7 +1563,6 @@ From the lowest layer:
 | 3 | `KernelRoot`, with `SlotTables` and `CallTables`, in `lib.rs` | The kernel root, with the two groups of tables that it lends |
 | 4 | `capabilities` | Capabilities |
 | 4 | `ledger` | Scheduling ledger |
-| 5 | `capabilities_rig` | Test composition of the capability tables for two test images, outside the roles of the subset; no module refers to it |
 | 5 | `scheduler` | Scheduler, outside the roles of the subset |
 | 5 | `vm` | VM |
 | 5 | `waits` | Waits and notifications |

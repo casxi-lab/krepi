@@ -149,7 +149,7 @@ pub(super) fn acknowledge<'s>(
 }
 
 /// Discards the write set in progress, whose call gives the error. An
-/// `acknowledge` and a `spawn_segment` change no count and no copy of the
+/// `acknowledge` and a staging call change no count and no copy of the
 /// ledger or of the run queues, so the buffer is all that they discard.
 pub(super) fn refused(buffers: &mut Buffers, error: CreationError) -> CreationError {
     buffers.buffer.discard();

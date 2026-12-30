@@ -71,10 +71,10 @@
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the
 //! component's proof path (`docs/domains/scheduling/budget-ledger/proof.md`).
 //! The nine entries are defined in this file at the paths of the roots of
-//! the target, with `charge_if`, `check_loan_depth` and `check_root_flag`,
-//! which the scheduler and the modules `ipc` and `creation` call and which
-//! are no roots of it; the submodules hold the bodies, but for that of the
-//! last. The entries that take the
+//! the target, with `charge_if`, `check_loan_depth`, `check_root_flag`,
+//! `check_amounts` and `check_holdings`, which are for the scheduler and the
+//! modules `ipc` and `creation` and are no roots of it; the submodules hold
+//! the bodies, but for that of `check_root_flag`. The entries that take the
 //! object table by `&` hold no branch themselves, as those of the objects
 //! module do: they resolve their references, stage their keys and pass the
 //! results, as values, with the ledger to a function of a submodule that
@@ -653,6 +653,34 @@ pub(crate) fn check_root_flag(ledger: &Ledger) -> Result<(), LedgerError> {
         return Err(LedgerError::AdmissionRejected);
     }
     Ok(())
+}
+
+/// `check_amounts(class, amounts)`: the check that `admit` makes for a
+/// creator of the form of the amounts, for a caller that makes it before its
+/// own first write: the amount of `class` is not 0 and the amount of each
+/// class above `class` is 0 (`InvalidConfiguration`). It reads no ledger,
+/// names no thread and writes nothing.
+// Called by the commit of a child in the module creation, which is planned.
+#[allow(dead_code)]
+pub(crate) fn check_amounts(class: Class, amounts: Amounts) -> Result<(), LedgerError> {
+    admission::check_amounts(class, amounts)
+}
+
+/// `check_holdings(creator, amounts)`: the check that `admit` makes for a
+/// creator of each amount against its holding, for a caller that makes it
+/// before its own first write: it resolves the creator, and the amount of
+/// each class does not exceed the holding of the creator of that class
+/// (`AdmissionRejected`). It names no new thread and writes nothing.
+// Called by the commit of a child in the module creation, which is planned.
+#[allow(dead_code)]
+pub(crate) fn check_holdings(
+    ledger: &Ledger,
+    table: &ObjectTable<'_>,
+    creator: ObjectRef,
+    amounts: Amounts,
+) -> Result<(), LedgerError> {
+    let creator_slot = table.resolve(creator, ObjectKind::Thread);
+    admission::check_holdings(ledger, creator, creator_slot, amounts)
 }
 
 /// `withdraw(borrower)`, on the copies of `ledger`: it resolves the

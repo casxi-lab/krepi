@@ -26,6 +26,7 @@ related:
   - krepi.kernel.object-table
   - krepi.kernel.capabilities
   - krepi.kernel.context
+  - krepi.kernel.creation
   - krepi.kernel.dispatch
   - krepi.kernel.scheduling
   - krepi.kernel.user-execution
@@ -51,10 +52,12 @@ writes the initial context of its thread.
 Both are kernel state and kernel code in EL1. No operation of the ABI makes a
 root; those that a program calls reach the kernel root through the
 [dispatch](dispatch.md). The boot wiring of QEMU virt uses both: the test images
-`root-boot` and `dispatch` boot their root through the feature and enter it at
+`root-boot`, `dispatch` and `creation`
+boot their root through the feature and enter it at
 EL0. The default images boot no root yet, and the other test images that run
 processes at EL0 set them up themselves ([user execution](user-execution.md)).
-The feature creates no other process, endpoint or notification.
+The operations that create endpoints, notifications and child processes
+are in the same module and have a [document of their own](creation.md).
 
 ## Interface
 
@@ -88,7 +91,7 @@ Their value types are these:
 - `Step`: `CloneKernel` with the plan that copies the lower kernel set,
   `MapPage` with the plan of one page, or `Complete`.
 - `CreationError`: `RootSlots` and `InvalidState`, or the error of the
-  component that refused.
+  component that refused; the others are those of the [operations](creation.md).
 - `PROCESS_SLOT`, 0, and `THREAD_SLOT`, 1: the slots of the root's first two
   capabilities.
 
@@ -230,7 +233,7 @@ it gives `InvalidConfiguration`.
 
 ## Design
 
-- **One root, lent in parts.** In the module `creation` the three entries alone
+- **One root, lent in parts.** In the module `creation` the entries alone
   take the root. Each of them, like `KernelRoot::first_return`, lends the parts
   that it needs once, in one call. The functions below take
   parts, so each names what it can change. The pinned extraction tools also
@@ -239,7 +242,7 @@ it gives `InvalidConfiguration`.
   subset](../../conventions/provable-subset.md#constructs-the-tools-do-not-support)).
 - **Tables behind the root.** The root itself has 5,800 bytes. It borrows two
   structures by `&mut`: the context and the process of each thread with the
-  address space and the staging record of each process, 451,696 bytes, and the
+  address space and the staging record of each process, 496,576 bytes, and the
   records of the waits and calls, 235,536 bytes. The image keeps the root and
   both structures in statics: each structure is larger than the boot stack, and
   the first return to EL0 abandons that stack. They are two since the empty
@@ -284,19 +287,20 @@ it gives `InvalidConfiguration`.
 
 - `kernel/src/lib.rs`: `KernelRoot` with `new` and `first_return`, and
   `SlotTables` and `CallTables` with `empty`.
-- `kernel/src/creation.rs`: the entries `boot_root`, `acknowledge` and
-  `spawn_segment`, their value types and the error enumeration.
+- `kernel/src/creation.rs`: the entries `boot_root` and `acknowledge`, those
+  of the [operations](creation.md), their value types and the error enumeration.
 - `kernel/src/creation/root.rs`: the checks of the boot, its write sets and
   their write-back.
 - `kernel/src/creation/plans.rs`: the first plan, the plan of each page, and
   the end of the boot.
 - `kernel/src/creation/staging.rs`: the staging record with its cursor and the
-  plan of an image, and the writes into the tables of the kernel root. The body
-  of `spawn_segment` is part of the [load validation](dispatch.md).
+  plan of an image, and the writes into the tables of the kernel root. The
+  body of `spawn_segment` is part of the [load validation](dispatch.md).
 - `kernel/boards/qemu-virt/src/root.rs`: the boot wiring of QEMU virt, `boot`
   with the execution of the plans, and `first_return`. The file
   `kernel/boards/qemu-virt/examples/el0/kernel.rs` of the test images
-  `root-boot` and `dispatch` builds the kernel root and calls `boot`.
+  `root-boot`, `dispatch` and `creation` builds the kernel root and calls
+  `boot`.
 
 ## Verification
 
@@ -308,8 +312,9 @@ it gives `InvalidConfiguration`.
   refuse a call after the first write-back, for the write sets that stay. They
   replay the cases `cx-12.1` and `cx-12.2` of the [vector
   file](../../domains/objects-capabilities/creation/contract.md#legacy-test-vectors);
-  the other cases need the planned operations, so no comparison with the
-  specification reads the results yet. The tests of the core execute no plan.
+  the other cases are those of the [operations](creation.md), of
+  which ten are not answered yet, so no comparison with the specification
+  reads the results (planned). The tests of the core execute no plan.
   A test of the board crate of QEMU virt executes them on host memory: the
   tables then map the kernel and the pages of the root, each with its kind, and
   nothing else, and no page is writable and executable. The other tests of the
@@ -329,8 +334,8 @@ it gives `InvalidConfiguration`.
   three times on QEMU virt with one CPU, with the MMU on and the caches off. The
   image boots the root through the entries and enters EL0 on the tables that
   the plans made, with the scheduler dispatch of the root started and the timer
-  armed. The transcript must show ASID 1, both capabilities of the root
-  at their handles, the five self-checks that the root makes at EL0, and that
+  armed. The transcript must show ASID 1, the six self-checks that the root
+  makes at EL0, that of its two capabilities among them, and that
   the boot stack held at most 48 KiB
   ([testing](../../conventions/testing.md#entry-points)). The case shows the
   boot of one root from one small bundle; the limits, the charges and the
@@ -338,9 +343,8 @@ it gives `InvalidConfiguration`.
 - **Board.** None: no run on the Raspberry Pi 5 boots a root.
 - **Proofs.** The specification of the creation component and its statements
   are proved. That the code refines it is not: the target `creation` of
-  `verification/targets.json` is planned, and three of its nine roots exist, the
-  two entries of this feature and `spawn_segment`. Its proof is planned in the
-  [proof
+  `verification/targets.json` is planned, and eight of its nine roots exist,
+  the two entries of this feature among them. Its proof is planned in the [proof
   path](../../domains/objects-capabilities/creation/proof.md). Three cases of
   the [tool qualification](../../formal-verification.md#qualification) record
   that the pinned tools translate the shapes of the kernel root:
@@ -355,9 +359,9 @@ it gives `InvalidConfiguration`.
 
 ## Limitations
 
-- Only the test images `root-boot` and `dispatch` of QEMU virt boot their root
-  through the feature. The default images boot no root, and the Raspberry Pi 5
-  has no boot wiring for it.
+- Only the test images `root-boot`, `dispatch` and `creation` of
+  QEMU virt boot their root through the feature. The default images
+  boot no root, and the Raspberry Pi 5 has no boot wiring for it.
 - The boot wiring passes a constant as the root's limit of committed VM pages,
   256, which stands for `root_vm_pages` of the [VM
   part](../../domains/memory/vm/contract.md#configuration-and-the-page-pool) of
@@ -367,9 +371,7 @@ it gives `InvalidConfiguration`.
   its default, 510, is provisional.
 - The boot information names no capability yet: its capability table is empty.
   It is to name the root's two capabilities by their fixed handles (planned).
-- Of the seven operations that create endpoints, notifications and child
-  processes only `spawn_segment` has code. No operation begins a creation yet
-  (planned), so it stages nothing. The dispatch uses the records of the waits
+- The dispatch uses the records of the waits
   for `sleep`; those of the calls stay empty, since no operation makes a call
   yet (planned).
 - The root has two capabilities. The one to the device directory comes with the

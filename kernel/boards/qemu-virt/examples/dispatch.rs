@@ -4,10 +4,11 @@
 //!
 //! Feature: krepi.kernel.dispatch
 //!
-//! Its records before the entry to EL0 are those of `root-boot`. At each entry
-//! from EL0 the module `kernel` first checks the kernel root as the last
-//! transition left it and counts the entries by an `SVC`; the program asks for
-//! both around each call of its table. It ends with a user fault, for which the
+//! Its records before the entry to EL0 are those of `root-boot`. The module
+//! `kernel` counts the entries from EL0 by an `SVC` and gives the program, which
+//! asks around each call of its table, this number and whether the root still has
+//! its value of `TTBR0_EL1`, as the last transition left it.
+//! It ends with a user fault, for which the
 //! core halts, with the two records of the halt after the last self-check.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
@@ -27,6 +28,10 @@ mod memory;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 #[path = "common/stack.rs"]
 mod stack;
+
+// The capacity record of the image.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+use krepi_qemu_virt::object_table::DEFAULT_CAPACITIES as CAPACITIES;
 
 #[cfg(not(all(target_arch = "aarch64", target_os = "none")))]
 fn main() {}

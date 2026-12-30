@@ -1,6 +1,7 @@
 //! The kernel of the test images whose root the core dispatches, `root-boot`,
-//! whose header describes it, and `dispatch`: only they declare this module,
-//! from this file. Each boots the root program that has its name.
+//! whose header describes it, `dispatch` and `creation`: only they declare this
+//! module, from this file. Each boots the root program that has its name, on its
+//! capacity record `CAPACITIES`.
 //!
 //! Feature: krepi.kernel.root
 
@@ -9,30 +10,35 @@ use core::mem::MaybeUninit;
 use core::sync::atomic::{AtomicU64, Ordering};
 use core::{ptr, slice};
 
-use crate::common;
 use crate::el0::{self, Aligned, Boot, Call};
 use crate::stack::stack_depth;
+use crate::{CAPACITIES, common};
 use krepi_arch::exception::Frame;
 use krepi_arch::{cpu, percpu};
-use krepi_kernel::address_space::{Asids, Exception, ROOT_STACK_TOP, classify};
+use krepi_kernel::address_space::{Asids, Directory, Exception, ROOT_STACK_TOP, classify};
 use krepi_kernel::capabilities::Tables;
-use krepi_kernel::capabilities_rig;
 use krepi_kernel::creation::{Buffers, Process};
+use krepi_kernel::dispatch::{self, Cpu};
 use krepi_kernel::objects::{
     CapabilityEntry, ObjectError, ObjectSlot, ObjectTable, ProcessSlot, Storage,
 };
 use krepi_kernel::page_tables::{PhysRange, direct_address};
 use krepi_kernel::{CallTables, KernelRoot, SlotTables};
-use krepi_qemu_virt::object_table::{self, Carved, DEFAULT_CAPACITIES, FIRST_POOL};
+use krepi_qemu_virt::object_table::{self, Carved, FIRST_POOL};
 use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, uart};
 
 /// The deepest use of the stack that the self-check admits: 48 KiB of its
 /// 64 KiB.
 const STACK_LIMIT: u64 = 48 * 1024;
 
-/// The diagnostic operation that gives in `x0` the mask of the failed checks of
-/// [`state`] and in `x1` the number of the entries by an `SVC` so far.
+/// The diagnostic operation that gives in `x0` 0 if [`state`] holds, and else 1,
+/// and in `x1` the number of the entries by an `SVC` so far.
 const STATE: u64 = 0x800e;
+
+/// The diagnostic operation that gives in `x1` the numbers of the allocated slots
+/// of the pools of processes, threads, endpoints and notifications, each in 16
+/// bits, from bit 0 on, and 0 in `x0`.
+const COUNTS: u64 = 0x800f;
 
 /// The immediate of the `BRK` with which the program `dispatch` ends.
 const LAST_FAULT: u64 = 2;
@@ -74,6 +80,10 @@ static mut BUFFERS: MaybeUninit<Buffers> = MaybeUninit::zeroed();
 /// The process of the root and the value of `TTBR0_EL1` of its first return,
 /// which [`boot_root`] writes before that return.
 static mut STARTED: Option<(Process, u64)> = None;
+
+/// The directory of the boot bundle, which [`boot_root`] writes before that
+/// return and every later transition reads.
+static mut DIRECTORY: Option<Directory<'static>> = None;
 
 /// The number of the entries from EL0 by an `SVC`.
 static ENTRIES: AtomicU64 = AtomicU64::new(0);
@@ -130,7 +140,7 @@ fn kernel_root(
     carved: &Carved,
     table_pool: PhysRange,
 ) -> &'static mut KernelRoot<'static> {
-    let (record, capacities) = (DEFAULT_CAPACITIES, carved.capacities);
+    let (record, capacities) = (CAPACITIES, carved.capacities);
     let [
         processes,
         threads,
@@ -172,7 +182,8 @@ fn kernel_root(
 /// The Rust entry of the image, which `_start` calls once on CPU 0.
 #[unsafe(no_mangle)]
 extern "C" fn kernel_main() -> ! {
-    boot_root(el0::boot::<1>(env!("CARGO_BIN_NAME"), &BUNDLE.0))
+    let image = env!("CARGO_BIN_NAME");
+    boot_root(el0::boot_with::<1>(image, &BUNDLE.0, &CAPACITIES))
 }
 
 /// Builds the per-CPU record and the kernel root, boots the root and enters it.
@@ -204,7 +215,7 @@ fn boot_root(boot: Boot<1>) -> ! {
             "CASXI_PUBLISH start={start:#018x} pages={pages}\n"
         ))
     };
-    // SAFETY: the image calls it once, on CPU 0, after `el0::boot` turned the
+    // SAFETY: the image calls it once, on CPU 0, after `el0::boot_with` turned the
     // MMU on with the direct map, with every exception masked since the cold
     // entry; `parts` is what that boot gave, of its one bundle, whose table pool
     // and private allocation nothing else uses, and the kernel root has the
@@ -219,36 +230,42 @@ fn boot_root(boot: Boot<1>) -> ! {
         boot.plan.entry(),
         ttbr0 >> 48
     ));
-    let [own, thread, _] = state(kernel, process, ttbr0);
-    common::check("root-capabilities", &[own, thread]);
-    // SAFETY: only the boot CPU runs, and nothing has read the static yet.
-    unsafe { STARTED = Some((process, ttbr0)) };
+    let directory = &raw mut DIRECTORY;
+    // SAFETY: only the boot CPU runs, and nothing has read either static yet;
+    // no other code names the directory, so every later reference to it derives
+    // from this one, through which it is written once, before any of them.
+    let directory = unsafe {
+        STARTED = Some((process, ttbr0));
+        &mut *directory
+    };
+    let directory = directory.insert(boot.directory);
     irq::init();
     // SAFETY: the image calls it once, on CPU 0, the only CPU that runs, with
     // every exception masked since the cold entry; `root::boot` gave the process
     // its end and admitted its thread, and nothing has admitted another;
-    // `irq::init` ran above and `el0::boot` wrote the EL0 controls. The
+    // `irq::init` ran above and `el0::boot_with` wrote the EL0 controls. The
+    // directory is that of the bundle at the address beside it. The
     // slot tables of the kernel root are the static `SLOTS`. `kernel_base` is
     // the root of the lower kernel set, on which the boot wiring of memory
     // turned the MMU on.
-    unsafe { transition::first_return(kernel, buffers, boot.wired.kernel_base, process) }
+    unsafe {
+        transition::first_return(
+            kernel,
+            buffers,
+            directory,
+            boot.wired.bundle.start,
+            boot.wired.kernel_base,
+            process,
+        )
+    }
 }
 
-/// The checks of the kernel root between two transitions: that each of the two
-/// handles of the root names its process and its thread, and that a first
+/// The check of the kernel root between two transitions: that a first
 /// return would still get the value `ttbr0` of `TTBR0_EL1`, which the core gives
 /// only for a live process without a creation in progress.
-fn state(kernel: &mut KernelRoot<'static>, process: Process, ttbr0: u64) -> [bool; 3] {
+fn state(kernel: &mut KernelRoot<'static>, process: Process, ttbr0: u64) -> bool {
     let first = kernel.first_return(process, el0::CPU);
-    let same = first.is_some_and(|first| first.ttbr0 == ttbr0);
-    let (pool, slot, generation) = process.parts();
-    let caller = capabilities_rig::Process {
-        pool,
-        slot,
-        generation,
-    };
-    let [own, thread] = capabilities_rig::lookup_root(kernel, caller);
-    [own, thread, same]
+    first.is_some_and(|first| first.ttbr0 == ttbr0)
 }
 
 /// Writes the self-check of the depth of the boot stack, the last of a program.
@@ -258,26 +275,29 @@ fn check_stack() {
 }
 
 /// The Rust entry of an exception from EL0, which `__el0_entry` calls after it
-/// saved the root's registers into its context: the board crate executes it,
+/// saved the registers of the current thread: the board crate executes it,
 /// but for a call of the harness, which [`serve`] takes.
 #[unsafe(no_mangle)]
 extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
     // SAFETY: `__el0_entry` calls this function with the three arguments of the
     // entry and with every exception masked.
-    unsafe { transition::exception(vector, esr, far, |kernel| serve(kernel, vector, esr)) }
+    unsafe {
+        transition::exception(vector, esr, far, |kernel, cpu| {
+            serve(kernel, cpu, vector, esr)
+        })
+    }
 }
 
 /// Serves the entry from EL0 at `vector` with `esr` when it is a call of the
-/// harness, whose registers are in the saved context of the root's thread in
-/// `kernel`, and tells whether it was one. It first checks `kernel` as the last
-/// transition left it, for [`STATE`]. The fault that ends the program
-/// `dispatch` gets the last self-check here and its halt from the core.
+/// harness, whose registers are in the saved context of the current thread in
+/// `kernel`, and tells whether it was one. For [`STATE`] it checks `kernel` as the
+/// last transition left it, and for [`COUNTS`] it gives the use of the
+/// pools. The fault that ends the program `dispatch` gets the last self-check here
+/// and its halt from the core.
 ///
-/// The context is that of the thread that entered only while the root is the
-/// one process, with one thread and no creation in progress:
-/// `KernelRoot::first_return` gives the thread in the lowest slot of the
-/// process that it names, whichever entered, and none during a creation.
-fn serve(kernel: &mut KernelRoot<'static>, vector: u64, esr: u64) -> bool {
+/// The context is that of the thread that entered, the current thread of the CPU
+/// `cpu`, which `dispatch::running` gives.
+fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64) -> bool {
     // SAFETY: only the boot CPU runs, and `boot_root` wrote the static before
     // the first entry from EL0.
     let Some((process, ttbr0)) = (unsafe { STARTED }) else {
@@ -286,14 +306,18 @@ fn serve(kernel: &mut KernelRoot<'static>, vector: u64, esr: u64) -> bool {
     let exception = classify(vector, esr).map(|(exception, _)| exception);
     let svc = u64::from(exception == Some(Exception::Svc));
     let entries = ENTRIES.fetch_add(svc, Ordering::Relaxed) + svc;
-    let failed = common::failures(&state(kernel, process, ttbr0));
+    // `state` adds the CPU to the root's address space, so it runs only when asked.
+    let asks = dispatch::running(kernel, cpu).is_some_and(|current| current.context.x[8] == STATE);
+    let failed = u64::from(svc == 1 && asks && !state(kernel, process, ttbr0));
     if exception == Some(Exception::Breakpoint) && esr & 0xffff == LAST_FAULT {
         check_stack();
     }
-    let Some(root) = kernel.first_return(process, el0::CPU) else {
+    // No pool has more than 256 slots, so each number fits its 16 bits.
+    let counts = (dispatch::counts(kernel).into_iter().rev()).fold(0, |all, n| all << 16 | n);
+    let Some(current) = dispatch::running(kernel, cpu) else {
         return false;
     };
-    let x = &mut root.context.x;
+    let x = &mut current.context.x;
     let mut bytes = [0; 16];
     match el0::call(vector, esr, x, &mut bytes) {
         Some(Call::Check(name, mask)) => el0::report(name, mask),
@@ -302,6 +326,7 @@ fn serve(kernel: &mut KernelRoot<'static>, vector: u64, esr: u64) -> bool {
             common::finish()
         }
         Some(Call::Other) if x[8] == STATE => [x[0], x[1]] = [failed, entries],
+        Some(Call::Other) if x[8] == COUNTS => [x[0], x[1]] = [0, counts],
         Some(Call::Other) | None => return false,
     }
     true

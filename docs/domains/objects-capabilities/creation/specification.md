@@ -36,8 +36,8 @@ and compose the specifications of the [objects](../objects/specification.md),
 [context](../../boot-platform/context/specification.md) components
 ([Dependencies](#dependencies)). The [proof path](proof.md) plans the proof of
 the code against this specification, as the planned target `creation`. The
-module `creation` of the core holds the entries `boot_root`, `acknowledge` and
-`spawn_segment`; its other entries are planned.
+module `creation` of the core holds eight of the nine entries;
+`spawn_commit` is planned.
 
 This page describes the modules of the state machine: the errors, their places
 and the packed registers; the layer in which a creation fills the entries of
@@ -1104,7 +1104,7 @@ column names. The carriers are these:
   [VM](../../memory/vm/specification.md) components.
 - **The host tests** and **the QEMU tests**: those of the [testing
   obligations](contract.md#testing-obligations): the host tests of the boot
-  of the root, with the module, and the others with the operations (planned).
+  of the root, with the module, and the others with the operations.
 - **The boot on QEMU virt** and **the run on the Pi 5**: the boot of the root
   by the boot wiring, in the test image `root-boot`, and its run on the 8 GB
   board (planned).
@@ -1158,7 +1158,7 @@ names, and "the orders" their witnesses `<entry>Order`.
 
 | Sentence | Governed by | Witnesses | Tests | Vectors | Carried elsewhere |
 | --- | --- | --- | --- | --- | --- |
-| 1. The sequence of `spawn_begin`, one to `image_segments` segments, at most four grants and `spawn_commit`, with `spawn_abort`, all in registers | `ErrorsAsListed`, `CommitRechecks`, `State.WellFormed` and `State.PlanWithin` for the bounds | The successes | `StagingsAccepted` | None | Which register holds which argument: the ABI inventory, which holds `spawn_segment` and is to hold the others (planned) |
+| 1. The sequence of `spawn_begin`, one to `image_segments` segments, at most four grants and `spawn_commit`, with `spawn_abort`, all in registers | `ErrorsAsListed`, `CommitRechecks`, `State.WellFormed` and `State.PlanWithin` for the bounds | The successes | `StagingsAccepted` | None | Which register holds which argument: the ABI inventory, which holds all but `spawn_commit` (planned) |
 | 2. At most one creation is staged for a process, and it holds no slot, page or ASID | The type of `State.records`; `WritesWithinKeys`, `OthersProject`, `OthersProjectLedger`, `State.StagingOfLive` | `spawnBeginStaged` | `StagingsRejected` | None | - |
 | 3. The commit makes again the checks whose outcome can have changed, and creates the child and its thread in one write set, admitted and alive | `CommitRechecks`; `SpawnCommitProjects`, `SpawnCommitProjectsLedger`; `ChildStartsWithGiven`, `State.ThreadsPaired`, `State.ChildrenLinked` | The four `commitRecheck...` | `StagingsAccepted`, `StagingsRejected` | None | That the code makes one write set: the refinement |
 | 4. Criterion: a second `spawn_begin` is `Staged`, and every other call without a staging `NotStaged` | `ErrorsAsListed` | `spawnBeginStaged` and the four `...NotStaged` | `StagingsRejected` | None | - |
@@ -1270,9 +1270,8 @@ names, and "the orders" their witnesses `<entry>Order`.
   scheduler, the address spaces and the dispatch belongs to the proof of
   object lifetimes, waits and sequential composition, by release 0.2.
 - The numbers of the operations, their registers and the values of the classes
-  come from the ABI inventory, which is to hold each operation with its code
-  (planned), and the entries of the directory from
-  the [boot
+  come from the ABI inventory, which holds all but `spawn_commit`
+  and the classes (planned), and the entries of the directory from the [boot
   bundle](../../memory/address-space/contract.md#boot-bundle-directory).
 - The vectors come from the prototype tree at the commit of the contract's
   [legacy test vectors](contract.md#legacy-test-vectors).

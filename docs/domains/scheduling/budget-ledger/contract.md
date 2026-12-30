@@ -152,7 +152,7 @@ a call, the creation and the reap of a process are composed by the
 scheduler and by `ipc`, `creation` and `lifecycle`, and each entry of this
 page gives only the checks and the writes of its own part.
 
-Three functions of `ledger.rs` that other modules call are no entries, and
+Five functions of `ledger.rs` that other modules call are no entries, and
 no roots of the target. `ledger::charge_if` takes a `ledger::Charge`, the
 thread that ran, the owner of the context of its dispatch and the start of
 the interval, or none: for a charge it has the checks, the writes and the
@@ -167,6 +167,11 @@ root on the root flag (`AdmissionRejected`), without a thread and without a
 write: the boot of the root makes it before its first write
 ([the boot of the root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)).
 `admit` keeps its own comparison of the flag.
+`ledger::check_amounts` and `ledger::check_holdings` make the checks
+of `admit` on the form of the amounts (`InvalidConfiguration`)
+and on each amount against the holding of the creator (`AdmissionRejected`),
+with the functions of `admit`, without the new thread and without
+a write; the commit of a child is to call them before its first write (planned).
 
 The ledger of each CPU is in the per-CPU record of the architecture crate.
 Finding the record of the executing CPU and masking its
@@ -856,6 +861,8 @@ threads of a chain of loans. No lock order is stated here.
   otherwise; a thread that has received a holding of a lower class admits
   a thread of that class from it; and the release returns every holding of
   each class to the creator.
+- `check_amounts` and `check_holdings` give for each case of the carving by
+  class what `admit` gives for a new thread, and change nothing.
 - Conservation: a property test admits and releases threads in a tree of
   processes of every class, among them creators that give their whole own
   budget away and creators that give holdings of lower classes to threads
@@ -887,7 +894,7 @@ threads of a chain of loans. No lock order is stated here.
 - QEMU tests: the boot of QEMU virt with its platform parameters passes
   `Ledger::new`, and a thread that spins from EL0 is charged by the
   scheduler's preemption, through the test composition `scheduling_rig`
-  until the creation operations exist.
+  until that thread is one of a child that its image creates from EL0 (planned).
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under test
   ([testing](../../../conventions/testing.md#independent-evidence)).
@@ -906,8 +913,10 @@ these either: `charge_if` and `check_loan_depth`, with the functions of
 with the functions `commit` and `write_back` of `copies.rs`, by the
 write-back that `ipc::receive` makes itself, and `Ledger::discard`, with the
 functions `discard` and `forget` of `copies.rs`, by the discard of
-`IpcCopies::finish`. `ledger::check_root_flag`, which the boot of the root
-calls and no entry reaches, has a row that the composition carries. An entry
+`IpcCopies::finish`. `ledger::check_root_flag`, `ledger::check_amounts` and
+`ledger::check_holdings`, which no entry of this page reaches, have rows that
+the composition carries; that of `admission.rs` is for the functions that the
+last two call, `check_amounts` and `check_holdings`, alone. An entry
 that a later contract adds to the ledger beyond the entries of this
 page is an open obligation of the contract that adds it, carried by the
 proof of object lifetimes, waits and sequential composition, by release 0.2.
@@ -921,6 +930,9 @@ for that record, and the lending of the ledger is the row below.
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
 | `kernel/src/ledger.rs#check_root_flag` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger.rs#check_amounts` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger.rs#check_holdings` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ledger/admission.rs` | `code` | Reads (the functions `check_amounts` and `check_holdings` alone: the target `budget-ledger` proves the others) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/arch/src/percpu.rs#Cpu::ledger_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 
 ## Legacy test vectors

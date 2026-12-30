@@ -393,7 +393,10 @@ fn the_steps_remove_a_tree_in_post_order() {
 
 /// The walk of a step reaches the end of a chain of [`MAX_DEPTH`]
 /// capabilities, the deepest that a target has below it, and each of them is in
-/// the subtree of the target.
+/// the subtree of the target. After each call the object has the capabilities
+/// that are left, and a handle gives that it is pending or that its slot is
+/// empty; after the last the target derives into a slot of the chain, at the next
+/// generation.
 #[test]
 fn a_chain_of_the_largest_depth_goes_from_its_end() {
     let mut store = Store::new(RECORD);
@@ -410,11 +413,22 @@ fn a_chain_of_the_largest_depth_goes_from_its_end() {
     for left in [16, 12, 8, 4, 0] {
         let result = if left == 0 { Complete } else { Again };
         assert_eq!(call(&mut bench, a, target), result);
+        assert_eq!(bench.count(thread), Ok(left + 1));
         for number in 1..=16 {
-            let entry = bench.entry(link(number).0.slot, number as u32);
+            let (holder, link) = link(number);
+            let entry = bench.entry(holder.slot, number as u32);
             assert_eq!(entry.state == EntryState::Usable, number <= left);
+            let error = match number <= left {
+                true => CapabilityError::RevocationPending,
+                false => CapabilityError::NoCapability,
+            };
+            let found = bench.lookup(holder, link, ObjectKind::Thread, Rights::OBSERVE);
+            assert_eq!(found.err(), Some(error), "{number} of {left}");
         }
     }
+    let found = bench.lookup(a, target, ObjectKind::Thread, Rights(ALL as u8));
+    assert_eq!(found.map(|found| found.object), Ok(thread));
+    assert_eq!(bench.child(a, target, ALL, 2, 0), handle(2, 2));
 }
 
 /// The endpoint of two capabilities that one step deletes is released once,

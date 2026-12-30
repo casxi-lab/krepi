@@ -4,10 +4,9 @@
 //! one module per component, in the provable Rust subset. The architecture
 //! crate and the board crates call its `pub` entries, the rows of the entry
 //! tables of the component contracts, and build the kernel root; everything
-//! else is `pub(crate)`. The
-//! modules `capabilities_rig`, `scheduling_rig` and `ipc_rig`, whose functions
-//! are rows of the tables of the capabilities, of the scheduler and of ipc,
-//! compose entries for the calls that test images make at EL1, without the
+//! else is `pub(crate)`. The modules `scheduling_rig` and `ipc_rig`, whose
+//! functions are rows of the tables of the scheduler and of ipc, compose
+//! entries for the calls that test images make at EL1, without the
 //! composers of the core. The core defines no callback for a hardware action:
 //! an entry that changes hardware state returns a plan, which the architecture
 //! crate carries out.
@@ -21,7 +20,8 @@
 //! parts of it by reference. Its fields are `pub(crate)`: a board crate
 //! builds the root and passes it on, and of its parts gets only what
 //! [`KernelRoot::first_return`] gives for the first return of the root to
-//! EL0, the saved context of a thread and a value of `TTBR0_EL1`.
+//! EL0, the saved context of a thread and a value of `TTBR0_EL1`, and what
+//! [`dispatch::running`] and [`dispatch::counts`] give a test image.
 //!
 //! The core depends on no crate, forbids `unsafe` code and is `no_std`
 //! without a condition, so the same code builds for the host, where its
@@ -31,7 +31,6 @@
 
 pub mod address_space;
 pub mod capabilities;
-pub mod capabilities_rig;
 pub mod context;
 pub mod creation;
 pub mod dispatch;
@@ -65,10 +64,10 @@ pub(crate) const THREADS: usize = MAX_THREADS;
 pub(crate) const PROCESSES: usize = MAX_ASIDS;
 
 /// The endpoint slots for which the tables of `ipc` have a record.
-const ENDPOINTS: usize = 256;
+const ENDPOINTS: usize = ipc::RECORDS;
 
 /// The notification slots for which the tables of `waits` have a record.
-const NOTIFICATIONS: usize = 256;
+const NOTIFICATIONS: usize = waits::NOTIFICATIONS;
 
 /// The kernel root: the state that the entries of the core share, without that
 /// of one CPU, such as its ledger. It is neither `Clone` nor `Copy`.
@@ -251,9 +250,9 @@ impl<'a> KernelRoot<'a> {
     /// reference that does not resolve, for a process without an address space,
     /// a thread or a segment of the table pool, as before the boot of the root,
     /// and for one whose creation has not given its result. The boot wiring
-    /// composes the first return of the root with it, and the test images
-    /// `root-boot` and `dispatch` find the context of the root's thread with it;
-    /// it is no entry of a component, and it gives no other part of the root.
+    /// composes the first return of the root with it, and the test images that
+    /// the core dispatches check the root with it; it is no entry of a component,
+    /// and it gives no other part of the root.
     pub fn first_return(&mut self, process: Process, cpu: u32) -> Option<FirstReturn<'_>> {
         let (pool, slot, generation) = process.parts();
         let process = ObjectRef {

@@ -6,7 +6,12 @@
 //! compiler cannot refuse this: the
 //! objects component keeps the entries without a meaning and `capabilities`
 //! gives them theirs, so what lies between the two is visible in the whole
-//! crate.
+//! crate. A rename of the two types, a path to one of the functions through any
+//! type and a macro, which would hide a name, are refused as well.
+//!
+//! The search does not see what a new function of the two modules passes on for
+//! its caller, nor production code in a file that it does not read, such as one
+//! with the name `tests`. These are left to review.
 //!
 //! Feature: krepi.kernel.capabilities
 
@@ -16,17 +21,25 @@ use std::string::{String, ToString};
 
 /// The names that only the two modules use, `set_record` also `creation`,
 /// each as the tokens of its use: a
-/// method call or a path of its type, the field, or the type of an entry.
-const NAMES: [&[&str]; 8] = [
+/// method call or a path of its type, the field, or the type of an entry; and
+/// what would hide one of them.
+const NAMES: [&[&str]; 10] = [
     &["set_entry"],
     &["set_capability_count"],
     &[".", "set_record"],
     &["WriteSet", ":", ":", "set_record"],
     &[".", "entries", "("],
-    &["ObjectTable", ":", ":", "entries"],
+    &[":", ":", "entries"],
     &[".", "words"],
     &["CapabilityEntry"],
+    // A type under another name.
+    &["WriteSet", "as"],
+    &["ObjectTable", "as"],
 ];
+
+/// The name by which a source defines a macro. No production source has it, the
+/// two modules among them: a use of the macro elsewhere would show no name.
+const MACRO: &[&str] = &["macro_rules"];
 
 /// The one of the names that `creation` uses as well: the method call that
 /// replaces the copy of a quota record.
@@ -102,6 +115,12 @@ fn module(path: &str) -> &str {
 fn refused(path: &str, tokens: &[String]) -> Option<String> {
     let allowed = |name| module(path) == "creation" && name == OF_CREATION;
     let mut used = NAMES.into_iter().filter(|name| names(tokens, name));
+    // A path through any type, such as `Self`, an alias or `<T as Trait>::Type`. The
+    // ledger and the scheduler have functions of this name in modules `copies`.
+    let foreign = |w: &[String]| w[0] != "copies" && w[1..] == [":", ":", "set_record"];
+    if tokens.windows(4).any(foreign) {
+        return Some("::set_record".to_string());
+    }
     used.find(|name| !allowed(*name)).map(|name| name.concat())
 }
 
@@ -147,6 +166,9 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
     let mut tokens_of_own = Vec::new();
     for (path, text) in &own {
         tokens_of_own.extend(tokens_of(path, text));
+    }
+    for (path, text) in own.iter().chain(&others) {
+        assert!(!names(&tokens_of(path, text), MACRO), "{path}");
     }
     for function in ["set_entry", "set_capability_count", "set_record", "entries"] {
         assert!(names(&tokens_of_own, &["fn", function]), "{function}");
@@ -209,6 +231,31 @@ fn a_name_is_found_in_the_code_alone() {
             "{shown}"
         );
     }
+}
+
+/// The three ways around a name: a type under another name, a path through another
+/// type and a macro. A path of the scheduler or of the ledger to their own
+/// functions, a comparison and a conversion of a value are none.
+#[test]
+fn a_name_behind_another_is_refused() {
+    let tokens = |source| tokens(source).expect("no refusal");
+    for (name, source) in [
+        ("WriteSetas", "use crate::objects::WriteSet as W;"),
+        ("ObjectTableas", "use objects::{ObjectTable as T, Pool};"),
+        ("::set_record", "<WriteSet>::set_record(b, key, r)"),
+        ("::set_record", "Self::set_record(self, key, r)"),
+        ("::set_record", "<T as Of>::Set::set_record(b, key, r)"),
+        ("::entries", "<ObjectTable>::entries(t)"),
+        ("::entries", "ObjectTable::<'_>::entries(t)"),
+        ("::entries", "Self::entries(t)"),
+    ] {
+        let found = refused("vm.rs", &tokens(source));
+        assert_eq!(found.as_deref(), Some(name), "{source}");
+    }
+    let source = "macro_rules! put { ($b:expr, $f:ident) => { $b.$f(key, r) } }";
+    assert!(names(&tokens(source), MACRO));
+    let source = "copies::set_record(l, 1, r); a > entries; WriteSet::empty(); slot as usize";
+    assert_eq!(refused("vm.rs", &tokens(source)), None);
 }
 
 /// Each source that the search cannot read is refused by its own name, and

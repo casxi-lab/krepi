@@ -1,17 +1,21 @@
-//! The creation of processes: the boot of the root, the round trip of the
-//! plans that fill the lower tables of a new process, and the staging of a
-//! segment of an image.
+//! The creation of endpoints and notifications, the staging of a child process,
+//! the boot of the root, and the round trip of the plans that fill the lower
+//! tables of a new process.
 //!
+//! Feature: krepi.kernel.creation
 //! Feature: krepi.kernel.root
 //!
+//! [`create_endpoint`] and [`create_notification`] create an object with its
+//! first capability. [`spawn_begin`], [`spawn_segment`], [`spawn_grant`] and
+//! [`spawn_abort`] change what the staging record of their caller holds: the
+//! image with its plan, the two slots of the creator's table, the masks of the
+//! fixed slots, the shares and the grants. The commit of a child is planned.
 //! [`boot_root`] creates the root process with its thread and gives the first
 //! plan of its lower tables; the caller executes each plan and calls
 //! [`acknowledge`], which gives the next one and, after the last, the result.
 //! At any error of either the caller stops the boot and calls neither again.
 //! Between two calls the staging record of the process holds the cursor, the
-//! page whose plan comes next. [`spawn_segment`] adds a segment to the plan
-//! that the staging record of its caller holds. The other operations of the
-//! contract, which create a child, an endpoint or a notification, are planned.
+//! page whose plan comes next.
 //!
 //! The module composes the entries of the components below it, so its entries
 //! take the kernel root by `&mut`; the ledger, the run queues and the
@@ -20,11 +24,12 @@
 //! one call. An entry does no more with the root than lend its parts, once
 //! and in one call; every other function takes the parts that it uses, never
 //! the root. The checks of an entry come before its first write. Each write
-//! set is written back by this module, the buffer first and then the counts of
-//! the capability tables, the copies of the ledger and of the scheduler and
-//! the tables of the root, or discarded with every copy. The plan of a staging
-//! record is no part of a write set: `spawn_segment` writes it after the
-//! write-back.
+//! set but those of `create_endpoint` and `create_notification`, which the
+//! dispatch ends, is written back by this module, the buffer first and then the
+//! counts of the capability tables, the copies of the ledger and of the
+//! scheduler and the tables of the root, or discarded with every copy. What a
+//! staging record holds is no part of a write set: the four staging entries
+//! write it after the write-back.
 //!
 //! State:
 //!
@@ -68,9 +73,12 @@
     clippy::too_many_arguments
 )]
 
+mod checks;
+mod create;
 mod plans;
 mod root;
 mod segments;
+mod spawn;
 mod staging;
 
 #[cfg(test)]
@@ -80,9 +88,11 @@ pub(crate) use staging::Staging;
 
 use crate::KernelRoot;
 use crate::address_space::{
-    AddressSpaceError, PageSource, RootMapping, RootPlan, SEGMENT_PAGES, TABLES_PER_SPACE,
+    AddressSpaceError, Directory, PageSource, RootMapping, RootPlan, SEGMENT_PAGES,
+    TABLES_PER_SPACE,
 };
-use crate::capabilities::CapabilityError;
+use crate::capabilities::{CapabilityError, Handle};
+use crate::ipc::{IpcCopies, IpcError};
 use crate::ledger::{Ledger, LedgerError};
 use crate::loader;
 use crate::objects::{Audit, FaultPoint, ObjectError, ObjectRef, WriteSet};
@@ -97,6 +107,10 @@ pub const PROCESS_SLOT: u64 = 0;
 /// its capability to its thread.
 pub const THREAD_SLOT: u64 = 1;
 
+/// `SPAWN_GRANTS`, 4: the capabilities that a creation stages for its child at
+/// most, beside those of the two fixed slots.
+pub(crate) const SPAWN_GRANTS: usize = 4;
+
 /// A page, 4 KiB.
 const PAGE_SIZE: u64 = 0x1000;
 
@@ -107,10 +121,26 @@ pub enum CreationError {
     /// A capability table with fewer slots than the root has fixed ones.
     RootSlots,
     /// An `acknowledge` whose process has no cursor, or storage of the lower
-    /// tables without the segment of the process. `spawn_segment` gives it only
-    /// for a result that the step of a segment does not have, so no call gets
-    /// it there.
+    /// tables without the segment of the process. A staging entry gives it only
+    /// for a result that its step does not have, so no call gets it there.
     InvalidState,
+    /// A bit of a packed register outside its fields.
+    ReservedBits,
+    /// The same slot of the creator's table for the child and for its thread.
+    SameSlot,
+    /// An index of the directory of the boot bundle that names no image.
+    NoImage,
+    /// A creation right to another process than the caller.
+    NotOwnProcess,
+    /// A `spawn_begin` of a caller whose staging record is not empty.
+    Staged,
+    /// A `spawn_grant` or a `spawn_abort` of a caller without a staged creation.
+    /// `spawn_segment` gives the error of this name of the loading component.
+    NotStaged,
+    /// A grant for a fixed slot or for the slot of a staged grant.
+    SlotTaken,
+    /// A grant beside [`SPAWN_GRANTS`] staged ones.
+    GrantsFull,
     /// An error of the objects component.
     Object(ObjectError),
     /// An error of the capabilities component.
@@ -125,6 +155,12 @@ pub enum CreationError {
     Table(TableError),
     /// An error of the loading component.
     Loader(loader::Error),
+    /// An error of the module `ipc` in the write phase, which the checks of an
+    /// endpoint exclude.
+    // The type of the error is private to the core, as its module is; the board
+    // matches the variant without naming what it holds.
+    #[allow(private_interfaces)]
+    Ipc(IpcError),
 }
 
 /// The write-set buffer and the audit counters of one CPU, which the entries of
@@ -143,7 +179,7 @@ pub struct Buffers {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Process {
     /// The reference.
-    reference: ObjectRef,
+    pub(crate) reference: ObjectRef,
 }
 
 impl Process {
@@ -201,6 +237,25 @@ impl<'s> Segments<'s> {
             kernel_base,
             bits,
         }
+    }
+}
+
+/// The boot bundle as an operation reads it: its directory and its physical
+/// base, which the board lends for one call.
+pub struct Images<'s> {
+    /// The directory, with the bundle that it describes.
+    directory: &'s Directory<'s>,
+    /// The physical base of the bundle.
+    // Read by the commit of a child, which is planned.
+    #[allow(dead_code)]
+    base: u64,
+}
+
+impl<'s> Images<'s> {
+    /// `Images::new(directory, base)`: the boot bundle for one call. It checks
+    /// nothing.
+    pub fn new(directory: &'s Directory<'s>, base: u64) -> Images<'s> {
+        Images { directory, base }
     }
 }
 
@@ -358,6 +413,115 @@ pub fn acknowledge<'s>(
     )
 }
 
+/// `create_endpoint(create, thread, slot)`, on the copies: an endpoint of the
+/// process `caller`, bound to the thread of its capability `thread`, with its
+/// first capability, which has every right of the kind, in the slot of the table
+/// of the caller. It gives the handle of that capability. It checks in this
+/// order: the slot is below `capability_slots` (`InvalidSlot`); `create` names a
+/// process with CREATE and `thread` a thread with CONTROL, where of two errors
+/// that of the earlier place decides, resolution before rights before object
+/// state, and at the same place that of `create`; the process of `create` is the
+/// caller (`NotOwnProcess`); the slot holds no capability (`SlotOccupied`) and
+/// has not retired (`GenerationExhausted`); and the quota of the caller
+/// (`QuotaExceeded`) and the ordinary range of the pool (`PoolExhausted`) have
+/// room for an endpoint. Its write set has 4 items. The dispatch ends it: the
+/// entry writes nothing back, and leaves the copies also after an error.
+pub(crate) fn create_endpoint(
+    root: &mut KernelRoot<'_>,
+    copies: &mut IpcCopies,
+    buffer: &mut WriteSet,
+    caller: ObjectRef,
+    create: Handle,
+    thread: Handle,
+    slot: u64,
+) -> Result<Handle, CreationError> {
+    create::endpoint(
+        &mut root.objects,
+        root.capacities,
+        root.first_pool,
+        &mut root.capabilities,
+        copies,
+        buffer,
+        caller,
+        create,
+        thread,
+        slot,
+    )
+}
+
+/// `create_notification(create, slot)`, on the copies: a notification of the
+/// process `caller` with its first capability, by the checks of
+/// [`create_endpoint`] without those of the thread, on the quota and the pool of
+/// notifications. It gives the handle of that capability. Its write set has 4
+/// items, which the dispatch ends in the same way. The word and the queues of the
+/// new notification need no write: the module `waits` reads what an earlier
+/// object of the slot left as cleared.
+pub(crate) fn create_notification(
+    root: &mut KernelRoot<'_>,
+    buffer: &mut WriteSet,
+    caller: ObjectRef,
+    create: Handle,
+    slot: u64,
+) -> Result<Handle, CreationError> {
+    create::notification(
+        &mut root.objects,
+        root.capacities,
+        root.first_pool,
+        &mut root.capabilities,
+        buffer,
+        caller,
+        create,
+        slot,
+    )
+}
+
+/// `spawn_begin(create, slots_and_masks, page_shares, object_shares, image)`:
+/// stages the creation of a child of the process `caller` from the image at the
+/// index `image` of the directory of `images`. The registers hold, from bit 0
+/// on: `slots_and_masks` the slots of the table of the caller for the child and
+/// for its thread, 16 bits each, and the rights of the child to itself and to its
+/// thread, 5 bits each; `page_shares` the shares of committed VM pages and of
+/// private pages of loaded images, 32 bits each; and `object_shares` those of
+/// child processes, endpoints and notifications, 21 bits each. It checks in this
+/// order: every other bit is 0 (`ReservedBits`); both slots are below
+/// `capability_slots` (`InvalidSlot`) and differ (`SameSlot`); the rights to the
+/// thread have no bit 4 (`InvalidRights`); a fixed slot of the child that gets
+/// rights is below `capability_slots` (`InvalidSlot`); `create` names a process
+/// with CREATE, and the index an image (`NoImage`, between the errors of the
+/// resolution of `create` and the others of its lookup); that process is the
+/// caller (`NotOwnProcess`); its staging record is empty (`Staged`); the slot for
+/// the child and then that for its thread are free, as for an endpoint; and its
+/// quota has room for the shares, with 1 child process more for the child itself
+/// (`QuotaExceeded`). It ends its write set, 1 item, itself, and after any error
+/// the record is as it was.
+pub(crate) fn spawn_begin(
+    root: &mut KernelRoot<'_>,
+    buffers: &mut Buffers,
+    images: Images<'_>,
+    caller: ObjectRef,
+    create: Handle,
+    slots_and_masks: u64,
+    page_shares: u64,
+    object_shares: u64,
+    image: u64,
+) -> Result<(), CreationError> {
+    spawn::begin(
+        &mut root.objects,
+        root.capacities,
+        &root.capabilities,
+        root.slots,
+        buffers,
+        images,
+        caller,
+        create,
+        slots_and_masks,
+        page_shares,
+        object_shares,
+        image,
+        FaultPoint::NONE,
+    )
+}
+
 /// `spawn_segment(offset, file_bytes, address, memory_bytes, flags)`: adds the
 /// segment of these five arguments to the plan that the process `caller` has
 /// staged. The checks are those of the step of a segment of
@@ -393,4 +557,51 @@ pub(crate) fn spawn_segment(
         segment,
         FaultPoint::NONE,
     )
+}
+
+/// `spawn_grant(source, rights, slot)`: adds to the creation that the process
+/// `caller` has staged a copy of its capability `source`, with the rights, into
+/// the slot of the table of the child. It checks in this order: the rights are a
+/// mask of the bits 0 to 4 that is not 0 (`InvalidRights`); the slot is below
+/// `capability_slots` (`InvalidSlot`); `source` names a capability of any kind
+/// with GRANT and the rights, by
+/// [`Tables::check_source`](crate::capabilities::Tables::check_source); a
+/// creation is staged (`NotStaged`); the slot is neither a fixed one nor that of
+/// a staged grant (`SlotTaken`); fewer than [`SPAWN_GRANTS`] grants are staged
+/// (`GrantsFull`); and the path of the copy is not too long (`DepthExceeded`). It
+/// ends its write set, 1 item, itself, and after any error the record is as it
+/// was.
+pub(crate) fn spawn_grant(
+    root: &mut KernelRoot<'_>,
+    buffers: &mut Buffers,
+    caller: ObjectRef,
+    source: Handle,
+    rights: u64,
+    slot: u64,
+) -> Result<(), CreationError> {
+    spawn::grant(
+        &mut root.objects,
+        root.capacities,
+        &root.capabilities,
+        root.slots,
+        buffers,
+        caller,
+        source,
+        rights,
+        slot,
+        FaultPoint::NONE,
+    )
+}
+
+/// `spawn_abort()`: empties the staging record of the process `caller`, which
+/// has staged a creation (`NotStaged`), its only check. It takes no handle, so a
+/// caller that has lost its creation right still discards what it has staged. It
+/// ends its write set, 1 item, itself.
+pub(crate) fn spawn_abort(
+    root: &mut KernelRoot<'_>,
+    buffers: &mut Buffers,
+    caller: ObjectRef,
+) -> Result<(), CreationError> {
+    let (objects, slots) = (&mut root.objects, &mut *root.slots);
+    spawn::abort(objects, slots, buffers, caller, FaultPoint::NONE)
 }

@@ -18,6 +18,8 @@
 //! write-set buffer of the CPU. Every entry makes all its checks before its
 //! first write and returns the first error of its order; a refused entry
 //! changes no field of the record, no scheduling state and no budget record.
+//! `check_class` is no entry: it makes one check of `admit` alone, takes no
+//! write-set buffer and writes nothing.
 //!
 //! The state of the component, as the contract's state fields classify it:
 //!
@@ -347,6 +349,27 @@ pub(crate) fn admit(
         class,
         ceiling,
     )
+}
+
+/// `check_class(creator, class, ceiling, now)`: the check that `admit` makes
+/// of the class and the ceiling of a new thread, for a caller that makes it
+/// before its own first write: it resolves the creator, and the class and
+/// the ceiling are not above the class of the creator, as `admit` takes it
+/// (`AdmissionRejected`). It names no new thread and writes nothing.
+// Called by the commit of a child in the module creation, which is planned.
+#[allow(dead_code)]
+pub(crate) fn check_class(
+    queues: &RunQueues,
+    ledger: &Ledger,
+    table: &ObjectTable<'_>,
+    creator: ObjectRef,
+    class: Class,
+    ceiling: Class,
+    now: u64,
+) -> Result<(), SchedulerError> {
+    let creator_slot = table.resolve(creator, ObjectKind::Thread);
+    let credit = ledger::available(ledger, table, creator, now);
+    readiness::check_class(queues, creator, creator_slot, credit, class, ceiling)
 }
 
 /// `enqueue(thread, now)`: the readiness of a blocked thread whose wait the

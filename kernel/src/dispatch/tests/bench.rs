@@ -183,19 +183,22 @@ impl Bench {
     /// Calls `entry` and checks the address space of a return, that of the process
     /// of its thread.
     pub(super) fn enter(&mut self, event: Event, now: u64) -> Given {
+        let images = self.fixture.images();
         self.on(|root, cpu| {
             let first = root.slots.contexts.as_ptr().addr();
             let processes = root.slots.processes;
-            given(entry(root, cpu, event, now), first, &processes)
+            let transition = entry(root, cpu, Lent { images }, event, now);
+            given(transition, first, &processes)
         })
     }
 
     /// The same with the fault-injection point of the operation armed.
     pub(super) fn enter_at_fault(&mut self, event: Event, now: u64) -> Given {
+        let images = self.fixture.images();
         self.on(|root, cpu| {
             let first = root.slots.contexts.as_ptr().addr();
             let (processes, point) = (root.slots.processes, FaultPoint::armed());
-            let transition = entry::transition(root, cpu, event, now, point);
+            let transition = entry::transition(root, cpu, Lent { images }, event, now, point);
             given(transition, first, &processes)
         })
     }

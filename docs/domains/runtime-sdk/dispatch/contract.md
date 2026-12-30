@@ -137,13 +137,15 @@ are listed in [Rights](#rights). The first row holds constants.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `dispatch::VERSION`, `loader::IMAGE_BASE`, `IMAGE_END`, `MAX_WINDOW_PAGES`, `MAX_SEGMENTS` and `MAX_BUNDLE_PAGES` | Constants, host-testable | The entries of this page; the operations of the module `creation` that begin and commit a child (planned), for the image window and the segments of a plan; the ABI crate `krepi-abi`, which gives the version and `IMAGE_BASE` to EL0 | None | [Operation numbers and versions](#operation-numbers-and-versions), [The image window](#the-image-window), [Loading configuration](#loading-configuration) |
-| `dispatch::entry`, with the value types `dispatch::Cpu`, `Working`, `Event`, `Transition` and `ReturnPlan`, and `dispatch::Pending` (planned) | Write entry, host-testable; composes the entries of other components and, planned, gives plans | The module `transition` of the QEMU virt board crate, for `el0_dispatch` of the test images `root-boot` and `dispatch`: at each exception taken from EL0, at an interrupt that is pending before a return, that of the first return of the root among them, and at the wake of an idle CPU; `el0_dispatch` of every other image that enters EL0 (planned) | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
+| `dispatch::VERSION`, `loader::IMAGE_BASE`, `IMAGE_END`, `MAX_WINDOW_PAGES`, `MAX_SEGMENTS` and `MAX_BUNDLE_PAGES` | Constants, host-testable | The entries of this page; the operations of the module `creation` that begin and, planned, commit a child, for the image window and the segments of a plan; the ABI crate `krepi-abi`, which gives the version and `IMAGE_BASE` to EL0 | None | [Operation numbers and versions](#operation-numbers-and-versions), [The image window](#the-image-window), [Loading configuration](#loading-configuration) |
+| `dispatch::entry`, with the value types `dispatch::Cpu`, `Lent`, `Working`, `Event`, `Transition` and `ReturnPlan`, and `dispatch::Pending` (planned) | Write entry, host-testable; composes the entries of other components and, planned, gives plans | The module `transition` of the QEMU virt board crate, for `el0_dispatch` of the test images `root-boot`, `dispatch` and `creation`: at each exception taken from EL0, at an interrupt that is pending before a return, that of the first return of the root among them, and at the wake of an idle CPU; `el0_dispatch` of every other image that enters EL0 (planned) | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
 | `dispatch::syscall`, with the value types `dispatch::Call` and `dispatch::Status` | Function that writes nothing, host-testable | `dispatch::entry`, at each system call | None of its own: it decodes every operation of the table | [Operation numbers and versions](#operation-numbers-and-versions), [Rejection](#rejection), [Order of errors](#order-of-errors), [Rights](#rights) |
 | `dispatch::resume` (planned) | Write entry, host-testable; gives the next plan or the end of the transition | `el0_dispatch`, after it has executed a plan that `entry` or `resume` gave, with the pending value of that plan | None | [The round trip of plans](#the-round-trip-of-plans) |
 | `dispatch::compose_return` | Write entry, host-testable; gives the return plan, the wait or the halt | `dispatch::entry` and `dispatch::resume` (planned), at the end of every transition whose event or operation has not halted the system | None | [The return](#the-return) |
-| `loader::validate`, with `Plan::new` and the value types `loader::Plan`, `Segment`, `Step`, `Boot`, `Limits`, `Accepted` and `loader::Error` | Function that writes nothing, host-testable | `creation::spawn_segment`, for a segment; `creation::spawn_commit` (planned), for a commit; `creation::spawn_begin` (planned), with `Plan::new`, for the plan of an image; the boot wiring of QEMU virt, once, for the step `Limits`, after the checks of the object part and after `vm::check_config` (planned), and before it carves any storage; that of the Raspberry Pi 5 (planned) | None | [Load validation](#load-validation), [Loading configuration](#loading-configuration) |
+| `loader::validate`, with `Plan::new` and the value types `loader::Plan`, `Segment`, `Step`, `Boot`, `Limits`, `Accepted` and `loader::Error` | Function that writes nothing, host-testable | `creation::spawn_segment`, for a segment; `creation::spawn_commit` (planned), for a commit; `creation::spawn_begin`, with `Plan::new`, for the plan of an image; the boot wiring of QEMU virt, once, for the step `Limits`, after the checks of the object part and after `vm::check_config` (planned), and before it carves any storage; that of the Raspberry Pi 5 (planned) | None | [Load validation](#load-validation), [Loading configuration](#loading-configuration) |
 | `dispatch::start` | Write entry, host-testable; gives the timer deadline of the first scheduler dispatch, or an error | The boot wiring of QEMU virt, once, before `KernelRoot::first_return` and the first return of the root; that of the Raspberry Pi 5 (planned) | None | [The round trip of plans](#the-round-trip-of-plans) |
+| `dispatch::running` | Function that writes nothing, host-testable; gives the process, the number of the thread slot and the saved context of the current thread, or none | The test images of QEMU virt that boot a root, for a diagnostic call, which they serve before they enter the core | None | [The entry](#the-entry) |
+| `dispatch::counts` | Function that writes nothing, host-testable; gives the number of the allocated slots of each of the four pools | The same images, for a diagnostic call | None | [The entry](#the-entry) |
 
 ## Extractability
 
@@ -199,7 +201,8 @@ checked by a host test
   component, without a wildcard arm, so an error that a component adds has
   no status until the inventory and the code give it one.
 - **Visibility.** The items are `pub(crate)` except the rows that the
-  board crate and the boot wiring call, `entry`, `start`, `validate` and,
+  board crate and the boot wiring call,
+  `entry`, `start`, `running`, `counts`, `validate` and,
   planned, `resume`, with the value types that those rows take and return
   ([provable core](../../../architecture.md#the-provable-core)); the
   constructor of a pending value (planned) stays in the module, so the
@@ -214,6 +217,10 @@ checked by a host test
   holds, and its write-set buffer and the working copies of the IPC and waits
   components, which that record does not hold
   ([objects](../../objects-capabilities/objects/contract.md#extractability)).
+  Beside them `entry` takes `dispatch::Lent`, what the board crate
+  lends for one call: the `Images`, the boot bundle with its directory
+  ([creation](../../objects-capabilities/creation/contract.md#extractability)),
+  which the kernel root does not hold.
 - **No hardware action.** Neither module touches a register, writes a
   frame or defines a callback for a hardware action. The dispatch gives
   each plan to `el0_dispatch` as the result of `entry` or `resume`, and
@@ -523,7 +530,7 @@ other components into it; their rules are in their contracts.
 
 ### The entry
 
-`entry(root, cpu, event, now)` starts a transition. `event` is one of
+`entry(root, cpu, lent, event, now)` starts a transition. `event` is one of
 three: an exception taken from EL0, with its vector, `ESR_EL1` and
 `FAR_EL1`, and, for an IRQ, the interrupt that the architecture crate has
 acknowledged; an interrupt that the architecture crate found pending at a
@@ -534,6 +541,11 @@ idle CPU, with the interrupt that woke it. `now` is the time that the
 architecture crate read once at the start of the transition, and every
 entry that the transition composes and that takes a time takes it
 ([Platform parameters and time](../../scheduling/scheduler/contract.md#platform-parameters-and-time)).
+
+A test image serves its diagnostic calls before it calls `entry`: `running(root,
+cpu)` gives the thread that made one, or none without a current thread, and
+`counts(root)` the numbers of the allocated slots of the pools of processes,
+threads, endpoints and notifications. Both write nothing.
 
 1. **Expiry first.** The dispatch settles every wait whose deadline is not
    later than `now`, each in a transaction of its own, before the event of
@@ -587,8 +599,10 @@ When `syscall` refuses a call, the dispatch writes its status
 ([Results](#results)) and composes the return. Otherwise it calls the
 entry of the operation with the values of its argument registers, `now`
 and the parts of the state that the entry takes, and composes it with the
-entries that its contract names. The dispatch table has the rows of `copy`,
-`derive`, `close`, `revoke`, `spawn_segment`, `yield` and `sleep`; those of the
+entries that its contract names. The dispatch table has the
+rows of `yield`, `sleep`, `copy`, `derive`, `close`, `revoke`,
+`create_endpoint`, `create_notification`, `spawn_begin`,
+`spawn_segment`, `spawn_grant` and `spawn_abort`; those of the
 other operations follow with the code of their entries (planned):
 
 | Operation | What the dispatch composes | Rule |
@@ -623,9 +637,10 @@ death notification, each drain and release of a destruction, each
 settlement of a revocation and each acknowledgement of a plan is a
 transaction of its own, with the write set that its contract bounds. The
 dispatch merges none of them and adds no item to any. It ends each of its
-transactions with one call of `IpcCopies::finish`; an operation of the creation
-component ends its own. The largest is the 54 items of a step of the teardown of
-a table
+transactions with one call of `IpcCopies::finish`; the operations
+of the creation component but `create_endpoint` and `create_notification`,
+whose write sets the dispatch ends in the same way, end each of
+their own. The largest is the 54 items of a step of the teardown of a table
 ([destruction](../../objects-capabilities/lifecycle/contract.md#destruction)),
 a commit of a child writes at most 31
 ([check and execute](../../objects-capabilities/creation/contract.md#check-and-execute))
@@ -680,8 +695,8 @@ the first operation that gives a plan (planned):
   acknowledges it and calls `entry` with that IRQ for the root's thread. From
   then on each result of a transition is handled as the table above states; a
   refused context at the first return is the halt. On QEMU virt the test images
-  `root-boot` and `dispatch` do this; every other test image that enters EL0
-  composes its returns itself.
+  `root-boot`, `dispatch` and `creation` do this; every other test image that
+  enters EL0 composes its returns itself.
 - **Resume.** `resume(root, cpu, pending)` (planned) calls the acknowledgement
   of the component that the pending value names, for its process:
   `vm::acknowledge` of the caller, whose VM head holds the cursor of an
@@ -1189,6 +1204,34 @@ The dispatch refuses a call with three statuses of the ABI, which the
   ([internal choices](../../../security.md#internal-choices)). `close` and
   `revoke` give `INVALID_STATE` for `RevocationPending` alone.
 
+  The operations that create share a status in the same way. `create_endpoint`,
+  `create_notification` and `spawn_begin` give `INVALID_STATE` for
+  `SlotOccupied` and `RevocationPending`, as `copy` does; `create_endpoint` also
+  for `ProcessNotAlive` (planned), for which the caller names another thread;
+  and `spawn_begin` also for `Staged`, for which it discards what it has staged.
+  They give `OVERFLOW` for `GenerationExhausted`, for which the caller names
+  another slot, and for `QuotaExceeded`, for which it asks for less or first
+  releases an object: a `copy` into the slot, of a capability that the caller
+  can copy, gives `OVERFLOW` for the slot alone. They give `PERMISSION_DENIED`
+  for a handle without the right and for `NotOwnProcess`, and the way out of
+  both is another handle: that of `thread`, when another creation has just
+  accepted the same `create`. `spawn_begin` gives `INVALID_ARGUMENT` for
+  `NoImage`, for which the caller names another image, and for the form of its
+  arguments, for which alone the others give it. The caller can check the form
+  itself but for two limits: the end of the segment range, for `spawn_segment`,
+  and the number of the slots of a table, for the others. A `copy` of the handle
+  0, which names no capability, tells the second: for a slot beyond the table it
+  gives `INVALID_ARGUMENT`, and else `INVALID_HANDLE`.
+
+  What a caller has staged it knows from its own calls. `spawn_grant` gives
+  `INVALID_STATE` for `RevocationPending`, `NotStaged` and `SlotTaken`, of which
+  only the first is left to a caller that has kept count. No operation removes
+  one grant, so when the source of a staged one is gone the caller discards what
+  it has staged and begins again. The other errors of `spawn_segment` that share a
+  status, `NotStaged`, `Truncated` and `Overlap`, and `Capacity` and
+  `PrivatePages`, follow from the segments that the caller has added, the size
+  of the image and the limits of loading.
+
 The prototype's ABI had ten statuses besides those of IPC and waits, which
 the IPC and waits contracts map, and its loader nine errors. Here:
 
@@ -1197,7 +1240,7 @@ the IPC and waits contracts map, and its loader nine errors. Here:
 | `OK` | Kept: the status of success, in `x0` |
 | `PERMISSION_DENIED` | Not a status of this page: a status of the ABI inventory, for errors that refuse authority, such as `PermissionDenied` of the capabilities component, `NotReceiver` of the IPC component, `NotOwner` of the lifecycle component and `NotOwnProcess` of the creation component; the mapping and the value belong to the inventory |
 | `INVALID_HANDLE` | Not a status of this page: a status of the inventory for the errors of the resolution of a handle, `InvalidHandle`, `NoCapability` and `StaleHandle` of the capabilities component |
-| `INVALID_ARGUMENT` | Kept, for an `x6` or an unused argument register other than 0; the inventory gives the same status to the errors of the form of the register arguments that its operations give |
+| `INVALID_ARGUMENT` | Kept, for an `x6` or an unused argument register other than 0; the inventory gives the same status to the errors of the form of the register arguments that its operations give, and to `NoImage` of the creation component, an index that names no image, whose place is in handle resolution |
 | `UNSUPPORTED_VERSION` | Kept, for an `x7` other than 1, where the prototype refused every value other than 0 |
 | `UNSUPPORTED_OPERATION` | Kept, for an immediate other than 0, the bits of `x8` above bit 15, the number 0 and a number without a row, the diagnostic numbers among them |
 | `NO_CAPACITY` | Not a status of this page: a status of the inventory for errors of shared capacity; the full capability space of the prototype is `SlotOccupied` or `InvalidSlot` of the capabilities component, since the caller names the slot |
@@ -1247,6 +1290,7 @@ return that chooses its thread refuses it too ([Results](#results)).
 | `resume` (planned) | The pending value | None of its own: that of the acknowledgement that it calls | The next plan, if there is one; the result registers or the `elr`; then those of `compose_return` |
 | `compose_return` | The deadline of the scheduler dispatch and the reschedule flag; the saved context of the chosen thread | None of its own: those of `scheduler::preempt`, `scheduler::choose`, `lifecycle::fault` of a refused context (planned) and `Space::join` | The return plan, the wait or the halt; planned, the current thread of the CPU |
 | `start` | None of its own | None of its own: that of `scheduler::choose` | Nothing: it gives the timer deadline |
+| `running`, `counts` | None | Nothing: read entries | Nothing |
 
 - **Failures of a composed transaction.** A failure in the write phase of a
   composed entry, `WriteSetFull` or a fault-injection point of a test build
@@ -1437,15 +1481,17 @@ contracts.
   `IMAGE_END` with the bundle window of the address-space component and
   the VM window of the VM component.
 - QEMU tests on QEMU virt, from EL0: for each operation of the table, one call
-  that completes, but for `spawn_segment`, and one with an argument or an unused
-  register that is refused; calls with an unknown operation number, with an
+  that is refused, for an argument, an unused register or the
+  state, and, but for the four that stage a creation, one that
+  completes; calls with an unknown operation number, with an
   unknown version, with an immediate other than 0 and with a nonzero `x6`;
   segments with W and X, outside the window and unaligned, and one that only
-  lacks a staged creation; after each refused call the image finds the root's
-  first two capabilities and its address space unchanged; and a
+  lacks a staged creation; after each call of the case `dispatch` the root can
+  derive from its first two capabilities and its `TTBR0_EL1` is unchanged; and a
   sleep to its deadline and the end of the root's budget, after which it runs
   again. A child whose segments the root stages with an overlap follows with
-  `spawn_begin` (planned). The 8 GB Pi 5 is to run the same (planned).
+  the images of the boot bundle (planned). The 8 GB Pi 5 is to run the same
+  (planned).
 - The tests take their expected values from this page, from the vectors
   and from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).
@@ -1475,7 +1521,8 @@ the scheduler, the context and the address space, and the start of the scheduler
 dispatch of the root. Each composed entry is covered by the targets of its own
 component, and the composition by none; its rows below record it, carried by the
 proof of object lifetimes, waits and sequential composition, by release 0.2. The
-plans are executed by `krepi_arch::mmu::apply`,
+read entries `running` and `counts` write nothing and have rows
+of their own. The plans are executed by `krepi_arch::mmu::apply`,
 `krepi_arch::el0::invalidate_asid` and `krepi_arch::frames::apply`, rows of
 the [page-tables](../../memory/page-tables/contract.md#open-obligations),
 [address-space](../../memory/address-space/contract.md#open-obligations)
@@ -1492,6 +1539,8 @@ contract.
 | `kernel/src/dispatch.rs#resume` (planned) | `code` | Reads and writes (composes `vm::acknowledge`, `creation::acknowledge` and `lifecycle::acknowledge` after an executed plan, and ends the transition as `entry` does) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#compose_return` | `code` | Reads and writes (composes `scheduler::preempt`, `scheduler::choose` with `waits::first_deadline`, `Context::validate`, `lifecycle::fault` of a refused context (planned), `Space::join` and `Space::ttbr0`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#start` | `code` | Reads and writes (composes `scheduler::choose` with `waits::first_deadline` before the first return of the root) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#running` | `code` | Reads (the current thread of the CPU, its process and its saved context) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#counts` | `code` | Reads (`ObjectTable::counts` of four pools) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#finish` | `code` | Reads and writes (writes the write set in progress back or discards it, with `IpcCopies::finish`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#Working::empty` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#window` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |

@@ -26,9 +26,8 @@ device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits, dispatch, creation and vm components. All their statements are proved.
 The dispatch component has two planned targets, `dispatch` and `loader`,
 whose three roots exist; the creation component
-one, `creation`, of whose nine roots `spawn_segment`, `boot_root` and
-`acknowledge` exist; and the vm component one, `vm`, whose thirteen roots do
-not exist yet
+one, `creation`, of whose nine roots all but `spawn_commit` exist;
+and the vm component one, `vm`, whose thirteen roots do not exist yet
 ([specifications](#specifications)). The planned target `address-space`
 extracts the code of the address-space component, which has no specification
 yet. Eight formal targets, `fdt`, `page-tables`, `objects`, `context`,
@@ -5488,7 +5487,9 @@ lends apart once (`root-lent-in-parts`), a plan that borrows from an
 element of a mutable slice (`plan-from-slice-element`) and a constant whose
 initializer calls a `const fn`, written whole into an element of an array
 (`constant-from-const-fn`), and that of the dispatch table: a `match` on two
-integers with one arm for each row (`match-on-two-integers`). One more case
+integers with one arm for each row (`match-on-two-integers`). One
+records a form to avoid: a field with the name of a module before a
+field whose type comes from that module (`field-named-as-module`). One more case
 records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do

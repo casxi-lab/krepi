@@ -140,9 +140,9 @@ fn the_root_and_its_tables_have_their_sizes() {
     assert_eq!(size_of::<[Context; THREADS]>(), 208_896);
     assert_eq!(size_of::<[Option<Space>; PROCESSES]>(), 8_160);
     assert_eq!(size_of::<[Option<ObjectRef>; THREADS]>(), 8_192);
-    assert_eq!(size_of::<Staging>(), 888);
-    assert_eq!(size_of::<[Staging; PROCESSES]>(), 226_440);
-    assert_eq!(size_of::<SlotTables>(), 451_696);
+    assert_eq!(size_of::<Staging>(), 1_064);
+    assert_eq!(size_of::<[Staging; PROCESSES]>(), 271_320);
+    assert_eq!(size_of::<SlotTables>(), 496_576);
     assert_eq!(size_of::<Ipc>(), 67_584);
     assert_eq!(size_of::<Waits>(), 167_952);
     assert_eq!(size_of::<CallTables>(), 235_536);
@@ -178,7 +178,7 @@ fn a_root_refuses_capacities_and_a_pool_number_of_another_table() {
 
 /// A root after the creation of process 3, with ASID 1 and thread 5, and the
 /// references of both; process 2 is live too and has thread 4 alone.
-pub(crate) fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, [ObjectRef; 2]) {
+fn created(tables: &mut SlotTables) -> (KernelRoot<'_>, [ObjectRef; 2]) {
     let pools = [4, 6, 3, 2];
     let mut root = root(pools, pools, POOL, tables).expect("a root");
     let counts = AuditCounts {

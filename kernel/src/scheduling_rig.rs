@@ -8,8 +8,8 @@
 //!
 //! Only the test image of budgets and scheduling calls the module, whose
 //! threads the image creates itself; no production code calls it, and it is
-//! removed once the image makes its calls through the modules `creation` and
-//! `dispatch`. The module is in layer 6 of the core: it refers to `objects`,
+//! removed once the operations on calls and waits exist and the image uses them
+//! from EL0. The module is in layer 6 of the core: it refers to `objects`,
 //! `ledger` and `scheduler`. It is outside the roles of the provable Rust
 //! subset, and it keeps the mechanical checks of the subset, as every listed
 //! file does; its functions are rows of the scheduler contract's entry points

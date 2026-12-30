@@ -172,6 +172,9 @@ New in krepi, and not taken from the CAS project:
   dispatch table, and `constant-from-const-fn`, which records how the
   [creation](../domains/objects-capabilities/creation/proof.md#code-shapes)
   module empties a staging record;
+- the case after `constant-from-const-fn` in `cases.json` and its module at the
+  end of `src/lib.rs`: `field-named-as-module`, which records a form that the
+  [provable subset](../conventions/provable-subset.md) excludes;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -297,7 +300,8 @@ New in krepi, and not taken from the CAS project:
   `flags_with_lent_table`. Each defines the types it uses.
 - The modules of the dispatch table and of the staging record are appended
   after `flags_with_lent_table`: `match_on_two_integers` and
-  `constant_from_const_fn`. Each defines the types it uses.
+  `constant_from_const_fn`; `field_named_as_module` follows them.
+  Each defines the types it uses.
 
 ### The cases
 
@@ -350,10 +354,11 @@ for `result-array-by-value`, `plan-loop-descent`, `enum-in-two-parts`,
 `record-from-constant`, `slice-element-by-mut`, `match-on-pairs`,
 `borrowed-structure-in-field`, `root-lent-in-parts`,
 `plan-from-slice-element`, `update-from-call`, `queue-by-payload`,
-`flags-with-lent-table`, `match-on-two-integers` and `constant-from-const-fn`,
+`flags-with-lent-table`, `match-on-two-integers`,
+`constant-from-const-fn` and `field-named-as-module`,
 their expectations are what the same tools gave on `darwin-arm64` for the
 extraction with the arguments of the gate: the diagnostics, the external items
-and the loops. Those fourteen were not extracted there: their expectations are
+and the loops. Those fifteen were not extracted there: their expectations are
 what the qualification of the gate gives, which is the first to extract them
 and to build their generated code.
 It is also the first to extract `components-in-one-write-set` in its present
@@ -445,6 +450,7 @@ type errors of `r8-variant-named-bool`, `r8-variant-named-result` and
 | `flags-with-lent-table` | A loop that writes an element of two arrays of `bool`, the fields of a local structure, and lends a table by `&mut` in the same turn, as the waits module checks the sources of a wait set: the table holds two `&'a mut` slices beside a number, and the function that takes it by `&mut` lends it by `&` to a lookup in an arm of a `match` and returns the `bool` that is the element of the one array and, with the element of an array of `bool` taken by value, decides that of the other; the caller of the loop lends the table again; in `plan-loop-descent` a loop writes one array of a local structure and lends no table by `&mut`, and in `loop-through-mut-table` and `mut-table-lent-shared` one lends the table and writes no array of its own | Translated, without external items; the loop of the check |
 | `match-on-two-integers` | A `match` on two integers with one arm for each row, as the dispatch table gives an operation by the version and the number of a call: a function that returns early for an immediate and a version that it refuses matches on the pair of two `u64` fields of a structure taken by `&`; each arm but the last has a literal in both places and passes the number of the registers that its row uses, and a variant of an enumeration with their values in its fields, to a function that makes the checks shared by the rows, and the last arm refuses every other pair; no arm returns early and nothing follows the `match`; the loop over the registers that a row does not use is left out, since `nested-array-index` has its shape; in `literal-variant-match` one integer literal stands in the pattern of a variant, and in `match-on-pairs` the pair holds enumerations | Translated, without external items or loops |
 | `constant-from-const-fn` | A constant whose initializer calls a `const fn`, written whole into an element of an array behind a `&mut`, as the creation module empties the staging record of a process slot: an associated constant of a structure that is not `Copy` holds another constant, a flag and the plan that the `const fn` gives, which fills an array of structures with a constant by a repeat expression, and a function that checks the index assigns the constant to the element; in `const-array-repeat` a constant holds such a repeat expression itself and a function returns it, and in `record-from-constant` constants without a call are returned or are the base of a structure update | Translated, without external items or loops |
+| `field-named-as-module` | A structure with a field that has the name of a module of the crate, before a field whose type comes from that module: in the generated structure the name of the field stands for the field in the types after it. The generated names start with the module below the crate root, so the field has the name of the module of the case itself | Ill-typed: in `Types.lean` Lean takes the name of the module for the field (`Invalid field`); no diagnostics, external items or loops |
 
 `r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
 CAS project has: their `start_from` is empty and their `parts` list two

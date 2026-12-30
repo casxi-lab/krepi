@@ -1,7 +1,8 @@
 //! Admission, readiness, removal and the move of a thread whose context a
 //! loan has changed, on the copies of a scheduler record: the checks of
 //! `admit`, `enqueue`, `remove` and `requeue` in their order, their plans,
-//! the keys of the items that they write, and their writes.
+//! the keys of the items that they write, and their writes; and the check of
+//! `admit` of the class and the ceiling alone.
 //!
 //! Feature: krepi.kernel.scheduling
 //!
@@ -85,6 +86,39 @@ fn creator_class(
     }
 }
 
+/// Check 3 of `admit`: `class` and `ceiling` are not above the class of the
+/// creator (`AdmissionRejected`).
+fn classes_within(
+    queues: &RunQueues,
+    admitter: Admitter,
+    credit: Result<Available, LedgerError>,
+    class: Class,
+    ceiling: Class,
+) -> Result<(), SchedulerError> {
+    let above = level(creator_class(queues, admitter, credit));
+    if level(class) > above {
+        return Err(SchedulerError::AdmissionRejected);
+    }
+    if level(ceiling) > above {
+        return Err(SchedulerError::AdmissionRejected);
+    }
+    Ok(())
+}
+
+/// The body of `check_class`: the creator resolves, and then check 3 of
+/// `admit`.
+pub(super) fn check_class(
+    queues: &RunQueues,
+    creator: ObjectRef,
+    creator_slot: Result<Slot, ObjectError>,
+    credit: Result<Available, LedgerError>,
+    class: Class,
+    ceiling: Class,
+) -> Result<(), SchedulerError> {
+    resolution(creator_slot)?;
+    classes_within(queues, Admitter::Creator(creator), credit, class, ceiling)
+}
+
 /// Whether a thread made ready or moved with `credit` sets the reschedule
 /// flag: while a dispatch runs, when it has credit and an effective class
 /// above that of the current thread.
@@ -134,13 +168,7 @@ pub(super) fn admit(
         RunState::New => {}
         _ => return Err(SchedulerError::InvalidState),
     }
-    let above = level(creator_class(queues, admitter, creator_credit));
-    if level(class) > above {
-        return Err(SchedulerError::AdmissionRejected);
-    }
-    if level(ceiling) > above {
-        return Err(SchedulerError::AdmissionRejected);
-    }
+    classes_within(queues, admitter, creator_credit, class, ceiling)?;
     let flag = raises(record(queues).current, credit);
     let admitted = ThreadState {
         thread,

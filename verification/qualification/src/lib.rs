@@ -15807,3 +15807,24 @@ pub mod constant_from_const_fn {
         }
     }
 }
+
+/// A field with the name of a module of the crate, here this one, before a field
+/// whose type comes from that module: in the generated structure it hides the
+/// namespace of the module from that type, so `Types.lean` does not type-check.
+pub mod field_named_as_module {
+    /// The number of slots.
+    pub struct Capacity {
+        pub slots: u32,
+    }
+
+    /// The part with the name of the module, and its capacity.
+    pub struct Root {
+        pub field_named_as_module: u64,
+        pub capacity: Capacity,
+    }
+
+    /// The slots of the root.
+    pub fn slots(root: &Root) -> u32 {
+        root.capacity.slots
+    }
+}

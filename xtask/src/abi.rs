@@ -38,20 +38,27 @@ const STATUSES: &str = "kernel/src/dispatch/status.rs";
 const ABI: &str = "kernel/abi/src/lib.rs";
 const RIGHTS: &str = "kernel/src/capabilities.rs";
 const SEGMENTS: &str = "kernel/src/loader.rs";
+/// The file of the fixed slots of a new process and of the number of its grants.
+const SLOTS: &str = "kernel/src/creation.rs";
 const IMAGES: &str = "kernel/boards/qemu-virt/examples/el0/mod.rs";
 const PROGRAMS: &str = "user/harness/src/lib.rs";
 
 /// The published operations: the number, the version that added it and the
 /// name. The inventory keeps each as it is and may have more. The change that
 /// publishes an operation adds its row here; no change edits or removes one.
-const PUBLISHED: [(u64, u64, &str); 7] = [
+const PUBLISHED: [(u64, u64, &str); 12] = [
     (0x0001, 1, "yield"),
     (0x0002, 1, "sleep"),
     (0x0010, 1, "copy"),
     (0x0011, 1, "derive"),
     (0x0012, 1, "close"),
     (0x0013, 1, "revoke"),
+    (0x0020, 1, "create_endpoint"),
+    (0x0021, 1, "create_notification"),
+    (0x0022, 1, "spawn_begin"),
     (0x0023, 1, "spawn_segment"),
+    (0x0024, 1, "spawn_grant"),
+    (0x0026, 1, "spawn_abort"),
 ];
 
 /// The values that no status takes, which the inventory keeps in its
@@ -192,8 +199,13 @@ fn own<'a>(code: &'a [Token], file: &str, name: &str) -> Result<&'a [Token], Str
 
 /// The value of the constant `name` of the type `u64` in `code`, of `file`.
 fn constant(code: &[Token], file: &str, name: &str) -> Result<Token, String> {
+    constant_of(code, file, name, "u64")
+}
+
+/// The same for a constant of the type `kind`.
+fn constant_of(code: &[Token], file: &str, name: &str, kind: &str) -> Result<Token, String> {
     let rest = one(code, file, &format!("const {name}"))?;
-    let rest = follow(rest, ": u64 =")?;
+    let rest = follow(rest, &format!(": {kind} ="))?;
     follow(&rest[1..], ";").map(|_| rest[0].clone())
 }
 
@@ -299,7 +311,8 @@ fn errors(function: &[Token], mut bodies: BTreeMap<String, String>) -> Result<()
 }
 
 /// Checks `krepi-abi`. Its constants that the inventory does not have are the
-/// rights of the core and those that its loader has for a segment.
+/// rights of the core, those that its loader has for a segment, and the slots and
+/// the number of grants of a new process, a `usize` in the core.
 fn constants(tree: &Tree, code: &[Token], inventory: &Inventory) -> Result<(), String> {
     let of = |name: &str, value: &str| format!("pub const {name} : u64 = {value} ; ");
     let (mut operations, mut statuses, mut rights) = <(String, String, String)>::default();
@@ -326,7 +339,14 @@ fn constants(tree: &Tree, code: &[Token], inventory: &Inventory) -> Result<(), S
     let segment = |name| Ok(of(name, &constant(&loader, SEGMENTS, name)?.0));
     let names = ["READ", "READ_EXECUTE", "READ_WRITE"].into_iter();
     let access = names.map(segment).collect::<Result<String, String>>()?;
-    let first = of("VERSION", &inventory.version.to_string()) + &segment("IMAGE_BASE")?;
+    let creation = source(tree, SLOTS)?;
+    let slot = |name, kind| {
+        let value = constant_of(&creation, SLOTS, name, kind)?;
+        Ok::<_, String>(of(name, &value.0))
+    };
+    let slots = slot("PROCESS_SLOT", "u64")? + &slot("THREAD_SLOT", "u64")?;
+    let slots = slots + &slot("SPAWN_GRANTS", "usize")?;
+    let first = of("VERSION", &inventory.version.to_string()) + &segment("IMAGE_BASE")? + &slots;
     let asked = format!(
         "#! [ no_std ] {first} pub mod operation {{ {operations} }} pub mod status {{ {statuses} }}
         pub mod segment {{ {access} }} pub mod right {{ {rights} }} <end>"

@@ -59,7 +59,7 @@ of the code against it.
 - **Fixed slots.** `PROCESS_SLOT`, slot 0, and `THREAD_SLOT`, slot 1:
   the slots of the table of a new process that hold its first
   capability to itself and to its thread.
-- **Grant.** One of at most `SPAWN_GRANTS` = 4 (planned) capabilities of
+- **Grant.** One of at most `SPAWN_GRANTS` = 4 capabilities of
   the creator's table that `spawn_grant` stages, each with the rights and
   the slot of the child's table that the creator gives, and that the commit
   copies into that slot.
@@ -69,7 +69,7 @@ of the code against it.
 - **Staging record.** `creation::Staging`: the record that each process
   slot has for the creation of a child in progress
   ([records](../objects/contract.md#object-kinds-and-pools)): the plan of
-  the image, which names the image too, and, planned, the two slots of the
+  the image, which names the image too, the two slots of the
   creator's table, the masks of the fixed slots, the shares and the grants.
   It is empty when no creation is staged or in progress. From the write-back
   of a commit to its result it keeps what was staged, with its cursor beside
@@ -110,8 +110,8 @@ of the code against it.
 
 The entries of the core are in the module `creation` of `krepi-kernel`.
 Seven entries are operations of the ABI inventory, in its production range:
-`spawn_segment` and, planned, `create_endpoint`, `create_notification`,
-`spawn_begin`, `spawn_grant`, `spawn_commit` and `spawn_abort`. Every argument
+`create_endpoint`, `create_notification`, `spawn_begin`, `spawn_segment`,
+`spawn_grant`, `spawn_abort` and, planned, `spawn_commit`. Every argument
 of them is in a register, at most six for a call,
 so no operation of this page reads a user buffer. Their operation numbers,
 the registers of their arguments and results, the values of the classes
@@ -128,14 +128,14 @@ entry, which no register of the call carries.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `creation::SPAWN_GRANTS` (planned), `PROCESS_SLOT` and `THREAD_SLOT` | Constants, host-testable | The entries of this page; the boot wiring, for the handles of the root's first capabilities in the boot information (planned); the ABI inventory, which gives the fixed slots to EL0 (planned) | None | [Initial capabilities](#initial-capabilities), [The boot of the root](#the-boot-of-the-root) |
-| `creation::create_endpoint` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_endpoint` (planned) | `create_endpoint` | [Rights](#rights), [Endpoints](#endpoints), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
-| `creation::create_notification` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_notification` (planned) | `create_notification` | [Rights](#rights), [Notifications](#notifications), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
-| `creation::spawn_begin` (planned), with the value type `creation::Staging` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_begin` (planned) | `spawn_begin` | [Rights](#rights), [Child processes](#child-processes), [Quotas and admission](#quotas-and-admission) |
+| `creation::SPAWN_GRANTS`, `PROCESS_SLOT` and `THREAD_SLOT` | Constants, host-testable | The entries of this page; the boot wiring, for the handles of the root's first capabilities in the boot information (planned); the ABI crate `krepi-abi`, which gives the three to EL0 | None | [Initial capabilities](#initial-capabilities), [The boot of the root](#the-boot-of-the-root) |
+| `creation::create_endpoint` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_endpoint` | `create_endpoint` | [Rights](#rights), [Endpoints](#endpoints), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
+| `creation::create_notification` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `create_notification` | `create_notification` | [Rights](#rights), [Notifications](#notifications), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
+| `creation::spawn_begin`, with the value types `creation::Staging` and `Images` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_begin` | `spawn_begin` | [Rights](#rights), [Child processes](#child-processes), [Quotas and admission](#quotas-and-admission) |
 | `creation::spawn_segment` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_segment` | `spawn_segment` | [Child processes](#child-processes) |
-| `creation::spawn_grant` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_grant` (planned) | `spawn_grant` | [Initial capabilities](#initial-capabilities) |
+| `creation::spawn_grant` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_grant` | `spawn_grant` | [Initial capabilities](#initial-capabilities) |
 | `creation::spawn_commit` (planned), with the value type `creation::Step` | Write entry on the copies of a write set, host-testable; gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_commit` (planned) | `spawn_commit` | [Rights](#rights), [Child processes](#child-processes), [Initial capabilities](#initial-capabilities), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
-| `creation::spawn_abort` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_abort` (planned) | `spawn_abort` | [Child processes](#child-processes) |
+| `creation::spawn_abort` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_abort` | `spawn_abort` | [Child processes](#child-processes) |
 | `creation::acknowledge` | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that a commit gave, for the caller whose staging record holds the cursor; the boot wiring, after it has executed a plan of the boot of the root | None | [Child processes](#child-processes), [The boot of the root](#the-boot-of-the-root) |
 | `creation::boot_root`, with the value types `creation::Buffers`, `Segment`, `Segments`, `RootBoot` and `Process` | Write entry on the copies of a write set, host-testable; gives plans | The boot wiring, once, after it has built the kernel root, with the page pool (planned) in it, and before the first return of the root | None | [The boot of the root](#the-boot-of-the-root) |
 
@@ -143,10 +143,10 @@ entry, which no register of the call carries.
 
 The module `creation` of the core, in `kernel/src/creation.rs`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md). It holds
-the boot of the root, with the staging record that keeps its cursor, the
-acknowledgement of its plans and the operation `spawn_segment`; the checks
-and write sets of the other six operations and the steps of a commit are
-added with these operations (planned). It is in layer 8 of the
+the boot of the root, the staging record, which keeps its cursor and what the
+creation of a child has staged, the acknowledgement of its plans, and the checks
+and write sets of six of the operations; those of `spawn_commit`, with the steps
+of a commit, are added with that operation (planned). It is in layer 8 of the
 [module order](../../../architecture.md#module-order-in-the-core). It
 refers to `objects`, for slots, owners, quota records and write sets;
 `context`, for the initial context of a thread; `loader`, for
@@ -158,7 +158,7 @@ for the lower tables of a new process and their write plans; to
 reservation and commit, and for the admission of budgets; to `vm` (planned)
 and `scheduler` of layer 5, for the page pool and the VM head, and for the
 admission of a thread; to `ipc` of layer 6, for the initialization of an
-endpoint (planned); to `lifecycle` (planned) of layer 7, for the state of a
+endpoint; to `lifecycle` (planned) of layer 7, for the state of a
 new process and whether a process is alive; and to the kernel root. It
 refers to no module of its own layer or above it, which is `dispatch`, and
 not to `waits`: a new notification already has its initial state
@@ -166,14 +166,17 @@ not to `waits`: a new notification already has its initial state
 
 - **Reads across layers.** Whether the process of the thread that an
   endpoint binds is alive is a state of `lifecycle`, a lower layer, which
-  `create_endpoint` reads with `lifecycle::is_alive` (planned). No entry of
+  `create_endpoint` is to read with `lifecycle::is_alive`
+  (planned). Until that component has code no process ends,
+  so the process of every thread whose reference resolves is
+  alive, and `create_endpoint` makes no check of it. No entry of
   this page reads or writes the destruction of a process; the composition
   of its steps with the entries of `vm` and the other components below is
   the lifecycle component's.
 - **Visibility.** Its items are `pub(crate)` except the rows that the boot
   wiring calls, `boot_root` and `acknowledge`, with the constants
-  `PROCESS_SLOT` and `THREAD_SLOT` and the value types that these rows take
-  and return
+  `PROCESS_SLOT` and `THREAD_SLOT` and the value
+  types that these rows and `dispatch::entry` take and return
   ([provable core](../../../architecture.md#the-provable-core)). `Buffers`
   is the write-set buffer of one CPU with its audit counters, and zeroed
   storage holds an empty one. `Segment` is the storage of one segment of the
@@ -182,8 +185,10 @@ not to `waits`: a new notification already has its initial state
   `Segments` is the storage that a call borrows for its plans: the slice of
   the segments, the lower kernel set with its physical base, and the
   physical address width. `RootBoot` holds the values of the
-  [arguments](#the-boot-of-the-root) of the boot. The boot wiring makes each
-  of these two with its constructor; that of `RootBoot` gives none for a
+  [arguments](#the-boot-of-the-root) of the boot. `Images` is
+  the boot bundle as an operation reads it: its directory by
+  `&` and its physical base. The board crate makes each of these
+  three with its constructor; that of `RootBoot` gives none for a
   physical base that is not aligned to a page, or from which the address of
   a page of the plan does not fit 64 bits. `Process` is a reference
   to a process, whose `parts` gives its pool number, its slot number and its
@@ -207,7 +212,7 @@ not to `waits`: a new notification already has its initial state
   in it, nor are the page ownership table and the storage of the lower
   tables, which the boot wiring keeps. The groups have room for 256 threads,
   endpoints and notifications each and for 255 processes. The root has 5,800
-  bytes, `SlotTables` 451,696, of which a staging record has 888, and
+  bytes, `SlotTables` 496,576, of which a staging record has 1,064, and
   `CallTables` 235,536; the tests of the crate root assert each of these
   sizes. `KernelRoot::new`
   refuses an object table with more of any of them, or with another number
@@ -241,12 +246,12 @@ not to `waits`: a new notification already has its initial state
   given its result. It is `pub` for the boot wiring, which
   composes the first return of the root with it
   ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)),
-  and for the test images `root-boot` and `dispatch`, which find the saved
-  context of the root's thread with it before the first return and at each entry
-  from EL0. It gives no other part of the kernel root.
+  and for the test images `root-boot`, `dispatch` and `creation`, which take the
+  root's value of `TTBR0_EL1` from it before the first return and compare it when
+  their program asks, as `dispatch` does. It gives no other part of the kernel root.
   [Open obligations](#open-obligations) lists its file.
 - **The size of the kernel root.** In the image `root-boot` of QEMU virt, as
-  it is linked, `SlotTables` takes 451,696 bytes of `.bss`, since an empty
+  it is linked, `SlotTables` takes 496,576 bytes of `.bss`, since an empty
   one is zero in every byte, and `CallTables` 235,536 bytes of `.data`, since
   the first values of the records of `ipc` and `waits` are not all zero.
 
@@ -352,8 +357,8 @@ result is the handle of that capability.
      [Errors](#errors) decides, and at the same place that of `create`;
   3. object state, after the errors of object state of the lookups: the
      process of `create` is the caller's (`NotOwnProcess`); the process of
-     the bound thread, which the creation of the thread wrote into its
-     thread slot, is alive by `lifecycle::is_alive` (`ProcessNotAlive`);
+     the bound thread, which the creation of the thread wrote into its thread
+     slot, is alive by `lifecycle::is_alive` (`ProcessNotAlive`) (planned);
      `slot` holds no capability (`SlotOccupied`) and has not retired
      (`GenerationExhausted` of the capabilities component), the checks of
      `Tables::check_slot`;
@@ -523,7 +528,7 @@ access `flags`.
   fixes them. The errors of `spawn_segment` are those of `validate` in its
   order, and `NotStaged`.
 - **Caller.** The entry does not resolve the reference of its caller: the
-  dispatch passes that of the process of the running thread (planned), and
+  dispatch passes that of the process of the running thread, and
   the staging record is the one of the slot that the reference names.
 - **Write.** 1 item: the caller's process slot, whose plan gains the
   segment. The result is `ok`.
@@ -957,9 +962,9 @@ allocation and, planned, the page pool with its metadata, and built the
 object table, the capability tables, the ASID allocator, the ledger and the
 run queues of the boot CPU and the kernel root, with the limits of loading in
 it and, planned, the page pool. The module `root` of the board crate of QEMU
-virt makes these calls and executes the plans, for the test images `root-boot`
-and `dispatch`; the default images do not boot the root yet, and the board crate
-of the Raspberry Pi 5 has no such wiring (planned).
+virt makes these calls and executes the plans, for the test images `root-boot`,
+`dispatch` and `creation`; the default images do not boot the root yet, and the
+board crate of the Raspberry Pi 5 has no such wiring (planned).
 
 - **Arguments.** The kernel root; the budget ledger, the scheduler record
   and the write-set buffer with its audit counters, all three of the boot
@@ -1120,7 +1125,7 @@ of the Raspberry Pi 5 has no such wiring (planned).
 | `PermissionDenied` of the capabilities component | A capability without CREATE, a thread capability without CONTROL, or a source without GRANT or a requested right | Every operation that takes a handle | Rights |
 | `RevocationPending`, `TransferPending` of the capabilities component | A capability of the subtree of a pending revocation or its target, or the source of a pending move | Every operation that takes a handle | Object state, first |
 | `NotOwnProcess` | A capability with CREATE to another process than the caller's | `create_endpoint`, `create_notification`, `spawn_begin`, `spawn_commit` | Object state, after the errors of the lookups |
-| `ProcessNotAlive` | A thread to bind whose process is not alive | `create_endpoint` | Object state, after `NotOwnProcess` |
+| `ProcessNotAlive` (planned) | A thread to bind whose process is not alive | `create_endpoint` | Object state, after `NotOwnProcess` |
 | `Staged` | A `spawn_begin` whose caller has a creation staged or in progress | `spawn_begin` | Object state, after `NotOwnProcess` |
 | `NotStaged` | A call whose caller has no creation staged, or whose staging record holds a cursor | `spawn_segment`, `spawn_grant`, `spawn_commit`, `spawn_abort` | Object state: for `spawn_commit` after `NotOwnProcess`, for the others first after the errors of the lookups |
 | `SlotTaken` | The slot of a grant that is a fixed slot or the slot of a staged grant | `spawn_grant` | Object state, after `NotStaged` |
@@ -1240,15 +1245,19 @@ ASID or of frames, in which a commit and the boot of the root write the
 record of the address space and a commit the frame of its first private
 page into its cursor.
 
-`boot_root`, `acknowledge` and `spawn_segment` end each of their write sets
+`create_endpoint` and `create_notification` stage their write set and leave
+its end to the dispatch, as the entries of the capabilities component do, since
+the endpoint is in the copies of the module `ipc`, which `IpcCopies::finish`
+alone writes back. The other entries of this page end each of their write sets
 themselves: `WriteSet::commit` of the buffer; then, for the parts that the
 write set changed, `Tables::write_counts`, `Ledger::commit`,
 `RunQueues::commit` and
 the rows of the tables of the kernel root. Only the first of these can
 refuse, at a fault-injection point, and the entry then drops the buffer, the
-counts and the copies of the ledger and of the scheduler. `spawn_segment`
-writes the new plan into the staging record after its write set has been
-written back, so a refused write-back leaves the plan as it was.
+counts and the copies of the ledger and of the scheduler. `spawn_begin`,
+`spawn_segment`, `spawn_grant` and `spawn_abort` write the new
+staging record after their write set has been written back, so
+a refused write-back leaves it as it was.
 
 The copy of a slot in the buffer holds its state, its generation and its
 quota record. The other records of a slot that this page writes, the process
@@ -1270,7 +1279,7 @@ write set would be discarded.
 
 | Entry | Checks before the first write | Write set | Writes after the write-back |
 | --- | --- | --- | --- |
-| `create_endpoint` | The slot, the two lookups, the process of `create`, whether the process of the thread is alive, the slot of the table, the quota, the pool | 4: the endpoint slot, the counts of the endpoint pool, the caller's process slot, the new entry | None |
+| `create_endpoint` | The slot, the two lookups, the process of `create`, whether the process of the thread is alive (planned), the slot of the table, the quota, the pool | 4: the endpoint slot, the counts of the endpoint pool, the caller's process slot, the new entry | None |
 | `create_notification` | The slot, the lookup, the process of `create`, the slot of the table, the quota, the pool | 4: the notification slot, the counts of the notification pool, the caller's process slot, the new entry | None |
 | `spawn_begin` | The fields, the slots and the masks, the lookup, the image, the process of `create`, the staging record, the slots of the table, the shares | 1: the caller's process slot | None |
 | `spawn_segment` | Those of `validate` for a segment, and the staging record | 1: the caller's process slot | None |
@@ -1465,16 +1474,15 @@ the child.
 
 ## Testing obligations
 
-- The host tests of the module `creation` replay the cases `cx-12.1` and
-  `cx-12.2` of the vector file that
-  [Legacy test vectors](#legacy-test-vectors) names, the boot of the root
-  and its initial context, with their expected outputs. The host tests of
-  `spawn_segment` stage a plan themselves, since no operation begins a
-  creation yet, and give each error of its row. Once the operations
-  exist, they replay every line of the file and write their results for the
-  comparison with the specification (planned)
-  ([host results](../../../formal-verification.md#host-results)).
+- The host tests of the module `creation` replay the lines of the vector file
+  that [Legacy test vectors](#legacy-test-vectors) names, with their expected
+  outputs, but for the eight of the commit of a child and for two that need a
+  process that is not alive, `endpoints-admission-2.6` and `.7` (planned). Once
+  every line is replayed, their results are compared with the specification
+  (planned) ([host results](../../../formal-verification.md#host-results)).
 - Errors: each error of [Errors](#errors) through a call that gives it,
+  but for `ProcessNotAlive` and those
+  of the commit alone, which no call gives yet (planned),
   compared field by field before and after, the staging record included,
   with no plan; for each pair of consecutive checks of an entry whose
   errors differ and that one call can break together, in a state that the
@@ -1554,12 +1562,15 @@ the child.
   buffer and the copies of the ledger and of the scheduler empty; the other
   errors of the calls there are excluded as Totality ([Errors](#errors))
   states.
-- QEMU tests on QEMU virt, from EL0, once the operations exist: the root
-  creates an endpoint and a notification and a child from an image of the
+- QEMU tests on QEMU virt, from EL0: the root creates endpoints
+  and notifications until its limit refuses the next; the counts
+  of the pools show each object, none after a refusal, and the
+  start again after three rounds in which each is closed. With
+  `spawn_commit` (planned) it creates a child from an image of the
   boot bundle with a grant of SEND on an endpoint of its own; the child
   runs its entry, calls that endpoint for its start information, reads its
   RW data and its zero stack, and ends; a child from an image of which every
-  segment is refused is not created. The 8 GB Pi 5 runs the same.
+  segment is refused is not created. The 8 GB Pi 5 is to run the same (planned).
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).
@@ -1570,7 +1581,7 @@ The module `creation` has no `unsafe` code, no assembly and no MMIO, and
 its entries are those that the [specification](specification.md) of the
 component covers and the planned target `creation` of its
 [proof path](proof.md) is to prove. The rows of the two paths of the module
-cover the functions that `boot_root`, `acknowledge` and `spawn_segment`
+cover the functions that the entries of this page
 reach until the refinement proof of the target proves them. The crate root of
 the core, with
 the functions of the [kernel root](#extractability) and of its groups of
@@ -1601,7 +1612,7 @@ lends ([objects](../objects/contract.md#extractability)).
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
-| `kernel/src/creation.rs#create_endpoint` (planned) | `code` | Reads and writes (composes `lifecycle::is_alive` and `ipc::init_endpoint` with the occupation, the charge and the installation of the new endpoint) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/creation.rs#create_endpoint` | `code` | Reads and writes (composes `ipc::init_endpoint` and, planned, `lifecycle::is_alive` with the occupation, the charge and the installation of the new endpoint) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/creation.rs#spawn_commit` (planned) | `code` | Reads and writes (composes `ledger::admit`, `scheduler::admit` and `scheduler::requeue`, `lifecycle::init`, `Regions::new`, `Pool::free` and `Pool::take`, `Asids::choose` and `Asids::take`, `Space::new` and the plans of the mapping of the image, with the occupation, the splits, the charges, the installations and the reservations of the creation) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/creation.rs#acknowledge` | `code` | Reads and writes (gives the next plan of the boot of the root and, planned, of a commit, with `Pool::next` for the frame of each next private page of a commit, and writes the initial context of `Context::new` as the saved context of the new thread) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/creation.rs#boot_root` | `code` | Reads and writes (composes `QuotaRecord::start_root`, `ledger::admit`, `scheduler::admit`, `Asids::take`, `Space::new` and the plans of the mapping of the root, and, planned, `lifecycle::init` and `Regions::new`, with the occupation, the charges and the installations of the root's first capabilities) | The proof of object lifetimes, waits and sequential composition | `0.2` |
@@ -1615,7 +1626,7 @@ The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 21 in all. Their
 expected outputs are those that the test bodies assert, written in the
 rules of this page. The vector file is the one that the block below names;
-the replay is named once the host tests write their results.
+the replay is named once the host tests replay every line (planned).
 
 ```vectors
 vectors = "verification/vectors/objects-capabilities/creation.vectors"

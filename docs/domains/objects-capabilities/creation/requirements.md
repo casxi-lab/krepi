@@ -1,5 +1,6 @@
 ---
 features:
+  - krepi.kernel.creation
   - krepi.kernel.root
   - krepi.kernel.dispatch
 ---
@@ -17,7 +18,8 @@ feature document
 [Kernel root and the boot of the root](../../../features/kernel/root.md)
 describes the boot of the root, and
 [System-call dispatch and load validation](../../../features/kernel/dispatch.md)
-the staging of a segment; the other operations have none yet.
+the staging of a segment, and [Creation of objects and child
+processes](../../../features/kernel/creation.md) the other operations.
 
 ## Sources
 
@@ -102,7 +104,7 @@ without CREATE cannot create, and a child with it creates within its shares
 until its creator revokes the capability from which that of the child was
 derived.
 
-- **Examples.** None: no feature document covers the operations yet.
+- **Examples.** [Example 3](../../../features/kernel/creation.md#examples).
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification`, `creation::spawn_begin` and
   `creation::spawn_commit` (planned).
@@ -133,8 +135,8 @@ one with OBSERVE alone and one after the process of the thread has left
 Alive are refused and change nothing; the bound thread and its process are
 reaped while the endpoint lives; and the frozen vectors of endpoints hold.
 
-- **Examples.** None: no feature document covers the operations yet.
-- **Entry points.** `creation::create_endpoint` (planned).
+- **Examples.** [Example 1](../../../features/kernel/creation.md#examples).
+- **Entry points.** `creation::create_endpoint`.
 - **Contract.** [Endpoints](contract.md#endpoints) and
   [Capabilities of new objects](contract.md#capabilities-of-new-objects).
 - **Specification.** [CREA-R02](specification.md#crea-r02).
@@ -163,8 +165,8 @@ notification whose word is 0 and whose queues are empty, a creation after
 another process has left Alive succeeds, and the frozen vectors of
 notifications hold.
 
-- **Examples.** None: no feature document covers the operations yet.
-- **Entry points.** `creation::create_notification` (planned).
+- **Examples.** [Example 1](../../../features/kernel/creation.md#examples).
+- **Entry points.** `creation::create_notification`.
 - **Contract.** [Notifications](contract.md#notifications) and
   [Capabilities of new objects](contract.md#capabilities-of-new-objects).
 - **Specification.** [CREA-R03](specification.md#crea-r03).
@@ -201,11 +203,10 @@ creation right has been deleted, except for a grant whose source has been
 deleted or whose object has been released, for which the creator discards
 the staging and begins again.
 
-- **Examples.** None: no feature document has an example of a staged
-  creation yet.
-- **Entry points.** `creation::spawn_segment` and, planned,
-  `creation::spawn_begin`, `creation::spawn_grant`,
-  `creation::spawn_commit` and `creation::spawn_abort`.
+- **Examples.** [Example 4](../../../features/kernel/creation.md#examples).
+- **Entry points.** `creation::spawn_begin`, `creation::spawn_segment`,
+  `creation::spawn_grant` and `creation::spawn_abort`, and
+  `creation::spawn_commit` (planned).
 - **Contract.** [Child processes](contract.md#child-processes) and
   [Rights](contract.md#rights).
 - **Specification.** [CREA-R04](specification.md#crea-r04).
@@ -266,10 +267,10 @@ badges, and a fifth is refused with `GrantsFull`; a revocation of each
 source removes the child's capability; and the child obtains its start
 information by calls on a granted endpoint.
 
-- **Examples.** None: no feature document covers the operations yet.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `creation::spawn_begin`, `creation::spawn_grant` and
   `creation::spawn_commit` (planned), with the constants
-  `creation::SPAWN_GRANTS` (planned), `PROCESS_SLOT` and `THREAD_SLOT`.
+  `creation::SPAWN_GRANTS`, `PROCESS_SLOT` and `THREAD_SLOT`.
 - **Contract.** [Initial capabilities](contract.md#initial-capabilities).
 - **Specification.** [CREA-R06](specification.md#crea-r06).
 - **Proof path.** The planned target [`creation`](proof.md#creation).
@@ -298,7 +299,7 @@ limits gets the error of the earlier; the limits and usages hold against an
 independent model over a tree of processes; and the frozen vectors of
 capacity hold.
 
-- **Examples.** None: no feature document covers the operations yet.
+- **Examples.** [Example 3](../../../features/kernel/creation.md#examples).
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification`, `creation::spawn_begin` and
   `creation::spawn_commit` (planned).
@@ -333,7 +334,7 @@ the test builds, a call that breaks both gets the error of the earlier; a
 creation of each kind that meets each fault-injection point leaves the state
 from before it; and the frozen vectors of refusals hold.
 
-- **Examples.** None: no feature document covers the operations yet.
+- **Examples.** [Example 3](../../../features/kernel/creation.md#examples).
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
@@ -364,7 +365,7 @@ generations hold; a handle of a released object goes stale; and three
 rounds of creating endpoints and notifications and deleting their last
 capabilities leave the counts of the pools and the usages as at the start.
 
-- **Examples.** None: no feature document covers the operations yet.
+- **Examples.** [Examples 1, 2](../../../features/kernel/creation.md#examples).
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification` and `creation::spawn_commit` (planned).
 - **Contract.** [Capabilities of new objects](contract.md#capabilities-of-new-objects)

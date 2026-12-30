@@ -1,6 +1,6 @@
 //! The staging of a segment: the plan that it leaves in the staging record of
 //! its caller, a caller without a staged creation, and a write set that fails.
-//! No operation begins a creation yet, so the tests stage the plan themselves.
+//! The tests begin the creation with `spawn_begin`.
 //! The checks of a segment are tested in the module `loader`.
 //!
 //! Feature: krepi.kernel.dispatch
@@ -12,9 +12,6 @@ use crate::loader::{Accepted, Error, Plan, validate};
 /// the image, and a page for writing after it: the arguments of two calls.
 const TEXT: [u64; 5] = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
 const DATA: [u64; 5] = [0x1000, 0x800, 0x40_2000_1000, 0x1000, 6];
-
-/// The plan of an image of two pages, without a segment.
-const IMAGE_PLAN: Plan = Plan::new(3, 0x7000, 0x1800);
 
 /// The error of the check that the caller has staged a creation.
 const NOT_STAGED: CreationError = CreationError::Loader(Error::NotStaged);
@@ -43,21 +40,18 @@ fn planned(segments: &[[u64; 5]]) -> Plan {
 }
 
 impl Fixture {
-    /// The state after the boot of the root, which has staged the image.
+    /// The state after the boot of the root, which has staged a child of the image
+    /// for the slots 2 and 3 of its table.
     pub(crate) fn staged() -> Fixture {
-        let mut fixture = Fixture::booted();
-        fixture.complete();
-        fixture.stage(IMAGE_PLAN);
+        let mut fixture = Fixture::completed(16);
+        let slots_and_masks = 2 | 3 << 16 | 31 << 32 | 15 << 37;
+        let begun = fixture.begins([1 << 16, slots_and_masks, 0, 0, CHILD_IMAGE]);
+        assert_eq!(begun, Ok(()));
         fixture
     }
 
-    /// Stages the plan as that of the creation of the root.
-    pub(crate) fn stage(&mut self, plan: Plan) {
-        staging::set_plan(self.root.slots, ROOT.slot, plan);
-    }
-
     /// Calls `spawn_segment` for the root.
-    fn spawn_segment(&mut self, arguments: [u64; 5]) -> Result<(), CreationError> {
+    pub(super) fn spawn_segment(&mut self, arguments: [u64; 5]) -> Result<(), CreationError> {
         let [offset, file, address, memory, flags] = arguments;
         let (root, buffers) = (&mut self.root, &mut self.buffers);
         spawn_segment(root, buffers, ROOT, offset, file, address, memory, flags)
@@ -78,10 +72,10 @@ impl Fixture {
 fn ex1_a_segment_joins_the_plan_of_its_caller_and_changes_nothing_else() {
     let mut fixture = Fixture::staged();
     let mut expected = fixture.state();
-    assert_eq!(expected.plans[3], Some(IMAGE_PLAN));
+    assert_eq!(expected.staged[3].plan, IMAGE_PLAN);
     for (arguments, after) in [(TEXT, &[TEXT][..]), (DATA, &[TEXT, DATA])] {
         assert_eq!(fixture.spawn_segment(arguments), Ok(()));
-        expected.plans[3] = Some(planned(after));
+        expected.staged[3].plan = planned(after);
         assert_eq!(fixture.state(), expected);
         fixture.settled();
     }
@@ -103,7 +97,7 @@ fn ex2_a_refused_segment_leaves_the_plan() {
         (Error::Alignment, [1, 0x1000, next, 0x1000, 5]),
         (Error::Overflow, [0, 0, u64::MAX - 0xfff, 0x1000, 6]),
         (Error::Permissions, [0, 0x1000, next, 0x1000, 7]),
-        (Error::Truncated, [0x2000, 0x1000, next, 0x1000, 5]),
+        (Error::Truncated, [0x4000, 0x1000, next, 0x1000, 5]),
         (Error::Overlap, TEXT),
         (Error::PrivatePages, [0, 0, next, 64 * 0x1000, 6]),
     ] {
@@ -126,7 +120,7 @@ fn the_write_set_of_a_segment_is_the_process_slot_of_its_caller() {
         let mut fixture = Fixture::staged();
         fixture.fill(held, room);
         assert_eq!(fixture.spawn_segment(TEXT), Ok(()));
-        assert_eq!(fixture.state().plans[3], Some(planned(&[TEXT])));
+        assert_eq!(fixture.state().staged[3].plan, planned(&[TEXT]));
         fixture.settled();
     }
 }
@@ -163,5 +157,5 @@ fn a_failed_write_set_leaves_the_plan() {
     fixture.settled();
     assert_eq!(fixture.state(), before);
     assert_eq!(fixture.spawn_segment(TEXT), Ok(()));
-    assert_eq!(fixture.state().plans[3], Some(planned(&[TEXT])));
+    assert_eq!(fixture.state().staged[3].plan, planned(&[TEXT]));
 }

@@ -9,7 +9,7 @@
 
 use super::operations::{self, Ending, Staged};
 use super::{
-    Call, Cpu, Event, Status, Transition, compose_return, finish, succeeded, syscall, window,
+    Call, Cpu, Event, Lent, Status, Transition, compose_return, finish, succeeded, syscall, window,
 };
 use crate::address_space::{self, Exception};
 use crate::capabilities::{Handle, Tables};
@@ -35,6 +35,7 @@ enum Caught {
 pub(super) fn transition<'r>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
+    lent: Lent<'_>,
     event: Event,
     now: u64,
     point: FaultPoint,
@@ -94,13 +95,47 @@ pub(super) fn transition<'r>(
             let revoked = (root.capabilities).revoke(objects, buffer, process, Handle(handle));
             operations::revoked(revoked)
         }
+        Ok(Call::CreateEndpoint {
+            create,
+            thread,
+            slot,
+        }) => {
+            let (create, thread) = (Handle(create), Handle(thread));
+            let copies = &mut cpu.working.ipc;
+            operations::created(creation::create_endpoint(
+                root, copies, buffer, process, create, thread, slot,
+            ))
+        }
+        Ok(Call::CreateNotification { create, slot }) => {
+            let create = Handle(create);
+            operations::created(creation::create_notification(
+                root, buffer, process, create, slot,
+            ))
+        }
+        Ok(Call::SpawnBegin {
+            create,
+            slots_and_masks,
+            page_shares,
+            object_shares,
+            image,
+        }) => operations::spawned(creation::spawn_begin(
+            root,
+            cpu.buffers,
+            lent.images,
+            process,
+            Handle(create),
+            slots_and_masks,
+            page_shares,
+            object_shares,
+            image,
+        )),
         Ok(Call::SpawnSegment {
             offset,
             file_bytes,
             address,
             memory_bytes,
             flags,
-        }) => operations::segment(creation::spawn_segment(
+        }) => operations::spawned(creation::spawn_segment(
             root,
             cpu.buffers,
             process,
@@ -110,6 +145,24 @@ pub(super) fn transition<'r>(
             memory_bytes,
             flags,
         )),
+        Ok(Call::SpawnGrant {
+            source,
+            rights,
+            slot,
+        }) => {
+            let source = Handle(source);
+            operations::spawned(creation::spawn_grant(
+                root,
+                cpu.buffers,
+                process,
+                source,
+                rights,
+                slot,
+            ))
+        }
+        Ok(Call::SpawnAbort) => {
+            operations::spawned(creation::spawn_abort(root, cpu.buffers, process))
+        }
     };
     let ending = operations::end(
         &mut root.objects,
@@ -152,7 +205,10 @@ fn caught(queues: &RunQueues, slots: &SlotTables, event: Event) -> Caught {
 
 /// The current thread with its process, or none without a dispatch or without a
 /// process.
-fn current(queues: &RunQueues, processes: &[Option<ObjectRef>; THREADS]) -> Option<Party> {
+pub(super) fn current(
+    queues: &RunQueues,
+    processes: &[Option<ObjectRef>; THREADS],
+) -> Option<Party> {
     let thread = match scheduler::running(queues) {
         Some(running) => running.thread,
         None => return None,

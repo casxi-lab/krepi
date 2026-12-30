@@ -1218,8 +1218,9 @@ sequential refinement:
     would clash, so they need no care. Alternative: every other field whose
     type comes from the module stands before the field with its name, as
     `capacities` stands before `objects` in `KernelRoot`. The extraction of
-    the target `creation` met it. No qualification case records it yet; the
+    the target `creation` met it. The
     type check of `Types.lean` in every extraction refuses such a structure.
+    Qualification: `field-named-as-module` (ill-typed).
 
 ## Mechanical checks
 

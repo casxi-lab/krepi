@@ -86,8 +86,9 @@ the part of a kill that takes a thread out of its wait.
 
 This is kernel state in EL1. A program can use one operation of it, `sleep`,
 through the [dispatch](dispatch.md), which also ends the waits whose deadline
-has passed. The operations on notifications and wait sets, the creation of a
-notification and the destruction of a process do not exist yet (planned). The
+has passed. A program can create a notification,
+but the operations on notifications and wait sets and
+the destruction of a process do not exist yet (planned). The
 module `ipc` composes four of the 17 entries for the waits of calls and receives
 ([IPC](ipc.md)). The test composition `ipc_rig` of the core composes seven, one
 of the four among them, for a test image of QEMU virt, which makes three waits
@@ -670,15 +671,16 @@ the thread, once. The next wait of the thread on its wait set blocks.
 
 ## Limitations
 
-- A program can sleep, but not signal, wait or register a source: the operations
+- A program can sleep and create a notification,
+  but not signal, wait or register a source: the operations
   that are to call those entries do not exist yet (planned).
 - Of the waits of programs only a sleep expires, since no program makes another.
   The test composition ends a wait at the time that its image
   passes.
 - No revocation and no release ends a wait yet: host tests alone call
   `revoked`, `unpause` and `drain`, since the dispatch does not compose them
-  with the steps of a revocation yet, and no operation releases an object
-  (planned).
+  with the steps of a revocation or the release of an object yet (planned). An
+  operation can release a notification, on which no thread can wait yet.
 - The tables are kept for a thread pool and a notification pool of at most 256
   slots each; a slot beyond them reads as new or as cleared. `KernelRoot::new`
   refuses an object table with more of either ([kernel root](root.md)); a

@@ -68,7 +68,7 @@ impl Fixture {
 
     /// Stages the keys on top of the items in the buffer, counts the items
     /// and empties the buffer.
-    fn items_with(&mut self, keys: &[WriteKey]) -> usize {
+    pub(super) fn items_with(&mut self, keys: &[WriteKey]) -> usize {
         let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
         for key in keys {
             buffer.stage(objects, *key).expect("room in the buffer");
@@ -78,7 +78,7 @@ impl Fixture {
 
     /// Fills the empty buffer with the item `held`, when there is one, and
     /// items of no component until `room` more fit.
-    pub(super) fn fill(&mut self, held: Option<WriteKey>, room: usize) {
+    pub(crate) fn fill(&mut self, held: Option<WriteKey>, room: usize) {
         let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
         let others = (0..64).map(WriteKey::Other);
         for key in held.into_iter().chain(others).take(64 - room) {

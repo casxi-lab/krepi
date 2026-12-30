@@ -1,26 +1,27 @@
-//! The staging record of a process slot, with its cursor and the plan of the
-//! image that is staged.
+//! The staging record of a process slot: its cursor, and what is staged of a
+//! child, the request, the plan of its image and the grants.
 //!
+//! Feature: krepi.kernel.creation
 //! Feature: krepi.kernel.root
 //!
 //! The rows of the tables of the kernel root that this module writes are read
 //! and written here, each by its slot number; a slot beyond a table has no row,
 //! and a write there changes nothing.
 
-use super::RootBoot;
+use super::{RootBoot, SPAWN_GRANTS};
 use crate::address_space::{RootPlan, Space};
 use crate::context::Context;
 use crate::loader::Plan;
-use crate::objects::ObjectRef;
+use crate::objects::{Limits, ObjectRef};
 use crate::{AmbiguousIfClone, PROCESSES, SlotTables, THREADS};
 
 #[cfg(test)]
 mod tests;
 
 /// The staging record of a process slot: the cursor of the creation in
-/// progress and the plan of the image that is staged. The fields are private,
-/// so only the entries of this module write a record, and the record is
-/// neither `Clone` nor `Copy`.
+/// progress, and the request, the plan of the image and the grants of the
+/// creation that is staged. The fields are private, so only the entries of this
+/// module write a record, and the record is neither `Clone` nor `Copy`.
 pub(crate) struct Staging {
     /// The cursor, one that is not active when no creation is in progress.
     cursor: Cursor,
@@ -29,6 +30,49 @@ pub(crate) struct Staging {
     staged: bool,
     /// The plan of the image of that creation, read only when one is staged.
     plan: Plan,
+    /// The request of that creation.
+    // Read by the commit of a child, which is planned.
+    #[allow(dead_code)]
+    request: Request,
+    /// The grants of that creation, read only when one is staged.
+    grants: Grants,
+}
+
+/// What the registers of `spawn_begin` ask for.
+#[derive(Clone, Copy)]
+pub(super) struct Request {
+    /// The slot of the table of the creator for the capability to the child.
+    pub(super) process_slot: u64,
+    /// The slot of that table for the capability to the thread of the child.
+    pub(super) thread_slot: u64,
+    /// The rights of the child to itself, or 0 for no capability.
+    pub(super) process_mask: u64,
+    /// The rights of the child to its thread, or 0 for no capability.
+    pub(super) thread_mask: u64,
+    /// The shares of the child.
+    pub(super) shares: Limits,
+}
+
+/// A capability of the creator that the commit is to copy to the child.
+// The source and the rights are read by the commit, which is planned.
+#[allow(dead_code)]
+#[derive(Clone, Copy)]
+struct Grant {
+    /// The handle of the source in the table of the creator.
+    source: u64,
+    /// The rights of the copy.
+    rights: u64,
+    /// The slot of the table of the child.
+    slot: u64,
+}
+
+/// The staged grants, in the order of their calls.
+#[derive(Clone, Copy)]
+pub(super) struct Grants {
+    /// The grants, the first `count` used.
+    items: [Grant; SPAWN_GRANTS],
+    /// The number of the grants, at most `SPAWN_GRANTS`.
+    count: usize,
 }
 
 /// The cursor of the boot of the root, from its first write-back to its
@@ -64,12 +108,70 @@ impl Staging {
         cursor: IDLE,
         staged: false,
         plan: Plan::new(0, 0, 0),
+        request: NO_REQUEST,
+        grants: NO_GRANTS,
     };
 
     /// Whether a creation is in progress in the process slot, which has not
     /// given its result.
     pub(crate) fn in_progress(&self) -> bool {
         self.cursor.active
+    }
+}
+
+/// The request of an empty record.
+const NO_REQUEST: Request = Request {
+    process_slot: 0,
+    thread_slot: 0,
+    process_mask: 0,
+    thread_mask: 0,
+    shares: Limits {
+        child_processes: 0,
+        endpoints: 0,
+        notifications: 0,
+        committed_pages: 0,
+        loaded_pages: 0,
+    },
+};
+
+/// The grants of an empty record and of a creation that begins.
+const NO_GRANTS: Grants = Grants {
+    items: [Grant {
+        source: 0,
+        rights: 0,
+        slot: 0,
+    }; SPAWN_GRANTS],
+    count: 0,
+};
+
+impl Grants {
+    /// Whether a grant has the slot of the table of the child.
+    pub(super) fn holds(&self, slot: u64) -> bool {
+        let mut index = 0;
+        while index < self.count && index < SPAWN_GRANTS {
+            if self.items[index].slot == slot {
+                return true;
+            }
+            index += 1;
+        }
+        false
+    }
+
+    /// The grants with one of these values after them, or none when they are
+    /// `SPAWN_GRANTS` already.
+    pub(super) fn add(self, source: u64, rights: u64, slot: u64) -> Option<Grants> {
+        let count = self.count;
+        if count >= SPAWN_GRANTS {
+            return None;
+        }
+        let mut next = self;
+        next.items[count] = Grant {
+            source,
+            rights,
+            slot,
+        };
+        next.count = count + 1;
+        Some(next)
     }
 }
 
@@ -124,6 +226,50 @@ pub(super) fn clear(slots: &mut SlotTables, slot: u32) {
     let index = slot as usize;
     if index < PROCESSES {
         slots.staging[index] = Staging::EMPTY;
+    }
+}
+
+/// Whether the record of the process slot is empty, as that of a slot beyond the
+/// table is: it holds no cursor and nothing is staged.
+pub(super) fn is_empty(slots: &SlotTables, slot: u32) -> bool {
+    let index = slot as usize;
+    if index >= PROCESSES {
+        return true;
+    }
+    !slots.staging[index].cursor.active && !slots.staging[index].staged
+}
+
+/// Stages the creation of the request with the plan of its image and without a
+/// grant, in the record of the process slot, which holds no cursor. The fields
+/// are written one by one, so that no record lies on the stack.
+pub(super) fn begin(slots: &mut SlotTables, slot: u32, request: Request, plan: Plan) {
+    let index = slot as usize;
+    if index < PROCESSES {
+        slots.staging[index].plan = plan;
+        slots.staging[index].request = request;
+        slots.staging[index].grants = NO_GRANTS;
+        slots.staging[index].staged = true;
+    }
+}
+
+/// The grants that the process slot has staged, or none when it has staged no
+/// creation. A record that holds a cursor is answered as an empty one.
+pub(super) fn grants_at(slots: &SlotTables, slot: u32) -> Option<Grants> {
+    let index = slot as usize;
+    if index >= PROCESSES {
+        return None;
+    }
+    if slots.staging[index].cursor.active || !slots.staging[index].staged {
+        return None;
+    }
+    Some(slots.staging[index].grants)
+}
+
+/// Writes the grants of the creation that the process slot has staged.
+pub(super) fn set_grants(slots: &mut SlotTables, slot: u32, grants: Grants) {
+    let index = slot as usize;
+    if index < PROCESSES {
+        slots.staging[index].grants = grants;
     }
 }
 

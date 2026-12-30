@@ -73,8 +73,9 @@ and every other end of a call. What a call and a receive need of a blocked
 thread, its wait record, its completion and the deadline table, is in the
 module `waits` ([Waits](waits.md)).
 
-The module is kernel state in EL1, and no program can use it yet: the operations
-that are to call it, the creation of an endpoint and the destruction of a
+The module is kernel state in EL1, and no program can make a
+call yet: a program can create an endpoint, whose creation calls
+the module, but the operations on calls and the destruction of a
 process do not exist (planned). The [dispatch](dispatch.md) settles a call or a
 receive whose deadline has passed and ends its write sets with this module. The
 test composition `ipc_rig` of the core composes five of the nine entries of
@@ -85,7 +86,8 @@ features of the modules that compose it.
 
 ## Interface
 
-No operation of the ABI calls it yet. Every item of the module `ipc` of the core
+Of the operations of the ABI only `create_endpoint`
+calls it. Every item of the module `ipc` of the core
 crate `krepi-kernel` is `pub(crate)`; those of `ipc_rig` that are listed here
 are `pub`, for the test image.
 
@@ -93,8 +95,9 @@ are `pub`, for the test image.
 
 The entries are the rows of the
 [IPC contract](../../domains/ipc-waits/ipc/contract.md#entry-points). The module
-`dispatch` calls `settle`; the operations that are to call the others, of it and
-of the modules `creation` and `lifecycle`, are planned:
+`dispatch` calls `settle` and the module `creation` `init_endpoint`;
+the operations that are to call the others, of `dispatch` and `lifecycle`,
+are planned:
 
 - `ipc::init_endpoint(endpoint, thread)`: a new endpoint, bound to `thread`,
   the one thread that receives from it.
@@ -278,7 +281,8 @@ free slot 4 blocks.
   `create_notification` are not the creation of an object by an operation, and
   the thread of an operation is an argument, not the one that entered the
   kernel; its module documentation lists what it leaves out. The module goes
-  once that image makes its calls through `creation` and `dispatch` (planned).
+  once the operations on calls and waits exist and that image makes its calls
+  from EL0 (planned).
 - **Several CPUs.** The
   [state fields](../../domains/ipc-waits/ipc/contract.md#state-fields) name
   the owner or the token of each field; with one CPU the executing CPU holds
@@ -495,10 +499,10 @@ free slot 4 blocks.
 
 ## Limitations
 
-- No program can call, receive or reply: no operation of the ABI reaches the
-  entries, since the operations that are to call them do not exist yet
-  (planned). For an image only the test composition composes them, and it
-  creates an endpoint but drains none.
+- No program can call, receive or reply: of the operations of the ABI only
+  `create_endpoint` reaches an entry, and those on calls do not exist yet
+  (planned). For an image only the test composition composes the others. No
+  image drains an endpoint: no call can wait on one that a program releases.
 - A reply carries two words and no capability.
 - No program makes a call or a receive, so host tests alone show the dispatch
   settle one whose deadline has passed.
