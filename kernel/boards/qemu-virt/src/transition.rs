@@ -390,11 +390,11 @@ pub unsafe fn first_return(
 
 /// The transition of an exception from EL0, for `el0_dispatch` of an image
 /// that made its first return with [`first_return`]. `serve` gets the kernel
-/// root first, which holds the saved context of the thread, and tells whether
-/// it has served the entry itself, as a test image serves a diagnostic call,
-/// for which the core has no operation; the core then settles the waits that
-/// have expired and composes the return again, with a new check of the context.
-/// It gets every other entry. `serve` is not told which thread entered.
+/// root and the state of the CPU first, with which `dispatch::running` names the
+/// thread that entered and its saved context, and tells whether it has served the
+/// entry itself, as a test image serves a diagnostic call, for which the core has
+/// no operation; the core then settles the waits that have expired and composes
+/// the return again, with a new check of the context. It gets every other entry.
 ///
 /// # Panics
 ///
@@ -409,9 +409,9 @@ pub unsafe fn exception(
     vector: u64,
     esr: u64,
     far: u64,
-    serve: impl FnOnce(&mut KernelRoot<'static>) -> bool,
+    serve: impl FnOnce(&mut KernelRoot<'static>, &Cpu<'_>) -> bool,
 ) -> ! {
-    let served = lend(|root, _, _| serve(root));
+    let served = lend(|root, cpu, _| serve(root, cpu));
     let event = event(&mut Board, vector, esr, far, served);
     let given = transition(&mut Board, event);
     // SAFETY: as the caller vouches; `given` is the last result of the core.

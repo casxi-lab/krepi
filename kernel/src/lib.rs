@@ -252,9 +252,9 @@ impl<'a> KernelRoot<'a> {
     /// reference that does not resolve, for a process without an address space,
     /// a thread or a segment of the table pool, as before the boot of the root,
     /// and for one whose creation has not given its result. The boot wiring
-    /// composes the first return of the root with it, and the test images
-    /// `root-boot` and `dispatch` find the context of the root's thread with it;
-    /// it is no entry of a component, and it gives no other part of the root.
+    /// composes the first return of the root with it, and the test images that
+    /// the core dispatches check the root with it; it is no entry of a component,
+    /// and it gives no other part of the root.
     pub fn first_return(&mut self, process: Process, cpu: u32) -> Option<FirstReturn<'_>> {
         let (pool, slot, generation) = process.parts();
         let process = ObjectRef {

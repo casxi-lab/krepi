@@ -18,6 +18,7 @@ use krepi_kernel::address_space::{Asids, Directory, Exception, ROOT_STACK_TOP, c
 use krepi_kernel::capabilities::Tables;
 use krepi_kernel::capabilities_rig;
 use krepi_kernel::creation::{Buffers, Process};
+use krepi_kernel::dispatch::{self, Cpu};
 use krepi_kernel::objects::{
     CapabilityEntry, ObjectError, ObjectSlot, ObjectTable, ProcessSlot, Storage,
 };
@@ -33,6 +34,11 @@ const STACK_LIMIT: u64 = 48 * 1024;
 /// The diagnostic operation that gives in `x0` the mask of the failed checks of
 /// [`state`] and in `x1` the number of the entries by an `SVC` so far.
 const STATE: u64 = 0x800e;
+
+/// The diagnostic operation that gives in `x1` the numbers of the allocated slots
+/// of the pools of processes, threads, endpoints and notifications, each in 16
+/// bits, from bit 0 on, and 0 in `x0`.
+const COUNTS: u64 = 0x800f;
 
 /// The immediate of the `BRK` with which the program `dispatch` ends.
 const LAST_FAULT: u64 = 2;
@@ -282,20 +288,23 @@ fn check_stack() {
 extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
     // SAFETY: `__el0_entry` calls this function with the three arguments of the
     // entry and with every exception masked.
-    unsafe { transition::exception(vector, esr, far, |kernel| serve(kernel, vector, esr)) }
+    unsafe {
+        transition::exception(vector, esr, far, |kernel, cpu| {
+            serve(kernel, cpu, vector, esr)
+        })
+    }
 }
 
 /// Serves the entry from EL0 at `vector` with `esr` when it is a call of the
-/// harness, whose registers are in the saved context of the root's thread in
+/// harness, whose registers are in the saved context of the current thread in
 /// `kernel`, and tells whether it was one. It first checks `kernel` as the last
-/// transition left it, for [`STATE`]. The fault that ends the program
-/// `dispatch` gets the last self-check here and its halt from the core.
+/// transition left it, for [`STATE`]. For [`COUNTS`] it gives the use of the
+/// pools. The fault that ends the program `dispatch` gets the last self-check here
+/// and its halt from the core.
 ///
-/// The context is that of the thread that entered only while the root is the
-/// one process, with one thread and no creation in progress:
-/// `KernelRoot::first_return` gives the thread in the lowest slot of the
-/// process that it names, whichever entered, and none during a creation.
-fn serve(kernel: &mut KernelRoot<'static>, vector: u64, esr: u64) -> bool {
+/// The context is that of the thread that entered, the current thread of the CPU
+/// `cpu`, which `dispatch::running` gives.
+fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64) -> bool {
     // SAFETY: only the boot CPU runs, and `boot_root` wrote the static before
     // the first entry from EL0.
     let Some((process, ttbr0)) = (unsafe { STARTED }) else {
@@ -308,10 +317,12 @@ fn serve(kernel: &mut KernelRoot<'static>, vector: u64, esr: u64) -> bool {
     if exception == Some(Exception::Breakpoint) && esr & 0xffff == LAST_FAULT {
         check_stack();
     }
-    let Some(root) = kernel.first_return(process, el0::CPU) else {
+    // No pool has more than 256 slots, so each number fits its 16 bits.
+    let counts = (dispatch::counts(kernel).into_iter().rev()).fold(0, |all, n| all << 16 | n);
+    let Some(current) = dispatch::running(kernel, cpu) else {
         return false;
     };
-    let x = &mut root.context.x;
+    let x = &mut current.context.x;
     let mut bytes = [0; 16];
     match el0::call(vector, esr, x, &mut bytes) {
         Some(Call::Check(name, mask)) => el0::report(name, mask),
@@ -320,6 +331,7 @@ fn serve(kernel: &mut KernelRoot<'static>, vector: u64, esr: u64) -> bool {
             common::finish()
         }
         Some(Call::Other) if x[8] == STATE => [x[0], x[1]] = [failed, entries],
+        Some(Call::Other) if x[8] == COUNTS => [x[0], x[1]] = [0, counts],
         Some(Call::Other) | None => return false,
     }
     true
