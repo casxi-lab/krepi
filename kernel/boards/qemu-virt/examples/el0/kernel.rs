@@ -14,7 +14,7 @@ use crate::el0::{self, Aligned, Boot, Call};
 use crate::stack::stack_depth;
 use krepi_arch::exception::Frame;
 use krepi_arch::{cpu, percpu};
-use krepi_kernel::address_space::{Asids, Exception, ROOT_STACK_TOP, classify};
+use krepi_kernel::address_space::{Asids, Directory, Exception, ROOT_STACK_TOP, classify};
 use krepi_kernel::capabilities::Tables;
 use krepi_kernel::capabilities_rig;
 use krepi_kernel::creation::{Buffers, Process};
@@ -74,6 +74,10 @@ static mut BUFFERS: MaybeUninit<Buffers> = MaybeUninit::zeroed();
 /// The process of the root and the value of `TTBR0_EL1` of its first return,
 /// which [`boot_root`] writes before that return.
 static mut STARTED: Option<(Process, u64)> = None;
+
+/// The directory of the boot bundle, which [`boot_root`] writes before that
+/// return and every later transition reads.
+static mut DIRECTORY: Option<Directory<'static>> = None;
 
 /// The number of the entries from EL0 by an `SVC`.
 static ENTRIES: AtomicU64 = AtomicU64::new(0);
@@ -221,8 +225,13 @@ fn boot_root(boot: Boot<1>) -> ! {
     ));
     let [own, thread, _] = state(kernel, process, ttbr0);
     common::check("root-capabilities", &[own, thread]);
-    // SAFETY: only the boot CPU runs, and nothing has read the static yet.
-    unsafe { STARTED = Some((process, ttbr0)) };
+    // SAFETY: only the boot CPU runs, and nothing has read either static yet;
+    // the reference to the directory is the only one, for the rest of the run.
+    let directory = unsafe {
+        STARTED = Some((process, ttbr0));
+        &mut *(&raw mut DIRECTORY)
+    };
+    let directory = directory.insert(boot.directory);
     irq::init();
     // SAFETY: the image calls it once, on CPU 0, the only CPU that runs, with
     // every exception masked since the cold entry; `root::boot` gave the process
@@ -231,7 +240,16 @@ fn boot_root(boot: Boot<1>) -> ! {
     // slot tables of the kernel root are the static `SLOTS`. `kernel_base` is
     // the root of the lower kernel set, on which the boot wiring of memory
     // turned the MMU on.
-    unsafe { transition::first_return(kernel, buffers, boot.wired.kernel_base, process) }
+    unsafe {
+        transition::first_return(
+            kernel,
+            buffers,
+            directory,
+            boot.wired.bundle.start,
+            boot.wired.kernel_base,
+            process,
+        )
+    }
 }
 
 /// The checks of the kernel root between two transitions: that each of the two

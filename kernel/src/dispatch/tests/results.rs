@@ -14,11 +14,20 @@ use crate::waits;
 /// The numbers of the operations.
 const YIELD: u64 = 0x0001;
 const SLEEP: u64 = 0x0002;
-const COPY: u64 = 0x0010;
+pub(super) const COPY: u64 = 0x0010;
 const DERIVE: u64 = 0x0011;
 const CLOSE: u64 = 0x0012;
 const REVOKE: u64 = 0x0013;
-const SPAWN_SEGMENT: u64 = 0x0023;
+pub(super) const CREATE_ENDPOINT: u64 = 0x0020;
+pub(super) const CREATE_NOTIFICATION: u64 = 0x0021;
+pub(super) const SPAWN_BEGIN: u64 = 0x0022;
+pub(super) const SPAWN_SEGMENT: u64 = 0x0023;
+pub(super) const SPAWN_GRANT: u64 = 0x0024;
+pub(super) const SPAWN_ABORT: u64 = 0x0026;
+
+/// The registers of a `spawn_begin` of the root that passes: the image of the
+/// directory for the slots 12 and 13, without a right or a share.
+pub(super) const BEGIN: [u64; 5] = [handle(0), 13 << 16 | 12, 0, 0, 1];
 
 /// Every register of the saved context of the root's thread.
 fn saved(bench: &Bench) -> Registers {
@@ -33,12 +42,12 @@ fn with(mut registers: Registers, results: [u64; 6]) -> Registers {
 
 /// Each operation that completes gives `OK` with its results from `x1` and 0 in
 /// the registers of `x1` to `x5` that it does not use, whatever they held, and
-/// changes no other field of the saved context.
+/// changes no other field of the saved context. The root has staged a child.
 #[test]
 fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
     let mut bench = Bench::started();
     let segment = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
-    let calls: [(u64, &[u64], u64); 8] = [
+    let calls: [(u64, &[u64], u64); 13] = [
         (YIELD, &[], 0),
         (SLEEP, &[NOW], 0),
         (SLEEP, &[0], 0),
@@ -47,6 +56,11 @@ fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
         (CLOSE, &[handle(5)], 0),
         (REVOKE, &[handle(6)], 0),
         (SPAWN_SEGMENT, &segment, 0),
+        (SPAWN_GRANT, &[handle(1), 1, 2], 0),
+        (SPAWN_ABORT, &[], 0),
+        (SPAWN_BEGIN, &BEGIN, 0),
+        (CREATE_ENDPOINT, &[handle(0), handle(1), 7], handle(7)),
+        (CREATE_NOTIFICATION, &[handle(0), 8], handle(8)),
     ];
     for (number, arguments, result) in calls {
         bench.load(7, number, arguments);
@@ -67,7 +81,8 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
     // The first return joins the CPU to the address space.
     assert_eq!(bench.enter(PENDING, NOW), Given::Returns(7, 260));
     let segment = [0, 0x1000, 0x40_2000_0000, 0, 5];
-    let calls: [(u16, u64, &[u64], u64); 12] = [
+    let [_, slots, ..] = BEGIN;
+    let calls: [(u16, u64, &[u64], u64); 25] = [
         (1, COPY, &[handle(0), 5], 5),
         (1 << 15, COPY, &[handle(0), 5], 5),
         (0, 0x0014, &[], 5),
@@ -82,6 +97,21 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         // `x5`, which no operation uses, and `x6`.
         (0, SLEEP, &[0, 0, 0, 0, 0, 1], 3),
         (0, SLEEP, &[0, 0, 0, 0, 0, 0, 1], 3),
+        // For each operation that creates the first register that it does not use
+        // before its handle, and errors of its own.
+        (0, CREATE_ENDPOINT, &[handle(9), handle(1), 5, 1], 3),
+        (0, CREATE_ENDPOINT, &[handle(9), handle(1), 5], 2),
+        (0, CREATE_ENDPOINT, &[handle(0), handle(0), 5], 10),
+        (0, CREATE_NOTIFICATION, &[handle(9), 5, 1], 3),
+        (0, CREATE_NOTIFICATION, &[handle(9), 5], 2),
+        (0, CREATE_NOTIFICATION, &[handle(0), 1], 7),
+        (0, SPAWN_BEGIN, &[handle(9), slots, 0, 0, 1, 1], 3),
+        (0, SPAWN_BEGIN, &[handle(9), slots, 0, 0, 1], 2),
+        (0, SPAWN_BEGIN, &[handle(0), slots, 0, 0, 0], 3),
+        (0, SPAWN_BEGIN, &BEGIN, 7),
+        (0, SPAWN_GRANT, &[handle(9), 1, 2, 1], 3),
+        (0, SPAWN_GRANT, &[handle(9), 1, 2], 2),
+        (0, SPAWN_GRANT, &[handle(1), 1, 1], 7),
     ];
     for (immediate, number, arguments, status) in calls {
         bench.load(7, number, arguments);

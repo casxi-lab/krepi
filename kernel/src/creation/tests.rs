@@ -314,6 +314,11 @@ impl Fixture {
         fixture
     }
 
+    /// The boot bundle as the board lends it.
+    pub(crate) fn images(&self) -> Images<'static> {
+        Images::new(self.directory, BUNDLE)
+    }
+
     /// The arguments of the boot.
     fn arguments(&self) -> RootBoot {
         let boot = RootBoot::new(self.plan, PRIVATE, BUNDLE, self.committed, self.now);

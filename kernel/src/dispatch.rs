@@ -29,8 +29,8 @@
 //! next is a transaction of its own. Every one that this module composes ends
 //! exactly once, with `finish`, which writes the buffer and the copies back or
 //! discards them all, on each path, also after the first entry that fails; so
-//! each begins with an empty buffer and empty copies. `creation::spawn_segment`
-//! ends its own.
+//! each begins with an empty buffer and empty copies. The entries of `creation`
+//! that write a staging record end their own.
 //!
 //! State: [`Working`], the copies of the modules `ipc` and `waits`, is per-CPU,
 //! as `creation::Buffers` is: only the CPU that it belongs to uses it, and it is
@@ -43,7 +43,7 @@
 //! the pinned tools translate what follows a `match` that has a `return` in an
 //! arm once for each arm. The kernel root goes whole only to the entries that
 //! compose several components, [`entry()`] with its body, [`compose_return`],
-//! [`start`] and `creation::spawn_segment`; every other function takes the parts
+//! [`start`] and those of `creation`; every other function takes the parts
 //! that it uses.
 
 // The code shapes of the proof path write a `match` where Clippy suggests a
@@ -74,7 +74,7 @@ pub(crate) use status::Status;
 use crate::address_space::{EL0_END, EL0_START};
 use crate::capabilities::Tables;
 use crate::context::{Bounds, Context, ContextError};
-use crate::creation::Buffers;
+use crate::creation::{Buffers, Images};
 use crate::ipc::{Codes, IpcCopies, IpcError};
 use crate::ledger::Ledger;
 use crate::objects::{FaultPoint, ObjectTable};
@@ -135,6 +135,13 @@ pub struct Cpu<'a> {
     pub buffers: &'a mut Buffers,
     /// Its copies of the modules `ipc` and `waits`.
     pub working: &'a mut Working,
+}
+
+/// What the board lends for one entry beside the state of the CPU: what neither
+/// the kernel root nor the CPU holds.
+pub struct Lent<'s> {
+    /// The boot bundle, for the image of a child.
+    pub images: Images<'s>,
 }
 
 /// What starts a transition. An interrupt is the number that the board has
@@ -198,8 +205,8 @@ pub struct ReturnPlan<'r> {
     pub deadline: u64,
 }
 
-/// `entry(root, cpu, event, now)`: one transition at the time `now`, which the
-/// board read once at its start. It settles every wait whose deadline is not
+/// `entry(root, cpu, lent, event, now)`: one transition at the time `now`, which
+/// the board read once at its start. It settles every wait whose deadline is not
 /// later than `now`; it handles the event, for a system call with its operation
 /// and the result in the saved context of its caller; and it composes the
 /// return. An error of the call or of its write set is the status of the call.
@@ -208,10 +215,11 @@ pub struct ReturnPlan<'r> {
 pub fn entry<'r>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
+    lent: Lent<'_>,
     event: Event,
     now: u64,
 ) -> Transition<'r> {
-    entry::transition(root, cpu, event, now, FaultPoint::NONE)
+    entry::transition(root, cpu, lent, event, now, FaultPoint::NONE)
 }
 
 /// `compose_return(root, cpu, now)`: the end of a transition. It stops the
@@ -373,6 +381,37 @@ pub(crate) fn syscall(immediate: u16, registers: &[u64; 9]) -> Result<Call, Stat
             let handle = registers[0];
             accept(registers, 1, Call::Revoke { handle })
         }
+        (1, 0x0020) => {
+            let create = registers[0];
+            let thread = registers[1];
+            let slot = registers[2];
+            let call = Call::CreateEndpoint {
+                create,
+                thread,
+                slot,
+            };
+            accept(registers, 3, call)
+        }
+        (1, 0x0021) => {
+            let create = registers[0];
+            let slot = registers[1];
+            accept(registers, 2, Call::CreateNotification { create, slot })
+        }
+        (1, 0x0022) => {
+            let create = registers[0];
+            let slots_and_masks = registers[1];
+            let page_shares = registers[2];
+            let object_shares = registers[3];
+            let image = registers[4];
+            let call = Call::SpawnBegin {
+                create,
+                slots_and_masks,
+                page_shares,
+                object_shares,
+                image,
+            };
+            accept(registers, 5, call)
+        }
         (1, 0x0023) => {
             let offset = registers[0];
             let file_bytes = registers[1];
@@ -388,6 +427,18 @@ pub(crate) fn syscall(immediate: u16, registers: &[u64; 9]) -> Result<Call, Stat
             };
             accept(registers, 5, call)
         }
+        (1, 0x0024) => {
+            let source = registers[0];
+            let rights = registers[1];
+            let slot = registers[2];
+            let call = Call::SpawnGrant {
+                source,
+                rights,
+                slot,
+            };
+            accept(registers, 3, call)
+        }
+        (1, 0x0026) => accept(registers, 0, Call::SpawnAbort),
         _ => Err(Status::UnsupportedOperation),
     }
 }

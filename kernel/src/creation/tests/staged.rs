@@ -353,7 +353,7 @@ const CALLS: [Call; 3] = [
         |f| f.begins(VALID),
         |f| {
             let ([_, masks, pages, shares, image], create) = (VALID, Handle(OWN));
-            let images = Images::new(f.directory, BUNDLE);
+            let images = f.images();
             at_fault!(f, begin, images, ROOT, create, masks, pages, shares, image)
         },
     ),

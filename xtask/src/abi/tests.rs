@@ -4,8 +4,8 @@
 use super::*;
 use crate::common::repo;
 
-const FILES: [&str; 8] = [
-    INVENTORY, TABLE, STATUSES, ABI, RIGHTS, SEGMENTS, IMAGES, PROGRAMS,
+const FILES: [&str; 9] = [
+    INVENTORY, TABLE, STATUSES, ABI, RIGHTS, SEGMENTS, SLOTS, IMAGES, PROGRAMS,
 ];
 
 /// A change of a file: a text in it, and what replaces the first one.
@@ -139,6 +139,10 @@ fn a_change_of_a_place_fails_at_its_line() {
             SEGMENTS,
             "const READ: u64 = 4 ~ const READ: u64 = 1 << 2 ~ << ~ ;",
         ),
+        (
+            SLOTS,
+            "const SPAWN_GRANTS: usize ~ const SPAWN_GRANTS: u64 ~ u64 ~ usize",
+        ),
     ];
     let committed = edited(&[]);
     for (file, table) in tables {
@@ -182,6 +186,15 @@ fn a_change_that_shows_elsewhere_fails_there() {
             SEGMENTS,
             ABI,
             "READ_WRITE: u64 = 6 ~ READ_WRITE: u64 = 7 ~ READ_WRITE: u64 ~ `6`, and its source has `7`",
+        ),
+        (
+            SLOTS,
+            ABI,
+            "
+            const PROCESS_SLOT: u64 = 0 ~ const PROCESS_SLOT: u64 = 2 ~ PROCESS_SLOT: u64 ~ `0`, and its source has `2`
+            const THREAD_SLOT: u64 = 1 ~ const THREAD_SLOT: u64 = 2 ~ THREAD_SLOT: u64 ~ `1`, and its source has `2`
+            const SPAWN_GRANTS: usize = 4 ~ const SPAWN_GRANTS: usize = 8 ~ SPAWN_GRANTS: u64 ~ `4`, and its source has `8`
+            ",
         ),
         (
             IMAGES,
@@ -259,12 +272,8 @@ fn a_name_that_is_not_once_in_its_place_fails() {
             assert_eq!(check(&edited(&[(file, &from, &to)])), problem, "{to}");
         }
     }
-    let arrow = "CreationError::Loader(error) =>";
-    let given = check(&edited(&[(
-        STATUSES,
-        arrow,
-        "CreationError::Loader(error)",
-    )]));
+    let arrow = "CreationError::Ipc(error) =>";
+    let given = check(&edited(&[(STATUSES, arrow, "CreationError::Ipc(error)")]));
     let problem = "a file ends, and its source has `=>`";
     assert_eq!(given, Err(problem.into()));
 }
@@ -329,6 +338,11 @@ fn a_wrong_row_of_the_inventory_fails() {
     // What a change replaces and by what, and the first problem.
     let table = r#"
         name = "revoke" ~ name = "undo" ~ 0x0013 is published as revoke since 1
+        name = "create_endpoint" ~ name = "endpoint" ~ 0x0020 is published as create_endpoint since 1
+        number = 0x0021 ~ number = 0x0027 ~ 0x0021 is published as create_notification since 1
+        name = "spawn_begin" ~ name = "begin" ~ 0x0022 is published as spawn_begin since 1
+        number = 0x0024 ~ number = 0x0027 ~ 0x0024 is published as spawn_grant since 1
+        name = "spawn_abort" ~ name = "abort" ~ 0x0026 is published as spawn_abort since 1
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 0 ~ revoke: no version 0
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 2 ~ revoke: no version 2
         reserved_statuses = [12] ~ reserved_statuses = [] ~ the status 12 is not reserved

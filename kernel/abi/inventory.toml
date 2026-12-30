@@ -103,9 +103,14 @@ error = [
     { component = "loader", errors = ["Capacity"], operation = "spawn_commit", status = "INVALID_STATE" },
     { component = "loader", errors = ["PrivatePages"], status = "OVERFLOW" },
     { component = "loader", errors = ["InvalidConfiguration", "WindowTables", "RootPrivatePages", "BundleLimits"], status = "INVALID_STATE", internal = true },
+    { component = "creation", errors = ["ReservedBits", "SameSlot", "NoImage"], status = "INVALID_ARGUMENT" },
+    { component = "creation", errors = ["NotOwnProcess"], status = "PERMISSION_DENIED" },
+    { component = "creation", errors = ["Staged", "NotStaged", "SlotTaken"], status = "INVALID_STATE" },
+    { component = "creation", errors = ["GrantsFull"], status = "OVERFLOW" },
     { component = "creation", errors = ["RootSlots", "InvalidState"], status = "INVALID_STATE", internal = true },
     { component = "creation", wraps = { Object = "objects", Capability = "capabilities", AddressSpace = "address_space" } },
     { component = "creation", wraps = { Ledger = "ledger", Scheduler = "scheduler", Table = "page_tables", Loader = "loader" } },
+    { component = "creation", wraps = { Ipc = "ipc" } },
 ]
 
 # The operations. `number` is from 0x0001 to 0x7FFF, 16 for each group: time and
@@ -189,6 +194,49 @@ errors = [
 ]
 
 [[operation]]
+name = "create_endpoint"
+number = 0x0020
+since = 1
+arguments = { x0 = "create", x1 = "thread", x2 = "slot" }
+results = { x1 = "handle" }
+rights = { create = ["CREATE"], thread = ["CONTROL"] }
+errors = [
+    "capabilities.InvalidSlot", "capabilities.InvalidHandle", "capabilities.NoCapability", "capabilities.StaleHandle",
+    "capabilities.WrongType", "capabilities.StaleReference", "capabilities.PermissionDenied",
+    "capabilities.RevocationPending", "creation.NotOwnProcess", "capabilities.SlotOccupied",
+    "capabilities.GenerationExhausted", "objects.QuotaExceeded", "objects.PoolExhausted",
+]
+
+[[operation]]
+name = "create_notification"
+number = 0x0021
+since = 1
+arguments = { x0 = "create", x1 = "slot" }
+results = { x1 = "handle" }
+rights = { create = ["CREATE"] }
+errors = [
+    "capabilities.InvalidSlot", "capabilities.InvalidHandle", "capabilities.NoCapability", "capabilities.StaleHandle",
+    "capabilities.WrongType", "capabilities.StaleReference", "capabilities.PermissionDenied",
+    "capabilities.RevocationPending", "creation.NotOwnProcess", "capabilities.SlotOccupied",
+    "capabilities.GenerationExhausted", "objects.QuotaExceeded", "objects.PoolExhausted",
+]
+
+[[operation]]
+name = "spawn_begin"
+number = 0x0022
+since = 1
+arguments = { x0 = "create", x1 = "slots_and_masks", x2 = "page_shares", x3 = "object_shares", x4 = "image" }
+results = {}
+rights = { create = ["CREATE"] }
+errors = [
+    "creation.ReservedBits", "capabilities.InvalidSlot", "creation.SameSlot", "capabilities.InvalidRights",
+    "capabilities.InvalidHandle", "capabilities.NoCapability", "capabilities.StaleHandle", "capabilities.WrongType",
+    "capabilities.StaleReference", "creation.NoImage", "capabilities.PermissionDenied",
+    "capabilities.RevocationPending", "creation.NotOwnProcess", "creation.Staged", "capabilities.SlotOccupied",
+    "capabilities.GenerationExhausted", "objects.QuotaExceeded",
+]
+
+[[operation]]
 name = "spawn_segment"
 number = 0x0023
 since = 1
@@ -199,3 +247,26 @@ errors = [
     "loader.Bounds", "loader.Alignment", "loader.Overflow", "loader.Permissions", "loader.NotStaged",
     "loader.Truncated", "loader.Overlap", "loader.Capacity", "loader.PrivatePages",
 ]
+
+[[operation]]
+name = "spawn_grant"
+number = 0x0024
+since = 1
+arguments = { x0 = "source", x1 = "rights", x2 = "slot" }
+results = {}
+rights = { source = ["GRANT", "rights"] }
+errors = [
+    "capabilities.InvalidRights", "capabilities.InvalidSlot", "capabilities.InvalidHandle", "capabilities.NoCapability",
+    "capabilities.StaleHandle", "capabilities.StaleReference", "capabilities.PermissionDenied",
+    "capabilities.RevocationPending", "creation.NotStaged", "creation.SlotTaken", "creation.GrantsFull",
+    "capabilities.DepthExceeded",
+]
+
+[[operation]]
+name = "spawn_abort"
+number = 0x0026
+since = 1
+arguments = {}
+results = {}
+rights = {}
+errors = ["creation.NotStaged"]

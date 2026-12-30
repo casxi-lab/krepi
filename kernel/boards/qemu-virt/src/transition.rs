@@ -37,6 +37,7 @@
 //!   copies of the dispatch are in statics, since no frame of the kernel
 //!   outlives a return to EL0. Only `lend` forms references to them, for one
 //!   entry of the core at a time, or for the image before the core is entered.
+//!   With them it lends the directory of the boot bundle, which nothing writes.
 //!   The statics belong to the boot CPU, the one CPU that runs, so nothing
 //!   orders them against another CPU.
 
@@ -53,8 +54,9 @@ use {
     krepi_arch::el0::{__el0_return, load_kernel_tables},
     krepi_arch::{cpu, percpu, timer},
     krepi_kernel::KernelRoot,
-    krepi_kernel::creation::{Buffers, Process},
-    krepi_kernel::dispatch::{self, Cpu, Working},
+    krepi_kernel::address_space::Directory,
+    krepi_kernel::creation::{Buffers, Images, Process},
+    krepi_kernel::dispatch::{self, Cpu, Lent, Working},
 };
 
 #[cfg(test)]
@@ -202,31 +204,47 @@ static mut WORKING: Working = Working::empty();
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 static LOWER: AtomicU64 = AtomicU64::new(0);
 
-/// Lends the kernel root and the state of the CPU to `compose`, for one entry of
-/// the core or for `serve` of [`exception`], with the interrupts of the CPU
-/// masked, and gives what it returns, which holds no borrow of either by the
-/// signature.
+/// The directory of the boot bundle, none before [`first_return`], and the
+/// physical address of the bundle.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+static DIRECTORY: AtomicPtr<Directory<'static>> = AtomicPtr::new(ptr::null_mut());
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+static BUNDLE: AtomicU64 = AtomicU64::new(0);
+
+/// Lends the kernel root, the state of the CPU and the boot bundle to `compose`,
+/// for one entry of the core or for `serve` of [`exception`], with the interrupts
+/// of the CPU masked, and gives what it returns, which holds no borrow of the
+/// first two by the signature.
 ///
 /// # Panics
 ///
 /// Panics with `kernel state missing` before [`first_return`] or
 /// `percpu::install`, and in a call from `compose`.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>) -> R) -> R {
+fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>, Lent<'_>) -> R) -> R {
     let lent = percpu::enter_masked(|record| {
         let root = ROOT.load(Ordering::Relaxed);
         let buffers = BUFFERS.load(Ordering::Relaxed);
         let working = &raw mut WORKING;
-        // SAFETY: `first_return` stored the two pointers from exclusive
-        // references for the rest of the run, which it took by value, and
-        // nothing else names `WORKING`, so only this closure forms references
-        // to the three. `enter_masked` runs it for one caller at a time and
-        // gives a call from inside it none, and there is one CPU. The
-        // references end with the closure, since `compose` takes them for any
-        // lifetime, so its result cannot hold one. The pointer to a saved
-        // context that an earlier result held is not used any more.
-        let (root, buffers, working) =
-            unsafe { (root.as_mut()?, buffers.as_mut()?, &mut *working) };
+        let directory = DIRECTORY.load(Ordering::Relaxed);
+        // SAFETY: `first_return` stored the pointers to the root and to the
+        // buffers from exclusive references for the rest of the run, which it
+        // took by value, and nothing else names `WORKING`, so only this closure
+        // forms references to the three. `enter_masked` runs it for one caller
+        // at a time and gives a call from inside it none, and there is one CPU.
+        // The references end with the closure, since `compose` takes them for
+        // any lifetime, so its result cannot hold one. The pointer to a saved
+        // context that an earlier result held is not used any more. The
+        // directory was stored from a shared reference for the rest of the run,
+        // so nothing writes it.
+        let (root, buffers, working, directory) = unsafe {
+            (
+                root.as_mut()?,
+                buffers.as_mut()?,
+                &mut *working,
+                directory.as_ref()?,
+            )
+        };
         let (ledger, queues) = record.parts_mut();
         let cpu = &mut Cpu {
             number: BOOT_CPU,
@@ -235,7 +253,8 @@ fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>) -> R) ->
             buffers,
             working,
         };
-        Some(compose(root, cpu))
+        let images = Images::new(directory, BUNDLE.load(Ordering::Relaxed));
+        Some(compose(root, cpu, Lent { images }))
     });
     lent.flatten()
         .unwrap_or_else(|| panic!("kernel state missing"))
@@ -262,7 +281,7 @@ impl Machine for Board {
     }
 
     fn enter(&mut self, event: Event, now: u64) -> Given {
-        lend(|root, cpu| dispatch::entry(root, cpu, event, now).into())
+        lend(|root, cpu, lent| dispatch::entry(root, cpu, lent, event, now).into())
     }
 
     fn arm(&mut self, deadline: Option<u64>) {
@@ -326,11 +345,12 @@ unsafe fn leave(given: Given) -> ! {
 
 /// The first return of the root `process`: `root::first_return`, which starts
 /// its scheduler dispatch, on the kernel root `root` with the write-set
-/// buffers `buffers`, which the module keeps for every later transition, and
-/// the execution of its result. `lower` is the physical address of the root of
-/// the lower kernel set. The timer is armed for the deadline of the dispatch,
-/// and an interrupt that is pending enters the core first, as before every
-/// return.
+/// buffers `buffers`, which the module keeps for every later transition, as it
+/// does the directory `directory` of the boot bundle at the physical address
+/// `bundle`, and the execution of its result. `lower` is the physical address
+/// of the root of the lower kernel set. The timer is armed for the deadline of
+/// the dispatch, and an interrupt that is pending enters the core first, as
+/// before every return.
 ///
 /// # Panics
 ///
@@ -352,14 +372,18 @@ unsafe fn leave(given: Given) -> ! {
 pub unsafe fn first_return(
     root: &'static mut KernelRoot<'static>,
     buffers: &'static mut Buffers,
+    directory: &'static Directory<'static>,
+    bundle: u64,
     lower: u64,
     process: Process,
 ) -> ! {
     ROOT.store(root, Ordering::Relaxed);
     BUFFERS.store(buffers, Ordering::Relaxed);
+    DIRECTORY.store(ptr::from_ref(directory).cast_mut(), Ordering::Relaxed);
+    BUNDLE.store(bundle, Ordering::Relaxed);
     LOWER.store(lower, Ordering::Relaxed);
     let now = cpu::virtual_counter();
-    let given = lend(|root, cpu| root::first_return(root, cpu, process, now).into());
+    let given = lend(|root, cpu, _| root::first_return(root, cpu, process, now).into());
     // SAFETY: as the caller vouches; `given` is the first result of the core.
     unsafe { leave(given) }
 }
@@ -387,7 +411,7 @@ pub unsafe fn exception(
     far: u64,
     serve: impl FnOnce(&mut KernelRoot<'static>) -> bool,
 ) -> ! {
-    let served = lend(|root, _| serve(root));
+    let served = lend(|root, _, _| serve(root));
     let event = event(&mut Board, vector, esr, far, served);
     let given = transition(&mut Board, event);
     // SAFETY: as the caller vouches; `given` is the last result of the core.

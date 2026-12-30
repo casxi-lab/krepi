@@ -426,8 +426,6 @@ pub fn acknowledge<'s>(
 /// (`QuotaExceeded`) and the ordinary range of the pool (`PoolExhausted`) have
 /// room for an endpoint. Its write set has 4 items. The dispatch ends it: the
 /// entry writes nothing back, and leaves the copies also after an error.
-// Called by the module dispatch for the operation of its name, which is planned.
-#[allow(dead_code)]
 pub(crate) fn create_endpoint(
     root: &mut KernelRoot<'_>,
     copies: &mut IpcCopies,
@@ -458,8 +456,6 @@ pub(crate) fn create_endpoint(
 /// items, which the dispatch ends in the same way. The word and the queues of the
 /// new notification need no write: the module `waits` reads what an earlier
 /// object of the slot left as cleared.
-// Called by the module dispatch for the operation of its name, which is planned.
-#[allow(dead_code)]
 pub(crate) fn create_notification(
     root: &mut KernelRoot<'_>,
     buffer: &mut WriteSet,
@@ -498,8 +494,6 @@ pub(crate) fn create_notification(
 /// quota has room for the shares, with 1 child process more for the child itself
 /// (`QuotaExceeded`). It ends its write set, 1 item, itself, and after any error
 /// the record is as it was.
-// Called by the module dispatch for the operation of its name, which is planned.
-#[allow(dead_code)]
 pub(crate) fn spawn_begin(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,
@@ -577,8 +571,6 @@ pub(crate) fn spawn_segment(
 /// (`GrantsFull`); and the path of the copy is not too long (`DepthExceeded`). It
 /// ends its write set, 1 item, itself, and after any error the record is as it
 /// was.
-// Called by the module dispatch for the operation of its name, which is planned.
-#[allow(dead_code)]
 pub(crate) fn spawn_grant(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,
@@ -605,8 +597,6 @@ pub(crate) fn spawn_grant(
 /// has staged a creation (`NotStaged`), its only check. It takes no handle, so a
 /// caller that has lost its creation right still discards what it has staged. It
 /// ends its write set, 1 item, itself.
-// Called by the module dispatch for the operation of its name, which is planned.
-#[allow(dead_code)]
 pub(crate) fn spawn_abort(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,

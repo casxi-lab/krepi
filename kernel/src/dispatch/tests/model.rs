@@ -19,7 +19,7 @@ pub(super) struct Row {
 }
 
 /// The rows of the inventory, all of the version 1.
-pub(super) static ROWS: [Row; 7] = [
+pub(super) static ROWS: [Row; 12] = [
     row(0x0001, 0, |_| Call::Yield),
     row(0x0002, 1, |x| Call::Sleep { deadline: x[0] }),
     row(0x0010, 2, |x| Call::Copy {
@@ -34,6 +34,22 @@ pub(super) static ROWS: [Row; 7] = [
     }),
     row(0x0012, 1, |x| Call::Close { handle: x[0] }),
     row(0x0013, 1, |x| Call::Revoke { handle: x[0] }),
+    row(0x0020, 3, |x| Call::CreateEndpoint {
+        create: x[0],
+        thread: x[1],
+        slot: x[2],
+    }),
+    row(0x0021, 2, |x| Call::CreateNotification {
+        create: x[0],
+        slot: x[1],
+    }),
+    row(0x0022, 5, |x| Call::SpawnBegin {
+        create: x[0],
+        slots_and_masks: x[1],
+        page_shares: x[2],
+        object_shares: x[3],
+        image: x[4],
+    }),
     row(0x0023, 5, |x| Call::SpawnSegment {
         offset: x[0],
         file_bytes: x[1],
@@ -41,6 +57,12 @@ pub(super) static ROWS: [Row; 7] = [
         memory_bytes: x[3],
         flags: x[4],
     }),
+    row(0x0024, 3, |x| Call::SpawnGrant {
+        source: x[0],
+        rights: x[1],
+        slot: x[2],
+    }),
+    row(0x0026, 0, |_| Call::SpawnAbort),
 ];
 
 /// A row, its fields in their order.

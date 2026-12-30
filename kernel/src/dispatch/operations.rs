@@ -104,8 +104,20 @@ pub(super) fn revoked(result: Result<RevokeResult, CapabilityError>) -> Staged {
     })
 }
 
-/// The end of `spawn_segment`, whose entry has ended its write set.
-pub(super) fn segment(result: Result<(), CreationError>) -> Staged {
+/// The end of `create_endpoint` or of `create_notification`, whose result is the
+/// handle of the first capability of the new object. Neither asks the module
+/// `loader`, so no error of theirs has a status that depends on the request.
+pub(super) fn created(result: Result<Handle, CreationError>) -> Staged {
+    Staged::Open(match result {
+        Ok(handle) => Ok(Ending::Success([handle.0, 0, 0, 0, 0])),
+        Err(error) => Err(status::of_creation(error, Request::SpawnSegment)),
+    })
+}
+
+/// The end of `spawn_begin`, `spawn_segment`, `spawn_grant` or `spawn_abort`,
+/// whose entries have ended their write sets. Of the four `spawn_segment` alone
+/// asks the module `loader`.
+pub(super) fn spawned(result: Result<(), CreationError>) -> Staged {
     Staged::Closed(match result {
         Ok(()) => Ending::Success(NO_RESULTS),
         Err(error) => Ending::Failure(status::of_creation(error, Request::SpawnSegment)),
