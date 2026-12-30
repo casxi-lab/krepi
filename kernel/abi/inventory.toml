@@ -115,7 +115,7 @@ error = [
     { component = "loader", errors = ["NotStaged", "Truncated", "Overlap"], status = "INVALID_STATE" },
     # `Entry` is an error of a commit alone, for which `spawn_commit` gives
     # `EntryAlignment` or `EntrySegment` of `creation`.
-    { component = "loader", errors = ["Entry"], status = "INVALID_STATE" },
+    { component = "loader", errors = ["Entry"], status = "INVALID_STATE", internal = true },
     { component = "loader", errors = ["Capacity"], operation = "spawn_segment", status = "OVERFLOW" },
     { component = "loader", errors = ["Capacity"], operation = "spawn_commit", status = "INVALID_STATE" },
     { component = "loader", errors = ["PrivatePages"], status = "OVERFLOW" },
