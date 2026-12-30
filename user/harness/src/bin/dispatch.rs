@@ -112,8 +112,9 @@ mod root {
         close(256, INVALID_HANDLE),
         close(65_535, INVALID_HANDLE),
         close(2, INVALID_HANDLE),
-        // 37 to 47: a chain of 10 capabilities below the slot 9, which 48 revokes.
-        copy(9, 1),
+        // 37 to 47: a copy of the capability of the slot 2, which 36 has left there,
+        // and a chain of 10 capabilities below the copy, which 48 revokes.
+        gets(COPY, [handle(2, 2), 9, 0, 0, 0], [OK, handle(9, 1)]),
         next(10),
         next(11),
         next(12),

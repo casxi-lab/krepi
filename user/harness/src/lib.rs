@@ -671,8 +671,8 @@ mod tests {
     #[test]
     fn a_handle_and_the_counts_hold_their_fields_from_bit_0_on() {
         assert_eq!(
-            [ROOT, THREAD, handle(255, 3)],
-            [0x1_0000, 0x1_0001, 0x3_00ff]
+            [ROOT, THREAD, handle(65_535, 3)],
+            [0x1_0000, 0x1_0001, 0x3_ffff]
         );
         assert_eq!(counts_of(0x0004_0003_0002_0001), [1, 2, 3, 4]);
         assert_eq!(counts_of(u64::MAX), [0xffff; 4]);

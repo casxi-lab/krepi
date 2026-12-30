@@ -163,7 +163,8 @@ fn the_order_the_identity_and_the_switch_are_required() {
     }
 }
 
-/// A failure of one of the two first capabilities of the root, bits 0 and 1, and
+/// A failure of one of the two first capabilities of the root, bits 0 and 1, or of
+/// the endpoint bound to its thread, bit 2, and
 /// a depth of 0, bit 0, or above the limit, bit 1, each fail their check, and so
 /// does a transcript without the record or with it after the end of the root.
 #[test]
@@ -172,7 +173,7 @@ fn the_two_handles_and_the_depth_of_the_stack_are_required() {
     for name in ["root-handles", "stack-depth"] {
         let record = format!("CASXI_CHECK name={name} failures=0x{:016x}\r\n", 0);
         assert!(good.contains(&record));
-        for bits in 1..4 {
+        for bits in 1..8 {
             let wrong = format!("CASXI_CHECK name={name} failures=0x{bits:016x}\r\n");
             let failed = thrice(good.replace(&record, &wrong).as_bytes());
             assert_eq!(failed, format!("run 1 {name}, run 2 {name}, run 3 {name}"));
