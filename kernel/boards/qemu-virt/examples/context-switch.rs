@@ -200,7 +200,7 @@ mod image {
                 el0::create(&mut boot, tables(process), process, context(process), 0);
             *value = created;
         }
-        root::publish_code(&boot.plan, boot.wired.bundle.start, |_, _| {});
+        root::publish_code(&boot.plan, boot.wired.bundle, |_, _| {});
         irq::init();
         timer::stop_virtual();
         let world = World {

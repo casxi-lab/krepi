@@ -175,7 +175,7 @@ mod image {
     extern "C" fn kernel_main() -> ! {
         let mut boot = el0::boot::<2>("context-validate", &BUNDLE.0);
         let (space, ttbr0) = el0::create(&mut boot, tables(0), 0, context(0), 0);
-        root::publish_code(&boot.plan, boot.wired.bundle.start, |_, _| {});
+        root::publish_code(&boot.plan, boot.wired.bundle, |_, _| {});
         let world = World {
             boot,
             spaces: [Some(space), None],

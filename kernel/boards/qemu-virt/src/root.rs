@@ -4,7 +4,7 @@
 //! page pool with its metadata, the calls of the module `creation` of the core
 //! with the execution of the plans that it gives, the copy of the file bytes of
 //! the RW segments and of the boot information into the private pages, the
-//! publication of the code of the RX segments, and what the first return to EL0
+//! publication of the code of the boot bundle, and what the first return to EL0
 //! loads.
 //!
 //! Feature: krepi.kernel.user-execution
@@ -35,6 +35,7 @@ use krepi_kernel::capabilities::CapabilityError;
 use krepi_kernel::context::Bounds;
 use krepi_kernel::creation::{CreationError, Process, RootBoot};
 use krepi_kernel::dispatch::{self, Cpu, ReturnPlan, Transition};
+use krepi_kernel::fdt::Span;
 use krepi_kernel::page_tables::{Kind, OwnershipError, PhysRange, TableError, direct_address};
 use krepi_kernel::vm::{self, Config};
 use krepi_kernel::{FirstReturn, KernelRoot};
@@ -516,26 +517,35 @@ pub unsafe fn fill_private(
 
 /// The parts of the range of `pages` pages from `start`, each as its start and
 /// its bytes, in their order: one call of the cache maintenance by address
-/// walks at most `MAX_RANGE_BYTES`, and the code of a root may be longer.
+/// walks at most `MAX_RANGE_BYTES`, and a boot bundle may be longer.
 pub fn code_parts(start: u64, pages: u64) -> impl Iterator<Item = (u64, u64)> {
     let bytes = pages * PAGE_SIZE;
     let parts = (0..bytes).step_by(MAX_RANGE_BYTES as usize);
     parts.map(move |at| (start + at, MAX_RANGE_BYTES.min(bytes - at)))
 }
 
-/// Publishes the code of each RX mapping of `plan` with
-/// `cache::invalidate_code_to_pou` of its pages of the bundle that starts at
-/// `bundle`, through the kernel's mapping of the image, and gives each
-/// published range to `published`, as its start and its pages.
+/// Publishes the code of the whole boot bundle `bundle`, that of its images among
+/// it, with `cache::invalidate_code_to_pou` of its pages, through the kernel's
+/// mapping of the image, and gives the range of each RX mapping of `plan` to
+/// `published`, as its start and its pages.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-pub fn publish_code(plan: &RootPlan, bundle: u64, mut published: impl FnMut(u64, u64)) {
+pub fn publish_code(plan: &RootPlan, bundle: Span, published: impl FnMut(u64, u64)) {
+    publish_with(plan, bundle, cache::invalidate_code_to_pou, published)
+}
+
+/// [`publish_code`] with the maintenance `invalidate`, of a start and its bytes.
+pub fn publish_with(
+    plan: &RootPlan,
+    bundle: Span,
+    mut invalidate: impl FnMut(u64, u64),
+    mut published: impl FnMut(u64, u64),
+) {
+    for (part, bytes) in code_parts(bundle.start, bundle.size / PAGE_SIZE) {
+        invalidate(part, bytes);
+    }
     for mapping in plan.mappings() {
         if mapping.access == Access::ReadExecute {
-            let start = physical_page(mapping, 0, bundle, 0);
-            for (part, bytes) in code_parts(start, mapping.pages) {
-                cache::invalidate_code_to_pou(part, bytes);
-            }
-            published(start, mapping.pages);
+            published(physical_page(mapping, 0, bundle.start, 0), mapping.pages);
         }
     }
 }
@@ -615,7 +625,7 @@ pub unsafe fn boot(
         // reads or writes its pages, which no lower tables map yet.
         unsafe { fill_private(parts.directory, plan, parts.bundle, private, &info) }
     };
-    let publish = || publish_code(plan, bundle_base, published);
+    let publish = || publish_code(plan, wired.bundle, published);
     round_trip(run(first), plan, next, fill, publish);
     process
 }

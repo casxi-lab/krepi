@@ -172,6 +172,30 @@ fn the_code_is_published_in_parts_of_at_most_64_kib() {
     assert_eq!(parts(494).last(), Some(&(START + 0x1e_0000, 0xe000)));
 }
 
+/// The maintenance covers the whole boot bundle, here of 37 pages, from its first
+/// page to its last, each once: also the pages after the segments of the root,
+/// which hold the images of its children. Only the pages of the RX segment of the
+/// root are given for a record.
+#[test]
+fn the_code_of_the_whole_bundle_is_published() {
+    let (mut kept, mut records) = (vec![0; 39], Vec::new());
+    let bundle = Span {
+        start: START,
+        size: 37 * PAGE_SIZE,
+    };
+    let invalidate = |start: u64, bytes| {
+        for at in (start..start + bytes).step_by(PAGE_SIZE as usize) {
+            kept[((at + PAGE_SIZE - START) / PAGE_SIZE) as usize] += 1;
+        }
+    };
+    let published = |start, pages| records.push((start, pages));
+    publish_with(&root_plan(), bundle, invalidate, published);
+    let mut expected = [1; 39];
+    (expected[0], expected[38]) = (0, 0);
+    assert_eq!(kept, expected);
+    assert_eq!(records, [(START + 0x1000, 1)]);
+}
+
 /// A stop of the boot names the component and its error.
 #[test]
 #[should_panic(expected = "address-space: RootTables")]
