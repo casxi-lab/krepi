@@ -230,11 +230,12 @@ fn boot_root(boot: Boot<1>) -> ! {
         boot.plan.entry(),
         ttbr0 >> 48
     ));
+    let directory = &raw mut DIRECTORY;
     // SAFETY: only the boot CPU runs, and nothing has read either static yet;
     // the reference to the directory is the only one, for the rest of the run.
     let directory = unsafe {
         STARTED = Some((process, ttbr0));
-        &mut *(&raw mut DIRECTORY)
+        &mut *directory
     };
     let directory = directory.insert(boot.directory);
     irq::init();
