@@ -57,7 +57,17 @@ path = "src/bin/creation.rs"
 test = false
 bench = false
 
+# The program of the child that `creation` stages.
+[[bin]]
+name = "creation-child"
+path = "src/bin/creation-child.rs"
+test = false
+bench = false
+
 [dependencies]
+krepi-abi.workspace = true
+
+[build-dependencies]
 krepi-abi.workspace = true
 
 [lints.rust]

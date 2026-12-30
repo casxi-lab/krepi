@@ -24,6 +24,13 @@
 //! little-endian. The segments follow, each from the next page boundary in
 //! the order of the program headers, and the bundle ends on a page
 //! boundary.
+//!
+//! The program `creation` stages the child whose program is `creation-child`.
+//! So its bundle has two images after the segments: the ELF file of that
+//! program, and a copy whose load segments all have the flags RWX, which the
+//! kernel refuses. The entry of an image has the kind 4, the access and the
+//! address 0, and the bytes of the file as both sizes. The program of a child
+//! has no bundle of its own.
 
 use crate::Failure;
 use crate::elf::{self, LoadSegment};
@@ -40,6 +47,8 @@ pub const HARNESS: &str = "krepi-harness";
 pub const VARIABLE: &str = "KREPI_BUNDLES";
 /// The directory of the bundles below the repository root.
 pub const DIRECTORY: &str = "user/target/bundles";
+/// The programs of children, each after the program whose bundle has its images.
+const CHILDREN: [(&str, &str); 1] = [("creation", "creation-child")];
 /// A page, 4 KiB.
 const PAGE: u64 = 0x1000;
 /// The bytes of the header of the directory.
@@ -69,12 +78,29 @@ fn access(segment: &LoadSegment) -> Result<u32, Failure> {
     }
 }
 
-/// The bundle of the ELF file `program`: its directory and its load
-/// segments with bytes in memory, as the module states. A program without
+/// The images of the child whose program is the ELF file `program`: the file, and
+/// a copy in which the flags of every load segment are RWX.
+fn images(program: Vec<u8>) -> Result<[Vec<u8>; 2], Failure> {
+    // The reader has checked that the program headers lie in the file.
+    elf::load_segments(&program)?;
+    let mut refused = program.clone();
+    let field = |at: usize, bytes: usize| {
+        (program[at..at + bytes].iter().rev()).fold(0, |value, &byte| value << 8 | byte as usize)
+    };
+    for header in (0..field(56, 2)).map(|index| field(32, 8) + 56 * index) {
+        if field(header, 4) == 1 {
+            refused[header + 4] |= 7;
+        }
+    }
+    Ok([program, refused])
+}
+
+/// The bundle of the ELF file `program`: its directory, its load segments
+/// with bytes in memory and `images`, as the module states. A program without
 /// one, a segment that is not page aligned or has no byte in the file, an
 /// RX or RO segment whose memory size is not its file size, and flags other
 /// than RX, RO and RW are refused.
-pub fn bundle(program: &[u8]) -> Result<Vec<u8>, Failure> {
+pub fn bundle(program: &[u8], images: &[Vec<u8>]) -> Result<Vec<u8>, Failure> {
     let (entry, segments) = elf::load_segments(program)?;
     let segments: Vec<LoadSegment> = (segments.into_iter())
         .filter(|segment| segment.memory_bytes > 0)
@@ -82,7 +108,7 @@ pub fn bundle(program: &[u8]) -> Result<Vec<u8>, Failure> {
     require(!segments.is_empty(), || {
         "the program has no load segment".to_string()
     })?;
-    let directory = HEADER_BYTES + ENTRY_BYTES * segments.len() as u64;
+    let directory = HEADER_BYTES + ENTRY_BYTES * (segments.len() + images.len()) as u64;
     let mut entries = Vec::new();
     let mut end = directory;
     for segment in &segments {
@@ -107,7 +133,19 @@ pub fn bundle(program: &[u8]) -> Result<Vec<u8>, Failure> {
         )?;
         let offset = end.next_multiple_of(PAGE);
         end = offset + segment.file_bytes;
-        entries.push((access, offset, segment));
+        entries.push((1u32, access, offset, *segment, program));
+    }
+    for image in images {
+        let (offset, bytes) = (end.next_multiple_of(PAGE), image.len() as u64);
+        end = offset + bytes;
+        let whole = LoadSegment {
+            flags: 0,
+            address: 0,
+            offset: 0,
+            file_bytes: bytes,
+            memory_bytes: bytes,
+        };
+        entries.push((4, 0, offset, whole, image));
     }
     let length = end.next_multiple_of(PAGE);
     let mut bytes = vec![0; length as usize];
@@ -120,16 +158,16 @@ pub fn bundle(program: &[u8]) -> Result<Vec<u8>, Failure> {
     put(16, &directory.to_le_bytes());
     put(24, &length.to_le_bytes());
     put(32, &entry.to_le_bytes());
-    for (index, (access, offset, segment)) in entries.iter().enumerate() {
+    for (index, (kind, access, offset, segment, data)) in entries.iter().enumerate() {
         let at = HEADER_BYTES + ENTRY_BYTES * index as u64;
-        put(at, &1u32.to_le_bytes());
+        put(at, &kind.to_le_bytes());
         put(at + 4, &access.to_le_bytes());
         put(at + 8, &offset.to_le_bytes());
         put(at + 16, &segment.file_bytes.to_le_bytes());
         put(at + 24, &segment.memory_bytes.to_le_bytes());
         put(at + 32, &segment.address.to_le_bytes());
         let from = segment.offset as usize;
-        put(*offset, &program[from..from + segment.file_bytes as usize]);
+        put(*offset, &data[from..from + segment.file_bytes as usize]);
     }
     Ok(bytes)
 }
@@ -202,7 +240,8 @@ fn programs(messages: &str) -> Vec<(String, PathBuf)> {
 
 /// Writes the bundle of each program that the Cargo messages `messages`
 /// name, `<program>.bundle`, into [`DIRECTORY`] of `root`, leaving a file
-/// with the same bytes untouched: the path of the directory.
+/// with the same bytes untouched: the path of the directory. The program of a
+/// child gives the images of its root, and no bundle.
 fn write(root: &Path, messages: &[u8]) -> Result<PathBuf, Failure> {
     let programs = programs(&String::from_utf8_lossy(messages));
     require(!programs.is_empty(), || {
@@ -210,10 +249,21 @@ fn write(root: &Path, messages: &[u8]) -> Result<PathBuf, Failure> {
     })?;
     let directory = root.join(DIRECTORY);
     std::fs::create_dir_all(&directory).map_err(|error| file_error(&directory, error))?;
-    for (name, program) in programs {
-        let bytes = std::fs::read(&program).map_err(|error| file_error(&program, error))?;
+    let read = |path: &PathBuf| std::fs::read(path).map_err(|error| file_error(path, error));
+    let labelled = |name: &str, failure: Failure| Failure::new(format!("{name}: {}", failure.0));
+    for (name, program) in &programs {
+        if CHILDREN.iter().any(|(_, child)| child == name) {
+            continue;
+        }
+        let mut children = Vec::new();
+        for (_, child) in CHILDREN.iter().filter(|(root, _)| root == name) {
+            let file = programs.iter().find(|(name, _)| name == child);
+            let missing = || Failure::new(format!("the build named no program {child}"));
+            let (_, file) = file.ok_or_else(missing)?;
+            children.extend(images(read(file)?).map_err(|failure| labelled(child, failure))?);
+        }
         let bundle =
-            bundle(&bytes).map_err(|failure| Failure::new(format!("{name}: {}", failure.0)))?;
+            bundle(&read(program)?, &children).map_err(|failure| labelled(name, failure))?;
         let path = directory.join(format!("{name}.bundle"));
         if std::fs::read(&path).ok().as_deref() != Some(bundle.as_slice()) {
             std::fs::write(&path, &bundle).map_err(|error| file_error(&path, error))?;
@@ -221,6 +271,11 @@ fn write(root: &Path, messages: &[u8]) -> Result<PathBuf, Failure> {
     }
     Ok(directory)
 }
+
+/// The reader of images of the harness, which the tests compare with [`elf`].
+#[cfg(test)]
+#[path = "../../user/harness/src/image.rs"]
+mod image;
 
 #[cfg(test)]
 mod tests {
@@ -265,7 +320,8 @@ mod tests {
     }
 
     /// The bundle of a program of an RX, an RO and an RW segment holds the
-    /// directory of the contract and each segment from its own page.
+    /// directory of the contract, each segment from its own page and zeros: a
+    /// program without images has no other byte in its bundle.
     #[test]
     fn a_bundle_holds_the_directory_and_each_segment_from_its_own_page() {
         let segments = [
@@ -273,7 +329,7 @@ mod tests {
             (4, 0x40_0000_3000, 0x24, 0x24),
             (6, 0x40_0000_4000, 0x8, 0x208),
         ];
-        let bundle = bundle(&program(0x40_0000_1000, &segments)).unwrap();
+        let bundle = bundle(&program(0x40_0000_1000, &segments), &[]).unwrap();
         assert_eq!(bundle.len(), 0x5000);
         assert_eq!(&bundle[..8], b"KREPIBB1");
         assert_eq!((le32(&bundle, 8), le32(&bundle, 12)), (1, 3));
@@ -301,7 +357,59 @@ mod tests {
             let bytes = &bundle[offset as usize..(offset + file) as usize];
             assert!(bytes.iter().all(|&byte| byte == index as u8 + 1));
         }
-        assert!(bundle[0x4008..].iter().all(|&byte| byte == 0));
+        for gap in [208..0x1000, 0x2234..0x3000, 0x3024..0x4000, 0x4008..0x5000] {
+            assert!(bundle[gap].iter().all(|&byte| byte == 0));
+        }
+    }
+
+    /// The images follow the segments: the ELF file of the child, and a copy that
+    /// differs in the flags of its load segments alone. The harness finds both by the
+    /// directory, and reads from each the segments that the ELF reader of the host
+    /// gives, in whole pages.
+    #[test]
+    fn the_images_of_a_child_follow_the_segments_and_the_harness_reads_them() {
+        let segments = [
+            (5, 0x40_2000_0000, 0x1234, 0x1234),
+            (4, 0x40_2000_2000, 0x1000, 0x1000),
+            (6, 0x40_2000_3000, 0x8, 0x1208),
+            (4, 0x40_2000_2000, 0x24, 0x24),
+        ];
+        let mut child = program(0x40_2000_0000, &segments);
+        // The last program header is that of a note, no load segment.
+        child[64 + 56 * 3] = 4;
+        child.extend([7; 5]);
+        let images = images(child.clone()).unwrap();
+        assert!(images[0] == child);
+        for header in [64, 120, 176] {
+            child[header + 4] = 7;
+        }
+        assert!(images[1] == child);
+        // The segment has the page 1, and each image, of 10 pages and 5 bytes, 11 pages.
+        let root = program(0x40_0000_1000, &[(5, 0x40_0000_1000, 0x10, 0x10)]);
+        let mut expected = bundle(&root, &[]).unwrap();
+        (expected[12], expected[16]) = (3, 208);
+        expected[24..32].copy_from_slice(&u64::to_le_bytes(0x1_8000));
+        for (at, image) in [(112, &images[0]), (160, &images[1])] {
+            let (offset, length) = (expected.len() as u64, image.len() as u64);
+            for (field, word) in [4, offset, length, length].into_iter().enumerate() {
+                expected[at + 8 * field..][..8].copy_from_slice(&u64::to_le_bytes(word));
+            }
+            expected.extend(image);
+            expected.resize(expected.len().next_multiple_of(0x1000), 0);
+        }
+        let bundle = bundle(&root, &images).unwrap();
+        assert!(bundle == expected);
+        let found: Vec<_> = image::images(&bundle).collect();
+        assert!(found == [(1, &images[0][..]), (2, &images[1][..])]);
+        for (_, file) in found {
+            let loads = elf::load_segments(file).unwrap().1.into_iter().map(|load| {
+                let memory = load.memory_bytes.next_multiple_of(PAGE);
+                let writable = load.flags & 2 != 0;
+                let bytes = if writable { load.file_bytes } else { memory };
+                [load.offset, bytes, load.address, memory, load.flags.into()]
+            });
+            assert!(image::load_segments(file).eq(loads));
+        }
     }
 
     /// Segments that the contract does not admit are refused: writable and
@@ -315,13 +423,15 @@ mod tests {
             (4, 0x40_0000_1000, 0x10, 0x20),
             (6, 0x40_0000_1000, 0, 0x20),
         ] {
-            assert!(bundle(&program(0x40_0000_1000, &[segment])).is_err());
+            assert!(bundle(&program(0x40_0000_1000, &[segment]), &[]).is_err());
         }
-        assert!(bundle(&program(0x40_0000_1000, &[])).is_err());
+        assert!(bundle(&program(0x40_0000_1000, &[]), &[]).is_err());
     }
 
     /// Each program that the messages of the build name gets a bundle of
-    /// its own, named after it; an artifact that is no binary gets none.
+    /// its own, named after it, that of `creation` with the images of its child,
+    /// without which it is refused; an artifact that is no binary and the program
+    /// of a child get none.
     #[test]
     fn each_program_gets_a_bundle_of_its_own() {
         let scratch = Scratch::new("bundles");
@@ -336,20 +446,25 @@ mod tests {
             message("lib", "krepi_harness", &first),
             message("bin", "root-boot", &first),
             message("bin", "two-processes", &second),
+            message("bin", "creation-child", &second),
+            message("bin", "creation", &first),
         ]
-        .map(|message| message.to_string())
-        .join("\n");
-        let directory = write(scratch.root(), messages.as_bytes()).unwrap();
+        .map(|message| message.to_string());
+        let directory = write(scratch.root(), messages.join("\n").as_bytes()).unwrap();
         assert_eq!(directory, scratch.root().join(DIRECTORY));
         let mut names: Vec<_> = (std::fs::read_dir(&directory).unwrap())
-            .map(|entry| entry.unwrap().file_name())
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect();
         names.sort();
-        assert_eq!(names, ["root-boot.bundle", "two-processes.bundle"]);
-        for (name, data) in [("root-boot", &first), ("two-processes", &second)] {
-            let written = std::fs::read(directory.join(format!("{name}.bundle"))).unwrap();
-            assert_eq!(written, bundle(data).unwrap());
+        let expected = ["creation", "root-boot", "two-processes"];
+        assert_eq!(names, expected.map(|name| format!("{name}.bundle")));
+        let children = images(second.clone()).unwrap();
+        let expected = [(&first, &children[..]), (&first, &[]), (&second, &[])];
+        for (name, (data, images)) in names.iter().zip(expected) {
+            let written = std::fs::read(directory.join(name)).unwrap();
+            assert!(written == bundle(data, images).unwrap());
         }
+        assert!(write(scratch.root(), messages[4].as_bytes()).is_err());
         assert!(write(scratch.root(), b"").is_err());
     }
 
