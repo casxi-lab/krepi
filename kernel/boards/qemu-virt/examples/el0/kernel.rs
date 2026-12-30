@@ -15,7 +15,7 @@ use crate::stack::stack_depth;
 use crate::{CAPACITIES, common};
 use krepi_arch::exception::Frame;
 use krepi_arch::{cpu, percpu};
-use krepi_kernel::address_space::{Asids, Directory, Exception, ROOT_STACK_TOP, classify};
+use krepi_kernel::address_space::{Asids, Exception, ROOT_STACK_TOP, classify};
 use krepi_kernel::capabilities::Tables;
 use krepi_kernel::creation::{Buffers, Process};
 use krepi_kernel::dispatch::{self, Cpu};
@@ -33,7 +33,7 @@ use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, 
 const STACK_LIMIT: u64 = 48 * 1024;
 
 /// The diagnostic operation that gives in `x0` 0 if [`state`] holds, and else 1,
-/// and in `x1` the number of the entries by an `SVC` so far.
+/// and in `x1` the number of the entries of the calling thread by an `SVC` so far.
 const STATE: u64 = 0x800e;
 
 /// The diagnostic operation that gives in `x1` the numbers of the allocated slots
@@ -82,12 +82,9 @@ static mut BUFFERS: MaybeUninit<Buffers> = MaybeUninit::zeroed();
 /// which [`boot_root`] writes before that return.
 static mut STARTED: Option<(Process, u64)> = None;
 
-/// The directory of the boot bundle, which [`boot_root`] writes before that
-/// return and every later transition reads.
-static mut DIRECTORY: Option<Directory<'static>> = None;
-
-/// The number of the entries from EL0 by an `SVC`.
-static ENTRIES: AtomicU64 = AtomicU64::new(0);
+/// The number of the entries from EL0 by an `SVC` of the thread in each slot.
+static ENTRIES: [AtomicU64; CAPACITIES.threads as usize] =
+    [const { AtomicU64::new(0) }; CAPACITIES.threads as usize];
 
 // The entry of the image, the cold entry.
 global_asm!(
@@ -205,7 +202,7 @@ fn boot_root(mut boot: Boot<1>) -> ! {
     // SAFETY: the image calls it once, on CPU 0, after `el0::boot_with` turned
     // the MMU on with the direct map and carved the table pool and the private
     // allocation; nothing else uses the free pages of the table.
-    let pages = unsafe { root::page_pool(&mut boot.wired, config, processes) };
+    let (pages, frames) = unsafe { root::page_pool(&mut boot.wired, config, processes) };
     let kernel = kernel_root(boot.asids, &boot.carved, boot.table_pool, pages);
     // SAFETY: the zeroed static is an empty buffer and audit counters of 0, as
     // the module `creation` states for the layout of `Buffers`; the image calls
@@ -239,33 +236,25 @@ fn boot_root(mut boot: Boot<1>) -> ! {
         boot.plan.entry(),
         ttbr0 >> 48
     ));
-    let directory = &raw mut DIRECTORY;
-    // SAFETY: only the boot CPU runs, and nothing has read either static yet;
-    // no other code names the directory, so every later reference to it derives
-    // from this one, through which it is written once, before any of them.
-    let directory = unsafe {
-        STARTED = Some((process, ttbr0));
-        &mut *directory
-    };
-    let directory = directory.insert(boot.directory);
+    // SAFETY: only the boot CPU runs, and nothing has read the static yet.
+    unsafe { STARTED = Some((process, ttbr0)) };
     irq::init();
     // SAFETY: the image calls it once, on CPU 0, the only CPU that runs, with
     // every exception masked since the cold entry; `root::boot` gave the process
     // its end and admitted its thread, and nothing has admitted another;
     // `irq::init` ran above and `el0::boot_with` wrote the EL0 controls. The
-    // directory is that of the bundle at the address beside it. The
-    // slot tables of the kernel root are the static `SLOTS`. `kernel_base` is
-    // the root of the lower kernel set, on which the boot wiring of memory
-    // turned the MMU on.
+    // bundle is the static `BUNDLE`, whose section nothing writes. The slot tables
+    // of the kernel root are the static `SLOTS`. The boot wiring of memory turned
+    // the MMU on with the lower kernel set of `boot.wired`, which maps the image
+    // with the bundle at its physical addresses, and with the direct map, which maps
+    // both pools `ReadWrite`. The kernel root was built from `boot.table_pool` and from
+    // the pool of `root::page_pool` on `frames`; both ranges were zeroed when they were
+    // carved. Only the plans of `root::boot` have written the table pool, whose
+    // references to its segments ended with it, and nothing has formed a reference to
+    // `frames`. Nothing uses the frames of this stack after the call.
     unsafe {
-        transition::first_return(
-            kernel,
-            buffers,
-            directory,
-            boot.wired.bundle.start,
-            boot.wired.kernel_base,
-            process,
-        )
+        let pools = [boot.table_pool, frames];
+        transition::first_return(kernel, buffers, boot.bundle, &boot.wired, pools, process)
     }
 }
 
@@ -314,9 +303,12 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64)
     };
     let exception = classify(vector, esr).map(|(exception, _)| exception);
     let svc = u64::from(exception == Some(Exception::Svc));
-    let entries = ENTRIES.fetch_add(svc, Ordering::Relaxed) + svc;
+    let Some(current) = dispatch::running(kernel, cpu) else {
+        return false;
+    };
+    let entries = ENTRIES[current.thread as usize].fetch_add(svc, Ordering::Relaxed) + svc;
     // `state` adds the CPU to the root's address space, so it runs only when asked.
-    let asks = dispatch::running(kernel, cpu).is_some_and(|current| current.context.x[8] == STATE);
+    let asks = current.context.x[8] == STATE;
     let failed = u64::from(svc == 1 && asks && !state(kernel, process, ttbr0));
     if exception == Some(Exception::Breakpoint) && esr & 0xffff == LAST_FAULT {
         check_stack();

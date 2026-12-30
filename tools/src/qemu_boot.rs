@@ -123,7 +123,8 @@
 //! `CASXI_HALTED` come last, in place of `CASXI_RESUMED`.
 //! The case `creation` boots the test image that boots the program `creation`
 //! of the harness in the same way once, and is judged as `root-boot` is, with
-//! the self-checks of its own program.
+//! the self-checks of its own program and, before each of the two that create a
+//! child, those of the child.
 //!
 //! The case `el0-processes` boots the test image that runs processes of the
 //! program of its name at EL0 once. Its transcript must hold the start
@@ -915,7 +916,7 @@ pub const CASES: [Case; 24] = [
     },
     Case {
         name: "creation",
-        criterion: "One cold boot of the test image that boots a root which creates endpoints and notifications and stages a child: a creation without the right, beyond the limit of the root or into a slot that is taken is refused with the status of the ABI and changes no count, and passes once the cause is gone; three rounds of creation, copy and close leave the counts of the pools as they were; the staging calls are refused while nothing is staged; the begin of a child without the right or beyond the limit of child processes is refused and stages nothing, and passes once the cause is gone; a segment that shares a page with a staged one is refused, after which the other segments and a grant are staged; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
+        criterion: "One cold boot of the test image that boots a root which creates endpoints, notifications and children: a creation without the right, beyond the limit of the root or into a slot that is taken is refused with the status of the ABI and changes no count, and passes once the cause is gone; each operation that creates refuses a register that it does not use; three rounds of creation, copy and close leave the counts of the pools as they were; the staging calls are refused while nothing is staged; the begin of a child without the right or beyond the limit of child processes is refused and stages nothing, and passes once the cause is gone; a segment that shares a page with a staged one is refused, after which the other segments and a grant are staged; a child that the root stages from an image of its boot bundle and commits runs at EL0 with its segments, its zero stack and its initial capabilities; a commit into a slot that has been taken is refused, changes nothing and passes once the slot is empty; an image with an access that no segment may have is refused; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
         image: Image::Test("creation"),
         machine: Machine::Virt,
         runs: 1,
@@ -926,9 +927,17 @@ pub const CASES: [Case; 24] = [
             "occupied",
             "rounds",
             "staging",
+            "registers",
             "child-denied",
             "child-quota",
             "child-staging",
+            "child-refused",
+            "child-image",
+            "child-handles",
+            "child-created",
+            "child-image",
+            "child-handles",
+            "child-occupied",
             "stack-depth",
         ])),
     },

@@ -5,20 +5,24 @@
 //!
 //! The current thread is read from the scheduler record after the settlements
 //! and before the operation, since `yield` and a `sleep` that blocks end its
-//! dispatch. The result goes to the thread that was read.
+//! dispatch. The result goes to the thread that was read. A commit keeps its
+//! dispatch, so the thread is read again after each of its plans.
 
 use super::operations::{self, Ending, Staged};
 use super::{
-    Call, Cpu, Event, Lent, Status, Transition, compose_return, finish, succeeded, syscall, window,
+    Call, Cpu, Event, Lent, Pending, Status, TablePlan, Transition, compose_return, finish,
+    succeeded, syscall, window,
 };
 use crate::address_space::{self, Exception};
 use crate::capabilities::{Handle, Tables};
 use crate::context::{Bounds, Context};
+use crate::creation::{self, Process, Segments, Step};
 use crate::ipc::{self, SettleOutcome, SettleResult};
+use crate::ledger::Amounts;
 use crate::objects::{FaultPoint, ObjectRef, ObjectTable};
 use crate::scheduler::{self, RunQueues};
 use crate::waits::{self, Expiry, Outcome, Party, VALUES, WaitCopies, WaitKind, Waits};
-use crate::{CallTables, KernelRoot, SlotTables, THREADS, creation};
+use crate::{CallTables, KernelRoot, SlotTables, THREADS, names};
 
 /// What an event asks for.
 enum Caught {
@@ -32,14 +36,14 @@ enum Caught {
 
 /// The body of [`super::entry()`], with the fault-injection point `point` of the
 /// write set of the operation.
-pub(super) fn transition<'r>(
+pub(super) fn transition<'r, 's>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
-    lent: Lent<'_>,
+    lent: Lent<'s>,
     event: Event,
     now: u64,
     point: FaultPoint,
-) -> Transition<'r> {
+) -> Transition<'r, 's> {
     let bounds = match window() {
         Ok(bounds) => bounds,
         Err(_) => return Transition::Halt,
@@ -160,22 +164,126 @@ pub(super) fn transition<'r>(
                 slot,
             ))
         }
+        Ok(Call::SpawnCommit {
+            create,
+            entry,
+            class_and_ceiling,
+            amount_control,
+            amount_interactive,
+            amount_background,
+        }) => {
+            let amounts = Amounts {
+                control: amount_control,
+                interactive: amount_interactive,
+                background: amount_background,
+            };
+            operations::committed(creation::spawn_commit(
+                root,
+                cpu.ledger,
+                cpu.queues,
+                cpu.buffers,
+                lent.segments,
+                lent.images,
+                process,
+                caller.thread,
+                Handle(create),
+                entry,
+                class_and_ceiling,
+                amounts,
+                now,
+            ))
+        }
         Ok(Call::SpawnAbort) => {
             operations::spawned(creation::spawn_abort(root, cpu.buffers, process))
         }
     };
-    let ending = operations::end(
-        &mut root.objects,
-        &mut root.capabilities,
-        &mut root.slots.contexts,
-        root.calls,
-        cpu,
-        &bounds,
-        staged,
-        point,
-    );
+    match staged {
+        Staged::Open(result) => {
+            let ending = operations::end(
+                &mut root.objects,
+                &mut root.capabilities,
+                &mut root.slots.contexts,
+                root.calls,
+                cpu,
+                &bounds,
+                result,
+                point,
+            );
+            ended(root, cpu, &bounds, caller, ending, now)
+        }
+        Staged::Closed(ending) => ended(root, cpu, &bounds, caller, ending, now),
+        Staged::Step(step) => stepped(root, cpu, &bounds, caller, step, now),
+    }
+}
+
+/// The body of [`super::resume`] with the storage of the lower tables. The current
+/// thread, which gets the result, has to be one of the process of the pending value,
+/// and `creation::acknowledge` refuses the other values without a plan in flight.
+pub(super) fn resume<'r, 's>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    segments: Segments<'s>,
+    pending: Pending,
+) -> Transition<'r, 's> {
+    let bounds = match window() {
+        Ok(bounds) => bounds,
+        Err(_) => return Transition::Halt,
+    };
+    let caller = match current(cpu.queues, &root.slots.processes) {
+        Some(caller) => caller,
+        None => return Transition::Halt,
+    };
+    let reference = pending.process;
+    if !names(Some(caller.process), reference) {
+        return Transition::Halt;
+    }
+    match creation::acknowledge(root, cpu.buffers, segments, Process { reference }) {
+        Ok(step) => stepped(root, cpu, &bounds, caller, step, pending.now),
+        Err(_) => Transition::Halt,
+    }
+}
+
+/// What a step of the commit of the thread `caller` makes of the transition that
+/// began at `now`: its plan, with a pending value of the process of the caller;
+/// after the last plan, the return, with the two handles as the result of the call;
+/// and the halt for a failure after the first write-back, and for the end of the
+/// boot of a root, which no commit gives.
+pub(super) fn stepped<'r, 's>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    bounds: &Bounds,
+    caller: Party,
+    step: Step<'s>,
+    now: u64,
+) -> Transition<'r, 's> {
+    let pending = Pending {
+        process: caller.process,
+        now,
+    };
+    match step {
+        Step::CloneKernel(plan, slot) => Transition::Write(TablePlan::Clone(plan), slot, pending),
+        Step::MapPage(plan, slot) => Transition::Write(TablePlan::Map(plan), slot, pending),
+        Step::CopyFrame(plan) => Transition::Frame(plan, pending),
+        Step::Created(handles) => {
+            let ending = Ending::Success([handles[0].0, handles[1].0, 0, 0, 0]);
+            ended(root, cpu, bounds, caller, ending, now)
+        }
+        Step::Complete | Step::Failed(_) => Transition::Halt,
+    }
+}
+
+/// The end of the call of the thread `caller`: its result in the saved context, and
+/// the return.
+fn ended<'r>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    bounds: &Bounds,
+    caller: Party,
+    ending: Ending,
+    now: u64,
+) -> Transition<'r, 'static> {
     let context = &mut root.slots.contexts[caller.thread.slot as usize];
-    operations::write(context, &bounds, ending);
+    operations::write(context, bounds, ending);
     compose_return(root, cpu, now)
 }
 

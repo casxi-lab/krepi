@@ -1035,7 +1035,23 @@
       "contract": "docs/domains/memory/address-space/contract.md"
     },
     {
+      "item": "kernel/boards/qemu-virt/src/transition.rs#Board::perform",
+      "kind": "unsafe",
+      "verified_state": "writes",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
       "item": "kernel/boards/qemu-virt/src/transition.rs#Board::unload",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
+      "item": "kernel/boards/qemu-virt/src/transition.rs#enter_core",
       "kind": "unsafe",
       "verified_state": "neither",
       "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
@@ -1052,6 +1068,14 @@
     },
     {
       "item": "kernel/boards/qemu-virt/src/transition.rs#first_return",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/address-space/contract.md"
+    },
+    {
+      "item": "kernel/boards/qemu-virt/src/transition.rs#kept",
       "kind": "unsafe",
       "verified_state": "neither",
       "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",

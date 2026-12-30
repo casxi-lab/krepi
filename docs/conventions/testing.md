@@ -231,11 +231,13 @@ The steps are:
 10. `abi`: the places that repeat a part of the
     [system call ABI](../architecture.md#system-calls-and-the-abi) agree
     with its source. The inventory, `kernel/abi/inventory.toml`, is that of
-    the function `syscall`, of the statuses and the status of each error in
-    the core, of the version, the numbers and the statuses of `krepi-abi`,
+    the function `syscall`, of the statuses, the status of each error, the
+    classes and what is fixed in a new process in the core, of the version, the
+    numbers, the statuses, the classes and what is fixed in a new process of
+    `krepi-abi`,
     and of the version in the test images and in the EL0 test harness; the
     core is that of the other constants of `krepi-abi`; and the test images
-    are that of the two diagnostic numbers of the harness. The inventory by
+    are that of four diagnostic numbers of the harness. The inventory by
     itself defines each thing once, gives every error a status, has at most
     40 operations, numbered from `0x0001` to `0x7FFF`, each since a version
     that the ABI has, and keeps those of the list `PUBLISHED` in
@@ -1198,14 +1200,22 @@ the counts of the four pools, which `COUNTS` gives, once an object is there,
 after each refusal and at the end of each case. `staging` is that `spawn_begin`,
 `spawn_grant` and `spawn_abort` are refused while nothing is staged. The boot
 bundle holds two images for a child: the program `creation-child` and a copy
-whose segments are all writable and executable, which the root does not use yet
-(planned). `child-denied` and `child-quota` are a `spawn_begin` of the first
+whose segments are all writable and executable. `child-denied` and
+`child-quota` are a `spawn_begin` of the first
 without CREATE and with a share of 63 child processes, the limit of the root:
 each is refused, stages nothing and passes once its cause is gone.
 `child-staging` stages the three segments of its program headers, the last page
 of the first once more, which is refused, and a grant of an endpoint, and
-discards them, since no operation commits a child yet (planned). The run ends
-with `stack-depth` and `CASXI_RESUMED`.
+discards them. In `child-refused` every segment of the copy is refused, and its
+commit too. `child-created` and `child-occupied` stage a child each in the same
+way, with every right to itself and to its thread, and commit it: the call
+gives the two handles, the counts have one process and one thread more, and the
+child runs. In the second a commit into a slot that has been taken is refused
+and passes once the slot is empty, with the next handle of the slot. The child
+checks its first registers, its segments and its zero stack in `child-image`
+and its initial capabilities in `child-handles`, closes its grant and sleeps;
+no child faults, since a user fault halts the system. The root ends the case.
+The run ends with `stack-depth` and `CASXI_RESUMED`.
 
 The case `el0-processes` runs its test image once. The image runs
 processes of the program `el0-processes` of the harness in two slots, each
@@ -1581,10 +1591,11 @@ an exception record from the saved context, with `CASXI_HALTED`; but the images
 hand it to the dispatch of the core, which answers an
 unknown number with `UNSUPPORTED_OPERATION` and halts at a user fault. A
 panic of the program executes `BRK #0`. The program `root-boot` makes every
-check before it reports the first. The program `dispatch` also calls `0x800e`,
-`STATE`, which gives the failed checks of the kernel root in `x0` and the number
-of its entries by an `SVC` in `x1`; and the program `creation`
-`0x800f`, `COUNTS`, which gives in `x1` the numbers of the allocated
+check before it reports the first. The programs `dispatch`, `creation` and
+`creation-child` also call `0x800e`, `STATE`, which gives the failed checks of
+the kernel root in `x0` and the number of the entries of the calling thread by
+an `SVC` in `x1`; and the program `creation` `0x800f`, `COUNTS`, which gives in
+`x1` the numbers of the allocated
 slots of the pools of processes, threads, endpoints and notifications,
 16 bits each from bit 0 on. The test image `el0-processes` serves
 `0x8003` to `0x800b` besides, as its program and its case above use them:

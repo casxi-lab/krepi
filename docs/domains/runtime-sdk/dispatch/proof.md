@@ -123,17 +123,22 @@ Premises that the translation does not show are fixed when the code compiles
 ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)), each
 with a compile-fail case that the `subset` step runs ([mechanical
 checks](../../../conventions/provable-subset.md#mechanical-checks)) and that
-lies below `kernel/compile-fail/`; the case of guard 1 comes with the change
-that adds `resume` (planned):
+lies below `kernel/compile-fail/`; guard 1 has three:
 
-1. **The constructor of a pending value (planned).** `dispatch::Pending`,
-   which `entry` and `resume` give with a plan and `resume` takes back, is
-   built by the module `dispatch` alone, so that the architecture crate passes
-   back only a value that the core gave it
+1. **The constructor of a pending value, and no second copy.**
+   `dispatch::Pending`, which `entry` and `resume` give with a plan and
+   `resume` takes back, is built by the module `dispatch` alone, so that the
+   board crate passes back only a value that the core gave it
    ([extractability](contract.md#extractability)). No theorem of the two
    targets reads it; it keeps the premise of the
-   [round trip of plans](contract.md#the-round-trip-of-plans). The case builds
-   one in another module and expects `E0451`.
+   [round trip of plans](contract.md#the-round-trip-of-plans). The case
+   `dispatch-pending-private-fields` builds one in another module and expects
+   `E0451`, which one private field is enough to give; so
+   `dispatch-pending-private-time` reads its time there and expects `E0616`,
+   while `resume` checks its process against the current thread.
+   `dispatch-pending-no-clone` derives `Clone` for it and expects the
+   assertion of rule 6 to fail the build with `E0283`, since a second copy
+   would acknowledge a plan that has not been executed.
 2. **Private fields of `Plan`.** `loader::Plan` keeps all its fields, the
    index of the image, the offset and the bytes of its entry, the array of the
    segments and their number, private to the module `loader`, so that every
@@ -144,9 +149,9 @@ that adds `resume` (planned):
    module and expects `E0451`, which one private field is enough to give; so
    `loader-plan-private-count` reads the number of the segments, the bound of
    every index into them, there and expects `E0616`. The creation component
-   passes a plan to `validate` and keeps the one that it gets back; functions of
-   the module through which it reads the segments come with the commit
-   (planned).
+   passes a plan to `validate` and keeps the one that it gets back, and a
+   commit reads its segments and the offset of its image through functions of
+   the module.
 
 A copy of a plan is harmless: `validate` takes one and gives a new one, and the
 staging record holds the one that counts. `Segment`, `Step`, `Boot` and
@@ -223,7 +228,7 @@ The targets are to add no item to the boundary:
 
 The targets leave open what the contract lists in
 [open obligations](contract.md#open-obligations): `dispatch::entry`,
-`dispatch::resume` (planned), `dispatch::compose_return` and `dispatch::start`,
+`dispatch::resume`, `dispatch::compose_return` and `dispatch::start`,
 which compose the entries of other components and whose effects on their states
 the specification of this component does not describe. They are carried by the
 proof of object lifetimes, waits and sequential composition, by release 0.2.
@@ -330,8 +335,8 @@ qualification cases that record the outcome of the shape in
    not constants of a board.
 9. **Visibility.** The items are `pub(crate)`, except `validate` with its value
    types, which the boot wiring calls,
-   and `entry`, `start`, `running`, `counts` and, planned,
-   `resume`, as [extractability](contract.md#extractability) states.
+   and `entry`, `resume`, `start`, `running` and `counts`, as
+   [extractability](contract.md#extractability) states.
 
 The qualification cases cover these shapes one by one, among them a `match` on
 two integers with one arm for each row, the shape of the dispatch table
@@ -361,7 +366,7 @@ own before the targets are registered as formal.
   pool, and that a call that ends with `Again` is executed again at once,
   unless an interrupt is pending, the deadline of the scheduler dispatch has
   passed or the reschedule flag is set ([DISP-R08](requirements.md#disp-r08)):
-  `entry` and `resume` (planned), carried by the same proof by release 0.2.
+  `entry` and `resume`, carried by the same proof by release 0.2.
 - **The rights in the code.** `rightsOfOperations` states the rights that the
   contract lists, and `OperationFromNumber` that the number alone selects an
   operation. That the entry of each operation makes these lookups on the table

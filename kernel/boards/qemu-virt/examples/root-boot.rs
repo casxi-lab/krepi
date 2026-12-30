@@ -15,9 +15,9 @@
 //! with the module `root` of the board crate: `creation::boot_root` and
 //! `creation::acknowledge` of the core give the plans, and the board crate
 //! executes them; the root has ASID 1 and `x0` 0. Before the last plan is
-//! acknowledged the code of each RX segment is published, and the image
-//! writes `CASXI_PUBLISH start=0x<16> pages=<n>` with the start of its
-//! pages in the bundle and their number. The image then writes
+//! acknowledged the code of the boot bundle is published, and for each RX
+//! segment of the root the image writes `CASXI_PUBLISH start=0x<16> pages=<n>`
+//! with the start of its pages in the bundle and their number. The image then writes
 //! `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with the ASID of the value
 //! of `TTBR0_EL1` of the first return, sets the interrupt controller and the
 //! timer up and enters EL0 with the module `transition` of the board crate,

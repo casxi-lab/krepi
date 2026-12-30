@@ -6,8 +6,9 @@
 //! depend on. It holds constants alone. A call is `svc #0` with [`VERSION`] in
 //! `x7`, an [`operation`] in `x8`, its arguments from `x0` on and 0 in the rest
 //! of `x0` to `x6`. It gives a [`status`] in `x0` and its results from `x1` on.
-//! The version, the operations and the statuses are those of the inventory,
-//! `kernel/abi/inventory.toml`; the other constants are those of the core.
+//! The version, the operations, the statuses, the classes and what is fixed in a
+//! new process are those of the inventory, `kernel/abi/inventory.toml`; the other
+//! constants are those of the core.
 
 #![no_std]
 
@@ -65,6 +66,13 @@ pub mod operation {
     /// Adds to the staged creation a copy of the capability `source` with the
     /// rights of the mask `rights`, for the slot `slot` of the child.
     pub const SPAWN_GRANT: u64 = 0x0024;
+    /// Creates the staged child, by `create`, with a thread that starts at `entry`:
+    /// `class_and_ceiling`, the class of the thread and then its ceiling, 8 bits each
+    /// from bit 0 on, each one of [`class`](super::class); and `amount_control`,
+    /// `amount_interactive` and `amount_background`, the ticks of each class in a
+    /// period that the thread of the caller gives it. Gives the handles of the caller
+    /// to the child and to its thread.
+    pub const SPAWN_COMMIT: u64 = 0x0025;
     /// Discards the staged creation.
     pub const SPAWN_ABORT: u64 = 0x0026;
 }
@@ -92,7 +100,8 @@ pub mod status {
     pub const INVALID_STATE: u64 = 7;
     /// The object of a capability no longer exists.
     pub const OBJECT_GONE: u64 = 8;
-    /// The quota of the caller is used up, or the generations of a capability
+    /// The quota of the caller is used up, or a class, a ceiling or an amount is
+    /// above that of the caller, or the generations of a capability
     /// slot, a wait or a reply are. For an end beyond 64 bits the status is
     /// [`INVALID_ARGUMENT`].
     pub const OVERFLOW: u64 = 9;
@@ -106,6 +115,16 @@ pub mod status {
     pub const DEADLOCK: u64 = 14;
     /// A capability on which a wait rests was revoked.
     pub const REVOKED: u64 = 15;
+}
+
+/// The classes of the threads, from the lowest on.
+pub mod class {
+    /// The lowest class.
+    pub const BACKGROUND: u64 = 0;
+    /// The middle class.
+    pub const INTERACTIVE: u64 = 1;
+    /// The highest class.
+    pub const CONTROL: u64 = 2;
 }
 
 /// The access of a segment: the flags of an ELF program header.

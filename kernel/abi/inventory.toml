@@ -1,7 +1,9 @@
 # The inventory of the native system calls: the operations, the statuses that a
-# call gives in `x0`, and the status of each error of the core. The dispatch
+# call gives in `x0`, the status of each error of the core, the classes of a
+# thread and what is fixed in the capability table of a new process. The dispatch
 # table of the core (`kernel/src/dispatch.rs`), its statuses
-# (`kernel/src/dispatch/status.rs`) and the constants of `krepi-abi`
+# (`kernel/src/dispatch/status.rs`), classes (`kernel/src/creation/commit.rs`) and
+# fixed slots (`kernel/src/creation.rs`), and the constants of `krepi-abi`
 # (`kernel/abi/src/lib.rs`) are each written from it. The rules are those of
 # `docs/domains/runtime-sdk/dispatch/contract.md`.
 #
@@ -14,7 +16,8 @@ version = 1
 # The values that no status takes: 12 was a status of the prototype.
 reserved_statuses = [12]
 
-# `OVERFLOW` is for the quota of the caller and for the exhausted generations of
+# `OVERFLOW` is for the quota of the caller, for a class, a ceiling or an amount
+# above that of the caller, and for the exhausted generations of
 # a capability slot, a wait or a reply. It is not for those of the ASIDs, a
 # capacity that the processes share, nor for the error `Overflow` of `loader`,
 # an end beyond 64 bits.
@@ -34,6 +37,21 @@ status = [
     { name = "PEER_CLOSED", value = 13 },
     { name = "DEADLOCK", value = 14 },
     { name = "REVOKED", value = 15 },
+]
+
+# The classes of a thread and of its ceiling, from the lowest on.
+class = [
+    { name = "BACKGROUND", value = 0 },
+    { name = "INTERACTIVE", value = 1 },
+    { name = "CONTROL", value = 2 },
+]
+
+# The slots of the capabilities of a new process to itself and to its thread, and
+# the most grants that its creation gives it beside the two.
+process = [
+    { name = "PROCESS_SLOT", value = 0 },
+    { name = "THREAD_SLOT", value = 1 },
+    { name = "SPAWN_GRANTS", value = 4 },
 ]
 
 # Each error of the components, once, by the component, a module of the core,
@@ -95,22 +113,28 @@ error = [
     { component = "page_tables", errors = ["Alignment", "AddressWidth", "TableBacking", "AlreadyMapped", "NotMapped", "InvalidDescriptor"], status = "INVALID_STATE", internal = true },
     { component = "loader", errors = ["Bounds", "Alignment", "Overflow", "Permissions"], status = "INVALID_ARGUMENT" },
     { component = "loader", errors = ["NotStaged", "Truncated", "Overlap"], status = "INVALID_STATE" },
-    # `Entry` and the second row of `Capacity` are errors of `spawn_commit`,
-    # which is no operation yet. With it, an entry that is not a multiple of 4 is
-    # to have an error of its own, an `INVALID_ARGUMENT` (planned).
-    { component = "loader", errors = ["Entry"], status = "INVALID_STATE" },
+    # `Entry` is an error of a commit alone, for which `spawn_commit` gives
+    # `EntryAlignment` or `EntrySegment` of `creation`.
+    { component = "loader", errors = ["Entry"], status = "INVALID_STATE", internal = true },
     { component = "loader", errors = ["Capacity"], operation = "spawn_segment", status = "OVERFLOW" },
     { component = "loader", errors = ["Capacity"], operation = "spawn_commit", status = "INVALID_STATE" },
     { component = "loader", errors = ["PrivatePages"], status = "OVERFLOW" },
     { component = "loader", errors = ["InvalidConfiguration", "WindowTables", "RootPrivatePages", "BundleLimits"], status = "INVALID_STATE", internal = true },
+    { component = "vm", errors = ["OutOfPages"], status = "NO_CAPACITY" },
+    { component = "vm", errors = ["InvalidConfiguration", "WrongPool"], status = "INVALID_STATE", internal = true },
+    { component = "vm", errors = ["StaleReference"], status = "OBJECT_GONE", internal = true },
     { component = "creation", errors = ["ReservedBits", "SameSlot", "NoImage"], status = "INVALID_ARGUMENT" },
     { component = "creation", errors = ["NotOwnProcess"], status = "PERMISSION_DENIED" },
     { component = "creation", errors = ["Staged", "NotStaged", "SlotTaken"], status = "INVALID_STATE" },
     { component = "creation", errors = ["GrantsFull"], status = "OVERFLOW" },
+    { component = "creation", errors = ["ImageShare"], status = "OVERFLOW" },
     { component = "creation", errors = ["RootSlots", "InvalidState"], status = "INVALID_STATE", internal = true },
     { component = "creation", wraps = { Object = "objects", Capability = "capabilities", AddressSpace = "address_space" } },
     { component = "creation", wraps = { Ledger = "ledger", Scheduler = "scheduler", Table = "page_tables", Loader = "loader" } },
+    { component = "creation", errors = ["InvalidClass", "EntryAlignment"], status = "INVALID_ARGUMENT" },
+    { component = "creation", errors = ["EntrySegment"], status = "INVALID_STATE" },
     { component = "creation", wraps = { Ipc = "ipc" } },
+    { component = "creation", wraps = { Vm = "vm" } },
 ]
 
 # The operations. `number` is from 0x0001 to 0x7FFF, 16 for each group: time and
@@ -260,6 +284,21 @@ errors = [
     "capabilities.StaleHandle", "capabilities.StaleReference", "capabilities.PermissionDenied",
     "capabilities.RevocationPending", "creation.NotStaged", "creation.SlotTaken", "creation.GrantsFull",
     "capabilities.DepthExceeded",
+]
+
+# The source of each staged grant needs GRANT and the rights of the grant again.
+[[operation]]
+name = "spawn_commit"
+number = 0x0025
+since = 1
+arguments = { x0 = "create", x1 = "entry", x2 = "class_and_ceiling", x3 = "amount_control", x4 = "amount_interactive", x5 = "amount_background" }
+results = { x1 = "process", x2 = "thread" }
+rights = { create = ["CREATE"] }
+errors = [
+    "creation.InvalidClass", "ledger.InvalidConfiguration", "creation.EntryAlignment", "capabilities.InvalidHandle", "capabilities.NoCapability", "capabilities.StaleHandle",
+    "capabilities.WrongType", "capabilities.StaleReference", "capabilities.PermissionDenied", "capabilities.RevocationPending", "creation.NotOwnProcess", "creation.NotStaged",
+    "loader.Capacity", "creation.EntrySegment", "capabilities.SlotOccupied", "capabilities.GenerationExhausted", "objects.QuotaExceeded", "loader.PrivatePages", "creation.ImageShare",
+    "scheduler.AdmissionRejected", "ledger.AdmissionRejected", "objects.PoolExhausted", "address_space.Exhausted", "address_space.GenerationExhausted", "vm.OutOfPages",
 ]
 
 [[operation]]

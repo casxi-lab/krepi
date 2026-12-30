@@ -217,8 +217,8 @@ process. Dispatch has no long operation of its own: an operation that stops
 at a preemption point stores its progress in its object, and the call is
 executed again from the saved user registers. An operation fixes all its
 plans during its checks and gives the first only after the write-back of its
-write set; a plan does not fail, so no error follows the first plan, and the
-next plan comes only after the previous one has been executed. The loading
+last write set; a plan does not fail, so no error follows the first plan, and
+the next plan comes only after the previous one has been executed. The loading
 component compares a segment at most once with each staged segment, of which
 there are at most eight. The image window starts at `0x4020000000`, after
 the window of the boot bundle, and ends at most at `0x4040000000`, the start
@@ -261,7 +261,9 @@ before and after.
 kernel: its name, its operation number, the major version that added it, the
 registers of its arguments and results, the encodings of their values, the
 rights it needs and its errors, with the numeric value of every status and the
-status of every error; the contracts of the components name the arguments and
+status of every error; and the values of the classes of a thread and of what is
+fixed in the capability table of a new process. The contracts of the components
+name the arguments and
 results and fix the fields of a register that packs several of them. Number 0
 is not used; production operations take numbers from `0x0001` to `0x7FFF` and
 diagnostic operations from `0x8000` to `0xFFFF`, and the inventory assigns
@@ -283,9 +285,9 @@ dispatch.
 **Design background.** The rules are those of the
 [system calls and the ABI](../../architecture.md#system-calls-and-the-abi)
 of the architecture. The core of the kernel depends on no crate, so its
-dispatch table and the ABI crate each hold the operation numbers and the
-status codes, and a check of `cargo xtask check` keeps both equal to the
-inventory
+dispatch table and the ABI crate each hold the operation numbers, the status
+codes and these values, and a check of `cargo xtask check` keeps both equal to
+the inventory
 ([kernel workspace crates](../../architecture.md#kernel-workspace-crates)).
 Flags that must be zero and structures that carry their size let an
 operation grow without a version on which both sides would have to agree.

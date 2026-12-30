@@ -110,8 +110,6 @@ impl QuotaRecord {
     /// and no usage of this record. It refuses with `QuotaExceeded` when the
     /// share exceeds this record's limit less its ordinary usage, and then
     /// when the child's limit would not fit 64 bits.
-    // Called by the commit of a child in the module creation, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn split(
         &mut self,
         child: &mut QuotaRecord,

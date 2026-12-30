@@ -19,7 +19,7 @@ pub(super) struct Row {
 }
 
 /// The rows of the inventory, all of the version 1.
-pub(super) static ROWS: [Row; 12] = [
+pub(super) static ROWS: [Row; 13] = [
     row(0x0001, 0, |_| Call::Yield),
     row(0x0002, 1, |x| Call::Sleep { deadline: x[0] }),
     row(0x0010, 2, |x| Call::Copy {
@@ -61,6 +61,14 @@ pub(super) static ROWS: [Row; 12] = [
         source: x[0],
         rights: x[1],
         slot: x[2],
+    }),
+    row(0x0025, 6, |x| Call::SpawnCommit {
+        create: x[0],
+        entry: x[1],
+        class_and_ceiling: x[2],
+        amount_control: x[3],
+        amount_interactive: x[4],
+        amount_background: x[5],
     }),
     row(0x0026, 0, |_| Call::SpawnAbort),
 ];

@@ -32,7 +32,8 @@ processes](../../../features/kernel/creation.md) the other operations.
   the host tests of its endpoints and notifications as the frozen
   [vectors](contract.md#legacy-test-vectors).
 - The creation right on the caller's own process, the staging record of
-  each process with its commit in one write set, the initial capabilities
+  each process with its commit in two write sets within one transition, the
+  initial capabilities
   of a child in its fixed slots and its grants, the shares that a creator
   splits to its child, the private pages of a child from the page pool, the
   plans of a commit and the boot of the root as one entry are new, from the
@@ -107,7 +108,7 @@ derived.
 - **Examples.** [Example 3](../../../features/kernel/creation.md#examples).
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification`, `creation::spawn_begin` and
-  `creation::spawn_commit` (planned).
+  `creation::spawn_commit`.
 - **Contract.** [Rights](contract.md#rights).
 - **Specification.** [CREA-R01](specification.md#crea-r01).
 - **Proof path.** The planned target [`creation`](proof.md#creation).
@@ -189,8 +190,9 @@ and then `spawn_commit`, each call with its arguments in registers;
 at a time, and what it stages holds no slot, page or ASID. The commit makes
 again the checks of the staging whose outcome can have changed: the creation
 right, the slots of the creator's table, the shares and the sources of the
-grants, and creates the child and its thread in one write set, admitted and
-alive. The criterion: a second `spawn_begin` with a creation staged is
+grants, and creates the child and its thread, admitted and alive, in one
+transition, of which no other entry sees a part. The criterion: a second
+`spawn_begin` with a creation staged is
 refused with `Staged`, and every other call of a child without one with
 `NotStaged`; a commit is refused with the error of its check and keeps the
 staging while a revocation of the creation right that it names, of the
@@ -206,7 +208,7 @@ the staging and begins again.
 - **Examples.** [Example 4](../../../features/kernel/creation.md#examples).
 - **Entry points.** `creation::spawn_begin`, `creation::spawn_segment`,
   `creation::spawn_grant` and `creation::spawn_abort`, and
-  `creation::spawn_commit` (planned).
+  `creation::spawn_commit`.
 - **Contract.** [Child processes](contract.md#child-processes) and
   [Rights](contract.md#rights).
 - **Specification.** [CREA-R04](specification.md#crea-r04).
@@ -234,9 +236,8 @@ rules, the stack reads 0, and the child runs its entry on QEMU virt.
 
 - **Examples.** Those of the segments of an image in the
   [feature document](../../../features/kernel/dispatch.md#examples).
-- **Entry points.** `creation::spawn_segment` and, planned,
-  `creation::spawn_commit`, and `creation::acknowledge`, which gives the
-  plans of a commit once `spawn_commit` exists.
+- **Entry points.** `creation::spawn_segment` and `creation::spawn_commit`, and
+  `creation::acknowledge`, which gives the plans of a commit.
 - **Contract.** [Child processes](contract.md#child-processes).
 - **Specification.** [CREA-R05](specification.md#crea-r05).
 - **Proof path.** The planned target [`creation`](proof.md#creation).
@@ -265,20 +266,21 @@ the child. The criterion: for each mask, the fixed slots hold exactly the
 requested rights or are empty; four grants arrive with their rights and
 badges, and a fifth is refused with `GrantsFull`; a revocation of each
 source removes the child's capability; and the child obtains its start
-information by calls on a granted endpoint.
+information by calls on a granted endpoint (planned).
 
-- **Examples.** None: the feature document has no example of this requirement.
+- **Examples.** Those of the initial capabilities in the
+  [feature document](../../../features/kernel/creation.md#examples).
 - **Entry points.** `creation::spawn_begin`, `creation::spawn_grant` and
-  `creation::spawn_commit` (planned), with the constants
-  `creation::SPAWN_GRANTS`, `PROCESS_SLOT` and `THREAD_SLOT`.
+  `creation::spawn_commit`, with the constants `creation::SPAWN_GRANTS`,
+  `PROCESS_SLOT` and `THREAD_SLOT`.
 - **Contract.** [Initial capabilities](contract.md#initial-capabilities).
 - **Specification.** [CREA-R06](specification.md#crea-r06).
 - **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of the initial capabilities of the
   [contract](contract.md#testing-obligations), and its QEMU test of a child
-  that calls a granted endpoint for its start information. No frozen vector
-  covers them: the prototype gave a child no capability through its
-  creation.
+  that finds them; that of a child that calls a granted endpoint for its start
+  information is planned. No frozen vector covers them: the prototype gave a
+  child no capability through its creation.
 
 ### CREA-R07
 
@@ -302,7 +304,7 @@ capacity hold.
 - **Examples.** [Example 3](../../../features/kernel/creation.md#examples).
 - **Entry points.** `creation::create_endpoint`,
   `creation::create_notification`, `creation::spawn_begin` and
-  `creation::spawn_commit` (planned).
+  `creation::spawn_commit`.
 - **Contract.** [Quotas and admission](contract.md#quotas-and-admission)
   and [Errors](contract.md#errors).
 - **Specification.** [CREA-R07](specification.md#crea-r07).
@@ -321,12 +323,13 @@ capacity hold.
 ### CREA-R08
 
 **No change on failure.** Every creation makes all its checks before its
-first write; a refused creation, a failure of its write phase at a
-fault-injection point of a test build and a refused call of a child leave
-every field of the kernel state as it was, the staging of a child
+first write; a refused creation, a failure at a fault-injection point of a test
+build, all of which lie in its first write set, and a refused call of a child
+leave every field of the kernel state as it was, the staging of a child
 included, take no slot, ASID, table or frame and give no plan. Outside such
-a point, a commit that has passed its checks cannot fail: its mappings and
-copies follow its write-back and cannot fail. The criterion: for each error
+a point, a commit that has passed its checks cannot fail: its admission, its
+mappings and its copies follow the write-back that creates the child and cannot
+fail. The criterion: for each error
 of the contract, a call that gives it leaves every field compared before and
 after unchanged; for each pair of consecutive checks whose errors differ and
 that one call can break together, in a state that the kernel reaches or that
@@ -346,8 +349,8 @@ from before it; and the frozen vectors of refusals hold.
   with `as-12` and `as-16` of the
   [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors),
   and the host tests of the errors and of the write sets of the
-  [contract](contract.md#testing-obligations), among them the failure in
-  the write phase of each kind of creation.
+  [contract](contract.md#testing-obligations), among them the failure in the
+  first write set of each kind of creation.
 
 ### CREA-R09
 
@@ -367,7 +370,7 @@ capabilities leave the counts of the pools and the usages as at the start.
 
 - **Examples.** [Examples 1, 2](../../../features/kernel/creation.md#examples).
 - **Entry points.** `creation::create_endpoint`,
-  `creation::create_notification` and `creation::spawn_commit` (planned).
+  `creation::create_notification` and `creation::spawn_commit`.
 - **Contract.** [Capabilities of new objects](contract.md#capabilities-of-new-objects)
   and [Determinism](contract.md#determinism).
 - **Specification.** [CREA-R09](specification.md#crea-r09).

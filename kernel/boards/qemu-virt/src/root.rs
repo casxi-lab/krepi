@@ -4,7 +4,7 @@
 //! page pool with its metadata, the calls of the module `creation` of the core
 //! with the execution of the plans that it gives, the copy of the file bytes of
 //! the RW segments and of the boot information into the private pages, the
-//! publication of the code of the RX segments, and what the first return to EL0
+//! publication of the code of the boot bundle, and what the first return to EL0
 //! loads.
 //!
 //! Feature: krepi.kernel.user-execution
@@ -35,8 +35,9 @@ use krepi_kernel::capabilities::CapabilityError;
 use krepi_kernel::context::Bounds;
 use krepi_kernel::creation::{CreationError, Process, RootBoot};
 use krepi_kernel::dispatch::{self, Cpu, ReturnPlan, Transition};
+use krepi_kernel::fdt::Span;
 use krepi_kernel::page_tables::{Kind, OwnershipError, PhysRange, TableError, direct_address};
-use krepi_kernel::vm::Config;
+use krepi_kernel::vm::{self, Config};
 use krepi_kernel::{FirstReturn, KernelRoot};
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use {
@@ -48,7 +49,6 @@ use {
         creation::{self, Buffers, Segment, Segments, Step},
         objects::Allocation,
         page_tables::KERNEL_TABLES,
-        vm,
     },
 };
 
@@ -188,6 +188,10 @@ pub fn stop_creation(error: CreationError) -> ! {
         CreationError::NotStaged => panic!("creation: NotStaged"),
         CreationError::SlotTaken => panic!("creation: SlotTaken"),
         CreationError::GrantsFull => panic!("creation: GrantsFull"),
+        CreationError::InvalidClass => panic!("creation: InvalidClass"),
+        CreationError::EntryAlignment => panic!("creation: EntryAlignment"),
+        CreationError::EntrySegment => panic!("creation: EntrySegment"),
+        CreationError::ImageShare => panic!("creation: ImageShare"),
         CreationError::Object(error) => object_table::stop(error),
         CreationError::Capability(error) => match error {
             CapabilityError::InvalidConfiguration => panic!("capabilities: InvalidConfiguration"),
@@ -222,6 +226,12 @@ pub fn stop_creation(error: CreationError) -> ! {
             TableError::InvalidDescriptor => panic!("page-tables: InvalidDescriptor"),
         },
         CreationError::Loader(error) => object_table::stop_loader(error),
+        CreationError::Vm(error) => match error {
+            vm::Error::InvalidConfiguration => panic!("vm: InvalidConfiguration"),
+            vm::Error::WrongPool => panic!("vm: WrongPool"),
+            vm::Error::StaleReference => panic!("vm: StaleReference"),
+            vm::Error::OutOfPages => panic!("vm: OutOfPages"),
+        },
         // The type of the error is private to the core, so no pattern names it,
         // not even `_`.
         CreationError::Ipc(..) => panic!("creation: Ipc"),
@@ -242,6 +252,12 @@ pub fn table_pool(range: PhysRange) -> TablePool {
 pub fn segment_address(range: PhysRange, slot: u32) -> Option<u64> {
     let base = table_pool(range).segment(slot)?;
     direct_address(PhysRange::new(base, SEGMENT_PAGES * PAGE_SIZE).ok()?)
+}
+
+/// Whether the page at `page` lies in `range`.
+pub fn holds(range: PhysRange, page: u64) -> bool {
+    let offset = page.checked_sub(range.start());
+    offset.is_some_and(|offset| offset < range.size() && range.size() - offset >= PAGE_SIZE)
 }
 
 /// What a step of the boot of the root was, once its plan has been executed.
@@ -301,7 +317,7 @@ pub fn first_return<'r>(
     cpu: &mut Cpu<'_>,
     process: Process,
     now: u64,
-) -> Transition<'r> {
+) -> Transition<'r, 'static> {
     let deadline = dispatch::start(root, cpu, now)
         .unwrap_or_else(|error| stop_install(InstallError::Scheduler(error)));
     let Some(first) = root.first_return(process, cpu.number) else {
@@ -315,7 +331,7 @@ pub fn first_return<'r>(
 /// its saved context with the bounds of the EL0 window; for a refused context
 /// the halt, which the checks of the directory exclude at the first return of
 /// the root.
-fn checked(first: FirstReturn<'_>, deadline: u64) -> Transition<'_> {
+fn checked(first: FirstReturn<'_>, deadline: u64) -> Transition<'_, 'static> {
     let window = EL0_END - EL0_START;
     let bounds = Bounds::new(EL0_START, window, EL0_START, window);
     match bounds.and_then(|bounds| first.context.validate(&bounds)) {
@@ -370,14 +386,17 @@ pub unsafe fn carve_storage(wired: &mut Wired, processes: u32, plan: &RootPlan) 
 /// Carves the page pool of `config` and then the metadata of its frames from
 /// the page ownership table of `wired`, as [`carve_storage`] carves its two
 /// ranges, with the owner identities that `config` gives, and builds the pool,
-/// with a chain for each of `processes` process slots, on them.
+/// with a chain for each of `processes` process slots, on them. It gives the pool
+/// with the range of its frames.
 ///
 /// # Panics
 ///
 /// Panics as [`stop_ownership`] does with the error of the table, with
-/// `frame metadata unmapped` when the direct map lacks the metadata, and as
-/// `vm::Pool::new` does when the metadata, sized for the process capacity with
-/// which `config` was checked, has no room for `processes` slots.
+/// `page pool misplaced` when the range of the frames is not that of
+/// `OWNER_PAGE_POOL` or has another size, with `frame metadata unmapped` when the
+/// direct map lacks the metadata, and as `vm::Pool::new` does when the metadata,
+/// sized for the process capacity with which `config` was checked, has no room for
+/// `processes` slots.
 ///
 /// # Safety
 ///
@@ -385,16 +404,25 @@ pub unsafe fn carve_storage(wired: &mut Wired, processes: u32, plan: &RootPlan) 
 /// `wired`, with the MMU on and the direct map, which maps every usable range
 /// `ReadWrite`; the free pages of the table are used by nothing else.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-pub unsafe fn page_pool(wired: &mut Wired, config: &Config, processes: u32) -> vm::Pool<'static> {
+pub unsafe fn page_pool(
+    wired: &mut Wired,
+    config: &Config,
+    processes: u32,
+) -> (vm::Pool<'static>, PhysRange) {
     // SAFETY: as in `carve_storage`, whose caller vouches for the same.
     let zero = |range| unsafe { mmu::zero_frames(range) };
-    let [frames, metadata] =
-        object_table::carve_pages(wired.ownership, &config.allocations(), zero)
-            .unwrap_or_else(|error| stop_ownership(error));
+    let allocations = config.allocations();
+    let [frames, metadata] = object_table::carve_pages(wired.ownership, &allocations, zero)
+        .unwrap_or_else(|error| stop_ownership(error));
+    // The metadata has another owner and, for more than one frame, another size.
+    let (pages, owner) = (config.pool_pages(), allocations[0].owner);
+    let placed = owner == vm::OWNER_PAGE_POOL && frames.size() == u64::from(pages) * PAGE_SIZE;
+    assert!(placed, "page pool misplaced");
     // SAFETY: the MMU is on with the direct map; the pages were just carved and
     // zeroed for the metadata, and this is the one call for them.
     let metadata = unsafe { frame_metadata(metadata) };
-    vm::Pool::new(frames.start(), config.pool_pages(), metadata, processes)
+    let pool = vm::Pool::new(frames.start(), pages, metadata, processes);
+    (pool, frames)
 }
 
 /// The words of the frame metadata on `range`, 1,024 for each page, formed
@@ -507,26 +535,35 @@ pub unsafe fn fill_private(
 
 /// The parts of the range of `pages` pages from `start`, each as its start and
 /// its bytes, in their order: one call of the cache maintenance by address
-/// walks at most `MAX_RANGE_BYTES`, and the code of a root may be longer.
+/// walks at most `MAX_RANGE_BYTES`, and a boot bundle may be longer.
 pub fn code_parts(start: u64, pages: u64) -> impl Iterator<Item = (u64, u64)> {
     let bytes = pages * PAGE_SIZE;
     let parts = (0..bytes).step_by(MAX_RANGE_BYTES as usize);
     parts.map(move |at| (start + at, MAX_RANGE_BYTES.min(bytes - at)))
 }
 
-/// Publishes the code of each RX mapping of `plan` with
-/// `cache::invalidate_code_to_pou` of its pages of the bundle that starts at
-/// `bundle`, through the kernel's mapping of the image, and gives each
-/// published range to `published`, as its start and its pages.
+/// Publishes the code of the whole boot bundle `bundle`, that of its images among
+/// it, with `cache::invalidate_code_to_pou` of its pages, through the kernel's
+/// mapping of the image, and gives the range of each RX mapping of `plan` to
+/// `published`, as its start and its pages.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-pub fn publish_code(plan: &RootPlan, bundle: u64, mut published: impl FnMut(u64, u64)) {
+pub fn publish_code(plan: &RootPlan, bundle: Span, published: impl FnMut(u64, u64)) {
+    publish_with(plan, bundle, cache::invalidate_code_to_pou, published)
+}
+
+/// [`publish_code`] with the maintenance `invalidate`, of a start and its bytes.
+pub fn publish_with(
+    plan: &RootPlan,
+    bundle: Span,
+    mut invalidate: impl FnMut(u64, u64),
+    mut published: impl FnMut(u64, u64),
+) {
+    for (part, bytes) in code_parts(bundle.start, bundle.size.div_ceil(PAGE_SIZE)) {
+        invalidate(part, bytes);
+    }
     for mapping in plan.mappings() {
         if mapping.access == Access::ReadExecute {
-            let start = physical_page(mapping, 0, bundle, 0);
-            for (part, bytes) in code_parts(start, mapping.pages) {
-                cache::invalidate_code_to_pou(part, bytes);
-            }
-            published(start, mapping.pages);
+            published(physical_page(mapping, 0, bundle.start, 0), mapping.pages);
         }
     }
 }
@@ -606,7 +643,7 @@ pub unsafe fn boot(
         // reads or writes its pages, which no lower tables map yet.
         unsafe { fill_private(parts.directory, plan, parts.bundle, private, &info) }
     };
-    let publish = || publish_code(plan, bundle_base, published);
+    let publish = || publish_code(plan, wired.bundle, published);
     round_trip(run(first), plan, next, fill, publish);
     process
 }
@@ -624,7 +661,7 @@ pub unsafe fn boot(
 /// is the table pool, carved and zeroed at boot, which only the plans of its
 /// segments write; and no other reference to a segment is used again.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
+pub(crate) unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
     let address = direct_address(range).unwrap_or_else(|| panic!("table pool unmapped"));
     let count = range.size() as usize / size_of::<Segment>();
     // SAFETY: `address` is the start of the pages in the direct map, aligned to
@@ -650,7 +687,7 @@ unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
 /// in `slot`. No `TTBR0_EL1` holds the set of the segment, and no TLB holds a
 /// translation made from it.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
+pub(crate) unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
     let address = segment_address(range, slot);
     let address = address.unwrap_or_else(|| panic!("table pool unmapped"));
     // SAFETY: the pool of a segment is its first field, so the 32 tables start
@@ -666,14 +703,18 @@ unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
     // borrows the set that it writes does not arise here.
     let mut pool = unsafe { mmu::Pool::<KERNEL_TABLES>::new(address) };
     match step {
-        Step::CloneKernel(plan) => {
+        Step::CloneKernel(plan, _) => {
             mmu::apply(&mut pool, plan);
             Executed::Kernel
         }
-        Step::MapPage(plan) => {
+        Step::MapPage(plan, _) => {
             mmu::apply(&mut pool, mmu::WriteSteps::new(plan));
             Executed::Page
         }
         Step::Complete => Executed::End,
+        // The commit of a child alone gives these two.
+        Step::CopyFrame(_) | Step::Created(..) => panic!("root plans out of order"),
+        // No step of the boot of the root is a failure: its entries return theirs.
+        Step::Failed(error) => stop_creation(error),
     }
 }

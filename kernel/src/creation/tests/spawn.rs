@@ -10,8 +10,8 @@ use crate::loader::{Accepted, Error, Plan, validate};
 
 /// A page of instructions at the start of the image window, from the start of
 /// the image, and a page for writing after it: the arguments of two calls.
-const TEXT: [u64; 5] = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
-const DATA: [u64; 5] = [0x1000, 0x800, 0x40_2000_1000, 0x1000, 6];
+pub(super) const TEXT: [u64; 5] = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
+pub(super) const DATA: [u64; 5] = [0x1000, 0x800, 0x40_2000_1000, 0x1000, 6];
 
 /// The error of the check that the caller has staged a creation.
 const NOT_STAGED: CreationError = CreationError::Loader(Error::NotStaged);
@@ -29,7 +29,7 @@ fn segment([offset, file_bytes, address, memory_bytes, flags]: [u64; 5]) -> load
 
 /// The plan of the image with these segments, as the loading component gives
 /// it.
-fn planned(segments: &[[u64; 5]]) -> Plan {
+pub(super) fn planned(segments: &[[u64; 5]]) -> Plan {
     segments.iter().fold(IMAGE_PLAN, |plan, arguments| {
         let step = loader::Step::Segment(segment(*arguments));
         match validate(Some(plan), step, LIMITS) {
@@ -50,11 +50,11 @@ impl Fixture {
         fixture
     }
 
-    /// Calls `spawn_segment` for the root.
+    /// Calls `spawn_segment`.
     pub(super) fn spawn_segment(&mut self, arguments: [u64; 5]) -> Result<(), CreationError> {
         let [offset, file, address, memory, flags] = arguments;
-        let (root, buffers) = (&mut self.root, &mut self.buffers);
-        spawn_segment(root, buffers, ROOT, offset, file, address, memory, flags)
+        let (root, buffers, caller) = (&mut self.root, &mut self.buffers, self.caller);
+        spawn_segment(root, buffers, caller, offset, file, address, memory, flags)
     }
 
     /// The same call with the fault-injection point of its write set armed.

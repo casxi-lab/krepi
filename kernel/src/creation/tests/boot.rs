@@ -22,7 +22,7 @@ fn ex1_the_boot_makes_the_root_and_changes_nothing_else() {
     let mut fixture = Fixture::new();
     let before = fixture.state();
     match fixture.boot() {
-        Ok((process, Step::CloneKernel(_))) => assert_eq!(process.parts(), (1, 3, 1)),
+        Ok((process, Step::CloneKernel(_, 3))) => assert_eq!(process.parts(), (1, 3, 1)),
         Ok(_) => panic!("another step"),
         Err(error) => panic!("{error:?}"),
     }

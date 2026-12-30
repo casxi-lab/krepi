@@ -576,7 +576,7 @@ mod image {
         let ttbr0 = core::array::from_fn(|thread| {
             el0::create(&mut boot, tables(thread), thread, context(thread), 0).1
         });
-        root::publish_code(&boot.plan, boot.wired.bundle.start, |_, _| {});
+        root::publish_code(&boot.plan, boot.wired.bundle, |_, _| {});
         irq::init();
         timer::stop_virtual();
         let table = object_table(&boot);

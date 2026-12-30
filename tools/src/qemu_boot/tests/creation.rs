@@ -1,22 +1,31 @@
-//! The tests of the case whose root creates objects and stages a child: its
-//! records in their order, each self-check with no failure, and its end by the
-//! program.
+//! The tests of the case whose root creates objects and two children: its
+//! records in their order, those of the children among them, each self-check with
+//! no failure, and its end by the program.
 //!
 //! Feature: krepi.kernel.creation
 
 use super::*;
 
-/// The self-checks of the program in their order, and that of the image.
-const NAMES: [&str; 10] = [
+/// The self-checks of the program and of its children in their order, and that of
+/// the image.
+const NAMES: [&str; 18] = [
     "created",
     "denied",
     "quota",
     "occupied",
     "rounds",
     "staging",
+    "registers",
     "child-denied",
     "child-quota",
     "child-staging",
+    "child-refused",
+    "child-image",
+    "child-handles",
+    "child-created",
+    "child-image",
+    "child-handles",
+    "child-occupied",
     "stack-depth",
 ];
 

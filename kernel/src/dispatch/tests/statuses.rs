@@ -250,8 +250,8 @@ fn an_error_of_ledger_or_scheduler_has_its_status_wherever_it_is_carried() {
     check(&functions, rows);
 }
 
-/// The errors of `address_space` and of `page_tables`, which only those of
-/// `creation` carry, and those of `creation` itself.
+/// The errors of `address_space`, of `page_tables` and of `vm`, which only those
+/// of `creation` carry, and those of `creation` itself.
 #[test]
 fn an_error_of_creation_or_of_the_address_space_has_its_status() {
     use AddressSpaceError as A;
@@ -302,11 +302,28 @@ fn an_error_of_creation_or_of_the_address_space_has_its_status() {
     ];
     check(&[|error| of_segment(CreationError::Table(error))], rows);
 
+    use crate::vm::Error as V;
+    let rows: Rows<'_, V> = &[
+        (Status::NoCapacity, &[V::OutOfPages]),
+        (Status::ObjectGone, &[V::StaleReference]),
+        (
+            Status::InvalidState,
+            &[V::InvalidConfiguration, V::WrongPool],
+        ),
+    ];
+    check(&[|error| of_segment(CreationError::Vm(error))], rows);
+
     use CreationError as E;
     let rows: Rows<'_, E> = &[
         (
             Status::InvalidArgument,
-            &[E::ReservedBits, E::SameSlot, E::NoImage],
+            &[
+                E::ReservedBits,
+                E::SameSlot,
+                E::NoImage,
+                E::InvalidClass,
+                E::EntryAlignment,
+            ],
         ),
         (Status::PermissionDenied, &[E::NotOwnProcess]),
         (
@@ -317,9 +334,10 @@ fn an_error_of_creation_or_of_the_address_space_has_its_status() {
                 E::Staged,
                 E::NotStaged,
                 E::SlotTaken,
+                E::EntrySegment,
             ],
         ),
-        (Status::Overflow, &[E::GrantsFull]),
+        (Status::Overflow, &[E::GrantsFull, E::ImageShare]),
     ];
     check(&[of_segment], rows);
 }

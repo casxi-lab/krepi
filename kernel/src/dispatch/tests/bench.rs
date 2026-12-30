@@ -75,6 +75,8 @@ pub(super) enum Given {
     Returns(u32, u64),
     /// The wait of the CPU.
     Waits(Option<u64>),
+    /// A plan of a commit, which the test does not execute.
+    Plans,
     /// The halt.
     Halts,
 }
@@ -138,13 +140,16 @@ impl Bench {
         &mut self,
         entry: impl FnOnce(&mut KernelRoot<'_>, &mut Cpu<'_>) -> T,
     ) -> T {
-        let Fixture {
-            root,
-            ledger,
-            queues,
-            buffers,
-            ..
-        } = &mut *self.fixture;
+        self.lend(|root, cpu, _| entry(root, cpu))
+    }
+
+    /// The same with what the board lends for one entry.
+    pub(super) fn lend<T>(
+        &mut self,
+        entry: impl FnOnce(&mut KernelRoot<'_>, &mut Cpu<'_>, Lent<'_>) -> T,
+    ) -> T {
+        let images = self.fixture.images();
+        let (root, (ledger, queues, buffers), segments) = self.fixture.parts();
         let mut cpu = Cpu {
             number: 0,
             ledger,
@@ -152,7 +157,7 @@ impl Bench {
             buffers,
             working: &mut self.working,
         };
-        let given = entry(root, &mut cpu);
+        let given = entry(root, &mut cpu, Lent { segments, images });
         self.fixture.settled();
         assert!(self.working.ipc.settled(), "the copies of the module ipc");
         assert!(self.working.waits.settled(), "the copies of the waits");
@@ -183,23 +188,20 @@ impl Bench {
     /// Calls `entry` and checks the address space of a return, that of the process
     /// of its thread.
     pub(super) fn enter(&mut self, event: Event, now: u64) -> Given {
-        let images = self.fixture.images();
-        self.on(|root, cpu| {
-            let first = root.slots.contexts.as_ptr().addr();
-            let processes = root.slots.processes;
-            let transition = entry(root, cpu, Lent { images }, event, now);
-            given(transition, first, &processes)
+        self.lend(|root, cpu, lent| {
+            let places = places(root);
+            given(entry(root, cpu, lent, event, now), &places)
         })
     }
 
     /// The same with the fault-injection point of the operation armed.
     pub(super) fn enter_at_fault(&mut self, event: Event, now: u64) -> Given {
-        let images = self.fixture.images();
-        self.on(|root, cpu| {
-            let first = root.slots.contexts.as_ptr().addr();
-            let (processes, point) = (root.slots.processes, FaultPoint::armed());
-            let transition = entry::transition(root, cpu, Lent { images }, event, now, point);
-            given(transition, first, &processes)
+        self.lend(|root, cpu, lent| {
+            let (places, point) = (places(root), FaultPoint::armed());
+            given(
+                entry::transition(root, cpu, lent, event, now, point),
+                &places,
+            )
         })
     }
 
@@ -313,13 +315,16 @@ impl Bench {
     }
 }
 
-/// What a transition gave, with the saved contexts from the address `first` and
-/// the process of each thread.
-fn given(
-    transition: Transition<'_>,
-    first: usize,
-    processes: &[Option<ObjectRef>; THREADS],
-) -> Given {
+/// The address of the first saved context, and the process of each thread.
+pub(super) type Places = (usize, [Option<ObjectRef>; THREADS]);
+
+/// Those of the root, which a transition borrows.
+pub(super) fn places(root: &KernelRoot<'_>) -> Places {
+    (root.slots.contexts.as_ptr().addr(), root.slots.processes)
+}
+
+/// What a transition gave.
+pub(super) fn given(transition: Transition<'_, '_>, (first, processes): &Places) -> Given {
     match transition {
         Transition::Return(plan) => {
             let place = (&raw const *plan.context).addr() - first;
@@ -329,6 +334,7 @@ fn given(
             Given::Returns(thread as u32, plan.deadline)
         }
         Transition::Wait { deadline } => Given::Waits(deadline),
+        Transition::Write(..) | Transition::Frame(..) => Given::Plans,
         Transition::Halt => Given::Halts,
     }
 }

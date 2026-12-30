@@ -259,8 +259,8 @@ pub(crate) enum AllocClass {
 }
 
 /// The seven quota items of a record.
-// Some variants are given only by modules that charge and credit the records
-// and are planned.
+// Only tests name `PageTables`: `occupy` sets its count, and no entry charges or
+// credits it.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum QuotaItem {
@@ -281,9 +281,6 @@ pub(crate) enum QuotaItem {
 }
 
 /// The five quota items whose limits a creator splits to its child.
-// The variants are given by the commit of a child in the module creation and the
-// module lifecycle, which are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SplitItem {
     /// Child processes.

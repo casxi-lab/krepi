@@ -13,7 +13,7 @@ use crate::creation::{CreationError, Staging, create_endpoint};
 use crate::ledger::Class;
 use crate::loader::Plan;
 use crate::objects::Limits;
-use operations::Ending;
+use operations::{Ending, Staged};
 
 /// Makes the call of the root and gives its registers `x0` and `x1`.
 fn calls(bench: &mut Bench, number: u64, arguments: &[u64]) -> [u64; 2] {
@@ -153,6 +153,9 @@ fn a_creation_that_fails_leaves_nothing_to_the_next_calls() {
             assert_eq!(made, Ok(Handle(handle(12))));
             assert!(!cpu.working.ipc.settled());
             let error = CreationError::Ipc(IpcError::StaleReference);
+            let Staged::Open(result) = operations::created(Err(error)) else {
+                panic!("a write set in progress");
+            };
             operations::end(
                 &mut root.objects,
                 &mut root.capabilities,
@@ -160,7 +163,7 @@ fn a_creation_that_fails_leaves_nothing_to_the_next_calls() {
                 root.calls,
                 cpu,
                 &window().expect("the window"),
-                operations::created(Err(error)),
+                result,
                 FaultPoint::NONE,
             )
         });

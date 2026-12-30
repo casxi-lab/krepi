@@ -23,7 +23,10 @@
 //! passed, then handles its event, for a system call with the operation and its
 //! result, and ends with [`compose_return`], which gives the thread that runs.
 //! [`start`] gives the root its first dispatch before any transition. The core
-//! gives its result as a value, a [`Transition`], and the board executes it.
+//! gives its result as a value, a [`Transition`], and the board executes it. For a
+//! commit of a child that is one plan after another: the board executes each and
+//! calls [`resume`] with its [`Pending`] value, and the last call ends the
+//! transition.
 //! Between two transitions a test image reads the current thread with
 //! [`running`] and the use of the pools with [`counts`].
 //!
@@ -32,7 +35,7 @@
 //! exactly once, with `finish`, which writes the buffer and the copies back or
 //! discards them all, on each path, also after the first entry that fails; so
 //! each begins with an empty buffer and empty copies. The entries of `creation`
-//! that write a staging record end their own.
+//! that write a staging record, those of a commit among them, end their own.
 //!
 //! State: [`Working`], the copies of the modules `ipc` and `waits`, is per-CPU,
 //! as `creation::Buffers` is: only the CPU that it belongs to uses it, and it is
@@ -44,14 +47,16 @@
 //! arm of the table returns early and no statement follows the `match`, since
 //! the pinned tools translate what follows a `match` that has a `return` in an
 //! arm once for each arm. The kernel root goes whole only to the entries that
-//! compose several components, [`entry()`] with its body, [`compose_return`],
-//! [`start`] and those of `creation`; every other function takes the parts
-//! that it uses.
+//! compose several components, [`entry()`] and [`resume`] with their bodies,
+//! [`compose_return`], [`start`] and those of `creation`; every other function
+//! takes the parts that it uses.
 
 // The code shapes of the proof path write a `match` where Clippy suggests a
 // combinator. The functions take the parts of the root and the arguments of
-// their rules one by one.
+// their rules one by one. A result holds its plan itself, since the core has no
+// heap for it.
 #![allow(
+    clippy::large_enum_variant,
     clippy::manual_filter,
     clippy::manual_map,
     clippy::match_like_matches_macro,
@@ -76,13 +81,15 @@ pub(crate) use status::Status;
 use crate::address_space::{EL0_END, EL0_START};
 use crate::capabilities::Tables;
 use crate::context::{Bounds, Context, ContextError};
-use crate::creation::{Buffers, Images, Process};
+use crate::creation::{Buffers, Images, Process, Segments};
 use crate::ipc::{Codes, IpcCopies, IpcError};
 use crate::ledger::Ledger;
-use crate::objects::{FaultPoint, ObjectTable, Pool};
+use crate::objects::{FaultPoint, ObjectRef, ObjectTable, Pool};
+use crate::page_tables::{ClonePlan, KERNEL_TABLES, WritePlan};
 use crate::scheduler::{self, RunQueues, SchedulerError};
+use crate::vm::FramePlan;
 use crate::waits::WaitCopies;
-use crate::{CallTables, KernelRoot, THREADS};
+use crate::{AmbiguousIfClone, CallTables, KernelRoot, THREADS};
 
 /// The major version of the ABI that the kernel serves.
 pub(crate) const VERSION: u64 = 1;
@@ -142,6 +149,8 @@ pub struct Cpu<'a> {
 /// What the board lends for one entry beside the state of the CPU: what neither
 /// the kernel root nor the CPU holds.
 pub struct Lent<'s> {
+    /// The storage of the lower tables, for the plans of a child.
+    pub segments: Segments<'s>,
     /// The boot bundle, for the image of a child.
     pub images: Images<'s>,
 }
@@ -175,8 +184,10 @@ pub enum Event {
     },
 }
 
-/// The result of a transition, which the board executes.
-pub enum Transition<'r> {
+/// The result of a transition, which the board executes. A return borrows the
+/// kernel root, for `'r`. A plan borrows only what was lent for the call, for `'s`,
+/// so the board executes it when it has given the root back.
+pub enum Transition<'r, 's> {
     /// The return of a thread to EL0.
     Return(ReturnPlan<'r>),
     /// The CPU has no thread to run and waits for an interrupt.
@@ -184,17 +195,46 @@ pub enum Transition<'r> {
         /// The time at which it wakes at the latest, or none.
         deadline: Option<u64>,
     },
+    /// A plan of the lower tables in the segment of the process slot, with the
+    /// value for [`resume`].
+    Write(TablePlan<'s>, u32, Pending),
+    /// A plan of a frame of the page pool, with the value for [`resume`].
+    Frame(FramePlan, Pending),
     /// The halt of the system. Until the module `lifecycle` has the end of a
     /// process, every user fault and every refused context gives it. The others
     /// are broken premises of the core, which no normal build meets: an
     /// exception at another vector than those of EL0, or with no dispatch; a
     /// thread that runs or is chosen without a process, an address space or a
     /// segment of the table pool; constants of the EL0 window that give no
-    /// bounds; and a transaction that belongs to no call and fails, the
+    /// bounds; a transaction that belongs to no call and fails, the
     /// settlement of an expired wait, the stop of a dispatch or the choice of
-    /// the next.
+    /// the next; a commit that fails after its first write-back; and a
+    /// [`Pending`] value without a plan in flight.
     Halt,
 }
+
+/// A write plan of the page tables, for a segment of the table pool.
+pub enum TablePlan<'s> {
+    /// The copy of the lower kernel set.
+    Clone(ClonePlan<'s, KERNEL_TABLES, false>),
+    /// The mapping of one page.
+    Map(WritePlan),
+}
+
+/// What [`entry()`] and [`resume`] give with a plan, and what [`resume`] takes back
+/// once the board has executed the plan: the process whose staging record holds the
+/// cursor of the plan, and the time of the transition. Its fields are private, so
+/// only this module makes one.
+pub struct Pending {
+    /// The process, that of the thread that made the call.
+    process: ObjectRef,
+    /// The time, which the board read once at the start of the transition.
+    now: u64,
+}
+
+// A pending value is neither `Clone` nor `Copy`: given back twice, it would
+// acknowledge a plan that no one has executed.
+const _: () = <Pending as AmbiguousIfClone<_>>::CHECK;
 
 /// The return of a thread to EL0.
 pub struct ReturnPlan<'r> {
@@ -223,16 +263,35 @@ pub struct Current<'r> {
 /// later than `now`; it handles the event, for a system call with its operation
 /// and the result in the saved context of its caller; and it composes the
 /// return. An error of the call or of its write set is the status of the call.
+/// After the write-backs of a commit it gives the first plan of the child instead,
+/// and [`resume`] makes the rest of the transition.
 /// It gives [`Transition::Halt`] for the events and the failures named there,
 /// and then takes no further step.
-pub fn entry<'r>(
+pub fn entry<'r, 's>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
-    lent: Lent<'_>,
+    lent: Lent<'s>,
     event: Event,
     now: u64,
-) -> Transition<'r> {
+) -> Transition<'r, 's> {
     entry::transition(root, cpu, lent, event, now, FaultPoint::NONE)
+}
+
+/// `resume(root, cpu, lent, pending)`: the rest of the transition whose plan came
+/// with `pending`, once the board has executed that plan. It gives the next plan of
+/// the commit, with a new value; or, after the last, it writes the handles of the
+/// caller to the child and to its thread as the result of the call and composes the
+/// return at the time of `pending`. It reads no other time and handles no event.
+/// It gives [`Transition::Halt`] and changes nothing for a value without a plan in
+/// flight: the current thread is not one of its process, or the process is no longer
+/// live or has no cursor.
+pub fn resume<'r, 's>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    lent: Lent<'s>,
+    pending: Pending,
+) -> Transition<'r, 's> {
+    entry::resume(root, cpu, lent.segments, pending)
 }
 
 /// `running(root, cpu)`: the current thread of the CPU, that of its scheduler
@@ -275,7 +334,7 @@ pub(crate) fn compose_return<'r>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
     now: u64,
-) -> Transition<'r> {
+) -> Transition<'r, 'static> {
     let bounds = match window() {
         Ok(bounds) => bounds,
         Err(_) => return Transition::Halt,
@@ -481,6 +540,23 @@ pub(crate) fn syscall(immediate: u16, registers: &[u64; 9]) -> Result<Call, Stat
                 slot,
             };
             accept(registers, 3, call)
+        }
+        (1, 0x0025) => {
+            let create = registers[0];
+            let entry = registers[1];
+            let class_and_ceiling = registers[2];
+            let amount_control = registers[3];
+            let amount_interactive = registers[4];
+            let amount_background = registers[5];
+            let call = Call::SpawnCommit {
+                create,
+                entry,
+                class_and_ceiling,
+                amount_control,
+                amount_interactive,
+                amount_background,
+            };
+            accept(registers, 6, call)
         }
         (1, 0x0026) => accept(registers, 0, Call::SpawnAbort),
         _ => Err(Status::UnsupportedOperation),

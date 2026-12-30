@@ -4,8 +4,18 @@
 use super::*;
 use crate::common::repo;
 
-const FILES: [&str; 9] = [
-    INVENTORY, TABLE, STATUSES, ABI, RIGHTS, SEGMENTS, SLOTS, IMAGES, PROGRAMS,
+const FILES: [&str; 11] = [
+    INVENTORY,
+    TABLE,
+    STATUSES,
+    ABI,
+    RIGHTS,
+    SEGMENTS,
+    SLOTS,
+    CLASSES,
+    IMAGES,
+    KERNEL_IMAGES,
+    PROGRAMS,
 ];
 
 /// A change of a file: a text in it, and what replaces the first one.
@@ -111,6 +121,9 @@ fn a_change_of_a_place_fails_at_its_line() {
             = 0x40_2000_0000 ~ = 0x40_0000_0000 ~ 0x40_0000_0000 ~ 0x40_2000_0000
             READ_EXECUTE: u64 = 5 ~ READ_EXECUTE: u64 = 4 ~ 4 ~ 5
             GRANT: u64 = 4 ~ GRANT: u64 = 2 ~ 2 ~ 4
+            INTERACTIVE: u64 = 1 ~ INTERACTIVE: u64 = 2 ~ 2 ~ 1
+            THREAD_SLOT: u64 = 1 ~ THREAD_SLOT: u64 = 2 ~ 2 ~ 1
+            SPAWN_GRANTS: u64 = 4 ~ SPAWN_GRANTS: u64 = 8 ~ 8 ~ 4
             CREATE: u64 = 16;\n ~ CREATE: u64 = 16;\n    pub const ALL: u64 = 31;\n ~ pub ~ }
             CREATE: u64 = 16;\n}\n ~ CREATE: u64 = 16;\n}\nuse core::u64;\n ~ use ~ <end>
             pub const COPY ~ #[cfg(test)]\n    pub const COPY ~ # ~ pub
@@ -124,6 +137,8 @@ fn a_change_of_a_place_fails_at_its_line() {
             VERSION: u64 = 1 ~ VERSION: u64 = 2 ~ 2 ~ 1
             CHECK: u64 = 0x8001 ~ CHECK: u64 = 0x8003 ~ 0x8003 ~ 0x8001
             FINISH: u64 = 0x8002 ~ FINISH: u64 = 0x8001 ~ 0x8001 ~ 0x8002
+            STATE: u64 = 0x800e ~ STATE: u64 = 0x800f ~ 0x800f ~ 0x800e
+            COUNTS: u64 = 0x800f ~ COUNTS: u64 = 0x800e ~ 0x800e ~ 0x800f
             CHECK: u64 ~ CHECK: Word ~ Word ~ u64
             ",
         ),
@@ -139,9 +154,24 @@ fn a_change_of_a_place_fails_at_its_line() {
             SEGMENTS,
             "const READ: u64 = 4 ~ const READ: u64 = 1 << 2 ~ << ~ ;",
         ),
+        // What the core fixes in a new process, and its classes: a number, a
+        // class, and a number more.
         (
             SLOTS,
-            "const SPAWN_GRANTS: usize ~ const SPAWN_GRANTS: u64 ~ u64 ~ usize",
+            "
+            const PROCESS_SLOT: u64 = 0 ~ const PROCESS_SLOT: u64 = 2 ~ 2 ~ 0
+            const THREAD_SLOT: u64 = 1 ~ const THREAD_SLOT: u64 = 2 ~ 2 ~ 1
+            const SPAWN_GRANTS: usize = 4 ~ const SPAWN_GRANTS: usize = 8 ~ 8 ~ 4
+            const SPAWN_GRANTS: usize ~ const SPAWN_GRANTS: u64 ~ u64 ~ usize
+            ",
+        ),
+        (
+            CLASSES,
+            r"
+            1 => Ok(Class::Interactive) ~ 3 => Ok(Class::Interactive) ~ 3 ~ 1
+            2 => Ok(Class::Control) ~ 2 => Ok(Class::Interactive) ~ Interactive ~ Control
+            _ => Err(CreationError::InvalidClass) ~ 3 => Ok(Class::Control),\n        _ => Err(CreationError::InvalidClass) ~ 3 ~ _
+            ",
         ),
     ];
     let committed = edited(&[]);
@@ -188,18 +218,14 @@ fn a_change_that_shows_elsewhere_fails_there() {
             "READ_WRITE: u64 = 6 ~ READ_WRITE: u64 = 7 ~ READ_WRITE: u64 ~ `6`, and its source has `7`",
         ),
         (
-            SLOTS,
-            ABI,
-            "
-            const PROCESS_SLOT: u64 = 0 ~ const PROCESS_SLOT: u64 = 2 ~ PROCESS_SLOT: u64 ~ `0`, and its source has `2`
-            const THREAD_SLOT: u64 = 1 ~ const THREAD_SLOT: u64 = 2 ~ THREAD_SLOT: u64 ~ `1`, and its source has `2`
-            const SPAWN_GRANTS: usize = 4 ~ const SPAWN_GRANTS: usize = 8 ~ SPAWN_GRANTS: u64 ~ `4`, and its source has `8`
-            ",
-        ),
-        (
             IMAGES,
             PROGRAMS,
             "FINISH: u64 = 0x8002 ~ FINISH: u64 = 0x8003 ~ FINISH: u64 ~ `0x8002`, and its source has `0x8003`",
+        ),
+        (
+            KERNEL_IMAGES,
+            PROGRAMS,
+            "COUNTS: u64 = 0x800f ~ COUNTS: u64 = 0x8010 ~ COUNTS: u64 ~ `0x800f`, and its source has `0x8010`",
         ),
         (
             INVENTORY,
@@ -288,6 +314,18 @@ fn a_row_that_no_place_follows_fails_in_each() {
         format!("{}: {differs}", place(&tree, ABI, "COPY: u64", 0)),
     ];
     assert_eq!(check(&tree), Err(problems.join("\n")));
+    // The number of a class and of a slot, in the core and in `krepi-abi`.
+    let table = r#"
+        "CONTROL", value = 2 ~ "CONTROL", value = 3 ~ 2 => Ok ~ CONTROL: u64 ~ `2`, and its source has `3`
+        "THREAD_SLOT", value = 1 ~ "THREAD_SLOT", value = 5 ~ THREAD_SLOT: u64 ~ THREAD_SLOT: u64 ~ `1`, and its source has `5`
+    "#;
+    for ([from, to, core, abi, differs], file) in rows(table).into_iter().zip([CLASSES, SLOTS]) {
+        let tree = edited(&[(INVENTORY, &from, &to)]);
+        let problems = [(file, core), (ABI, abi)];
+        let problems =
+            problems.map(|(file, text)| format!("{}: {differs}", place(&tree, file, &text, 0)));
+        assert_eq!(check(&tree), Err(problems.join("\n")), "{to}");
+    }
 }
 
 /// The first problem of the inventory after `edits`.
@@ -342,12 +380,14 @@ fn a_wrong_row_of_the_inventory_fails() {
         number = 0x0021 ~ number = 0x0027 ~ 0x0021 is published as create_notification since 1
         name = "spawn_begin" ~ name = "begin" ~ 0x0022 is published as spawn_begin since 1
         number = 0x0024 ~ number = 0x0027 ~ 0x0024 is published as spawn_grant since 1
+        number = 0x0025 ~ number = 0x0027 ~ 0x0025 is published as spawn_commit since 1
         name = "spawn_abort" ~ name = "abort" ~ 0x0026 is published as spawn_abort since 1
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 0 ~ revoke: no version 0
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 2 ~ revoke: no version 2
         reserved_statuses = [12] ~ reserved_statuses = [] ~ the status 12 is not reserved
         name = "sleep" ~ name = "yield" ~ the operation yield is there twice
         name = "REVOKED" ~ name = "DEADLOCK" ~ the status DEADLOCK is there twice
+        "INTERACTIVE", value = 1 ~ "INTERACTIVE", value = 0 ~ the class 0 is there twice
         errors = ["QuotaExceeded"] ~ errors = ["QuotaExceeded", "PoolExhausted"] ~ the error objects.PoolExhausted is there twice
         ["QuotaExceeded"], status = "OVERFLOW" ~ ["QuotaExceeded"], status = "QUOTA" ~ objects.QuotaExceeded has neither a defined status nor `wraps`
         ["QuotaExceeded"], status = "OVERFLOW" ~ ["QuotaExceeded"] ~ objects.QuotaExceeded has neither a defined status nor `wraps`

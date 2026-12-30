@@ -1,10 +1,11 @@
 //! The host tests of the order of the steps of a transition: the interrupt,
 //! the time, the entry of the core, the timer and the look for a pending
-//! interrupt before a return; the wait and the wake; and the records of a
-//! halt. A machine of the tests stands for the CPU and for the core: it holds
-//! a count and a timer, gives the results of the core that a test names and
-//! records each call. The registers, the borrows and the return to EL0 are not
-//! in them.
+//! interrupt before a return; the plans, each executed before the core goes on;
+//! the wait and the wake; and the records of a halt. A machine of the tests
+//! stands for the CPU and for the core: it holds a count and a timer, gives the
+//! results of the core that a test names, with a number as a plan, and records
+//! each call. The registers, the borrows, the writes of a plan and the return to
+//! EL0 are not in them.
 //!
 //! Feature: krepi.kernel.dispatch
 
@@ -36,7 +37,9 @@ struct Bench {
     /// their order, or none.
     interrupts: VecDeque<Option<u32>>,
     /// The results of the core, in their order.
-    given: VecDeque<Given>,
+    given: VecDeque<Given<u32>>,
+    /// The depth of the stack at each plan, as the address of a local value.
+    depths: Vec<usize>,
     /// The events with which the core was entered, each with its time.
     entered: Vec<(Event, u64)>,
     /// The calls, in their order.
@@ -46,7 +49,7 @@ struct Bench {
 impl Bench {
     /// A machine at the count 100 whose core gives `given` and which has
     /// `interrupts`.
-    fn new(given: impl Into<VecDeque<Given>>, interrupts: &[Option<u32>]) -> Bench {
+    fn new(given: impl Into<VecDeque<Given<u32>>>, interrupts: &[Option<u32>]) -> Bench {
         Bench {
             count: 100,
             given: given.into(),
@@ -71,6 +74,9 @@ impl Bench {
 }
 
 impl Machine for Bench {
+    type Plan = u32;
+    type Pending = u32;
+
     fn handle(&mut self) -> Option<u32> {
         self.calls.push("handle".into());
         let taken = self.interrupts.pop_front().flatten();
@@ -86,9 +92,20 @@ impl Machine for Bench {
         self.count
     }
 
-    fn enter(&mut self, event: Event, now: u64) -> Given {
+    fn enter(&mut self, event: Event, now: u64) -> Given<u32> {
         self.calls.push("enter".into());
         self.entered.push((event, now));
+        self.given.pop_front().expect("a result of the core")
+    }
+
+    fn perform(&mut self, plan: u32) -> u32 {
+        self.calls.push(format!("perform {plan}"));
+        self.depths.push((&raw const plan).addr());
+        plan
+    }
+
+    fn resume(&mut self, pending: u32) -> Given<u32> {
+        self.calls.push(format!("resume {pending}"));
         self.given.pop_front().expect("a result of the core")
     }
 
@@ -123,7 +140,7 @@ impl Machine for Bench {
 
 /// The return of the thread whose context is at the address `context`, with
 /// `TTBR0_EL1` one more, at `deadline`.
-fn returns(context: usize, deadline: u64) -> Given {
+fn returns(context: usize, deadline: u64) -> Given<u32> {
     Given::Return(Return {
         // No test reads through the pointer.
         context: std::ptr::without_provenance_mut(context),
@@ -172,6 +189,55 @@ fn an_interrupt_pending_before_a_return_enters_the_core_first() {
     let mut bench = Bench::new([returns(0x10, 700)], &[Some(SPECIAL)]);
     assert_eq!(bench.exception(SYNC, false), Some((0x10, 0x11, 700)));
     assert_eq!(bench.line(), format!("{step}, handle"));
+}
+
+/// Every plan is executed before the core goes on with its own pending value, and
+/// nothing comes between the first plan and the return: no read of the time, no
+/// timer and no look for an interrupt, though one is pending all the while. The
+/// return after the last arms its deadline and takes that interrupt first, as every
+/// return does, and a plan of the transition that follows is executed as well.
+#[test]
+fn each_plan_is_executed_and_then_the_core_goes_on_with_nothing_between() {
+    let [first, second, third, last] = [1, 2, 3, 4].map(Given::Plan);
+    let (before, after) = (returns(0x10, 700), returns(0x20, 800));
+    let given = [first, second, third, before, last, after];
+    let mut bench = Bench::new(given, &[Some(TIMER), None]);
+    assert_eq!(bench.exception(SYNC, false), Some((0x20, 0x21, 800)));
+    let plans = |plans: &[u32]| {
+        let steps = plans.iter().map(|n| format!("perform {n}, resume {n}"));
+        steps.collect::<Vec<_>>().join(", ")
+    };
+    let expected = [
+        "now, enter",
+        &plans(&[1, 2, 3]),
+        "arm, pending, handle, now, enter",
+        &plans(&[4]),
+        "arm, pending",
+    ];
+    assert_eq!(bench.line(), expected.join(", "));
+    assert_eq!((bench.entered.len(), bench.timer), (2, Some(800)));
+}
+
+/// The stack does not grow with the plans: each is executed at the same depth, for
+/// more plans than an image of 512 pages has.
+#[test]
+fn the_plans_are_executed_in_a_loop() {
+    let mut given: Vec<_> = (0..1_100).map(Given::Plan).collect();
+    given.push(returns(0x10, 700));
+    let mut bench = Bench::new(given, &[]);
+    assert_eq!(bench.exception(SYNC, false), Some((0x10, 0x11, 700)));
+    assert_eq!(bench.depths.len(), 1_100);
+    assert!(bench.depths.iter().all(|&depth| depth == bench.depths[0]));
+}
+
+/// A halt after a plan writes the records of a halt, and no thread returns.
+#[test]
+fn a_halt_after_a_plan_returns_to_no_thread() {
+    let mut bench = Bench::new([Given::Plan(1), Given::Halt], &[Some(TIMER)]);
+    assert_eq!(bench.exception(SYNC, false), None);
+    let records = "print \nCASXI_DISPATCH_HALT\n, print CASXI_HALTED\n";
+    let expected = format!("now, enter, perform 1, resume 1, {records}");
+    assert_eq!(bench.line(), expected);
 }
 
 /// A halt writes its own record, on a line of its own and without a field, then

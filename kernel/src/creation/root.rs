@@ -320,7 +320,7 @@ fn start(buffer: &mut WriteSet, key: WriteKey, limits: Limits) -> Result<(), Cre
 
 /// The quota record in the copy of the key, or `InvalidState` of the objects
 /// component for a key without one in the buffer.
-fn record_of(buffer: &WriteSet, key: WriteKey) -> Result<QuotaRecord, CreationError> {
+pub(super) fn record_of(buffer: &WriteSet, key: WriteKey) -> Result<QuotaRecord, CreationError> {
     match buffer.record(key) {
         Some(record) => Ok(record),
         None => Err(CreationError::Object(ObjectError::InvalidState)),
@@ -421,7 +421,7 @@ pub(super) fn write_back(
 
 /// Discards the write set in progress: the buffer, the changed counts and the
 /// copies of the ledger and of the run queues.
-fn discard(
+pub(super) fn discard(
     capabilities: &mut capabilities::Tables,
     ledger: &mut Ledger,
     queues: &mut RunQueues,

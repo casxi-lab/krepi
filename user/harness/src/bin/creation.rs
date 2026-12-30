@@ -1,5 +1,5 @@
 //! The root program of the test image of the creation operations: it creates
-//! endpoints and notifications at EL0 and stages a child from an image of its boot
+//! endpoints and notifications at EL0 and two children from an image of its boot
 //! bundle, with the numbers and the statuses of `krepi-abi`.
 //!
 //! Feature: krepi.kernel.creation
@@ -7,26 +7,33 @@
 //! Its self-checks `created`, `denied`, `quota`, `occupied` and `rounds` are each
 //! about one case, for an endpoint from bit 0 on and for a notification from bit
 //! 32 on, a bit for each step; `staging` is about the staging calls while nothing
-//! is staged, and `child-denied`, `child-quota` and `child-staging` about those of
-//! a child, which no operation commits yet (planned). The functions give the steps
+//! is staged, `registers` about a register that an operation does not use, and
+//! `child-denied`, `child-quota`, `child-staging` and `child-refused` about a child
+//! that is not created. `child-created` and `child-occupied` are each about a child
+//! that is. It reports self-checks of its own before them, with the program
+//! `creation-child`, while the root reports nothing. The functions give the steps
 //! in the order of their bits. The steps compare the counts of the four pools,
-//! which the image gives, with those that they expect, and each case closes what
-//! it has made and discards what it has staged. Every slot of the table is free
-//! before the first case that names it, so its first handle has the generation 1.
-//! After its self-checks the program ends the case.
+//! which the image gives, with those that they expect. Each case but the last two
+//! closes what it has made and discards what it has staged; the two children stay,
+//! asleep. Every slot of the table is free before the first case that names it, so
+//! its first handle has the generation 1. After its self-checks the program ends the
+//! case.
 
 #![cfg_attr(target_os = "none", no_std, no_main)]
 
 #[cfg(target_os = "none")]
 mod root {
     use core::array::from_fn;
+    use krepi_abi::class::INTERACTIVE;
     use krepi_abi::operation::{CLOSE, COPY, CREATE_ENDPOINT, CREATE_NOTIFICATION, DERIVE};
-    use krepi_abi::operation::{SPAWN_ABORT, SPAWN_BEGIN, SPAWN_GRANT, SPAWN_SEGMENT};
+    use krepi_abi::operation::{SLEEP, SPAWN_ABORT, SPAWN_BEGIN, SPAWN_COMMIT};
+    use krepi_abi::operation::{SPAWN_GRANT, SPAWN_SEGMENT};
     use krepi_abi::right::{GRANT, OBSERVE, SEND};
     use krepi_abi::status::{INVALID_ARGUMENT, INVALID_HANDLE, INVALID_STATE};
     use krepi_abi::status::{OK, OVERFLOW, PERMISSION_DENIED};
-    use krepi_harness::{BUNDLE_WINDOW, HEADER_BYTES, PAGE, ROOT, THREAD, check, counts};
-    use krepi_harness::{finish, handle, images, le64, load_segments, mapped, operate};
+    use krepi_harness::{BUNDLE_WINDOW, HEADER_BYTES, PAGE, ROOT, STATE, THREAD, VERSION};
+    use krepi_harness::{call, check, counter, counts, finish, first_handles, handle, images};
+    use krepi_harness::{le64, load_segments, mapped, operate, svc};
 
     /// A kind of object that the root creates.
     #[derive(Clone, Copy)]
@@ -217,6 +224,47 @@ mod root {
         operate(SPAWN_ABORT, [0; 5])
     }
 
+    /// A `spawn_segment` with its five arguments.
+    fn add(segment: [u64; 5]) -> [u64; 6] {
+        operate(SPAWN_SEGMENT, segment)
+    }
+
+    /// The last page of an R or RX segment, as a segment of its own.
+    fn last_page([offset, bytes, address, memory, flags]: [u64; 5]) -> [u64; 5] {
+        let (from, at) = (offset + bytes - PAGE, address + memory - PAGE);
+        [from, PAGE, at, PAGE, flags]
+    }
+
+    /// The commit of the staged child, by the first capability of the root: its
+    /// thread starts at the entry of the ELF file `file`, in the class interactive,
+    /// which is its ceiling too, with 10 ms of each period.
+    fn commit(file: &[u8]) -> [u64; 6] {
+        let (entry, class) = (le64(file, 24), INTERACTIVE | INTERACTIVE << 8);
+        operate(SPAWN_COMMIT, [ROOT, entry, class, 0, counter().2 / 100])
+    }
+
+    /// Bits 0 to 5: each of the six operations that create is refused for a register
+    /// that it does not use, in a call that is else not refused for its arguments.
+    /// Bits 8 to 13: after each the root can still derive from its two first
+    /// capabilities and has its value of `TTBR0_EL1`.
+    fn registers(image: u64) -> [bool; 14] {
+        let calls = [
+            (CREATE_ENDPOINT, [ROOT, THREAD, 55, 1, 0, 0, 0]),
+            (CREATE_NOTIFICATION, [ROOT, 55, 1, 0, 0, 0, 0]),
+            (SPAWN_BEGIN, [ROOT, 49 << 16 | 48, 0, 0, image, 1, 0]),
+            (SPAWN_GRANT, [ROOT, GRANT, 2, 1, 0, 0, 0]),
+            (SPAWN_COMMIT, [ROOT, 0, 0, 0, 0, 1, 1]),
+            (SPAWN_ABORT, [1, 0, 0, 0, 0, 0, 0]),
+        ];
+        let mut held = [true; 14];
+        for (at, (operation, [x0, x1, x2, x3, x4, x5, x6])) in calls.into_iter().enumerate() {
+            let results = svc::<0>([x0, x1, x2, x3, x4, x5, x6, VERSION, operation]);
+            held[at] = results == refused(INVALID_ARGUMENT);
+            held[8 + at] = first_handles() == [true; 2] && call(STATE, 0, 0).0 == 0;
+        }
+        held
+    }
+
     /// The staging calls while nothing is staged, each refused: the counts are those
     /// of the boot, one process with its thread; a `spawn_begin` with a handle of an
     /// empty slot, for the handle, so that the form of its registers has passed; the
@@ -259,12 +307,9 @@ mod root {
     fn child_staging(image: u64, file: &[u8]) -> [bool; 15] {
         let before = counts();
         let (endpoint, one) = (handle(51, 1), KINDS[0].more(before, 1));
-        let add = |segment| operate(SPAWN_SEGMENT, segment);
         let mut segments = load_segments(file);
         let first = segments.next().expect("a segment");
-        let [offset, bytes, address, memory, flags] = first;
-        let (from, at) = (offset + bytes - PAGE, address + memory - PAGE);
-        let last = [from, PAGE, at, PAGE, flags];
+        let last = last_page(first);
         [
             KINDS[0].create(ROOT, 51) == gives(endpoint),
             begin(ROOT, 0, image) == gives(0),
@@ -282,6 +327,88 @@ mod root {
             close(endpoint) == gives(0),
             counts() == before,
         ]
+    }
+
+    /// The child of the image `bad`, the entry of the bundle whose ELF file is
+    /// `file` and has every segment writable and executable: the begin; each segment,
+    /// refused; the commit, refused without a segment; no count has changed; the
+    /// abort; and the begin of a child from the image `image`, with its abort.
+    fn child_refused(bad: u64, file: &[u8], image: u64) -> [bool; 7] {
+        let before = counts();
+        [
+            begin(ROOT, 0, bad) == gives(0),
+            (load_segments(file).map(add)).eq([refused(INVALID_ARGUMENT); 3]),
+            commit(file) == refused(INVALID_STATE),
+            counts() == before,
+            abort() == gives(0),
+            begin(ROOT, 0, image) == gives(0),
+            abort() == gives(0),
+        ]
+    }
+
+    /// The staging of the child from the image `image`, whose ELF file is `file`: an
+    /// endpoint in the slot 54 of the root, with the handle `endpoint`; the begin for
+    /// the slots `process` and `thread` of the root, with every right of the child to
+    /// itself and to its thread, 8 private pages of its image and one of each other
+    /// share; the first segment; its last page once more, refused; the two other
+    /// segments; and a grant of the endpoint, for SEND alone, for the slot 2 of the
+    /// child.
+    fn stage(process: u64, thread: u64, endpoint: u64, image: u64, file: &[u8]) -> [bool; 6] {
+        let slots = process | thread << 16 | 31 << 32 | 15 << 37;
+        let (pages, objects) = (1 | 8 << 32, 1 | 1 << 21 | 1 << 42);
+        let mut segments = load_segments(file);
+        let first = segments.next().expect("a segment");
+        [
+            KINDS[0].create(ROOT, 54) == gives(endpoint),
+            operate(SPAWN_BEGIN, [ROOT, slots, pages, objects, image]) == gives(0),
+            add(first) == gives(0),
+            add(last_page(first)) == refused(INVALID_STATE),
+            segments.map(add).eq([gives(0); 2]),
+            operate(SPAWN_GRANT, [endpoint, SEND, 2, 0, 0]) == gives(0),
+        ]
+    }
+
+    /// The commit of the staged child: it gives the handles `process` and `thread`;
+    /// there are one process and one thread more, and no other object; the root closes
+    /// `endpoint`, whose endpoint stays while the child has its grant; and the child,
+    /// which runs while the root sleeps, closes that after its self-checks, so the
+    /// endpoint goes, within 200 sleeps of 20 ms.
+    fn committed(process: u64, thread: u64, endpoint: u64, file: &[u8]) -> [bool; 4] {
+        let [processes, threads, endpoints, notifications] = counts();
+        let with = |endpoints| [processes + 1, threads + 1, endpoints, notifications];
+        [
+            commit(file) == [OK, process, thread, 0, 0, 0],
+            counts() == with(endpoints),
+            close(endpoint) == gives(0),
+            (0..200).any(|_| {
+                let (now, _, frequency) = counter();
+                operate(SLEEP, [now + frequency / 50, 0, 0, 0, 0]);
+                counts() == with(endpoints - 1)
+            }),
+        ]
+    }
+
+    /// The first child: its staging and its commit, whose slots are new.
+    fn child_created(image: u64, file: &[u8]) -> [bool; 10] {
+        let endpoint = handle(54, 1);
+        let [a, b, c, d, e, f] = stage(48, 49, endpoint, image, file);
+        let [g, h, i, j] = committed(handle(48, 1), handle(49, 1), endpoint, file);
+        [a, b, c, d, e, f, g, h, i, j]
+    }
+
+    /// The second child, whose slot for its thread a copy of a capability takes once
+    /// the child is staged: the commit is refused and changes no count; the copy
+    /// closes; and the same commit passes, without another staging, with the next
+    /// handle of the slot.
+    fn child_occupied(image: u64, file: &[u8]) -> [bool; 14] {
+        let endpoint = handle(54, 2);
+        let [a, b, c, d, e, f] = stage(52, 53, endpoint, image, file);
+        let before = counts();
+        let taken = copy(ROOT, 53) == gives(handle(53, 1));
+        let denied = commit(file) == refused(INVALID_STATE);
+        let (kept, closed) = (counts() == before, close(handle(53, 1)) == gives(0));
+        let [g, h, i, j] = committed(handle(52, 1), handle(53, 2), endpoint, file);
+        [a, b, c, d, e, f, taken, denied, kept, closed, g, h, i, j]
     }
 
     /// Runs the case for each kind and reports the self-check `name`.
@@ -307,7 +434,10 @@ mod root {
         let header = unsafe { mapped(BUNDLE_WINDOW, HEADER_BYTES) };
         // SAFETY: as above, for the bytes of the bundle that its header gives.
         let bundle = unsafe { mapped(BUNDLE_WINDOW, le64(header, 24)) };
-        let (image, file) = images(bundle).next().expect("an image");
+        let mut images = images(bundle);
+        let (image, file) = images.next().expect("an image");
+        let (bad, bad_file) = images.next().expect("a second image");
+        check("registers", &registers(image));
         // A capability to the process of the root without CREATE. Its derivation and
         // its close are the last two steps of the self-check.
         let weak = handle(50, 1);
@@ -317,6 +447,9 @@ mod root {
         check("child-denied", &[a, b, c, d, e, derived, closed]);
         check("child-quota", &refusal(ROOT, CHILDREN, image, OVERFLOW));
         check("child-staging", &child_staging(image, file));
+        check("child-refused", &child_refused(bad, bad_file, image));
+        check("child-created", &child_created(image, file));
+        check("child-occupied", &child_occupied(image, file));
         finish()
     }
 }

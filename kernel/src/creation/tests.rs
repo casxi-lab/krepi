@@ -10,10 +10,11 @@
 //!
 //! The expected values come from the contracts of the component and of those
 //! that it composes, from the frozen vectors and from the models here, never
-//! from an earlier run. The core writes no translation table, so the tests
-//! execute no plan and each acknowledgement finds an empty segment; the
-//! tables that the plans make are a test of the board crate of QEMU virt. The
-//! storage of each table is leaked, so that a root lives as long as its test.
+//! from an earlier run. The core writes no translation table, so the tests, but
+//! for those of the module `round_trip`, execute no plan and each acknowledgement finds
+//! an empty segment; the tables that the plans of the root make are a test of the
+//! board crate of QEMU virt. The storage of each table is leaked, so that a root
+//! lives as long as its test.
 
 extern crate std;
 
@@ -39,9 +40,13 @@ use std::vec::Vec;
 
 mod boot;
 mod checks;
+mod children;
+mod commit;
 mod handles;
 mod objects;
+mod quotas;
 mod results;
+pub(crate) mod round_trip;
 mod spawn;
 mod staged;
 mod steps;
@@ -66,6 +71,13 @@ pub(crate) const THREAD: ObjectRef = ObjectRef {
     pool: POOL + 1,
     slot: 7,
     generation: 1,
+};
+
+/// The reference of zeros, in the place of a child at the boot of the root.
+const NO_OBJECT: ObjectRef = ObjectRef {
+    pool: 0,
+    slot: 0,
+    generation: 0,
 };
 
 /// The physical bases of the pool of the lower kernel set, of the private
@@ -204,6 +216,8 @@ pub(crate) struct Fixture {
     /// The physical base of the pool of the lower kernel set.
     kernel_base: u64,
     segments: Vec<Segment>,
+    /// The process slot and the steps of the copy that the last commit gave.
+    copy: (u32, Vec<crate::page_tables::Step>),
     /// The number of the segments that a call lends.
     lent: usize,
     plan: RootPlan,
@@ -292,6 +306,7 @@ impl Fixture {
             kernel: Box::new(tables()),
             kernel_base: KERNEL,
             segments: (0..processes).map(segment).collect(),
+            copy: (0, Vec::new()),
             lent: processes as usize,
             plan: plan(&IMAGE, 6),
             committed: 256,
@@ -322,6 +337,22 @@ impl Fixture {
         Images::new(self.directory, BUNDLE)
     }
 
+    /// The kernel root, the parts of the CPU and the storage of the lower tables, as
+    /// the board lends them.
+    #[allow(clippy::type_complexity)] // The parts of one call.
+    pub(crate) fn parts(
+        &mut self,
+    ) -> (
+        &mut KernelRoot<'static>,
+        (&mut Ledger, &mut RunQueues, &mut Buffers),
+        Segments<'_>,
+    ) {
+        let lent = &mut self.segments[..self.lent];
+        let segments = Segments::new(lent, &self.kernel, self.kernel_base, BITS);
+        let cpu = (&mut self.ledger, &mut self.queues, &mut self.buffers);
+        (&mut self.root, cpu, segments)
+    }
+
     /// The arguments of the boot.
     fn arguments(&self) -> RootBoot {
         let boot = RootBoot::new(self.plan, PRIVATE, BUNDLE, self.committed, self.now);
@@ -347,7 +378,7 @@ impl Fixture {
     /// plan is the copy of the lower kernel set.
     fn boots(&mut self) -> Result<ObjectRef, CreationError> {
         match self.boot()? {
-            (process, Step::CloneKernel(_)) => Ok(process.reference),
+            (process, Step::CloneKernel(..)) => Ok(process.reference),
             _ => panic!("another first step"),
         }
     }
@@ -360,10 +391,10 @@ impl Fixture {
         acknowledge(&mut self.root, &mut self.buffers, segments, process)
     }
 
-    /// Calls `acknowledge` for the root with its segment emptied.
+    /// Calls `acknowledge` for the root, the caller, with its segment emptied.
     fn step(&mut self) -> Result<Step<'_>, CreationError> {
-        self.segments[ROOT.slot as usize].tables = tables();
-        self.acknowledge(ROOT)
+        self.segments[self.caller.slot as usize].tables = tables();
+        self.acknowledge(self.caller)
     }
 
     /// Acknowledges the plans of the root up to the end of its boot, and gives
@@ -371,6 +402,22 @@ impl Fixture {
     fn complete(&mut self) -> usize {
         let mut ended = |_: &usize| matches!(self.step(), Ok(Step::Complete));
         (0..64).find(&mut ended).expect("an end")
+    }
+
+    /// Acknowledges the plans of the commit of the caller up to its result, each with
+    /// the segment of the child emptied, and gives the two handles.
+    fn completes(&mut self) -> [u64; 2] {
+        let caller = self.caller;
+        let cursor = staging::cursor_at(self.root.slots, caller.slot).expect("a cursor");
+        for _ in 0..64 {
+            self.segments[cursor.child.slot as usize].tables = tables();
+            match self.acknowledge(caller) {
+                Ok(Step::Created(handles)) => return handles.map(|handle| handle.0),
+                Ok(_) => {}
+                Err(error) => panic!("{error:?}"),
+            }
+        }
+        panic!("no end")
     }
 
     /// Ends the write set in progress as the dispatch does: with the write-back at
@@ -555,6 +602,10 @@ impl Fixture {
             staged: root.slots.staging.iter().map(Staging::held).collect(),
             contexts: root.slots.contexts.iter().map(registers).collect(),
             tables: self.segments.iter().map(|s| s.tables.used()).collect(),
+            free: root.pool.free(),
+            chained: (0..64)
+                .map(|frame| root.pool.next(FRAMES + 0x1000 * frame))
+                .collect(),
             audit: self.buffers.audit,
             holdings: self.ledger.admitted(),
             threads: self.queues.admitted(),
@@ -569,8 +620,13 @@ impl Fixture {
 type Row = (SlotState, u64, [ItemQuota; 7], u64);
 
 /// A cursor: the plan, the index of the mapping and the page in it, the bases
-/// of the private allocation and of the bundle, and the thread.
-type Place = (RootPlan, usize, u64, u64, u64, ObjectRef);
+/// of the private allocation and of the bundle, the thread, and the [`Child`].
+type Place = (RootPlan, usize, u64, u64, u64, ObjectRef, Child);
+
+/// What a cursor holds of a commit alone: the child, the handles of its creator to it
+/// and to its thread, its entry, the frame of its first private page that has no mapping
+/// plan yet, and whether the copy into that frame has been given.
+type Child = (ObjectRef, [u64; 2], u64, u64, bool);
 
 /// The registers of a context: the general ones, the stack pointer, the return
 /// address, `SPSR_EL1`, the two of the thread, FPCR and FPSR; and the vector
@@ -625,6 +681,9 @@ pub(crate) struct State {
     pub(crate) contexts: Vec<Registers>,
     /// The tables in use of each segment.
     tables: Vec<usize>,
+    /// The free frames of the page pool, and the frame after each on its chain.
+    free: u64,
+    chained: Vec<Option<u64>>,
     /// The audit counters.
     audit: Audit,
     /// The class, the ceiling and the holdings of each thread slot, the
@@ -645,7 +704,23 @@ fn quota(record: QuotaRecord) -> [ItemQuota; 7] {
 fn place(cursor: staging::Cursor) -> Place {
     let (private, bundle) = (cursor.private_base, cursor.bundle_base);
     let (mapping, page) = (cursor.mapping, cursor.page);
-    (cursor.plan, mapping, page, private, bundle, cursor.thread)
+    let handles = cursor.handles.map(|handle| handle.0);
+    let child = (
+        cursor.child,
+        handles,
+        cursor.entry,
+        cursor.frame,
+        cursor.copied,
+    );
+    (
+        cursor.plan,
+        mapping,
+        page,
+        private,
+        bundle,
+        cursor.thread,
+        child,
+    )
 }
 
 /// The registers of a context.
@@ -706,7 +781,8 @@ fn with_pair(before: &State) -> State {
     root[0].words[..7].copy_from_slice(&[1, 1, 1, 31 << 8, 1, 3, 1]);
     root[1].words[..7].copy_from_slice(&[1, 1, 1, 1 | 15 << 8, 2, 7, 1]);
     state.processes[7] = Some(ROOT);
-    state.cursors[3] = Some((plan(&IMAGE, 6), 0, 0, PRIVATE, BUNDLE, THREAD));
+    let no_child = (NO_OBJECT, [0; 2], 0, 0, false);
+    state.cursors[3] = Some((plan(&IMAGE, 6), 0, 0, PRIVATE, BUNDLE, THREAD, no_child));
     state
 }
 

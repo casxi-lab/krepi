@@ -5,7 +5,7 @@
 //! Feature: krepi.kernel.dispatch
 //!
 //! Its records before the entry to EL0 are those of `root-boot`. The module
-//! `kernel` counts the entries from EL0 by an `SVC` and gives the program, which
+//! `kernel` counts the entries of each thread by an `SVC` and gives the program, which
 //! asks around each call of its table, this number and whether the root still has
 //! its value of `TTBR0_EL1`, as the last transition left it.
 //! It ends with a user fault, for which the

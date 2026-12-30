@@ -20,6 +20,7 @@ use crate::loader;
 use crate::objects::ObjectError;
 use crate::page_tables::TableError;
 use crate::scheduler::SchedulerError;
+use crate::vm;
 use crate::waits::WaitsError;
 
 /// A status, which a call gets in `x0`.
@@ -44,7 +45,8 @@ pub(crate) enum Status {
     InvalidState,
     /// A capability whose object no longer exists.
     ObjectGone,
-    /// The quota of the caller, or the exhausted generations of a capability
+    /// The quota of the caller, a class, a ceiling or an amount above that of the
+    /// caller, or the exhausted generations of a capability
     /// slot, a wait or a reply. An end beyond 64 bits, `loader::Error::Overflow`,
     /// is an `InvalidArgument`.
     Overflow,
@@ -85,8 +87,6 @@ impl Status {
 
 /// The operation that made a request to the module `loader`, for its error whose
 /// status depends on the operation.
-// `SpawnCommit` is built by the composition of `spawn_commit`, which is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Request {
     /// `spawn_segment`, which asks for the step of a segment.
@@ -251,6 +251,15 @@ fn of_page_tables(error: TableError) -> Status {
     }
 }
 
+/// The status of an error of the module `vm`.
+fn of_vm(error: vm::Error) -> Status {
+    match error {
+        vm::Error::OutOfPages => Status::NoCapacity,
+        vm::Error::StaleReference => Status::ObjectGone,
+        vm::Error::InvalidConfiguration | vm::Error::WrongPool => Status::InvalidState,
+    }
+}
+
 /// The status of an error of the module `loader` in an operation. `Overflow` is
 /// an end beyond 64 bits, the form of an argument, and not [`Status::Overflow`].
 /// A full plan is the quota of the caller, and a plan without a segment, which
@@ -280,16 +289,19 @@ fn of_loader(error: loader::Error, request: Request) -> Status {
 /// The status of an error of the module `creation` in an operation.
 pub(super) fn of_creation(error: CreationError, request: Request) -> Status {
     match error {
-        CreationError::ReservedBits | CreationError::SameSlot | CreationError::NoImage => {
-            Status::InvalidArgument
-        }
+        CreationError::ReservedBits
+        | CreationError::SameSlot
+        | CreationError::NoImage
+        | CreationError::InvalidClass
+        | CreationError::EntryAlignment => Status::InvalidArgument,
         CreationError::NotOwnProcess => Status::PermissionDenied,
         CreationError::RootSlots
         | CreationError::InvalidState
         | CreationError::Staged
         | CreationError::NotStaged
-        | CreationError::SlotTaken => Status::InvalidState,
-        CreationError::GrantsFull => Status::Overflow,
+        | CreationError::SlotTaken
+        | CreationError::EntrySegment => Status::InvalidState,
+        CreationError::GrantsFull | CreationError::ImageShare => Status::Overflow,
         CreationError::Object(error) => of_objects(error),
         CreationError::Capability(error) => of_capabilities(error),
         CreationError::AddressSpace(error) => of_address_space(error),
@@ -297,6 +309,7 @@ pub(super) fn of_creation(error: CreationError, request: Request) -> Status {
         CreationError::Scheduler(error) => of_scheduler(error),
         CreationError::Table(error) => of_page_tables(error),
         CreationError::Loader(error) => of_loader(error, request),
+        CreationError::Vm(error) => of_vm(error),
         CreationError::Ipc(error) => of_ipc(error),
     }
 }

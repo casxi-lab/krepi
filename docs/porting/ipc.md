@@ -181,8 +181,7 @@ The prototype ran the QEMU suite of `tools/src/suites/kernel/ipc.rs`,
 messages, replies, deadlines, cancellation, closure and isolation from EL0,
 and that of `tools/src/suites/kernel/transfers.rs`, the copy and the move of
 capabilities in messages. krepi has none of it from EL0 yet: it needs the
-operations of the ABI and the creation of processes, and the QEMU tests that
-the contract's
+operations of the ABI on calls, and the QEMU tests that the contract's
 [testing obligations](../domains/ipc-waits/ipc/contract.md#testing-obligations)
 name. The case `budget-schedule` of `cargo xtask qemu-boot` makes one call with
 its reply at EL1, through the test composition `ipc_rig`.

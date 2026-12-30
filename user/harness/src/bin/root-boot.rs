@@ -17,11 +17,11 @@
 
 #[cfg(target_os = "none")]
 mod root {
-    use core::ptr::{read_volatile, write_volatile};
+    use core::ptr::read_volatile;
     use krepi_harness::{
         BOOT_INFO, BUNDLE_WINDOW, HEADER_BYTES, PAGE, RO, ROOT_STACK_PAGES, ROOT_STACK_TOP, RW, RX,
         boot_information, bundle_directory, check, check_root_handles, counter, finish,
-        first_registers, le64, loaded, mapped, segments,
+        first_registers, le64, loaded, mapped, round_trip, segments,
     };
 
     unsafe extern "C" {
@@ -39,23 +39,6 @@ mod root {
     static mut DATA: [u64; 2] = [DATA_VALUE, 0xfedc_ba98_7654_3210];
     /// Zeroed values of the RW segment, with no bytes in the file.
     static mut ZEROS: [u64; 4] = [0; 4];
-    /// The value that the checks write.
-    const WRITTEN: u64 = 0x5752_4954_5445_4e21;
-
-    /// Whether the value at `pointer` is `value`, and [`WRITTEN`] after the
-    /// function writes it there.
-    ///
-    /// # Safety
-    ///
-    /// `pointer` is valid for reads and writes and nothing else uses it.
-    unsafe fn round_trip(pointer: *mut u64, value: u64) -> bool {
-        // SAFETY: as the caller states.
-        unsafe {
-            let read = read_volatile(pointer);
-            write_volatile(pointer, WRITTEN);
-            read == value && read_volatile(pointer) == WRITTEN
-        }
-    }
 
     /// The checks of `root-segments` for the bundle `bundle`.
     fn root_segments(bundle: &[u8]) -> [bool; 6] {

@@ -11,15 +11,13 @@ The proof path of the `creation` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `creation`
-holds eight of the nine roots; `spawn_commit` does not
-exist yet, so the target is registered in `verification/targets.json` in the
-state `planned`, with its name, module, description and roots alone ([proof
-targets](../../../formal-verification.md#proof-targets)). Its obligations, its
-mutants and the lists of the functions that it proves and reaches are
-registered once the code of every root exists, as this page plans them; until
-then the target is extracted and type-checked only when a run names it, and a
-run that names it fails, since one of its roots does not exist.
+and what no theorem states. The module `creation` holds the nine roots. The
+target is registered in `verification/targets.json` in the state `planned`,
+with its name, module, description and roots alone
+([proof targets](../../../formal-verification.md#proof-targets)). Its
+obligations, its mutants and the lists of the functions that it proves and
+reaches are registered with its proofs, as this page plans them; until then the
+target is extracted and type-checked only when a run names it.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it composes and its specification tests, 145
@@ -83,10 +81,15 @@ theorem its Lean name. The parts of the relation that this component settles:
   slot, whose two parts stand side by side: what `spawn_begin` and the calls
   after it have staged, with the plan of the image as the representation of the
   loading component gives it and the grants as a fixed array with their number;
-  and the cursor. The cursor of the code holds the frame of the private page
-  whose plans are in flight or come next, and that of the specification a step
+  and the cursor. The cursor of the code holds the frame of the first private
+  page that has no mapping plan yet, and that of the specification a step
   alone; the relation says that this frame is the one at that place of the
-  committed chain of the child, which the takes of the commit have made.
+  committed chain of the child, which the takes of the commit have made. The
+  cursor of the code also holds the two handles of the result, which the
+  specification reads from the creator's table at the last `acknowledge`
+  (`Core.handleAt`); the relation says that they are those of the entries of
+  that table at the two staged slots, which no write changes from the commit to
+  its result.
 - **The plans.** A plan of the code is a write plan of the page-tables
   component or a frame plan, and a `Plan` of the specification what it changes:
   the copy of the lower kernel set, the mapping of one page with its address,
@@ -97,10 +100,11 @@ theorem its Lean name. The parts of the relation that this component settles:
   chain. That the commit gives one plan and `acknowledge` each that follows, in
   the order of `State.acknowledge`, is part of the refinement of both.
 - **What follows the write-back.** The specification makes a creation one step.
-  The code takes the ASID, writes the record of the address space, takes the
-  frames and writes the first of them into the cursor after the write-back of
-  its first write set ([check and execute](contract.md#check-and-execute)), so
-  the refinement theorems of `spawn_commit` and of `boot_root` relate the state
+  The code admits the new thread in a second write set, takes the ASID, writes
+  the record of the address space, takes the frames and writes the first of
+  them into the cursor, all after the write-back of its first write set
+  ([check and execute](contract.md#check-and-execute)), so the refinement
+  theorems of `spawn_commit` and of `boot_root` relate the state
   after the last of these writes, and before the first plan is executed, to the
   state after the step.
 - **The injected fault.** The theorems are of the image without fault-injection
@@ -137,7 +141,7 @@ names by it.
 | The limits of loading are those that the step `Limits` accepted, one value for every entry, and a staged plan keeps the premise `Plan.WellFormed` of the [loader target](../../runtime-sdk/dispatch/proof.md#premises) | The boot wiring; `Plan::new` | No entry writes the limits; a segment step that accepts, and the private fields of a plan in the module `loader` | `spawn_segment` and `spawn_commit`, which call `validate`; the plans, whose number the limits bound |
 | The time `now` does not decrease and stays below $2^{63}$, and the ledger keeps the premises of the [budget-ledger proof path](../../scheduling/budget-ledger/proof.md#premises) | The architecture crate, which reads the counter once on entry; the premises of that proof path | The entries of that component | `spawn_commit`, whose `scheduler::requeue` charges the dispatch up to `now`; `ledger::admit` in `spawn_commit` and `boot_root` |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: those of the process slots of the creator, the child and the former last child, and that of the thread pool; for a commit that of the child to its result and that of the page pool to its last take; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Creation.Tokens` |
-| The write-set buffer has room for the items of the entry, at most 31 for a commit and 10 for the boot, within $W$ = 64 | The caller, which lends an empty buffer ([check and execute](contract.md#check-and-execute)) | - | Every `stage`, whose `WriteSetFull` the entries then never meet |
+| The write-set buffer has room for the items of the entry, at most 27 for the first write set of a commit, two of them planned, and 8 for that of the boot, one of them planned, within $W$ = 64 | The caller, which lends an empty buffer ([check and execute](contract.md#check-and-execute)) | - | Every `stage`, whose `WriteSetFull` the entries then never meet |
 | A `usize` has 64 bits | The extraction triple `aarch64-unknown-none` | - | Every refinement theorem, for the platform that it is about; it restricts no input |
 | The copies of the ledger and of the scheduler hold nothing at the start of an entry, and the thread pool has at most `RECORDS` = 256 slots | `Ledger::commit` and `RunQueues::commit` of the write set before; for the pool `KernelRoot::new`, which refuses a larger one | Each write set, which ends with its commit or its discard | `spawn_commit` and `boot_root`, whose `ledger::admit` and `scheduler::admit` read and write through the copies |
 
@@ -229,9 +233,11 @@ theorem, is settled when its proofs are written.
 | [Budget ledger](../../scheduling/budget-ledger/proof.md) | `ledger::admit` and `available`; the charge that `scheduler::requeue` makes | The formal target `budget-ledger` for the two entries and for `charge` |
 | Budget ledger | `ledger::charge_if` and `Ledger::commit` | The formal target `ipc` |
 | Budget ledger | `ledger::check_root_flag` | None: an [open obligation](../../scheduling/budget-ledger/contract.md#open-obligations) of that component |
+| Budget ledger | `ledger::check_amounts` and `ledger::check_holdings` | None: open obligations of that component |
+| [Scheduler](../../scheduling/scheduler/contract.md#open-obligations) | `scheduler::check_class` | None: an open obligation of that component |
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
-| [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate` | None: the planned target `loader` is to prove them |
+| [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate`; `Plan::offset` and `Plan::segment`, which only read a plan | None: the planned target `loader` is to prove the first two, and this target the reads |
 | [VM](../../memory/vm/proof.md#vm) | `Pool::free`, `Pool::take` and `Pool::next`, and `Regions::new` (planned) | None: the planned target `vm` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
@@ -304,7 +310,13 @@ no assembly, `unsafe` code, atomics, IRQ path or hardware: the module has none
 it gives is outside it, in `krepi_arch::mmu::apply` and
 `krepi_arch::frames::apply`, rows of the open obligations of the
 [page-tables](../../memory/page-tables/contract.md#open-obligations) and
-[VM](../../memory/vm/contract.md#open-obligations) contracts.
+[VM](../../memory/vm/contract.md#open-obligations) contracts. A plan of the
+tables of a child is executed while no CPU holds a translation of them, a
+premise of the adapter that no theorem states: the core has no end of a process
+yet, so no process slot is used a second time. The reuse of a slot is to keep
+it by the order of the
+[address-space contract](../../memory/address-space/contract.md#address-spaces-and-asids),
+in which the invalidation of the ASID comes before the plan of `Tables::reset`.
 
 The target is to add no item to the boundary:
 
@@ -344,7 +356,7 @@ not prove, those of components without a specification:
 
 | Functions | Component | Local abstraction |
 | --- | --- | --- |
-| `scheduler::requeue`, `scheduler::admit` and `RunQueues::commit` | [Scheduler](../../scheduling/scheduler/contract.md#open-obligations); no specification in release 0.1 | `Core.ready` and `Core.dispatch`; the charge and the admission are steps of the budget-ledger layer |
+| `scheduler::check_class`, `scheduler::running`, `scheduler::requeue`, `scheduler::admit` and `RunQueues::commit` | [Scheduler](../../scheduling/scheduler/contract.md#open-obligations); no specification in release 0.1 | `Core.ready` and `Core.dispatch`; the charge and the admission are steps of the budget-ledger layer |
 | `Directory::entry`, `TablePool::segment`, `Asids::choose`, `Asids::take` and `Space::new` | [Address space](../../memory/address-space/contract.md#open-obligations); its target is planned, without a specification | `State.directory`, `Core.asids` and `Core.spaces` |
 | `lifecycle::is_alive` and `lifecycle::init` (planned) | [Lifecycle](../lifecycle/contract.md); its specification is to state the state of a process and its children | `Core.alive` and `Core.links` |
 
@@ -479,7 +491,8 @@ that record the outcome of the shape in
    which the premises exclude, is not dropped: the entry discards the write set
    in progress and returns it, in a variant that holds the error of the
    component, as the contract states ([errors](contract.md#errors), Totality),
-   and the theorem shows that none comes.
+   a commit as the step `Failed`, apart from a refusal, and the theorem shows
+   that none comes.
 4. **The checks of an admission before the choice of a slot.** The contract
    places the class and the ceiling, and then the amounts, in the caller's
    quota, before `ObjectTable::choose` ([quotas and
@@ -539,19 +552,18 @@ that record the outcome of the shape in
    charge of the root's private pages follows it. `ledger::admit` and
    `scheduler::admit` resolve the new thread in the object table as it is after
    the last write-back, so they refuse a thread that the same write set
-   occupies. The boot of the root therefore writes the occupation back first,
-   and admits the thread in a second write set, with no refusal and no
-   fault-injection point between the two ([the boot of the
-   root](contract.md#the-boot-of-the-root)); the
+   occupies. The boot of the root and a commit therefore write the occupation
+   back first, and admit the thread in a second write set, with no refusal and
+   no fault-injection point between the two
+   ([the boot of the root](contract.md#the-boot-of-the-root),
+   [a commit](contract.md#child-processes)); the
    [specification](specification.md#commit) leaves the number of write sets
-   open.
-   The [contract](contract.md#child-processes) still has one write set for a
-   commit, which its code is to change in the same way: the form of the amounts,
-   the class, the ceiling and each amount are then checked alone, at the same
-   `now` as the admission, before the first write (planned). In a commit
-   `scheduler::requeue` comes before `ledger::admit`, which brings the record of
-   the creator up to date, and that before `scheduler::admit`, which reads the
-   credit of both threads through the copies of the ledger.
+   open. The form of the amounts, the class, the ceiling and each amount of a
+   commit are checked alone, at the same `now` as the admission, before the
+   first write (shape 4). In the second write set of a commit
+   `scheduler::requeue` comes before `ledger::admit`, which brings the record
+   of the creator up to date, and that before `scheduler::admit`, which reads
+   the credit of both threads through the copies of the ledger.
 9. **The context of a new thread.** The write set holds a copy of at most 744
    bytes for each item, and a saved context has 816 bytes
    ([context](../../boot-platform/context/contract.md#initial-context)), so the
@@ -613,8 +625,8 @@ slice taken by `&mut` (`plan-from-slice-element`).
   `PlansInOrder` states the plans, the
   [page-tables](../../memory/page-tables/proof.md) target the descriptors of
   each, and the assembly of `krepi_arch` is outside both. That a frame comes
-  zeroed from the pool is of the VM component. The tests on QEMU virt (planned)
-  are to read the data and the stack of a child.
+  zeroed from the pool is of the VM component. The tests on QEMU virt read the
+  data and the stack of a child.
 - **The frames of a child.** That `Pool::next` gives the frame of the next
   private page and that no two owners hold one frame: the specification counts
   the free frames and numbers the private pages, and the chain is of the VM
@@ -643,8 +655,9 @@ slice taken by `&mut` (`plan-from-slice-element`).
 - **Results at EL0.** The numbers of the operations and of the errors, the
   registers of the results and the encoding of the classes belong to the ABI
   inventory, and their write to the dispatch.
-- **Write sets and faults.** The number of items of each write set, at most 31
-  within $W$ = 64, and the outcome of each fault-injection point of a test
+- **Write sets and faults.** The number of items of each write set, at most 27
+  within $W$ = 64, two of them planned, and the outcome of each fault-injection
+  point of a test
   build are the host tests of the [contract](contract.md#testing-obligations);
   the specification states the items that an entry may change and one armed
   point for each entry.

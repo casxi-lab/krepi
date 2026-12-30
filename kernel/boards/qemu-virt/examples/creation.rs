@@ -1,7 +1,8 @@
 //! The test image of the creation operations on QEMU virt: it boots the root
-//! program `creation` of the EL0 test harness, which creates endpoints and
-//! notifications and stages a child at EL0, as `dispatch` boots its own. The boot
-//! bundle holds two images for a child.
+//! program `creation` of the EL0 test harness, which creates endpoints,
+//! notifications and two children at EL0, as `dispatch` boots its own. The boot
+//! bundle holds two images for a child, of which the kernel refuses the segments of
+//! one. The children report self-checks as the root does, and then sleep.
 //!
 //! Feature: krepi.kernel.creation
 //!
@@ -10,7 +11,7 @@
 //! reserve. So the root reaches its limits, 5 and 7, long before the 254 slots
 //! that its boot leaves free in its table, and a creation beyond a limit meets
 //! the quota of the root. Its records before the entry to EL0 are those of
-//! `root-boot`. The program ends the case.
+//! `root-boot`. The program of the root ends the case.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
 

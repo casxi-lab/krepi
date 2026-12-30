@@ -218,7 +218,7 @@ here is to align it with its own state:
 | `Space.leaves` | The leaves of the lower tables of the process that map a frame of the pool, among them every leaf of the VM window (`Leaf`) | The `acknowledge` of a write plan | The statements `PlansApply`, `OthersKeepTables` and `LookupMatchesLeaves` of this component, with the table set of the [page-tables specification](../page-tables/specification.md#map) |
 | `Space.tables` | The number of the tables of its segment in use | A commit, which counts all the tables that it needs at its write-back, while the table set takes each with the plan that needs it | The same statements |
 | `Space.reset` | Whether the lower tables of the process have been reset | No entry | The specification of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, whose destruction resets them |
-| `Space.untaken` | The private pages that the creation of the process has charged and not yet taken | `Pool::take` | The specification of the [creation](../../objects-capabilities/creation/specification.md) component, whose commit charges them before its write-back and takes them after it |
+| `Space.untaken` | The private pages that the creation of the process has charged and not yet taken | `Pool::take` | The specification of the [creation](../../objects-capabilities/creation/specification.md) component, whose commit charges them in its first write set and takes them after the write-back of its second |
 | `Space.outside` | The private pages of loaded images that are not frames of the pool, those of the root in its private allocation | No entry | The specification of the creation component, whose boot of the root charges them |
 | `contents` | The bytes of a frame, the memory of its holder and no field of the kernel | The `acknowledge` of a zero plan | The proof of contexts, user copies and the private VM, by release 0.2, which describes the execution of the plans and the user memory |
 
@@ -376,7 +376,7 @@ reaped, only leaves fewer steps.
 | Step | What it is, and of which component | Premises, and who guarantees them |
 | --- | --- | --- |
 | `kernel` with `bootRoot` | The [boot of the root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root), of the creation component: `Regions::new()` in the VM head of the root, its root table in use, and its private pages outside the pool | The limit of committed VM pages is `root_vm_pages` of the `Config`, which the boot of the root passes to `root_limits` ([Quotas](contract.md#quotas)) |
-| `kernel` with `spawn` | The write-back of the commit of a [child process](../../objects-capabilities/creation/contract.md#child-processes), of the creation component: the same for the child, whose private pages are charged and not yet taken | None of this component |
+| `kernel` with `spawn` | The write-back of the first write set of the commit of a [child process](../../objects-capabilities/creation/contract.md#child-processes), of the creation component: the same for the child, whose private pages are charged and not yet taken | None of this component |
 | `kernel` with `reap` | The [reaping](../../objects-capabilities/lifecycle/contract.md#reaping) of a process, of the lifecycle component, which leaves the slot empty | The VM head is `Regions::new()`, as the completed revocation leaves it: the lifecycle component, whose order of the destruction has the revocation before the reaping |
 | `kernel` with `create`, `releaseObject` or a `count` of capability slots | The creations and releases of endpoints and notifications and the counts of capability slots, of the creation, capabilities and lifecycle components; they touch no field of this one | None of this component. A `count` of committed VM pages or of private pages of loaded images is no step here: the entries of this component make them |
 | `tables` | The plans of a creation that take tables of the segment: `clone_kernel_from` and `map_page`, of which that of a page that is no frame of the pool is this step alone | `State.Idle`, and the tables in use stay at most 32: the creation component. The [check of the loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration) at boot leaves every child the tables of its image, and the root plan refuses a bundle that needs more than its segment has left ([table pools](../address-space/contract.md#table-pools)) |
@@ -834,7 +834,7 @@ carries it:
   component guarantees the first: the commit of a child takes every private
   page before its first plan ([child
   processes](../../objects-capabilities/creation/contract.md#child-processes),
-  After the write-back, step 3), and it runs to its result in one transition,
+  After the write-backs, step 3), and it runs to its result in one transition,
   in which no other thread runs (One transition), so no destruction finds a
   page that is not taken. The root alone has pages outside the pool, by
   `State.UsageCounted`, and the root is not destroyed
@@ -845,7 +845,7 @@ carries it:
   component guarantees it: its plans take the tables of `clone_kernel_from` and
   those of the pages of the image window alone ([child
   processes](../../objects-capabilities/creation/contract.md#child-processes),
-  After the write-back, steps 4 to 6), which the [check of the loading
+  After the write-backs, steps 4 to 6), which the [check of the loading
   part](../../runtime-sdk/dispatch/contract.md#loading-configuration) counts,
   one level 2 table and one level 3 table for each 2 MiB of the window. Here
   the step `tables` may add any number up to 32; that a creation adds as many

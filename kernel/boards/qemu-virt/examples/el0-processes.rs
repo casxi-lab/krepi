@@ -266,7 +266,7 @@ mod image {
             ));
             (spaces[slot], ttbr0[slot]) = (Some(created.0), created.1);
         }
-        root::publish_code(&boot.plan, boot.wired.bundle.start, |_, _| {});
+        root::publish_code(&boot.plan, boot.wired.bundle, |_, _| {});
         irq::init();
         timer::stop_virtual();
         let world = World {

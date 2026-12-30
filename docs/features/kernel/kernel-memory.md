@@ -113,15 +113,15 @@ their ASIDs, VM objects or the authority to map device registers, and it
 never changes the direct map after boot.
 
 The module `vm` of the core holds the page pool, the frames in one range of
-RAM from which the private pages of the images of child processes are to
-come. The VM part of the capacity record gives their number. The boot of
+RAM from which the private pages of the images of child processes come. The VM
+part of the capacity record gives their number. The boot of
 QEMU virt checks that part, and an image that boots a root carves the pool
-with its metadata and puts it into the [kernel root](root.md). No operation
-takes a frame yet: the commit of a child, which is to take them, is planned,
-and so are the operations on the private memory of a process. The adapter
-`frames` of `krepi-arch` copies bytes of the boot bundle into a frame; so far
-only a test image calls it. The boot of the Raspberry Pi 5 neither checks the
-VM part nor carves a pool (planned).
+with its metadata and puts it into the [kernel root](root.md). The commit of a
+child takes them ([creation](creation.md)); the operations on the private
+memory of a process are planned. The adapter
+`frames` of `krepi-arch` copies bytes of the boot bundle into a frame, for the
+plans of a commit on QEMU virt and for a test image. The boot of the Raspberry
+Pi 5 neither checks the VM part nor carves a pool (planned).
 
 ## Interface
 
@@ -151,8 +151,8 @@ VM part nor carves a pool (planned).
   `map_page`, `map_block`, `unmap_page` and `clone_kernel_from`; and
   `Ownership::reserve`, `Reservation::initialized`, `Ownership::publish`,
   `cancel`, `release`, `owner`, `validate` and `stats` are `pub(crate)`,
-  for the modules of the core that take pages and fill the tables of
-  address spaces, which are planned.
+  for the module `creation`, which fills the tables of the root and of a child,
+  and the modules of the core that take pages, which are planned.
 - **Plans.** `map_page`, `map_block`, `unmap_page` and `reset` return a
   `WritePlan`: `Zero(0)` to `Zero(zero_tables - 1)`, then at most seven
   steps. `ClonePlan`, `KernelMapPlan` and `DirectMapPlan`, which
@@ -630,8 +630,13 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   The code of the page pool has no proof: its target `vm` is planned
   ([proof path](../../domains/memory/vm/proof.md)).
 - **Unverified.** The page pool in a running kernel, which `page_pool` of the
-  module `root` carves in the images that boot a root: no test reads what it
-  carves or checks its place in the boot, and nothing takes a frame yet; the
+  module `root` carves in the images that boot a root: the boot checks the owner
+  and the size of its range, and before each copy the module `transition` that
+  the frame lies in it. No check covers a frame that takes no bytes of the file,
+  such as one of a stack, so a pool that starts a page off passes them. A child
+  of the case `creation` reads its data and its zeros, but the RAM of QEMU starts
+  as zeros, so these do not show that the boot zeroed the pool, and no test
+  reads the metadata; the
   copy into a frame on a board; the bank shapes of the 1, 2, 4 and 16 GB models,
   which the tests take from the ranges that the fdt contract infers; the tables
   on a Raspberry Pi 5 and with the caches on; the ordering that the
@@ -662,6 +667,6 @@ unchanged. The page `0x8000` of the process, mapped into the target as
 - The default pool of 4,096 frames, 16 MiB, is a provisional value.
 - The cap of committed VM pages of a process, `vm_page_cap`, is checked at boot
   and enforced by no operation yet (planned).
-- The modules of the core that take pages and fill the tables of address
-  spaces are planned, so the entries that only they call have no caller
-  yet.
+- The modules of the core that take pages of the page ownership table and that
+  unmap a page or reset a table set are planned, so the entries that only they
+  call have no caller in the core yet.

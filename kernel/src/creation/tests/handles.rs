@@ -143,9 +143,10 @@ impl Fixture {
         made.expect("a derivation");
     }
 
-    /// Closes a capability of the root.
+    /// Closes a capability of the caller.
     pub(super) fn close(&mut self, handle: u64) -> Result<(), CapabilityError> {
-        self.table(|tables, objects, buffer| tables.close(objects, buffer, ROOT, Handle(handle)))
+        let caller = self.caller;
+        self.table(|tables, objects, buffer| tables.close(objects, buffer, caller, Handle(handle)))
     }
 
     /// Occupies every free slot of the pool for the kernel domain.

@@ -179,9 +179,6 @@ pub enum LedgerError {
 
 /// The three priority classes, from the highest to the lowest, which the
 /// module compares by their level.
-// The boot of the root gives `Control` alone; the other variants are given by
-// the creation of a child, which is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Class {
     /// The highest class.
@@ -319,9 +316,6 @@ pub struct Ledger {
 
 /// The first argument of `admit`: the kernel domain, which admits the root's
 /// thread, or the thread of the process that creates a new one.
-// The variant `Creator` is given by the creation of a child in the module
-// creation, which is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Admitter {
     /// The kernel domain.
@@ -660,8 +654,6 @@ pub(crate) fn check_root_flag(ledger: &Ledger) -> Result<(), LedgerError> {
 /// own first write: the amount of `class` is not 0 and the amount of each
 /// class above `class` is 0 (`InvalidConfiguration`). It reads no ledger,
 /// names no thread and writes nothing.
-// Called by the commit of a child in the module creation, which is planned.
-#[allow(dead_code)]
 pub(crate) fn check_amounts(class: Class, amounts: Amounts) -> Result<(), LedgerError> {
     admission::check_amounts(class, amounts)
 }
@@ -671,8 +663,6 @@ pub(crate) fn check_amounts(class: Class, amounts: Amounts) -> Result<(), Ledger
 /// before its own first write: it resolves the creator, and the amount of
 /// each class does not exceed the holding of the creator of that class
 /// (`AdmissionRejected`). It names no new thread and writes nothing.
-// Called by the commit of a child in the module creation, which is planned.
-#[allow(dead_code)]
 pub(crate) fn check_holdings(
     ledger: &Ledger,
     table: &ObjectTable<'_>,

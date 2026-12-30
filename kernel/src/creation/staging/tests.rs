@@ -51,24 +51,50 @@ impl Staging {
             plan,
             mapping,
             page,
+            copied,
             private_base,
             bundle_base,
             thread,
+            child,
+            handles,
+            entry,
+            frame,
         } = self.cursor;
-        let cursor = (plan, mapping, page, private_base, bundle_base, thread);
+        let objects = (thread, child, handles);
+        let cursor = (
+            plan,
+            mapping,
+            page,
+            private_base,
+            bundle_base,
+            objects,
+            entry,
+            frame,
+        );
         let held = self.held();
         let shown = format!("{cursor:?} {held:?}");
-        // The plan of a root has 36 numbers, the rest of a cursor 7, the plan of an
+        // The plan of a root has 36 numbers, the rest of a cursor 14, the plan of an
         // image 44, a request 9 and the grants 13.
-        let zeros = shown.matches('0').count() == 36 + 7 + 44 + 9 + 13;
+        let zeros = shown.matches('0').count() == 36 + 14 + 44 + 9 + 13;
         let others = shown.contains(|digit: char| ('1'..='9').contains(&digit));
-        zeros && !others && !active && !held.staged
+        zeros && !others && !active && !copied && !held.staged
     }
 }
 
 #[test]
 fn an_empty_record_is_a_record_of_zeroed_storage() {
     assert!(Staging::EMPTY.is_zero());
+}
+
+/// A place beyond the number of grants gives none, whatever lies there.
+#[test]
+fn a_place_beyond_the_grants_has_no_grant() {
+    let mut grants = NO_GRANTS.add(1, 2, 3).expect("room");
+    let rights = |grants: &Grants| [0, 3, 4].map(|index| grants.at(index).rights);
+    grants.items[3] = grants.items[0];
+    assert_eq!(rights(&grants), [2, 0, 0]);
+    grants.count = SPAWN_GRANTS + 1;
+    assert_eq!(rights(&grants), [2, 2, 0]);
 }
 
 /// A creation that begins has no grant, also in a record in which something lay

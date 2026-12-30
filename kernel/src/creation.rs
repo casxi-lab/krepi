@@ -9,13 +9,14 @@
 //! first capability. [`spawn_begin`], [`spawn_segment`], [`spawn_grant`] and
 //! [`spawn_abort`] change what the staging record of their caller holds: the
 //! image with its plan, the two slots of the creator's table, the masks of the
-//! fixed slots, the shares and the grants. The commit of a child is planned.
-//! [`boot_root`] creates the root process with its thread and gives the first
-//! plan of its lower tables; the caller executes each plan and calls
-//! [`acknowledge`], which gives the next one and, after the last, the result.
-//! At any error of either the caller stops the boot and calls neither again.
-//! Between two calls the staging record of the process holds the cursor, the
-//! page whose plan comes next.
+//! fixed slots, the shares and the grants. [`spawn_commit`] checks what is staged
+//! again and creates the child with its thread, and [`boot_root`] creates the root
+//! process with its thread. Each gives the first plan of the lower tables of the new
+//! process; the caller executes each plan and calls [`acknowledge`], which gives the
+//! next one and, after the last, the result. At any error of `boot_root` or of
+//! `acknowledge` the caller stops and calls neither again. Between two calls the
+//! staging record of the process that made the call, the root at its boot, holds the
+//! cursor, the page whose plan comes next.
 //!
 //! The module composes the entries of the components below it, so its entries
 //! take the kernel root by `&mut`; the ledger, the run queues and the
@@ -29,7 +30,9 @@
 //! counts of the capability tables, the copies of the ledger and of the
 //! scheduler and the tables of the root, or discarded with every copy. What a
 //! staging record holds is no part of a write set: the four staging entries
-//! write it after the write-back.
+//! write it after the write-back. A commit has two write sets as the boot of the
+//! root does: the occupation with the charges and the capabilities, then the
+//! admission, with no refusal between them.
 //!
 //! State:
 //!
@@ -66,6 +69,8 @@
     clippy::implicit_saturating_sub,
     clippy::manual_is_multiple_of,
     clippy::manual_map,
+    clippy::manual_unwrap_or,
+    clippy::manual_unwrap_or_default,
     clippy::match_like_matches_macro,
     clippy::question_mark,
     clippy::redundant_pattern_matching,
@@ -74,6 +79,7 @@
 )]
 
 mod checks;
+mod commit;
 mod create;
 mod plans;
 mod root;
@@ -93,11 +99,12 @@ use crate::address_space::{
 };
 use crate::capabilities::{CapabilityError, Handle};
 use crate::ipc::{IpcCopies, IpcError};
-use crate::ledger::{Ledger, LedgerError};
+use crate::ledger::{Amounts, Ledger, LedgerError};
 use crate::loader;
 use crate::objects::{Audit, FaultPoint, ObjectError, ObjectRef, WriteSet};
 use crate::page_tables::{ClonePlan, KERNEL_TABLES, TableError, Tables, WritePlan};
 use crate::scheduler::{RunQueues, SchedulerError};
+use crate::vm::{self, FramePlan};
 
 /// `PROCESS_SLOT`, slot 0: the slot of the table of a new process that holds
 /// its capability to itself.
@@ -120,9 +127,15 @@ const PAGE_SIZE: u64 = 0x1000;
 pub enum CreationError {
     /// A capability table with fewer slots than the root has fixed ones.
     RootSlots,
+    /// A `class_and_ceiling` with a bit outside its fields, or a field that names
+    /// no class.
+    InvalidClass,
+    /// An entry of a child that is not a multiple of 4.
+    EntryAlignment,
     /// An `acknowledge` whose process has no cursor, or storage of the lower
     /// tables without the segment of the process. A staging entry gives it only
-    /// for a result that its step does not have, so no call gets it there.
+    /// for a result that its step does not have, so no call gets it there, and
+    /// `spawn_commit` only when the dispatch lends too little storage.
     InvalidState,
     /// A bit of a packed register outside its fields.
     ReservedBits,
@@ -134,13 +147,18 @@ pub enum CreationError {
     NotOwnProcess,
     /// A `spawn_begin` of a caller whose staging record is not empty.
     Staged,
-    /// A `spawn_grant` or a `spawn_abort` of a caller without a staged creation.
-    /// `spawn_segment` gives the error of this name of the loading component.
+    /// A `spawn_grant`, a `spawn_commit` or a `spawn_abort` of a caller without a
+    /// staged creation. `spawn_segment` gives the error of this name of the loading
+    /// component.
     NotStaged,
     /// A grant for a fixed slot or for the slot of a staged grant.
     SlotTaken,
     /// A grant beside [`SPAWN_GRANTS`] staged ones.
     GrantsFull,
+    /// An entry of a child in no RX segment of its plan.
+    EntrySegment,
+    /// More private pages of an image than the share of its creation.
+    ImageShare,
     /// An error of the objects component.
     Object(ObjectError),
     /// An error of the capabilities component.
@@ -155,6 +173,8 @@ pub enum CreationError {
     Table(TableError),
     /// An error of the loading component.
     Loader(loader::Error),
+    /// An error of the page pool.
+    Vm(vm::Error),
     /// An error of the module `ipc` in the write phase, which the checks of an
     /// endpoint exclude.
     // The type of the error is private to the core, as its module is; the board
@@ -174,8 +194,8 @@ pub struct Buffers {
     pub(crate) audit: Audit,
 }
 
-/// A process that an entry has created: its reference, which the caller gives
-/// back to [`acknowledge`].
+/// The process whose staging record holds a cursor: its reference, which the caller
+/// gives to [`acknowledge`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Process {
     /// The reference.
@@ -246,8 +266,6 @@ pub struct Images<'s> {
     /// The directory, with the bundle that it describes.
     directory: &'s Directory<'s>,
     /// The physical base of the bundle.
-    // Read by the commit of a child, which is planned.
-    #[allow(dead_code)]
     base: u64,
 }
 
@@ -339,15 +357,28 @@ fn last_page_fits(mapping: RootMapping, private_base: u64, bundle_base: u64) -> 
 }
 
 /// What an entry gives: a plan, which the caller executes before it calls
-/// [`acknowledge`], or the end of the boot of the root.
+/// [`acknowledge`], the result of the creation, or, from [`spawn_commit`]
+/// alone, a failure after its first write-back.
 pub enum Step<'s> {
-    /// The copy of the lower kernel set into the segment of the process.
-    CloneKernel(ClonePlan<'s, KERNEL_TABLES, false>),
-    /// The mapping of one page of the process.
-    MapPage(WritePlan),
+    /// The copy of the lower kernel set into the segment of the process slot.
+    CloneKernel(ClonePlan<'s, KERNEL_TABLES, false>, u32),
+    /// The mapping of one page in the segment of the process slot.
+    MapPage(WritePlan, u32),
+    /// The copy of bytes of the file into the frame of a page of a child, which the
+    /// next plan maps.
+    CopyFrame(FramePlan),
     /// The boot of the root is complete: every page is mapped and the thread
     /// has its initial context.
     Complete,
+    /// The commit of a child is complete in the same way: the handles of its creator
+    /// to the child and to its thread.
+    // The type of a handle is private to the core, whose dispatch alone reads the two.
+    #[allow(private_interfaces)]
+    Created([Handle; 2]),
+    /// A commit has met this error after its first write-back, which its checks
+    /// exclude: a violated premise of the core, no refusal. The write set in
+    /// progress is discarded, those before it stay, and no plan follows.
+    Failed(CreationError),
 }
 
 /// `boot_root(boot)`: creates the root process and its thread, once, and gives
@@ -388,14 +419,19 @@ pub fn boot_root<'s>(
     )
 }
 
-/// `acknowledge(process)`: after the caller has executed the plan in flight of
-/// the process, gives the plan of the next page of its mappings and moves the
-/// cursor on; or, after the last, writes the initial context of the thread,
-/// empties the staging record and gives the end. It checks, before its first
-/// write and for the end as for a page, that the process is live and has a
-/// cursor and that the storage has its segment (`InvalidState`). A mapping that
-/// the page tables refuse (`Table`) leaves the cursor and the tables as they
-/// were. It has no fault-injection point.
+/// `acknowledge(process)`: after the caller has executed the plan in flight of the
+/// creation whose cursor the record of the process holds, the root at its boot or the
+/// creator of a child, gives the next plan and moves the cursor on; or, after the
+/// last, empties the record, writes the initial context of the new thread and gives
+/// the result. A commit maps the segments in the order of their staging, each page in
+/// the order of the addresses, and then the stack; the bytes of the file of a page of
+/// an RW segment are copied into its frame before it is mapped. The entry checks,
+/// before its first write and for the result as for a plan, that the process is live
+/// and has a cursor and that the storage has the segment of the new process
+/// (`InvalidState`). A mapping that the page tables refuse (`Table`) leaves the cursor
+/// and the tables as they were. The write set has 1 item, the process slot of the
+/// record, and with the result 2, with the slot of the new thread; it has no
+/// fault-injection point.
 pub fn acknowledge<'s>(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,
@@ -406,6 +442,8 @@ pub fn acknowledge<'s>(
         &mut root.objects,
         &mut root.capabilities,
         root.tables,
+        root.limits,
+        &mut root.pool,
         root.slots,
         buffers,
         segments,
@@ -589,6 +627,85 @@ pub(crate) fn spawn_grant(
         source,
         rights,
         slot,
+        FaultPoint::NONE,
+    )
+}
+
+/// `spawn_commit(create, entry, class_and_ceiling, amount_control,
+/// amount_interactive, amount_background)`: creates the child that the process
+/// `caller` has staged, in the call of its thread `creator` at the time `now`, and
+/// gives the first plan of its lower tables. `class_and_ceiling` holds from bit 0
+/// on the class of the thread of the child and its ceiling, 8 bits each, where 0 is
+/// background, 1 interactive and 2 control. It checks in this order, before its
+/// first write:
+///
+/// 1. the two classes (`InvalidClass`), the form of the amounts
+///    (`InvalidConfiguration` of the ledger) and that `entry` is a multiple of 4
+///    (`EntryAlignment`);
+/// 2. `create` names a process with CREATE, and the source of each grant a
+///    capability with GRANT and its rights, where of several errors that of the
+///    earliest place decides, resolution before rights before object state, and at
+///    the same place that of `create` and then that of the first staged grant;
+/// 3. that process is the caller (`NotOwnProcess`), which has staged a creation
+///    (`NotStaged`) with a segment (`Capacity`) and with `entry` in an RX segment
+///    (`EntrySegment`), and the slot for the child and then that for its thread are
+///    free, as for an endpoint;
+/// 4. the quota of the caller has room for the shares, as for `spawn_begin`
+///    (`QuotaExceeded`); the private pages are within the limit of an image
+///    (`PrivatePages`) and the share (`ImageShare`); and neither class is above that
+///    of `creator` (`AdmissionRejected` of the scheduler) and no amount above its
+///    holding (`AdmissionRejected` of the ledger);
+/// 5. the process pool and the thread pool have an ordinary slot (`PoolExhausted`);
+///    an ASID is free; the page pool has the private pages (`OutOfPages`); no path
+///    of a grant is too long (`DepthExceeded`); and the storage has the segment of
+///    the child (`InvalidState`).
+///
+/// After any of these errors the state is as it was, what is staged included. The
+/// first write set, at most 25 items, occupies the pair with its shares, its
+/// charges and its capabilities, and the staging record gains the cursor; the
+/// second, at most 5, admits the thread. The record of the address space and then
+/// the frame of the first private page in the cursor have one of 1 item each. An
+/// error after the first write-back, which the checks exclude, is
+/// [`Step::Failed`]. The thread is ready before the plans of its lower tables are
+/// executed, so no choice of a thread may come before the last of them.
+pub(crate) fn spawn_commit<'s>(
+    root: &mut KernelRoot<'_>,
+    ledger: &mut Ledger,
+    run_queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    segments: Segments<'s>,
+    images: Images<'_>,
+    caller: ObjectRef,
+    creator: ObjectRef,
+    create: Handle,
+    entry: u64,
+    class_and_ceiling: u64,
+    amounts: Amounts,
+    now: u64,
+) -> Result<Step<'s>, CreationError> {
+    commit::commit(
+        &mut root.objects,
+        root.first_pool,
+        &mut root.capabilities,
+        &mut root.asids,
+        root.tables,
+        root.limits,
+        &mut root.pool,
+        root.slots,
+        ledger,
+        run_queues,
+        buffers,
+        segments,
+        images.base,
+        caller,
+        creator,
+        create,
+        commit::Arguments {
+            entry,
+            class_and_ceiling,
+            amounts,
+        },
+        now,
         FaultPoint::NONE,
     )
 }
