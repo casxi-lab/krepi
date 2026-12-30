@@ -46,7 +46,7 @@ mod handles;
 mod objects;
 mod quotas;
 mod results;
-mod round_trip;
+pub(crate) mod round_trip;
 mod spawn;
 mod staged;
 mod steps;

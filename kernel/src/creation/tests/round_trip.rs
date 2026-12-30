@@ -10,17 +10,17 @@ use super::handles::*;
 use super::spawn::{DATA, TEXT};
 use super::staged::PACKED;
 use super::*;
-use crate::page_tables::Step as Write;
+use crate::page_tables::{Step as Write, WritePlan};
 use crate::vm::FramePlan;
 use loader::{Accepted, Boot, validate};
 
 /// The pool of a set of lower tables.
-type Memory = [[u64; ENTRIES]; KERNEL_TABLES];
+pub(crate) type Memory = [[u64; ENTRIES]; KERNEL_TABLES];
 
 /// A plan after the copy of the lower kernel set: the mapping of the page at an
 /// address to a physical page, or the copy into a frame.
 #[derive(Clone, Copy, Debug)]
-enum Given {
+pub(crate) enum Given {
     Map(u64, u64, Kind),
     Copy(FramePlan),
 }
@@ -29,7 +29,7 @@ enum Given {
 /// their staging. The image starts at the page 3 of the bundle. The takes, from the
 /// last private page on, get the frames of a whole pool from its lowest on, so the
 /// first private page has the highest of them.
-fn plans_of(segments: &[[u64; 5]], limits: loader::Limits) -> Vec<Given> {
+pub(crate) fn plans_of(segments: &[[u64; 5]], limits: loader::Limits) -> Vec<Given> {
     let [window, stack] = [limits.image_window_pages, limits.image_stack_pages].map(u64::from);
     let writable = segments.iter().filter(|segment| segment[4] == 6);
     let private = writable.map(|segment| segment[3] / 0x1000).sum::<u64>() + stack;
@@ -64,7 +64,7 @@ fn plans_of(segments: &[[u64; 5]], limits: loader::Limits) -> Vec<Given> {
 }
 
 /// Executes the steps on the tables, as the architecture crate does.
-fn execute(memory: &mut Memory, steps: &[Write]) {
+pub(crate) fn execute(memory: &mut Memory, steps: &[Write]) {
     for step in steps {
         match *step {
             Write::Zero(table) => memory[table] = [0; ENTRIES],
@@ -72,6 +72,15 @@ fn execute(memory: &mut Memory, steps: &[Write]) {
             Write::Fence | Write::Sync | Write::Invalidate(_) => {}
         }
     }
+}
+
+/// The plan of the mapping `given` on tables of which the lowest `used` are in use.
+pub(crate) fn mapping(memory: &Memory, used: usize, given: Given) -> Option<WritePlan> {
+    let Given::Map(address, physical, kind) = given else {
+        return None;
+    };
+    let mapped = set(memory, used).map_page(address, physical, kind, SEGMENTS, BITS);
+    Some(mapped.expect("a plan"))
 }
 
 /// The set of the tables, of which the lowest `used` are in use: the record counts the
@@ -100,6 +109,14 @@ impl Fixture {
         fixture
     }
 
+    /// Writes the tables, those that the executed plans have left, into the segment of
+    /// the child in slot 0, and gives the number of them in use.
+    pub(crate) fn store(&mut self, memory: &Memory) -> usize {
+        let used = self.segments[0].tables.used();
+        self.segments[0].tables = set(memory, used);
+        used
+    }
+
     /// Commits what is staged and executes each plan on the segment of the child,
     /// which is in slot 0, before its acknowledgement: the plans are the copy of the
     /// lower kernel set and those of `expected`, and the result comes after them. It
@@ -110,13 +127,10 @@ impl Fixture {
         assert_eq!(self.copy.0, 0);
         execute(&mut memory, &self.copy.1);
         for given in expected {
-            let used = self.segments[0].tables.used();
-            self.segments[0].tables = set(&memory, used);
+            let used = self.store(&memory);
             match (self.acknowledge(ROOT), *given) {
-                (Ok(Step::MapPage(plan, 0)), Given::Map(address, physical, kind)) => {
-                    let mut model = set(&memory, used);
-                    let mapped = model.map_page(address, physical, kind, SEGMENTS, BITS);
-                    assert_eq!(Ok(plan), mapped, "{given:x?}");
+                (Ok(Step::MapPage(plan, 0)), Given::Map(..)) => {
+                    assert_eq!(Some(plan), mapping(&memory, used, *given), "{given:x?}");
                     execute(&mut memory, &plan.steps[..plan.len]);
                 }
                 (Ok(Step::CopyFrame(plan)), Given::Copy(copied)) => assert_eq!(plan, copied),

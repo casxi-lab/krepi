@@ -4,19 +4,34 @@
 //!
 //! Feature: krepi.kernel.dispatch
 
-use super::bench::{Bench, Given, IRQ, NOW, PENDING, WAKE, svc, synchronous};
+use super::bench::{Bench, Given, IRQ, NOW, PENDING, WAKE, given, places, svc, synchronous};
 use super::composition::waiting;
+use super::results::{COMMIT, SPAWN_COMMIT};
 use super::*;
 use crate::address_space::TablePool;
 use crate::creation::tests::{ROOT, THREAD};
+use crate::creation::{CreationError, Step};
 use crate::ledger::Class;
 use crate::waits::{self, Party, WaitReturn};
+
+/// Calls `resume` with a value that this module makes.
+fn resumes(bench: &mut Bench, process: ObjectRef) -> Given {
+    bench.lend(|root, cpu, lent| {
+        let (places, pending) = (places(root), Pending { process, now: NOW });
+        given(resume(root, cpu, lent, pending), &places)
+    })
+}
 
 /// Checks that the event gives the halt at `now` and changes no field of the
 /// state of the kernel or of its records.
 fn halts(bench: &mut Bench, event: Event, now: u64, name: &str) {
+    halts_in(bench, name, |bench| bench.enter(event, now));
+}
+
+/// The same for what `enters` calls.
+fn halts_in(bench: &mut Bench, name: &str, enters: impl FnOnce(&mut Bench) -> Given) {
     let (state, records) = (bench.fixture.state(), bench.records());
-    assert_eq!(bench.enter(event, now), Given::Halts, "{name}");
+    assert_eq!(enters(bench), Given::Halts, "{name}");
     assert_eq!(bench.fixture.state(), state, "{name}");
     assert!(bench.records() == records, "{name}");
 }
@@ -99,6 +114,63 @@ fn a_thread_without_a_process_a_space_or_a_segment_halts() {
         let mut chosen = Bench::booted();
         change(&mut chosen.fixture.root);
         assert_eq!(chosen.enter(WAKE, NOW), Given::Halts, "{name}");
+    }
+}
+
+/// A pending value without a plan in flight: before a commit; in the middle of one on
+/// a CPU whose thread is of another process, which has no plan, or has no process, and
+/// for a process that is no longer live or is another one; and after its result.
+#[test]
+fn a_pending_value_without_a_plan_in_flight_halts() {
+    let mut bench = Bench::started();
+    let other = bench.object(Pool::Process);
+    let refuses = |bench: &mut Bench, process, name| {
+        halts_in(bench, name, |bench| resumes(bench, process));
+    };
+    refuses(&mut bench, ROOT, "before a commit");
+    bench.stages();
+    assert_eq!(bench.call(7, SPAWN_COMMIT, &COMMIT, NOW), Given::Plans);
+    let generation = ROOT.generation + 1;
+    refuses(
+        &mut bench,
+        ObjectRef { generation, ..ROOT },
+        "a stale process",
+    );
+    refuses(&mut bench, other, "another process");
+    for current in [Some(other), None] {
+        bench.fixture.root.slots.processes[7] = current;
+        refuses(&mut bench, ROOT, "a thread of another process");
+    }
+    bench.fixture.root.slots.processes[7] = Some(ROOT);
+    // The board has executed none of the plans, which these values acknowledge.
+    let mut given = (0..64).map(|_| resumes(&mut bench, ROOT));
+    let last = given.find(|given| *given != Given::Plans);
+    assert_eq!(last, Some(Given::Returns(7, 260)));
+    refuses(&mut bench, ROOT, "after the result");
+    let mut idle = Bench::booted();
+    refuses(&mut idle, ROOT, "no dispatch");
+}
+
+/// The two steps that no commit gives without a broken premise: a failure after the
+/// first write-back, which is no status of the call, and the end of the boot of a root.
+#[test]
+fn a_failed_step_and_the_end_of_a_boot_halt() {
+    let mut bench = Bench::started();
+    let failed = Step::Failed(CreationError::InvalidState);
+    for step in [failed, Step::Complete] {
+        halts_in(&mut bench, "a step", |bench| {
+            bench.on(|root, cpu| {
+                let (places, bounds) = (places(root), window().expect("the window"));
+                let caller = Party {
+                    thread: THREAD,
+                    process: ROOT,
+                };
+                given(
+                    entry::stepped(root, cpu, &bounds, caller, step, NOW),
+                    &places,
+                )
+            })
+        });
     }
 }
 

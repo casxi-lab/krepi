@@ -3,9 +3,9 @@
 //! every number of 16 bits and some versions and larger numbers, each register
 //! that must be 0 is checked for each operation, and of two checks that follow
 //! one another the first gives the status. The model of the table with random
-//! calls, the statuses, the results, the calls that create, the composition and
-//! the halts of a transition, what a test image reads, and the frozen vectors
-//! have modules of their own.
+//! calls, the statuses, the results, the calls that create, the plans of a commit,
+//! the composition and the halts of a transition, what a test image reads, and the
+//! frozen vectors have modules of their own.
 //!
 //! Feature: krepi.kernel.dispatch
 //!
@@ -26,6 +26,7 @@ mod halts;
 mod model;
 mod reads;
 mod results;
+mod round_trip;
 mod statuses;
 mod vectors;
 

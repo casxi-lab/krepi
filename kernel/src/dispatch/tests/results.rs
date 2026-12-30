@@ -23,11 +23,16 @@ pub(super) const CREATE_NOTIFICATION: u64 = 0x0021;
 pub(super) const SPAWN_BEGIN: u64 = 0x0022;
 pub(super) const SPAWN_SEGMENT: u64 = 0x0023;
 pub(super) const SPAWN_GRANT: u64 = 0x0024;
+pub(super) const SPAWN_COMMIT: u64 = 0x0025;
 pub(super) const SPAWN_ABORT: u64 = 0x0026;
 
 /// The registers of a `spawn_begin` of the root that passes: the image of the
 /// directory for the slots 12 and 13, without a right or a share.
 pub(super) const BEGIN: [u64; 5] = [handle(0), 13 << 16 | 12, 0, 0, 1];
+
+/// Those of a `spawn_commit` of the root: the entry at the first page of the image, the
+/// class interactive with the ceiling control, and amounts of the two lower classes.
+pub(super) const COMMIT: [u64; 6] = [handle(0), 0x40_2000_0ffc, 2 << 8 | 1, 0, 10, 5];
 
 /// Every register of the saved context of the root's thread.
 fn saved(bench: &Bench) -> Registers {
@@ -42,7 +47,8 @@ fn with(mut registers: Registers, results: [u64; 6]) -> Registers {
 
 /// Each operation that completes gives `OK` with its results from `x1` and 0 in
 /// the registers of `x1` to `x5` that it does not use, whatever they held, and
-/// changes no other field of the saved context. The root has staged a child.
+/// changes no other field of the saved context. The root has staged a child. The
+/// commit of one has a test with its plans.
 #[test]
 fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
     let mut bench = Bench::started();
@@ -82,7 +88,13 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
     assert_eq!(bench.enter(PENDING, NOW), Given::Returns(7, 260));
     let segment = [0, 0x1000, 0x40_2000_0000, 0, 5];
     let [_, slots, ..] = BEGIN;
-    let calls: [(u16, u64, &[u64], u64); 25] = [
+    let [_, entry, class, amounts @ ..] = COMMIT;
+    // A commit uses `x0` to `x5`, so `x6` is the first that it does not use.
+    let commit = |create, entry, x6| {
+        let [control, interactive, background] = amounts;
+        [create, entry, class, control, interactive, background, x6]
+    };
+    let calls: [(u16, u64, &[u64], u64); 29] = [
         (1, COPY, &[handle(0), 5], 5),
         (1 << 15, COPY, &[handle(0), 5], 5),
         (0, 0x0014, &[], 5),
@@ -94,7 +106,7 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         (0, REVOKE, &[handle(9)], 2),
         (0, SPAWN_SEGMENT, &segment, 3),
         (0, COPY, &[handle(0), 1], 7),
-        // `x5`, which no operation uses, and `x6`.
+        // `x5`, which only a commit uses, and `x6`.
         (0, SLEEP, &[0, 0, 0, 0, 0, 1], 3),
         (0, SLEEP, &[0, 0, 0, 0, 0, 0, 1], 3),
         // For each operation that creates the first register that it does not use
@@ -112,6 +124,11 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         (0, SPAWN_GRANT, &[handle(9), 1, 2, 1], 3),
         (0, SPAWN_GRANT, &[handle(9), 1, 2], 2),
         (0, SPAWN_GRANT, &[handle(1), 1, 1], 7),
+        (0, SPAWN_COMMIT, &commit(handle(9), entry, 1), 3),
+        (0, SPAWN_COMMIT, &commit(handle(9), entry, 0), 2),
+        (0, SPAWN_COMMIT, &commit(handle(9), entry + 2, 0), 3),
+        // What is staged has no segment.
+        (0, SPAWN_COMMIT, &commit(handle(0), entry, 0), 7),
     ];
     for (immediate, number, arguments, status) in calls {
         bench.load(7, number, arguments);
