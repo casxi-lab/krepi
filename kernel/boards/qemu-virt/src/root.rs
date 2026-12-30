@@ -254,6 +254,12 @@ pub fn segment_address(range: PhysRange, slot: u32) -> Option<u64> {
     direct_address(PhysRange::new(base, SEGMENT_PAGES * PAGE_SIZE).ok()?)
 }
 
+/// Whether the page at `page` lies in `range`.
+pub fn holds(range: PhysRange, page: u64) -> bool {
+    let offset = page.checked_sub(range.start());
+    offset.is_some_and(|offset| offset < range.size() && range.size() - offset >= PAGE_SIZE)
+}
+
 /// What a step of the boot of the root was, once its plan has been executed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Executed {
@@ -380,7 +386,8 @@ pub unsafe fn carve_storage(wired: &mut Wired, processes: u32, plan: &RootPlan) 
 /// Carves the page pool of `config` and then the metadata of its frames from
 /// the page ownership table of `wired`, as [`carve_storage`] carves its two
 /// ranges, with the owner identities that `config` gives, and builds the pool,
-/// with a chain for each of `processes` process slots, on them.
+/// with a chain for each of `processes` process slots, on them. It gives the pool
+/// with the range that the table holds for `OWNER_PAGE_POOL`.
 ///
 /// # Panics
 ///
@@ -395,16 +402,24 @@ pub unsafe fn carve_storage(wired: &mut Wired, processes: u32, plan: &RootPlan) 
 /// `wired`, with the MMU on and the direct map, which maps every usable range
 /// `ReadWrite`; the free pages of the table are used by nothing else.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-pub unsafe fn page_pool(wired: &mut Wired, config: &Config, processes: u32) -> vm::Pool<'static> {
+pub unsafe fn page_pool(
+    wired: &mut Wired,
+    config: &Config,
+    processes: u32,
+) -> (vm::Pool<'static>, PhysRange) {
     // SAFETY: as in `carve_storage`, whose caller vouches for the same.
     let zero = |range| unsafe { mmu::zero_frames(range) };
-    let [frames, metadata] =
-        object_table::carve_pages(wired.ownership, &config.allocations(), zero)
-            .unwrap_or_else(|error| stop_ownership(error));
+    let allocations = config.allocations();
+    let ranges = object_table::carve_pages(wired.ownership, &allocations, zero)
+        .unwrap_or_else(|error| stop_ownership(error));
+    // By its owner: a pool on the other range stops at its first frame plan.
+    let held = ranges[usize::from(allocations[0].owner != vm::OWNER_PAGE_POOL)];
+    let [frames, metadata] = ranges;
     // SAFETY: the MMU is on with the direct map; the pages were just carved and
     // zeroed for the metadata, and this is the one call for them.
     let metadata = unsafe { frame_metadata(metadata) };
-    vm::Pool::new(frames.start(), config.pool_pages(), metadata, processes)
+    let pool = vm::Pool::new(frames.start(), config.pool_pages(), metadata, processes);
+    (pool, held)
 }
 
 /// The words of the frame metadata on `range`, 1,024 for each page, formed
@@ -669,7 +684,7 @@ pub(crate) unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
 /// in `slot`. No `TTBR0_EL1` holds the set of the segment, and no TLB holds a
 /// translation made from it.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
+pub(crate) unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
     let address = segment_address(range, slot);
     let address = address.unwrap_or_else(|| panic!("table pool unmapped"));
     // SAFETY: the pool of a segment is its first field, so the 32 tables start

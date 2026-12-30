@@ -87,7 +87,8 @@ pub const NUMBER: u64 = 0x800c;
 pub const REFUSE: u64 = 0x800d;
 /// The diagnostic operation of the test images whose root the core dispatches
 /// that gives in `x0` 0 while the root has its value of `TTBR0_EL1`, and else 1,
-/// and in `x1` the number of the entries by an `SVC` so far, this one among them.
+/// and in `x1` the number of the entries of the calling thread by an `SVC` so far,
+/// this one among them.
 pub const STATE: u64 = 0x800e;
 /// The diagnostic operation of the test images whose root the core dispatches
 /// that gives in `x1` the numbers of the allocated slots of the pools of

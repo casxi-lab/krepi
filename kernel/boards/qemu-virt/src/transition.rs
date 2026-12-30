@@ -1,8 +1,9 @@
 //! The transitions of the CPU on QEMU virt: what an image does with an
 //! exception taken from EL0, with an interrupt that is pending before a return
 //! and with the wake of an idle CPU. The module enters `dispatch::entry` of
-//! the core with each and executes the result, the return to EL0, the wait or
-//! the halt; it makes the first return of the root in the same way.
+//! the core with each and executes the result, the return to EL0, the wait, the
+//! halt or a plan, after which it enters `dispatch::resume`; it makes the first
+//! return of the root in the same way.
 //!
 //! Feature: krepi.kernel.dispatch
 //!
@@ -19,6 +20,10 @@
 //!   returns only while no interrupt is pending: one that is pending once its
 //!   deadline is armed enters the core first, for the thread of that return.
 //!   The results are executed in a loop, so the stack does not grow with them.
+//! - **Plans.** A plan of the commit of a child is executed whole, outside the
+//!   loan to the core, which then goes on with its pending value: from the first
+//!   plan to the end of the commit the module reads no time, sets no timer, looks
+//!   for no interrupt and returns to no thread. One plan is in flight at a time.
 //! - **Time.** The time of a transition is one read of the virtual count,
 //!   after its interrupt was acknowledged and right before the core is
 //!   entered. It never decreases, since the system counter only counts up, the
@@ -37,27 +42,28 @@
 //!   copies of the dispatch are in statics, since no frame of the kernel
 //!   outlives a return to EL0. Only `lend` forms references to them, for one
 //!   entry of the core at a time, or for the image before the core is entered.
-//!   With them it lends the directory of the boot bundle and the lower kernel
-//!   set, which nothing writes, and the segments of the table pool.
+//!   With them `enter_core` lends the core the directory of the boot bundle and the
+//!   lower kernel set, which nothing writes, and the segments of the table pool.
 //!   The statics belong to the boot CPU, the one CPU that runs, so nothing
 //!   orders them against another CPU.
 
 use core::fmt;
 use krepi_kernel::address_space::{Exception, classify};
 use krepi_kernel::context::Context;
-use krepi_kernel::dispatch::{Event, Transition};
+use krepi_kernel::dispatch::{Event, Pending, TablePlan, Transition};
+use krepi_kernel::vm::FramePlan;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use {
     crate::boot_memory::Wired,
     crate::irq::{self, Interrupt},
     crate::{TIMER_INTID, root, uart},
     core::ptr,
-    core::sync::atomic::{AtomicPtr, AtomicU8, AtomicU64, Ordering},
+    core::sync::atomic::{AtomicPtr, Ordering},
     krepi_arch::el0::{__el0_return, load_kernel_tables},
-    krepi_arch::{cpu, percpu, timer},
+    krepi_arch::{cpu, frames, percpu, timer},
     krepi_kernel::KernelRoot,
     krepi_kernel::address_space::Directory,
-    krepi_kernel::creation::{Buffers, Images, Process, Segments},
+    krepi_kernel::creation::{Buffers, Images, Process, Segments, Step},
     krepi_kernel::dispatch::{self, Cpu, Lent, Working},
     krepi_kernel::page_tables::{KERNEL_TABLES, PhysRange, Tables},
 };
@@ -76,23 +82,33 @@ struct Return {
     deadline: u64,
 }
 
-/// The result of a transition, without a borrow.
-enum Given {
+/// The result of a transition, without a borrow, with a plan of the type `P`.
+enum Given<P> {
     /// The return of a thread.
     Return(Return),
     /// The wait of the CPU, with the time at which it wakes at the latest, or
     /// none.
     Wait(Option<u64>),
+    /// A plan, after which the core goes on.
+    Plan(P),
     /// The halt.
     Halt,
 }
 
-impl From<Transition<'_, '_>> for Given {
-    /// # Panics
-    ///
-    /// Panics with `a plan of a commit`: no program of an image commits a child,
-    /// and the module executes no plan yet (planned).
-    fn from(transition: Transition<'_, '_>) -> Given {
+/// A plan of the core, with the value for `dispatch::resume` after it.
+// One plan is in flight at a time, and the kernel has no allocator for a box. The
+// host tests have plans of their own.
+#[allow(clippy::large_enum_variant)]
+#[cfg_attr(test, allow(dead_code))]
+enum Plan<'s> {
+    /// A plan of the lower tables in the segment of the process slot.
+    Table(TablePlan<'s>, u32, Pending),
+    /// A plan of a frame of the page pool.
+    Frame(FramePlan, Pending),
+}
+
+impl<'s> From<Transition<'_, 's>> for Given<Plan<'s>> {
+    fn from(transition: Transition<'_, 's>) -> Given<Plan<'s>> {
         match transition {
             Transition::Return(plan) => Given::Return(Return {
                 context: plan.context,
@@ -100,7 +116,8 @@ impl From<Transition<'_, '_>> for Given {
                 deadline: plan.deadline,
             }),
             Transition::Wait { deadline } => Given::Wait(deadline),
-            Transition::Write(..) | Transition::Frame(..) => panic!("a plan of a commit"),
+            Transition::Write(plan, slot, pending) => Given::Plan(Plan::Table(plan, slot, pending)),
+            Transition::Frame(plan, pending) => Given::Plan(Plan::Frame(plan, pending)),
             Transition::Halt => Given::Halt,
         }
     }
@@ -108,13 +125,22 @@ impl From<Transition<'_, '_>> for Given {
 
 /// The operations that the module orders.
 trait Machine {
+    /// A plan of the core.
+    type Plan;
+    /// What the core goes on with once a plan has been executed.
+    type Pending;
+
     /// Acknowledges the pending interrupt and ends it: its ID, or none for a
     /// special ID, which is not ended.
     fn handle(&mut self) -> Option<u32>;
     /// The virtual count.
     fn now(&mut self) -> u64;
     /// `dispatch::entry` with `event` at the time `now`.
-    fn enter(&mut self, event: Event, now: u64) -> Given;
+    fn enter(&mut self, event: Event, now: u64) -> Given<Self::Plan>;
+    /// Executes a plan, whole.
+    fn perform(&mut self, plan: Self::Plan) -> Self::Pending;
+    /// `dispatch::resume` after that plan.
+    fn resume(&mut self, pending: Self::Pending) -> Given<Self::Plan>;
     /// Sets the timer to `deadline`, or stops it without one.
     fn arm(&mut self, deadline: Option<u64>);
     /// Whether an interrupt is pending.
@@ -148,17 +174,23 @@ fn event(machine: &mut impl Machine, vector: u64, esr: u64, far: u64, served: bo
 }
 
 /// One transition: it reads the time, once, and enters the core with `event`.
-fn transition(machine: &mut impl Machine, event: Event) -> Given {
+fn transition<M: Machine>(machine: &mut M, event: Event) -> Given<M::Plan> {
     let now = machine.now();
     machine.enter(event, now)
 }
 
 /// Executes `given` and the results of the transitions that follow from it,
 /// until a thread returns to EL0: its return, or none once the records of a
-/// halt are written.
-fn execute(machine: &mut impl Machine, mut given: Given) -> Option<Return> {
+/// halt are written. A halt after a plan returns to no thread either, so none
+/// sees a child whose commit has not ended.
+fn execute<M: Machine>(machine: &mut M, mut given: Given<M::Plan>) -> Option<Return> {
     loop {
         let event = match given {
+            Given::Plan(plan) => {
+                let pending = machine.perform(plan);
+                given = machine.resume(pending);
+                continue;
+            }
             Given::Return(plan) => {
                 // After each `handle`, which may arm the timer itself.
                 machine.arm(Some(plan.deadline));
@@ -208,46 +240,51 @@ static BUFFERS: AtomicPtr<Buffers> = AtomicPtr::new(ptr::null_mut());
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 static mut WORKING: Working = Working::empty();
 
-/// The physical address of the root of the lower kernel set.
+/// What [`first_return`] keeps from the boot, which it writes once.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-static LOWER: AtomicU64 = AtomicU64::new(0);
+static mut KEPT: Option<Kept> = None;
 
-/// The directory of the boot bundle, none before [`first_return`], and the
-/// physical address of the bundle.
+/// The parts of the boot that nothing writes any more, with two ranges.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-static DIRECTORY: AtomicPtr<Directory<'static>> = AtomicPtr::new(ptr::null_mut());
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
-static BUNDLE: AtomicU64 = AtomicU64::new(0);
+struct Kept {
+    /// The boot bundle, at its physical address.
+    bundle: &'static [u8],
+    /// The directory of these very bytes.
+    directory: Directory<'static>,
+    /// The lower kernel set.
+    kernel: &'static Tables<KERNEL_TABLES, false>,
+    /// The physical address of its root, and the physical width.
+    lower: u64,
+    bits: u8,
+    /// The table pool and the page pool.
+    tables: PhysRange,
+    frames: PhysRange,
+}
 
-/// The lower kernel set, none before [`first_return`], and the physical width.
+/// What [`first_return`] kept. Panics with `kernel state missing` before it.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-static KERNEL: AtomicPtr<Tables<KERNEL_TABLES, false>> = AtomicPtr::new(ptr::null_mut());
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
-static BITS: AtomicU8 = AtomicU8::new(0);
+fn kept() -> &'static Kept {
+    let kept = &raw const KEPT;
+    // SAFETY: `first_return`, which runs once, writes the static before it calls
+    // anything that reads it, nothing writes it afterwards, and there is one CPU.
+    let kept = unsafe { &*kept };
+    (kept.as_ref()).unwrap_or_else(|| panic!("kernel state missing"))
+}
 
-/// The start and the size of the range of the table pool.
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
-static POOL: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
-
-/// Lends the kernel root, the state of the CPU, the boot bundle and the storage of
-/// the lower tables to `compose`, for one entry of the core or for `serve` of
-/// [`exception`], with the interrupts of the CPU masked, and gives what it returns,
-/// which holds no borrow of them by the signature.
+/// Lends the kernel root and the state of the CPU to `compose`, for one entry of
+/// the core or for `serve` of [`exception`], with the interrupts of the CPU masked,
+/// and gives what it returns, which holds no borrow of them by the signature.
 ///
 /// # Panics
 ///
 /// Panics with `kernel state missing` before [`first_return`] or
 /// `percpu::install`, and in a call from `compose`.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>, Lent<'_>) -> R) -> R {
+fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>) -> R) -> R {
     let lent = percpu::enter_masked(|record| {
         let root = ROOT.load(Ordering::Relaxed);
         let buffers = BUFFERS.load(Ordering::Relaxed);
         let working = &raw mut WORKING;
-        let directory = DIRECTORY.load(Ordering::Relaxed);
-        let kernel = KERNEL.load(Ordering::Relaxed);
-        let [start, size] = POOL.each_ref().map(|word| word.load(Ordering::Relaxed));
-        let pool = PhysRange::new(start, size).ok()?;
         // SAFETY: `first_return` stored the pointers to the root and to the
         // buffers from exclusive references for the rest of the run, which it
         // took by value, and nothing else names `WORKING`, so only this closure
@@ -255,25 +292,9 @@ fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>, Lent<'_>
         // at a time and gives a call from inside it none, and there is one CPU.
         // The references end with the closure, since `compose` takes them for
         // any lifetime, so its result cannot hold one. The pointer to a saved
-        // context that an earlier result held is not used any more. The
-        // directory and the lower kernel set were stored from shared references
-        // for the rest of the run, so nothing writes them.
-        let (root, buffers, working, directory, kernel) = unsafe {
-            (
-                root.as_mut()?,
-                buffers.as_mut()?,
-                &mut *working,
-                directory.as_ref()?,
-                kernel.as_ref()?,
-            )
-        };
-        // SAFETY: the caller of `first_return` vouched for the direct map, which
-        // stays as it is, for the table pool on `pool`, and that no reference to a
-        // segment from before is used again. This closure alone forms the slice
-        // since then, for one caller at a time, and that of an earlier call is
-        // used no more: `compose` takes it for any lifetime, so its result holds
-        // no borrow of it.
-        let segments = unsafe { crate::root::segments(pool) };
+        // context that an earlier result held is not used any more.
+        let (root, buffers, working) =
+            unsafe { (root.as_mut()?, buffers.as_mut()?, &mut *working) };
         let (ledger, queues) = record.parts_mut();
         let cpu = &mut Cpu {
             number: BOOT_CPU,
@@ -282,14 +303,39 @@ fn lend<R>(compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>, Lent<'_>
             buffers,
             working,
         };
-        let (base, bits) = (LOWER.load(Ordering::Relaxed), BITS.load(Ordering::Relaxed));
-        let segments = Segments::new(segments, kernel, base, bits);
-        let images = Images::new(directory, BUNDLE.load(Ordering::Relaxed));
-        Some(compose(root, cpu, Lent { segments, images }))
+        Some(compose(root, cpu))
     });
     lent.flatten()
         .unwrap_or_else(|| panic!("kernel state missing"))
 }
+
+/// Enters the core by `compose` with what [`lend`] lends, the storage of the lower
+/// tables and the boot bundle, and gives its result, in which a plan holds no
+/// reference to a segment. Panics as `lend` does.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+fn enter_core(
+    compose: impl FnOnce(&mut KernelRoot<'static>, &mut Cpu<'_>, Lent<'static>) -> Next,
+) -> Next {
+    let kept = kept();
+    lend(|root, cpu| {
+        // SAFETY: the caller of `first_return` vouched for the direct map, which
+        // stays as it is, for the table pool on `tables`, and that no reference to a
+        // segment from before is used again. Since then this closure alone forms the
+        // slice, for one caller at a time, by `lend`. That of an earlier call went
+        // whole into the core, for a lifetime apart from those of the root and of the
+        // CPU, so only a plan in the result could hold a part of it. The plan of a page
+        // and that of a frame hold no reference, and that of the copy one to its source
+        // alone, the lower kernel set. So no reference to a segment is left.
+        let segments = unsafe { root::segments(kept.tables) };
+        let segments = Segments::new(segments, kept.kernel, kept.lower, kept.bits);
+        let images = Images::new(&kept.directory, kept.bundle.as_ptr().addr() as u64);
+        compose(root, cpu, Lent { segments, images })
+    })
+}
+
+/// A result of the core on the CPU.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+type Next = Given<Plan<'static>>;
 
 /// The CPU itself. Only the `unsafe` functions of the module make one, whose
 /// callers vouch that every exception is masked, and nothing below them clears
@@ -299,6 +345,9 @@ struct Board;
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 impl Machine for Board {
+    type Plan = Plan<'static>;
+    type Pending = Pending;
+
     fn handle(&mut self) -> Option<u32> {
         match irq::handle() {
             Interrupt::Timer => Some(TIMER_INTID),
@@ -311,8 +360,49 @@ impl Machine for Board {
         cpu::virtual_counter()
     }
 
-    fn enter(&mut self, event: Event, now: u64) -> Given {
-        lend(|root, cpu, lent| dispatch::entry(root, cpu, lent, event, now).into())
+    fn enter(&mut self, event: Event, now: u64) -> Next {
+        enter_core(|root, cpu, lent| dispatch::entry(root, cpu, lent, event, now).into())
+    }
+
+    /// Panics with `frame outside the page pool`, before it writes the frame, and as
+    /// `root::execute` and `frames::apply` do.
+    fn perform(&mut self, plan: Plan<'static>) -> Pending {
+        let kept = kept();
+        match plan {
+            Plan::Table(plan, slot, pending) => {
+                let step = match plan {
+                    TablePlan::Clone(plan) => Step::CloneKernel(plan, slot),
+                    TablePlan::Map(plan) => Step::MapPage(plan, slot),
+                };
+                // SAFETY: the direct map and the table pool are those of `enter_core`,
+                // whose last call has ended, so no reference to a segment is left. The
+                // plan is the last that the core gave: it came by value, and the core
+                // gives the next for `pending`, which leaves this function after it. It
+                // is of a child whose commit has not ended, in a process slot that no
+                // process had before, since the core has no end of a process yet. So no
+                // thread has returned to EL0 with the set of that segment, no `TTBR0_EL1`
+                // has held it and no TLB holds a translation made from it.
+                unsafe { root::execute(step, kept.tables, slot) };
+                pending
+            }
+            Plan::Frame(plan, pending) => {
+                let FramePlan::Copy { frame, .. } = plan;
+                let held = root::holds(kept.frames, frame);
+                assert!(held, "frame outside the page pool");
+                // SAFETY: the frame is a page of the page pool, by the check above, which
+                // the direct map maps `ReadWrite`, as the caller of `first_return` vouched,
+                // and to whose bytes nothing forms a reference: the core holds numbers of
+                // frames alone. It took the frame from the pool for the child, and gives
+                // the plan that maps it only for `pending`, which leaves this function after
+                // the copy, so no mapping of EL0 names it.
+                unsafe { frames::apply(plan, kept.bundle) };
+                pending
+            }
+        }
+    }
+
+    fn resume(&mut self, pending: Pending) -> Next {
+        enter_core(|root, cpu, lent| dispatch::resume(root, cpu, lent, pending).into())
     }
 
     fn arm(&mut self, deadline: Option<u64>) {
@@ -325,11 +415,11 @@ impl Machine for Board {
 
     fn unload(&mut self) {
         // SAFETY: every exception is masked while a `Board` exists. The caller
-        // of `first_return` vouched for the root that `LOWER` holds: that of
+        // of `first_return` vouched for the root that `lower` holds: that of
         // the lower kernel set, whose plans the boot executed and which maps
         // the code, the data and the stack of the CPU at the addresses that it
         // uses.
-        unsafe { load_kernel_tables(LOWER.load(Ordering::Relaxed)) }
+        unsafe { load_kernel_tables(kept().lower) }
     }
 
     fn wait(&mut self) {
@@ -357,7 +447,7 @@ fn stack_top() -> u64 {
 /// Every exception is masked, on the boot CPU, and `given` is the last result
 /// of the core. The call abandons the frames of the kernel stack.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-unsafe fn leave(given: Given) -> ! {
+unsafe fn leave(given: Next) -> ! {
     let Some(plan) = execute(&mut Board, given) else {
         cpu::halt()
     };
@@ -377,16 +467,16 @@ unsafe fn leave(given: Given) -> ! {
 /// The first return of the root `process`: `root::first_return`, which starts
 /// its scheduler dispatch, on the kernel root `root` with the write-set
 /// buffers `buffers`, which the module keeps for every later transition, as it
-/// does the directory `directory` of the boot bundle, the bundle and the lower
-/// kernel set of `wired` and the range `pool` of the table pool, and the
+/// does the boot bundle `bundle` with its directory, the lower kernel set of
+/// `wired` and the ranges `pools` of the table pool and of the page pool, and the
 /// execution of its result. The timer is armed for the deadline of
 /// the dispatch, and an interrupt that is pending enters the core first, as
 /// before every return.
 ///
 /// # Panics
 ///
-/// Panics as `root::first_return` does, and with `kernel state missing` before
-/// `percpu::install`.
+/// Panics as `root::first_return` does, as `root::stop` does with an error of the
+/// directory, and with `kernel state missing` before `percpu::install`.
 ///
 /// # Safety
 ///
@@ -395,34 +485,40 @@ unsafe fn leave(given: Given) -> ! {
 /// and after `irq::init` and `krepi_arch::el0::write_controls`. No thread but
 /// that of the root `process` has been admitted, so the scheduler dispatch is
 /// of the thread whose context is returned to. The slot tables of `root` are
-/// in a static of the image, and `directory` is that of the bundle of `wired`.
+/// in a static of the image, and `bundle` is its boot bundle, which nothing writes.
 /// The plans of the lower kernel set of `wired` have been executed, and it maps
-/// the code, the data and the stack of the CPU at the addresses that it uses.
-/// The MMU is on with the direct map, which maps `pool` `ReadWrite`. `pool` is
-/// the table pool from which `root` was built, carved and zeroed at boot; only
-/// the plans of its segments have written it, and no reference to a segment is
-/// used again. The call abandons the frames of the kernel stack.
+/// the code, the data, the stack of the CPU and the bundle at their physical
+/// addresses, which it uses. The MMU is on with the direct map, which maps both
+/// `pools` `ReadWrite`. They are the table pool and the page pool from which `root`
+/// was built, carved and zeroed at boot. Only the plans of its segments have written
+/// the first, and no reference to a segment is used again; nothing has a reference
+/// to the second. The call abandons the frames of the kernel stack.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub unsafe fn first_return(
     root: &'static mut KernelRoot<'static>,
     buffers: &'static mut Buffers,
-    directory: &'static Directory<'static>,
+    bundle: &'static [u8],
     wired: &Wired,
-    pool: PhysRange,
+    pools: [PhysRange; 2],
     process: Process,
 ) -> ! {
     ROOT.store(root, Ordering::Relaxed);
     BUFFERS.store(buffers, Ordering::Relaxed);
-    DIRECTORY.store(ptr::from_ref(directory).cast_mut(), Ordering::Relaxed);
-    BUNDLE.store(wired.bundle.start, Ordering::Relaxed);
-    let kernel = ptr::from_ref(wired.kernel_tables).cast_mut();
-    KERNEL.store(kernel, Ordering::Relaxed);
-    LOWER.store(wired.kernel_base, Ordering::Relaxed);
-    BITS.store(wired.bits, Ordering::Relaxed);
-    POOL[0].store(pool.start(), Ordering::Relaxed);
-    POOL[1].store(pool.size(), Ordering::Relaxed);
+    let directory = Directory::parse(bundle, bundle.as_ptr().addr() as u64);
+    let kept = Kept {
+        bundle,
+        directory: directory.unwrap_or_else(|error| root::stop(error)),
+        kernel: wired.kernel_tables,
+        lower: wired.kernel_base,
+        bits: wired.bits,
+        tables: pools[0],
+        frames: pools[1],
+    };
+    // SAFETY: the image calls the function once, on the one CPU, so nothing has
+    // read the static yet and no reference to it exists.
+    unsafe { KEPT = Some(kept) };
     let now = cpu::virtual_counter();
-    let given = lend(|root, cpu, _| root::first_return(root, cpu, process, now).into());
+    let given = lend(|root, cpu| root::first_return(root, cpu, process, now).into());
     // SAFETY: as the caller vouches; `given` is the first result of the core.
     unsafe { leave(given) }
 }
@@ -450,7 +546,7 @@ pub unsafe fn exception(
     far: u64,
     serve: impl FnOnce(&mut KernelRoot<'static>, &Cpu<'_>) -> bool,
 ) -> ! {
-    let served = lend(|root, cpu, _| serve(root, cpu));
+    let served = lend(|root, cpu| serve(root, cpu));
     let event = event(&mut Board, vector, esr, far, served);
     let given = transition(&mut Board, event);
     // SAFETY: as the caller vouches; `given` is the last result of the core.

@@ -196,6 +196,23 @@ fn the_code_of_the_whole_bundle_is_published() {
     assert_eq!(records, [(START + 0x1000, 1)]);
 }
 
+/// The frame of a plan is a whole page of the page pool.
+#[test]
+fn a_frame_of_a_plan_lies_whole_in_the_page_pool() {
+    let pool = PhysRange::new(FRAMES, 3 * PAGE_SIZE).unwrap();
+    for (page, inside) in [
+        (FRAMES, true),
+        (FRAMES + 2 * PAGE_SIZE, true),
+        (FRAMES - PAGE_SIZE, false),
+        (FRAMES + 2 * PAGE_SIZE + 8, false),
+        (FRAMES + 3 * PAGE_SIZE, false),
+        (0, false),
+        (u64::MAX, false),
+    ] {
+        assert_eq!(holds(pool, page), inside, "{page:#x}");
+    }
+}
+
 /// A stop of the boot names the component and its error.
 #[test]
 #[should_panic(expected = "address-space: RootTables")]
