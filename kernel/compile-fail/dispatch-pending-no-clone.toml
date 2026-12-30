@@ -1,0 +1,7 @@
+# A pending value is neither `Clone` nor `Copy`: once `Pending` derives `Clone`,
+# the assertion of rule 6 on it is ambiguous and the module does not compile, so
+# no copy acknowledges a plan that the board has not executed.
+file = "kernel/src/dispatch.rs"
+find = "pub struct Pending {"
+replace = "#[derive(Clone)]\npub struct Pending {"
+error = "E0283"

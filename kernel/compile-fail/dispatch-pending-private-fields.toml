@@ -1,0 +1,7 @@
+# The fields of a pending value are private to the module `dispatch`: a struct
+# literal of `Pending` in another module does not compile, so only a transition
+# with a plan gives one.
+file = "kernel/src/lib.rs"
+find = "pub mod dispatch;"
+replace = "pub mod dispatch;\n\n/// A pending value that no transition gave.\npub(crate) fn forged(pending: dispatch::Pending) -> dispatch::Pending {\n    dispatch::Pending { ..pending }\n}"
+error = "E0451"
