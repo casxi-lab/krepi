@@ -107,7 +107,7 @@ pub(crate) const MESSAGE_WORDS: usize = 2;
 /// The endpoint records and the reply records: one for each slot of the
 /// endpoint pool and of the thread pool, whose capacities the boot wiring
 /// keeps at most this.
-const RECORDS: usize = 256;
+pub(crate) const RECORDS: usize = 256;
 
 /// The records of each table that the copies hold: the capacity of a
 /// write-set buffer.

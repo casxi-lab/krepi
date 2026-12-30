@@ -64,10 +64,10 @@ pub(crate) const THREADS: usize = MAX_THREADS;
 pub(crate) const PROCESSES: usize = MAX_ASIDS;
 
 /// The endpoint slots for which the tables of `ipc` have a record.
-const ENDPOINTS: usize = 256;
+const ENDPOINTS: usize = ipc::RECORDS;
 
 /// The notification slots for which the tables of `waits` have a record.
-const NOTIFICATIONS: usize = 256;
+const NOTIFICATIONS: usize = waits::NOTIFICATIONS;
 
 /// The kernel root: the state that the entries of the core share, without that
 /// of one CPU, such as its ledger. It is neither `Clone` nor `Copy`.

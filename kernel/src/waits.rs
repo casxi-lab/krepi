@@ -104,7 +104,7 @@ const RECORDS: usize = 256;
 
 /// The notifications: one for each slot of the notification pool, whose
 /// capacity the boot wiring keeps at most this.
-const NOTIFICATIONS: usize = 256;
+pub(crate) const NOTIFICATIONS: usize = 256;
 
 /// The records, the wait sets and the notifications that the copies hold: the
 /// capacity of a write-set buffer.
