@@ -5487,7 +5487,9 @@ lends apart once (`root-lent-in-parts`), a plan that borrows from an
 element of a mutable slice (`plan-from-slice-element`) and a constant whose
 initializer calls a `const fn`, written whole into an element of an array
 (`constant-from-const-fn`), and that of the dispatch table: a `match` on two
-integers with one arm for each row (`match-on-two-integers`). One more case
+integers with one arm for each row (`match-on-two-integers`). One
+records a form to avoid: a field with the name of a module before a
+field whose type comes from that module (`field-named-as-module`). One more case
 records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do
