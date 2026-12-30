@@ -14,15 +14,20 @@
 //! `x0` and its name in `x1` and `x2`, and [`finish`], `0x8002`, ends the
 //! case. A panic executes `BRK #0`, a user fault, which fails the case. The
 //! programs `root-boot`, `dispatch` and `creation` also make operations of the
-//! ABI, with the numbers and the statuses of `krepi-abi`.
+//! ABI, with the numbers and the statuses of `krepi-abi`. The program
+//! `creation-child` is that of a child, which the bundle of `creation` holds.
 //!
-//! The values of the address-space contract that a root reads are repeated
-//! here, as user space reaches the kernel workspace only through the ABI
-//! crate, which does not give them. On the host the crate holds its pure
+//! The values of the address-space contract that a root reads, the layout of
+//! the directory of the boot bundle among them, are repeated here, as user
+//! space reaches the kernel workspace only through the ABI crate, which does
+//! not give them. On the host the crate holds its pure
 //! functions alone, with their tests.
 
 #![cfg_attr(target_os = "none", no_std)]
 
+mod image;
+
+pub use image::{ENTRY_BYTES, HEADER_BYTES, images, le32, le64, load_segments};
 use krepi_abi::{PROCESS_SLOT, THREAD_SLOT};
 
 /// The page of the boot information of the root.
@@ -35,10 +40,6 @@ pub const ROOT_STACK_PAGES: u64 = 16;
 pub const BUNDLE_WINDOW: u64 = 0x40_0020_0000;
 /// A page, 4 KiB.
 pub const PAGE: u64 = 0x1000;
-/// The bytes of the header of the directory and of the boot information.
-pub const HEADER_BYTES: u64 = 64;
-/// The bytes of an entry of the directory.
-pub const ENTRY_BYTES: u64 = 48;
 /// The access of a root's segment that executes, RX.
 pub const RX: u64 = 1;
 /// The access of a read-only root's segment, RO.
@@ -223,22 +224,6 @@ pub fn failures(held: &[bool]) -> u64 {
     (held.iter().take(64).enumerate())
         .filter(|(_, held)| !**held)
         .fold(0, |mask, (bit, _)| mask | 1 << bit)
-}
-
-/// The little-endian 32-bit field at `at` of `bytes`, or 0 past their end.
-pub fn le32(bytes: &[u8], at: u64) -> u64 {
-    let field = bytes.get(at as usize..).and_then(|rest| rest.get(..4));
-    field.map_or(0, |field| {
-        u64::from(u32::from_le_bytes(field.try_into().expect("four bytes")))
-    })
-}
-
-/// The little-endian 64-bit field at `at` of `bytes`, or 0 past their end.
-pub fn le64(bytes: &[u8], at: u64) -> u64 {
-    let field = bytes.get(at as usize..).and_then(|rest| rest.get(..8));
-    field.map_or(0, |field| {
-        u64::from_le_bytes(field.try_into().expect("eight bytes"))
-    })
 }
 
 /// A root's segment of a directory.
@@ -726,6 +711,39 @@ mod tests {
             }
         );
         assert!(segments[2].holds(START + 0x201f) && !segments[2].holds(START + 0x2020));
+    }
+
+    /// The images are the entries of kind 4, and the arguments are those of the
+    /// program headers of the type 1 with bytes in memory.
+    #[test]
+    fn an_image_is_found_in_the_directory_and_gives_the_arguments_of_its_segments() {
+        const BASE: u64 = 0x40_2000_0000;
+        let entry = (0, 0x2000, 0x1c8, 0x1c8, 0);
+        let mut bundle = bundle(0x4000, START, &[entry; 4]);
+        (bundle[64 + 48], bundle[64 + 96], bundle[64 + 144]) = (4, 3, 5);
+        // The type and the flags, the offset, the two addresses, the bytes in the
+        // file and in memory, and the alignment of each program header, of which the
+        // last is beyond their number; and before them their offset and their number.
+        let headers = [
+            [5 << 32 | 1, 0x1000, BASE, 0, 0x1234, 0x1234, 0],
+            [4 << 32 | 1, 0x3000, BASE + 0x2000, 0, PAGE, PAGE, 0],
+            [6 << 32 | 0x6474_e551, 0, 0, 0, 0, 8, 0],
+            [6 << 32 | 1, 0x4000, BASE + 0x3000, 0, 8, 0x1208, 0],
+            [6 << 32 | 1, 0x5000, BASE + 0x5000, 0, 0, 0, 0],
+            [6 << 32 | 1, 0x6000, BASE + 0x6000, 0, 8, 8, 0],
+        ];
+        let words = (72..).step_by(8).zip(headers.into_iter().flatten());
+        for (at, word) in words.chain([(32, 72), (56, 64 << 16 | 5)]) {
+            bundle[0x2000 + at..][..8].copy_from_slice(&u64::to_le_bytes(word));
+        }
+        let image = &bundle[0x2000..0x21c8];
+        assert_eq!(images(&bundle).collect::<Vec<_>>(), [(1, image)]);
+        let expected = [
+            [0x1000, 0x2000, BASE, 0x2000, 5],
+            [0x3000, PAGE, BASE + 0x2000, PAGE, 4],
+            [0x4000, 8, BASE + 0x3000, 0x2000, 6],
+        ];
+        assert_eq!(load_segments(image).collect::<Vec<_>>(), expected);
     }
 
     #[test]

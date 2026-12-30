@@ -1271,7 +1271,7 @@ mod memory {
     ];
 
     /// The self-checks of `kernel-memory`, in order.
-    const CHECKS: [&str; 12] = [
+    const CHECKS: [&str; 13] = [
         "p1-tree-end",
         "p2-below-image",
         "p3-above-image",
@@ -1284,6 +1284,7 @@ mod memory {
         "a2-execute-never",
         "a3-stack-guard",
         "a4-device-console",
+        "f1-frame-copy",
     ];
 
     /// The transcript of a run of `kernel-memory` with the exception records

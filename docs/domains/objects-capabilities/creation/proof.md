@@ -232,7 +232,7 @@ theorem, is settled when its proofs are written.
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
 | [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate` | None: the planned target `loader` is to prove them |
-| [VM](../../memory/vm/proof.md#vm) | `Regions::new`, `Pool::free`, `Pool::take` and `Pool::next` (planned) | None: the planned target `vm` is to prove them |
+| [VM](../../memory/vm/proof.md#vm) | `Pool::free`, `Pool::take` and `Pool::next`, and `Regions::new` (planned) | None: the planned target `vm` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
 The target is registered without any premise of another one
@@ -437,8 +437,8 @@ that record the outcome of the shape in
    of the executing CPU by `&mut` ([rule
    8](../../../conventions/provable-subset.md#8-no-interior-mutability)), and
    the storage of the lower tables, which the boot wiring or the dispatch lends
-   for one call. The page pool joins the kernel root (planned), which holds the
-   limits of loading; the directory comes in by `&`, with the entries that need
+   for one call. The kernel root holds the page pool and the limits of
+   loading; the directory comes in by `&`, with the entries that need
    it. An entry does no more with the kernel root than lend its parts apart,
    once and in one call, to the function that holds its body, since the tools
    run out of memory on a function that lends the whole root again and again

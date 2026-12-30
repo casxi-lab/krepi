@@ -1,15 +1,19 @@
 //! The tests of the boot wiring of the object table on QEMU virt: the
 //! default record and its encoding, the free pages of the page ownership
-//! table, and the carving of the eight allocations, written from the
-//! contract of the objects component for maps of the shape of QEMU virt.
+//! table, the checks of a record in their order, and the carving of the eight
+//! allocations and of the page pool with its metadata, written from the
+//! contracts of the objects and VM components for maps of the shape of QEMU
+//! virt.
 //!
 //! Feature: krepi.kernel.object-table
 
 use super::*;
 use crate::boot_memory::{memory_plan, ownership};
+use crate::root::stop_ownership;
+use krepi_kernel::address_space::{OWNER_ROOT_PAGES, OWNER_TABLE_POOL, TablePool};
 use krepi_kernel::fdt::{ReservedRegion, Span};
 use krepi_kernel::objects::validate_capacities;
-use std::panic::catch_unwind;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// The RAM of the runner, 128 MiB at the start of RAM.
 const RAM: Span = Span {
@@ -33,6 +37,11 @@ const IMAGE: Span = Span {
 /// in their order: items times the bytes of an item of the core, rounded up
 /// to whole pages.
 const DEFAULT_PAGES: [u64; 8] = [4, 4, 4, 4, 1, 2944, 64, 12];
+
+/// The pages of the page pool of the default record and of its metadata: 16
+/// bytes for each frame and 8 for each of 64 process slots, 66,048 in all,
+/// rounded up to whole pages.
+const DEFAULT_POOL: [u64; 2] = [4_096, 17];
 
 /// The source of the host tests of the module `objects` of the core, whose
 /// constant `QEMU_VIRT_DEFAULTS` holds the default record of this board.
@@ -138,13 +147,25 @@ fn facts(record: &[u8]) -> loader::Boot {
     boot_facts(record, 10, 0, None)
 }
 
+/// The VM part of the default record passes `check_config`: the least limits
+/// that the contract of the VM component allows in a default record, 256 pages
+/// each, and a pool of 4,096 frames.
+#[test]
+fn the_vm_part_of_the_default_record_passes_its_check() {
+    let bytes = DEFAULT_CAPACITIES.encode();
+    let fields = [256, 256, 4_096, 0].map(u32::to_le_bytes);
+    assert_eq!(bytes[48..64], *fields.as_flattened());
+    let config = check_config(&bytes, 64).expect("a configuration");
+    assert_eq!((config.root_vm_pages(), config.vm_page_cap()), (256, 256));
+    assert_eq!(config.allocations().map(|a| a.pages), DEFAULT_POOL);
+}
+
 /// The boot reads the seven fields of the loading part from the bytes of the
 /// record, a field beyond its end as 0, and the default record passes the
 /// step `Limits`, while one a byte short does not.
 #[test]
 fn the_loading_part_is_read_from_the_record_and_checked() {
     let bytes = DEFAULT_CAPACITIES.encode();
-    assert_eq!(bytes[48..64], [0; 16]);
     let boot = facts(&bytes);
     let expected = loader::Boot {
         record_bytes: 92,
@@ -188,6 +209,34 @@ fn the_default_record_passes_its_checks_on_the_runners_ram() {
         validate_capacities(&bytes, needed - 1, TABLE_POOL, 1, OTHER_PAGES),
         Err(ObjectError::InsufficientMemory)
     );
+}
+
+/// Check 5 counts the frames of the page pool and the pages of its metadata,
+/// for the process capacity of the record, beside the pages for other holders:
+/// a record fits exactly their number of free pages, and not one less.
+#[test]
+fn check_5_counts_the_page_pool_and_its_metadata() {
+    let objects = DEFAULT_PAGES.iter().sum::<u64>() + 33 * 64;
+    // 254 frames of 16 bytes and 64 slots of 8 take 4,576 bytes, 224 frames one
+    // page exactly.
+    for (pool_pages, metadata) in [(4_096, 17), (254, 2), (224, 1), (225, 2)] {
+        let record = Record {
+            pool_pages,
+            ..DEFAULT_CAPACITIES
+        };
+        let needed = objects + u64::from(pool_pages) + metadata + 3;
+        let check = |free| {
+            let limits = Limits {
+                free,
+                others: 3,
+                ..limits()
+            };
+            check_record(&record.encode(), limits).map(|(_, config)| config.pool_pages())
+        };
+        assert_eq!(check(needed), Ok(pool_pages));
+        let refused = CheckError::Objects(ObjectError::InsufficientMemory);
+        assert_eq!(check(needed - 1), Err(refused), "{pool_pages}");
+    }
 }
 
 /// The free pages are those of the usable ranges: below the image from the
@@ -250,6 +299,72 @@ fn the_allocations_are_carved_low_in_their_order() {
     );
 }
 
+/// The page pool and then its metadata are carved after the storage of the
+/// object table, the table pool and the private pages of a root, at the lowest
+/// free pages. Each range is zeroed before the table holds it: when the zeroing
+/// does not end, its pages are still free. The owners of the twelve holders
+/// are not 0 and differ from one another.
+#[test]
+fn the_page_pool_is_carved_after_the_pages_of_the_root() {
+    let mut table = ownership(&map(&[])).unwrap();
+    let bytes = DEFAULT_CAPACITIES.encode();
+    let carved = carve_record(&mut table, &bytes, limits(), facts(&bytes), |_| {}).unwrap();
+    let holder = |pages, owner| Allocation { pages, owner };
+    let root = [
+        holder(TablePool::pages(64), OWNER_TABLE_POOL),
+        holder(20, OWNER_ROOT_PAGES),
+    ];
+    let [_, private] = carve_pages(&mut table, &root, |_| {}).unwrap();
+    let pool = carved.config.allocations();
+    let stopped = |_| panic!("no zeroing");
+    let stopped = AssertUnwindSafe(|| carve_pages(&mut table, &pool, stopped).is_ok());
+    assert!(catch_unwind(stopped).is_err());
+    let mut zeroed = Vec::new();
+    let ranges = carve_pages(&mut table, &pool, |range| zeroed.push(range)).unwrap();
+    assert_eq!(zeroed, ranges);
+    assert_eq!(ranges.map(|range| range.size() / PAGE_SIZE), DEFAULT_POOL);
+    // The private pages lie below the image, where the pool does not fit; it
+    // comes after the capability tables and the table pool.
+    assert!(private.start() < IMAGE.start);
+    let start = 0x4029_0000 + (2944 + 33 * 64) * PAGE_SIZE;
+    assert_eq!(ranges[0].start(), start);
+    assert_eq!(ranges[1].start(), private.start() + private.size());
+    let all = carved.capacities.allocations().into_iter();
+    let mut owners: Vec<u64> = all.chain(root).chain(pool).map(|a| a.owner).collect();
+    owners.push(0);
+    owners.sort_unstable();
+    owners.dedup();
+    assert_eq!(owners.len(), 13);
+}
+
+/// A page pool for which the table has no range, and one for which it has no
+/// extent left, stop the boot with the error of the page ownership table.
+#[test]
+fn a_page_pool_that_the_table_cannot_carve_stops_the_boot() {
+    let one = [Allocation { pages: 1, owner: 7 }];
+    let config = |pool_pages| {
+        let record = Record {
+            pool_pages,
+            ..DEFAULT_CAPACITIES
+        };
+        check_config(&record.encode(), 64).unwrap().allocations()
+    };
+    // The free pages of the runner's RAM are not in one range.
+    let large = config(free_pages(&map(&[])) as u32);
+    for (single, pool, text) in [
+        (0, large, "page-tables: OutOfMemory"),
+        (158, config(1), "page-tables: MetadataExhausted"),
+    ] {
+        let mut table = ownership(&map(&[])).unwrap();
+        for _ in 0..single {
+            carve_pages(&mut table, &one, |_| {}).unwrap();
+        }
+        let error = carve_pages(&mut table, &pool, |_| {}).unwrap_err();
+        let stopped = catch_unwind(|| stop_ownership(error)).unwrap_err();
+        assert_eq!(stopped.downcast_ref(), Some(&text));
+    }
+}
+
 /// A failed check stops the boot with the component and the name of its
 /// error.
 #[test]
@@ -297,17 +412,57 @@ fn a_process_capacity_above_the_asid_capacity_stops_before_any_carving() {
     );
     assert_eq!(zeroed, 0);
     let default = DEFAULT_CAPACITIES.encode();
-    let carved = carve_record(&mut table, &default, limits, boot, |_| {});
-    let (capacities, loading, ranges) = carved.unwrap();
-    assert_eq!(capacities.allocations(), allocations(DEFAULT_PAGES));
-    assert_eq!(loading, LOADING);
-    assert_eq!(ranges[0].start(), 0x4010_0000);
+    let carved = carve_record(&mut table, &default, limits, boot, |_| {}).unwrap();
+    let pages = carved.capacities.allocations();
+    assert_eq!(pages, allocations(DEFAULT_PAGES));
+    assert_eq!(carved.limits, LOADING);
+    assert_eq!(carved.ranges[0].start(), 0x4010_0000);
     let fits = Record {
         processes: 255,
         threads: 255,
         ..DEFAULT_CAPACITIES
     };
     assert!(check_record(&fits.encode(), limits).is_ok());
+}
+
+/// A VM part that `check_config` refuses stops the boot with its error before
+/// any storage is carved and before check 2, whose error a record without a
+/// process gets when its VM part passes; so does a record shorter than its VM
+/// part, also one shorter than its first field. The boot does not go on with the
+/// default record.
+#[test]
+fn a_refused_vm_part_stops_before_check_2_and_any_carving() {
+    let none = Record {
+        processes: 0,
+        ..DEFAULT_CAPACITIES
+    };
+    let no_pool = Record {
+        pool_pages: 0,
+        ..none
+    };
+    let reserved = Record {
+        vm_reserved: 1,
+        ..DEFAULT_CAPACITIES
+    };
+    let refused = CheckError::Vm(vm::Error::InvalidConfiguration);
+    let check_2 = CheckError::Objects(ObjectError::InvalidConfiguration);
+    for (record, length, error) in [
+        (none, 92, check_2),
+        (no_pool, 92, refused),
+        (reserved, 92, refused),
+        (none, 63, refused),
+        (DEFAULT_CAPACITIES, 63, refused),
+        (DEFAULT_CAPACITIES, 3, refused),
+        (DEFAULT_CAPACITIES, 0, refused),
+    ] {
+        let bytes = &record.encode()[..length];
+        let mut table = ownership(&map(&[])).unwrap();
+        let zero = |_| panic!("an allocation is carved");
+        let carved = carve_record(&mut table, bytes, limits(), facts(bytes), zero);
+        assert_eq!(carved.err(), Some(error), "{length}");
+    }
+    let stopped = catch_unwind(|| stop_check(refused)).unwrap_err();
+    assert_eq!(stopped.downcast_ref(), Some(&"vm: InvalidConfiguration"));
 }
 
 /// A loading part that the step `Limits` refuses stops the boot with the error

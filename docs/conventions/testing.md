@@ -1083,7 +1083,8 @@ runner's machine and are judged in the same way, with no exception record:
 the transcript holds the start record, the self-check of the image with no
 failure and `CASXI_RESUMED`. The case `kernel-memory` runs its test image
 once on the runner's machine and is judged in the same way, with the five
-faults of its probes and its twelve self-checks: the syndrome of each fault
+faults of its probes and its thirteen self-checks, the last that of the copy
+of bytes into a frame by a frame plan: the syndrome of each fault
 must hold the exception class, `IL`, `WnR` and the fault status code of the
 case, bits 0 to 6 and 25 to 31, whatever the other bits of its ISS, and the
 return address of its instruction abort is the absolute symbol
@@ -1195,9 +1196,16 @@ refused and passes once its cause is gone; and three rounds of the creation, the
 copy and the closes, after which both handles are refused. The program checks
 the counts of the four pools, which `COUNTS` gives, once an object is there,
 after each refusal and at the end of each case. `staging` is that `spawn_begin`,
-`spawn_grant` and `spawn_abort` are refused, since the boot bundle holds no
-image for a child yet (planned). The run ends with `stack-depth` and
-`CASXI_RESUMED`.
+`spawn_grant` and `spawn_abort` are refused while nothing is staged. The boot
+bundle holds two images for a child: the program `creation-child` and a copy
+whose segments are all writable and executable, which the root does not use yet
+(planned). `child-denied` and `child-quota` are a `spawn_begin` of the first
+without CREATE and with a share of 63 child processes, the limit of the root:
+each is refused, stages nothing and passes once its cause is gone.
+`child-staging` stages the three segments of its program headers, the last page
+of the first once more, which is refused, and a grant of an endpoint, and
+discards them, since no operation commits a child yet (planned). The run ends
+with `stack-depth` and `CASXI_RESUMED`.
 
 The case `el0-processes` runs its test image once. The image runs
 processes of the program `el0-processes` of the harness in two slots, each
@@ -1528,24 +1536,27 @@ passes when the run holds the start record, the ten self-checks with no failure
 and `CASXI_RESUMED`, 624 bytes.
 
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
-binaries are the root programs of the test images. Each is built for
+binaries are the root programs of the test images and the program
+`creation-child` of a child. Each is built for
 `aarch64-unknown-none-softfloat`, so its Rust code holds no FP or SIMD
 instruction, and only the assembly of `context-switch`, which enables the
 extensions `fp` and `simd`, loads and stores the FP/SIMD registers; each is
 linked by the link script of the crate at `0x4000001000`, the start of
-the root's segments, with its entry `_start` first; its code, its
+the root's segments, or that of a child at `0x4020000000`, the start of the
+image window, with its entry `_start` first; its code, its
 read-only data and its writable data are three load segments, RX, RO and
 RW, each from a page boundary. On the host it is an empty program, and the
 pure functions of the library have host tests. The QEMU boot suite and
 `cargo xtask image` build the programs first, with `cargo build --locked
 --release --target aarch64-unknown-none-softfloat -p krepi-harness --bins
 --message-format=json-render-diagnostics` in `user/`, and turn the ELF
-file of each program into its boot bundle,
+file of each root program into its boot bundle,
 `user/target/bundles/<program>.bundle`, which they leave as it is when its
 bytes do not change: the directory of the contract with a root's segment
 entry for each load segment, its access by the flags of the segment, and
-the segments from page boundaries in their order, with no capacity record,
-so that the image takes the default record of the board. The build script
+the segments from page boundaries in their order, for `creation` followed by
+the two images of its child, each an entry too, with no capacity record,
+so that the image takes the record that it gives itself. The build script
 of the board crate writes an empty `<image>.bundle` into the build for
 each test image and copies over them the bundles of the directory that
 `KREPI_BUNDLES` names, so that a test image finds the bundle of the
@@ -1601,8 +1612,9 @@ A later case that boots a root adds the program
 `kernel/boards/qemu-virt/examples/<case>.rs` of the same name, registers
 the case in `krepi_tools::qemu_boot` and `suites.toml`, and registers the
 image in the image list of `xtask/src/image.rs` and the two counts of the
-xtask tests of the suite; the build of the bundles, the build script and
-the variable need no change. The image gives its capacity
+xtask tests of the suite; the build script and the variable need no change,
+and the build of the bundles, `tools/src/bundle.rs`, only for a root whose
+bundle holds images for a child. The image gives its capacity
 record as `CAPACITIES` and takes from `root-boot` its include
 of the bundle into `.boot_bundle` and the service of the check and end calls
 in its `el0_dispatch`. `root-boot` boots its root through the core: its

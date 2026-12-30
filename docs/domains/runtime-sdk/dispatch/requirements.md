@@ -379,8 +379,8 @@ prototype's loader hold.
   [address-space contract](../../memory/address-space/contract.md#legacy-test-vectors);
   the host tests of load validation of the
   [contract](contract.md#testing-obligations); and its QEMU tests of
-  segments that are writable and executable, lie outside the window or are
-  unaligned; that of an overlap follows with `spawn_begin` (planned).
+  segments that are writable and executable, lie outside the window, are
+  unaligned or overlap a staged one.
 
 ### DISP-R10
 

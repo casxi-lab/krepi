@@ -1,7 +1,8 @@
 //! The tests of the boot wiring of the object table on the Raspberry Pi 5:
 //! the default record, its encoding and the CPU profile, and the exclusions,
 //! free pages and carving of the eight allocations on the boot memory map
-//! of the 8 GB model, written from the contract of the objects component; an
+//! of the 8 GB model, with that of the page pool after them, written from the
+//! contracts of the objects and VM components; an
 //! ignored test reads the CPU nodes of the device trees of the firmware, and
 //! the module `board_run` holds a run of the test build against the
 //! contract.
@@ -14,9 +15,11 @@ use super::*;
 use crate::resources::Resources;
 use crate::resources::tests::IMAGE;
 use crate::resources::tests::kernel::kernel_tree;
+use krepi_kernel::address_space::{OWNER_ROOT_PAGES, OWNER_TABLE_POOL, TablePool};
 use krepi_kernel::fdt::{Fdt, ReservedRegion, Span};
 use krepi_kernel::loader::{self, Accepted, Step, validate};
 use krepi_kernel::objects::validate_capacities;
+use krepi_kernel::vm::check_config;
 use std::{env, fs, path::PathBuf, vec::Vec};
 
 mod board_run;
@@ -116,14 +119,59 @@ fn the_default_record_is_that_of_the_object_tests() {
     assert_eq!(fields, DEFAULT_CAPACITIES.fields());
 }
 
+/// The VM part of the default record holds the values of QEMU virt, the least
+/// limits that the contract of the VM component allows in a default record and a
+/// pool of 4,096 frames, and passes `check_config`.
+#[test]
+fn the_vm_part_of_the_default_record_passes_its_check() {
+    let bytes = DEFAULT_CAPACITIES.encode();
+    let fields = [256, 256, 4_096, 0].map(u32::to_le_bytes);
+    assert_eq!(bytes[48..64], *fields.as_flattened());
+    let config = check_config(&bytes, 64).expect("a configuration");
+    assert_eq!((config.root_vm_pages(), config.vm_page_cap()), (256, 256));
+}
+
+/// The page pool of the default record and its metadata, carved from the page
+/// ownership table of the 8 GB model after the storage of the object table, the
+/// table pool and the most private pages that a root takes, the 510 of the
+/// record and that of the boot information. The twelve allocations lie one
+/// after the other above the image, so each adds one extent to the four that
+/// are free at boot: of the 160 extents of the table 144 are left, each of which
+/// a further allocation of one page takes.
+#[test]
+fn the_page_pool_and_its_metadata_add_an_extent_each_on_the_8_gb_model() {
+    let config = check_config(&DEFAULT_CAPACITIES.encode(), 64).unwrap();
+    let pool = config.allocations();
+    assert_eq!(pool.map(|allocation| allocation.pages), [4_096, 17]);
+    let holder = |pages, owner| Allocation { pages, owner };
+    let root = [
+        holder(TablePool::pages(64), OWNER_TABLE_POOL),
+        holder(511, OWNER_ROOT_PAGES),
+    ];
+    let mut table = ownership(&map()).unwrap();
+    let mut carve = |allocation: Allocation| {
+        let choice = table.choose(allocation.owner, allocation.pages, 1, LOW)?;
+        table.assign(choice, true).map(|held| held.range)
+    };
+    let mut start = IMAGE.start + IMAGE.size;
+    for allocation in allocations().into_iter().chain(root).chain(pool) {
+        let range = carve(allocation).unwrap();
+        assert_eq!(range.start(), start);
+        start += range.size();
+    }
+    for _ in 0..EXTENTS - 4 - 12 {
+        carve(holder(1, 7)).unwrap();
+    }
+    assert_eq!(carve(holder(1, 7)), Err(OwnershipError::MetadataExhausted));
+}
+
 /// The loading part of the default record holds the provisional values, those
 /// of QEMU virt, and passes the step `Limits` with the 21 tables that the image
 /// of the board leaves to EL0, and with the 14 that the largest image leaves.
-/// The board has no boot bundle yet, so the other facts are 0; its VM part is 0.
+/// The board has no boot bundle yet, so the other facts are 0.
 #[test]
 fn the_loading_part_of_the_default_record_passes_the_step_of_the_limits() {
     let bytes = DEFAULT_CAPACITIES.encode();
-    assert_eq!(bytes[48..64], [0; 16]);
     let words: Vec<u32> = (bytes[64..].as_chunks().0.iter())
         .map(|word| u32::from_le_bytes(*word))
         .collect();

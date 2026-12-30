@@ -28,6 +28,7 @@ related:
   - krepi.kernel.context
   - krepi.kernel.creation
   - krepi.kernel.dispatch
+  - krepi.kernel.kernel-memory
   - krepi.kernel.scheduling
   - krepi.kernel.user-execution
 ---
@@ -38,10 +39,10 @@ related:
 
 The kernel root is the one structure of the core that holds the state which
 the kernel components share: the object table, the capability tables, the
-ASIDs, the table pool, the limits of loading, the saved contexts, the address
-spaces and the records of the waits and calls. An operation that composes
-several components receives it, and lends each component the parts that it works
-on.
+ASIDs, the table pool, the limits of loading, the page pool, the saved
+contexts, the address spaces and the records of the waits and calls. An
+operation that composes several components receives it, and lends each
+component the parts that it works on.
 
 The boot of the root is the first use of it. It creates the root, the first
 process, with its thread: their slots, the limits of the root, its first two
@@ -76,11 +77,11 @@ Their value types are these:
 
 - `RootBoot::new(plan, private_base, bundle_base, committed, now)`: the root
   plan of the boot bundle, the physical bases of the root's private pages and of
-  the bundle, the root's limit of committed VM pages, and the time. The limit of
-  private pages of loaded images is one of the limits of loading that the kernel
-  root holds. The function gives none for a base that
-  is not page aligned, or with which the address of a page of the plan does not
-  fit 64 bits.
+  the bundle, the root's limit of committed VM pages, `root_vm_pages` of the
+  capacity record, and the time. The limit of private pages of loaded images is
+  one of the limits of loading that the kernel root holds. The function gives
+  none for a base that is not page aligned, or with which the address of a page
+  of the plan does not fit 64 bits.
 - `Segments::new(segments, kernel, kernel_base, bits)`: the storage of the
   lower tables that a caller lends for one call, a slice with one `Segment` of
   33 pages for each process slot, and the lower kernel set.
@@ -97,16 +98,19 @@ Their value types are these:
 
 The boot wiring builds the root with `KernelRoot::new` from the object table,
 its capacities and the number of its first pool, the capability tables, the
-ASIDs, the table pool, the limits of loading that the boot accepted and two
-groups of tables, `SlotTables` and `CallTables`,
-each made with its `empty` function. After the end of the boot it calls
-`KernelRoot::first_return(process, cpu)`, which adds the CPU to the CPU record
-of the address space of the process and gives the value of `TTBR0_EL1` and the
-saved context of its thread. These types are in `kernel/src/lib.rs`.
+ASIDs, the table pool, the limits of loading that the boot accepted, the
+[page pool](kernel-memory.md) and two groups of tables, `SlotTables` and
+`CallTables`, each made with its `empty` function. After the end of the boot it
+calls `KernelRoot::first_return(process, cpu)`, which adds the CPU to the CPU
+record of the address space of the process and gives the value of `TTBR0_EL1`
+and the saved context of its thread. These types are in `kernel/src/lib.rs`.
 
 On QEMU virt the boot wiring is the module `root` of the board crate
-`krepi-qemu-virt`, for an image that has built the kernel root:
+`krepi-qemu-virt`:
 
+- `root::page_pool(wired, config, processes)`: carves the page pool and then
+  its metadata after the private pages of the root, and gives the pool, which
+  the image puts into the kernel root.
 - `root::boot(root, buffers, parts, published)`: calls `boot_root`, executes
   each plan and acknowledges it, and gives the root process. `parts` holds the
   memory of the boot, the bundle with its directory and its root plan, and the
@@ -169,8 +173,8 @@ On QEMU virt the boot wiring is the module `root` of the board crate
   copy of the kernel tables.
 - **Kernel root.** `KernelRoot::new` refuses, with `InvalidConfiguration`, an
   object table with more than 255 processes or more than 256 threads, endpoints
-  or notifications; capacities with another number of processes than the object
-  table; and a wrong number of the first pool.
+  or notifications; capacities or a page pool with another number of processes
+  than the object table; and a wrong number of the first pool.
 - **Bounds.** The boot scans the ASIDs, the process pool and the thread pool
   once. Its three write sets have 7, 3 and 1 items. An `acknowledge` changes 1
   item, the last one 2, and gives at most one plan. Nothing is allocated.
@@ -240,7 +244,7 @@ it gives `InvalidConfiguration`.
   need this shape: they run out of memory on a function that lends the whole
   root again and again ([provable
   subset](../../conventions/provable-subset.md#constructs-the-tools-do-not-support)).
-- **Tables behind the root.** The root itself has 5,800 bytes. It borrows two
+- **Tables behind the root.** The root itself has 5,840 bytes. It borrows two
   structures by `&mut`: the context and the process of each thread with the
   address space and the staging record of each process, 496,576 bytes, and the
   records of the waits and calls, 235,536 bytes. The image keeps the root and
@@ -296,9 +300,9 @@ it gives `InvalidConfiguration`.
 - `kernel/src/creation/staging.rs`: the staging record with its cursor and the
   plan of an image, and the writes into the tables of the kernel root. The
   body of `spawn_segment` is part of the [load validation](dispatch.md).
-- `kernel/boards/qemu-virt/src/root.rs`: the boot wiring of QEMU virt, `boot`
-  with the execution of the plans, and `first_return`. The file
-  `kernel/boards/qemu-virt/examples/el0/kernel.rs` of the test images
+- `kernel/boards/qemu-virt/src/root.rs`: the boot wiring of QEMU virt,
+  `page_pool`, `boot` with the execution of the plans, and `first_return`. The
+  file `kernel/boards/qemu-virt/examples/el0/kernel.rs` of the test images
   `root-boot`, `dispatch` and `creation` builds the kernel root and calls
   `boot`.
 
@@ -362,11 +366,8 @@ it gives `InvalidConfiguration`.
 - Only the test images `root-boot`, `dispatch` and `creation` of
   QEMU virt boot their root through the feature. The default images
   boot no root, and the Raspberry Pi 5 has no boot wiring for it.
-- The boot wiring passes a constant as the root's limit of committed VM pages,
-  256, which stands for `root_vm_pages` of the [VM
-  part](../../domains/memory/vm/contract.md#configuration-and-the-page-pool) of
-  the capacity record until that part has code (planned). The limit of private
-  pages of loaded images is `root_private_pages` of the [loading
+- The limit of private pages of loaded images is `root_private_pages` of the
+  [loading
   part](../../domains/runtime-sdk/dispatch/contract.md#loading-configuration);
   its default, 510, is provisional.
 - The boot information names no capability yet: its capability table is empty.

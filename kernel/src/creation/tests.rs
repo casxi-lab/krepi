@@ -31,7 +31,7 @@ use crate::objects::{
 };
 use crate::page_tables::{ENTRIES, Kind};
 use crate::waits::WaitCopies;
-use crate::{CallTables, SlotTables};
+use crate::{CallTables, SlotTables, vm};
 use std::boxed::Box;
 use std::format;
 use std::string::String;
@@ -70,12 +70,13 @@ pub(crate) const THREAD: ObjectRef = ObjectRef {
 
 /// The physical bases of the pool of the lower kernel set, of the private
 /// allocation, of the boot bundle, of the table pool and of the segment of
-/// process slot 3 in it, and the physical width.
+/// process slot 3 in it, and of the page pool, and the physical width.
 const KERNEL: u64 = 0x4000_0000;
 const PRIVATE: u64 = 0x5000_0000;
 const BUNDLE: u64 = 0x6000_0000;
 pub(crate) const SEGMENTS: u64 = 0x8000_0000;
 const SEGMENT: u64 = SEGMENTS + 3 * 0x2_1000;
+const FRAMES: u64 = 0x9000_0000;
 const BITS: u8 = 40;
 
 /// The entry of the root, the start of its RX segment.
@@ -246,6 +247,7 @@ impl Fixture {
             device_grants: pool(grants),
             capability_tables: entries,
         };
+        let words = std::vec![0; 4 * 64 + 2 * processes as usize].leak();
         let root = KernelRoot::new(
             ObjectTable::new(capacities, POOL, storage).expect("the object table"),
             capacities,
@@ -254,6 +256,7 @@ impl Fixture {
             Asids::new(processes, 255).expect("the ASIDs"),
             TablePool::new(SEGMENTS, processes),
             LIMITS,
+            vm::Pool::new(FRAMES, 64, words, processes),
             leaked(|| const { SlotTables::empty() }),
             leaked(|| const { CallTables::empty() }),
         );

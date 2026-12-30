@@ -29,8 +29,8 @@ build on the specifications of the
 [objects](../../objects-capabilities/objects/specification.md) and
 [page-tables](../page-tables/specification.md) components
 ([Dependencies](#dependencies)). The [proof path](proof.md) plans the proof of
-the code against this specification, as the planned target `vm`. No function of
-the module `vm` exists yet: every entry below is planned.
+the code against this specification, as the planned target `vm`. Of the entries
+below, `check_config` and those of `Pool` have code; the others are planned.
 
 This page describes the modules of the state machine: the window, the
 protections, the errors and the plans; the VM part of the capacity record; the
@@ -1167,7 +1167,8 @@ column names. The carriers are these:
   and board assembly, the kernel boot and initialization code and the unsafe
   sites, by release 0.2.
 - **The host tests** and **the QEMU tests**: those of the [testing
-  obligations](contract.md#testing-obligations) (planned).
+  obligations](contract.md#testing-obligations), of which the host tests of the
+  configuration and of the pool exist and the others are planned.
 
 "The orders" are the five witnesses `<entry>ErrorOrder`.
 

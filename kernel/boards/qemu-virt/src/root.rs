@@ -1,10 +1,11 @@
 //! The boot of the root on QEMU virt: the steps of the first process that
 //! the address-space and creation contracts give the boot wiring. They are
-//! the carving of the table pool and of the root's private allocation, the
-//! calls of the module `creation` of the core with the execution of the plans
-//! that it gives, the copy of the file bytes of the RW segments and of the
-//! boot information into the private pages, the publication of the code of the
-//! RX segments, and what the first return to EL0 loads.
+//! the carving of the table pool, of the root's private allocation and of the
+//! page pool with its metadata, the calls of the module `creation` of the core
+//! with the execution of the plans that it gives, the copy of the file bytes of
+//! the RW segments and of the boot information into the private pages, the
+//! publication of the code of the RX segments, and what the first return to EL0
+//! loads.
 //!
 //! Feature: krepi.kernel.user-execution
 //! Feature: krepi.kernel.root
@@ -32,9 +33,10 @@ use krepi_kernel::address_space::{
 };
 use krepi_kernel::capabilities::CapabilityError;
 use krepi_kernel::context::Bounds;
-use krepi_kernel::creation::{CreationError, Process};
+use krepi_kernel::creation::{CreationError, Process, RootBoot};
 use krepi_kernel::dispatch::{self, Cpu, ReturnPlan, Transition};
 use krepi_kernel::page_tables::{Kind, OwnershipError, PhysRange, TableError, direct_address};
+use krepi_kernel::vm::Config;
 use krepi_kernel::{FirstReturn, KernelRoot};
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use {
@@ -43,8 +45,10 @@ use {
     krepi_arch::{cache, cpu, mmu, percpu},
     krepi_kernel::{
         address_space::{BootInfo, OWNER_ROOT_PAGES, OWNER_TABLE_POOL},
-        creation::{self, Buffers, RootBoot, Segment, Segments, Step},
-        page_tables::{Direction, KERNEL_TABLES, Placement},
+        creation::{self, Buffers, Segment, Segments, Step},
+        objects::Allocation,
+        page_tables::KERNEL_TABLES,
+        vm,
     },
 };
 
@@ -53,11 +57,6 @@ mod tests;
 
 /// A page, 4 KiB.
 const PAGE_SIZE: u64 = 0x1000;
-
-/// The root's limit of committed VM pages, the least that the default record
-/// of a board is to give, until the boot takes it from `root_vm_pages` of the
-/// VM part of the capacity record.
-pub const COMMITTED_PAGES: u64 = 256;
 
 /// The copy of the file bytes of one RW segment of the root into the first
 /// of its private pages.
@@ -331,11 +330,10 @@ fn checked(first: FirstReturn<'_>, deadline: u64) -> Transition<'_> {
 
 /// Carves the table pool of `processes` process slots and then the private
 /// allocation of the root plan `plan` from the page ownership table of
-/// `wired`, and returns the two ranges in this order. Each is carved in one
-/// step of zeroing before publication: `choose` with its owner identity,
-/// `OWNER_TABLE_POOL` or `OWNER_ROOT_PAGES`, at an alignment of one page and
-/// the low placement without a window, the zeroing of the pages through the
-/// direct map, and `assign`.
+/// `wired`, with the owner identities `OWNER_TABLE_POOL` and
+/// `OWNER_ROOT_PAGES`, and returns the two ranges in this order. Each is carved
+/// in one step of zeroing before publication, as `object_table::carve_pages`
+/// states, with the zeroing of the pages through the direct map.
 ///
 /// # Panics
 ///
@@ -349,28 +347,100 @@ fn checked(first: FirstReturn<'_>, deadline: u64) -> Transition<'_> {
 /// the table are used by nothing else.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub unsafe fn carve_storage(wired: &mut Wired, processes: u32, plan: &RootPlan) -> [PhysRange; 2] {
-    let mut take = |owner, pages| {
-        let low = Placement {
-            direction: Direction::Low,
-            window: None,
-        };
-        let choice = match wired.ownership.choose(owner, pages, 1, low) {
-            Ok(choice) => choice,
-            Err(error) => stop_ownership(error),
-        };
-        // SAFETY: the MMU is on with the direct map, which maps the usable
-        // ranges `ReadWrite`, as the caller vouches; the chosen pages are
-        // free pages of the table, which lie in those ranges and which
-        // nothing uses until `assign` publishes them. `zero_frames` writes
-        // every byte of a range that the direct map maps.
-        unsafe { mmu::zero_frames(choice.range()) };
-        match wired.ownership.assign(choice, true) {
-            Ok(allocation) => allocation.range,
-            Err(error) => stop_ownership(error),
-        }
-    };
-    let table_pool = take(OWNER_TABLE_POOL, TablePool::pages(processes));
-    [table_pool, take(OWNER_ROOT_PAGES, plan.private_pages())]
+    let allocations = [
+        Allocation {
+            pages: TablePool::pages(processes),
+            owner: OWNER_TABLE_POOL,
+        },
+        Allocation {
+            pages: plan.private_pages(),
+            owner: OWNER_ROOT_PAGES,
+        },
+    ];
+    // SAFETY: the MMU is on with the direct map, which maps the usable ranges
+    // `ReadWrite`, as the caller vouches; `carve_pages` gives free pages of the
+    // table, which lie in those ranges and which nothing uses until `assign`
+    // publishes them. `zero_frames` writes every byte of a range that the direct
+    // map maps.
+    let zero = |range| unsafe { mmu::zero_frames(range) };
+    object_table::carve_pages(wired.ownership, &allocations, zero)
+        .unwrap_or_else(|error| stop_ownership(error))
+}
+
+/// Carves the page pool of `config` and then the metadata of its frames from
+/// the page ownership table of `wired`, as [`carve_storage`] carves its two
+/// ranges, with the owner identities that `config` gives, and builds the pool,
+/// with a chain for each of `processes` process slots, on them.
+///
+/// # Panics
+///
+/// Panics as [`stop_ownership`] does with the error of the table, with
+/// `frame metadata unmapped` when the direct map lacks the metadata, and as
+/// `vm::Pool::new` does when the metadata, sized for the process capacity with
+/// which `config` was checked, has no room for `processes` slots.
+///
+/// # Safety
+///
+/// It is called once, on the boot CPU, after [`carve_storage`] on the table of
+/// `wired`, with the MMU on and the direct map, which maps every usable range
+/// `ReadWrite`; the free pages of the table are used by nothing else.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+pub unsafe fn page_pool(wired: &mut Wired, config: &Config, processes: u32) -> vm::Pool<'static> {
+    // SAFETY: as in `carve_storage`, whose caller vouches for the same.
+    let zero = |range| unsafe { mmu::zero_frames(range) };
+    let [frames, metadata] =
+        object_table::carve_pages(wired.ownership, &config.allocations(), zero)
+            .unwrap_or_else(|error| stop_ownership(error));
+    // SAFETY: the MMU is on with the direct map; the pages were just carved and
+    // zeroed for the metadata, and this is the one call for them.
+    let metadata = unsafe { frame_metadata(metadata) };
+    vm::Pool::new(frames.start(), config.pool_pages(), metadata, processes)
+}
+
+/// The words of the frame metadata on `range`, 1,024 for each page, formed
+/// through the direct map.
+///
+/// # Panics
+///
+/// Panics with `frame metadata unmapped` when the direct map lacks the range.
+///
+/// # Safety
+///
+/// The MMU is on with the direct map, which maps `range` `ReadWrite`; `range`
+/// is whole pages, which the page ownership table holds for the frame metadata,
+/// zeroed; nothing else uses them, and the function is called once for them.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+unsafe fn frame_metadata(range: PhysRange) -> &'static mut [u32] {
+    let address = direct_address(range).unwrap_or_else(|| panic!("frame metadata unmapped"));
+    let count = range.size() as usize / size_of::<u32>();
+    // SAFETY: `address` is the start of the pages in the direct map, which maps
+    // the whole range there `ReadWrite` for the life of the kernel, and it is
+    // aligned to a page, more than a word needs. The words fill the range. The
+    // pages are zeroed, and any bytes are a value of a word. The slice is the
+    // one reference to them, as nothing else uses them and the caller calls
+    // once. They belong to no allocation of the Rust program, so the pointer
+    // needs the provenance of none.
+    unsafe { slice::from_raw_parts_mut(ptr::with_exposed_provenance_mut(address as usize), count) }
+}
+
+/// The arguments of the boot of the root of `plan` at the time `now`, with its
+/// private pages from `private` and the bundle from `bundle`, both physical;
+/// the root's limit of committed VM pages is `root_vm_pages` of `config`.
+///
+/// # Panics
+///
+/// Panics with `root pages misaligned` when a physical base is off a page
+/// boundary or a page of the plan lies beyond 64 bits.
+pub fn root_boot(
+    plan: &RootPlan,
+    config: &Config,
+    private: u64,
+    bundle: u64,
+    now: u64,
+) -> RootBoot {
+    let committed = u64::from(config.root_vm_pages());
+    RootBoot::new(*plan, private, bundle, committed, now)
+        .unwrap_or_else(|| panic!("root pages misaligned"))
 }
 
 /// Copies, through the direct map, the file bytes of each RW segment of
@@ -470,6 +540,8 @@ pub struct Parts<'b> {
     pub directory: &'b Directory<'b>,
     /// The root plan.
     pub plan: &'b RootPlan,
+    /// The VM part of the capacity record.
+    pub config: &'b Config,
     /// The boot bundle.
     pub bundle: &'b [u8],
     /// The table pool and the private allocation, as [`carve_storage`] gives
@@ -483,10 +555,9 @@ pub struct Parts<'b> {
 ///
 /// # Panics
 ///
-/// Panics as [`stop_creation`] does at the first error of the core, with
-/// `root pages misaligned` when a physical base is off a page boundary or a
-/// page of the plan lies beyond 64 bits, with `per-CPU record missing` before
-/// `percpu::install`, and as its steps do.
+/// Panics as [`stop_creation`] does at the first error of the core, as
+/// [`root_boot`] does, with `per-CPU record missing` before `percpu::install`,
+/// and as its steps do.
 ///
 /// # Safety
 ///
@@ -505,8 +576,7 @@ pub unsafe fn boot(
     let (wired, plan, [pool, private]) = (parts.wired, parts.plan, parts.storage);
     let (private_base, bundle_base) = (private.start(), wired.bundle.start);
     let now = cpu::virtual_counter();
-    let boot = RootBoot::new(*plan, private_base, bundle_base, COMMITTED_PAGES, now);
-    let boot = boot.unwrap_or_else(|| panic!("root pages misaligned"));
+    let boot = root_boot(plan, parts.config, private_base, bundle_base, now);
     let lend = || {
         // SAFETY: the pool is the carved one, as the caller vouches. Each call
         // of the core gets a slice of its own and gives back at most a plan

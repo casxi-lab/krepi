@@ -218,14 +218,14 @@ a second gives `QuotaExceeded` before any write.
 - `kernel/src/objects/quota.rs`: the seven entries of `QuotaRecord`.
 - `kernel/src/objects/write_set.rs`: `stage`, `commit` and `discard`.
 - `kernel/boards/qemu-virt/src/object_table.rs`: the default record of
-  QEMU virt with its encoding, the free pages that the checks take, the
-  carving of the eight allocations in their order, each by `choose`, the
-  zeroing through the direct map and `assign`, and the stop of the boot on
-  an error; `kernel/boards/qemu-virt/src/main.rs`: `image::object_storage`,
-  which forms the slices of the carved storage, and the call of
-  `ObjectTable::new` in `kernel_main`, after `Tables::new` of the
-  [capabilities](capabilities.md) has written the entries of the capability
-  tables.
+  QEMU virt with its encoding, the checks in their order, that of the VM part
+  first, the free pages that they take, the carving of the eight allocations in
+  their order, each by `choose`, the zeroing through the direct map and
+  `assign`, and the stop of the boot on an error;
+  `kernel/boards/qemu-virt/src/main.rs`: `image::object_storage`, which forms
+  the slices of the carved storage, and the call of `ObjectTable::new` in
+  `kernel_main`, after `Tables::new` of the [capabilities](capabilities.md) has
+  written the entries of the capability tables.
 - `kernel/boards/pi5/src/object_wiring.rs` and
   `kernel/boards/pi5/src/main.rs`: the same for the Raspberry Pi 5, with
   the CPU profile of the board and the page ownership table of the kernel
@@ -332,10 +332,10 @@ a second gives `QuotaExceeded` before any write.
 
 - The boards carve the storage and build the table only with their
   default records: the boot wiring stops on a boot bundle that holds a
-  record. The VM part of the record and of the carving is not implemented,
-  so the checks take no pages for the page pool. The loading part of the
-  record is checked on QEMU virt alone
-  ([load validation](dispatch.md)).
+  record. The VM part of the record and its loading part
+  ([load validation](dispatch.md)) are checked on QEMU virt alone, where
+  check 5 counts the page pool and its metadata, which only an image that
+  boots a root carves ([kernel memory](kernel-memory.md)).
 - The boot wiring of QEMU virt reads the CPUs with the profile of the
   runner's machine, PSCI over HVC with one, two or four CPUs; on a machine
   with another CPU count or conduit it stops the boot with

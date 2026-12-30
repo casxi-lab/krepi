@@ -15,6 +15,9 @@ modules:
   - kernel/src/page_tables/range.rs
   - kernel/src/page_tables/walk.rs
   - kernel/src/page_tables/write.rs
+  - kernel/src/vm.rs
+  - kernel/src/vm/pool.rs
+  - kernel/arch/src/frames.rs
   - kernel/arch/src/mmu.rs
   - kernel/boards/qemu-virt/src/boot_memory.rs
   - kernel/boards/qemu-virt/src/main.rs
@@ -32,6 +35,11 @@ tests:
   - kernel/src/page_tables/tests/plans.rs
   - kernel/src/page_tables/tests/reservations.rs
   - kernel/src/page_tables/tests/results.rs
+  - kernel/src/vm/tests.rs
+  - kernel/src/vm/tests/config.rs
+  - kernel/src/vm/tests/model.rs
+  - kernel/src/vm/tests/pool.rs
+  - kernel/arch/src/frames.rs
   - kernel/arch/src/mmu/tests.rs
   - kernel/boards/qemu-virt/src/boot_memory/tests.rs
 suites:
@@ -69,6 +77,7 @@ theorems:
   - Krepi.Proofs.PageTables.Refinement.Ownership.ownershipValidate
   - Krepi.Proofs.PageTables.Refinement.Ownership.ownershipStats
 related:
+  - krepi.kernel.root
   - krepi.platform.device-tree
   - krepi.platform.qemu-virt-boot
 ---
@@ -102,6 +111,17 @@ ownership table of the kernel root from the boot memory map of the
 hand-over. The feature does not manage the address spaces of processes,
 their ASIDs, VM objects or the authority to map device registers, and it
 never changes the direct map after boot.
+
+The module `vm` of the core holds the page pool, the frames in one range of
+RAM from which the private pages of the images of child processes are to
+come. The VM part of the capacity record gives their number. The boot of
+QEMU virt checks that part, and an image that boots a root carves the pool
+with its metadata and puts it into the [kernel root](root.md). No operation
+takes a frame yet: the commit of a child, which is to take them, is planned,
+and so are the operations on the private memory of a process. The adapter
+`frames` of `krepi-arch` copies bytes of the boot bundle into a frame; so far
+only a test image calls it. The boot of the Raspberry Pi 5 neither checks the
+VM part nor carves a pool (planned).
 
 ## Interface
 
@@ -154,6 +174,21 @@ never changes the direct map after boot.
   - `zero_frames(range)`, `unsafe`, which zeroes a physical range through
     the direct map, and `physical_width()`, the physical address size of
     the CPU from `ID_AA64MMFR0_EL1`, or none.
+- **Page pool.** The items of `krepi_kernel::vm`, rows of the
+  [entry table of the VM
+  contract](../../domains/memory/vm/contract.md#entry-points):
+  - `check_config(record, processes)`, which gives a `Config` or
+    `InvalidConfiguration`. A `Config` gives `root_vm_pages`, `vm_page_cap`,
+    `pool_pages` and `allocations`, the pages and the owner identities of the
+    pool and of its metadata;
+  - `Pool::new(base, pages, metadata, processes)`, the pool on the carved
+    storage;
+  - `Pool::free()`, `take(objects, process)` and `next(frame)`, which are
+    `pub(crate)`: the number of the free frames, a frame for a process, and
+    the frame after a frame on the chain of its process;
+  - `FramePlan::Copy`, an offset in the boot bundle, a frame and a number of
+    bytes, which `krepi_arch::frames::apply(plan, bundle)`, `unsafe`,
+    executes.
 - **Boot wiring.** `krepi_qemu_virt::boot_memory::wire(tree)`, `unsafe`,
   which the QEMU virt images call once on the boot CPU with the MMU off and
   which returns `Wired`: the span of the tree, the link symbols, the
@@ -235,6 +270,24 @@ never changes the direct map after boot.
   any attempt, and a dropped reservation keeps its pages held. A release,
   a cancel or a publication by another owner, at another arena, twice or
   with a stale receipt is refused and changes nothing.
+- **VM part.** `check_config` refuses a record of fewer than 64 bytes, a limit,
+  a cap or a pool of 0 pages, a pool of more than 4,194,304 pages and a
+  reserved field that is not 0. The boot of QEMU virt makes this check before
+  those of the object part, whose check 5 then counts the pages of the pool and
+  of its metadata, and a refused part stops it with `vm: InvalidConfiguration`.
+- **Page pool.** A frame is free or held by one process. In a new pool every
+  frame is free and the lowest is on top. `take` links the top frame at the
+  head of the chain of the process; it refuses a reference that does not
+  resolve and an empty pool (`OutOfPages`), and then changes nothing. `next`
+  leads along a chain away from its head, so against the order of the takes,
+  and gives none at the end, for a free frame and for an address that is not
+  that of a frame. Nothing returns a frame yet (planned). `Pool::new` panics on
+  metadata that is too short.
+- **Copy into a frame.** `apply` of the adapter `frames` writes the bytes of
+  the plan from the start of the frame, through the direct map, and no other
+  byte. Before the first byte it panics for more bytes than a page, for a frame
+  that is not aligned to a page or has no direct address, and for bytes beyond
+  the bundle.
 - **Bounds.** The pool of the direct map holds 80 tables, the lower kernel
   set 32, and the page ownership table of the kernel root 160 extents and
   132 exclusion records over at most 32 banks; a request beyond them fails
@@ -396,6 +449,10 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   zeroing and an assignment, so that no callback runs inside the table and
   a failed zeroing changes nothing. Generations only grow, so a stale
   receipt is always refused.
+- The metadata of the page pool, 16 bytes for each frame and 8 for each process
+  slot, is not in the frames, which are zero while they are free. It links a
+  chain in both directions, so that a frame can leave it anywhere without a
+  walk: the return of a frame (planned) needs no other layout.
 - The code follows the
   [provable Rust subset](../../conventions/provable-subset.md) in the code
   shapes of the [proof path](../../domains/memory/page-tables/proof.md): a
@@ -471,6 +528,14 @@ unchanged. The page `0x8000` of the process, mapped into the target as
 - `kernel/src/page_tables/ownership/receipts.rs`: `validate`, `release`,
   `publish`, `cancel`, `Reservation::initialized` and the merge of freed
   extents with their neighbours.
+- `kernel/src/vm.rs`: the constants, `check_config` with `Config`, `FramePlan`,
+  the type `Pool` and the assertion that it is not `Clone`; and
+  `kernel/src/vm/pool.rs`: the entries of `Pool` with the words of its
+  metadata.
+- `kernel/arch/src/frames.rs`: `apply`, the copy into a frame. The pool is
+  carved by `page_pool` of the module `root` of the QEMU virt board crate
+  ([kernel root](root.md)), and the record is checked by the wiring of the
+  [object table](object-table.md).
 - `kernel/arch/src/mmu.rs`: the adapter, with the trait `Plan` and its
   implementations, `WriteSteps`, `Pool`, `apply` with the stores, the
   barriers and the invalidations of the steps, `enable`, `zero_frames`,
@@ -503,13 +568,25 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   above them; the examples above; and the results test, which compares
   every output of the vector file with its expected output. They establish
   the rules on tables in host memory, not a CPU walking them.
+- **Host, the page pool.** The tests of the module `vm` try each check of the
+  VM part at its limit and one beyond, compare every word of the metadata after
+  the construction and after takes, and run random takes of four processes
+  against a model of its own. Those of the board crates check the VM part of
+  both default records; on QEMU virt also the place of the check, check 5 at
+  its limit, the step `carve_pages` after the pages of the root and the stop
+  when the page ownership table has no range or no extent; and on the 8 GB model
+  of the Raspberry Pi 5 that the pool and its metadata add one extent each.
+  Those of the adapter `frames` try each refusal of a copy. No vector of the VM
+  contract is replayed yet (planned).
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
-  the four compile-fail cases of the module below `kernel/compile-fail/`: a
+  the four compile-fail cases of the module `page_tables` below
+  `kernel/compile-fail/`: a
   `PhysRange` written without `PhysRange::new`, which its private fields
   refuse; a set that derives `Clone`, which the assertion of the module
   refuses; a map into the source of a copy while its plan lives, which the
   borrow refuses; and an upper set given to `kernel_map`, which its type
-  refuses.
+  refuses. Three more are of the module `vm`: a `Config` and a `Pool` written
+  in another module, and a `Pool` that derives `Clone`.
 - **QEMU and board.** The cases `kernel-memory` and `boot-memory` of the
   QEMU boot suite, which `cargo xtask qemu-boot` runs in a job of its own
   in the `check` workflow of CI and the suite `qemu-boot` of
@@ -522,11 +599,13 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   the last page of the tree and of the first page of the image through the
   direct map and for a read of the guard, a permission fault for a write to
   the read-only data, and an instruction abort with a permission fault at
-  level 2 for a branch to a page of the direct map; and twelve self-checks,
+  level 2 for a branch to a page of the direct map; and thirteen self-checks,
   the six edge pages of the usable ranges written, zeroed by `zero_frames`
   and read back through the direct map, which translates each to its
-  physical address as Normal memory, the five faults, and the `Device`
-  attribute of the console, through which every later record goes.
+  physical address as Normal memory, the five faults, the `Device`
+  attribute of the console, through which every later record goes, and the
+  copy of bytes into a frame by a frame plan, of a whole page and of 1,001
+  bytes, with the rest of the frame and the pages next to it unchanged.
   `boot-memory` runs three times, with identical transcripts whose counts
   of the tables, blocks and pages of the two plans equal those that the
   suite computes from the contract, the runner's RAM, the link symbols of
@@ -548,8 +627,13 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   proofs reject. The results that the host tests write are compared line
   by line with the replay of the specification by
   `cargo xtask formal vectors`.
-- **Unverified.** The bank shapes of the 1, 2, 4 and 16 GB models, which
-  the tests take from the ranges that the fdt contract infers; the tables
+  The code of the page pool has no proof: its target `vm` is planned
+  ([proof path](../../domains/memory/vm/proof.md)).
+- **Unverified.** The page pool in a running kernel, which `page_pool` of the
+  module `root` carves in the images that boot a root: no test reads what it
+  carves or checks its place in the boot, and nothing takes a frame yet; the
+  copy into a frame on a board; the bank shapes of the 1, 2, 4 and 16 GB models,
+  which the tests take from the ranges that the fdt contract infers; the tables
   on a Raspberry Pi 5 and with the caches on; the ordering that the
   barriers give on several CPUs; the panic of `apply` on a step outside its
   pool and the panics of the boot wiring, which no test takes; and the
@@ -575,6 +659,9 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   no block is split or merged.
 - One CPU: the acknowledgement of a TLB invalidation by the other CPUs is
   not covered.
+- The default pool of 4,096 frames, 16 MiB, is a provisional value.
+- The cap of committed VM pages of a process, `vm_page_cap`, is checked at boot
+  and enforced by no operation yet (planned).
 - The modules of the core that take pages and fill the tables of address
   spaces are planned, so the entries that only they call have no caller
   yet.

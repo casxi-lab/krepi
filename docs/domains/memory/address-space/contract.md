@@ -667,8 +667,8 @@ by the module named:
    images, by the rule of the
    [creation](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)
    component. The boot wiring then carves the page pool and the frame metadata
-   of the [VM](../vm/contract.md#configuration-and-the-page-pool) component
-   (planned), before step 3.
+   of the [VM](../vm/contract.md#configuration-and-the-page-pool) component,
+   before step 3.
 3. The module `creation` creates the root's process and thread, by its
    [boot of the root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root),
    takes the first ASID with `Asids::choose` and
@@ -728,14 +728,12 @@ working copies of the dispatch one of that module, since the first return
 abandons the boot stack. The slice of the segments is formed from the carved
 pool through the direct map, anew for each call. The order follows the data: the
 image gives the root plan before it carves storage, since the carving takes the
-number of the root's private pages, and it writes the EL0 controls before the
-boot of the root. The root's limit of private pages of loaded images is
+number of the root's private pages; it builds the kernel root, which holds the
+page pool, after step 2; and it writes the EL0 controls before the boot of the
+root. The root's limit of private pages of loaded images is
 `root_private_pages` of the loading part of the capacity record, which the
-kernel root holds. In place of the value that the VM part is to give, the
-boot wiring passes 256 as the root's limit of committed VM pages, the least
-that the default record of a board is to give
-([configuration](../vm/contract.md#configuration-and-the-page-pool))
-(planned).
+kernel root holds, and its limit of committed VM pages `root_vm_pages` of the
+VM part ([configuration](../vm/contract.md#configuration-and-the-page-pool)).
 
 The test images `el0-processes`, `asid-reuse`, `context-switch`,
 `context-validate` and `budget-schedule` do not call `creation`, whose

@@ -137,7 +137,7 @@ entry, which no register of the call carries.
 | `creation::spawn_commit` (planned), with the value type `creation::Step` | Write entry on the copies of a write set, host-testable; gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_commit` (planned) | `spawn_commit` | [Rights](#rights), [Child processes](#child-processes), [Initial capabilities](#initial-capabilities), [Quotas and admission](#quotas-and-admission), [Capabilities of new objects](#capabilities-of-new-objects) |
 | `creation::spawn_abort` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `spawn_abort` | `spawn_abort` | [Child processes](#child-processes) |
 | `creation::acknowledge` | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that a commit gave, for the caller whose staging record holds the cursor; the boot wiring, after it has executed a plan of the boot of the root | None | [Child processes](#child-processes), [The boot of the root](#the-boot-of-the-root) |
-| `creation::boot_root`, with the value types `creation::Buffers`, `Segment`, `Segments`, `RootBoot` and `Process` | Write entry on the copies of a write set, host-testable; gives plans | The boot wiring, once, after it has built the kernel root, with the page pool (planned) in it, and before the first return of the root | None | [The boot of the root](#the-boot-of-the-root) |
+| `creation::boot_root`, with the value types `creation::Buffers`, `Segment`, `Segments`, `RootBoot` and `Process` | Write entry on the copies of a write set, host-testable; gives plans | The boot wiring, once, after it has built the kernel root, with the page pool in it, and before the first return of the root | None | [The boot of the root](#the-boot-of-the-root) |
 
 ## Extractability
 
@@ -203,28 +203,28 @@ not to `waits`: a new notification already has its initial state
   of the module order. Its fields are `pub(crate)`: the object table, the
   capacities of the record and the number of the first pool, the capability
   tables, the ASID allocator, the table pool, the limits of loading that the
-  boot accepted, and two groups of tables that it borrows by `&mut`.
-  `SlotTables` holds one row for each thread slot, the
+  boot accepted, the page pool, and two groups of tables that it borrows by
+  `&mut`. `SlotTables` holds one row for each thread slot, the
   saved context and the process of the thread, and one for each process
   slot, the record of the address space and the staging record; `CallTables`
   holds the records of the modules `ipc` and `waits`. The ledger, the
   scheduler record, the write-set buffer and the copies of each CPU are not
   in it, nor are the page ownership table and the storage of the lower
   tables, which the boot wiring keeps. The groups have room for 256 threads,
-  endpoints and notifications each and for 255 processes. The root has 5,800
+  endpoints and notifications each and for 255 processes. The root has 5,840
   bytes, `SlotTables` 496,576, of which a staging record has 1,064, and
   `CallTables` 235,536; the tests of the crate root assert each of these
   sizes. `KernelRoot::new`
   refuses an object table with more of any of them, or with another number
-  of processes than the capacities that it is given, or another number of
-  its first pool than the one given (`InvalidConfiguration` of the objects
-  component). That the other capacities are those of the table is the duty
-  of the boot wiring, which builds both from one checked record.
-  `KernelRoot::new`, `SlotTables::empty` and `CallTables::empty` are `pub`,
-  for the boot wiring, and are no entries of this component: they apply no
-  rule of this page, and [Open obligations](#open-obligations) lists their
-  file. The three types are neither `Clone` nor `Copy`
-  ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)).
+  of processes than the capacities or the page pool that it is given, or
+  another number of its first pool than the one given (`InvalidConfiguration`
+  of the objects component). That the other capacities are those of the table
+  is the duty of the boot wiring, which builds both from one checked record.
+  `KernelRoot::new`, `SlotTables::empty` and `CallTables::empty` are `pub`, for
+  the boot wiring, and are no entries of this component: they apply no rule of
+  this page, and [Open obligations](#open-obligations) lists their file. The
+  three types are neither `Clone` nor `Copy` ([rule
+  6](../../../conventions/provable-subset.md#6-compile-time-guards)).
 - **No hardware action.** The module touches no register, writes no frame
   and defines no callback for a hardware action: every change of a table
   and of the bytes of a frame is a plan that the architecture crate
@@ -956,15 +956,15 @@ follow it; the boot wiring makes the others. It is the boot of the root that
 the entry tables of the objects, capabilities, budget-ledger and scheduler
 components name, and not an operation of the ABI. The boot wiring calls it
 once, after it has checked the directory and the capacity record, the object
-part and the loading part and, planned, the VM part among them, carved the
-storage of the objects component, the table pool, the root's private
-allocation and, planned, the page pool with its metadata, and built the
-object table, the capability tables, the ASID allocator, the ledger and the
-run queues of the boot CPU and the kernel root, with the limits of loading in
-it and, planned, the page pool. The module `root` of the board crate of QEMU
-virt makes these calls and executes the plans, for the test images `root-boot`,
-`dispatch` and `creation`; the default images do not boot the root yet, and the
-board crate of the Raspberry Pi 5 has no such wiring (planned).
+part, the VM part and the loading part among them, carved the storage of the
+objects component, the table pool, the root's private allocation and the page
+pool with its metadata, and built the object table, the capability tables, the
+ASID allocator, the ledger and the run queues of the boot CPU and the kernel
+root, with the limits of loading and the page pool in it. The module `root` of
+the board crate of QEMU virt makes these calls and executes the plans, for the
+test images `root-boot`, `dispatch` and `creation`; the default images do not
+boot the root yet, and the board crate of the Raspberry Pi 5 has no such wiring
+(planned).
 
 - **Arguments.** The kernel root; the budget ledger, the scheduler record
   and the write-set buffer with its audit counters, all three of the boot
@@ -976,11 +976,9 @@ board crate of the Raspberry Pi 5 has no such wiring (planned).
   component are those that the kernel root holds, and so is the root's limit
   of private pages of loaded images, `root_private_pages` of the
   [loading part](../../runtime-sdk/dispatch/contract.md#loading-configuration).
-  The limit of committed VM pages is to be `root_vm_pages`, which the
-  `Config` of the VM part gives
-  ([configuration](../../memory/vm/contract.md#configuration-and-the-page-pool))
-  (planned); until the capacity record has a value for that part, the caller
-  passes a constant.
+  The limit of committed VM pages is `root_vm_pages`, which the `Config` of
+  the VM part gives
+  ([configuration](../../memory/vm/contract.md#configuration-and-the-page-pool)).
 - **Check.** Every check comes before the first write, in this order:
   1. `capability_slots` is at least 2, so that the table of the root holds
      its fixed slots (`RootSlots`); when the device-authority rules give the
@@ -1565,7 +1563,9 @@ the child.
 - QEMU tests on QEMU virt, from EL0: the root creates endpoints
   and notifications until its limit refuses the next; the counts
   of the pools show each object, none after a refusal, and the
-  start again after three rounds in which each is closed. With
+  start again after three rounds in which each is closed. The begin of a
+  child is refused without CREATE and beyond the limit of the root, which then
+  stages the child from an image of the boot bundle and discards it. With
   `spawn_commit` (planned) it creates a child from an image of the
   boot bundle with a grant of SEND on an endpoint of its own; the child
   runs its entry, calls that endpoint for its start information, reads its

@@ -1,4 +1,4 @@
-//! The tests of the case whose root creates endpoints and notifications: its
+//! The tests of the case whose root creates objects and stages a child: its
 //! records in their order, each self-check with no failure, and its end by the
 //! program.
 //!
@@ -7,13 +7,16 @@
 use super::*;
 
 /// The self-checks of the program in their order, and that of the image.
-const NAMES: [&str; 7] = [
+const NAMES: [&str; 10] = [
     "created",
     "denied",
     "quota",
     "occupied",
     "rounds",
     "staging",
+    "child-denied",
+    "child-quota",
+    "child-staging",
     "stack-depth",
 ];
 

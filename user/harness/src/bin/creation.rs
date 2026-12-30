@@ -1,17 +1,19 @@
 //! The root program of the test image of the creation operations: it creates
-//! endpoints and notifications at EL0 and has the staging of a child refused, with
-//! the numbers and the statuses of `krepi-abi`.
+//! endpoints and notifications at EL0 and stages a child from an image of its boot
+//! bundle, with the numbers and the statuses of `krepi-abi`.
 //!
 //! Feature: krepi.kernel.creation
 //!
 //! Its self-checks `created`, `denied`, `quota`, `occupied` and `rounds` are each
 //! about one case, for an endpoint from bit 0 on and for a notification from bit
-//! 32 on, a bit for each step; `staging` is about the staging calls. The functions
-//! give the steps in the order of their bits. The steps compare the counts of the
-//! four pools, which the image gives, with those that they expect, and each case
-//! closes what it has made. Every slot of the table is free before the first case
-//! that names it, so its first handle has the generation 1. After its self-checks
-//! the program ends the case.
+//! 32 on, a bit for each step; `staging` is about the staging calls while nothing
+//! is staged, and `child-denied`, `child-quota` and `child-staging` about those of
+//! a child, which no operation commits yet (planned). The functions give the steps
+//! in the order of their bits. The steps compare the counts of the four pools,
+//! which the image gives, with those that they expect, and each case closes what
+//! it has made and discards what it has staged. Every slot of the table is free
+//! before the first case that names it, so its first handle has the generation 1.
+//! After its self-checks the program ends the case.
 
 #![cfg_attr(target_os = "none", no_std, no_main)]
 
@@ -19,11 +21,12 @@
 mod root {
     use core::array::from_fn;
     use krepi_abi::operation::{CLOSE, COPY, CREATE_ENDPOINT, CREATE_NOTIFICATION, DERIVE};
-    use krepi_abi::operation::{SPAWN_ABORT, SPAWN_BEGIN, SPAWN_GRANT};
-    use krepi_abi::right::{GRANT, OBSERVE};
+    use krepi_abi::operation::{SPAWN_ABORT, SPAWN_BEGIN, SPAWN_GRANT, SPAWN_SEGMENT};
+    use krepi_abi::right::{GRANT, OBSERVE, SEND};
     use krepi_abi::status::{INVALID_ARGUMENT, INVALID_HANDLE, INVALID_STATE};
     use krepi_abi::status::{OK, OVERFLOW, PERMISSION_DENIED};
-    use krepi_harness::{ROOT, THREAD, check, counts, finish, handle, operate};
+    use krepi_harness::{BUNDLE_WINDOW, HEADER_BYTES, PAGE, ROOT, THREAD, check, counts};
+    use krepi_harness::{finish, handle, images, le64, load_segments, mapped, operate};
 
     /// A kind of object that the root creates.
     #[derive(Clone, Copy)]
@@ -198,21 +201,85 @@ mod root {
         held
     }
 
-    /// The staging calls, each refused, since the boot bundle holds no image for a
-    /// child: the counts are those of the boot, one process with its thread; a
-    /// `spawn_begin` with a handle of an empty slot, for the handle, so that the
-    /// form of its registers has passed; the same call with the right handle, whose
-    /// image is entry 0 of the bundle, a segment of the root; a grant and an abort
-    /// without a staged creation; and the counts are as before.
+    /// The child processes that the root can have at once: the processes of the
+    /// capacity record of the image less their control reserve.
+    const CHILDREN: u64 = 63;
+
+    /// A `spawn_begin` by the right of the handle `create`, for the slots 48 and 49:
+    /// of a child from the entry `image` of the bundle, with a share of `children`
+    /// child processes.
+    fn begin(create: u64, children: u64, image: u64) -> [u64; 6] {
+        operate(SPAWN_BEGIN, [create, 49 << 16 | 48, 0, children, image])
+    }
+
+    /// The discard of the staged creation.
+    fn abort() -> [u64; 6] {
+        operate(SPAWN_ABORT, [0; 5])
+    }
+
+    /// The staging calls while nothing is staged, each refused: the counts are those
+    /// of the boot, one process with its thread; a `spawn_begin` with a handle of an
+    /// empty slot, for the handle, so that the form of its registers has passed; the
+    /// same call with the right handle, whose image is entry 0 of the bundle, a
+    /// segment of the root; a grant and an abort; and the counts are as before.
     fn staging() -> [bool; 6] {
-        let begin = |create| operate(SPAWN_BEGIN, [create, 49 << 16 | 48, 0, 0, 0]);
         let before = counts();
         [
             before == [1, 1, 0, 0],
-            begin(handle(48, 1)) == refused(INVALID_HANDLE),
-            begin(ROOT) == refused(INVALID_ARGUMENT),
+            begin(handle(48, 1), 0, 0) == refused(INVALID_HANDLE),
+            begin(ROOT, 0, 0) == refused(INVALID_ARGUMENT),
             operate(SPAWN_GRANT, [ROOT, GRANT, 2, 0, 0]) == refused(INVALID_STATE),
-            operate(SPAWN_ABORT, [0; 5]) == refused(INVALID_STATE),
+            abort() == refused(INVALID_STATE),
+            counts() == before,
+        ]
+    }
+
+    /// The begin of a child that is refused with `status`: it has staged nothing, so
+    /// an abort is refused, and changed no count; by the first capability of the root
+    /// the same call passes with a share of one child less, if it has one, and with
+    /// none, each followed by its abort; and the counts are as before.
+    fn refusal(create: u64, children: u64, image: u64, status: u64) -> [bool; 5] {
+        let before = counts();
+        let passes = |share| begin(ROOT, share, image) == gives(0) && abort() == gives(0);
+        [
+            begin(create, children, image) == refused(status),
+            abort() == refused(INVALID_STATE),
+            counts() == before,
+            [children.saturating_sub(1), 0].map(passes) == [true; 2],
+            counts() == before,
+        ]
+    }
+
+    /// The staging of a child whose ELF file is `file`: an endpoint of the root; the
+    /// begin, and a second one, refused; the first segment; its last page once more,
+    /// refused; the two other segments; a grant of the endpoint; no count has
+    /// changed; the abort, and a second one, refused; in a new staging the refused
+    /// segment passes; its abort; the close of the endpoint; and the counts are as
+    /// before.
+    fn child_staging(image: u64, file: &[u8]) -> [bool; 15] {
+        let before = counts();
+        let (endpoint, one) = (handle(51, 1), KINDS[0].more(before, 1));
+        let add = |segment| operate(SPAWN_SEGMENT, segment);
+        let mut segments = load_segments(file);
+        let first = segments.next().expect("a segment");
+        let [offset, bytes, address, memory, flags] = first;
+        let (from, at) = (offset + bytes - PAGE, address + memory - PAGE);
+        let last = [from, PAGE, at, PAGE, flags];
+        [
+            KINDS[0].create(ROOT, 51) == gives(endpoint),
+            begin(ROOT, 0, image) == gives(0),
+            begin(ROOT, 0, image) == refused(INVALID_STATE),
+            add(first) == gives(0),
+            add(last) == refused(INVALID_STATE),
+            segments.map(add).eq([gives(0); 2]),
+            operate(SPAWN_GRANT, [endpoint, SEND, 2, 0, 0]) == gives(0),
+            counts() == one,
+            abort() == gives(0),
+            abort() == refused(INVALID_STATE),
+            begin(ROOT, 0, image) == gives(0),
+            add(last) == gives(0),
+            abort() == gives(0),
+            close(endpoint) == gives(0),
             counts() == before,
         ]
     }
@@ -235,6 +302,21 @@ mod root {
         report("occupied", occupied);
         report("rounds", rounds);
         check("staging", &staging());
+        // SAFETY: the kernel maps the bundle, from its directory, for reads at EL0,
+        // and nothing writes it.
+        let header = unsafe { mapped(BUNDLE_WINDOW, HEADER_BYTES) };
+        // SAFETY: as above, for the bytes of the bundle that its header gives.
+        let bundle = unsafe { mapped(BUNDLE_WINDOW, le64(header, 24)) };
+        let (image, file) = images(bundle).next().expect("an image");
+        // A capability to the process of the root without CREATE. Its derivation and
+        // its close are the last two steps of the self-check.
+        let weak = handle(50, 1);
+        let derived = operate(DERIVE, [ROOT, OBSERVE | GRANT, 50, 0, 0]) == gives(weak);
+        let [a, b, c, d, e] = refusal(weak, 0, image, PERMISSION_DENIED);
+        let closed = close(weak) == gives(0);
+        check("child-denied", &[a, b, c, d, e, derived, closed]);
+        check("child-quota", &refusal(ROOT, CHILDREN, image, OVERFLOW));
+        check("child-staging", &child_staging(image, file));
         finish()
     }
 }

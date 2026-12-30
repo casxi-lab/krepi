@@ -9,7 +9,8 @@
  * three load segments, RX, RO and RW, each from a page boundary, which the
  * bundle tool of the repository turns into the root's segments of a boot
  * bundle; the zeroed data follow the writable data in the RW segment, with
- * no bytes in the file.
+ * no bytes in the file. For the program of a child the build script writes
+ * the start of the image window in place of that address.
  */
 
 ENTRY(_start)

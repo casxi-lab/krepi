@@ -54,7 +54,7 @@ component, so the metadata lists none.
   the host.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release
   0.1, with one of its four Cortex-A76 cores running.
-- **Host.** The host tests of the module `vm` of the core (planned) run on
+- **Host.** The host tests of the module `vm` of the core run on
   the development host and in CI, with the frozen vectors and the tests
   that the [contract](contract.md#testing-obligations) adds, each with the
   page pool, the capacity record and the plans that it passes.
@@ -129,7 +129,7 @@ a commit that breaks two limits gets the error of the earlier; and the
 frozen vectors of quota and exhaustion hold.
 
 - **Examples.** None: no feature document covers the component.
-- **Entry points.** `vm::commit`, `vm::check_config` and `Pool::free`
+- **Entry points.** `vm::check_config` and `Pool::free`, and `vm::commit`
   (planned).
 - **Contract.** [Quotas](contract.md#quotas),
   [Tables and extents](contract.md#tables-and-extents) and
@@ -230,7 +230,7 @@ and usages of 0 in the number of steps of the contract, while another
 process keeps its bytes; and the frozen vector of a faulted owner holds.
 
 - **Examples.** None: no feature document covers the component.
-- **Entry points.** `vm::revoke_step`, `vm::acknowledge` and `Pool::take`
+- **Entry points.** `Pool::take`, and `vm::revoke_step` and `vm::acknowledge`
   (planned).
 - **Contract.** [Revocation at process destruction](contract.md#revocation-at-process-destruction).
 - **Specification.** [VM-R07](specification.md#vm-r07).
@@ -256,16 +256,18 @@ the default record of each board passes, with a root limit and a cap of at
 least 256 pages; and the carving adds at most one extent for each of the
 two allocations.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `vm::check_config` and `Pool::new` (planned).
+- **Examples.** None: the [feature
+  document](../../../features/kernel/kernel-memory.md) of the page pool has no
+  example of this requirement.
+- **Entry points.** `vm::check_config` and `Pool::new`.
 - **Contract.** [Configuration and the page pool](contract.md#configuration-and-the-page-pool)
   and [Tables and extents](contract.md#tables-and-extents).
 - **Specification.** [VM-R08](specification.md#vm-r08).
 - **Proof path.** The planned target [`vm`](proof.md#vm).
 - **Evidence.** The host tests of configuration and of the pool of the
   [contract](contract.md#testing-obligations). The boot with the default
-  record on QEMU virt is shown by the QEMU tests of the operations, which
-  run on it.
+  record on QEMU virt is shown by the images `root-boot` and `dispatch` of
+  the QEMU boot suite, which boot a root with it.
 
 ### VM-R09
 

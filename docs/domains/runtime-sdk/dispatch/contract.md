@@ -142,7 +142,7 @@ are listed in [Rights](#rights). The first row holds constants.
 | `dispatch::syscall`, with the value types `dispatch::Call` and `dispatch::Status` | Function that writes nothing, host-testable | `dispatch::entry`, at each system call | None of its own: it decodes every operation of the table | [Operation numbers and versions](#operation-numbers-and-versions), [Rejection](#rejection), [Order of errors](#order-of-errors), [Rights](#rights) |
 | `dispatch::resume` (planned) | Write entry, host-testable; gives the next plan or the end of the transition | `el0_dispatch`, after it has executed a plan that `entry` or `resume` gave, with the pending value of that plan | None | [The round trip of plans](#the-round-trip-of-plans) |
 | `dispatch::compose_return` | Write entry, host-testable; gives the return plan, the wait or the halt | `dispatch::entry` and `dispatch::resume` (planned), at the end of every transition whose event or operation has not halted the system | None | [The return](#the-return) |
-| `loader::validate`, with `Plan::new` and the value types `loader::Plan`, `Segment`, `Step`, `Boot`, `Limits`, `Accepted` and `loader::Error` | Function that writes nothing, host-testable | `creation::spawn_segment`, for a segment; `creation::spawn_commit` (planned), for a commit; `creation::spawn_begin`, with `Plan::new`, for the plan of an image; the boot wiring of QEMU virt, once, for the step `Limits`, after the checks of the object part and after `vm::check_config` (planned), and before it carves any storage; that of the Raspberry Pi 5 (planned) | None | [Load validation](#load-validation), [Loading configuration](#loading-configuration) |
+| `loader::validate`, with `Plan::new` and the value types `loader::Plan`, `Segment`, `Step`, `Boot`, `Limits`, `Accepted` and `loader::Error` | Function that writes nothing, host-testable | `creation::spawn_segment`, for a segment; `creation::spawn_commit` (planned), for a commit; `creation::spawn_begin`, with `Plan::new`, for the plan of an image; the boot wiring of QEMU virt, once, for the step `Limits`, after the checks of the object part and after `vm::check_config`, and before it carves any storage; that of the Raspberry Pi 5 (planned) | None | [Load validation](#load-validation), [Loading configuration](#loading-configuration) |
 | `dispatch::start` | Write entry, host-testable; gives the timer deadline of the first scheduler dispatch, or an error | The boot wiring of QEMU virt, once, before `KernelRoot::first_return` and the first return of the root; that of the Raspberry Pi 5 (planned) | None | [The round trip of plans](#the-round-trip-of-plans) |
 | `dispatch::running` | Function that writes nothing, host-testable; gives the process, the number of the thread slot and the saved context of the current thread, or none | The test images of QEMU virt that boot a root, for a diagnostic call, which they serve before they enter the core | None | [The entry](#the-entry) |
 | `dispatch::counts` | Function that writes nothing, host-testable; gives the number of the allocated slots of each of the four pools | The same images, for a diagnostic call | None | [The entry](#the-entry) |
@@ -1062,7 +1062,7 @@ fixed error:
 - **When.** The boot wiring makes the step after the checks of the object
   part of the
   [capacity record](../../objects-capabilities/objects/contract.md#capacity-record),
-  its check 6 included, and after `vm::check_config` (planned), and before
+  its check 6 included, and after `vm::check_config`, and before
   it carves any storage; it stops the boot at the first error, without a
   fallback to the defaults. The record is then read-only, and the kernel
   root keeps the limits that the step accepted, from which the creation
@@ -1148,7 +1148,7 @@ The dispatch refuses a call with three statuses of the ABI, which the
 | `Overlap` | A segment that shares a page with a segment of the plan | `validate`, segment step | Object state, after `Truncated` |
 | `Capacity` | A plan that holds `image_segments` or `MAX_SEGMENTS` segments, at a segment; a plan without a segment, at a commit | `validate`, segment and commit steps | The caller's quota, first, at a segment; object state, after `NotStaged`, at a commit |
 | `PrivatePages` | Private pages of the image beyond `image_private_pages`: those of its RW segments at a segment, with the stack at a commit | `validate`, segment and commit steps | The caller's quota, last |
-| `InvalidConfiguration` | A record shorter than 92 bytes; a field of 0 or above its hard limit; an initial stack that leaves no page of the window to the segments or exceeds the private pages of an image | `validate`, step `Limits` | At boot, after the checks of the object part and those of the VM part (planned) |
+| `InvalidConfiguration` | A record shorter than 92 bytes; a field of 0 or above its hard limit; an initial stack that leaves no page of the window to the segments or exceeds the private pages of an image | `validate`, step `Limits` | At boot, after the checks of the object part and those of the VM part |
 | `WindowTables` | An image window whose tables, with those of the VM window, exceed the tables that the lower kernel set leaves | `validate`, step `Limits` | At boot, after `InvalidConfiguration` |
 | `RootPrivatePages` | A `root_private_pages` below the root's private pages | `validate`, step `Limits` | At boot, after `WindowTables` |
 | `BundleLimits` | A boot bundle with more pages than `bundle_pages` or more entries than `bundle_entries` | `validate`, step `Limits` | At boot, last |
@@ -1482,16 +1482,15 @@ contracts.
   the VM window of the VM component.
 - QEMU tests on QEMU virt, from EL0: for each operation of the table, one call
   that is refused, for an argument, an unused register or the
-  state, and, but for the four that stage a creation, one that
-  completes; calls with an unknown operation number, with an
-  unknown version, with an immediate other than 0 and with a nonzero `x6`;
+  state, and one that completes; calls with an unknown operation number, with
+  an unknown version, with an immediate other than 0 and with a nonzero `x6`;
   segments with W and X, outside the window and unaligned, and one that only
   lacks a staged creation; after each call of the case `dispatch` the root can
-  derive from its first two capabilities and its `TTBR0_EL1` is unchanged; and a
-  sleep to its deadline and the end of the root's budget, after which it runs
-  again. A child whose segments the root stages with an overlap follows with
-  the images of the boot bundle (planned). The 8 GB Pi 5 is to run the same
-  (planned).
+  derive from its first two capabilities and its `TTBR0_EL1` is unchanged; and
+  a sleep to its deadline and the end of the root's budget, after which it runs
+  again. Between two segments of a child that are accepted the root stages one
+  that overlaps the first, which is refused; the commit of the child follows
+  with `spawn_commit` (planned). The 8 GB Pi 5 is to run the same (planned).
 - The tests take their expected values from this page, from the vectors
   and from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).

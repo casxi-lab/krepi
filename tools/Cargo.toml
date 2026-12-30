@@ -45,6 +45,10 @@ serde_json = { version = "=1.0.154", default-features = false, features = ["pres
 # is left out.
 sha2 = { version = "=0.11.1", default-features = false }
 
+# The tests of the boot bundles read them with the directory of the core.
+[dev-dependencies]
+krepi-kernel = { path = "../kernel" }
+
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 

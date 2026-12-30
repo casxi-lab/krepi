@@ -1,0 +1,7 @@
+# The fields of the VM configuration are private to the module vm: a struct
+# literal of `Config` in another module does not compile, so only
+# `check_config` builds one and every value has passed its checks.
+file = "kernel/src/lib.rs"
+find = "pub mod vm;"
+replace = "pub mod vm;\n\n/// A configuration that no check has seen.\npub fn forged(checked: vm::Config) -> vm::Config {\n    vm::Config { ..checked }\n}"
+error = "E0451"

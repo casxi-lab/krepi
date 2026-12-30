@@ -1,0 +1,7 @@
+# The fields of the page pool are private to the module vm: a struct literal of
+# `Pool` in another module does not compile, so only `Pool::new` builds one and
+# no other module links a frame.
+file = "kernel/src/lib.rs"
+find = "pub mod vm;"
+replace = "pub mod vm;\n\n/// A pool whose frames no carving gave.\npub fn forged(pool: vm::Pool<'_>) -> vm::Pool<'_> {\n    vm::Pool { ..pool }\n}"
+error = "E0451"

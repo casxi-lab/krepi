@@ -132,10 +132,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
+name = "krepi-kernel"
+version = "0.0.0"
+
+[[package]]
 name = "krepi-tools"
 version = "0.0.0"
 dependencies = [
  "clap",
+ "krepi-kernel",
  "libc",
  "object",
  "serde_json",

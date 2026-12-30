@@ -1,6 +1,7 @@
 //! The test image of the creation operations on QEMU virt: it boots the root
 //! program `creation` of the EL0 test harness, which creates endpoints and
-//! notifications at EL0, as `dispatch` boots its own.
+//! notifications and stages a child at EL0, as `dispatch` boots its own. The boot
+//! bundle holds two images for a child.
 //!
 //! Feature: krepi.kernel.creation
 //!
