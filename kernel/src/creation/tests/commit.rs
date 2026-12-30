@@ -202,6 +202,23 @@ impl Fixture {
         });
     }
 
+    /// The handles of the root to the child of the cursor and to its thread, each from
+    /// the place and the generation of the one entry of the table that names it.
+    fn in_table(&self) -> [u64; 2] {
+        let cursor = staging::cursor_at(self.root.slots, ROOT.slot).expect("a cursor");
+        let entries = self.root.objects.entries();
+        let slots = entries.len() / self.segments.len();
+        let table = &entries[ROOT.slot as usize * slots..][..slots];
+        [cursor.child, cursor.thread].map(|object| {
+            let named = [object.pool, object.slot.into(), object.generation];
+            let mut found = (table.iter().enumerate())
+                .filter(|(_, entry)| entry.words[0] == 1 && entry.words[4..7] == named);
+            let (slot, entry) = found.next().expect("a capability");
+            assert!(found.next().is_none());
+            entry.words[1] << 16 | slot as u64
+        })
+    }
+
     /// Releases the slot of [`S`], whose capabilities stay.
     pub(super) fn releases(&mut self) {
         let released = self.table(|_, objects, buffer| {
@@ -465,7 +482,8 @@ pub(super) enum Act {
 /// A commit that a cause refuses is refused every time and keeps what is staged.
 /// Once the cause is gone the same record is committed, by the same handles or with
 /// another creation right; a grant whose source is gone, or on the way to be, has to
-/// be staged again.
+/// be staged again. The result has the two handles of the table of the creator, that of
+/// a slot that was taken with its next generation.
 #[test]
 fn a_refused_commit_passes_once_its_cause_is_gone() {
     for (cause, error, end) in [
@@ -503,6 +521,10 @@ fn a_refused_commit_passes_once_its_cause_is_gone() {
         fixture.does(end, &mut call);
         assert_eq!(fixture.commits(call), Ok(None), "{cause:?}");
         fixture.settled();
+        let held = fixture.in_table();
+        let reused = matches!(cause, Act::Filled(_));
+        assert_eq!(held != [at(FREE), at(FREE_TOO)], reused, "{cause:?}");
+        assert_eq!(fixture.completes(), held, "{cause:?}");
     }
 }
 

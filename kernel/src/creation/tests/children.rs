@@ -218,7 +218,7 @@ fn with_child(before: &State, held: u64) -> State {
 /// the image window, and empties the record; beside them only the tables of the child
 /// have changed, which the fixture empties.
 #[test]
-fn a_commit_creates_the_child_and_its_thread() {
+fn ex5_a_commit_creates_the_child_with_its_first_capabilities() {
     let mut fixture = Fixture::of([5, 9, 8, 8, 1, SLOTS as u32, 1, 2, 2, 0, 0, 0]);
     assert_eq!(fixture.boots(), Ok(ROOT));
     fixture.complete();
