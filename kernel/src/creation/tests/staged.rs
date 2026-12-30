@@ -18,12 +18,12 @@ const fn packed(process: u64, thread: u64, own: u64, of_thread: u64) -> u64 {
 
 /// `object_shares` of these shares of child processes, endpoints and
 /// notifications.
-const fn objects(children: u64, endpoints: u64, notifications: u64) -> u64 {
+pub(super) const fn objects(children: u64, endpoints: u64, notifications: u64) -> u64 {
     children | endpoints << 21 | notifications << 42
 }
 
 /// `slots_and_masks` of a call that passes.
-const PACKED: u64 = packed(FREE, FREE_TOO, 31, 15);
+pub(super) const PACKED: u64 = packed(FREE, FREE_TOO, 31, 15);
 
 /// The registers of a `spawn_begin` that passes, with no share.
 const VALID: [u64; 5] = [OWN, PACKED, 0, 0, CHILD_IMAGE];

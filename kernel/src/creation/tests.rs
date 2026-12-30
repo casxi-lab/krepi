@@ -39,6 +39,8 @@ use std::vec::Vec;
 
 mod boot;
 mod checks;
+mod children;
+mod commit;
 mod handles;
 mod objects;
 mod results;
@@ -562,6 +564,10 @@ impl Fixture {
             staged: root.slots.staging.iter().map(Staging::held).collect(),
             contexts: root.slots.contexts.iter().map(registers).collect(),
             tables: self.segments.iter().map(|s| s.tables.used()).collect(),
+            free: root.pool.free(),
+            chained: (0..64)
+                .map(|frame| root.pool.next(FRAMES + 0x1000 * frame))
+                .collect(),
             audit: self.buffers.audit,
             holdings: self.ledger.admitted(),
             threads: self.queues.admitted(),
@@ -641,6 +647,9 @@ pub(crate) struct State {
     pub(crate) contexts: Vec<Registers>,
     /// The tables in use of each segment.
     tables: Vec<usize>,
+    /// The free frames of the page pool, and the frame after each on its chain.
+    free: u64,
+    chained: Vec<Option<u64>>,
     /// The audit counters.
     audit: Audit,
     /// The class, the ceiling and the holdings of each thread slot, the

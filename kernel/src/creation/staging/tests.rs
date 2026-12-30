@@ -84,6 +84,17 @@ fn an_empty_record_is_a_record_of_zeroed_storage() {
     assert!(Staging::EMPTY.is_zero());
 }
 
+/// A place beyond the number of grants gives none, whatever lies there.
+#[test]
+fn a_place_beyond_the_grants_has_no_grant() {
+    let mut grants = NO_GRANTS.add(1, 2, 3).expect("room");
+    let rights = |grants: &Grants| [0, 3, 4].map(|index| grants.at(index).rights);
+    grants.items[3] = grants.items[0];
+    assert_eq!(rights(&grants), [2, 0, 0]);
+    grants.count = SPAWN_GRANTS + 1;
+    assert_eq!(rights(&grants), [2, 2, 0]);
+}
+
 /// A creation that begins has no grant, also in a record in which something lay
 /// that no operation leaves there; and a slot without a record is answered as one
 /// with an empty record, and takes nothing.

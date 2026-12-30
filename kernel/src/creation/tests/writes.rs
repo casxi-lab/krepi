@@ -22,7 +22,7 @@ const PAIR: [WriteKey; 7] = [
 ];
 
 /// The error of an armed fault-injection point.
-const FAULT: CreationError = CreationError::Object(ObjectError::InjectedFault);
+pub(super) const FAULT: CreationError = CreationError::Object(ObjectError::InjectedFault);
 
 /// The error of a full buffer.
 const FULL: CreationError = CreationError::Object(ObjectError::WriteSetFull);
@@ -59,7 +59,7 @@ impl Fixture {
     }
 
     /// Writes the write set in progress back, at `point`.
-    fn write_back(&mut self, point: FaultPoint) -> Result<(), CreationError> {
+    pub(super) fn write_back(&mut self, point: FaultPoint) -> Result<(), CreationError> {
         let (objects, capabilities) = (&mut self.root.objects, &mut self.root.capabilities);
         let (ledger, queues) = (&mut self.ledger, &mut self.queues);
         let buffers = &mut self.buffers;
