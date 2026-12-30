@@ -66,7 +66,8 @@
 //! The case `kernel-memory` boots the test image that turns the MMU on with
 //! the boot wiring of the board and expects the five faults of its probes
 //! of kernel memory, each with the exception class, the fault status code
-//! and the write bit of its syndrome, and then its twelve self-checks. It
+//! and the write bit of its syndrome, and then its thirteen self-checks,
+//! the last that of the copy of bytes into a frame by a frame plan. It
 //! also requires the image to start at `0x4020_0000` and to end on a page
 //! boundary below `0x4040_0000`, the edge of the image that the addresses
 //! of its probes assume.
@@ -837,7 +838,7 @@ pub const CASES: [Case; 24] = [
     },
     Case {
         name: "kernel-memory",
-        criterion: "With the kernel tables of the boot wiring and the MMU on, the six edge pages of the usable ranges of the boot memory map are written, zeroed and read back through the direct map, which translates each to its physical address as Normal memory, and the last page of the tree and the first page of the image are not mapped there; a write to read-only data, a branch into the direct map and a read of the guard page below the stack fault, each with the syndrome and return address of the Arm Architecture Reference Manual, and resume; the registers of the PL011 translate as Device-nGnRnE memory; the image checks each of the twelve",
+        criterion: "With the kernel tables of the boot wiring and the MMU on, the six edge pages of the usable ranges of the boot memory map are written, zeroed and read back through the direct map, which translates each to its physical address as Normal memory, and the last page of the tree and the first page of the image are not mapped there; a write to read-only data, a branch into the direct map and a read of the guard page below the stack fault, each with the syndrome and return address of the Arm Architecture Reference Manual, and resume; the registers of the PL011 translate as Device-nGnRnE memory; a frame plan copies its bytes into its frame and nothing else; the image checks each of the thirteen",
         image: Image::Test("kernel-memory"),
         machine: Machine::Virt,
         runs: 1,
@@ -856,6 +857,7 @@ pub const CASES: [Case; 24] = [
                 "a2-execute-never",
                 "a3-stack-guard",
                 "a4-device-console",
+                "f1-frame-copy",
             ]),
         ),
     },

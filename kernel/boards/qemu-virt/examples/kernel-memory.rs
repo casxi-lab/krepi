@@ -28,9 +28,13 @@
 //! which its code resumes, and its dispatch reports the exception and
 //! resumes there; any other exception halts. Last, `AT S1E1W` of the PL011
 //! gives Device-nGnRnE memory at its address. Every record after the start
-//! record goes through that `Device` page. The image then writes one
-//! self-check for each of the twelve items and `CASXI_RESUMED`. On the host
-//! it is an empty program.
+//! record goes through that `Device` page. The image also executes two frame
+//! plans with `frames::apply`, which copy a page of bytes and then 1,001 bytes
+//! into the page above P5: the bytes must be there, and the rest of the page
+//! and the pages next to it must keep their patterns. It then writes one
+//! self-check for each of the thirteen items, the edge pages, the excluded
+//! pages, the faults, the console and the copy of bytes into a frame by a frame
+//! plan, and `CASXI_RESUMED`. On the host it is an empty program.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
 
@@ -46,9 +50,10 @@ mod image {
 
     use crate::{common, memory};
     use krepi_arch::exception::{Frame, SYNC, exception_class};
-    use krepi_arch::mmu;
+    use krepi_arch::{frames, mmu};
     use krepi_kernel::fdt::MemoryPlan;
     use krepi_kernel::page_tables::{DIRECT_BASE, PhysRange};
+    use krepi_kernel::vm::FramePlan;
     use krepi_qemu_virt::{UART_BASE, uart};
 
     /// A page, 4 KiB.
@@ -83,6 +88,19 @@ mod image {
     /// Device-nGnRnE memory, `0x44` for Normal memory, inner and outer
     /// Non-cacheable.
     const PAR_ATTRIBUTE_SHIFT: u64 = 56;
+
+    /// The bytes that the frame plans copy, in place of a boot bundle, which
+    /// the image does not have. The same number of bytes from another offset
+    /// is not the same.
+    static BUNDLE: [u8; 0x1800] = {
+        let mut bytes = [0; 0x1800];
+        let mut index = 0;
+        while index < bytes.len() {
+            bytes[index] = ((index as u32).wrapping_mul(0x9e37_79b9) >> 24) as u8;
+            index += 1;
+        }
+        bytes
+    };
 
     /// A fault that the next probe must take: the address of the faulting
     /// instruction, and the label at which the code resumes. A site of 0
@@ -277,6 +295,44 @@ mod image {
         ]
     }
 
+    /// The checks of the frame plan that copies `bytes` bytes of [`BUNDLE`]
+    /// from `source` into the page `frame`, once that page and the two next to
+    /// it, all usable in `map`, hold their patterns: the bytes are in the
+    /// frame, the rest of the frame keeps its pattern, and so does each of the
+    /// two pages. Pages that are not usable are not touched.
+    fn copied(map: &MemoryPlan, frame: u64, source: u64, bytes: u64) -> [bool; 5] {
+        let pages = [frame - PAGE, frame, frame + PAGE];
+        if !pages.into_iter().all(|page| usable(map, page)) {
+            return [false; 5];
+        }
+        for page in pages {
+            for word in 0..WORDS {
+                write_word(page, word, pattern(page, word));
+            }
+        }
+        let plan = FramePlan::Copy {
+            source,
+            frame,
+            bytes,
+        };
+        // SAFETY: the MMU is on with the direct map, which maps the usable
+        // page `frame` `ReadWrite`; at boot nothing else uses it, no reference
+        // to its bytes exists and the image maps nothing at EL0. The image
+        // copies at most a page.
+        unsafe { frames::apply(plan, &BUNDLE) };
+        let byte = |word: u64, index: u64| word.to_le_bytes()[index as usize % 8];
+        let read = |index| byte(read_word(frame, index / 8), index);
+        let old = |index| byte(pattern(frame, index / 8), index);
+        let kept = |page| (0..WORDS).all(|word| read_word(page, word) == pattern(page, word));
+        [
+            true,
+            (0..bytes).all(|index| read(index) == BUNDLE[(source + index) as usize]),
+            (bytes..PAGE).all(|index| read(index) == old(index)),
+            kept(frame - PAGE),
+            kept(frame + PAGE),
+        ]
+    }
+
     /// Runs `probe` with the fault at `site` armed, resuming at `resume`;
     /// what the dispatch saw.
     fn probe(site: u64, resume: u64, probe: impl FnOnce()) -> Taken {
@@ -416,6 +472,8 @@ mod image {
         let direct = execute_never(map, ram_end - 2 * PAGE);
         let guard = unmapped(image.stack_guard);
         let console = device_console();
+        let copies = [(0x800, PAGE), (0x1000, 1_001)]
+            .map(|(source, bytes)| copied(map, block + PAGE, source, bytes));
         let names = [
             "p1-tree-end",
             "p2-below-image",
@@ -433,6 +491,7 @@ mod image {
         common::check("a2-execute-never", &direct);
         common::check("a3-stack-guard", &guard);
         common::check("a4-device-console", &console);
+        common::check("f1-frame-copy", copies.as_flattened());
         common::finish()
     }
 

@@ -9,7 +9,8 @@
 //! maintenance of the executing CPU by address with the cache-line walks of a
 //! range, the adapter of the page tables, which executes the write plans of the
 //! provable core `krepi-kernel`, turns the MMU on and zeroes frames through
-//! the direct map, the adapter of address spaces, with the entry from EL0,
+//! the direct map, the adapter of frame plans, which copies bytes of the boot
+//! bundle into a frame, the adapter of address spaces, with the entry from EL0,
 //! the return to it and the EL0 controls, the adapter of saved contexts,
 //! with the save and the restore of the FP/SIMD and TLS registers of EL0
 //! and the switch of their access, the per-CPU record with the budget
@@ -49,6 +50,8 @@ pub mod el0;
 pub mod exception;
 pub mod fault;
 pub mod fpsimd;
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+pub mod frames;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod gic;
 pub mod mmu;
