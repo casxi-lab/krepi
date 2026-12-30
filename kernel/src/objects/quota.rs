@@ -215,8 +215,8 @@ impl QuotaRecord {
 
     /// `usage(item)`: the limit, the ordinary usage and the control usage of
     /// the item. It writes nothing.
-    // Called by the operations of the module creation and by the module
-    // lifecycle, which are planned.
+    // Called by the tests and by the module lifecycle, which is
+    // planned.
     #[allow(dead_code)]
     pub(crate) fn usage(&self, item: QuotaItem) -> ItemQuota {
         self.items[item_index(item)]

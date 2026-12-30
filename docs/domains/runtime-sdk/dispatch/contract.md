@@ -1215,15 +1215,19 @@ The dispatch refuses a call with three statuses of the ABI, which the
   can copy, gives `OVERFLOW` for the slot alone. They give `PERMISSION_DENIED`
   for a handle without the right and for `NotOwnProcess`, and the way out of
   both is another handle: that of `thread`, when another creation has just
-  accepted the same `create`. `spawn_begin` gives `INVALID_ARGUMENT` for the
-  form of its arguments, which the caller can check itself, and for `NoImage`,
-  for which it names another image.
+  accepted the same `create`. `spawn_begin` gives `INVALID_ARGUMENT` for
+  `NoImage`, for which the caller names another image, and for the form of its
+  arguments, for which alone the others give it. The caller can check the form
+  itself but for two limits: the end of the segment range, for `spawn_segment`,
+  and the number of the slots of a table, for the others. A `copy` of the handle
+  0, which names no capability, tells the second: for a slot beyond the table it
+  gives `INVALID_ARGUMENT`, and else `INVALID_HANDLE`.
 
   What a caller has staged it knows from its own calls. `spawn_grant` gives
   `INVALID_STATE` for `RevocationPending`, `NotStaged` and `SlotTaken`, of which
   only the first is left to a caller that has kept count. No operation removes
   one grant, so when the source of a staged one is gone the caller discards what
-  it has staged and begins again. The errors of `spawn_segment` that share a
+  it has staged and begins again. The other errors of `spawn_segment` that share a
   status, `NotStaged`, `Truncated` and `Overlap`, and `Capacity` and
   `PrivatePages`, follow from the segments that the caller has added, the size
   of the image and the limits of loading.

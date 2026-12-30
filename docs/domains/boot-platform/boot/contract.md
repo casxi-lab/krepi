@@ -354,9 +354,8 @@ the records. Once all have passed, the image writes `CASXI_BOOT` and
 Every record is one line that ends in CR LF. The text of a boot record
 holds no time, and no count or address but in the count records of the
 test image of `boot-memory`, the allocation records of the test image of
-`object-table` and the publication and EL0 records of the test images of
-`root-boot`, `dispatch` and `creation`,
-whose counts and addresses are the same at every
+`object-table` and the publication and EL0 records of the test images of `root-boot`,
+`dispatch` and `creation`, whose counts and addresses are the same at every
 cold boot of their image, and in the page and entry records of the test image of
 `el0-processes` and the rounds record of the test image of `asid-reuse`,
 which run once, the return address of the timer interrupt differing
