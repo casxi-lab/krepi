@@ -8,11 +8,10 @@
 //! Feature: krepi.kernel.creation
 //! Feature: krepi.kernel.root
 //!
-//! 133 of the 155 lines of the file are here. Of the others, 8 need the commit of
-//! a child and 2 the end of a process, which are planned, and 12 a pool whose
-//! slots have the last generation, which only the tests of the module `objects`
-//! can write. Until every line is replayed, the contract names no replay, and
-//! nothing compares the results.
+//! 145 of the 155 lines of the file are here; the others need the commit of a
+//! child or, two of them, the end of a process, which are planned. Until every
+//! line is replayed, the contract names no replay, and nothing compares the
+//! results.
 
 use super::*;
 use crate::capabilities::Rights;
@@ -25,16 +24,18 @@ const VECTORS: &str = "verification/vectors/objects-capabilities/creation.vector
 
 /// The cases that the entries give, by their vector, from the first to the last,
 /// in the order of the file.
-const CASES: [(&str, usize, usize); 14] = [
+const CASES: [(&str, usize, usize); 16] = [
     ("endpoints-admission-1", 1, 7),
     ("endpoints-admission-2", 1, 5),
     ("endpoints-admission-3", 1, 34),
+    ("endpoints-admission-4", 1, 6),
     ("endpoints-admission-6", 3, 7),
     ("endpoints-lifetime-1", 1, 11),
     ("endpoints-lifetime-2", 1, 5),
     ("notifications-admission-1", 1, 6),
     ("notifications-admission-2", 1, 1),
     ("notifications-admission-3", 1, 33),
+    ("notifications-admission-4", 1, 6),
     ("notifications-admission-6", 1, 4),
     ("notifications-lifetime-1", 1, 11),
     ("notifications-lifetime-2", 1, 3),
@@ -191,6 +192,11 @@ impl Replay {
             ("context", [thread]) => self.context(reference(thread)?),
             ("leave_alive", ["P"]) => {
                 self.alive = false;
+                Some("ok".into())
+            }
+            ("set_generations", [named, generation]) => {
+                let objects = &mut self.fixture.root.objects;
+                objects.set_generations(kind(named)?.1, value(generation)?);
                 Some("ok".into())
             }
             ("call", ["R", endpoint]) => self.call(value(endpoint)?),

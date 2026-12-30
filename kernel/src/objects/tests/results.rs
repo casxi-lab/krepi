@@ -249,6 +249,20 @@ fn round(env: &mut Env<'_>) -> Option<String> {
     ))
 }
 
+impl ObjectTable<'_> {
+    /// Writes the generation of every slot of the pool, as no operation does, also
+    /// for the tests of the modules above. Only this test module defines it.
+    pub(crate) fn set_generations(&mut self, pool: Pool, generation: u64) {
+        let slots = match pool {
+            Pool::Process => self.processes.len(),
+            other => objects_of(self, other).len(),
+        };
+        for index in 0..slots {
+            set_generation(self, pool, index, generation);
+        }
+    }
+}
+
 /// Sets the generation of slot `index` of a carved pool, when it has one.
 fn set_generation(table: &mut ObjectTable<'_>, pool: Pool, index: usize, generation: u64) {
     match pool {
@@ -349,13 +363,7 @@ fn on_table(env: &mut Env<'_>, name: &str, arguments: &[&str]) -> Option<String>
                 Pool::Notification,
                 Pool::DeviceGrant,
             ] {
-                let slots = match pool {
-                    Pool::Process => table.processes.len(),
-                    other => objects_of(table, other).len(),
-                };
-                for index in 0..slots {
-                    set_generation(table, pool, index, generation);
-                }
+                table.set_generations(pool, generation);
             }
             "ok".to_string()
         }
