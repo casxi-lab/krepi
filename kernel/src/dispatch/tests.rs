@@ -4,7 +4,8 @@
 //! that must be 0 is checked for each operation, and of two checks that follow
 //! one another the first gives the status. The model of the table with random
 //! calls, the statuses, the results, the calls that create, the composition and
-//! the halts of a transition, and the frozen vectors have modules of their own.
+//! the halts of a transition, what a test image reads, and the frozen vectors
+//! have modules of their own.
 //!
 //! Feature: krepi.kernel.dispatch
 //!
@@ -23,6 +24,7 @@ mod composition;
 mod creations;
 mod halts;
 mod model;
+mod reads;
 mod results;
 mod statuses;
 mod vectors;

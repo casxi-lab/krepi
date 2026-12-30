@@ -24,6 +24,8 @@
 //! result, and ends with [`compose_return`], which gives the thread that runs.
 //! [`start`] gives the root its first dispatch before any transition. The core
 //! gives its result as a value, a [`Transition`], and the board executes it.
+//! Between two transitions a test image reads the current thread with
+//! [`running`] and the use of the pools with [`counts`].
 //!
 //! Each settlement, the operation, the stop of a dispatch and the choice of the
 //! next is a transaction of its own. Every one that this module composes ends
@@ -74,10 +76,10 @@ pub(crate) use status::Status;
 use crate::address_space::{EL0_END, EL0_START};
 use crate::capabilities::Tables;
 use crate::context::{Bounds, Context, ContextError};
-use crate::creation::{Buffers, Images};
+use crate::creation::{Buffers, Images, Process};
 use crate::ipc::{Codes, IpcCopies, IpcError};
 use crate::ledger::Ledger;
-use crate::objects::{FaultPoint, ObjectTable};
+use crate::objects::{FaultPoint, ObjectTable, Pool};
 use crate::scheduler::{self, RunQueues, SchedulerError};
 use crate::waits::WaitCopies;
 use crate::{CallTables, KernelRoot, THREADS};
@@ -205,6 +207,17 @@ pub struct ReturnPlan<'r> {
     pub deadline: u64,
 }
 
+/// The current thread of a CPU, as [`running`] gives it.
+pub struct Current<'r> {
+    /// The process of the thread.
+    pub process: Process,
+    /// The number of its thread slot.
+    pub thread: u32,
+    /// Its saved context, which holds the registers of the call that it made and
+    /// takes the results that a test image gives.
+    pub context: &'r mut Context,
+}
+
 /// `entry(root, cpu, lent, event, now)`: one transition at the time `now`, which
 /// the board read once at its start. It settles every wait whose deadline is not
 /// later than `now`; it handles the event, for a system call with its operation
@@ -220,6 +233,37 @@ pub fn entry<'r>(
     now: u64,
 ) -> Transition<'r> {
     entry::transition(root, cpu, lent, event, now, FaultPoint::NONE)
+}
+
+/// `running(root, cpu)`: the current thread of the CPU, that of its scheduler
+/// dispatch, with its process and its saved context, or none without a dispatch
+/// or for a thread without a process. It writes nothing. A test image finds with
+/// it the thread that made a diagnostic call, before it enters the core.
+pub fn running<'r>(root: &'r mut KernelRoot<'_>, cpu: &Cpu<'_>) -> Option<Current<'r>> {
+    let slots = &mut *root.slots;
+    match entry::current(cpu.queues, &slots.processes) {
+        Some(party) => Some(Current {
+            process: Process {
+                reference: party.process,
+            },
+            thread: party.thread.slot,
+            context: &mut slots.contexts[party.thread.slot as usize],
+        }),
+        None => None,
+    }
+}
+
+/// `counts(root)`: the numbers of the allocated slots of the pools of processes,
+/// of threads, of endpoints and of notifications, in this order. It writes
+/// nothing.
+pub fn counts(root: &KernelRoot<'_>) -> [u64; 4] {
+    let objects = &root.objects;
+    [
+        objects.counts(Pool::Process).allocated,
+        objects.counts(Pool::Thread).allocated,
+        objects.counts(Pool::Endpoint).allocated,
+        objects.counts(Pool::Notification).allocated,
+    ]
 }
 
 /// `compose_return(root, cpu, now)`: the end of a transition. It stops the

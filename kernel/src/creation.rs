@@ -179,7 +179,7 @@ pub struct Buffers {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Process {
     /// The reference.
-    reference: ObjectRef,
+    pub(crate) reference: ObjectRef,
 }
 
 impl Process {

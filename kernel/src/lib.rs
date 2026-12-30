@@ -21,7 +21,8 @@
 //! parts of it by reference. Its fields are `pub(crate)`: a board crate
 //! builds the root and passes it on, and of its parts gets only what
 //! [`KernelRoot::first_return`] gives for the first return of the root to
-//! EL0, the saved context of a thread and a value of `TTBR0_EL1`.
+//! EL0, the saved context of a thread and a value of `TTBR0_EL1`, and what
+//! [`dispatch::running`] and [`dispatch::counts`] give a test image.
 //!
 //! The core depends on no crate, forbids `unsafe` code and is `no_std`
 //! without a condition, so the same code builds for the host, where its

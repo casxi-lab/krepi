@@ -205,7 +205,10 @@ fn caught(queues: &RunQueues, slots: &SlotTables, event: Event) -> Caught {
 
 /// The current thread with its process, or none without a dispatch or without a
 /// process.
-fn current(queues: &RunQueues, processes: &[Option<ObjectRef>; THREADS]) -> Option<Party> {
+pub(super) fn current(
+    queues: &RunQueues,
+    processes: &[Option<ObjectRef>; THREADS],
+) -> Option<Party> {
     let thread = match scheduler::running(queues) {
         Some(running) => running.thread,
         None => return None,
