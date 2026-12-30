@@ -1083,7 +1083,8 @@ runner's machine and are judged in the same way, with no exception record:
 the transcript holds the start record, the self-check of the image with no
 failure and `CASXI_RESUMED`. The case `kernel-memory` runs its test image
 once on the runner's machine and is judged in the same way, with the five
-faults of its probes and its twelve self-checks: the syndrome of each fault
+faults of its probes and its thirteen self-checks, the last that of the copy
+of bytes into a frame by a frame plan: the syndrome of each fault
 must hold the exception class, `IL`, `WnR` and the fault status code of the
 case, bits 0 to 6 and 25 to 31, whatever the other bits of its ISS, and the
 return address of its instruction abort is the absolute symbol

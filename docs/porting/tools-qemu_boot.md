@@ -91,7 +91,8 @@ command.
 - The case `kernel-memory` is new: its test image turns the MMU on with the
   boot wiring of the board, and the case expects its five faults, each by
   the exception class, `IL`, `WnR` and fault status code of the syndrome
-  and by its return address, its twelve self-checks, and from the ELF file
+  and by its return address, its thirteen self-checks, the last that of the
+  copy of bytes into a frame by a frame plan, and from the ELF file
   an image that starts at `0x4020_0000` and ends on a page boundary below
   `0x4040_0000`. The other bits of the ISS are not judged, since QEMU
   versions may fill them differently; the return address of the branch into
@@ -152,7 +153,7 @@ them.
 | A test image passes only with its exact records: an exception record with another vector, class, syndrome or return address, a malformed record, a failed self-check, a missing or extra record, output after the halt, a missing end or a halt in a returning case fail | `qemu_boot::tests::records::good_runs_of_the_test_images_pass`, `qemu_boot::tests::records::a_record_with_other_fields_fails`, `qemu_boot::tests::records::the_serror_must_return_into_the_unmasking_code`, `qemu_boot::tests::records::malformed_records_are_refused`, `qemu_boot::tests::records::a_failed_self_check_fails`, `qemu_boot::tests::records::a_wrong_end_or_order_of_records_fails`, `qemu_boot::tests::records::a_missing_symbol_or_run_fails` |
 | The case whose vectors halt after its dispatch passes only when nothing follows its self-check, and an unexpected interrupt only once | `qemu_boot::tests::records::a_case_that_halts_after_its_dispatch_fails_with_more_or_less` |
 | A case of the cache and TLB maintenance passes only with its start record, its self-check with no failure and its end, and fails with an exception record, a failed self-check, a missing end or another image | `qemu_boot::tests::records::good_runs_of_the_test_images_pass`, `qemu_boot::tests::records::a_case_without_exceptions_fails_with_an_exception_record` |
-| The case of kernel memory passes only with its five faults, by the class, level, kind and write bit of each syndrome and by the return address, its twelve self-checks and an image inside its 2 MiB block | `qemu_boot::tests::memory::a_good_run_of_kernel_memory_passes`, `qemu_boot::tests::memory::a_fault_of_another_kind_or_address_fails`, `qemu_boot::tests::memory::the_image_must_lie_in_its_block` |
+| The case of kernel memory passes only with its five faults, by the class, level, kind and write bit of each syndrome and by the return address, its thirteen self-checks, that of the copy of bytes into a frame by a frame plan among them, and an image inside its 2 MiB block | `qemu_boot::tests::memory::a_good_run_of_kernel_memory_passes`, `qemu_boot::tests::memory::a_fault_of_another_kind_or_address_fails`, `qemu_boot::tests::memory::the_image_must_lie_in_its_block` |
 | The case of the boot memory passes only with three identical runs whose counts are those of the contracts for the machine's tree and the image, and whose self-check holds; the size of the tree comes from QEMU's dump of the machine | `qemu_boot::tests::memory::three_identical_runs_of_boot_memory_with_the_contract_counts_pass`, `qemu_boot::tests::memory::other_counts_a_failed_check_or_differing_runs_fail`, `qemu_boot::tests::the_tree_size_comes_from_the_dump_of_the_machine` |
 | The receipt of a test image must name the machine of its case and no input | `qemu_boot::tests::records::a_receipt_of_another_machine_or_with_input_fails` |
 | The suite takes the worst outcome of its cases | `qemu_boot::tests::the_cases_name_their_symbols_images_and_outcome` |

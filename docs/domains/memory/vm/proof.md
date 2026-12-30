@@ -11,14 +11,15 @@ The proof path of the `vm` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `vm` does not exist yet, so the target
-is registered in `verification/targets.json` in the state `planned`, with its
-name, module, description and roots alone ([proof
+and what no theorem states. The module `vm` holds five of the thirteen roots,
+`check_config` and the four of `Pool`; the other eight do not exist yet, so the
+target is registered in `verification/targets.json` in the state `planned`,
+with its name, module, description and roots alone ([proof
 targets](../../../formal-verification.md#proof-targets)). Its obligations, its
 mutants and the lists of the functions that it proves and reaches are
 registered once the code exists, as this page plans them; until then the target
 is extracted and type-checked only when a run names it, and a run that names it
-fails, since its roots do not exist.
+fails, since eight of its roots do not exist.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it meets and its specification tests, 150 in
@@ -41,7 +42,7 @@ theorems take the invariants that they need as hypotheses
 | --- | --- |
 | Name | `vm`, in the state `planned` |
 | Module | `Vm`, the namespace of the generated definitions |
-| Feature | None yet: no feature document covers the component |
+| Feature | None yet: no feature document covers the component; [`krepi.kernel.kernel-memory`](../../../features/kernel/kernel-memory.md) describes the page pool |
 | Entries | The 12 rows of functions of the [entry table](contract.md#entry-points), lines 138 to 149 of the contract, with the constants of line 137: one target, not split, since the rows are at most 12; the row of the adapter, line 150, is excluded, since it is `unsafe` code of the architecture crate ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | The 13 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -189,7 +190,8 @@ Premises that the translation does not show are fixed when the code compiles
 ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)), each
 with a compile-fail case below `kernel/compile-fail/` that the `subset` step
 runs ([mechanical
-checks](../../../conventions/provable-subset.md#mechanical-checks)):
+checks](../../../conventions/provable-subset.md#mechanical-checks)); the case
+of guard 1 comes with the region tables (planned):
 
 1. **Private fields of `Regions` and of its rows.** The set of rows in use, the
    first row, the slots and the cursor of a VM head, and the links, the count
@@ -198,10 +200,10 @@ checks](../../../conventions/provable-subset.md#mechanical-checks)):
    head from `Regions::new` and stages it, and builds no other. The case writes
    a struct literal of `Regions` in another module and expects `E0451`.
 2. **Private fields of `Pool`.** The base, the number of the frames, the top
-   and the count of the free stack and the metadata are private, so that a pool
-   is one that `Pool::new` gave and the entries changed, and no other module
-   links a frame. The case writes a struct literal of the type in another
-   module and expects `E0451`.
+   and the count of the free stack, the number of the process slots and the
+   metadata are private, so that a pool is one that `Pool::new` gave and the
+   entries changed, and no other module links a frame. The case writes a struct
+   literal of the type in another module and expects `E0451`.
 3. **Private fields of `Config`.** A `Config` is one that `check_config` gave,
    so its three values are within their bounds and its allocations are those of
    the formula when the boot wiring carves them and when the boot of the root
@@ -210,8 +212,8 @@ checks](../../../conventions/provable-subset.md#mechanical-checks)):
 4. **No duplication of `Pool`.** The type is not `Copy` or `Clone`: a copy
    would give a frame twice. The case derives `Clone` for the type and expects
    the assertion of rule 6 to fail the build with `E0283`. The kernel root,
-   which holds the pool and the region tables, has its own guard, that of the
-   [creation proof
+   which holds the pool and, planned, the region tables, has its own guard,
+   that of the [creation proof
    path](../../objects-capabilities/creation/proof.md#compile-time-guards).
 
 A `Step` needs no guard: no entry takes one back, so no theorem rests on where
@@ -337,15 +339,17 @@ The target is to add no item to the boundary:
 ## Unclosed dependencies
 
 The entries of the module have no row of their own in the contract's [open
-obligations](contract.md#open-obligations): its rows are the adapter
-`krepi_arch::frames::apply`, with its file, and the slice of the frame metadata
-that each board forms. Both stay open beside the target: the first is carried
-by the proof of contexts, user copies and the private VM, the second by the
-proof of the boot and board assembly, the kernel boot and initialization code
-and the unsafe sites, each by release 0.2. The composition of the entries into
-a transition of the dispatch, into the creation of a process and into its
-destruction is an open obligation of those contracts, carried by the proof of
-object lifetimes, waits and sequential composition, by release 0.2.
+obligations](contract.md#open-obligations): beside the two paths of the module,
+which the target closes, its rows are the adapter `krepi_arch::frames::apply`,
+with its file, and the carving of the page pool and the slice of the frame
+metadata, which each board makes. These two stay open beside the target: the
+first is carried by the proof of contexts, user copies and the private VM, the
+second by the proof of the boot and board assembly, the kernel boot and
+initialization code and the unsafe sites, each by release 0.2. The composition
+of the entries into a transition of the dispatch, into the creation of a
+process and into its destruction is an open obligation of those contracts,
+carried by the proof of object lifetimes, waits and sequential composition, by
+release 0.2.
 
 The `unclosed` of the target is to list the one function that it reaches and
 does not prove:
