@@ -421,6 +421,7 @@ fn of_two_failed_checks_of_a_commit_the_first_gives_the_error() {
         (CHECKS[12], CHECKS[14]),
         (CHECKS[20], OTHERS[19]),
         (OTHERS[19], CHECKS[22]),
+        ((TOO_DEEP, |f, _| f.source(0, DEEPEST, 1)), CHECKS[24]),
     ];
     let shares = (10..14).map(|share| (OTHERS[share], CHECKS[15]));
     for ((error, first), (other, second)) in adjacent.chain(others).chain(shares) {

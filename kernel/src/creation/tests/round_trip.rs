@@ -137,6 +137,8 @@ impl Fixture {
                 (step, _) => panic!("{:?} or another step than {given:x?}", step.err()),
             }
         }
+        let last = staging::cursor_at(self.root.slots, ROOT.slot).expect("a cursor");
+        assert_eq!(last.frame, 0);
         match self.acknowledge(ROOT) {
             Ok(Step::Created(handles)) => {
                 assert_eq!(handles.map(|handle| handle.0), [at(FREE), at(FREE_TOO)]);

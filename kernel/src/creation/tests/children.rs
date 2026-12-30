@@ -344,6 +344,23 @@ fn a_revocation_of_the_creator_removes_what_the_child_holds_by_it() {
     }
 }
 
+/// The grants of one source join its children in the order of their staging, which that
+/// of their slots is not.
+#[test]
+fn the_grants_of_one_source_are_its_children_in_their_order() {
+    let mut fixture = Fixture::completed(SLOTS as u32);
+    fixture.stages();
+    for slot in [9, 7, 8] {
+        assert_eq!(fixture.grants([OWN_THREAD, 1, slot]), Ok(()));
+    }
+    assert_eq!(fixture.commits(COMMIT), Ok(None));
+    let entries = fixture.root.objects.entries();
+    // The slots of `first_child` of the source and of `next` of each copy.
+    let source = &entries[(ROOT.slot as usize) * SLOTS as usize + 1].words;
+    let next = [9, 7, 8].map(|slot| entries[slot].words[82]);
+    assert_eq!((source[86], next), (9, [7, 8, 0]));
+}
+
 /// A child creates with CREATE on itself alone: without that right it is refused, and
 /// with the right on another process too. What it creates, endpoints up to its share
 /// and a child, it owns and pays for, and the usage of its creator stays.
@@ -654,8 +671,11 @@ fn a_commit_that_the_checks_pass_always_admits_the_thread() {
                 refused += 1;
                 continue;
             }
+            let slot = slot.expect("a slot");
+            let queue = fixture.queues.ready(CLASSES[class]).0;
+            assert_eq!(queue.last(), Some(&slot), "the last of its class");
             let holdings = fixture.ledger.admitted().0;
-            let new = holdings[slot.expect("a slot") as usize];
+            let new = holdings[slot as usize];
             assert_eq!(
                 new,
                 (CLASSES[class], CLASSES[ceiling], amounts(call.amounts))
