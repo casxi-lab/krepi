@@ -81,8 +81,13 @@ fn with_object(before: &State, pool: Pool, slot: u64) -> State {
 /// has no wait and the thread of the capability, here one of another process.
 #[test]
 fn ex1_a_creation_makes_an_object_with_its_first_capability() {
+    // Both pools have a control reserve, the slot 7, which a creation leaves.
+    let mut record = RECORD;
+    (record[5], record[9], record[10]) = (SLOTS as u32, 1, 1);
     for pool in KINDS {
-        let mut fixture = Fixture::completed(SLOTS as u32);
+        let mut fixture = Fixture::of(record);
+        assert_eq!(fixture.boots(), Ok(ROOT));
+        fixture.complete();
         let (_, thread) = fixture.child();
         let (before, records) = (fixture.state(), fixture.records());
         let made = fixture.creates(pool, [OWN, OTHER_THREAD, 9]);
@@ -162,8 +167,9 @@ const BOTH: [Pair; 6] = [
 /// `thread`, the resolution of `thread` before the rights of `create`, the rights
 /// of `thread` before the object state of `create`, in both of its errors, and the
 /// object state of `thread` before the process of `create`.
-const OF_ENDPOINTS: [Pair; 5] = [
+const OF_ENDPOINTS: [Pair; 6] = [
     (NO_CAPABILITY, [EMPTY, STALE, FREE], 0),
+    (E::Capability(C::WrongType), [WEAK, OWN, FREE], 0),
     (NO_CAPABILITY, [WEAK, EMPTY, FREE], 0),
     (DENIED, [MARKED, WEAK_THREAD, FREE], 0),
     (DENIED, [MOVING, WEAK_THREAD, FREE], 0),

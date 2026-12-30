@@ -187,6 +187,15 @@ fn a_stop_of_the_creation_names_the_component_and_its_error() {
     let full = CreationError::Table(TableError::OutOfTables);
     for (error, text) in [
         (CreationError::InvalidState, "creation: InvalidState"),
+        // No boot gives one of these eight, nor `Ipc`, which no other crate can make.
+        (CreationError::ReservedBits, "creation: ReservedBits"),
+        (CreationError::SameSlot, "creation: SameSlot"),
+        (CreationError::NoImage, "creation: NoImage"),
+        (CreationError::NotOwnProcess, "creation: NotOwnProcess"),
+        (CreationError::Staged, "creation: Staged"),
+        (CreationError::NotStaged, "creation: NotStaged"),
+        (CreationError::SlotTaken, "creation: SlotTaken"),
+        (CreationError::GrantsFull, "creation: GrantsFull"),
         (occupied, "capabilities: SlotOccupied"),
         (full, "page-tables: OutOfTables"),
         (CreationError::Loader(Error::Overlap), "loader: Overlap"),
