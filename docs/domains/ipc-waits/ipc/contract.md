@@ -90,8 +90,8 @@ with its evidence, is in the [requirements](requirements.md). The
   of that counter, or 0 for none, as the
   [waits](../waits/contract.md#deadlines-and-sleep) component states.
 - **Composer.** A module of the core above this one that composes an entry
-  of this page into an operation or into the end of an expired wait: `dispatch`
-  and, planned, `lifecycle` and `creation`.
+  of this page into an operation or into the end of an expired wait: `dispatch`,
+  `creation` and, planned, `lifecycle`.
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -104,11 +104,11 @@ them are operations of the ABI inventory, in its production range: `call`,
 their arguments and results, and the numeric values of their errors and of
 the statuses of their outcomes belong to the inventory; this page names the
 arguments and the results. The other entries are called by the composers;
-`dispatch` calls `settle`, and the others are planned.
+`dispatch` calls `settle`, `creation` `init_endpoint`; the others are planned.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `ipc::init_endpoint` | Write entry on the copies of a write set, host-testable | `creation::create_endpoint` (planned), in the write set that occupies the slot of a new endpoint, with the reference of the thread that the creator's capability to a thread with CONTROL names | None | [Endpoint queues](#endpoint-queues), [Calls and receives](#calls-and-receives) |
+| `ipc::init_endpoint` | Write entry on the copies of a write set, host-testable | `creation::create_endpoint`, in the write set that occupies the slot of a new endpoint, with the reference of the thread that the creator's capability to a thread with CONTROL names | None | [Endpoint queues](#endpoint-queues), [Calls and receives](#calls-and-receives) |
 | `ipc::call` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call` (planned), with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::receive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive` (planned), with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::reply` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` (planned) | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
@@ -135,8 +135,8 @@ entries of the [objects](../../objects-capabilities/objects/contract.md#entry-po
 [capabilities](../../objects-capabilities/capabilities/contract.md#entry-points)
 and [waits](../waits/contract.md#entry-points) components and of this page for
 a test image of QEMU virt that creates its threads itself, and they go with the
-module once that image makes its calls through `creation` and `dispatch`
-(planned).
+module once the operations on calls and waits exist and that image
+makes its calls from EL0 (planned).
 
 ## Extractability
 

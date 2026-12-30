@@ -95,8 +95,8 @@ are a test composition: they compose entries of the
 [objects](../../objects-capabilities/objects/contract.md#entry-points)
 component, of the [budget ledger](../budget-ledger/contract.md#entry-points)
 and of this page for a test image of QEMU virt that creates its threads itself,
-and they go with the module once that image makes its calls through `creation`
-and `dispatch` (planned).
+and they go with the module once the operations on calls and waits exist and
+that image makes its calls from EL0 (planned).
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -117,6 +117,13 @@ and `dispatch` (planned).
 | `scheduler::timer` | Read entry, host-testable | The same module, for the wait of an idle CPU: the timer deadline | None | [Preemption](#preemption) |
 
 `yield_now` is the entry of the operation `yield`, a reserved word of Rust.
+
+`scheduler::check_class` is no entry. It makes the check of `admit`
+on the class and the ceiling of a new thread (`AdmissionRejected`),
+with the same comparison, without that thread and without a write.
+The commit of a child is to call it before its first write ([child
+processes](../../objects-capabilities/creation/contract.md#child-processes))
+(planned).
 
 ## Extractability
 
@@ -880,6 +887,8 @@ pending queues are empty; no lock order is stated here.
   [Errors](#errors), an admission of a thread that is not new is
   `InvalidConfiguration` with a budget of 0 and `InvalidState` with a
   class above the creator's.
+- `check_class` gives, for a creator of each class and for every class and
+  ceiling, what `admit` gives for a new thread of them, and changes nothing.
 - For each error of [Errors](#errors), a call that gives it leaves every
   field of the scheduler record, with the scheduling states that it keeps,
   as before, compared field by field.
@@ -939,6 +948,7 @@ rows, follow the table.
 | `kernel/src/scheduler.rs#requeue` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler.rs#running` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler.rs#timer` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/scheduler.rs#check_class` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/copies.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/parameters.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/queues.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |

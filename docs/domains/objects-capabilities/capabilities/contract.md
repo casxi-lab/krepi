@@ -84,31 +84,17 @@ them.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Tables::new` | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
-| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc` and `waits`, and, planned, `vm`, `lifecycle`, the operations of `creation` and, for a served endpoint, [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
+| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc`, `waits` and the operations of `creation`, and, planned, `vm`, `lifecycle` and, for a served endpoint, [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
 | `Tables::derive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` | `derive` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::copy` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` | `copy` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close`; `ipc`, for a reply capability, in the write set of its reply | `close` | [Close](#close), [Capability counts](#capability-counts) |
 | `Tables::revoke` | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke`, which is to compose with each step the drains of [Revocation](#revocation) (planned) | `revoke` | [Revocation](#revocation) |
-| `Tables::install` | Write entry on the copies of a write set, host-testable | `ipc`, for the reply capability of a received call; `creation`, for the first capability of a new object (planned); the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
+| `Tables::install` | Write entry on the copies of a write set, host-testable | `ipc`, for the reply capability of a received call; `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
 | `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, in the write set of its delivery; `creation`, for the initial capabilities of a child, in the write set of its commit (planned) | None | [Transfer](#transfer) |
 | `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` of the capability that a message carries, in the write set of its `reserve`; `creation` (planned): `commit` of each initial capability of a child, in the write set of its `reserve`. No composer of this release calls `abort`: neither `ipc` nor `creation` keeps a reservation beyond a write set | None | [Transfer](#transfer) |
 | `Tables::teardown_step` | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
 | `Tables::count` | Read entry, host-testable | The tests; the write entries of this page read a count with the changes of their write set | None | [Capability counts](#capability-counts) |
-| `capabilities_rig::root`, with the value types `capabilities_rig::Buffers` and `Process` | Test composition of a write set, host-testable | The test image `object-table` of QEMU virt, once: the occupation of a process slot by `ObjectTable::choose` and `ObjectTable::occupy`, with `install` of the capability of the process to itself | None | [Derivation and badges](#derivation-and-badges), [Extractability](#extractability) |
-| `capabilities_rig::lookup` | Test composition that writes nothing, host-testable | The test image `object-table`, for each handle that it looks up: `lookup` for a process with OBSERVE | None | [Lookup](#lookup) |
-| `capabilities_rig::derive` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it derives: `derive` with every right and no badge | None | [Derivation and badges](#derivation-and-badges) |
-| `capabilities_rig::close` | Test composition of a write set, host-testable | The test image `object-table`, for each capability that it closes: `close` | None | [Close](#close) |
-| `capabilities_rig::revoke` | Test composition of a write set, host-testable | The test image `object-table`, for each call of a revocation: `revoke` | None | [Revocation](#revocation) |
-| `capabilities_rig::lookup_root` | Test composition that writes nothing, host-testable | The test images `root-boot` and `dispatch` of QEMU virt, once the boot of the root has given its result and at each entry from EL0: on the kernel root, `lookup` of the handle `0@1` for a process with every right of the root's first capability and of the handle `1@1` for a thread with every right of its second | None | [Lookup](#lookup) |
 | `Tables::in_subtree` | Read entry, host-testable | `waits`, in `waits::revoked`, for each entry through which a thread waits | None | [Revocation](#revocation), [Derivation links](#derivation-links) |
-
-The rows of lines 97 to 102 of this page are no entries of the component.
-They are the functions of the module `capabilities_rig` of `krepi-kernel`, a
-test composition: they compose
-entries of the [objects](../objects/contract.md#entry-points) component and
-of this page for three test images of QEMU virt, at EL1, and they go with the
-module once these images make their calls through `creation` and `dispatch`
-(planned).
 
 ## Extractability
 
@@ -119,11 +105,7 @@ derivation links, derivation, copy, `close`, the steps of revocation and of
 teardown, the test of a subtree, the table side of transfer and the counts.
 Its items are `pub(crate)` except `Tables::new`, the row of the entry table
 that the boot wiring calls, with the value types that it takes and returns
-([provable core](../../../architecture.md#the-provable-core)). The rows of
-`capabilities_rig` are `pub` for the test images, with value types of that
-module, integers for handles and slots and the error type of this page, so
-that no `pub(crate)` type of another module becomes `pub`; `lookup_root` also
-takes the kernel root, whose fields are `pub(crate)`. The module
+([provable core](../../../architecture.md#the-provable-core)). The module
 `capabilities` is in layer 4 of the
 [module order](../../../architecture.md#module-order-in-the-core): it
 refers to the module `objects`, for the references, the resolution of
@@ -196,7 +178,7 @@ such a reference (`DepthExceeded`); and `check_slot` makes those of the
 target slot, which `install` makes as well (`InvalidSlot`, `SlotOccupied`
 and `GenerationExhausted`). The module `ipc` makes them among the checks of
 a call and of a receive, before its first write. The operations of the
-module `creation` (planned) make that of the target slot at each creation of
+module `creation` make that of the target slot at each creation of
 an object ([endpoints](../creation/contract.md#endpoints)) and the other two
 for the capabilities that a creator gives to a child
 ([initial capabilities](../creation/contract.md#initial-capabilities)).
@@ -215,25 +197,11 @@ tables is formed by the board's forming of the slices of the carved
 storage, which the objects contract lists among its
 [open obligations](../objects/contract.md#open-obligations).
 
-The module `capabilities_rig` of the test composition, in
-`kernel/src/capabilities_rig.rs` and the files below
-`kernel/src/capabilities_rig`, is outside the roles of the subset's scope
-and keeps the mechanical checks of the subset. It takes layer 5, refers to
-`objects`, `capabilities` and the kernel root, and no module refers to it.
-Each of its functions that writes makes one write set and ends it as this
-page asks of a composer. Its `root` is not the
-[boot of the root](../creation/contract.md#the-boot-of-the-root) of the
-creation contract; its module documentation states what it leaves out. Its
-`lookup_root` takes the kernel root by `&mut`, as a composer does, and a
-process by the numbers of its reference, and reads what that boot has
-installed. The
-source paths of the two modules:
+The source paths of the module:
 
 ```paths
 kernel/src/capabilities.rs
 kernel/src/capabilities
-kernel/src/capabilities_rig.rs
-kernel/src/capabilities_rig
 ```
 
 ## Handles
@@ -1066,10 +1034,9 @@ change are fields of the
   settlement of waits by the waits and IPC components, with the steps of
   this page that carry them.
 - QEMU tests make the operations of this page from EL0: the case `dispatch` of
-  the QEMU boot suite, with a copy, derivations, closes and a revocation of
-  several steps, with the handle 0 and with handles of closed and of revoked
-  capabilities. Forged and out-of-range handles and long chains of derivation
-  from EL0 follow (planned).
+  the QEMU boot suite, with a copy, derivations, closes, a revocation of several
+  steps and one of a chain of ten, with the handle 0 and with handles of empty
+  slots, of slots beyond the table and of closed and of revoked capabilities.
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under test
   ([testing](../../../conventions/testing.md#independent-evidence)).
@@ -1092,9 +1059,7 @@ of a reservation made apart ([Extractability](#extractability)), with the
 functions of `lookup.rs` and `placing.rs` that only they reach, and
 `Tables::write_counts`, with the function `write` of `counts.rs`, by the
 write-back that `ipc::receive` makes itself; and `Tables::drop_counts`, by
-the discard of `IpcCopies::finish`. So no row covers these either. The rows
-of the test composition, the functions of `capabilities_rig`, are removed
-with that module; it has no `unsafe` code, no assembly and no MMIO either. An
+the discard of `IpcCopies::finish`. So no row covers these either. An
 entry that a later contract adds to the capability tables beyond the entries
 of this page is an open obligation of the contract that adds it, carried by
 the proof of object lifetimes, waits and sequential composition, by release
@@ -1138,20 +1103,8 @@ that calls it, and is open as a row of the contract of that operation:
   `kernel/src/lifecycle.rs#destroy_step`.
 
 These are carried, with those rows, by the proof of object lifetimes, waits
-and sequential composition, by release 0.2. The rows of the code of this
-page:
-
-| Obligation | Kind | Verified state | Carrier | Stage |
-| --- | --- | --- | --- | --- |
-| `kernel/src/capabilities_rig.rs#root` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities_rig.rs#lookup` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities_rig.rs#derive` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities_rig.rs#close` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities_rig.rs#revoke` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities_rig.rs#lookup_root` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities_rig.rs#reference` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities_rig.rs#occupy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/capabilities_rig.rs#finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+and sequential composition, by release 0.2. The code of this page has no row of
+its own.
 
 ## Legacy test vectors
 

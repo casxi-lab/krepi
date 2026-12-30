@@ -44,7 +44,7 @@ implement, so it has no root, no mutant and no refinement here.
 | Name | `capabilities`, formal |
 | Module | `Capabilities`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.capabilities`, [capabilities](../../../features/kernel/capabilities.md), whose `theorems` are the refinement theorems of the roots |
-| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 97 to 102, the functions of the test composition `capabilities_rig`, and that of line 103, `Tables::in_subtree`, are outside the target ([open obligations](contract.md#open-obligations)) |
+| Entries | The 11 rows of the [entry table](contract.md#entry-points), lines 86 to 96 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; that of line 97, `Tables::in_subtree`, is outside the target ([open obligations](contract.md#open-obligations)) |
 | Roots | The 12 functions that these 11 rows name, below |
 | Budget | One part, with a budget of 1,500 s ([cluster and budget](#cluster-and-budget)) |
 
@@ -200,11 +200,13 @@ module refuses part of them: it reads the sources of the core as text and
 fails when a module other than `objects` and `capabilities` names one of
 the functions that replace an entry, a count or the copy of a quota record,
 the function `ObjectTable::entries`, the field `words` of an entry or the
-type `CapabilityEntry`, or when a source holds a nested comment, a raw
+type `CapabilityEntry`, renames `WriteSet` or `ObjectTable`
+or reaches one of these functions by a qualified path, or when
+a source declares a macro or holds a nested comment, a raw
 literal or a raw identifier, which it does not read. It does not look for
 the other functions, which give an entry, a count or a record without
 replacing it. It guards against a slip, not against a detour such as a type
-alias.
+alias or a new function of the two modules.
 
 The guards of the handle type that rule 6 names are those of `Tables`,
 the value on which the premises of the target rest. `Handle` and
@@ -403,8 +405,7 @@ and `holds` of `reads.rs`, which only it reaches. The last one,
 the target [`ipc`](../../ipc-waits/ipc/proof.md#cluster-and-budget) proves, by
 its root `IpcCopies::finish`.
 
-The functions of the test composition `capabilities_rig`, rows too, go with
-that module. The `unclosed` of the target is empty: it proves every function
+The `unclosed` of the target is empty: it proves every function
 that it reaches, those of the objects component among them ([cluster and
 budget](#cluster-and-budget)), and it cuts no function.
 
