@@ -36,8 +36,8 @@ and compose the specifications of the [objects](../objects/specification.md),
 [context](../../boot-platform/context/specification.md) components
 ([Dependencies](#dependencies)). The [proof path](proof.md) plans the proof of
 the code against this specification, as the planned target `creation`. The
-module `creation` of the core holds eight of the nine entries;
-`spawn_commit` is planned.
+module `creation` of the core
+holds the nine entries.
 
 This page describes the modules of the state machine: the errors, their places
 and the packed registers; the layer in which a creation fills the entries of
@@ -87,7 +87,7 @@ names ([Core](#core)):
 | `create_endpoint` | `State.createEndpoint` | The handle of the first capability | 4 items, `Core.createKeys` |
 | `create_notification` | `State.createNotification` | The handle of the first capability | 4 items, `Core.createKeys` |
 | `spawn_begin`, `spawn_segment`, `spawn_grant`, `spawn_abort` | `State.spawnBegin`, `State.spawnSegment`, `State.spawnGrant`, `State.spawnAbort` | None | The process slot of the caller, in it the staging record alone |
-| `spawn_commit` | `State.spawnCommit` | The first plan | At most 31 items, `State.commitKeys`; the ASID, the address space and the free frames, which the contract writes after the write-back |
+| `spawn_commit` | `State.spawnCommit` | The first plan | At most 31 items, `State.commitKeys`, which the contract writes in two write sets; the ASID, the address space and the free frames, which the contract writes after the write-back |
 | `acknowledge` | `State.acknowledge` | The next plan, or the result | The process slot that holds the cursor; with the result also the thread slot of the new thread |
 | `boot_root` | `State.bootRoot` | The first plan | 10 items, `State.bootKeys`; the ASID and the address space |
 
@@ -780,7 +780,7 @@ specification takes the reading below. None changes what the contract requires.
 | `loader::validate` checks a commit in one call, and each of its errors decides at the place of its rule: the multiple of 4 before the lookups, the segment and the RX segment after `NotStaged`, the limit of private pages after the shares | [Child processes](contract.md#child-processes), The commit, Checks, 1, 3 and 4 | The contract gives each rule its place, and `validate` writes nothing, so the place of the call is not observable |
 | `RootSlots` has the place 0, before the eight of the security model | [Errors](contract.md#errors) | It stops the boot before any call exists |
 | The shortest table with a commit has 3 slots. In a table of 1 slot the two slots of the creator's table are equal or one is not below it, and in one of 2 slots one of them holds the creation right that the call names. So the check of a fixed slot against `capability_slots`, which the specification keeps in its place, refuses no call | [Child processes](contract.md#child-processes), Staging, Checks, 1; [Initial capabilities](contract.md#initial-capabilities), Fixed slots | `masksInShortTables`; `masksFilled` commits in a table of 3. The contract says so of a table of 1 |
-| The transaction of a commit holds also what the contract writes after the write-back and before the first plan: the take of the ASID, the record of the address space and the takes of the frames. It is one abstract step, and it leaves open whether the occupation and the admission share a write set: in the boot of the root they do not | [Child processes](contract.md#child-processes), After the write-back; [The boot of the root](contract.md#the-boot-of-the-root); [Check and execute](contract.md#check-and-execute) | The checks fix these writes and none can fail, and no other entry runs between them and the write-back, nor between the two write sets of the boot |
+| The transaction of a commit holds also what the contract writes after the write-back and before the first plan: the take of the ASID, the record of the address space and the takes of the frames. It is one abstract step, and it leaves open whether the occupation and the admission share a write set: neither in a commit nor in the boot of the root do they | [Child processes](contract.md#child-processes), After the write-backs; [The boot of the root](contract.md#the-boot-of-the-root); [Check and execute](contract.md#check-and-execute) | The checks fix these writes and none can fail, and no other entry runs between them and the write-back, nor between the two write sets of a commit or of the boot |
 | A private page is a number, in the order of the plans, and the cursor holds a step and no frame | [Child processes](contract.md#child-processes), The frame of a private page | The chain of frames belongs to the VM component, and the number names the frame in it |
 | One armed fault-injection point for each entry, at the end of its write phase | [Check and execute](contract.md#check-and-execute) | A fault at any item discards the same buffer, so every point gives the same outcome; a test for each point belongs to the implementation |
 | A cursor is a state that any call can meet, and at most one cursor at a time is not stated | [Child processes](contract.md#child-processes), The staging record | The contract gives the answers of every entry for such a record, and says that no call from EL0 meets one; that the kernel ends a commit in its transition is a matter of the dispatch |
@@ -910,8 +910,8 @@ pages, in 16 cases, which the count of 21 leaves out: 155 cases in all.
 
 The comments of the vector file name the source of each vector and its number
 of cases. The replay module checks one case of each of the 17 vectors in a
-guard, in one more that a commit reaches the 31 items of its largest [write
-set](contract.md#check-and-execute), and in a last one that inputs of another
+guard, in one more that a commit reaches the 31 items of its two [write
+sets](contract.md#check-and-execute), and in a last one that inputs of another
 form are refused; the whole file is replayed through the same `replay` by the
 driver of `cargo xtask formal vectors`. The file has no `replay` key yet: it
 names the replay once the host tests write their results ([host
@@ -1024,7 +1024,7 @@ The sections of the contract:
 | [Child processes](contract.md#child-processes), The staging record | `Record`, `Staged`, `Record.staging`, `State.recordAt`, `State.setRecord`; `State.StagingOfLive`, `State.GrantSlotsDistinct` |
 | Staging, Segments, Abort | `Request.ofRegisters`, `fieldsOnly`, `imagePlan`, `State.spawnBeginChecks`; `State.spawnSegment`; `State.spawnAbort`; `State.PlanWithin` |
 | The commit, Checks and Fixed by the checks | `State.spawnCommitChecks`, `Checked`; `CommitRechecks`; the premises that the plans need, `State.PlanWithin` and `State.CursorSettled` |
-| The commit, Write and After the write-back | `Core.makeChild` with `Core.requeue`, `Core.linkChild` and `Core.start`; `commitPlans`, `segmentPlans`, `pagePlans`, `stackPlans`; `State.acknowledge` with `Core.setContext` |
+| The commit, Write and After the write-backs | `Core.makeChild` with `Core.requeue`, `Core.linkChild` and `Core.start`; `commitPlans`, `segmentPlans`, `pagePlans`, `stackPlans`; `State.acknowledge` with `Core.setContext` |
 | The frame of a private page, The round trip of plans, One transition, Rollback | `PageSource`; `Record.plans`, `Record.next`, `State.acknowledge`; `PlansInOrder`; `RefusalChangesNothing`. That no other entry runs between two plans is the dispatch's |
 | Image authority, W^X, Code, The child at its result | `imagePlan`; the accesses that `pagePlans` gives, with `PlansInOrder`; `ChildStartsWithGiven`. The maintenance of the caches is not in the specification |
 | [Initial capabilities](contract.md#initial-capabilities) | `State.spawnGrantChecks`, `Spawn.initial`, `give`; `ChildStartsWithGiven`. The start information is a convention of EL0 |
@@ -1158,9 +1158,9 @@ names, and "the orders" their witnesses `<entry>Order`.
 
 | Sentence | Governed by | Witnesses | Tests | Vectors | Carried elsewhere |
 | --- | --- | --- | --- | --- | --- |
-| 1. The sequence of `spawn_begin`, one to `image_segments` segments, at most four grants and `spawn_commit`, with `spawn_abort`, all in registers | `ErrorsAsListed`, `CommitRechecks`, `State.WellFormed` and `State.PlanWithin` for the bounds | The successes | `StagingsAccepted` | None | Which register holds which argument: the ABI inventory, which holds all but `spawn_commit` (planned) |
+| 1. The sequence of `spawn_begin`, one to `image_segments` segments, at most four grants and `spawn_commit`, with `spawn_abort`, all in registers | `ErrorsAsListed`, `CommitRechecks`, `State.WellFormed` and `State.PlanWithin` for the bounds | The successes | `StagingsAccepted` | None | Which register holds which argument: the ABI inventory |
 | 2. At most one creation is staged for a process, and it holds no slot, page or ASID | The type of `State.records`; `WritesWithinKeys`, `OthersProject`, `OthersProjectLedger`, `State.StagingOfLive` | `spawnBeginStaged` | `StagingsRejected` | None | - |
-| 3. The commit makes again the checks whose outcome can have changed, and creates the child and its thread in one write set, admitted and alive | `CommitRechecks`; `SpawnCommitProjects`, `SpawnCommitProjectsLedger`; `ChildStartsWithGiven`, `State.ThreadsPaired`, `State.ChildrenLinked` | The four `commitRecheck...` | `StagingsAccepted`, `StagingsRejected` | None | That the code makes one write set: the refinement |
+| 3. The commit makes again the checks whose outcome can have changed, and creates the child and its thread, admitted and alive, in one transition, of which no other entry sees a part | `CommitRechecks`; `SpawnCommitProjects`, `SpawnCommitProjectsLedger`; `ChildStartsWithGiven`, `State.ThreadsPaired`, `State.ChildrenLinked` | The four `commitRecheck...` | `StagingsAccepted`, `StagingsRejected` | None | That the two write sets of the code make one step: the refinement |
 | 4. Criterion: a second `spawn_begin` is `Staged`, and every other call without a staging `NotStaged` | `ErrorsAsListed` | `spawnBeginStaged` and the four `...NotStaged` | `StagingsRejected` | None | - |
 | 5. Criterion: a commit is refused, and keeps the staging, while a revocation is pending or after it, and after the shares or a slot have been used | `CommitRechecks`, `ErrorsAsListed`, `RefusalChangesNothing` | `spawnCommitPending`, `spawnCommitTargetSlots`, `spawnCommitQuotaExceeded`, the four `commitRecheck...` | `StagingsAccepted`, `StagingsRejected`, `QuotasRejected` | None | - |
 | 6. Criterion: the same staging commits once the cause is gone, except with a grant whose source is gone | `CommitRechecks`, an equivalence on the state of the commit alone | The four `commitRecheck...` | `StagingsAccepted`, `StagingsRejected` | None | - |
@@ -1270,8 +1270,8 @@ names, and "the orders" their witnesses `<entry>Order`.
   scheduler, the address spaces and the dispatch belongs to the proof of
   object lifetimes, waits and sequential composition, by release 0.2.
 - The numbers of the operations, their registers and the values of the classes
-  come from the ABI inventory, which holds all but `spawn_commit`
-  and the classes (planned), and the entries of the directory from the [boot
+  come from the ABI inventory, which holds each operation, and the entries of
+  the directory from the [boot
   bundle](../../memory/address-space/contract.md#boot-bundle-directory).
 - The vectors come from the prototype tree at the commit of the contract's
   [legacy test vectors](contract.md#legacy-test-vectors).
