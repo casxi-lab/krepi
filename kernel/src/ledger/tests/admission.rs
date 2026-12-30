@@ -1,7 +1,8 @@
 //! The admission and the release: the carving of holdings by class, with
-//! the checks of `admit` in their order; Conservation over a tree of
-//! threads of every class; the root admitted once; and an admission and a
-//! release within a dispatch, composed after the charge of `requeue`.
+//! the checks of `admit` in their order; the checks of the amounts made
+//! alone; Conservation over a tree of threads of every class; the root
+//! admitted once; and an admission and a release within a dispatch, composed
+//! after the charge of `requeue`.
 //!
 //! Feature: krepi.kernel.scheduling
 //!
@@ -53,6 +54,26 @@ const STALE: ObjectRef = ObjectRef {
     generation: 1,
 };
 
+/// The admission of a new thread for `creator` by `Bench::admit`, which must
+/// give what the checks of the amounts give when they are made alone before
+/// it, the form first; they leave the ledger and its copies as before.
+fn admit_as_checked(
+    bench: &mut Bench<'_>,
+    creator: ObjectRef,
+    class: Class,
+    holdings: Amounts,
+    now: u64,
+) -> Result<ObjectRef, LedgerError> {
+    let before = bench.ledger.snapshot();
+    let form = check_amounts(class, holdings);
+    let held = check_holdings(&bench.ledger, &bench.table, creator, holdings);
+    assert!(bench.ledger.snapshot() == before);
+    let admitted = bench.admit(creator, class, holdings, class, now);
+    let what = (class, holdings, now);
+    assert_eq!(form.and(held), admitted.map(|_| ()), "{what:?}");
+    admitted
+}
+
 /// For a creator of each class and a thread of each class not above it: the
 /// admission of the creator's whole holding of the thread's class and of
 /// each class below it passes, and one tick more of any of them is
@@ -61,7 +82,8 @@ const STALE: ObjectRef = ObjectRef {
 /// budget of 0 with a reference of the creator that is not live. The
 /// creator's budget falls by the thread's when the thread is of its class
 /// and stays otherwise; the thread admits from a holding of a lower class
-/// that it received; and the releases return every holding.
+/// that it received; and the releases return every holding. The checks of
+/// the amounts made alone give each of these answers.
 #[test]
 fn admission_carves_each_class_from_its_holding() {
     use LedgerError::{AdmissionRejected, InvalidConfiguration};
@@ -79,25 +101,21 @@ fn admission_carves_each_class_from_its_holding() {
             let mut exact = given;
             for higher in CLASSES.into_iter().filter(|higher| above(*higher, class)) {
                 exact = with(exact, higher, 0);
-                let refused = bench.admit(creator, class, with(exact, higher, 1_000), class, 0);
+                let more = with(exact, higher, 1_000);
+                let refused = admit_as_checked(&mut bench, creator, class, more, 0);
                 assert_eq!(refused, Err(InvalidConfiguration));
             }
             for lower in CLASSES.into_iter().filter(|lower| !above(*lower, class)) {
                 let more = with(exact, lower, amount(exact, lower) + 1);
-                assert_eq!(
-                    bench.admit(creator, class, more, class, 0),
-                    Err(AdmissionRejected)
-                );
+                let refused = admit_as_checked(&mut bench, creator, class, more, 0);
+                assert_eq!(refused, Err(AdmissionRejected));
             }
             let zero = with(exact, class, 0);
-            assert_eq!(
-                bench.admit(STALE, class, zero, class, 0),
-                Err(InvalidConfiguration)
-            );
+            let refused = admit_as_checked(&mut bench, STALE, class, zero, 0);
+            assert_eq!(refused, Err(InvalidConfiguration));
             assert_eq!(bench.record(creator).holdings, given);
-            let child = bench
-                .admit(creator, class, exact, class, 5)
-                .expect("the child");
+            let child = admit_as_checked(&mut bench, creator, class, exact, 5);
+            let child = child.expect("the child");
             let left = bench.record(creator);
             let budget = match class == creator_class {
                 true => 0,
@@ -142,6 +160,102 @@ fn admission_carves_each_class_from_its_holding() {
             assert_eq!(bench.record(child), CLEARED);
         }
     }
+}
+
+/// The checks of the amounts made alone give what `admit` gives right after
+/// at the same time and change nothing, over trees of threads that grow and
+/// shrink with fixed seeds, in which threads have run and the creator may
+/// run on a context that another thread lends it: for a thread of any class,
+/// with amounts below, at and 1 tick above each holding, a budget of 0 and
+/// amounts of a class above the thread's, and for creators that are not live
+/// or of another pool. Each answer is met for a thread of each class.
+#[test]
+fn the_amounts_checked_alone_get_the_answer_of_the_admission() {
+    let mut seen = [[0; 5]; 3];
+    for seed in 0..4 {
+        let mut draw = Draw(0x4c45_4447_4552_0010 + seed);
+        let mut store = Store::new();
+        let mut bench = Bench::new(&mut store, FIXTURE, 0);
+        let root = bench.root(0);
+        // The live threads, each after its creator, and the references that
+        // do not resolve.
+        let mut live = Vec::from([(root, root)]);
+        let mut dead = Vec::from([WRONG_POOL]);
+        let mut now = 0;
+        for _ in 0..1_000 {
+            if live.len() == THREADS || (live.len() > 1 && draw.range(0, 4) == 0) {
+                let (child, creator) = live.pop().expect("a thread besides the root");
+                bench.release(creator, child, now).expect("a release");
+                dead.push(child);
+            }
+            let last = live.len() as u64 - 1;
+            let [ran, borrower] = [0; 2].map(|_| live[draw.range(0, last) as usize].0);
+            let since = now;
+            now += draw.range(0, 40);
+            bench.charge(ran, ran, since, now).expect("a charge");
+            let lent = bench.lend(ran, borrower);
+            assert_eq!(lent.is_ok(), ran != borrower);
+            let creator = match draw.range(0, 9) {
+                0 => dead[draw.range(0, dead.len() as u64 - 1) as usize],
+                1..=5 => borrower,
+                _ => ran,
+            };
+            let place = draw.range(0, 2) as usize;
+            let class = CLASSES[place];
+            let mut holdings = NO_AMOUNTS;
+            for each in CLASSES {
+                let held = amount(bench.record(creator).holdings, each);
+                let value = match (above(each, class), draw.range(0, 9)) {
+                    (true, 0) => 1,
+                    (true, _) => 0,
+                    (false, 0) => held + 1,
+                    (false, 1 | 2) => held,
+                    (false, _) => draw.range(0, held),
+                };
+                holdings = with(holdings, each, value);
+            }
+            let admitted = admit_as_checked(&mut bench, creator, class, holdings, now);
+            let answer = match admitted {
+                Ok(child) => {
+                    live.push((child, creator));
+                    0
+                }
+                Err(LedgerError::InvalidConfiguration) => 1,
+                Err(LedgerError::AdmissionRejected) => 2,
+                Err(LedgerError::StaleReference) => 3,
+                Err(LedgerError::WrongPool) => 4,
+                Err(error) => panic!("{error:?}"),
+            };
+            seen[place][answer] += 1;
+            bench.withdraw(borrower).expect("a withdrawal");
+        }
+    }
+    assert!(seen.iter().flatten().all(|count| *count > 0), "{seen:?}");
+}
+
+/// The check of the holdings made alone reads the write set in progress, as
+/// the entries do: the holding that an admission has lowered before the
+/// write-back, and the whole holding again after the discard.
+#[test]
+fn the_holdings_checked_alone_are_those_of_the_write_set() {
+    let mut store = Store::new();
+    let mut bench = Bench::new(&mut store, FIXTURE, 0);
+    let root = bench.root(0);
+    let child = bench.occupy();
+    let (admitter, class) = (Admitter::Creator(root), Class::Control);
+    let (ledger, buffer, table) = (&mut bench.ledger, &mut bench.buffer, &bench.table);
+    let given = amounts(15, 0, 0);
+    let admitted = admit(
+        ledger, table, buffer, admitter, child, class, given, class, 0,
+    );
+    assert_eq!(admitted, Ok(()));
+    let check = |ledger: &Ledger, held| check_holdings(ledger, table, root, amounts(held, 0, 0));
+    assert_eq!(check(ledger, 5), Ok(()));
+    assert_eq!(check(ledger, 6), Err(LedgerError::AdmissionRejected));
+    buffer.discard();
+    ledger.discard();
+    assert_eq!(check(ledger, 20), Ok(()));
+    assert_eq!(check(ledger, 21), Err(LedgerError::AdmissionRejected));
 }
 
 /// Whether the holdings of each class of every record and the unallocated

@@ -10,7 +10,9 @@
 //! one. That `class` and `ceiling` are not above the class of the creator
 //! is a check of the scheduler's admission, which the composer makes; that
 //! the child is new and holds nothing, and that the owner of a release is
-//! the creator of the child, are premises of the composition.
+//! the creator of the child, are premises of the composition. Checks 1 and 3
+//! are also made alone, with the functions that the admission calls, for a
+//! composer that makes them before its first write.
 
 use super::accounts::{admitted, up_to_date};
 use super::charging::slot_of;
@@ -170,6 +172,31 @@ fn amounts_held(holdings: Amounts, amounts: Amounts) -> bool {
         return false;
     }
     amounts.background <= holdings.background
+}
+
+/// The body of `check_amounts`: check 1 of `admit` alone.
+pub(super) fn check_amounts(class: Class, amounts: Amounts) -> Result<(), LedgerError> {
+    if amounts_valid(class, amounts) {
+        Ok(())
+    } else {
+        Err(LedgerError::InvalidConfiguration)
+    }
+}
+
+/// The body of `check_holdings`: the creator resolves, and then check 3 of
+/// `admit`.
+pub(super) fn check_holdings(
+    ledger: &Ledger,
+    creator: ObjectRef,
+    creator_slot: Result<Slot, ObjectError>,
+    amounts: Amounts,
+) -> Result<(), LedgerError> {
+    let creator_at = slot_of(creator_slot, creator)?;
+    if amounts_held(record_at(ledger, creator_at).holdings, amounts) {
+        Ok(())
+    } else {
+        Err(LedgerError::AdmissionRejected)
+    }
 }
 
 /// The holdings lowered by the amounts, class by class, each amount at most

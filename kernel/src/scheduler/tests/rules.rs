@@ -1,14 +1,14 @@
 //! The rules of the contract's testing obligations besides the run queues
 //! and the write sets: the four limits of a deadline and the wake time of
 //! an idle CPU, preemption with the reschedule flag and at the timer
-//! interrupt, the states of a thread, and the order of the errors of a
-//! composed admission.
+//! interrupt, the states of a thread, the order of the errors of a composed
+//! admission, and the check of the class and the ceiling made alone.
 //!
 //! Feature: krepi.kernel.scheduling
 
 use super::*;
 use Class::{Background, Control, Interactive};
-use SchedulerError::{AdmissionRejected, InvalidState};
+use SchedulerError::{AdmissionRejected, InvalidState, StaleReference, WrongPool};
 
 /// Each of the four limits decides the deadline of a dispatch once: the
 /// time slice left, the credit, the end of the period and the external
@@ -157,5 +157,83 @@ fn the_composed_admission_reports_its_errors_in_order() {
         bench.refuses(error, &[root, a, x], 0, |bench| {
             bench.admit_by(creator, thread, class, budget, ceiling, 0)
         });
+    }
+}
+
+/// What `check_class` gives for `creator` at `now`, which leaves the
+/// scheduler record and the ledger as before, and what `admit` of the new
+/// thread `thread` gives right after on the same state, whose write set is
+/// then discarded.
+fn checked_and_admitted(
+    bench: &mut Bench<'_>,
+    creator: ObjectRef,
+    thread: ObjectRef,
+    class: Class,
+    ceiling: Class,
+    now: u64,
+) -> [Result<(), SchedulerError>; 2] {
+    let (queues, ledger) = (&mut bench.queues, &mut bench.ledger);
+    let (table, buffer) = (&bench.table, &mut bench.buffer);
+    let before = (view(queues), ledger.snapshot());
+    let checked = check_class(queues, ledger, table, creator, class, ceiling, now);
+    assert!((view(queues), ledger.snapshot()) == before);
+    let entry = Call::Admit(Admitter::Creator(creator), thread, class, ceiling);
+    let admitted = call(entry, queues, ledger, table, buffer, now);
+    buffer.discard();
+    ledger.discard();
+    queues.discard();
+    [checked, admitted]
+}
+
+/// For a creator of each class, on its own context and on one that a thread
+/// of the class control lends it, which makes its effective class control,
+/// and for each of the 9 pairs of a class and a ceiling, the check made
+/// alone and `admit` give `AdmissionRejected` when one of the two is above
+/// the creator's own class and pass otherwise. For a creator that is not
+/// live or of another pool, both give the error of its resolution, with the
+/// lowest class and with the highest.
+#[test]
+fn the_class_checked_alone_gets_the_answer_of_the_admission() {
+    let classes = [Control, Interactive, Background];
+    for (own, class) in classes.into_iter().enumerate() {
+        for lent in [false, true] {
+            let mut store = Store::new();
+            let mut bench = Bench::new(&mut store, BUDGET, 10);
+            let (root, now) = (bench.root, 7);
+            let lender = bench.admit(Control, 5, 0).expect("the lender");
+            let creator = bench.admit_new(root, class, amounts(class, 5), Control, 0);
+            let creator = creator.expect("the creator");
+            if lent {
+                let moved = bench.compose(|queues, ledger, table, buffer| {
+                    let lent = ledger::lend(ledger, table, buffer, lender, creator);
+                    lent.map_err(Refused::Ledger)?;
+                    requeue(queues, ledger, table, buffer, creator, now).map_err(Refused::Scheduler)
+                });
+                assert_eq!(moved, Ok(()));
+                assert_eq!(bench.available(creator, now).effective, Control);
+            }
+            let thread = bench.occupy();
+            for (asked, first) in classes.into_iter().enumerate() {
+                for (limit, ceiling) in classes.into_iter().enumerate() {
+                    let expected = match asked < own || limit < own {
+                        true => Err(AdmissionRejected),
+                        false => Ok(()),
+                    };
+                    let given =
+                        checked_and_admitted(&mut bench, creator, thread, first, ceiling, now);
+                    let what = (class, lent, first, ceiling);
+                    assert_eq!(given, [expected; 2], "{what:?}");
+                }
+            }
+            let gone = bench.occupy();
+            bench.free(gone);
+            for (creator, error) in [(gone, StaleReference), (WRONG_POOL, WrongPool)] {
+                for class in [Background, Control] {
+                    let given =
+                        checked_and_admitted(&mut bench, creator, thread, class, class, now);
+                    assert_eq!(given, [Err(error); 2]);
+                }
+            }
+        }
     }
 }

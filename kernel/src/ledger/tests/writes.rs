@@ -18,13 +18,6 @@
 use super::*;
 use crate::objects::ObjectError;
 
-/// The reference of thread slot 0 with the pool number of the process pool.
-const WRONG_POOL: ObjectRef = ObjectRef {
-    pool: FIRST,
-    slot: 0,
-    generation: 1,
-};
-
 /// Calls a write or read entry on the bench, which must refuse it with
 /// `expected` and write nothing, and discards the write set.
 fn refuses<'a>(

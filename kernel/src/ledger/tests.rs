@@ -46,6 +46,13 @@ const FIRST: u64 = 1;
 /// The pool number of the thread pool, the second pool.
 const THREAD_POOL: u64 = FIRST + 1;
 
+/// The reference of thread slot 0 with the pool number of the process pool.
+const WRONG_POOL: ObjectRef = ObjectRef {
+    pool: FIRST,
+    slot: 0,
+    generation: 1,
+};
+
 /// The ledger of the contract's fixtures: `period=100 caps=20/50/20
 /// margin=10`, in microseconds.
 const FIXTURE: Parameters = Parameters {
