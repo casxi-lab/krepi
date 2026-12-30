@@ -123,7 +123,7 @@ Premises that the translation does not show are fixed when the code compiles
 ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)), each
 with a compile-fail case that the `subset` step runs ([mechanical
 checks](../../../conventions/provable-subset.md#mechanical-checks)) and that
-lies below `kernel/compile-fail/`; guard 1 has two:
+lies below `kernel/compile-fail/`; guard 1 has three:
 
 1. **The constructor of a pending value, and no second copy.**
    `dispatch::Pending`, which `entry` and `resume` give with a plan and
@@ -133,7 +133,10 @@ lies below `kernel/compile-fail/`; guard 1 has two:
    targets reads it; it keeps the premise of the
    [round trip of plans](contract.md#the-round-trip-of-plans). The case
    `dispatch-pending-private-fields` builds one in another module and expects
-   `E0451`; `dispatch-pending-no-clone` derives `Clone` for it and expects the
+   `E0451`, which one private field is enough to give; so
+   `dispatch-pending-private-time` reads its time there and expects `E0616`,
+   while `resume` checks its process against the current thread.
+   `dispatch-pending-no-clone` derives `Clone` for it and expects the
    assertion of rule 6 to fail the build with `E0283`, since a second copy
    would acknowledge a plan that has not been executed.
 2. **Private fields of `Plan`.** `loader::Plan` keeps all its fields, the

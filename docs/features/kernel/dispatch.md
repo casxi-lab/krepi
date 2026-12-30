@@ -422,10 +422,11 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   the whole state of the kernel before and after a call. Tests of the board
   crates run the step on the default record of each board, and those of QEMU
   virt show that a refused limit stops the boot before any storage is carved.
-- **Compile-time guards.** Four cases below `kernel/compile-fail/` must fail:
+- **Compile-time guards.** Five cases below `kernel/compile-fail/` must fail:
   `loader-plan-private-fields` builds a plan in another module,
   `loader-plan-private-count` reads the number of its segments there,
-  `dispatch-pending-private-fields` builds a `Pending` in another module, and
+  `dispatch-pending-private-fields` builds a `Pending` in another module,
+  `dispatch-pending-private-time` reads its time there, and
   `dispatch-pending-no-clone` derives `Clone` for it.
 - **QEMU.** The case `dispatch` of `cargo xtask qemu-boot` boots a root that
   makes 54 calls: each of seven operations refused; `copy`, `derive`,

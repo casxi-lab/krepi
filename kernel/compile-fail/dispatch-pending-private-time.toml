@@ -1,0 +1,7 @@
+# The time of a pending value is private to the module `dispatch` on its own: another
+# module does not read it, and so does not write it either, and the return after the
+# last plan is composed at the time of the call.
+file = "kernel/src/lib.rs"
+find = "pub mod dispatch;"
+replace = "pub mod dispatch;\n\n/// The time of a pending value, read outside the module.\npub(crate) fn time(pending: &dispatch::Pending) -> u64 {\n    pending.now\n}"
+error = "E0616"
