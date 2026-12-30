@@ -26,9 +26,8 @@ device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits, dispatch, creation and vm components. All their statements are proved.
 The dispatch component has two planned targets, `dispatch` and `loader`,
 whose three roots exist; the creation component
-one, `creation`, of whose nine roots `spawn_segment`, `boot_root` and
-`acknowledge` exist; and the vm component one, `vm`, whose thirteen roots do
-not exist yet
+one, `creation`, of whose nine roots all but `spawn_commit` exist;
+and the vm component one, `vm`, whose thirteen roots do not exist yet
 ([specifications](#specifications)). The planned target `address-space`
 extracts the code of the address-space component, which has no specification
 yet. Eight formal targets, `fdt`, `page-tables`, `objects`, `context`,

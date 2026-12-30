@@ -47,7 +47,8 @@ The 11 tests of the scalar ABI below `src/abi/tests` are frozen as
 the contract.
 `the_vectors_of_the_loader_and_of_calls_give_their_expected_outputs` of
 `kernel/src/dispatch/tests/vectors.rs` replays 20 of their 158 cases; the others
-need operations that do not exist yet (planned).
+need the operations on messages, notifications, memory and processes, which do
+not exist yet (planned).
 
 ## Behaviour changes
 

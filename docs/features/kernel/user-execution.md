@@ -54,7 +54,7 @@ or schedule processes, which the creation, lifecycle and scheduler
 components compose from its entries. The module of the core holds the
 values and the checks; the adapter `el0`
 of the architecture crate holds the entry from EL0, the return to it and
-the EL0 controls, and two test images of QEMU virt boot the root at EL0 from
+the EL0 controls, and three test images of QEMU virt boot the root at EL0 from
 their boot bundles. The default images do not enter EL0 yet.
 
 ## Interface
@@ -246,11 +246,10 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   QEMU virt three times. It boots the root program of the EL0 test harness
   from its boot bundle; each transcript must show the publication of the
   pages of the RX segment that the directory of the bundle gives, the entry
-  to EL0 at its root entry with the stack top and ASID 1, the root's five
-  self-checks and the two of the image, `root-capabilities` and
-  `stack-depth`, with no failure, and
-  the three must be identical. The test image `dispatch` boots its own root in
-  the same way, once, and that root makes system calls
+  to EL0 at its root entry with the stack top and ASID 1, the root's six
+  self-checks and that of the image, `stack-depth`, with no failure, and
+  the three must be identical. The test images `dispatch` and `creation` boot
+  their own roots in the same way, once each, and these make system calls
   ([dispatch](dispatch.md)). The suite also requires the disassembly of
   `__el0_return` to switch the tables without a TLB invalidation. The test image
   `el0-processes` runs processes in two address spaces with the same addresses
@@ -270,9 +269,9 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 
 ## Limitations
 
-- Only the test images `root-boot`, `dispatch`, `el0-processes`, `asid-reuse`,
-  `context-switch`, `context-validate` and `budget-schedule` of QEMU virt
-  run code at EL0; the default images do not boot the root.
+- Only the test images `root-boot`, `dispatch`, `creation`, `el0-processes`,
+  `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule`
+  of QEMU virt run code at EL0; the default images do not boot the root.
 - The FP/SIMD and TLS state of EL0 is saved and loaded by the adapter of
   the [saved user context](context.md) feature, whose test image
   `context-switch` tests `return-no-kernel-value` for it; the images of

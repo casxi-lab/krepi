@@ -774,7 +774,7 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 22 test images of its
+boots, the default image `krepi-qemu-virt` and the 23 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
 command builds them once, after the boot bundles of the test images that
 boot a root, with the build command of that suite in `kernel/`, both
@@ -820,7 +820,7 @@ no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
 paths `kernel/` and `user/`, whose programs the test images that boot a
-root carry, and holds the 23 cases of `cargo xtask qemu-boot`, none of
+root carry, and holds the 24 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
 and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
 `root-boot`, which make three.
@@ -861,9 +861,9 @@ machine of its case and with its input, each run ending at its window, and
 is judged by the records of that suite, described below, with the symbols
 of its image, for `boot-memory`, `object-table` and
 `object-table-too-large` the device tree that QEMU dumps into `<suite>/`,
-and for `root-boot` and `dispatch` the disassembly of the return to EL0 of its
-image, all taken before its runs, so that a failure there ends the case as
-`ERROR` without a run. Each run writes the directory
+and for `root-boot`, `dispatch` and `creation` the disassembly
+of the return to EL0 of its image, all taken before its runs, so that a failure
+there ends the case as `ERROR` without a run. Each run writes the directory
 `<suite>/<case>-<n>` of `cargo xtask qemu`. The command writes the report
 `summary.json` into the new directory `--output-dir`, by default
 `artifacts/suite/<UTC time>Z-<process ID>`: the status `PASS`, `FAIL`,
@@ -1017,8 +1017,8 @@ krepi-qemu-virt --example el1-brk --example injected-serror --example
 el1-fp-trap --example timer-irq --example irq-registers --example
 sp-el0-brk --example unexpected-irq --example clean-code-to-pou --example
 invalidate-to-poc --example invalidate-tlb-page --example code-publication
---example boot-memory --example kernel-memory --example object-table
---example object-table-too-large --example root-boot --example dispatch
+--example boot-memory --example kernel-memory --example object-table --example
+object-table-too-large --example root-boot --example dispatch --example creation
 --example el0-processes --example asid-reuse --example context-switch --example
 context-validate --example budget-schedule
 --message-format=json-render-diagnostics` in `kernel/`,
@@ -1031,9 +1031,9 @@ naming their directory.
 The test images are the examples of `kernel/boards/qemu-virt/examples`:
 each links the production code of the default image and adds its own
 `kernel_main`, exception dispatch and trigger sequence, and on the host it
-is an empty program. The default image and the test images of
-`boot-memory`, `kernel-memory`, `object-table`, `object-table-too-large`,
-`root-boot`, `dispatch`, `el0-processes`, `asid-reuse`, `context-switch`,
+is an empty program. The default image and the test images of `boot-memory`,
+`kernel-memory`, `object-table`, `object-table-too-large`, `root-boot`,
+`dispatch`, `creation`, `el0-processes`, `asid-reuse`, `context-switch`,
 `context-validate` and `budget-schedule` run the boot wiring of memory of
 the board, which
 turns the MMU on with the caches off; the default image, the test images
@@ -1106,7 +1106,7 @@ test; a dump that fails ends the case as `ERROR`. The case `object-table`
 runs its test image three times on the runner's machine and passes when
 each run holds the start record, the eight allocation records
 `CASXI_ALLOCATION name=<allocation> pages=<n> start=0x<16> end=0x<16>` in
-their order, the ten self-checks below with no failure and
+their order, the three self-checks below with no failure and
 `CASXI_RESUMED`, and when the three transcripts are identical. The pages
 and ranges must be those that the suite computes from the
 [objects contract](../domains/objects-capabilities/objects/contract.md#storage-carved-at-boot)
@@ -1115,33 +1115,14 @@ the edge of the image in its ELF file and the dumped tree: the free pages
 are the usable ranges below and above the image, the record must pass
 check 5 on them, and each allocation takes, in its order, the first pages
 of the lowest free range that holds it. The self-checks of the case
-`object-table`, which use the capabilities of one process at EL1 through
-the test composition `capabilities_rig` of the core:
+`object-table`, whose image has no process:
 
 - `capability-tables`: the slice holds the 16,384 entries of 64 processes
   with 256 slots each, and `Tables::new` takes it;
 - `object-table`: `ObjectTable::new` builds the object table on the slices
   of the five pools and of those entries;
-- `first-capability`: a process takes slot 0 of the process pool and holds
-  the capability to itself in slot 0 of its table, which a lookup finds;
-- `forged-handle`: a handle of an empty slot, the lowest and the last one,
-  gives `NoCapability`, and the value 0 `StaleHandle`;
-- `out-of-range-handle`: the slot numbers 256 and 65,535 give
-  `InvalidHandle`;
-- `stale-handle`: the handle of a closed capability gives `NoCapability`
-  and, once its slot holds the next capability, `StaleHandle`;
-- `revocation-steps`: the revocation of a chain of ten capabilities, each
-  derived from the one before it in the same table, takes four calls, of
-  which the first three do not complete it;
-- `revocation-order`: the calls leave 10, 6, 2 and 0 capabilities of the
-  chain, the last derived going first; until the revocation is complete,
-  those left and its target give `RevocationPending`, and those removed
-  give `NoCapability`;
-- `revocation-end`: the target is usable again, and the slot of the first
-  capability of the chain takes a new one at its next generation;
 - `stack-depth`: the boot stack held at most 48 KiB, on the path through
-  the boot wiring or on those through the composition. The write-set buffer
-  is in a static of the image, not on that stack.
+  the boot wiring.
 
 The checks run at EL1 and show the tables on the storage that the boot
 carves; the case `dispatch` derives, closes and revokes from EL0. What they do
@@ -1165,10 +1146,10 @@ pages of that segment in the boot bundle, which starts at the link symbol
 `__boot_bundle_start` of the ELF file and whose directory the suite reads
 from it, the record `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`, with
 the root entry of that directory, in the range of the root's segments of
-the contract, the stack top `0x4000200000` and ASID 1, the self-check
-`root-capabilities` of the image with no failure, that `lookup` on the kernel
-root finds the root's process at the handle `0@1` (bit 0) and its thread at
-`1@1` (bit 1), each with every right of its kind, the self-checks
+the contract, the stack top `0x4000200000` and ASID 1, the self-checks
+`root-handles`, that the root derives a capability with every right
+of the kind from `0@1` (bit 0) and from `1@1` (bit 1) and creates
+an endpoint by the first for the thread of the second (bit 2),
 `first-registers`, `boot-information`, `bundle-directory`, `root-segments`
 and `virtual-counter` of the root with no failure, the self-check
 `stack-depth` of the image with no failure, that the boot stack held at most
@@ -1183,21 +1164,40 @@ self-check is a check of its own.
 
 The case `dispatch` runs its test image once. The image boots the root program
 `dispatch` as `root-boot` does, with the same records before the self-checks of
-the root and the same check of `__el0_return`. The program makes 34 calls with
-the numbers and the statuses of `krepi-abi`: each of the seven operations with
+the root and the same check of `__el0_return`. After
+`root-handles` the program makes 54 calls with the numbers
+and the statuses of `krepi-abi`: each of seven operations with
 an argument, a register or a state that is refused, among them segments that are
 writable and executable, outside the window and unaligned, and an `x6` of 1; two
-unknown numbers, two other versions and the immediate 1; and `copy`, `derive`,
-`close`, `yield` and `revoke` accepted. Bit $n$ of four self-checks is
-about the call $n$: `call-status` its `x0`; `call-results` its `x1` to `x5`;
-`call-entries` that it entered the kernel once, or three times for a revocation
-of five capabilities; and `call-state` that the image then finds the root's
-process at `0@1`, its thread at `1@1` and the `TTBR0_EL1` of the first return.
+unknown numbers, two other versions and the immediate 1; handles
+of closed and of revoked capabilities, of an empty slot and of
+slots beyond the table; and `copy`, `derive`, `close`, `yield`
+and `revoke` accepted, the last for five derivations from one capability
+and for a chain of ten. Bit $n$ of four self-checks is about the call $n$:
+`call-status` its `x0`; `call-results` its `x1` to `x5`; `call-entries` that
+it entered the kernel once, or three and four times for the two revocations;
+and `call-state` that the root can then still derive with every right from `0@1`
+and from `1@1`, and that the image finds the `TTBR0_EL1` of the first return.
 The bits of `time` are a `sleep` that passed, that it did not end before its
 deadline, that the root stopped at the end of its budget and went on, and a call
 after that. The program ends with a user fault, `BRK #2`, before which the image
 writes `stack-depth`; the run ends with an empty line, `CASXI_DISPATCH_HALT` and
 `CASXI_HALTED`.
+
+The case `creation` runs its test image once. The image boots the root program
+`creation` as `root-boot` does, with the same records and check of
+`__el0_return`, on a capacity record with which the root can have 5 endpoints
+and 7 notifications. The self-checks `created`, `denied`, `quota`, `occupied`
+and `rounds` are each about an endpoint from bit 0 on and about a notification
+from bit 32 on, a bit for each step: a creation; one with a capability without
+CREATE, one beyond the limit and one into a slot that is taken, each of which is
+refused and passes once its cause is gone; and three rounds of the creation, the
+copy and the closes, after which both handles are refused. The program checks
+the counts of the four pools, which `COUNTS` gives, once an object is there,
+after each refusal and at the end of each case. `staging` is that `spawn_begin`,
+`spawn_grant` and `spawn_abort` are refused, since the boot bundle holds no
+image for a child yet (planned). The run ends with `stack-depth` and
+`CASXI_RESUMED`.
 
 The case `el0-processes` runs its test image once. The image runs
 processes of the program `el0-processes` of the harness in two slots, each
@@ -1566,12 +1566,16 @@ instruction after the `SVC` with the same context; and `0x8002`, the end of
 the case, which the kernel writes as `CASXI_RESUMED` before it halts. Any
 other operation, exception class or vector from EL0 the kernel reports as
 an exception record from the saved context, with `CASXI_HALTED`; but the images
-`root-boot` and `dispatch` hand it to the dispatch of the core, which answers an
+`root-boot`, `dispatch` and `creation`
+hand it to the dispatch of the core, which answers an
 unknown number with `UNSUPPORTED_OPERATION` and halts at a user fault. A
 panic of the program executes `BRK #0`. The program `root-boot` makes every
 check before it reports the first. The program `dispatch` also calls `0x800e`,
 `STATE`, which gives the failed checks of the kernel root in `x0` and the number
-of its entries by an `SVC` in `x1`. The test image `el0-processes` serves
+of its entries by an `SVC` in `x1`; and the program `creation`
+`0x800f`, `COUNTS`, which gives in `x1` the numbers of the allocated
+slots of the pools of processes, threads, endpoints and notifications,
+16 bits each from bit 0 on. The test image `el0-processes` serves
 `0x8003` to `0x800b` besides, as its program and its case above use them:
 `REGISTERS`, `YIELD`, `RECORD`, `SPIN`, `BLOCK`, `COMPLETE` of the blocked
 call of the other process with `x0` and `x1`, `RUN` of a faulting process
@@ -1598,13 +1602,14 @@ A later case that boots a root adds the program
 the case in `krepi_tools::qemu_boot` and `suites.toml`, and registers the
 image in the image list of `xtask/src/image.rs` and the two counts of the
 xtask tests of the suite; the build of the bundles, the build script and
-the variable need no change. The image takes from `root-boot` its include
+the variable need no change. The image gives its capacity
+record as `CAPACITIES` and takes from `root-boot` its include
 of the bundle into `.boot_bundle` and the service of the check and end calls
 in its `el0_dispatch`. `root-boot` boots its root through the core: its
 kernel root, the tables that it borrows and the write-set buffer are
 statics of the image, the module `root` of the board crate executes the plans,
 and its module `transition` the results of the dispatch. The file
-`examples/el0/kernel.rs` holds this for both images. An image whose processes
+`examples/el0/kernel.rs` holds it for each such image. An image whose processes
 the core does not create yet takes the lower tables and the context of each
 process as statics; its boot from the wiring to the EL0 controls, the creation
 of a process from the root plan and the decoding of the calls are the functions

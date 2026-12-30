@@ -144,9 +144,10 @@ What boots today:
   tables and the object table and echoes its serial input on UART10.
 - **EL0 on QEMU virt.** Test images run processes of a test harness at
   EL0, each in an address space of its own, through the kernel's entry
-  from EL0 and return to it. The root of one of them makes the seven system
-  calls that exist, on capabilities, a segment of an image, `yield` and `sleep`.
-- **Not yet.** No program creates an object, sends a message or waits for one,
+  from EL0 and return to it. The roots of two of them make the twelve system
+  calls that exist: on capabilities, the creation of endpoints and
+  notifications, the staging of a child, `yield` and `sleep`.
+- **Not yet.** No program creates a process, sends a message or waits for one,
   and there is no resident root and no service, so no user program runs.
 
 Where each component stands:
@@ -162,11 +163,11 @@ Where each component stands:
 | Capabilities (`capabilities`) | The capability table of each process: lookup, derivation, revocation and transfer | The code refines its specification under the premises of its [proof path](docs/domains/objects-capabilities/capabilities/proof.md) |
 | Boot, architecture and board code | Cold entry, exception vectors, caches and TLBs, the MMU, drivers | Tested on QEMU and on the Pi 5; not proved |
 | Address spaces (`address_space`) | ASIDs, the table pool, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
-| IPC (`ipc`) | Endpoints, calls, receives and one-shot replies, the transfer of a capability with a message and the loan of a budget | The code refines its specification under the premises of its [proof path](docs/domains/ipc-waits/ipc/proof.md) and under assumptions on five functions of the waits, which the proof of the waits covers on its own copy of the definitions, with a check that both state the same, and on three of the scheduler, which no theorem proves; three theorems, under all eight assumptions, follow budgets, the outcome of a wait and a revocation over a whole transaction. Tested on the host, with one call on QEMU virt; no system call reaches it |
+| IPC (`ipc`) | Endpoints, calls, receives and one-shot replies, the transfer of a capability with a message and the loan of a budget | The code refines its specification under the premises of its [proof path](docs/domains/ipc-waits/ipc/proof.md) and under assumptions on five functions of the waits, which the proof of the waits covers on its own copy of the definitions, with a check that both state the same, and on three of the scheduler, which no theorem proves; three theorems, under all eight assumptions, follow budgets, the outcome of a wait and a revocation over a whole transaction. Tested on the host, with one call on QEMU virt; the system call that creates an endpoint reaches it, and none makes a call |
 | Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | The code refines its specification under the premises of its [proof path](docs/domains/ipc-waits/waits/proof.md); the constructors of its state and the function that gives the endpoint of a source are open obligations. Tested on the host, with three waits on QEMU virt; one system call, `sleep`, reaches it |
-| System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification of the decoding and its properties proved, none yet of the entries that compose; code of the decoding, of seven operations and of the composition of an entry, tested on the host, with a test image for QEMU virt, and not proved |
+| System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification of the decoding and its properties proved, none yet of the entries that compose; code of the decoding, of twelve operations and of the composition of an entry, tested on the host, with test images for QEMU virt, and not proved |
 | Loader validation (`loader`) | The kernel's validation of a program image that the EL0 loader loaded | Specification and its properties proved; code tested on the host, with the check of the limits at the boot of QEMU virt, not proved |
-| Process creation (`creation`) | The boot of the first process, the root; the creation of objects and of child processes by a program comes later | Specification and its properties proved; the boot of the root has code, tested on the host and on QEMU virt, and the staging of a segment has code, tested on the host; neither is proved |
+| Process creation (`creation`) | The boot of the first process, the root, and the creation of objects and of child processes by a program | Specification and its properties proved; code of the boot of the root and of the creation of endpoints and notifications, tested on the host and on QEMU virt, and of the staging of a child, tested on the host and on QEMU virt only refused; none of it is proved, and the commit of a child has no code yet |
 | Virtual memory (`vm`) | The private memory of a process: the regions of its VM window, the page pool and the limits of commits | Specification and its properties proved; no code yet |
 | Process lifecycle (`lifecycle`) | The exit, the faults and the kill of a process, and the release of what it holds | Requirements and contract written |
 | Kernel root (`KernelRoot`) | The state that the entries of the core share | Written, with the state of the components that have code, and tested; not proved |

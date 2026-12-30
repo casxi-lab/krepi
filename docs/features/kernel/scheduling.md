@@ -124,6 +124,9 @@ Its entries are those of the component's
 - `ledger::charge_if`: the charge of `ledger::charge`, or none, through
   which the scheduler charges a stop; and `ledger::check_loan_depth`: the
   check that `lend` makes of the depth of a loan, without one.
+- `ledger::check_amounts`, `check_holdings` and `scheduler::check_class`: the
+  checks of `admit` on the amounts, the holding of the creator, the class and
+  the ceiling, without a write, for the commit of a child (planned).
 
 `Ledger::new`, `Parameters`, `Ledger`, `LedgerError` and the constant
 `MAX_THREADS` are `pub`, for the boot wiring; every other item is
@@ -447,8 +450,8 @@ runs H with the deadline 17.
   admission releases the slot in a third write set, which leaves its
   generation one higher. The boot of the root of the creation contract admits
   its thread after a write-back in the same way, but excludes every refusal
-  before its first write; the module goes once its image makes its calls through
-  `creation` and `dispatch` (planned).
+  before its first write; the module goes once the operations on calls and waits
+  exist and its image makes its calls from EL0 (planned).
 - **One exception to the subset.** The entries hold no branch: they
   resolve, read the ledger, stage their keys and pass values to a
   submodule. The walk of a run queue calls an entry of the ledger, which
@@ -589,8 +592,9 @@ runs H with the deadline 17.
   target `ipc` ([IPC](ipc.md#verification)) proves `ledger::charge_if` (the
   charge of `ledger::charge` as the scheduler makes it),
   `ledger::check_loan_depth`, the write-back of the copies,
-  `Ledger::commit`, and their drop, `Ledger::discard`. No theorem covers the
-  composition of the entries by their callers, an open obligation.
+  `Ledger::commit`, and their drop, `Ledger::discard`. No theorem covers
+  `check_amounts`, `check_holdings` or the composition of the entries by their
+  callers, which are open obligations.
 - **Proofs, scheduler.** The scheduler has no specification and no target
   yet. The target `ipc` proves the write-back and the drop of its copies,
   `RunQueues::commit` and `RunQueues::discard`, and the read of the copy of
@@ -621,9 +625,10 @@ runs H with the deadline 17.
 ## Limitations
 
 - The [dispatch](dispatch.md) schedules the thread of the root alone, for the
-  test images `root-boot` and `dispatch` of QEMU virt. The creation and the reap
-  of a child process are not implemented, and no operation reaches the module
-  `ipc`, which lends budgets. For several threads only the test compositions
+  test images `root-boot`, `dispatch` and `creation` of QEMU
+  virt. The creation and the reap of a child process are not
+  implemented, and no operation makes a call, by which the module
+  `ipc` lends budgets. For several threads only the test compositions
   `scheduling_rig`, with a spawn that differs from the creation contract, and
   `ipc_rig` compose the entries.
 - The default images install the per-CPU record but run no thread at EL0
