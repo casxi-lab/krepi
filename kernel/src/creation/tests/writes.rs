@@ -116,7 +116,7 @@ impl Fixture {
         let (page, _) = page.expect("a page");
         let segments = Segments::new(&mut self.segments, &self.kernel, KERNEL, BITS);
         let (objects, buffer) = (&self.root.objects, &mut self.buffers.buffer);
-        plans::stage_page(objects, buffer, segments, 3, SEGMENT, page)
+        plans::stage_page(objects, buffer, segments, 3, 3, SEGMENT, page)
     }
 }
 

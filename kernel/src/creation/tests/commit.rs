@@ -62,7 +62,7 @@ pub(super) const TOO_HIGH: CreationError = E::Scheduler(SchedulerError::Admissio
 
 impl Fixture {
     /// Calls `spawn_commit` at `point`: none for its first plan, the copy of the
-    /// lower kernel set, or the error of a step that is a failure.
+    /// lower kernel set, whose steps it keeps, or the error of a failure.
     pub(super) fn commits_at(
         &mut self,
         call: Call,
@@ -112,7 +112,11 @@ impl Fixture {
             )
         };
         match step? {
-            Step::CloneKernel(_) => Ok(None),
+            Step::CloneKernel(mut plan, slot) => {
+                let steps = std::iter::from_fn(|| plan.next()).collect();
+                self.copy = (slot, steps);
+                Ok(None)
+            }
             Step::Failed(error) => Ok(Some(error)),
             _ => panic!("another first step"),
         }
@@ -209,7 +213,7 @@ impl Fixture {
     }
 
     /// Makes the change of a test of the commits that are tried again.
-    fn does(&mut self, act: Act, call: &mut Call) {
+    pub(super) fn does(&mut self, act: Act, call: &mut Call) {
         match act {
             Act::Marked(handle) => assert_eq!(self.revokes(handle), RevokeResult::Again),
             Act::Revoked(handle) => while self.revokes(handle) == RevokeResult::Again {},
@@ -440,7 +444,7 @@ const SOURCE: u64 = at(9);
 
 /// A change since a child was staged.
 #[derive(Clone, Copy, Debug)]
-enum Act {
+pub(super) enum Act {
     /// The first step of the revocation of a handle, or the whole of it.
     Marked(u64),
     Revoked(u64),

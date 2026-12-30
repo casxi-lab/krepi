@@ -10,14 +10,13 @@
 //! [`spawn_abort`] change what the staging record of their caller holds: the
 //! image with its plan, the two slots of the creator's table, the masks of the
 //! fixed slots, the shares and the grants. [`spawn_commit`] checks what is staged
-//! again, creates the child with its thread and gives the first plan of its lower
-//! tables; those after it are planned.
-//! [`boot_root`] creates the root process with its thread and gives the first
-//! plan of its lower tables; the caller executes each plan and calls
-//! [`acknowledge`], which gives the next one and, after the last, the result.
-//! At any error of either the caller stops the boot and calls neither again.
-//! Between two calls the staging record of the process holds the cursor, the
-//! page whose plan comes next.
+//! again and creates the child with its thread, and [`boot_root`] creates the root
+//! process with its thread. Each gives the first plan of the lower tables of the new
+//! process; the caller executes each plan and calls [`acknowledge`], which gives the
+//! next one and, after the last, the result. At any error of `boot_root` or of
+//! `acknowledge` the caller stops and calls neither again. Between two calls the
+//! staging record of the process that made the call, the root at its boot, holds the
+//! cursor, the page whose plan comes next.
 //!
 //! The module composes the entries of the components below it, so its entries
 //! take the kernel root by `&mut`; the ledger, the run queues and the
@@ -70,6 +69,8 @@
     clippy::implicit_saturating_sub,
     clippy::manual_is_multiple_of,
     clippy::manual_map,
+    clippy::manual_unwrap_or,
+    clippy::manual_unwrap_or_default,
     clippy::match_like_matches_macro,
     clippy::question_mark,
     clippy::redundant_pattern_matching,
@@ -103,7 +104,7 @@ use crate::loader;
 use crate::objects::{Audit, FaultPoint, ObjectError, ObjectRef, WriteSet};
 use crate::page_tables::{ClonePlan, KERNEL_TABLES, TableError, Tables, WritePlan};
 use crate::scheduler::{RunQueues, SchedulerError};
-use crate::vm;
+use crate::vm::{self, FramePlan};
 
 /// `PROCESS_SLOT`, slot 0: the slot of the table of a new process that holds
 /// its capability to itself.
@@ -192,8 +193,8 @@ pub struct Buffers {
     pub(crate) audit: Audit,
 }
 
-/// A process that an entry has created: its reference, which the caller gives
-/// back to [`acknowledge`].
+/// The process whose staging record holds a cursor: its reference, which the caller
+/// gives to [`acknowledge`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Process {
     /// The reference.
@@ -355,16 +356,24 @@ fn last_page_fits(mapping: RootMapping, private_base: u64, bundle_base: u64) -> 
 }
 
 /// What an entry gives: a plan, which the caller executes before it calls
-/// [`acknowledge`], the end of the boot of the root, or, from [`spawn_commit`]
+/// [`acknowledge`], the result of the creation, or, from [`spawn_commit`]
 /// alone, a failure after its first write-back.
 pub enum Step<'s> {
-    /// The copy of the lower kernel set into the segment of the process.
-    CloneKernel(ClonePlan<'s, KERNEL_TABLES, false>),
-    /// The mapping of one page of the process.
-    MapPage(WritePlan),
+    /// The copy of the lower kernel set into the segment of the process slot.
+    CloneKernel(ClonePlan<'s, KERNEL_TABLES, false>, u32),
+    /// The mapping of one page in the segment of the process slot.
+    MapPage(WritePlan, u32),
+    /// The copy of bytes of the file into the frame of a page of a child, which the
+    /// next plan maps.
+    CopyFrame(FramePlan),
     /// The boot of the root is complete: every page is mapped and the thread
     /// has its initial context.
     Complete,
+    /// The commit of a child is complete in the same way: the handles of its creator
+    /// to the child and to its thread.
+    // The type of a handle is private to the core, whose dispatch alone reads the two.
+    #[allow(private_interfaces)]
+    Created([Handle; 2]),
     /// A commit has met this error after its first write-back, which its checks
     /// exclude: a violated premise of the core, no refusal. The write set in
     /// progress is discarded, those before it stay, and no plan follows.
@@ -409,14 +418,19 @@ pub fn boot_root<'s>(
     )
 }
 
-/// `acknowledge(process)`: after the caller has executed the plan in flight of
-/// the process, gives the plan of the next page of its mappings and moves the
-/// cursor on; or, after the last, writes the initial context of the thread,
-/// empties the staging record and gives the end. It checks, before its first
-/// write and for the end as for a page, that the process is live and has a
-/// cursor and that the storage has its segment (`InvalidState`). A mapping that
-/// the page tables refuse (`Table`) leaves the cursor and the tables as they
-/// were. It has no fault-injection point.
+/// `acknowledge(process)`: after the caller has executed the plan in flight of the
+/// creation whose cursor the record of the process holds, the root at its boot or the
+/// creator of a child, gives the next plan and moves the cursor on; or, after the
+/// last, empties the record, writes the initial context of the new thread and gives
+/// the result. A commit maps the segments in the order of their staging, each page in
+/// the order of the addresses, and then the stack; the bytes of the file of a page of
+/// an RW segment are copied into its frame before it is mapped. The entry checks,
+/// before its first write and for the result as for a plan, that the process is live
+/// and has a cursor and that the storage has the segment of the new process
+/// (`InvalidState`). A mapping that the page tables refuse (`Table`) leaves the cursor
+/// and the tables as they were. The write set has 1 item, the process slot of the
+/// record, and with the result 2, with the slot of the new thread; it has no
+/// fault-injection point.
 pub fn acknowledge<'s>(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,
@@ -427,6 +441,8 @@ pub fn acknowledge<'s>(
         &mut root.objects,
         &mut root.capabilities,
         root.tables,
+        root.limits,
+        &mut root.pool,
         root.slots,
         buffers,
         segments,

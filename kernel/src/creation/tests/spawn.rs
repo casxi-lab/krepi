@@ -50,11 +50,11 @@ impl Fixture {
         fixture
     }
 
-    /// Calls `spawn_segment` for the root.
+    /// Calls `spawn_segment`.
     pub(super) fn spawn_segment(&mut self, arguments: [u64; 5]) -> Result<(), CreationError> {
         let [offset, file, address, memory, flags] = arguments;
-        let (root, buffers) = (&mut self.root, &mut self.buffers);
-        spawn_segment(root, buffers, ROOT, offset, file, address, memory, flags)
+        let (root, buffers, caller) = (&mut self.root, &mut self.buffers, self.caller);
+        spawn_segment(root, buffers, caller, offset, file, address, memory, flags)
     }
 
     /// The same call with the fault-injection point of its write set armed.

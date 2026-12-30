@@ -68,8 +68,6 @@ impl<'a> Pool<'a> {
     }
 
     /// `free()`: the number of free frames. It writes nothing.
-    // Called by the commit of a child in the module creation, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn free(&self) -> u64 {
         self.count as u64
     }
@@ -80,8 +78,6 @@ impl<'a> Pool<'a> {
     /// resolves (`WrongPool`, `StaleReference`); a frame is free
     /// (`OutOfPages`). It writes nothing in the object table and no byte of a
     /// frame.
-    // Called by the commit of a child in the module creation, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn take(
         &mut self,
         objects: &mut ObjectTable<'_>,
@@ -103,9 +99,6 @@ impl<'a> Pool<'a> {
     /// address `frame` on the chain that holds it, away from the head. It gives
     /// none at the end of the chain, for a free frame and for an address that
     /// is not that of a frame of the pool. It writes nothing.
-    // Called by the acknowledgement of a plan in the module creation, once it
-    // continues the commit of a child, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn next(&self, frame: u64) -> Option<u64> {
         next_in(self.metadata, self.base, self.frames, frame)
     }

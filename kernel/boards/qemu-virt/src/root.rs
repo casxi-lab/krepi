@@ -675,15 +675,17 @@ unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
     // borrows the set that it writes does not arise here.
     let mut pool = unsafe { mmu::Pool::<KERNEL_TABLES>::new(address) };
     match step {
-        Step::CloneKernel(plan) => {
+        Step::CloneKernel(plan, _) => {
             mmu::apply(&mut pool, plan);
             Executed::Kernel
         }
-        Step::MapPage(plan) => {
+        Step::MapPage(plan, _) => {
             mmu::apply(&mut pool, mmu::WriteSteps::new(plan));
             Executed::Page
         }
         Step::Complete => Executed::End,
+        // The commit of a child alone gives these two.
+        Step::CopyFrame(_) | Step::Created(..) => panic!("root plans out of order"),
         // No step of the boot of the root is a failure: its entries return theirs.
         Step::Failed(error) => stop_creation(error),
     }

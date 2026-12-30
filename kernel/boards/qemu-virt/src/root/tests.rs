@@ -403,10 +403,11 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
     let (process, step) = first.unwrap();
     let (_, slot, _) = process.parts();
     let run = |step: creation::Step<'_>| match step {
-        creation::Step::CloneKernel(plan) => (Executed::Kernel, steps(plan)),
-        creation::Step::MapPage(plan) => (Executed::Page, steps(WriteSteps::new(plan))),
+        creation::Step::CloneKernel(plan, _) => (Executed::Kernel, steps(plan)),
+        creation::Step::MapPage(plan, _) => (Executed::Page, steps(WriteSteps::new(plan))),
         creation::Step::Complete => (Executed::End, Vec::new()),
         creation::Step::Failed(error) => stop_creation(error),
+        _ => panic!("a step of the commit of a child"),
     };
     let (first, copy) = run(step);
     execute(words(set(&mut segments[slot as usize])), &copy);

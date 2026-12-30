@@ -145,9 +145,9 @@ fn the_root_and_its_tables_have_their_sizes() {
     assert_eq!(size_of::<[Context; THREADS]>(), 208_896);
     assert_eq!(size_of::<[Option<Space>; PROCESSES]>(), 8_160);
     assert_eq!(size_of::<[Option<ObjectRef>; THREADS]>(), 8_192);
-    assert_eq!(size_of::<Staging>(), 1_104);
-    assert_eq!(size_of::<[Staging; PROCESSES]>(), 281_520);
-    assert_eq!(size_of::<SlotTables>(), 506_768);
+    assert_eq!(size_of::<Staging>(), 1_120);
+    assert_eq!(size_of::<[Staging; PROCESSES]>(), 285_600);
+    assert_eq!(size_of::<SlotTables>(), 510_848);
     assert_eq!(size_of::<Ipc>(), 67_584);
     assert_eq!(size_of::<Waits>(), 167_952);
     assert_eq!(size_of::<CallTables>(), 235_536);

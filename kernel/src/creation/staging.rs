@@ -10,8 +10,9 @@
 
 use super::{RootBoot, SPAWN_GRANTS};
 use crate::address_space::{RootPlan, Space};
+use crate::capabilities::Handle;
 use crate::context::Context;
-use crate::loader::Plan;
+use crate::loader::{Plan, Segment};
 use crate::objects::{Limits, ObjectRef};
 use crate::{AmbiguousIfClone, PROCESSES, SlotTables, THREADS};
 
@@ -73,8 +74,8 @@ pub(super) struct Grants {
 
 /// The cursor of the boot of the root or of the commit of a child, from its first
 /// write-back to its result: the plan and the bases of the pages, the thread, and
-/// the page whose mapping comes next; and of a commit the child, its entry and the
-/// frame of its next private page.
+/// the page whose plan comes next; and of a commit the child, its entry, the two
+/// handles of its result and the frame of its next private page.
 #[derive(Clone, Copy)]
 pub(super) struct Cursor {
     /// Whether a creation is in progress. The mark is a field of its own, so
@@ -83,10 +84,13 @@ pub(super) struct Cursor {
     /// The root plan; that of a child is staged beside the cursor, and this one
     /// empty.
     pub(super) plan: RootPlan,
-    /// The index of the mapping of the page, or of the segment of a child.
+    /// The index of the mapping of the page, or of the segment of a child, whose
+    /// stack comes after its last segment.
     pub(super) mapping: usize,
     /// The number of the page in that mapping.
     pub(super) page: u64,
+    /// Whether the copy of the bytes of the file into that page has been given.
+    pub(super) copied: bool,
     /// The physical base of the private allocation of the root.
     pub(super) private_base: u64,
     /// The physical base of the boot bundle.
@@ -94,17 +98,23 @@ pub(super) struct Cursor {
     /// The new thread.
     pub(super) thread: ObjectRef,
     /// The child, or a reference of zeros at the boot of the root.
-    // The acknowledgement of the plans of a child, which is planned, reads this
-    // field and the two after it.
-    #[allow(dead_code)]
     pub(super) child: ObjectRef,
+    /// The handles of the creator to the child and to its thread, as the commit
+    /// installed them.
+    pub(super) handles: [Handle; 2],
     /// The virtual address of the first instruction of the child.
-    #[allow(dead_code)]
     pub(super) entry: u64,
     /// The physical address of the frame of the private page of the child whose
     /// plans come next.
-    #[allow(dead_code)]
     pub(super) frame: u64,
+}
+
+impl Cursor {
+    /// Whether the creation is the commit of a child. The generation of an object
+    /// is not 0, so the reference of zeros names none.
+    pub(super) fn is_commit(&self) -> bool {
+        self.child.generation != 0
+    }
 }
 
 // A staging record is neither `Clone` nor `Copy`: with a copy, two cursors of
@@ -210,10 +220,12 @@ const IDLE: Cursor = Cursor {
     plan: RootPlan::EMPTY,
     mapping: 0,
     page: 0,
+    copied: false,
     private_base: 0,
     bundle_base: 0,
     thread: NO_OBJECT,
     child: NO_OBJECT,
+    handles: [Handle(0); 2],
     entry: 0,
     frame: 0,
 };
@@ -223,37 +235,31 @@ pub(super) fn first(boot: &RootBoot, thread: ObjectRef) -> Cursor {
     Cursor {
         active: true,
         plan: boot.plan,
-        mapping: 0,
-        page: 0,
         private_base: boot.private_base,
         bundle_base: boot.bundle_base,
         thread,
-        child: NO_OBJECT,
-        entry: 0,
-        frame: 0,
+        ..IDLE
     }
 }
 
 /// The cursor of a commit at the first page of the staged plan, before the takes
-/// of the frames: the child with its thread and its entry, and the physical base
-/// of the boot bundle.
+/// of the frames: the child with its thread, the handles of the creator to the two,
+/// the entry, and the physical base of the boot bundle.
 pub(super) fn first_of_child(
     child: ObjectRef,
     thread: ObjectRef,
+    handles: [Handle; 2],
     entry: u64,
     bundle_base: u64,
 ) -> Cursor {
     Cursor {
         active: true,
-        plan: RootPlan::EMPTY,
-        mapping: 0,
-        page: 0,
-        private_base: 0,
         bundle_base,
         thread,
         child,
+        handles,
         entry,
-        frame: 0,
+        ..IDLE
     }
 }
 
@@ -359,6 +365,18 @@ pub(super) fn plan_at(slots: &SlotTables, slot: u32) -> Option<Plan> {
         return None;
     }
     Some(slots.staging[index].plan)
+}
+
+/// What the plans of a commit take from the plan of the image that lies beside the
+/// cursor of the process slot: the offset of the image in the boot bundle, and the
+/// segment at the place, or none beyond the last.
+pub(super) fn segment_at(slots: &SlotTables, slot: u32, place: usize) -> (u64, Option<Segment>) {
+    let index = slot as usize;
+    if index >= PROCESSES {
+        return (0, None);
+    }
+    let plan = slots.staging[index].plan;
+    (plan.offset(), plan.segment(place))
 }
 
 /// Writes the plan of the creation that the process slot has staged.

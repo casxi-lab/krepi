@@ -51,14 +51,16 @@ impl Staging {
             plan,
             mapping,
             page,
+            copied,
             private_base,
             bundle_base,
             thread,
             child,
+            handles,
             entry,
             frame,
         } = self.cursor;
-        let objects = (thread, child);
+        let objects = (thread, child, handles);
         let cursor = (
             plan,
             mapping,
@@ -71,11 +73,11 @@ impl Staging {
         );
         let held = self.held();
         let shown = format!("{cursor:?} {held:?}");
-        // The plan of a root has 36 numbers, the rest of a cursor 12, the plan of an
+        // The plan of a root has 36 numbers, the rest of a cursor 14, the plan of an
         // image 44, a request 9 and the grants 13.
-        let zeros = shown.matches('0').count() == 36 + 12 + 44 + 9 + 13;
+        let zeros = shown.matches('0').count() == 36 + 14 + 44 + 9 + 13;
         let others = shown.contains(|digit: char| ('1'..='9').contains(&digit));
-        zeros && !others && !active && !held.staged
+        zeros && !others && !active && !copied && !held.staged
     }
 }
 

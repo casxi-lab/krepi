@@ -38,7 +38,7 @@ fn ex3_the_plans_map_the_pages_of_the_root_plan_in_their_order() {
             let (address, physical) = (address + offset, physical + offset);
             let plan = tables().map_page(address, physical, kind, SEGMENT, BITS);
             match fixture.step() {
-                Ok(Step::MapPage(given)) => assert_eq!(Ok(given), plan, "{address:#x}"),
+                Ok(Step::MapPage(given, 3)) => assert_eq!(Ok(given), plan, "{address:#x}"),
                 Ok(_) => panic!("another step at {address:#x}"),
                 Err(error) => panic!("{error:?} at {address:#x}"),
             }
@@ -91,7 +91,10 @@ fn the_boot_reaches_the_last_rows_of_the_tables() {
     assert!(fixture.root.slots.spaces[254].is_some());
     for _ in 0..29 {
         fixture.segments[254].tables = tables();
-        assert!(matches!(fixture.acknowledge(root), Ok(Step::MapPage(_))));
+        assert!(matches!(
+            fixture.acknowledge(root),
+            Ok(Step::MapPage(_, 254))
+        ));
     }
     assert!(matches!(fixture.acknowledge(root), Ok(Step::Complete)));
     assert_eq!(fixture.root.slots.contexts[255].elr, ENTRY);
@@ -147,7 +150,7 @@ fn a_refused_mapping_changes_nothing_and_its_page_comes_next() {
     let (address, physical) = (0x40_001f_8000, PRIVATE + 0xc000);
     let plan = tables().map_page(address, physical, Kind::UserReadWrite, SEGMENT, BITS);
     match fixture.step() {
-        Ok(Step::MapPage(given)) => assert_eq!(Ok(given), plan),
+        Ok(Step::MapPage(given, 3)) => assert_eq!(Ok(given), plan),
         _ => panic!("another step"),
     }
 }

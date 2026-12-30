@@ -356,8 +356,6 @@ pub(crate) fn admit(
 /// before its own first write: it resolves the creator, and the class and
 /// the ceiling are not above the class of the creator, as `admit` takes it
 /// (`AdmissionRejected`). It names no new thread and writes nothing.
-// Called by the commit of a child in the module creation, which is planned.
-#[allow(dead_code)]
 pub(crate) fn check_class(
     queues: &RunQueues,
     ledger: &Ledger,

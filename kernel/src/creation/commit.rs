@@ -135,14 +135,14 @@ pub(super) fn commit<'s>(
         &checked,
         point,
     );
-    let (process, thread) = match made {
-        Ok(pair) => pair,
+    let (process, thread, handles) = match made {
+        Ok(made) => made,
         Err(error) => {
             root::discard(capabilities, ledger, queues, &mut buffers.buffer);
             return Err(error);
         }
     };
-    let cursor = staging::first_of_child(process, thread, arguments.entry, bundle);
+    let cursor = staging::first_of_child(process, thread, handles, arguments.entry, bundle);
     staging::set_process(slots, thread.slot, process);
     staging::set_cursor(slots, caller.slot, cursor);
     let written = write(
@@ -412,8 +412,8 @@ fn chosen(slot: Result<u32, ObjectError>) -> Result<u32, CreationError> {
     }
 }
 
-/// Makes the first write set and writes it back at `point`: it gives the child and
-/// its thread, or an error, whose write set the caller discards.
+/// Makes the first write set and writes it back at `point`: it gives what [`create`]
+/// does, or an error, whose write set the caller discards.
 fn occupy(
     objects: &mut ObjectTable<'_>,
     first_pool: u64,
@@ -422,20 +422,20 @@ fn occupy(
     caller: ObjectRef,
     checked: &Checked,
     point: FaultPoint,
-) -> Result<(ObjectRef, ObjectRef), CreationError> {
+) -> Result<(ObjectRef, ObjectRef, [Handle; 2]), CreationError> {
     let buffer = &mut buffers.buffer;
-    let pair = create(objects, first_pool, capabilities, buffer, caller, checked)?;
+    let made = create(objects, first_pool, capabilities, buffer, caller, checked)?;
     plans::write_back(objects, capabilities, buffers, point)?;
-    Ok(pair)
+    Ok(made)
 }
 
 /// The first write set of a commit on the copies, at most 25 items: the process
 /// and its thread in the slots that the checks chose, of the process `caller`; the
 /// shares and the charges; the capabilities of the caller to the two; and those of
-/// the child, in its fixed slots and by the grants. It gives the process and the
-/// thread. The process of the thread and the cursor belong to the items of the
-/// thread slot and of the process slot of the caller, and the commit writes them
-/// after the write-back.
+/// the child, in its fixed slots and by the grants. It gives the process, the thread
+/// and the handles of the caller to the two. The process of the thread and the
+/// cursor belong to the items of the thread slot and of the process slot of the
+/// caller, and the commit writes them after the write-back.
 pub(super) fn create(
     objects: &mut ObjectTable<'_>,
     first_pool: u64,
@@ -443,7 +443,7 @@ pub(super) fn create(
     buffer: &mut WriteSet,
     caller: ObjectRef,
     checked: &Checked,
-) -> Result<(ObjectRef, ObjectRef), CreationError> {
+) -> Result<(ObjectRef, ObjectRef, [Handle; 2]), CreationError> {
     let request = checked.request;
     let number = first_pool;
     let pool = Pool::Process;
@@ -487,7 +487,7 @@ pub(super) fn create(
     )?;
     let grants = checked.grants;
     give_grants(objects, capabilities, buffer, caller, grants, process)?;
-    Ok((process, thread))
+    Ok((process, thread, [own, other]))
 }
 
 /// Occupies the slot of the pool, whose number is `number`, for the process
@@ -634,9 +634,7 @@ fn write(
         return Ok(());
     }
     let frame = take_frames(objects, pool, process, checked.pages)?;
-    let cursor = WriteKey::Slot(Pool::Process, caller.slot);
-    plans::stage(objects, &mut buffers.buffer, cursor)?;
-    plans::write_back(objects, capabilities, buffers, none)?;
+    plans::write_slot(objects, capabilities, buffers, caller.slot)?;
     staging::set_frame(slots, caller.slot, frame);
     Ok(())
 }

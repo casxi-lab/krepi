@@ -90,8 +90,6 @@ pub struct KernelRoot<'a> {
     /// The limits of loading that the boot accepted.
     pub(crate) limits: loader::Limits,
     /// The page pool, whose frames the boot carves.
-    // Read by the commit of a child in the module creation, which is planned.
-    #[allow(dead_code)]
     pub(crate) pool: vm::Pool<'a>,
     /// The records of the slots that no component keeps itself.
     pub(crate) slots: &'a mut SlotTables,

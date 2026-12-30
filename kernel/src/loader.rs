@@ -171,6 +171,21 @@ impl Plan {
             count: 0,
         }
     }
+
+    /// The offset of the entry of the image in the boot bundle.
+    pub(crate) fn offset(&self) -> u64 {
+        self.offset
+    }
+
+    /// The segment at the place, in the order of the steps from 0 on, or none
+    /// beyond the last.
+    pub(crate) fn segment(&self, place: usize) -> Option<Segment> {
+        if place < self.count && place < MAX_SEGMENTS {
+            Some(self.segments[place])
+        } else {
+            None
+        }
+    }
 }
 
 /// The limits of loading: the seven fields of the loading part of the capacity

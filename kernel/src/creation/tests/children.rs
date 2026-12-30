@@ -1,13 +1,14 @@
-//! What a commit writes: the child with its thread, the items of its write sets,
-//! the fault-injection point of the first, the admission after it, which succeeds
-//! whenever the checks pass, and the errors that a broken state gives there.
+//! What a commit writes: the child with its thread and its first capabilities, the
+//! items of its write sets, the fault-injection point of the first, the admission
+//! after it, which succeeds whenever the checks pass, and the errors that a broken
+//! state gives there; and what the child creates and its creator withdraws.
 //!
 //! Feature: krepi.kernel.creation
 
 use super::commit::*;
 use super::handles::*;
 use super::spawn::{DATA, TEXT};
-use super::staged::PACKED;
+use super::staged::{PACKED, objects, packed};
 use super::writes::FAULT;
 use super::*;
 use crate::creation::commit::{self, Checked};
@@ -16,7 +17,7 @@ use crate::scheduler::{self, Selection};
 use CreationError as E;
 
 /// The child of the root in the lowest slot of the process pool.
-const CHILD: ObjectRef = ObjectRef {
+pub(super) const CHILD: ObjectRef = ObjectRef {
     pool: POOL,
     slot: 0,
     generation: 1,
@@ -73,7 +74,64 @@ impl Fixture {
         let (root, buffer) = (&mut self.root, &mut self.buffers.buffer);
         let (objects, capabilities) = (&mut root.objects, &mut root.capabilities);
         let made = commit::create(objects, POOL, capabilities, buffer, ROOT, checked);
-        made.expect("the first write set")
+        let (process, thread, _) = made.expect("the first write set");
+        (process, thread)
+    }
+
+    /// Checks what excludes, at the start of the second write set, the errors that no
+    /// state of a test gives there: no item is in the buffer (`WriteSetFull`); the
+    /// thread of the root, which makes the call, and the new one are live (`WrongPool`
+    /// and `StaleReference` of `scheduler::admit`); and so is the current thread, if any
+    /// (`WrongPool` of `requeue`), which runs (`InvalidState`).
+    fn excludes(&mut self, new: ObjectRef) {
+        assert_eq!(self.items_with(&[]), 0);
+        let live = |thread| {
+            self.root
+                .objects
+                .resolve(thread, ObjectKind::Thread)
+                .is_ok()
+        };
+        assert!(live(THREAD) && live(new));
+        if let Some(running) = scheduler::running(&self.queues) {
+            let threads = self.queues.admitted().0;
+            let mut ready = threads
+                .iter()
+                .filter(|admitted| admitted.0 == running.thread);
+            assert!(live(running.thread) && ready.next().is_some_and(|admitted| !admitted.1));
+        }
+    }
+
+    /// The object, the rights and the badge of the capability in the slot of the table
+    /// of the process, or none.
+    pub(super) fn held(&self, process: ObjectRef, slot: u64) -> Option<(ObjectRef, u64, u64)> {
+        let entries = self.root.objects.entries();
+        let slots = entries.len() / self.segments.len();
+        let words = entries[process.slot as usize * slots + slot as usize].words;
+        let object = ObjectRef {
+            pool: words[4],
+            slot: words[5] as u32,
+            generation: words[6],
+        };
+        (words[0] == 1).then_some((object, words[3] >> 8 & 0xff, words[7]))
+    }
+
+    /// Creates a child with these masks, 20 private pages, the shares of the objects and
+    /// the grants, after the fourth of which another is refused.
+    fn makes_child(&mut self, masks: [u64; 2], shares: u64, grants: &[[u64; 3]]) {
+        let slots_and_masks = packed(FREE, FREE_TOO, masks[0], masks[1]);
+        let begun = [OWN, slots_and_masks, 20 << 32 | 5, shares, CHILD_IMAGE];
+        assert_eq!(self.begins(begun), Ok(()));
+        for segment in [TEXT, DATA] {
+            assert_eq!(self.spawn_segment(segment), Ok(()));
+        }
+        for grant in grants {
+            assert_eq!(self.grants(*grant), Ok(()));
+        }
+        if grants.len() == 4 {
+            self.refuses(E::GrantsFull, |f| f.grants([OWN, 1, 9]).err());
+        }
+        assert_eq!(self.commits(COMMIT), Ok(None));
+        assert_eq!(self.completes(), [at(FREE), at(FREE_TOO)]);
     }
 
     /// Makes the second write set of the call on the copies, for the thread.
@@ -145,7 +203,8 @@ fn with_child(before: &State, held: u64) -> State {
     for frame in 2..6 {
         state.chained[frame] = Some(FRAMES + 0x1000 * (frame as u64 - 1));
     }
-    let child = (CHILD, COMMIT.entry, FRAMES + 0x5000);
+    let handles = [at(FREE), at(FREE_TOO)];
+    let child = (CHILD, handles, COMMIT.entry, FRAMES + 0x5000, false);
     state.cursors[3] = Some((RootPlan::EMPTY, 0, 0, 0, BUNDLE, S, child));
     state
 }
@@ -154,7 +213,10 @@ fn with_child(before: &State, held: u64) -> State {
 /// both, and the child what the masks and the grants ask for, each from its own
 /// source; nothing else of the state changes, no context among it, and what was
 /// staged stays beside the cursor. Each pool keeps a slot of its control reserve,
-/// and the frames join the chain of the child, not that of another process.
+/// and the frames join the chain of the child, not that of another process. The
+/// result then writes the initial context of the thread, at the entry with the top of
+/// the image window, and empties the record; beside them only the tables of the child
+/// have changed, which the fixture empties.
 #[test]
 fn a_commit_creates_the_child_and_its_thread() {
     let mut fixture = Fixture::of([5, 9, 8, 8, 1, SLOTS as u32, 1, 2, 2, 0, 0, 0]);
@@ -204,48 +266,131 @@ fn a_commit_creates_the_child_and_its_thread() {
         expected.entries[index] = after.entries[index];
     }
     assert_eq!(after, expected);
+    let records = fixture.records();
+    assert_eq!(fixture.completes(), [at(FREE), at(FREE_TOO)]);
+    expected.cursors[3] = None;
+    expected.staged[3] = Staging::EMPTY.held();
+    expected.tables[0] = 1;
+    let context = &mut expected.contexts[0].0;
+    (context[31], context[32], context[33]) = (0x40_2020_0000, COMMIT.entry, 0x340);
+    assert_eq!(fixture.state(), expected);
+    assert!(fixture.records() == records);
 }
 
-/// A mask of 0 gives no capability for its slot, and a child without a private page
-/// takes no frame, so its cursor holds none.
+/// Each mask alone, none and every right for each of the two fixed slots: the child
+/// holds itself and its thread with the rights of the mask and without a badge, and
+/// nothing for a mask of 0. Its quota and the two objects count what it holds.
 #[test]
-fn a_child_without_a_mask_or_a_private_page_gets_none() {
-    for (own, of_thread, held) in [(0, 15, 1), (31, 0, 1), (0, 0, 0)] {
+fn a_child_holds_what_its_masks_ask_for() {
+    let own = (0..5).map(|bit| (1 << bit, 0));
+    let of_thread = (0..4).map(|bit| (0, 1 << bit));
+    let others = [(0, 0), (31, 15), (31, 0), (0, 15)];
+    for (own, of_thread) in own.chain(of_thread).chain(others) {
         let mut fixture = Fixture::completed(SLOTS as u32);
-        fixture.root.limits.image_stack_pages = 0;
-        let begun = [OWN, PACKED, 0, 0, CHILD_IMAGE];
+        fixture.makes_child([own, of_thread], 0, &[]);
+        let state = fixture.state();
+        let mut held = 0;
+        for (index, (object, mask)) in [(CHILD, own), (S, of_thread)].into_iter().enumerate() {
+            let given = (mask != 0) as u64;
+            let expected = (mask != 0).then_some((object, mask, 0));
+            assert_eq!(fixture.held(CHILD, index as u64), expected);
+            assert_eq!(state.slots[index][0].3, 1 + given);
+            held += given;
+        }
+        assert_eq!(state.slots[0][0].2[3], item(SLOTS, held, 0));
+        assert_eq!(
+            state.entries.iter().filter(|e| e.words[0] == 1).count() as u64,
+            4 + held
+        );
+    }
+}
+
+/// Four grants, each with fewer rights than its source and with the badge of the
+/// source, which the child holds; a fifth is refused. The revocation of the capability
+/// of the creator to the child, and of the source of a grant, removes what the child
+/// holds by it, and nothing else; the target of each stays.
+#[test]
+fn a_revocation_of_the_creator_removes_what_the_child_holds_by_it() {
+    let mut fixture = Fixture::completed(SLOTS as u32);
+    let made = fixture.creates(Pool::Endpoint, [OWN, OWN_THREAD, 10]);
+    assert_eq!(made, Ok(Handle(at(10))));
+    let badged = [(20, 1), (21, 2), (22, 3), (23, 1 | 2)].map(|(slot, rights)| {
+        let source = fixture.table(|tables, objects, buffer| {
+            let badge = 0x1_0000_0000 + slot;
+            tables.derive(objects, buffer, ROOT, Handle(at(10)), 15, slot, badge)
+        });
+        assert_eq!(source, Ok(Handle(at(slot))));
+        [at(slot), rights, slot + 10]
+    });
+    fixture.makes_child([31, 15], 0, &badged);
+    let endpoint = ObjectRef {
+        pool: POOL + 2,
+        ..S
+    };
+    let mut expected = std::vec![(0, Some((CHILD, 31, 0))), (1, Some((S, 15, 0)))];
+    for [source, rights, slot] in badged {
+        let badge = 0x1_0000_0000 + (source & 0xffff);
+        expected.push((slot, Some((endpoint, rights, badge))));
+    }
+    for (row, target) in [(None, 0), (Some(0), at(FREE)), (Some(4), at(22))] {
+        if let Some(row) = row {
+            fixture.does(Act::Revoked(target), &mut { COMMIT });
+            assert!(fixture.held(ROOT, target & 0xffff).is_some());
+            expected[row].1 = None;
+        }
+        for (slot, held) in &expected {
+            assert_eq!(fixture.held(CHILD, *slot), *held, "{slot}");
+        }
+    }
+}
+
+/// A child creates with CREATE on itself alone: without that right it is refused, and
+/// with the right on another process too. What it creates, endpoints up to its share
+/// and a child, it owns and pays for, and the usage of its creator stays.
+#[test]
+fn a_child_creates_for_itself_within_its_shares() {
+    for own in [15, 31] {
+        let mut fixture = Fixture::completed(SLOTS as u32);
+        fixture.makes_child([own, 15], objects(1, 2, 3), &[[OWN, 16, 2]]);
+        fixture.caller = CHILD;
+        let before = fixture.state().slots[0][ROOT.slot as usize];
+        let begun = [OWN, PACKED, 6 << 32, 0, CHILD_IMAGE];
+        let other = [at(2), OWN_THREAD, 10];
+        fixture.refuses(E::NotOwnProcess, |f| f.creates(Pool::Endpoint, other).err());
+        if own == 15 {
+            let endpoint = [OWN, OWN_THREAD, 10];
+            fixture.refuses(DENIED, |f| f.creates(Pool::Endpoint, endpoint).err());
+            fixture.refuses(DENIED, |f| f.begins(begun).err());
+            continue;
+        }
+        for slot in [10, 11] {
+            let made = fixture.creates(Pool::Endpoint, [OWN, OWN_THREAD, slot]);
+            assert_eq!(made, Ok(Handle(at(slot))));
+        }
+        let third = [OWN, OWN_THREAD, 12];
+        fixture.refuses(QUOTA, |f| f.creates(Pool::Endpoint, third).err());
         assert_eq!(fixture.begins(begun), Ok(()));
         assert_eq!(fixture.spawn_segment(TEXT), Ok(()));
-        fixture.request(|request| (request.process_mask, request.thread_mask) = (own, of_thread));
-        assert_eq!(fixture.commits(COMMIT), Ok(None));
+        let call = Call {
+            creator: S,
+            classes: 1 | 1 << 8,
+            amounts: [0, 4, 2],
+            ..COMMIT
+        };
+        assert_eq!(fixture.commits(call), Ok(None));
+        assert_eq!(fixture.completes(), [at(FREE), at(FREE_TOO)]);
         let state = fixture.state();
-        assert_eq!(state.slots[0][0].2[3], item(SLOTS, held, 0));
-        for (slot, mask) in [own, of_thread].into_iter().enumerate() {
-            assert_eq!(state.entries[slot].words[0] == 1, mask != 0, "{slot}");
-        }
-        let cursor = state.cursors[3].expect("the cursor");
-        assert_eq!((cursor.6, state.free), ((CHILD, COMMIT.entry, 0), 64));
+        let owned = SlotState::Allocated(ObjectOwner::Process(CHILD));
+        let (owner, _, paid, _) = state.slots[1][1];
+        assert_eq!((owner, paid), (owned, [item(0, 0, 0); 7]));
+        let paid = state.slots[0][0].2.map(|item| (item.limit, item.ordinary));
+        assert_eq!(paid[..4], [(1, 1), (2, 2), (3, 0), (SLOTS, 7)]);
+        assert_eq!(paid[4..], [(5, 0), (14, 5), (33, 33)]);
+        assert_eq!(state.slots[0][ROOT.slot as usize], before);
+        fixture.refuses(QUOTA, |f| {
+            f.begins([OWN, packed(20, 21, 31, 15), 0, 0, 1]).err()
+        });
     }
-}
-
-/// The largest image that the limits allow takes every frame of the pool, and the
-/// chain of the child has them in the order of its pages.
-#[test]
-fn the_largest_image_takes_exactly_its_private_pages() {
-    let mut fixture = Fixture::completed(SLOTS as u32);
-    let begun = [OWN, PACKED, 64 << 32, 0, CHILD_IMAGE];
-    assert_eq!(fixture.begins(begun), Ok(()));
-    for segment in [TEXT, [0, 0, DATA[2], 60 * 0x1000, 6]] {
-        assert_eq!(fixture.spawn_segment(segment), Ok(()));
-    }
-    assert_eq!(fixture.commits(COMMIT), Ok(None));
-    let state = fixture.state();
-    let mut frame = state.cursors[3].expect("the cursor").6.2;
-    for left in (0..64).rev() {
-        assert_eq!(frame, FRAMES + 0x1000 * left);
-        frame = fixture.root.pool.next(frame).unwrap_or(0);
-    }
-    assert_eq!((frame, state.free, state.tables[0]), (0, 0, 1));
 }
 
 /// The fault-injection point of the first write set leaves the state from before
@@ -302,6 +447,7 @@ fn the_two_write_sets_of_a_commit_have_25_and_5_items() {
     }
     let (_, thread) = fixture.occupies(&checked);
     assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(()));
+    fixture.excludes(thread);
     fixture.now += 70;
     for (keys, count) in [(&[][..], 5), (&first, 29)] {
         assert_eq!(fixture.admission(COMMIT, thread), Ok(()));
@@ -322,6 +468,7 @@ fn an_admission_refuses_only_what_is_excluded_before_it() {
     let checked = fixture.checked();
     let (process, new) = fixture.occupies(&checked);
     assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(()));
+    fixture.excludes(new);
     let later = |thread: ObjectRef| ObjectRef {
         generation: 2,
         ..thread
@@ -397,7 +544,7 @@ fn a_broken_state_gives_a_failure_after_the_first_write_back() {
 }
 
 /// The next number of a sequence that its seed fixes, below `end`.
-fn next(seed: &mut u64, end: u64) -> u64 {
+pub(super) fn next(seed: &mut u64, end: u64) -> u64 {
     *seed ^= *seed << 13;
     *seed ^= *seed >> 7;
     *seed ^= *seed << 17;
@@ -500,6 +647,7 @@ fn a_commit_that_the_checks_pass_always_admits_the_thread() {
                 (spent, since) = (charged(spent, own[2], since, fixture.now), fixture.now);
             }
             let slot = fixture.root.objects.choose(POOL + 1, AllocClass::Ordinary);
+            fixture.excludes(THREAD);
             assert_eq!(fixture.commits(call), expected, "{context:?} {round}");
             fixture.settled();
             if expected.is_err() {

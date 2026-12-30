@@ -12,7 +12,7 @@ use CreationError as E;
 use ObjectError as O;
 
 /// `slots_and_masks` of these slots and masks.
-const fn packed(process: u64, thread: u64, own: u64, of_thread: u64) -> u64 {
+pub(super) const fn packed(process: u64, thread: u64, own: u64, of_thread: u64) -> u64 {
     process | thread << 16 | own << 32 | of_thread << 37
 }
 
