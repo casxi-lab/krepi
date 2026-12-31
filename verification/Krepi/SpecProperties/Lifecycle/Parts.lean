@@ -10,9 +10,9 @@ public import Krepi.SpecProperties.Waits.Invariants
 
 The entries of this component end waits, drain endpoints and notifications, delete capabilities and
 withdraw lent contexts with the functions of the IPC and waits components
-(`docs/domains/objects-capabilities/lifecycle/contract.md`, `Interfaces`, `Destruction`). What such
-a function does, and whether it can fail, rests on the invariants of its own component. These are no
-invariants of this one. `State.PartsHold` joins them into one premise, by name:
+(`docs/domains/objects-capabilities/lifecycle/contract.md`, `Entry points`, `Destruction`). What
+such a function does, and whether it can fail, rests on the invariants of its own component. These
+are no invariants of this one. `State.PartsHold` joins them into one premise, by name:
 
 - `State.CallsHold`: the IPC view of the state is well-formed, and its invariants hold from
   `HomesDistinct` to `ServersLive`, as `Krepi.SpecProperties.Ipc.Composition` lists them for the
@@ -26,10 +26,14 @@ invariants of this one. `State.PartsHold` joins them into one premise, by name:
 
 **What is not said.** That the entries of this component keep `State.PartsHold` is stated nowhere
 here. A statement that takes it as a premise says so, and speaks of the states that satisfy it. The
-first states do (`Krepi.SpecProperties.Lifecycle.BootPartsHold`). The parts of `State.Sound` of the
-IPC component that the invariants of this one already give, those of the capabilities component and
-of the budget ledger with the agreement of the thread pools, are left out of it. That a thread that
-has registered an endpoint in its wait set is the bound thread of that endpoint is in none of them.
+first states do (`Krepi.SpecProperties.Lifecycle.BootPartsHold`). It is known not to be inductive,
+with the twelve invariants or without: `State.DispatchOwned` asks for a live owner of the context of
+the dispatch, not for one whose process is alive, so from a state where that owner is the thread of
+a dead process the reap of the process breaks it. No run is known to reach such a state. The parts
+of `State.Sound` of the IPC component that the invariants of this one already give, those of the
+capabilities component and of the budget ledger with the agreement of the thread pools, are left out
+of it. That a thread that has registered an endpoint in its wait set is the bound thread of that
+endpoint is in none of them.
 -/
 
 @[expose] public section

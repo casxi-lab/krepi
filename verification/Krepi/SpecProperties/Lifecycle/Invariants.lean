@@ -33,8 +33,9 @@ before, and what the dispatch guarantees (`State.Permits`). Fifteen statements t
 `State.PartsHold` besides, the invariants of the IPC and waits components: those of `exit`, `fault`,
 `kill`, `destroy_step` and `watch` for `WellFormed`, `ThreadsRemoved` and `Swept`, since what these
 say of a notification, a thread or an endpoint follows a wait that another component ends. That an
-entry keeps `State.PartsHold` is stated nowhere, so the states of `State.Reachable` are those that a
-run reaches while it holds.
+entry keeps `State.PartsHold` is stated nowhere, and it does not follow from the twelve and
+`State.PartsHold` alone (`Krepi.SpecProperties.Lifecycle.Parts`); so the states of `State.Reachable`
+are those that a run reaches while it holds.
 
 **Steps of other components.** `State.OtherStep` has the seven requirements that read the fields of
 this component. The eighth is here: the step itself keeps the invariants of the four layers and the
@@ -171,7 +172,7 @@ def Record.matched (r : Record) : Bool :=
     (r.reason == some .faulted) == r.fault.isSome &&
     (r.state == .alive || r.watches == noWatches)
 
-/-- **The reason matches the state** (`States and exit reasons`, Fields and Reasons). The record of
+/-- **The reason matches the state** (`States and exit reasons`, First to arrive). The record of
 every process is matched (`Record.matched`): the reason, the code and the fault record are those of
 the cause that ended it, and none while it is alive.
 
@@ -243,7 +244,7 @@ def State.reachesKernel (s : State) : Nat → Nat → Bool
     | some (.process o) => s.live o && s.reachesKernel n o.slot.toNat
     | none => false
 
-/-- **The owners lead to the kernel domain** (`Children`, Bounds). From every process the walk along
+/-- **The owners lead to the kernel domain** (`Children`, Bound). From every process the walk along
 its owners reaches a process of the kernel domain within as many processes as the pool has slots, so
 no process is its own ancestor; and one process has the kernel domain as its owner, the root.
 
@@ -282,7 +283,8 @@ def State.removed (s : State) (t : Nat) : Bool :=
 /-- **The threads of the processes that have left Alive are removed** (`States and exit reasons`,
 The thread; `Kill`). The thread of a process that is not alive is removed (`State.removed`), so it
 never runs again and nothing wakes it. It may still serve a call, and hold the context lent with it,
-until phase 5 is over (`State.Swept`).
+until a drain of phase 2 or 3 ends that call, and at the latest until phase 5 is over
+(`State.Swept`).
 
 Established by the boot, whose one thread is that of the root, alive (`BootThreadsRemoved`);
 preserved by phase 0, which ends the wait of the thread and removes it in the write set that leaves
@@ -374,8 +376,8 @@ instance (s : State) (i : Nat) : Decidable (s.scansSwept i) := inferInstance
 @[inherit_doc State.scansSwept]
 instance (s : State) (i : Nat) : Decidable (s.stagesSwept i) := inferInstance
 
-/-- **What a destruction has passed is gone** (`Destruction`, The phases and While a process is
-dying; `Reaping`, the check). For every process, by the stage of its destruction: `State.scansSwept`
+/-- **What a destruction has passed is gone** (`Destruction`, While a process is dying and Nothing
+new; `Reaping`, The gate). For every process, by the stage of its destruction: `State.scansSwept`
 for the phases that scan a pool or the table, and `State.stagesSwept` for the later ones. Every part
 says that nothing there is the process's own, never that a slot is free, since another process may
 occupy a slot that a phase has passed.

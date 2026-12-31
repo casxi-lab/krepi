@@ -13,8 +13,10 @@ and `Death notifications`), each a function of the IPC or of the waits component
 own state, with the write that keeps the wait record of the other in step. The state holds
 the wait record of each thread twice (`Krepi.Spec.Lifecycle.State`), as the specifications
 of the two components have it, and `Krepi.Spec.Waits.State.Aligned` says that the two
-agree; no entry of this component changes one alone, since every entry calls the functions
-here and none of the two components directly.
+agree. Every wait that an entry of this component ends, it ends by a function here, which
+changes both. What else touches a thread is outside: the removal and the requeue call the
+IPC component and change no wait record, and a creation and a reap write the two records of
+a thread slot themselves.
 
 **After an entry of the IPC component** (`State.afterIpc`): `ipc::settle`,
 `ipc::drain_step` and `ipc::reply_deleted` end a call or a receive, and take a queued call

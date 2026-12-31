@@ -111,7 +111,7 @@ def ReapProjects : Prop :=
         kernelAfter s.caps.kernel (reapStep s p.slot.toNat) = some s'.caps.kernel ∧
         (reapStep s p.slot.toNat).map (fun a => s.caps.apply (.kernel a)) = [some (.ok s'.caps)]
 
-/-- **The steps of a destruction on the objects** (`Destruction`, The phases; `Children`). A
+/-- **The steps of a destruction on the objects** (`Destruction`; `Children`). A
 successful `destroy_step` takes these steps, by the process that it reaches:
 
 - one that releases the endpoint in phase 2, or the notification in phase 4, whose release the step
@@ -157,8 +157,9 @@ def AcknowledgeProjects : Prop :=
 /-- **The other calls are no step** (`Check and execute`). `init` alone, `exit`, `fault`, a `kill`
 of an alive or of a dead process and `watch` leave the layer of the capabilities component, and in
 it the state of the objects component, as it was. And `init`, `watch`, `acknowledge` and a `kill` of
-a dead process or of the root leave the ledger and the dispatch as they were. A creation, whose
-commit takes its own steps, is aligned by the creation component. -/
+a dead process or of the root leave the ledger and the dispatch as they were. The commit of a
+creation, which calls `init`, takes steps of both layers, and none of these statements says which:
+those of the creation component are of the commit of its own specification. -/
 def OthersProject : Prop :=
   ∀ s : State, s.Holds →
     (∀ (p : ObjectRef) (owner : Objects.Owner),
@@ -258,7 +259,7 @@ def LeaveProjectsLedger : Prop :=
         (s'.recordAt i).state ≠ .alive → s.threadOf (s.processRef i) = some t →
           ledgerAfter s.ledger (leaveSteps s s' t now) = some s'.ledger
 
-/-- **The steps of a destruction on the ledger** (`Destruction`, The phases; `Children`). A
+/-- **The steps of a destruction on the ledger** (`Destruction`; `Children`). A
 successful `destroy_step` at the time `now` that reaches a process that is not alive takes these
 steps:
 

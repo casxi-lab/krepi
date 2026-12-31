@@ -40,7 +40,11 @@ another thread. They are not listed: that list is the composition of the whole k
 step is any change of the state that meets seven requirements, each of which its component
 or the dispatch guarantees by its rules and an invariant or a bound of this component
 rests on. `State.otherAllowed` decides them on two states, so that a step of another
-component in a test can be checked against them.
+component in a test can be checked against them. Two of them are a part of the invariant
+that rests on them, stated of the state after the step: that a slot without a notification
+is cleared, and, in the eighth (`State.OtherStep`), that the two thread pools agree. For
+these the statement about the step of another component adds nothing to the requirement,
+which that component has to meet.
 -/
 
 @[expose] public section
@@ -323,8 +327,9 @@ below does not go that deep. -/
 instance (s s' : State) (i : Nat) : Decidable (s.NothingNew s' i) := inferInstance
 
 /-- The second: a process that has left Alive, and a slot without a process, gets nothing
-new (`Destruction`, While a process is dying). Its children and its registrations are
-covered by the first requirement. -/
+new (`Destruction`, Nothing new). Its children and its registrations are covered by the
+first requirement. That a pending revocation gets no further descendant is a rule of the
+capabilities component, whose entries refuse a marked subtree. -/
 abbrev State.LeftGetNothing (s s' : State) : Prop :=
   ∀ i < s.table.capacity .process, s.aliveAt i = false → s.NothingNew s' i
 

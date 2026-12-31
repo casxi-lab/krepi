@@ -10,8 +10,8 @@ The specification of the creation component was written before this one. Its cor
 (`Krepi.Spec.Creation.Core`) holds abstractions of its own of fields that belong here: the links of
 the chains of children, whether each process is alive, the process of each thread, the slots of the
 ASID allocator and the address spaces. Two statements relate them to the state of this component
-(`docs/domains/objects-capabilities/lifecycle/contract.md`, `Interfaces`, `States and exit reasons`,
-`Children`):
+(`docs/domains/objects-capabilities/lifecycle/contract.md`, `Entry points`, `States and exit
+reasons`, `Children`):
 
 - `InitMatchesCreation`: a commit of this component, which calls `init`, and the boot of the root
   write what `Core.start` and `Core.linkChild` write there: the child alive, the process of its
@@ -20,8 +20,8 @@ ASID allocator and the address spaces. Two statements relate them to the state o
 - `IsAliveMatchesCreation`: `is_alive` is the predicate that the creation reads, `Core.isAlive`, and
   so is what it reads of the process of a thread.
 
-The two layers below the core, its dispatch, its count of the free frames and the contexts of the
-threads are aligned with their own components.
+What a commit does to the two layers below the core, to its dispatch, to its count of the free
+frames and to the contexts of the threads is said by neither.
 -/
 
 @[expose] public section

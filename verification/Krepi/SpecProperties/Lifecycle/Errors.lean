@@ -15,13 +15,15 @@ gives an error exactly when it is that of the first row whose condition holds
 point.
 
 The rows are written from the contract, with its numbers, and use none of the checks of the
-specification of this component. A handle `h` names slot `h mod 65536` at generation `h / 65536`;
+specification of this component; `stepHasPoint` alone runs the step, to see whether it releases an
+object. A handle `h` names slot `h mod 65536` at generation `h / 65536`;
 OBSERVE of a process and SIGNAL of a notification are the bit 0, CONTROL of a process the bit 1.
 
 A row holds whatever the rows before it are, so a condition that reads an entry or a target is
 stated for handles that an earlier row refuses as well; no such value matters. An armed
-fault-injection point of a test build is the last row, since it refuses exactly the calls that would
-succeed with a write set of their own (`Check and execute`).
+fault-injection point of a test build is the last row, since it takes the place of a call that would
+succeed. A call that writes nothing has none, and nor has a write set that follows committed drains
+or executed plans (`Check and execute`).
 
 **The failure that the contract excludes.** `Error.broken` stands for the refusal of another
 component after the checks have passed. It is in no table, so each statement here says that the

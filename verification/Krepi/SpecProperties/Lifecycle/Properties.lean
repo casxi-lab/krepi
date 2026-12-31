@@ -10,8 +10,8 @@ Seven properties of the entries of the component, beside the order of its errors
 (`docs/domains/objects-capabilities/lifecycle/contract.md`):
 
 1. `FirstCauseDecides`: the call by which a process leaves Alive writes the reason, the code and the
-   fault record of its cause, and no later one changes them (`States and exit reasons`, The first
-   cause).
+   fault record of its cause, and no later one changes them (`States and exit reasons`, First to
+   arrive).
 2. `DeathSignalledOnce`: that call signals each registered notification that is still there once, in
    the order of the positions, and no other call signals but a `watch` that comes too late
    (`Death notifications`).
@@ -28,8 +28,10 @@ Seven properties of the entries of the component, beside the order of its errors
 
 The statements take the invariants of the component as their premise. `DestructionCompletes`, and
 `WritesWithin` for the entries that end waits, take `State.PartsHold` besides, and say so where they
-do. The expected values are written from the contract. The definitions below read a state; none is
-an entry or a check of the specification of this component.
+do. The expected values are written from the contract. The definitions below read a state, but for
+`signalAll`, `afterPlans`, `killAndSettle`, `killsFrom` and `drainedBefore`, which repeat calls of
+`State.signal`, `acknowledge`, `kill` and `State.drain`: a defect of one of these four shows on both
+sides of a statement that uses it.
 -/
 
 @[expose] public section
@@ -53,7 +55,7 @@ def leftFor (r : Record) (reason : Reason) (code : UInt32) (fault : Option Fault
 def staysIn (s s' : State) (q : Pool) (i : Nat) : Prop :=
   s.occupied q i = true ∧ s'.occupied q i = true ∧ s'.generationAt q i = s.generationAt q i
 
-/-- **The first cause decides** (`States and exit reasons`, The first cause; `Exit`; `Faults`;
+/-- **The first cause decides** (`States and exit reasons`, First to arrive; `Exit`; `Faults`;
 `Kill`).
 
 - An `exit` with a code below $2^{32}$ by an alive process other than the root leaves it with the
@@ -131,7 +133,7 @@ def nothingSignalled (s s' : State) : Prop :=
         (s'.waits.waitAt t).kind = .notification ∧
           (s'.waits.waitAt t).generation = (s.waits.waitAt t).generation
 
-/-- **A death is signalled once** (`Death notifications`, The five rules).
+/-- **A death is signalled once** (`Death notifications`, its five rules).
 
 - The call by which a process leaves Alive does what it does for the same process without a
   registration, and then signals, one after the other in the order of the positions, each registered
@@ -398,7 +400,7 @@ def drainedBefore (s1 s' : State) (target : Waits.DrainTarget) : Prop :=
   ∃ s2, s1.drain target = .ok s2 ∧ (s2.waits.drain target).map (·.2) = .ok none ∧
     s'.waiting = s2.waiting ∧ s'.threads = s2.threads
 
-/-- **What a process held is reclaimed in order** (`Destruction`, The phases, Acknowledgement).
+/-- **What a process held is reclaimed in order** (`Destruction`, Order, Acknowledgement).
 
 - The stage of a process never falls until its reap, and rises by one at most in a call, so no phase
   and no sub-step is left out; that of 6a and of 6b rises by `acknowledge` alone. A step of the
@@ -489,8 +491,8 @@ def threadWithin (s s' : State) (u : Nat) : Prop :=
       else w'.pause = some e
 
 /-- What `exit`, `fault`, `kill` and `destroy_step` may write from `s` to `s'` when they act on the
-process of slot `w`, the one that they end or the one that the descent reaches (`Destruction`, The
-write sets):
+process of slot `w`, the one that they end or the one that the descent reaches (`Destruction`, the
+write sets of its table):
 
 - no input changes, and no slot of a process or of a thread is occupied. Unless the process was
   dead, no process and no thread goes either, every other record stays as it was, with the pages,
