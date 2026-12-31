@@ -24,9 +24,9 @@ An error carries no state, by the type of the entries. `leaves` says it of every
 the same, and there it also covers the calls that succeed and may change nothing, such as the fault
 of a process that is dying and a halt: every field is as before.
 
-The `#guard`s at the end evaluate, for every step of every run of this module, the premises of the
-step and what has to hold after it (`Machine.sound`), and some runs more, whose states no test
-above reaches.
+The `#guard`s at the end evaluate, for every step of the runs that `every` lists, the premises of
+the step and what has to hold after it (`Machine.sound`). These are the runs of the tests, and some
+more, whose states no test above reaches.
 -/
 
 @[expose] public section
@@ -105,8 +105,8 @@ def CausesAccepted : Prop :=
         .status (.fault 1 3 0x24 0x1000), .step .done, .refused .staleReference]
 
 /-- **LIFE-R01, rejected.** Criterion: "the second changes nothing; a process never returns to
-Alive". A fault with another record of P dying and dead leaves every field; and P is not alive while
-it is dying, once it is dead, and once it has been reaped. -/
+Alive". A fault of P, dying and dead after its `exit(7)`, leaves every field; and P is not alive
+while it is dying, once it is dead, and once it has been reaped. -/
 def CausesRejected : Prop :=
   leaves exited (fault byP .breakpoint 30) (.step .noReturn) ∧
     leaves dead (fault byP .breakpoint 30) (.step .noReturn) ∧
@@ -142,21 +142,24 @@ def ExitsRejected : Prop :=
 def faults (r : FaultRecord) : Machine × List Out :=
   runs F [turnTo byP 0, fault byP r 10, query byR (handle 2) 0, query byR (handle 2) 1]
 
+/-- The records of `FaultsAccepted`, each with the four results of the selector 1. -/
+def faultRows : List (FaultRecord × Status) :=
+  [(.dataTranslation 0x1000, .fault 1 3 0x24 0x1000),
+    (.dataPermission 0x2000, .fault 2 3 0x24 0x2000),
+    (.instructionTranslation 0x3000, .fault 3 3 0x20 0x3000),
+    (.instructionPermission 0x4000, .fault 4 3 0x20 0x4000),
+    (.pcAlignment 0x5002, .fault 5 3 0x22 0x5002), (.undefined, .fault 6 1 0 0),
+    (.trappedAccess 0x18, .fault 7 1 0x18 0), (.breakpoint, .fault 8 1 0x3c 0),
+    (.other 0x32, .fault 9 1 0x32 0), (.spAlignment, .fault 5 1 0x26 0),
+    (.undefined, .fault 6 1 0 0), (.dataAlignment 0x6001, .fault 5 3 0x24 0x6001)]
+
 /-- **LIFE-R03, accepted.** Criterion: "each of the eleven fault cases of the contract ends its
 process with the record of its row while [...] another process runs on". The rows give the cause,
 the flags, the bits of the exception class and the address, 0 without one; Q stays ready, and its
 record is as it was. The last row is no case of the table of the contract: the alignment fault of a
 data access, which has the bits 0x24 and an address. -/
 def FaultsAccepted : Prop :=
-  ([(.dataTranslation 0x1000, .fault 1 3 0x24 0x1000),
-      (.dataPermission 0x2000, .fault 2 3 0x24 0x2000),
-      (.instructionTranslation 0x3000, .fault 3 3 0x20 0x3000),
-      (.instructionPermission 0x4000, .fault 4 3 0x20 0x4000),
-      (.pcAlignment 0x5002, .fault 5 3 0x22 0x5002), (.undefined, .fault 6 1 0 0),
-      (.trappedAccess 0x18, .fault 7 1 0x18 0), (.breakpoint, .fault 8 1 0x3c 0),
-      (.other 0x32, .fault 9 1 0x32 0), (.spAlignment, .fault 5 1 0x26 0),
-      (.undefined, .fault 6 1 0 0), (.dataAlignment 0x6001, .fault 5 3 0x24 0x6001)] :
-        List (FaultRecord × Status)).all (fun (r, x) =>
+  faultRows.all (fun (r, x) =>
     (faults r).2 == [.done, .step .noReturn, .status (.state 1 3 0 10), .status x] &&
       ((faults r).1.state.ipc.threadAt 1).run == .ready &&
       (faults r).1.state.recordAt 1 ==
@@ -188,6 +191,10 @@ def targets : List (State × List Act) :=
     (F, [send R (handle 4) 2 P 2, waitSetAdd byP 0 (handle 2), waitSetWait byP 0 0]),
     (F, [sleep byP 100 0]), (family S, lined [1, 0, 2]), (family S, lined [0, 1, 2])]
 
+/-- P kills itself after 10 ticks. -/
+def selfKill : Machine × List Out :=
+  runs F [turnTo byP 0, killOnce byP (handle 0) 10, query byR (handle 2) 0]
+
 /-- The first call of the kill of each, by R at the time 5; and whether nothing is left of S, which
 is blocked, without a wait and without a result in either record, no deadline and no waiter of N. -/
 def struck : List (Machine × List Out) :=
@@ -217,8 +224,7 @@ def KillsAccepted : Prop :=
     ((struck.drop 2).head?.any fun r => [1, 7].all fun t =>
       (r.1.state.ledger.state.recordAt t).source == none) = true ∧
     (struck.drop 6).map (fun r => queued r.1.state) = [true, true] ∧
-    (runs F [turnTo byP 0, killOnce byP (handle 0) 10, query byR (handle 2) 0]).2 =
-      [.done, .step .noReturn, .status (.state 1 2 0 10)] ∧
+    selfKill.2 = [.done, .step .noReturn, .status (.state 1 2 0 10)] ∧
     leaves dead (killOnce byR (handle 2) 30) (.step .done)
 
 /-- **LIFE-R04, rejected.** Criterion: "a kill without CONTROL is `PermissionDenied`"; and a handle
@@ -375,6 +381,9 @@ def reaping : Machine × List Out :=
   runs dead [send R (handle 3) 15 Q 4, reap byR (handle 2) 30, spawn byR (newborn 8 0 10 5),
     killOnce byR (handle 2) 40, query byQ (handle 3) 0, createEndpoint byQ (handle 0) (handle 4) 5]
 
+/-- R reaps P in `dead`, and nothing else. -/
+def reapAlone : Machine × List Out := runs dead [reap byR (handle 2) 30]
+
 /-- P closes its capability to its child X, and X exits with the code 5. P cannot reap it, and only
 the kill of P reclaims it. -/
 def orphan : Machine × List Out :=
@@ -388,7 +397,7 @@ committed and 2 private pages, its usage of child processes falls by 1, and its 
 stale. A child without a capability in the table of its owner is reaped with its owner's
 destruction. -/
 def ReapsAccepted : Prop :=
-  [dead, (runs dead [reap byR (handle 2) 30]).1.state].map (fun s =>
+  [dead, reapAlone.1.state].map (fun s =>
         (s.table.slot? .process 3, (s.ledger.state.recordAt 7).holdings)) =
       [(some (kernelSlot (quota ⟨3, 2, 0⟩ ⟨8, 1, 0⟩ ⟨7, 1, 0⟩ ⟨16, 8, 0⟩ ⟨96, 0, 0⟩ ⟨60, 3, 0⟩)),
           ⟨20, 20, 5⟩),
@@ -405,7 +414,8 @@ def ReapsAccepted : Prop :=
 /-- **LIFE-R07, rejected.** Criterion: "a reap by a holder without CONTROL is `PermissionDenied`, a
 reap by a holder of CONTROL that is not the owner is `NotOwner`, a reap of a process that is alive
 or dying is `InvalidState`, each changing nothing". Q is not the owner, while P is alive, dying and
-dead; and no caller owns the root. -/
+dead; no caller owns the root; and an owner that has closed its capability to the child gets
+`NoCapability`. -/
 def ReapsRejected : Prop :=
   leaves (derive dead R (handle 2) 1 8) (reap byR (handle 8) 30) (.refused .permissionDenied) ∧
     [give F R (handle 2) 2 Q 3, exited, dead].all
@@ -468,7 +478,8 @@ def died : Machine × List Out :=
       kill r (handle 2) 20, watch r (handle 2) (handle 4) 4 20, query r (handle 2) 0,
       reap r (handle 2) 30, query r (handle 2) 0]
 
-/-- The words of the notification slots 0 to 3 after the first `n` steps of `died`. -/
+/-- The words of the notification slots 0 to 3 after the first `n` steps of `died` without its
+queries: the two of the wait set, the exit, the kill and the late registration. -/
 def words (n : Nat) : List UInt64 :=
   let r := root 4
   ((runs watching.1.state ([waitSetAdd r 0 (handle 4), waitSetWait r 0 0, exit byP 7 10,
@@ -476,17 +487,17 @@ def words (n : Nat) : List UInt64 :=
       4).map (·.word)
 
 /-- R registers N for P and waits on it, and P exits. -/
-def woken : State :=
-  (runs F [watch byR (handle 2) (handle 4) 1 0, wait byR (handle 4) 0 0, exit byP 7 10,
-    turnTo byR 20]).1.state
+def woken : Machine × List Out :=
+  runs F [watch byR (handle 2) (handle 4) 1 0, wait byR (handle 4) 0 0, exit byP 7 10,
+    turnTo byR 20]
 
-/-- **LIFE-R09, accepted.** Criterion: "one case for each of these five rules, among them a
-deterministic exit and kill in the same order every run, a notification registered as a source of a
-wait set". The second registration of N joins its bits to the first one, in the position of the
-owner, and the others take the positions 1 to 3. The exit of P gives N the word 3, N2 8 and NP 16,
-and the notification in the place of N1 none; and R wakes with its position 0 ready. The kill
-signals nothing more; a registration after it signals N at once, whose word goes from 3 to 7, and
-registers nothing. And a thread that waits on N gets the bits, once. -/
+/-- **LIFE-R09, accepted.** Criterion: "one case for each of the five rules", among them an exit
+and a kill in one order, and besides them a notification that is a source of a wait set. The second
+registration of N joins its bits to the first one, in the position of the owner, and the others take
+the positions 1 to 3. The exit of P gives N the word 3, N2 8 and NP 16, and the notification in the
+place of N1 none; and R wakes with its position 0 ready. The kill signals nothing more; a
+registration after it signals N at once, whose word goes from 3 to 7, and registers nothing. And a
+thread that waits on N gets the bits, once. -/
 def WatchesAccepted : Prop :=
   (watching.1.state.recordAt 0).watches =
       [some ⟨N, 3⟩, some ⟨⟨4, 1, 1⟩, 4⟩, some ⟨⟨4, 2, 1⟩, 8⟩, some ⟨⟨4, 3, 1⟩, 16⟩] ∧
@@ -495,12 +506,16 @@ def WatchesAccepted : Prop :=
     died.2 = [.done, .blocks, .step .noReturn, .status (.state 1 1 7 0), .step .done, .done,
       .status (.state 2 1 7 0), .done, .refused .staleReference] ∧
     (died.1.state.waits.threadAt 7).results = some ⟨.six, ⟨.success, .report ⟨[0], []⟩⟩⟩ ∧
-    ((woken.recordAt 0).watches, (woken.waits.threadAt 7).results,
-        (woken.waits.notificationAt 0).word) =
+    ((woken.1.state.recordAt 0).watches, (woken.1.state.waits.threadAt 7).results,
+        (woken.1.state.waits.notificationAt 0).word) =
       (noWatches, some ⟨.six, ⟨.success, .bits 1⟩⟩, 0)
 
 /-- The registration of the owner of P in `crowded`, where three observers have theirs. -/
 def beside : Machine × List Out := runs crowded [watch (root 8) (handle 2) (handle 4) 1 0]
+
+/-- R registers N for P and then kills it to its result. -/
+def watchedKill : Machine × List Out :=
+  runs F [watch byR (handle 2) (handle 4) 1 0, kill byR (handle 2) 0]
 
 /-- **LIFE-R09, rejected.** "A registration that finds no free slot is refused with an error of
 shared capacity", while the owner finds its own: criterion, "a full set of observers beside the
@@ -515,8 +530,7 @@ def WatchesRejected : Prop :=
     leaves crowded (watch (inSlot 4) (handle 3) (handle 2) 1 0) (.refused .watchCapacity) ∧
     (beside.2, (beside.1.state.recordAt 0).watches) =
       ([.done], [some ⟨N, 1⟩, some ⟨⟨4, 1, 1⟩, 1⟩, some ⟨⟨4, 2, 1⟩, 1⟩, some ⟨⟨4, 3, 1⟩, 1⟩]) ∧
-    leaves (runs F [watch byR (handle 2) (handle 4) 1 0, kill byR (handle 2) 0]).1.state
-      (killOnce byR (handle 2) 0) (.step .done)
+    leaves watchedKill.1.state (killOnce byR (handle 2) 0) (.step .done)
 
 /-! ## LIFE-R10: the end of the root -/
 
@@ -601,7 +615,7 @@ def RefusalsRejected : Prop :=
     dead.reap byR (handle 2) 30 true = .error .injectedFault ∧
     dead.reap byR (handle 2) 30 false = .ok reaped
 
-/-! ## Every step of every run -/
+/-! ## Every step of the runs -/
 
 /-- P in slots that retire after it, since they are at the last generation, calls Q; the kill of P
 ends the call, and R reaps P. -/
@@ -643,13 +657,15 @@ def further : List (Machine × List Out) :=
     targets.map fun (s, l) => runs s (l ++ [kill byR (handle 2) 5, killOnce byR (handle 2) 6,
       reap byR (handle 2) 7])
 
-/-- The runs of this module. -/
+/-- The runs whose every step the guard below evaluates. -/
 def every : List Machine :=
   causes.map (fun c => (runs F (c ++ later)).1) ++
-    ([0, 1, 255, 4294967295] : List UInt64).map (fun x => (exits x).1) ++
-    [(faults .breakpoint).1, ownerFirst.1, ownerSecond.1, loaded.1, destruction.1, tree.1,
-      reaping.1, orphan.1, queries.1, watching.1, died.1, rooted.1] ++
-    (retiring :: struck ++ felled ++ mended ++ further).map (·.1)
+    ([0, 1, 2, 255, 4294967295] : List UInt64).map (fun x => (exits x).1) ++
+    (FaultRecord.refusedContext :: faultRows.map (·.1)).map (fun r => (faults r).1) ++
+    destruction.1 ::
+    ([ownerFirst, ownerSecond, selfKill, loaded, tree, reapAlone, reaping, orphan, queries,
+      watching, died, woken, beside, watchedKill, rooted, retiring] ++ struck ++ felled ++ mended ++
+      further).map (·.1)
 
 #guard every.all (·.sound)
 #guard further.map (·.2.getLast?) == [some .done, some (.step .done), some (.step .done)] ++
