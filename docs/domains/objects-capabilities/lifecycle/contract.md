@@ -789,7 +789,16 @@ released.
   signal a notification, as no holder of WAIT alone can signal it
   ([notifications](../../ipc-waits/waits/contract.md#notifications)). It
   needs OBSERVE on the process, which authorizes the subscription to the
-  death notification ([rights](../capabilities/contract.md#rights)).
+  death notification ([rights](../capabilities/contract.md#rights)). Both
+  rights are checked once, by the `watch` that makes the registration. A
+  later revocation of either capability does not end the registration, and
+  neither does a close, unless it deletes the last capability of the
+  notification, which releases it, so that the registration lapses
+  ([rule 3](#death-notifications)). While the notification is live, the
+  kernel signals it with the bits of the registration when the target
+  leaves Alive. So the authority of a registration is that with which it
+  was made, until the death notification is given or the registration
+  lapses.
 - **The signals.** The death notifications of a process are signals of the
   waits component with the reference of the notification
   (`waits::signal`), each followed by `scheduler::enqueue` for the thread
