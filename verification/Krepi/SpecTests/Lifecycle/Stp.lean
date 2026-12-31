@@ -284,21 +284,20 @@ def DestructionRejected : Prop :=
 
 /-! ## LIFE-R06: children -/
 
-/-- A tree with 8 process slots: R has the child P, in slot 0, and two more, in the slots 1 and 3;
-P has the children A, in slot 4, and then B, in slot 2, which another child of R has held before;
-and A has the child G, in slot 5. B has left Alive by `exit(7)`. -/
+/-- A tree with 6 process slots. R has the child P, in slot 0, with the children A, in slot 2, and
+then B, in slot 1, which another child of R has held before; and A has the child G, in slot 3. B has
+left Alive by `exit(7)`. -/
 def tree : Machine × List Out :=
-  let r := root 8
-  (start 8 16).run
+  let r := root 6
+  (start 6 16).run
     [spawn r (child 2 ⟨3, 0, 0, 48, 8⟩ 2 ⟨0, 20, 10⟩),
-      spawn r (child 4 ⟨0, 0, 0, 8, 2⟩ 2 ⟨0, 1, 0⟩), spawn r (child 6 ⟨0, 0, 0, 8, 2⟩ 2 ⟨0, 1, 0⟩),
-      spawn r (child 8 ⟨0, 0, 0, 8, 2⟩ 2 ⟨0, 1, 0⟩),
-      spawn byP (child 2 ⟨1, 0, 0, 16, 4⟩ 2 ⟨0, 10, 5⟩), kill r (handle 6) 0, reap r (handle 6) 0,
+      spawn r (child 4 ⟨0, 0, 0, 8, 2⟩ 2 ⟨0, 1, 0⟩),
+      spawn byP (child 2 ⟨1, 0, 0, 16, 4⟩ 2 ⟨0, 10, 5⟩), kill r (handle 4) 0, reap r (handle 4) 0,
       spawn byP (child 4 ⟨0, 0, 0, 8, 2⟩ 2 ⟨0, 5, 0⟩),
-      spawn (inSlot 4) (child 2 ⟨0, 0, 0, 8, 2⟩ 2 ⟨0, 5, 0⟩), exit (inSlot 2 2) 7 0]
-@[inherit_doc tree] def A : ObjectRef := ⟨1, 4, 1⟩
-@[inherit_doc tree] def B : ObjectRef := ⟨1, 2, 2⟩
-@[inherit_doc tree] def G : ObjectRef := ⟨1, 5, 1⟩
+      spawn (inSlot 2) (child 2 ⟨0, 0, 0, 8, 2⟩ 2 ⟨0, 5, 0⟩), exit (inSlot 1 2) 7 0]
+@[inherit_doc tree] def A : ObjectRef := ⟨1, 2, 1⟩
+@[inherit_doc tree] def B : ObjectRef := ⟨1, 1, 2⟩
+@[inherit_doc tree] def G : ObjectRef := ⟨1, 3, 1⟩
 
 /-- The processes that a run has made dead, in their order, each with its reason and its code; and
 those whose slots it has freed. -/
@@ -316,8 +315,8 @@ def deaths (m : Machine) : List (ObjectRef × Option Reason × UInt32) :=
 
 /-- The kill of P by R; that of A by P; and that of P by G, which holds CONTROL on it. -/
 def felled : List (Machine × List Out) :=
-  [runs tree.1.state [kill (root 8) (handle 2) 5], runs tree.1.state [kill byP (handle 2) 5],
-    runs tree.1.state [send (root 8).process (handle 2) 2 G 2, kill (inSlot 5) (handle 2) 5]]
+  [runs tree.1.state [kill (root 6) (handle 2) 5], runs tree.1.state [kill byP (handle 2) 5],
+    runs tree.1.state [send (root 6).process (handle 2) 2 G 2, kill (inSlot 3) (handle 2) 5]]
 @[inherit_doc felled] def fell (i : Nat) : Machine := (felled.getD i default).1
 
 /-- **LIFE-R06, accepted.** Criterion: "trees of depth 3, killed from their root and from a middle
@@ -331,9 +330,9 @@ def ChildrenAccepted : Prop :=
           [G, A, B], [.step .done]),
         ([(G, some .killed, 0), (A, some .killed, 0)], [G], [.step .done])] ∧
     (fell 1).state.recordAt 0 =
-      ⟨.alive, none, 0, none, noWatches, none, some 4, some 2, none, some 1⟩ ∧
-    (fell 1).state.recordAt 2 =
-      ⟨.dying, some .exited, 7, none, noWatches, some .devices, none, none, some 4, none⟩
+      ⟨.alive, none, 0, none, noWatches, none, some 2, some 1, none, none⟩ ∧
+    (fell 1).state.recordAt 1 =
+      ⟨.dying, some .exited, 7, none, noWatches, some .devices, none, none, some 2, none⟩
 
 /-- **LIFE-R06, rejected.** Criterion: "a child that kills its owner ends its own call at its phase
 0". The kill of P by G reaches G in phase 7 of P and of A; it makes G dying, with the progress at
@@ -342,13 +341,13 @@ cannot reap it. -/
 def ChildrenRejected : Prop :=
   ((felled.getD 2 default).2, deaths (fell 2), freed (fell 2)) =
       ([.done, .step .noReturn], [], []) ∧
-    [0, 4, 5].map (fun i => (fell 2).state.recordAt i) =
-      [⟨.dying, some .killed, 0, none, noWatches, some .children, some 4, some 2, none, some 1⟩,
-        ⟨.dying, some .killed, 0, none, noWatches, some .children, some 5, some 5, none, some 2⟩,
+    [0, 2, 3].map (fun i => (fell 2).state.recordAt i) =
+      [⟨.dying, some .killed, 0, none, noWatches, some .children, some 2, some 1, none, none⟩,
+        ⟨.dying, some .killed, 0, none, noWatches, some .children, some 3, some 3, none, some 1⟩,
         ⟨.dying, some .killed, 0, none, noWatches, some .devices, none, none, none, none⟩] ∧
-    ((fell 2).state.addressSpaces.getD 5 none, (fell 2).state.asids.getD 6 ⟨false, 0⟩) =
-      (some ⟨7, 1⟩, ⟨true, 1⟩) ∧
-    leaves (fell 2).state (reap (root 8) (handle 2) 6) (.refused .invalidState)
+    ((fell 2).state.addressSpaces.getD 3 none, (fell 2).state.asids.getD 4 ⟨false, 0⟩) =
+      (some ⟨5, 1⟩, ⟨true, 1⟩) ∧
+    leaves (fell 2).state (reap (root 6) (handle 2) 6) (.refused .invalidState)
 
 /-! ## LIFE-R07: reaping -/
 
@@ -492,8 +491,10 @@ owner's registration". No bit, a notification without SIGNAL and a process witho
 refused; and the kill of a dead process signals nothing. -/
 def WatchesRejected : Prop :=
   leaves F (watch byR (handle 2) (handle 4) 0 0) (.refused .invalidBits) ∧
-    leaves (Witnesses.derived 4 2) (watch byR (handle 2) (handle 7) 1 0) (.refused .permissionDenied) ∧
-    leaves (Witnesses.derived 2 2) (watch byR (handle 7) (handle 4) 1 0) (.refused .permissionDenied) ∧
+    leaves (Witnesses.derived 4 2) (watch byR (handle 2) (handle 7) 1 0)
+      (.refused .permissionDenied) ∧
+    leaves (Witnesses.derived 2 2) (watch byR (handle 7) (handle 4) 1 0)
+      (.refused .permissionDenied) ∧
     leaves crowded (watch (inSlot 4) (handle 3) (handle 2) 1 0) (.refused .watchCapacity) ∧
     (beside.2, (beside.1.state.recordAt 0).watches) =
       ([.done], [some ⟨N, 1⟩, some ⟨⟨4, 1, 1⟩, 1⟩, some ⟨⟨4, 2, 1⟩, 1⟩, some ⟨⟨4, 3, 1⟩, 1⟩]) ∧
