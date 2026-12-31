@@ -162,7 +162,8 @@ impl Fixture {
 /// of the root, the process of the thread, its admission and its place in the queue
 /// of its class, ASID 2 of the first generation, the frames 1 to 5 for its private
 /// pages, the last of which is that of the first page, and the cursor beside what
-/// is staged. The entries of the capability tables are not in it.
+/// is staged. The VM head of the child is empty. The entries of the capability tables
+/// are not in it.
 fn with_child(before: &State, held: u64) -> State {
     let mut state = before.clone();
     let owned = SlotState::Allocated(ObjectOwner::Process(ROOT));
@@ -189,6 +190,7 @@ fn with_child(before: &State, held: u64) -> State {
     root[0].ordinary += 1;
     root[3].ordinary += 2;
     state.processes[0] = Some(CHILD);
+    state.regions[0] = None;
     let (class, ceiling) = (Class::Interactive, Class::Control);
     state.holdings.0[0] = (class, ceiling, amounts([0, 10, 5]));
     state.holdings.0[7].2 = amounts([20, 40, 20]);
@@ -213,7 +215,8 @@ fn with_child(before: &State, held: u64) -> State {
 /// both, and the child what the masks and the grants ask for, each from its own
 /// source; nothing else of the state changes, no context among it, and what was
 /// staged stays beside the cursor. Each pool keeps a slot of its control reserve,
-/// and the frames join the chain of the child, not that of another process. The
+/// and the frames join the chain of the child, not that of another process. The VM head
+/// of the child is empty, whatever its slot held, and that of the creator stays. The
 /// result then writes the initial context of the thread, at the entry with the top of
 /// the image window, and empties the record; beside them only the tables of the child
 /// have changed, which the fixture empties.
@@ -232,6 +235,9 @@ fn ex5_a_commit_creates_the_child_with_its_first_capabilities() {
     fixture.request(|request| (request.process_mask, request.thread_mask) = (21, 11));
     for call in [[at(11), 2, 7], [at(10), 5, 2], [OWN_THREAD, 8, 39]] {
         assert_eq!(fixture.grants(call), Ok(()));
+    }
+    for slot in [0, 3] {
+        fixture.root.slots.regions[slot] = used_head();
     }
     let before = fixture.state();
     assert_eq!(fixture.commits(COMMIT), Ok(None));
@@ -411,12 +417,14 @@ fn a_child_creates_for_itself_within_its_shares() {
 }
 
 /// The fault-injection point of the first write set leaves the state from before
-/// the commit, which then succeeds as if there had been no fault.
+/// the commit, with the VM head that the slot of the child had, and the commit then
+/// succeeds as if there had been no fault.
 #[test]
 fn a_fault_in_the_first_write_set_leaves_the_state_from_before_the_commit() {
     let mut fixture = Fixture::completed(SLOTS as u32);
     fixture.dispatches(THREAD);
     fixture.stages();
+    fixture.root.slots.regions[0] = used_head();
     fixture.now += 70;
     fixture.refuses(FAULT, |f| f.commits_at(COMMIT, FaultPoint::armed()).err());
     assert_eq!(fixture.commits(COMMIT), Ok(None));
@@ -425,11 +433,11 @@ fn a_fault_in_the_first_write_set_leaves_the_state_from_before_the_commit() {
 
 /// With four grants of four objects, each with a capability derived earlier from
 /// its source, a thread in the queue of the class of the new one, and a creator
-/// that runs on its own context, the first write set has 25 items and the second 5,
-/// of which they share the slot of the new thread. The VM head and the sibling link
-/// of the contract are planned.
+/// that runs on its own context, the first write set has 26 items and the second 5,
+/// of which they share the slot of the new thread. The sibling link of the contract is
+/// planned.
 #[test]
-fn the_two_write_sets_of_a_commit_have_25_and_5_items() {
+fn the_two_write_sets_of_a_commit_have_26_and_5_items() {
     let mut fixture = Fixture::completed(SLOTS as u32);
     fixture.child();
     fixture.admits(Class::Interactive, [0, 20, 10]);
@@ -445,6 +453,7 @@ fn the_two_write_sets_of_a_commit_have_25_and_5_items() {
         of_root(FREE_TOO as u32),
         of_child(0),
         of_child(1),
+        head_of(1),
     ];
     for index in 0..4 {
         let slot = 10 + index as u64;
@@ -459,14 +468,14 @@ fn the_two_write_sets_of_a_commit_have_25_and_5_items() {
     let checked = fixture.checked();
     for keys in [&[][..], &first] {
         fixture.occupies(&checked);
-        assert_eq!(fixture.items_with(keys), 25);
+        assert_eq!(fixture.items_with(keys), 26);
         fixture.discards();
     }
     let (_, thread) = fixture.occupies(&checked);
     assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(()));
     fixture.excludes(thread);
     fixture.now += 70;
-    for (keys, count) in [(&[][..], 5), (&first, 29)] {
+    for (keys, count) in [(&[][..], 5), (&first, 30)] {
         assert_eq!(fixture.admission(COMMIT, thread), Ok(()));
         assert_eq!(fixture.items_with(keys), count);
         fixture.discards();

@@ -63,12 +63,24 @@ fn error(pools: [u32; 4], stated: [u32; 4], first_pool: u64) -> Option<ObjectErr
 /// The result of `KernelRoot::new` for an object table of the pools `pools`,
 /// whose first pool is [`POOL`], with the capacities of the pools `stated`, the
 /// first pool number `first_pool` and a page pool of one frame for `chains`
-/// process slots.
+/// process slots. Each process has one region row.
 fn root(
     pools: [u32; 4],
     stated: [u32; 4],
     first_pool: u64,
     chains: u32,
+    tables: &mut SlotTables,
+) -> Result<KernelRoot<'_>, ObjectError> {
+    root_with(pools, stated, first_pool, chains, (pools[0], 1), tables)
+}
+
+/// The same with this number of region rows and this number for each process.
+fn root_with(
+    pools: [u32; 4],
+    stated: [u32; 4],
+    first_pool: u64,
+    chains: u32,
+    (rows, vm_regions): (u32, u32),
     tables: &mut SlotTables,
 ) -> Result<KernelRoot<'_>, ObjectError> {
     let capacity = capacities(pools);
@@ -95,13 +107,16 @@ fn root(
         TablePool::new(0x8000_0000, 255),
         LIMITS,
         vm::Pool::new(0x9000_0000, 1, words, chains),
+        std::vec![vm::Row::EMPTY; rows as usize].leak(),
+        vm_regions,
+        1,
         tables,
         Box::leak(Box::new(CallTables::empty())),
     )
 }
 
 /// Checks that no slot has a context, an address space or a process: every
-/// register is 0 and the others are none.
+/// register is 0 and the others are none. Every VM head is empty.
 fn assert_empty(tables: &SlotTables) {
     for context in &tables.contexts {
         let c = context;
@@ -111,13 +126,16 @@ fn assert_empty(tables: &SlotTables) {
     }
     assert!(tables.spaces.iter().all(|space| space.is_none()));
     assert!(tables.processes.iter().all(|process| process.is_none()));
+    let empty = vm::Regions::new();
+    assert!(tables.regions.iter().all(|head| *head == empty));
 }
 
 /// The tables of the slots start empty; the tests of the module `creation`
 /// check that no staging record has a cursor or a plan and that every field of
 /// an empty one is 0. The root plan of an empty record has every number 0, the
-/// first access and the first source, so that the tables can lie in zeroed
-/// storage, as in the image `root-boot`.
+/// first access and the first source, and an empty VM head every number 0 and the
+/// first cursor, so that the tables can lie in zeroed storage, as in the image
+/// `root-boot`.
 #[test]
 fn the_tables_of_the_slots_start_empty() {
     assert_empty(&Box::new(SlotTables::empty()));
@@ -127,12 +145,17 @@ fn the_tables_of_the_slots_start_empty() {
     let empty = format!("{:?}", RootPlan::EMPTY);
     assert_eq!(empty, format!("RootPlan {{ {plan} }}"));
     assert_eq!(Access::ReadExecute as u8, 0);
+    let zeros = [[0; 4].as_slice(), &[0; 8]].map(|words| format!("{words:?}"));
+    let head = format!("used: {}, first: 0, slots: {}", zeros[0], zeros[1]);
+    let empty = format!("{:?}", vm::Regions::new());
+    assert_eq!(empty, format!("Regions {{ {head}, cursor: None }}"));
 }
 
-/// The bytes of the three types, of their 16 fields and of a staging record.
+/// The bytes of the three types, of their 20 fields, of a staging record, of a VM
+/// head and of a region row.
 #[test]
 fn the_root_and_its_tables_have_their_sizes() {
-    assert_eq!(size_of::<KernelRoot<'_>>(), 5_840);
+    assert_eq!(size_of::<KernelRoot<'_>>(), 5_864);
     assert_eq!(size_of::<ObjectTable<'_>>(), 536);
     assert_eq!(size_of::<Capacities>(), 64);
     assert_eq!(size_of::<Tables>(), 1_040);
@@ -140,6 +163,8 @@ fn the_root_and_its_tables_have_their_sizes() {
     assert_eq!(size_of::<TablePool>(), 16);
     assert_eq!(size_of::<loader::Limits>(), 28);
     assert_eq!(size_of::<vm::Pool<'_>>(), 40);
+    // The region rows, their number for each process and the cap of its pages.
+    assert_eq!(size_of::<(&mut [vm::Row], u32, u32)>(), 24);
     // The two borrowed groups and the first pool number.
     assert_eq!(size_of::<(&mut SlotTables, &mut CallTables, u64)>(), 24);
     assert_eq!(size_of::<[Context; THREADS]>(), 208_896);
@@ -147,7 +172,10 @@ fn the_root_and_its_tables_have_their_sizes() {
     assert_eq!(size_of::<[Option<ObjectRef>; THREADS]>(), 8_192);
     assert_eq!(size_of::<Staging>(), 1_120);
     assert_eq!(size_of::<[Staging; PROCESSES]>(), 285_600);
-    assert_eq!(size_of::<SlotTables>(), 510_848);
+    assert_eq!(size_of::<vm::Regions>(), 152);
+    assert_eq!(size_of::<[vm::Regions; PROCESSES]>(), 38_760);
+    assert_eq!(size_of::<SlotTables>(), 549_616);
+    assert_eq!(size_of::<vm::Row>(), 64);
     assert_eq!(size_of::<Ipc>(), 67_584);
     assert_eq!(size_of::<Waits>(), 167_952);
     assert_eq!(size_of::<CallTables>(), 235_536);
@@ -191,6 +219,25 @@ fn a_root_refuses_a_page_pool_of_another_number_of_process_slots() {
         let root = root(pools, pools, POOL, chains, &mut tables);
         let refused = (!accepted).then_some(ObjectError::InvalidConfiguration);
         assert_eq!(root.err(), refused, "{chains}");
+    }
+}
+
+/// A root takes as many region rows as its processes times `vm_regions`, here 4
+/// times 3, and refuses one more, one less and those of another `vm_regions`.
+#[test]
+fn a_root_refuses_another_number_of_region_rows() {
+    let pools = [4, 6, 3, 2];
+    let refused = Some(ObjectError::InvalidConfiguration);
+    for (rows, error) in [
+        ((12, 3), None),
+        ((13, 3), refused),
+        ((11, 3), refused),
+        ((12, 4), refused),
+        ((0, 3), refused),
+    ] {
+        let mut tables = Box::new(SlotTables::empty());
+        let root = root_with(pools, pools, POOL, 4, rows, &mut tables);
+        assert_eq!(root.err(), error, "{rows:?}");
     }
 }
 
