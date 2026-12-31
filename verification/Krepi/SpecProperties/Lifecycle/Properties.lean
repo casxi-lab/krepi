@@ -22,16 +22,18 @@ Seven properties of the entries of the component, beside the order of its errors
 5. `ChildrenInOrder`: phase 7 works from the first child down, and a parent is dead after its
    children (`Children`).
 6. `ReclaimInOrder`: the phases come one after the other, the pages return after the release of the
-   ASID and the reset of the tables, the ASID after the pages, and an object after its drain
-   (`Destruction`).
-7. `WritesWithin`: what each entry may write, by field and value (`Check and execute`).
+   ASID and the reset of the tables, the ASID after the pages, and an object after its drain, one in
+   a step and in the order of the slots (`Destruction`).
+7. `WritesWithin`: what each entry may write, by field and value, and which waits it may end, with
+   what outcome (`Check and execute`).
 
 The statements take the invariants of the component as their premise. `DestructionCompletes`, and
 `WritesWithin` for the entries that end waits, take `State.PartsHold` besides, and say so where they
 do. The expected values are written from the contract. The definitions below read a state, but for
 `signalAll`, `afterPlans`, `killAndSettle`, `killsFrom` and `drainedBefore`, which repeat calls of
 `State.signal`, `acknowledge`, `kill` and `State.drain`: a defect of one of these four shows on both
-sides of a statement that uses it.
+sides of a statement that uses it. `stepWithin` takes the tables of phase 5 from the step of the
+capabilities component.
 -/
 
 @[expose] public section
@@ -62,7 +64,8 @@ def staysIn (s s' : State) (q : Pool) (i : Nat) : Prop :=
   reason Exited and that code, and a `fault` with the reason Faulted, the code 0 and the record that
   it passes; neither returns to the thread. A `kill` of an alive process other than the root leaves
   it with the reason Killed, the code 0 and no record; it does not return to a caller that kills
-  itself, and otherwise it gives `Again`.
+  itself, and otherwise it gives `Again`. A `kill` of a dying process is one `destroy_step` of it,
+  in the state and in what it gives (`Kill`, The call).
 - A process that has left Alive never returns to it, and no call of an entry changes its reason, its
   code or its fault record, until it is reaped.
 - A `kill` of a dead process succeeds and changes nothing; and an `exit` with such a code or a
@@ -88,6 +91,7 @@ def FirstCauseDecides : Prop :=
         ((s.recordAt i).state = .alive → isTheRoot s p = false →
           s'.recordAt i = leftFor (s.recordAt i) .killed 0 none ∧
             step = if p = c.process then .noReturn else .again) ∧
+          ((s.recordAt i).state = .dying → s.destroyStep p now false = .ok (s', step)) ∧
           ((s.recordAt i).state = .dead → s' = s ∧ step = .done)) ∧
     (∀ (e : EntryPoint) (s' : State), State.StepBy e s s' → ∀ i < s.table.capacity .process,
       staysIn s s' .process i → (s.recordAt i).state ≠ .alive →
@@ -125,21 +129,23 @@ def waitsOnlyOn (s : State) (t k : Nat) : Prop :=
     ∀ j < s.table.capacity .endpoint, (s.ipc.endpointAt j).receiver ≠ some t ∧ t ∉ s.ipc.queue j
 
 /-- Whether nothing is signalled from `s` to `s'`: every notification that stays keeps its word, and
-a thread that waits directly on one of them, and on nothing else, waits on. -/
-def nothingSignalled (s s' : State) : Prop :=
+a thread that waits directly on one of them, and on nothing else, waits on, but for the thread of
+the slot `leaving`, if one is named, whose process the call ends. -/
+def nothingSignalled (s s' : State) (leaving : Option Nat) : Prop :=
   ∀ k < s.table.capacity .notification, staysIn s s' .notification k →
     (s'.waits.notificationAt k).word = (s.waits.notificationAt k).word ∧
-      ∀ t < s.table.capacity .thread, waitsOnlyOn s t k →
+      ∀ t < s.table.capacity .thread, some t ≠ leaving → waitsOnlyOn s t k →
         (s'.waits.waitAt t).kind = .notification ∧
           (s'.waits.waitAt t).generation = (s.waits.waitAt t).generation
 
 /-- **A death is signalled once** (`Death notifications`, its five rules).
 
 - The call by which a process leaves Alive does what it does for the same process without a
-  registration, and then signals, one after the other in the order of the positions, each registered
-  notification that is still there, with the bits of its registration. So it signals nothing for a
-  registration whose notification is gone, nor to a later notification of its slot; and no
-  registration is left, as the record of `FirstCauseDecides` says.
+  registration, which signals nothing: a notification on which the thread of the process waited
+  keeps its word too (`Kill`, The outcome of the wait). Then it signals, one after the other in the
+  order of the positions, each registered notification that is still there, with the bits of its
+  registration. So it signals nothing for a registration whose notification is gone, nor to a later
+  notification of its slot; and no registration is left, as the record of `FirstCauseDecides` says.
 - A `watch` of a process that is not alive signals the notification with the bits, and does nothing
   else.
 - No other call signals: that of a creation, a later step or kill, an `acknowledge`, a reap and a
@@ -148,15 +154,16 @@ def DeathSignalledOnce : Prop :=
   ∀ (s s' : State) (x : Call), s.Holds → s.Permits x → s.call x = .ok s' →
     (∀ i < s.table.capacity .process, (s.recordAt i).state = .alive →
       (s'.recordAt i).state ≠ .alive →
-        ((unwatched s i).call x).bind (signalAll · (liveRegistrations s (s.recordAt i))) =
-          .ok s') ∧
+        ∃ s1, (unwatched s i).call x = .ok s1 ∧
+          nothingSignalled s s1 (s.threadOf (s.processRef i)) ∧
+            signalAll s1 (liveRegistrations s (s.recordAt i)) = .ok s') ∧
     match x with
     | .watch c process notification bits =>
       if (s.recordAt (objectOf s c.process process).slot.toNat).state = .alive then
-        nothingSignalled s s'
+        nothingSignalled s s' none
       else s.signal (objectOf s c.process notification) bits = .ok s'
     | _ => (∀ i < s.table.capacity .process, (s.recordAt i).state = .alive →
-        (s'.recordAt i).state = .alive) → nothingSignalled s s'
+        (s'.recordAt i).state = .alive) → nothingSignalled s s' none
 
 /-! ## 3. The reap -/
 
@@ -394,6 +401,15 @@ def stepGives (s : State) (i : Nat) : Step :=
     | [] => .again
   | _ => .again
 
+/-- Whether the release of the object in slot `k` of the pool `q`, by a step from `s` to `s'` of the
+dying process of slot `w` in phase 2 or 4, keeps the order of the scan (`Destruction`, The scan): no
+lower slot holds an object that the process owns, every other slot of the pool stays occupied or
+free as it was, and the cursor stands at the next slot. -/
+def releasedInOrder (s s' : State) (w : Nat) (q : Pool) (k : Nat) : Prop :=
+  (∀ j < k, s.ownedBy (s.processRef w) q j = false) ∧
+    (∀ j < s.table.capacity q, j ≠ k → s'.occupied q j = s.occupied q j) ∧
+    cursorOf (s'.recordAt w) (s.recordAt w).stage = k + 1
+
 /-- Whether the drain of the waits on `target` from `s1` leaves the waits of `s'`, and has gone on
 until `waits::drain` gives none. -/
 def drainedBefore (s1 s' : State) (target : Waits.DrainTarget) : Prop :=
@@ -411,7 +427,11 @@ def drainedBefore (s1 s' : State) (target : Waits.DrainTarget) : Prop :=
   pages are 0, and then its ASID is free at the same generation.
 - A step of phase 2 releases an endpoint only when `ipc::drain_step` has given `drained`, and after
   `waits::drain` with its bound thread has given none; a step of phase 4 releases a notification
-  only after `waits::drain` has given none. So the threads that these calls end wait no more. -/
+  only after `waits::drain` has given none. So the threads that these calls end wait no more.
+- Such a step releases one object, and none while a lower slot of its pool holds one that the
+  process owns (`releasedInOrder`). A step of the phases 2 to 4 moves its cursor by 64 slots at
+  most, and begins the next phase only when at most 64 slots are left. That the object which it
+  releases is one of the process is not said here. -/
 def ReclaimInOrder : Prop :=
   (∀ (e : EntryPoint) (s s' : State) (i : Nat), s.Holds → State.StepBy e s s' →
     i < s.table.capacity .process → staysIn s s' .process i →
@@ -430,12 +450,15 @@ def ReclaimInOrder : Prop :=
       let w := s.workerOf target
       let g := (s.recordAt w).stage
       (1 ≤ g → g ≤ 9 → step = stepGives s w) ∧
+        (2 ≤ g → g ≤ 4 → (if (s'.recordAt w).stage = g then cursorOf (s'.recordAt w) g
+          else s.table.capacity (if g = 4 then .notification else .endpoint)) ≤
+            cursorOf (s.recordAt w) g + 64) ∧
         (g = 2 → ∀ k < s.table.capacity .endpoint, s.occupied .endpoint k = true →
-          s'.occupied .endpoint k = false →
+          s'.occupied .endpoint k = false → releasedInOrder s s' w .endpoint k ∧
             ∃ s1 bound, s.drainStep (s.refAt .endpoint k) now = .ok (s1, .drained bound) ∧
               drainedBefore s1 s' (.endpoint (s.refAt .endpoint k) bound)) ∧
         (g = 4 → ∀ k < s.table.capacity .notification, s.occupied .notification k = true →
-          s'.occupied .notification k = false →
+          s'.occupied .notification k = false → releasedInOrder s s' w .notification k ∧
             drainedBefore s s' (.notification (s.refAt .notification k)))
 
 /-! ## 7. What the entries write -/
@@ -471,24 +494,73 @@ def slotsReaped (s s' : State) (i t : Nat) : Prop :=
     s'.caps.tables = s.caps.tables
 
 /-- What a call that ends waits may do to the thread of slot `u`, whose process it does not end: no
-wait begins, and one that goes on is the wait from before; a wait ends in both copies of its record;
-the thread keeps its scheduling state, or it is ready since its wait or its pause has ended; and its
-pause ends, in both copies and with the thread ready, exactly when the capability in the table of
+wait begins, and one that goes on is the wait from before; the two copies of its wait record agree;
+the thread is ready when its wait or its pause has ended, and otherwise keeps its scheduling state;
+its saved context stays, and so do its result registers unless its wait has ended; the generation of
+its replies rises by 1 when its delivered call ends, and otherwise stays (the IPC contract,
+`Replies`, After the end of a call); and its pause ends exactly when the capability in the table of
 its own process that the pause names is deleted. -/
 def threadWithin (s s' : State) (u : Nat) : Prop :=
   let w := s.waits.waitAt u
   let w' := s'.waits.waitAt u
-  let run := (s.ipc.threadAt u).run
-  let run' := (s'.ipc.threadAt u).run
+  let r := s.ipc.replyAt u
+  let r' := s'.ipc.replyAt u
   (w'.kind = .none ∨ w'.kind = w.kind ∧ w'.source = w.source ∧ w'.entries = w.entries ∧
       w'.generation = w.generation ∧ w'.deadline = w.deadline) ∧
-    (w'.kind = .none ↔ (s'.ipc.waitAt u).kind = .none) ∧
-    (run' = run ∨ run' = .ready ∧ (w'.kind ≠ w.kind ∨ w'.pause ≠ w.pause)) ∧
+    s'.ipc.waitAt u = s'.waits.ipcWait u ∧
+    (s'.ipc.threadAt u).run = (if w'.kind = w.kind ∧ w'.pause = w.pause then (s.ipc.threadAt u).run
+      else .ready) ∧
+    (s'.waits.threadAt u).context = (s.waits.threadAt u).context ∧
+    (w'.kind = w.kind → (s'.waits.threadAt u).results = (s.waits.threadAt u).results) ∧
+    r'.generation = (if r.call = .delivered ∧ r'.call = .none then r.generation + 1
+      else r.generation) ∧
     ∀ e ∈ w.pause,
       (s.homeAt u).any (fun p => p.slot == e.process && p.generation == e.epoch) = true →
-      if s.caps.state.live e = true ∧ s'.caps.state.live e = false then
-        w'.pause = none ∧ (s'.ipc.waitAt u).pause = none ∧ run' = .ready
+      if s.caps.state.live e = true ∧ s'.caps.state.live e = false then w'.pause = none
       else w'.pause = some e
+
+/-- Whether a step that acts on the process of slot `w` may end the wait of the thread of slot `u`,
+whose process it does not end (`Destruction`, the phases of its table), by the stage of the process:
+in phase 0 a wait on a notification that a registration of the process names; in phase 2 a call or a
+receive on an endpoint that it owns, and in phase 3 on one that others own and whose bound thread is
+its thread; in phase 4 a wait on a notification that it owns; in the phases 0, 2 and 4 also a wait
+on a wait set that holds such an object; and in phase 5 a delivered call of which the table of the
+process holds the live reply capability. In every other phase none. -/
+def mayEnd (s : State) (w u : Nat) : Bool :=
+  let x := s.waits.waitAt u
+  let r := s.ipc.replyAt u
+  let among (q : Pool) (l : List Nat) (o : ObjectRef) : Bool := l.any fun k => s.refAt q k == o
+  let inSet (q : Pool) (l : List Nat) : Bool := x.kind == .waitSet &&
+    (List.range Waits.WAIT_SET_SOURCES).any fun i =>
+      (s.waits.registrationAt u i).any fun y => among q l y.source.object
+  let calls (l : List Nat) : Bool :=
+    (x.kind == .call || x.kind == .receive) && x.source.any (among .endpoint l)
+  let direct (l : List Nat) : Bool :=
+    x.kind == .notification && x.source.any (among .notification l)
+  let registered := (List.range (s.table.capacity .notification)).filter fun k =>
+    (liveRegistrations s (s.recordAt w)).any fun y => y.notification == s.refAt .notification k
+  match (s.recordAt w).stage with
+  | 0 => direct registered || inSet .notification registered
+  | 2 => calls (ownEndpoints s w) || inSet .endpoint (ownEndpoints s w)
+  | 3 => calls (boundEndpoints s w)
+  | 4 => direct (ownNotifications s w) || inSet .notification (ownNotifications s w)
+  | 5 => x.kind == .call && r.call == .delivered && (List.range s.caps.state.slots).any fun j =>
+      let e := s.caps.state.view (s.processRef w) j
+      e.filled && e.kind == .reply && e.object == s.threadRef u && e.badge == r.generation
+  | _ => false
+
+/-- What holds when a step from `s` to `s'` on the process of slot `w` ends the wait of the thread
+of slot `u`: it is one that the step may end (`mayEnd`); and in the phases 2 to 5 its outcome is
+`PeerClosed` (`Destruction`, While a process is dying), in the form of the wait, but for a wait on a
+wait set and for a thread whose saved context `validate` refuses. -/
+def endsWithin (s s' : State) (w u : Nat) : Prop :=
+  let g := (s.recordAt w).stage
+  let x := s.waits.threadAt u
+  let x' := s'.waits.threadAt u
+  x.wait.kind ≠ .none → x'.wait.kind = .none → mayEnd s w u = true ∧
+    (2 ≤ g → g ≤ 5 → x.wait.kind ≠ .waitSet →
+      Waits.isOk (x.context.validate s.bounds) = true →
+        x'.results = some ⟨x.wait.form, Waits.Results.only .peerClosed⟩)
 
 /-- What `exit`, `fault`, `kill` and `destroy_step` may write from `s` to `s'` when they act on the
 process of slot `w`, the one that they end or the one that the descent reaches (`Destruction`, the
@@ -500,21 +572,40 @@ write sets of its table):
   slots are cleared (`slotsReaped`);
 - the object table, the quota records and the capability tables change only by the steps of the
   phases: not at all while it was alive nor in the phases 1, 3, 6 and 8; and by the release of one
-  object, which leaves the tables, in the phases 2 and 4. The slot of an endpoint that a step
-  releases reads as cleared (the IPC contract, `Extractability`). The ASIDs change in 6d alone;
-- every thread but its own is within `threadWithin`. -/
+  object, which leaves the tables, in the phases 2 and 4. In phase 5 the tables are those that
+  `Tables::teardown_step` gives. The slot of an endpoint that a step releases reads as cleared (the
+  IPC contract, `Extractability`), and every other endpoint keeps its bound thread. The ASIDs change
+  in 6d alone, and the space of the process in 6c alone, where the step writes the VM head: the
+  cursor of the first zero plan, or `Regions::new()` once the chain is empty (the VM contract,
+  `Revocation at process destruction`);
+- the steps of the phases 1, 6 and 8 leave the threads, the waits, the endpoints, the notifications
+  and the deadlines;
+- every thread but its own is within `threadWithin`, and a wait of it that ends is within
+  `endsWithin`. -/
 def stepWithin (s s' : State) (w : Nat) : Prop :=
   let g := (s.recordAt w).stage
   (s'.config = s.config ∧ s'.bounds = s.bounds) ∧
     (if g = 11 then ∀ t ∈ s.threadOf (s.processRef w), slotsReaped s s' w t
     else (∀ j, j ≠ w → s'.recordAt j = s.recordAt j ∧ sameSpace s s' j) ∧ s'.homes = s.homes ∧
       s'.staged = s.staged ∧ s'.contents = s.contents ∧ s'.pool = s.pool ∧
-      (g ≠ 8 → s'.spaceAt w = s.spaceAt w) ∧ (g ≠ 9 → s'.asids = s.asids) ∧
+      (g ≠ 8 → s'.spaceAt w = s.spaceAt w) ∧
+      (g = 8 → s'.spaceAt w = { s.spaceAt w with head := match s.pool.chainAt w with
+        | [] => .new
+        | f :: _ => { (s.spaceAt w).head with cursor := some (.revoke f.frame 64) } }) ∧
+      (g ≠ 9 → s'.asids = s.asids) ∧
       (g ≠ 5 → s'.caps.tables = s.caps.tables) ∧
+      (g = 5 → (s.caps.state.teardownStep (s.processRef w)
+        (UInt64.ofNat (cursorOf (s.recordAt w) g))).map (·.1.tables) = .ok s'.caps.tables) ∧
       (g ∉ [2, 4, 5] → s'.caps = s.caps) ∧
       (∀ k < s.table.capacity .endpoint, s.occupied .endpoint k = true →
         s'.occupied .endpoint k = false → s'.ipc.endpointAt k = .cleared) ∧
-      ∀ u < s.table.capacity .thread, s.homeAt u ≠ some (s.processRef w) → threadWithin s s' u)
+      (∀ k < s.table.capacity .endpoint, s'.occupied .endpoint k = true →
+        (s'.ipc.endpointAt k).bound = (s.ipc.endpointAt k).bound) ∧
+      (g = 1 ∨ 6 ≤ g → s'.threads = s.threads ∧ s'.waiting = s.waiting ∧
+        s'.endpoints = s.endpoints ∧ s'.notifications = s.notifications ∧
+        s'.deadlines = s.deadlines) ∧
+      ∀ u < s.table.capacity .thread, s.homeAt u ≠ some (s.processRef w) →
+        threadWithin s s' u ∧ endsWithin s s' w u)
 
 /-- The registrations of a record after a `watch` with the notification `n` and `bits` by the owner
 of the process, `byOwner`, or by another. The bits join those of the position that holds `n`.
@@ -531,6 +622,15 @@ def registered (s : State) (r : Record) (n : ObjectRef) (bits : UInt64) (byOwner
     | some j => r.watches.set j (some ⟨n, bits⟩)
     | none => r.watches
 
+/-- What an acknowledgement in the process of slot `w` gives (`Destruction`, Acknowledgement):
+`Again` in 6a and in 6b; and in 6c the zero plan of the second frame of its chain, which is then the
+first, while the step, of 64 frames at most, has one left, and otherwise `Again`. -/
+def acknowledgeGives (s : State) (w : Nat) : Step :=
+  match (s.recordAt w).progress, (s.spaceAt w).head.cursor, (s.pool.chainAt w).tail with
+  | some .frames, some (.revoke _ left), f :: _ =>
+    if 2 ≤ left then .plan (.zero f.frame) else .again
+  | _, _, _ => .again
+
 /-- **Every entry writes within its fields** (`Check and execute`, with the write sets of the rule
 sections).
 
@@ -542,7 +642,8 @@ sections).
   target of `kill` or a process that is not alive.
 - `acknowledge` writes, in the process that its descent reaches, the progress in 6a; the progress
   and the space without its tables in 6b; and in 6c the head of its space, the first frame of its
-  chain with its bytes, and one page of its quota record. It leaves everything else.
+  chain with its bytes, and one page of its quota record. It leaves everything else, and gives what
+  `acknowledgeGives` says.
 - `reap` clears the slots of the target and of its thread (`slotsReaped`); the current thread stays.
 - `watch` of an alive target writes its registrations alone (`registered`), and of another target
   the notifications and the waits, so no field of this component. The latter is said from a state
@@ -583,7 +684,7 @@ def WritesWithin : Prop :=
     (∀ (target : ObjectRef) (s' : State) (step : Step), s.acknowledge target = .ok (s', step) →
       let w := s.workerOf target
       let x := s.spaceAt w
-      match (s.recordAt w).progress with
+      step = acknowledgeGives s w ∧ match (s.recordAt w).progress with
       | some (.asid _) => s' = s.setProgress w (.tables false)
       | some (.tables _) => s' = { s.setProgress w .frames with
           spaces := s.spaces.set w { x with leaves := [], tables := 1, reset := true } }
