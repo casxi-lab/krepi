@@ -3,7 +3,7 @@
 This page describes the target architecture of krepi. Only a small part of
 it is implemented in this repository; the [feature index](features/README.md)
 lists what the system provides. Rules that are already fixed are stated as
-rules. Questions that are still open are listed under
+rules. Any questions that remain open are listed under
 [open design questions](#open-design-questions) and are not answered here.
 
 ## Protection domains
@@ -16,7 +16,8 @@ crate nor a job.
 EL0   root (supervisor and process manager)
       file service, read-only image service, file system services
       block driver, stream service, UART service
-      job service, display and input services, device drivers
+      job service, power service, thermal service
+      display and input services, device drivers
       worker processes: CAS, plotting, Python, proof compile/run/check
       POSIX environments: a process service and its POSIX processes
       Linux processes, each with its compatibility runtime
@@ -36,6 +37,8 @@ HW    CPUs, MMU, GIC, timers, platform protection
 | Block driver | Granted MMIO, IRQ and DMA buffers; ranges of blocks, each granted to one client, so that only the updater writes the A/B slots and the approval records | The device is stopped and in-flight operations drained before memory is reclaimed |
 | Display driver | The registers, interrupts and scan-out DMA of one display engine, its display device service and the buffers of that service | Only the outputs of its engine are affected; holders reconnect when it restarts, and the scan-out is stopped and drained before its buffers are reclaimed |
 | Input driver | One USB host controller with its DMA; or one USB HID device, one I2C keyboard or one GPIO key, with its input device service and the reserved stop key registered to it | Only the devices that it drives stop delivering events; a host controller is stopped and drained before memory is reclaimed |
+| Power service | Device power state machine, battery and charger aggregation, brightness and panel-power arbitration, sleep timers and sleep-inhibition leases | SoC thermal protection and root shutdown remain available; on a battery path without a hardware discharge over-temperature cutoff, discharge over-temperature monitoring is briefly interrupted until restart; clients reconnect and existing hardware protection limits remain active |
+| Thermal service | Temperature polling, fan control and thermal-limit reporting through the firmware mailbox and peripheral services | The supervising restarter drives fans to full speed on restart while SoC hardware thermal limits remain active |
 | Workers | Private heap and stack, an input snapshot, limited file, stream and result rights | Each non-cooperative job runs in a process that can be killed as a whole |
 | Process service | The process IDs, parent relations, exit statuses, process groups and sessions of one POSIX environment, and the creation right and quota from which it creates every process of that environment | Every process of the environment is destroyed with it; other environments continue |
 | Linux process | An unmodified Linux program and the compatibility runtime that loading places in its address space, with the authority of that process only | Only that process is affected, also when the program damages its runtime |
@@ -1226,7 +1229,13 @@ Ethernet interrupt source that krepi does not own.
   device raises no vertical blanking interrupt, the service generates
   vertical blanking events from a timer at the refresh rate of the mode.
   The holders only write pixels, program no DMA and are not part of the
-  trusted base.
+  trusted base. On a device with a power service, only the power service
+  calls the panel power operation of the display device service, using a
+  panel-power-only capability without becoming a display holder. Panel
+  brightness is requested through the power service; where panel commands
+  go over DSI, the display driver provides a private internal control
+  endpoint to the power service without expanding the public display
+  device interface.
 - **Input.** The driver of a USB host controller programs DMA; the class
   driver of each USB HID device runs in a process of its own, takes the
   reports from the host controller driver with the time at which their
@@ -1256,6 +1265,83 @@ Ethernet interrupt source that krepi does not own.
   network; where a board brings Ethernet out only to a service port, only
   a test bench uses it, including to boot the device over the network
   before krepi runs.
+- **Power management.** The power and thermal services run as separate EL0
+  domains, neither depending on the display server or shell for power-button,
+  low-battery or over-temperature handling; watchdog registers stay with the
+  root or a co-authorized component. The power service handles state queries
+  and subscriptions, action requests, sleep-inhibition leases, low-battery
+  and shutdown-preparation notices and acknowledgments, direct input-service
+  activity timestamps, and clamshell lid events. Gauge drivers report raw
+  timestamped readings and hardware flags; the power service smooths them,
+  exposes an uncalibrated post-replacement battery as a distinct unknown
+  state (no fabricated percentage), and applies three low-battery tiers
+  (warning, save-shutdown, and a critical tier above hardware cutoff that
+  narrows the save window and rejects new computation jobs). Charger drivers
+  report status and faults (safety-timer expiry is a fault, never full) and
+  optional read-only USB-C PD status; low-temperature pauses are reported
+  separately from faults with extensible reason codes. The power service
+  enforces power and energy caps; software is not obligated to write a
+  ship-mode command, and whether a battery path has a hardware discharge
+  over-temperature cutoff remains undecided. The power service is the sole
+  external brightness entry point and power/thermal cap arbitrator: target
+  brightness, dim/blanking and lid display policies come from the shell,
+  while the power service enforces and caps them (conservative defaults when
+  unset; actual brightness and reason reported when capped). Panel power
+  stays on the display device service; on a device with a power service, only
+  the power service calls panel power via a panel-power-only capability
+  without becoming a display holder, notifies the display server after
+  changes (it does not draw while off), and unblanks by running panel init,
+  waiting for one full frame (bounded timeout, still restoring brightness on
+  timeout), then restoring brightness. The
+  hardware dimming channel remains undecided (RP1 I2C/GPIO via the peripheral
+  service, or a private internal control endpoint on the display driver for
+  MIPI DSI commands without expanding the public display interface; RP1 PWM
+  is outside current assumptions). Automatic sleep has two stages (durations
+  are shell policy): stage 1 blanks the display and lowers idle CPU
+  frequency; stage 2 saves state and runs a controlled software shutdown.
+  Active computation jobs auto-hold a prevent-auto-shutdown lease via the job
+  service (allows stage 1 blanking, releases on exit/crash, never blocks
+  low-battery or over-temperature shutdown). Lid-open power-on from
+  software-off remains undecided; until defined, only power-button and RTC
+  alarm wake are promised, and timed wake alarms are rejected or warned when
+  wall-clock time is unset. An idle CPU runs `WFI` in EL1
+  ([scheduling](domains/scheduling/README.md)); per-CPU idle accounting feeds
+  EL0 to lower the shared clock to a fixed low point via the mailbox service
+  when all cores stay idle and restore it on wakeup (configurable fallback to
+  fixed frequency if savings are negligible or latency is harmed). Controlled
+  shutdown is orchestrated solely by the root with an instance epoch and
+  fresh request identity, using preparation notices with reason and deadline
+  (re-sent if shortened): bounded commit of versioned documents, worker stop
+  and reclaim, closing the file service before the block service, and, after
+  queues and leases drain, issuing `power-ready` (certifying worker stop,
+  service stop and storage drain) before root invokes authorized
+  `PSCI SYSTEM_OFF` ([boot and platform](domains/boot-platform/README.md)).
+  Any drain failure or unabandoned save failure forbids `power-ready`. On
+  normal, update or battery-swap shutdown, save timeout/failure stays on and
+  reports it (minimal recovery client or shell restart if the display is
+  stopped), while an explicit user skip-save-wait choice abandons unconfirmed
+  documents, runs stop and drain, issues `power-ready` if drain succeeds, and
+  aborts if drain fails. On auto-sleep stage 2, save or drain failure returns
+  to stage 1 blanking with a notice (no skip choice). On low battery or
+  over-temperature, save timeout/failure abandons unconfirmed documents and
+  continues stop and drain (`power-ready` if drain succeeds); low-battery
+  drain failure withholds `power-ready` (battery hardware cutoff fallback).
+  As the sole explicit exception to refusing power-off on shutdown failure,
+  if drain still fails at the final over-temperature threshold, root invokes
+  `PSCI SYSTEM_OFF` without claiming `power-ready`; `PSCI SYSTEM_OFF` neither
+  disconnects the battery nor removes the 5 V rail, reducing only load and
+  discharge current and not replacing a hardware battery cutoff (undecided).
+  Watchdog pre-reset self-rescue uses the same abandon-and-drain rule for
+  authorized `PSCI SYSTEM_RESET` (hardware watchdog reset fallback if drain
+  fails). On orderly shutdown krepi never drives `PMIC_EN`, keeping 5 V and
+  software-off standby for RTC wake; shutdown-complete detection and whether
+  peripherals are cut off follow the board design. An early power-loss warning goes directly from the
+  GPIO service to storage and power so storage finishes one in-flight write
+  and rejects new writes; sudden unwarned power loss is not promised to keep
+  an in-flight write and in rare cases may damage prior data, relying on
+  storage crash recovery. Specific thermal thresholds, frequency tables,
+  battery curves, sleep durations, device addresses and board pin assignments
+  are not covered here.
 - **Not covered here.** These rules do not state the operations and errors
   of device grants, interrupt bindings and DMA buffers, how the time at
   which an interrupt was taken reaches the driver, the list of mailbox
@@ -1264,8 +1350,8 @@ Ethernet interrupt source that krepi does not own.
   controller driver and its class drivers, the inbound windows, bus
   mastering and first interrupt configuration of PCIe, the management of
   the shared registers of RP1,
-  the programming of an IOMMU, or the policy of power, frequency and
-  temperature. The devices and DMA and the boot and platform domains
+  the programming of an IOMMU, or specific power, frequency, and thermal
+  parameters. The devices and DMA and the boot and platform domains
   ([subject domains](domains/README.md#domains)) state them, and the
   [trusted boundary](formal-verification.md#trusted-boundary) lists what a
   release declaration trusts. The network stack and the protocols between
@@ -1327,11 +1413,8 @@ each layer is organized and what remains trusted.
 
 ## Open design questions
 
-These questions are being decided and the rules they produce will be stated on
-this page when they are made:
-
-- power management: battery, charging, backlight, sleep and saving before a
-  low-battery shutdown.
+No open design questions remain on this page; the decided rules are stated in
+the sections above.
 
 The [SMP design rules](conventions/smp.md) and the
 [provable Rust subset](conventions/provable-subset.md) are stated in the
