@@ -8,8 +8,8 @@
 //! `docs/domains/memory/vm/contract.md`, in its section Acknowledgement and
 //! reclamation. The core gives each change of the bytes of a frame as a plan,
 //! and `apply` executes one plan, whole, on the CPU that calls it. The checks
-//! that `apply` makes before it writes are plain code, which the host tests run;
-//! `apply` is compiled only for the bare-metal target.
+//! that it makes before it writes and the choice of the write are plain code, which
+//! the host tests run; `apply` is compiled only for the bare-metal target.
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use crate::mmu;
@@ -17,7 +17,6 @@ use crate::mmu;
 use core::ptr;
 
 use krepi_kernel::page_tables::{PhysRange, direct_address};
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use krepi_kernel::vm::FramePlan;
 
 /// A frame, 4 KiB.
@@ -38,12 +37,49 @@ const PAGE_SIZE: u64 = 0x1000;
 /// # Safety
 ///
 /// The MMU is on with the direct map in `TTBR1_EL1`, which maps the frame of
-/// `plan`, a page of RAM, `ReadWrite`. Nothing else uses the frame during the
-/// call: no Rust reference reaches its bytes, and no mapping of EL0 names it. A
-/// frame to zero was mapped at EL0 before: that mapping is gone, and its
-/// translations are invalidated.
+/// `plan`, a page of RAM, `ReadWrite`. The caller holds the frame in the page
+/// ownership table or, at boot, nothing else uses it, so it belongs to no
+/// allocation of the Rust program. Nothing else uses it during the call: no Rust
+/// reference reaches its bytes, and no mapping of EL0 names it. Any earlier mapping
+/// of EL0 is gone, and its translations are invalidated.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub unsafe fn apply(plan: FramePlan, bundle: &[u8]) {
+    let copy = |bytes: &[u8], target: u64| {
+        // SAFETY: `apply_with` gives what `copy_parts` gave: `target` is the address of
+        // the frame in the direct map, which maps the page `ReadWrite`, as the caller
+        // vouches; the frame is aligned to a page and the bytes are at most a page, so
+        // they stay in it. The source is the slice `bytes` of as many bytes. It shares
+        // none with the frame, to which no reference exists. A byte needs no alignment.
+        // The frame belongs to no allocation of the Rust program, as the caller vouches,
+        // so the pointer needs the provenance of none.
+        unsafe {
+            ptr::copy_nonoverlapping(
+                bytes.as_ptr(),
+                ptr::with_exposed_provenance_mut::<u8>(target as usize),
+                bytes.len(),
+            )
+        };
+    };
+    let zero = |page| {
+        // SAFETY: `apply_with` gives the page of `page_parts`: the whole frame and nothing
+        // else, aligned to a page and with an address in the direct map, without which
+        // `zero_frames` would write nothing and report nothing. The caller vouches for
+        // the rest: the direct map maps it `ReadWrite`, the caller holds it, and no
+        // reference and no mapping of EL0 reaches its bytes.
+        unsafe { mmu::zero_frames(page) };
+    };
+    apply_with(plan, bundle, copy, zero)
+}
+
+/// [`apply`] with its two writes: `copy`, of the bytes to the address of the frame in
+/// the direct map, and `zero`, of the page. It calls one of them, once, after the
+/// checks of the plan, and panics as `apply` states.
+fn apply_with(
+    plan: FramePlan,
+    bundle: &[u8],
+    copy: impl FnOnce(&[u8], u64),
+    zero: impl FnOnce(PhysRange),
+) {
     match plan {
         FramePlan::Copy {
             source,
@@ -51,30 +87,9 @@ pub unsafe fn apply(plan: FramePlan, bundle: &[u8]) {
             bytes,
         } => {
             let (bytes, target) = copy_parts(bundle, source, frame, bytes);
-            // SAFETY: `target` is the address of the frame in the direct map, which maps
-            // the page `ReadWrite`, as the caller vouches. `copy_parts` has checked that
-            // the frame is aligned to a page and that the bytes are at most a page, so
-            // they stay in it. The source is the slice `bytes` of as many bytes. It
-            // shares none with the frame, to which no reference exists. A byte needs no
-            // alignment. The frame belongs to no allocation of the Rust program, so the
-            // pointer needs the provenance of none.
-            unsafe {
-                ptr::copy_nonoverlapping(
-                    bytes.as_ptr(),
-                    ptr::with_exposed_provenance_mut::<u8>(target as usize),
-                    bytes.len(),
-                )
-            };
+            copy(bytes, target)
         }
-        FramePlan::Zero { frame } => {
-            let (page, _) = page_parts(frame);
-            // SAFETY: `page` is the whole frame and nothing else. `page_parts` has checked
-            // that it is aligned to a page and has an address in the direct map, without
-            // which `zero_frames` would write nothing and report nothing. The direct map
-            // maps it `ReadWrite`, and no reference and no mapping of EL0 reaches its
-            // bytes, as the caller vouches.
-            unsafe { mmu::zero_frames(page) };
-        }
+        FramePlan::Zero { frame } => zero(page_parts(frame).0),
     }
 }
 
@@ -105,7 +120,7 @@ fn page_parts(frame: u64) -> (PhysRange, u64) {
 
 #[cfg(test)]
 mod tests {
-    use super::{PAGE_SIZE, copy_parts, page_parts};
+    use super::{FramePlan, PAGE_SIZE, apply_with, copy_parts};
     use std::panic::catch_unwind;
     use std::ptr;
 
@@ -146,16 +161,19 @@ mod tests {
     }
 
     /// The range to zero is the 4096 bytes of the frame, also of the first and of the
-    /// last one that the direct map has.
+    /// last one that the direct map has, and nothing is copied.
     #[test]
     fn a_zero_plan_covers_its_frame_and_nothing_else() {
         for frame in [0, 0x4000_0000, (1 << 39) - 0x1000] {
-            let (page, target) = page_parts(frame);
-            assert_eq!((page.start(), page.size()), (frame, 4096));
-            assert_eq!(target, 0xffff_ff80_0000_0000 | frame);
+            let (mut zeroed, copy) = (None, |_: &[u8], _| panic!("a copy"));
+            apply_with(FramePlan::Zero { frame }, &[], copy, |page| {
+                zeroed = Some((page.start(), page.size()));
+            });
+            assert_eq!(zeroed, Some((frame, 4096)));
         }
     }
 
+    /// The message is that of the check, so it stops before either write.
     #[test]
     fn a_zero_plan_of_no_frame_stops_with_a_static_message() {
         for (frame, message) in [
@@ -164,7 +182,9 @@ mod tests {
             (1 << 39, "frame unmapped"),
             (!0xfff, "frame unmapped"),
         ] {
-            let stopped = catch_unwind(|| page_parts(frame)).unwrap_err();
+            let (copy, zero) = (|_: &[u8], _| panic!("a copy"), |_| panic!("a zeroing"));
+            let plan = FramePlan::Zero { frame };
+            let stopped = catch_unwind(|| apply_with(plan, &[], copy, zero)).unwrap_err();
             let stopped = stopped.downcast::<&str>();
             assert_eq!(*stopped.expect("a static message"), message);
         }
