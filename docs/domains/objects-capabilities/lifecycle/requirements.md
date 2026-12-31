@@ -99,8 +99,8 @@ frozen vectors of the order of causes hold.
 - **Entry points.** `lifecycle::init`, `lifecycle::is_alive`,
   `lifecycle::exit`, `lifecycle::fault` and `lifecycle::kill` (planned).
 - **Contract.** [States and exit reasons](contract.md#states-and-exit-reasons).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R01](specification.md#life-r01).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `execution-lifecycle-9`,
   `execution-lifecycle-10`, `joins-1`, `joins-3`, `objects-lifecycle-2` and
   `objects-lifecycle-7` as host tests, and the host tests of states and
@@ -121,8 +121,8 @@ hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `lifecycle::exit` (planned).
 - **Contract.** [Exit](contract.md#exit).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R02](specification.md#life-r02).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `execution-lifecycle-1`,
   `objects-lifecycle-2`, `objects-lifecycle-7` and `joins-14` as host
   tests, and the tests of exit codes of the
@@ -142,8 +142,8 @@ another process runs on, and the frozen vectors of faults hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `lifecycle::fault` (planned).
 - **Contract.** [Faults](contract.md#faults).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R03](specification.md#life-r03).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `execution-lifecycle-1` and
   `execution-lifecycle-10` as host tests, and the tests of faults of the
   [contract](contract.md#testing-obligations): the host test of each cause
@@ -170,8 +170,8 @@ of kills hold.
 - **Entry points.** `lifecycle::kill` and `lifecycle::destroy_step`
   (planned).
 - **Contract.** [Kill](contract.md#kill).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R04](specification.md#life-r04).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `execution-lifecycle-6`,
   `execution-lifecycle-9`, `joins-3`, `joins-failures-3`,
   `objects-lifecycle-3`, `objects-lifecycle-4` and `objects-lifecycle-6`
@@ -208,8 +208,8 @@ the frozen vectors of destruction hold.
   and `lifecycle::kill` (planned).
 - **Contract.** [Destruction](contract.md#destruction) and
   [Work bounds](contract.md#work-bounds).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R05](specification.md#life-r05).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `execution-lifecycle-3` and
   `execution-lifecycle-4` as host tests, the property test of destruction
   and the test of peers of the
@@ -238,8 +238,8 @@ Exited; and a child that kills its owner ends its own call at its phase 0.
 - **Entry points.** `lifecycle::destroy_step`, `lifecycle::init` and
   `lifecycle::kill` (planned).
 - **Contract.** [Children](contract.md#children).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R06](specification.md#life-r06).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The host tests of children of the
   [contract](contract.md#testing-obligations), and a QEMU test that kills
   a process with two levels of children. No frozen vector covers the
@@ -269,8 +269,8 @@ vectors of reaping hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `lifecycle::reap` (planned).
 - **Contract.** [Reaping](contract.md#reaping).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R07](specification.md#life-r07).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `execution-lifecycle-1`,
   `execution-lifecycle-2`, `execution-lifecycle-3`,
   `execution-lifecycle-5`, `joins-14`, `joins-failures-3`,
@@ -295,8 +295,8 @@ CONTROL alone is refused; and the frozen vectors of queries hold.
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `lifecycle::query` (planned).
 - **Contract.** [Queries and CPU time](contract.md#queries-and-cpu-time).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R08](specification.md#life-r08).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `joins-1`, `joins-2` and
   `joins-failures-3` as host tests, with the vectors `abi-lifecycle-1` and
   `abi-lifecycle-3` of the
@@ -331,8 +331,8 @@ vectors of observation hold.
 - **Entry points.** `lifecycle::watch`, `lifecycle::exit`,
   `lifecycle::fault` and `lifecycle::kill` (planned).
 - **Contract.** [Death notifications](contract.md#death-notifications).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R09](specification.md#life-r09).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `joins-1`, `joins-4`, `joins-5`,
   `joins-6`, `joins-10`, `joins-12`, `joins-13`, `joins-14`,
   `joins-failures-2`, `joins-failures-6` and `joins-failures-9` as host
@@ -354,8 +354,8 @@ end in the fatal path, and no step of a destruction runs for the root.
 - **Entry points.** `lifecycle::exit`, `lifecycle::fault` and
   `lifecycle::kill` (planned).
 - **Contract.** [The root](contract.md#the-root).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R10](specification.md#life-r10).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The QEMU tests of the root of the
   [contract](contract.md#testing-obligations), and the host tests of the
   halt that `exit`, `fault` and `kill` give for the root. The serial
@@ -380,8 +380,8 @@ earlier; and the frozen vectors of refusals hold.
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).
-- **Specification.** None: the component has no specification.
-- **Proof path.** None: the component has no proof path.
+- **Specification.** [LIFE-R11](specification.md#life-r11).
+- **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `execution-lifecycle-6`,
   `joins-failures-2`, `joins-failures-3`, `joins-failures-9` and
   `joins-failures-13` as host tests, and the host tests of the errors of
