@@ -1,0 +1,302 @@
+# Source: the host tests of the prototype tree at prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e, src/execution/tests/lifecycle.rs, src/objects/joins/tests.rs, src/objects/joins/tests/failures.rs and src/objects/tests.rs, and those of other pages, src/execution/tests/context.rs, src/execution/tests/returns.rs, src/objects/tests/activations.rs, src/abi/tests/lifecycle.rs and src/abi/tests/authority.rs.
+# Inputs and outputs are in the notation of docs/domains/objects-capabilities/lifecycle/contract.md, Legacy test vectors, in the canonical form that the module verification/Krepi/SpecTests/Lifecycle/Replay.lean states; each expected output is that of the row of the contract.
+# A case is a call of an entry, a step of another component or a value that its row asserts, with its output: fixture= one of the fixtures of the contract; do= the earlier steps of the test, from the fixture, with what the test itself writes into the state and without the reads, which change nothing; call= the step. A row in several runs starts each run from the fixture. The times are in ticks, from the boot at 0.
+# The amounts of the children of R, on which no output depends: 0, 20 and 10 of control, interactive and background for P, 0, 10 and 5 for Q and for a child that a step creates, and 0, 5 and 2 for Q1 to Q4 and for C and O of the fixture abi.
+# The cases of a vector of the dispatch page keep the numbers that they have there; its other cases are lines of verification/vectors/runtime-sdk/dispatch.vectors.
+# Not in this file: execution-lifecycle-7 (src/execution/tests/lifecycle.rs:223), no case: there is no activation and no `finish`; the scheduler chooses the thread that runs, and a process ends by the exit or a fault of its own thread, the current thread; execution-lifecycle-8 (src/execution/tests/lifecycle.rs:263), no case: an entry runs to its end, and no state of a running execution holds back another operation; execution-lifecycle-11 (src/execution/tests/lifecycle.rs:349), no case: a process has one thread in release 0.1, and several threads of a process come in release 0.2; for its one thread, the end of a wait by its kill is the waits component's cancellation; joins-7 (src/objects/joins/tests.rs:131), no case: no operation cancels the wait of another thread in release 0.1; joins-8 (src/objects/joins/tests.rs:143), no case: no operation cancels the wait of another thread, and no operation releases a record; joins-9 (src/objects/joins/tests.rs:156), no case: there is no record to release; the release of a notification is the waits component's; joins-11 (src/objects/joins/tests.rs:186), no case: there is no join ticket; joins-15 (src/objects/joins/tests.rs:252), no case: the deadline table is the waits component's; joins-16 (src/objects/joins/tests.rs:267), no case: joins and their edges come in release 0.2; joins-failures-1 (src/objects/joins/tests/failures.rs:4), no case: there is no registry to configure; joins-failures-4 (src/objects/joins/tests/failures.rs:75), no case: the waiter of a wait is the calling thread itself; joins-failures-5 (src/objects/joins/tests/failures.rs:108), no case: there is one table of processes; joins-failures-7 (src/objects/joins/tests/failures.rs:152), no case: joins come in release 0.2; joins-failures-8 (src/objects/joins/tests/failures.rs:170), no case: joins come in release 0.2; joins-failures-10 (src/objects/joins/tests/failures.rs:211), no case: the time does not decrease within a boot, a premise; joins-failures-11 (src/objects/joins/tests/failures.rs:235), no case: registrations have no generation, and the generations of process slots are the objects component's; joins-failures-12 (src/objects/joins/tests/failures.rs:260), no case: deadlines are the waits component's; and terminal_owner_precedes_exhaustion (src/objects/tests/activations.rs:424), whose cases are those of activations-dying-owner and activations-dead-owner.
+# execution-lifecycle-1: src/execution/tests/lifecycle.rs:4, 14 cases.
+# execution-lifecycle-1: the slots of R[2] and R[3] count in its usage of capability slots until R closes them: the two capabilities are stale after the reap and stay.
+execution-lifecycle-1.1	fixture=child do=- call=exit(P,17,0)	ends
+execution-lifecycle-1.2	fixture=child do=exit(P,17,0) call=query(R,2@1,0)	ok state=Dying reason=Exited code=17
+execution-lifecycle-1.3	fixture=child do=exit(P,17,0);query(R,2@1,0) call=scheduled(P)	removed
+execution-lifecycle-1.4	fixture=child do=exit(P,17,0);query(R,2@1,0) call=kill(R,2@1,0)	ok
+execution-lifecycle-1.5	fixture=child do=exit(P,17,0);query(R,2@1,0);kill(R,2@1,0) call=query(R,2@1,0)	ok state=Dead reason=Exited code=17
+execution-lifecycle-1.6	fixture=child do=exit(P,17,0);query(R,2@1,0);kill(R,2@1,0);query(R,2@1,0) call=reap(R,2@1,0)	ok
+execution-lifecycle-1.7	fixture=child do=exit(P,17,0);query(R,2@1,0);kill(R,2@1,0);query(R,2@1,0);reap(R,2@1,0) call=resources()	child_processes=0 endpoints=0 notifications=0 committed_pages=0 loaded_pages=19 capability_slots=4 free_processes=3 free_threads=7 free_endpoints=8 free_notifications=8 free_frames=32 free_asids=3
+execution-lifecycle-1.8	fixture=child do=- call=fault(P,DataTranslation,0)	ends
+execution-lifecycle-1.9	fixture=child do=fault(P,DataTranslation,0) call=query(R,2@1,0)	ok state=Dying reason=Faulted code=0
+execution-lifecycle-1.10	fixture=child do=fault(P,DataTranslation,0);query(R,2@1,0) call=scheduled(P)	removed
+execution-lifecycle-1.11	fixture=child do=fault(P,DataTranslation,0);query(R,2@1,0) call=kill(R,2@1,0)	ok
+execution-lifecycle-1.12	fixture=child do=fault(P,DataTranslation,0);query(R,2@1,0);kill(R,2@1,0) call=query(R,2@1,0)	ok state=Dead reason=Faulted code=0
+execution-lifecycle-1.13	fixture=child do=fault(P,DataTranslation,0);query(R,2@1,0);kill(R,2@1,0);query(R,2@1,0) call=reap(R,2@1,0)	ok
+execution-lifecycle-1.14	fixture=child do=fault(P,DataTranslation,0);query(R,2@1,0);kill(R,2@1,0);query(R,2@1,0);reap(R,2@1,0) call=resources()	child_processes=0 endpoints=0 notifications=0 committed_pages=0 loaded_pages=19 capability_slots=4 free_processes=3 free_threads=7 free_endpoints=8 free_notifications=8 free_frames=32 free_asids=3
+# execution-lifecycle-2: src/execution/tests/lifecycle.rs:55, 3 cases.
+execution-lifecycle-2.1	fixture=peer do=send(R,3@1,observe,Q,3) call=kill(R,2@1,0)	ok
+execution-lifecycle-2.2	fixture=peer do=send(R,3@1,observe,Q,3);kill(R,2@1,0) call=reap(R,2@1,0)	ok
+execution-lifecycle-2.3	fixture=peer do=send(R,3@1,observe,Q,3);kill(R,2@1,0);reap(R,2@1,0) call=lookup(Q,3@1,thread,observe)	err=StaleReference
+# execution-lifecycle-3: src/execution/tests/lifecycle.rs:90, 4 cases.
+execution-lifecycle-3.1	fixture=child do=pages(P,2) call=kill(R,2@1,0)	ok
+execution-lifecycle-3.2	fixture=child do=pages(P,2);kill(R,2@1,0) call=usages(P)	child_processes=0 endpoints=0 notifications=0 committed_pages=0 loaded_pages=0
+execution-lifecycle-3.3	fixture=child do=pages(P,2);kill(R,2@1,0) call=free_frames()	free_frames=32
+execution-lifecycle-3.4	fixture=child do=pages(P,2);kill(R,2@1,0) call=reap(R,2@1,0)	ok
+# execution-lifecycle-4: src/execution/tests/lifecycle.rs:113, 10 cases.
+# execution-lifecycle-4: the test holds the plan of the sub-step 6a from the case 1 to the case 7, where it executes and acknowledges it.
+execution-lifecycle-4.1	fixture=child do=- call=kill_held(R,2@1,0)	plan=release
+execution-lifecycle-4.2	fixture=child do=kill_held(R,2@1,0) call=query(R,2@1,0)	ok state=Dying reason=Killed code=0
+execution-lifecycle-4.3	fixture=child do=kill_held(R,2@1,0);query(R,2@1,0) call=progress(P)	phase=6a plan=given
+execution-lifecycle-4.4	fixture=child do=kill_held(R,2@1,0);query(R,2@1,0) call=space(P)	asid=2 segment=0
+execution-lifecycle-4.5	fixture=child do=kill_held(R,2@1,0);query(R,2@1,0) call=free_frames()	free_frames=30
+execution-lifecycle-4.6	fixture=child do=kill_held(R,2@1,0);query(R,2@1,0) call=usages(P)	child_processes=0 endpoints=0 notifications=0 committed_pages=0 loaded_pages=2
+execution-lifecycle-4.7	fixture=child do=kill_held(R,2@1,0);query(R,2@1,0) call=acknowledge(R,2@1)	again
+execution-lifecycle-4.8	fixture=child do=kill_held(R,2@1,0);query(R,2@1,0);acknowledge(R,2@1) call=kill(R,2@1,0)	ok
+execution-lifecycle-4.9	fixture=child do=kill_held(R,2@1,0);query(R,2@1,0);acknowledge(R,2@1);kill(R,2@1,0) call=reap(R,2@1,0)	ok
+execution-lifecycle-4.10	fixture=child do=kill_held(R,2@1,0);query(R,2@1,0);acknowledge(R,2@1);kill(R,2@1,0);reap(R,2@1,0) call=free_asids()	free_asids=3
+# execution-lifecycle-5: src/execution/tests/lifecycle.rs:153, 12 cases.
+# execution-lifecycle-5: the second child goes into R[5] and R[6], since R[2] and R[3] still hold the stale capabilities.
+execution-lifecycle-5.1	fixture=child do=pages(P,2);fill(P,2,0xdb) call=kill(R,2@1,0)	ok
+execution-lifecycle-5.2	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0) call=reap(R,2@1,0)	ok
+execution-lifecycle-5.3	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0) call=spawn(R,5,6)	ok 5@1 6@1
+execution-lifecycle-5.4	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0);spawn(R,5,6) call=object(process,0)	state=allocated generation=2 owner=R
+execution-lifecycle-5.5	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0);spawn(R,5,6) call=space(1:0:2)	asid=2 segment=0
+execution-lifecycle-5.6	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0);spawn(R,5,6);pages(1:0:2,2) call=bytes(1:0:2,2)	bytes=0x0,0x0
+execution-lifecycle-5.7	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0);spawn(R,5,6);pages(1:0:2,2) call=query(R,2@1,0)	err=StaleReference
+execution-lifecycle-5.8	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0);spawn(R,5,6);pages(1:0:2,2);query(R,2@1,0) call=unchanged()	unchanged
+execution-lifecycle-5.9	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0);spawn(R,5,6);pages(1:0:2,2);query(R,2@1,0) call=kill(R,2@1,0)	err=StaleReference
+execution-lifecycle-5.10	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0);spawn(R,5,6);pages(1:0:2,2);query(R,2@1,0);kill(R,2@1,0) call=unchanged()	unchanged
+execution-lifecycle-5.11	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0);spawn(R,5,6);pages(1:0:2,2);query(R,2@1,0);kill(R,2@1,0) call=reap(R,2@1,0)	err=StaleReference
+execution-lifecycle-5.12	fixture=child do=pages(P,2);fill(P,2,0xdb);kill(R,2@1,0);reap(R,2@1,0);spawn(R,5,6);pages(1:0:2,2);query(R,2@1,0);kill(R,2@1,0);reap(R,2@1,0) call=unchanged()	unchanged
+# execution-lifecycle-6: src/execution/tests/lifecycle.rs:188, 2 cases.
+execution-lifecycle-6.1	fixture=peer do=send(R,2@1,observe,Q,3) call=kill(Q,3@1,0)	err=PermissionDenied
+execution-lifecycle-6.2	fixture=peer do=send(R,2@1,observe,Q,3);kill(Q,3@1,0) call=unchanged()	unchanged
+# execution-lifecycle-9: src/execution/tests/lifecycle.rs:304, 3 cases.
+execution-lifecycle-9.1	fixture=child do=- call=fault(P,DataTranslation,0)	ends
+execution-lifecycle-9.2	fixture=child do=fault(P,DataTranslation,0) call=kill(R,2@1,0)	ok
+execution-lifecycle-9.3	fixture=child do=fault(P,DataTranslation,0);kill(R,2@1,0) call=query(R,2@1,0)	ok state=Dead reason=Faulted code=0
+# execution-lifecycle-10: src/execution/tests/lifecycle.rs:326, 8 cases.
+execution-lifecycle-10.1	fixture=child do=- call=exit(P,42,0)	ends
+execution-lifecycle-10.2	fixture=child do=exit(P,42,0) call=fault(P,DataTranslation,0)	ends
+execution-lifecycle-10.3	fixture=child do=exit(P,42,0);fault(P,DataTranslation,0) call=unchanged()	unchanged
+execution-lifecycle-10.4	fixture=child do=exit(P,42,0);fault(P,DataTranslation,0) call=query(R,2@1,0)	ok state=Dying reason=Exited code=42
+execution-lifecycle-10.5	fixture=child do=- call=kill_first(R,2@1,0)	again
+execution-lifecycle-10.6	fixture=child do=kill_first(R,2@1,0) call=fault(P,DataTranslation,0)	ends
+execution-lifecycle-10.7	fixture=child do=kill_first(R,2@1,0);fault(P,DataTranslation,0) call=unchanged()	unchanged
+execution-lifecycle-10.8	fixture=child do=kill_first(R,2@1,0);fault(P,DataTranslation,0) call=query(R,2@1,0)	ok state=Dying reason=Killed code=0
+# joins-1: src/objects/joins/tests.rs:14, 9 cases.
+joins-1.1	fixture=notified do=- call=watch(R,2@1,4@1,1,0)	ok
+joins-1.2	fixture=notified do=watch(R,2@1,4@1,1,0) call=wait(R,4@1,0,0)	blocks
+joins-1.3	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0) call=exit(P,37,1)	ends
+joins-1.4	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,37,1) call=result(R)	ok bits=1
+joins-1.5	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,37,1) call=kill(R,2@1,2)	ok
+joins-1.6	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,37,1);kill(R,2@1,2) call=query(R,2@1,0)	ok state=Dead reason=Exited code=37
+joins-1.7	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,37,1);kill(R,2@1,2);query(R,2@1,0) call=wait(R,4@1,10,3)	blocks
+joins-1.8	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,37,1);kill(R,2@1,2);query(R,2@1,0);wait(R,4@1,10,3) call=expire(10)	settled=R
+joins-1.9	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,37,1);kill(R,2@1,2);query(R,2@1,0);wait(R,4@1,10,3);expire(10) call=result(R)	timeout
+# joins-2: src/objects/joins/tests.rs:42, 6 cases.
+joins-2.1	fixture=notified do=- call=exit(P,0xfffffff7,0)	ends
+joins-2.2	fixture=notified do=exit(P,0xfffffff7,0) call=query(R,2@1,0)	ok state=Dying reason=Exited code=4294967287
+joins-2.3	fixture=notified do=exit(P,0xfffffff7,0);query(R,2@1,0) call=kill(R,2@1,0)	ok
+joins-2.4	fixture=notified do=exit(P,0xfffffff7,0);query(R,2@1,0);kill(R,2@1,0) call=reap(R,2@1,0)	ok
+joins-2.5	fixture=notified do=exit(P,0xfffffff7,0);query(R,2@1,0);kill(R,2@1,0);reap(R,2@1,0) call=query(R,2@1,0)	err=StaleReference
+joins-2.6	fixture=notified do=exit(P,0xfffffff7,0);query(R,2@1,0);kill(R,2@1,0);reap(R,2@1,0);query(R,2@1,0) call=watch(R,2@1,4@1,1,0)	err=StaleReference
+# joins-3: src/objects/joins/tests.rs:65, 5 cases.
+joins-3.1	fixture=peer do=send(R,2@1,control,Q,3) call=watch(R,2@1,4@1,1,0)	ok
+joins-3.2	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0) call=wait(R,4@1,0,0)	blocks
+joins-3.3	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,0,0) call=kill(Q,3@1,1)	ok
+joins-3.4	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);kill(Q,3@1,1) call=result(R)	ok bits=1
+joins-3.5	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);kill(Q,3@1,1) call=query(R,2@1,0)	ok state=Dead reason=Killed code=0
+# joins-4: src/objects/joins/tests.rs:83, 5 cases.
+joins-4.1	fixture=notified do=- call=watch(R,2@1,4@1,1,0)	ok
+joins-4.2	fixture=notified do=watch(R,2@1,4@1,1,0) call=watches(P)	watches=0:N(1)
+joins-4.3	fixture=notified do=watch(R,2@1,4@1,1,0) call=query(R,2@1,0)	ok state=Alive
+joins-4.4	fixture=notified do=watch(R,2@1,4@1,1,0);query(R,2@1,0) call=scheduled(P)	ready
+joins-4.5	fixture=notified do=watch(R,2@1,4@1,1,0);query(R,2@1,0) call=scheduled(R)	running
+# joins-5: src/objects/joins/tests.rs:99, 8 cases.
+joins-5.1	fixture=notified do=- call=watch(R,2@1,4@1,1,0)	ok
+joins-5.2	fixture=notified do=watch(R,2@1,4@1,1,0) call=wait(R,4@1,10,0)	blocks
+joins-5.3	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,10,0) call=expire(10)	settled=R
+joins-5.4	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);expire(10) call=exit(P,3,10)	ends
+joins-5.5	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);expire(10);exit(P,3,10) call=result(R)	timeout
+joins-5.6	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);expire(10);exit(P,3,10) call=word(N)	word=1
+joins-5.7	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);expire(10);exit(P,3,10) call=wait(R,4@1,0,11)	ok bits=1
+joins-5.8	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);expire(10);exit(P,3,10);wait(R,4@1,0,11) call=query(R,2@1,0)	ok state=Dying reason=Exited code=3
+# joins-6: src/objects/joins/tests.rs:114, 9 cases.
+joins-6.1	fixture=peer do=send(R,2@1,control,Q,3) call=watch(R,2@1,4@1,1,0)	ok
+joins-6.2	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0) call=wait(R,4@1,10,0)	blocks
+joins-6.3	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,10,0) call=exit(P,3,9)	ends
+joins-6.4	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);exit(P,3,9) call=result(R)	ok bits=1
+joins-6.5	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);exit(P,3,9) call=expire(10)	settled=-
+joins-6.6	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);exit(P,3,9);expire(10) call=result(R)	ok bits=1
+joins-6.7	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);exit(P,3,9);expire(10) call=kill(Q,3@1,11)	ok
+joins-6.8	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);exit(P,3,9);expire(10);kill(Q,3@1,11) call=result(R)	ok bits=1
+joins-6.9	fixture=peer do=send(R,2@1,control,Q,3);watch(R,2@1,4@1,1,0);wait(R,4@1,10,0);exit(P,3,9);expire(10);kill(Q,3@1,11) call=reap(R,2@1,11)	ok
+# joins-10: src/objects/joins/tests.rs:172, 12 cases.
+joins-10.1	fixture=notified do=- call=watch(R,2@1,4@1,1,0)	ok
+joins-10.2	fixture=notified do=watch(R,2@1,4@1,1,0) call=wait(R,4@1,0,0)	blocks
+joins-10.3	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0) call=exit(P,0,1)	ends
+joins-10.4	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,0,1) call=result(R)	ok bits=1
+joins-10.5	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,0,1) call=kill(R,2@1,2)	ok
+joins-10.6	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,0,1);kill(R,2@1,2) call=reap(R,2@1,2)	ok
+joins-10.7	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,0,1);kill(R,2@1,2);reap(R,2@1,2) call=spawn(R,5,6)	ok 5@1 6@1
+joins-10.8	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,0,1);kill(R,2@1,2);reap(R,2@1,2);spawn(R,5,6) call=object(process,0)	state=allocated generation=2 owner=R
+joins-10.9	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,0,1);kill(R,2@1,2);reap(R,2@1,2);spawn(R,5,6) call=watches(1:0:2)	watches=-
+joins-10.10	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,0,1);kill(R,2@1,2);reap(R,2@1,2);spawn(R,5,6) call=watch(R,2@1,4@1,1,2)	err=StaleReference
+joins-10.11	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,0,1);kill(R,2@1,2);reap(R,2@1,2);spawn(R,5,6);watch(R,2@1,4@1,1,2) call=exit(1:0:2,0,3)	ends
+joins-10.12	fixture=notified do=watch(R,2@1,4@1,1,0);wait(R,4@1,0,0);exit(P,0,1);kill(R,2@1,2);reap(R,2@1,2);spawn(R,5,6);watch(R,2@1,4@1,1,2);exit(1:0:2,0,3) call=word(N)	word=0
+# joins-12: src/objects/joins/tests.rs:201, 10 cases.
+joins-12.1	fixture=peer do=send(R,2@1,observe,Q,3) call=watch(Q,3@1,2@1,1,0)	ok
+joins-12.2	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0) call=kill(R,5@1,0)	ok
+joins-12.3	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);kill(R,5@1,0) call=reap(R,5@1,0)	ok
+joins-12.4	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);kill(R,5@1,0);reap(R,5@1,0) call=object(notification,1)	state=free generation=2
+joins-12.5	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);kill(R,5@1,0);reap(R,5@1,0) call=exit(P,0,1)	ends
+joins-12.6	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);kill(R,5@1,0);reap(R,5@1,0);exit(P,0,1) call=object(notification,1)	state=free generation=2
+joins-12.7	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);kill(R,5@1,0);reap(R,5@1,0);exit(P,0,1) call=watches(P)	watches=-
+joins-12.8	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);kill(R,5@1,0);reap(R,5@1,0);create_notification(R,0@1,7) call=watch(R,2@1,4@1,1,0)	ok
+joins-12.9	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);kill(R,5@1,0);reap(R,5@1,0);create_notification(R,0@1,7);watch(R,2@1,4@1,1,0) call=watch(R,2@1,7@1,2,0)	ok
+joins-12.10	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);kill(R,5@1,0);reap(R,5@1,0);create_notification(R,0@1,7);watch(R,2@1,4@1,1,0);watch(R,2@1,7@1,2,0) call=watches(P)	watches=0:N(1),1:4:1:2(2)
+# joins-13: src/objects/joins/tests.rs:221, 7 cases.
+joins-13.1	fixture=peer do=send(R,2@1,observe,Q,3) call=watch(Q,3@1,2@1,1,0)	ok
+joins-13.2	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0) call=close(Q,2@1)	ok
+joins-13.3	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);close(Q,2@1) call=object(notification,1)	state=free generation=2
+joins-13.4	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);close(Q,2@1) call=create_notification(Q,0@1,2)	ok 2@2
+joins-13.5	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);close(Q,2@1);create_notification(Q,0@1,2) call=object(notification,1)	state=allocated generation=2 owner=Q
+joins-13.6	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);close(Q,2@1);create_notification(Q,0@1,2) call=exit(P,0,1)	ends
+joins-13.7	fixture=peer do=send(R,2@1,observe,Q,3);watch(Q,3@1,2@1,1,0);close(Q,2@1);create_notification(Q,0@1,2);exit(P,0,1) call=word(4:1:2)	word=0
+# joins-14: src/objects/joins/tests.rs:238, 3 cases.
+# joins-14: the rounds 1, 2 and 64. rounds(n) compares each of its rounds with the first one, and the output of the first round that differs replaces that of the line, so the three lines state the 64 rounds.
+joins-14.1	fixture=root do=- call=round()	ok bits=1 child_processes=0 endpoints=0 notifications=1 committed_pages=0 loaded_pages=19 capability_slots=3 page_tables=32 free_processes=3 free_threads=7 free_endpoints=8 free_notifications=7 free_frames=32 free_asids=3
+joins-14.2	fixture=root do=rounds(1) call=round()	ok bits=1 child_processes=0 endpoints=0 notifications=1 committed_pages=0 loaded_pages=19 capability_slots=3 page_tables=32 free_processes=3 free_threads=7 free_endpoints=8 free_notifications=7 free_frames=32 free_asids=3
+joins-14.3	fixture=root do=rounds(63) call=round()	ok bits=1 child_processes=0 endpoints=0 notifications=1 committed_pages=0 loaded_pages=19 capability_slots=3 page_tables=32 free_processes=3 free_threads=7 free_endpoints=8 free_notifications=7 free_frames=32 free_asids=3
+# joins-failures-2: src/objects/joins/tests/failures.rs:20, 12 cases.
+joins-failures-2.1	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6) call=watch(Q,3@1,2@1,1,0)	err=PermissionDenied
+joins-failures-2.2	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0) call=unchanged()	unchanged
+joins-failures-2.3	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0) call=watch(Q,4@1,2@1,1,0)	ok
+joins-failures-2.4	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0);watch(Q,4@1,2@1,1,0) call=watch(Q,4@1,5@1,1,0)	err=PermissionDenied
+joins-failures-2.5	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0);watch(Q,4@1,2@1,1,0);watch(Q,4@1,5@1,1,0) call=unchanged()	unchanged
+joins-failures-2.6	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0);watch(Q,4@1,2@1,1,0);watch(Q,4@1,5@1,1,0) call=kill_first(R,2@1,0)	again
+joins-failures-2.7	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0);watch(Q,4@1,2@1,1,0);watch(Q,4@1,5@1,1,0);kill_first(R,2@1,0) call=watch(Q,4@1,6@1,1,0)	ok
+joins-failures-2.8	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0);watch(Q,4@1,2@1,1,0);watch(Q,4@1,5@1,1,0);kill_first(R,2@1,0);watch(Q,4@1,6@1,1,0) call=word(N)	word=1
+joins-failures-2.9	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0);watch(Q,4@1,2@1,1,0);watch(Q,4@1,5@1,1,0);kill_first(R,2@1,0);watch(Q,4@1,6@1,1,0) call=kill(R,2@1,0)	ok
+joins-failures-2.10	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0);watch(Q,4@1,2@1,1,0);watch(Q,4@1,5@1,1,0);kill_first(R,2@1,0);watch(Q,4@1,6@1,1,0);kill(R,2@1,0) call=reap(R,2@1,0)	ok
+joins-failures-2.11	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0);watch(Q,4@1,2@1,1,0);watch(Q,4@1,5@1,1,0);kill_first(R,2@1,0);watch(Q,4@1,6@1,1,0);kill(R,2@1,0);reap(R,2@1,0) call=watch(Q,4@1,6@1,1,0)	err=StaleReference
+joins-failures-2.12	fixture=peer do=send(R,2@1,control,Q,3);send(R,2@1,observe,Q,4);send(R,4@1,wait,Q,5);send(R,4@1,signal,Q,6);watch(Q,3@1,2@1,1,0);watch(Q,4@1,2@1,1,0);watch(Q,4@1,5@1,1,0);kill_first(R,2@1,0);watch(Q,4@1,6@1,1,0);kill(R,2@1,0);reap(R,2@1,0);watch(Q,4@1,6@1,1,0) call=unchanged()	unchanged
+# joins-failures-3: src/objects/joins/tests/failures.rs:45, 9 cases.
+joins-failures-3.1	fixture=peer do=send(R,2@1,observe,Q,3);send(R,2@1,control,Q,4) call=query(Q,3@1,0)	ok state=Alive
+joins-failures-3.2	fixture=peer do=send(R,2@1,observe,Q,3);send(R,2@1,control,Q,4);query(Q,3@1,0) call=watch(Q,3@1,2@1,1,0)	ok
+joins-failures-3.3	fixture=peer do=send(R,2@1,observe,Q,3);send(R,2@1,control,Q,4);query(Q,3@1,0);watch(Q,3@1,2@1,1,0) call=kill(Q,3@1,0)	err=PermissionDenied
+joins-failures-3.4	fixture=peer do=send(R,2@1,observe,Q,3);send(R,2@1,control,Q,4);query(Q,3@1,0);watch(Q,3@1,2@1,1,0);kill(Q,3@1,0) call=reap(Q,3@1,0)	err=PermissionDenied
+joins-failures-3.5	fixture=peer do=send(R,2@1,observe,Q,3);send(R,2@1,control,Q,4);query(Q,3@1,0);watch(Q,3@1,2@1,1,0);kill(Q,3@1,0);reap(Q,3@1,0) call=query(Q,4@1,0)	err=PermissionDenied
+joins-failures-3.6	fixture=peer do=send(R,2@1,observe,Q,3);send(R,2@1,control,Q,4);query(Q,3@1,0);watch(Q,3@1,2@1,1,0);kill(Q,3@1,0);reap(Q,3@1,0);query(Q,4@1,0) call=watch(Q,4@1,2@1,1,0)	err=PermissionDenied
+joins-failures-3.7	fixture=peer do=send(R,2@1,observe,Q,3);send(R,2@1,control,Q,4);query(Q,3@1,0);watch(Q,3@1,2@1,1,0);kill(Q,3@1,0);reap(Q,3@1,0);query(Q,4@1,0);watch(Q,4@1,2@1,1,0) call=reap(Q,4@1,0)	err=NotOwner
+joins-failures-3.8	fixture=peer do=send(R,2@1,observe,Q,3);send(R,2@1,control,Q,4);query(Q,3@1,0);watch(Q,3@1,2@1,1,0);kill(Q,3@1,0);reap(Q,3@1,0);query(Q,4@1,0);watch(Q,4@1,2@1,1,0);reap(Q,4@1,0) call=kill(Q,4@1,0)	ok
+joins-failures-3.9	fixture=peer do=send(R,2@1,observe,Q,3);send(R,2@1,control,Q,4);query(Q,3@1,0);watch(Q,3@1,2@1,1,0);kill(Q,3@1,0);reap(Q,3@1,0);query(Q,4@1,0);watch(Q,4@1,2@1,1,0);reap(Q,4@1,0);kill(Q,4@1,0) call=derive(Q,3@1,observe+control+grant+revoke+create,5)	err=PermissionDenied
+# joins-failures-6: src/objects/joins/tests/failures.rs:123, 5 cases.
+joins-failures-6.1	fixture=notified do=- call=watch(R,2@1,4@1,1,0)	ok
+joins-failures-6.2	fixture=notified do=watch(R,2@1,4@1,1,0) call=watch(R,2@1,4@1,2,0)	ok
+joins-failures-6.3	fixture=notified do=watch(R,2@1,4@1,1,0);watch(R,2@1,4@1,2,0) call=watches(P)	watches=0:N(3)
+joins-failures-6.4	fixture=notified do=watch(R,2@1,4@1,1,0);watch(R,2@1,4@1,2,0) call=exit(P,0,1)	ends
+joins-failures-6.5	fixture=notified do=watch(R,2@1,4@1,1,0);watch(R,2@1,4@1,2,0);exit(P,0,1) call=word(N)	word=3
+# joins-failures-9: src/objects/joins/tests/failures.rs:193, 7 cases.
+joins-failures-9.1	fixture=crowd do=- call=watch(Q1,3@1,2@1,1,0)	ok
+joins-failures-9.2	fixture=crowd do=watch(Q1,3@1,2@1,1,0) call=watch(Q2,3@1,2@1,1,0)	ok
+joins-failures-9.3	fixture=crowd do=watch(Q1,3@1,2@1,1,0);watch(Q2,3@1,2@1,1,0) call=watch(Q3,3@1,2@1,1,0)	ok
+joins-failures-9.4	fixture=crowd do=watch(Q1,3@1,2@1,1,0);watch(Q2,3@1,2@1,1,0);watch(Q3,3@1,2@1,1,0) call=watch(Q4,3@1,2@1,1,0)	err=WatchCapacity
+joins-failures-9.5	fixture=crowd do=watch(Q1,3@1,2@1,1,0);watch(Q2,3@1,2@1,1,0);watch(Q3,3@1,2@1,1,0);watch(Q4,3@1,2@1,1,0) call=unchanged()	unchanged
+joins-failures-9.6	fixture=crowd do=watch(Q1,3@1,2@1,1,0);watch(Q2,3@1,2@1,1,0);watch(Q3,3@1,2@1,1,0);watch(Q4,3@1,2@1,1,0) call=watch(R,2@1,4@1,1,0)	ok
+joins-failures-9.7	fixture=crowd do=watch(Q1,3@1,2@1,1,0);watch(Q2,3@1,2@1,1,0);watch(Q3,3@1,2@1,1,0);watch(Q4,3@1,2@1,1,0);watch(R,2@1,4@1,1,0) call=watches(P)	watches=0:N(1),1:M1(1),2:M2(1),3:M3(1)
+# joins-failures-13: src/objects/joins/tests/failures.rs:274, 7 cases.
+joins-failures-13.1	fixture=peer do=- call=exit(P,4,0)	ends
+joins-failures-13.2	fixture=peer do=exit(P,4,0) call=reap(R,2@1,0)	err=InvalidState
+joins-failures-13.3	fixture=peer do=exit(P,4,0);reap(R,2@1,0) call=unchanged()	unchanged
+joins-failures-13.4	fixture=peer do=exit(P,4,0);reap(R,2@1,0) call=query(R,2@1,0)	ok state=Dying reason=Exited code=4
+joins-failures-13.5	fixture=peer do=exit(P,4,0);reap(R,2@1,0);query(R,2@1,0) call=reap(R,5@1,0)	err=InvalidState
+joins-failures-13.6	fixture=peer do=exit(P,4,0);reap(R,2@1,0);query(R,2@1,0);reap(R,5@1,0) call=kill(R,2@1,0)	ok
+joins-failures-13.7	fixture=peer do=exit(P,4,0);reap(R,2@1,0);query(R,2@1,0);reap(R,5@1,0);kill(R,2@1,0) call=reap(R,2@1,0)	ok
+# objects-lifecycle-1: src/objects/tests.rs:175, 8 cases.
+objects-lifecycle-1.1	fixture=single do=- call=exit(P,0,0)	ends
+objects-lifecycle-1.2	fixture=single do=exit(P,0,0) call=spawn(R,5,6)	err=QuotaExceeded
+objects-lifecycle-1.3	fixture=single do=exit(P,0,0);spawn(R,5,6) call=kill(R,2@1,0)	ok
+objects-lifecycle-1.4	fixture=single do=exit(P,0,0);spawn(R,5,6);kill(R,2@1,0) call=spawn(R,5,6)	err=QuotaExceeded
+objects-lifecycle-1.5	fixture=single do=exit(P,0,0);spawn(R,5,6);kill(R,2@1,0);spawn(R,5,6) call=reap(R,2@1,0)	ok
+objects-lifecycle-1.6	fixture=single do=exit(P,0,0);spawn(R,5,6);kill(R,2@1,0);spawn(R,5,6);reap(R,2@1,0) call=spawn(R,5,6)	ok 5@1 6@1
+objects-lifecycle-1.7	fixture=single do=exit(P,0,0);spawn(R,5,6);kill(R,2@1,0);spawn(R,5,6);reap(R,2@1,0);spawn(R,5,6) call=object(process,0)	state=allocated generation=2 owner=R
+objects-lifecycle-1.8	fixture=single do=exit(P,0,0);spawn(R,5,6);kill(R,2@1,0);spawn(R,5,6);reap(R,2@1,0);spawn(R,5,6) call=query(R,2@1,0)	err=StaleReference
+# objects-lifecycle-2: src/objects/tests.rs:195, 7 cases.
+objects-lifecycle-2.1	fixture=child do=- call=exit(P,23,0)	ends
+objects-lifecycle-2.2	fixture=child do=exit(P,23,0) call=query(R,2@1,0)	ok state=Dying reason=Exited code=23
+objects-lifecycle-2.3	fixture=child do=exit(P,23,0);query(R,2@1,0) call=reap(R,2@1,0)	err=InvalidState
+objects-lifecycle-2.4	fixture=child do=exit(P,23,0);query(R,2@1,0);reap(R,2@1,0) call=kill(R,2@1,0)	ok
+objects-lifecycle-2.5	fixture=child do=exit(P,23,0);query(R,2@1,0);reap(R,2@1,0);kill(R,2@1,0) call=query(R,2@1,0)	ok state=Dead reason=Exited code=23
+objects-lifecycle-2.6	fixture=child do=exit(P,23,0);query(R,2@1,0);reap(R,2@1,0);kill(R,2@1,0);query(R,2@1,0) call=reap(R,2@1,0)	ok
+objects-lifecycle-2.7	fixture=child do=exit(P,23,0);query(R,2@1,0);reap(R,2@1,0);kill(R,2@1,0);query(R,2@1,0);reap(R,2@1,0) call=resources()	child_processes=0 endpoints=0 notifications=0 committed_pages=0 loaded_pages=19 capability_slots=4 free_processes=3 free_threads=7 free_endpoints=8 free_notifications=8 free_frames=32 free_asids=3
+# objects-lifecycle-3: src/objects/tests.rs:230, 6 cases.
+objects-lifecycle-3.1	fixture=notified do=send(R,4@1,wait,P,2) call=wait(P,2@1,100,0)	blocks
+objects-lifecycle-3.2	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,100,0) call=kill(R,2@1,10)	ok
+objects-lifecycle-3.3	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,100,0);kill(R,2@1,10) call=result(P)	none
+objects-lifecycle-3.4	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,100,0);kill(R,2@1,10) call=signal(R,4@1,1,20)	ok
+objects-lifecycle-3.5	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,100,0);kill(R,2@1,10);signal(R,4@1,1,20) call=word(N)	word=1
+objects-lifecycle-3.6	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,100,0);kill(R,2@1,10);signal(R,4@1,1,20) call=reap(R,2@1,20)	ok
+# objects-lifecycle-4: src/objects/tests.rs:292, 6 cases.
+objects-lifecycle-4.1	fixture=peer do=send(Q,2@1,wait,P,2) call=wait(P,2@1,0,0)	blocks
+objects-lifecycle-4.2	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0) call=kill(R,5@1,1)	ok
+objects-lifecycle-4.3	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0);kill(R,5@1,1) call=result(P)	peer-closed
+objects-lifecycle-4.4	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0);kill(R,5@1,1) call=scheduled(P)	ready
+objects-lifecycle-4.5	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0);kill(R,5@1,1) call=kill(R,2@1,2)	ok
+objects-lifecycle-4.6	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0);kill(R,5@1,1);kill(R,2@1,2) call=result(P)	peer-closed
+# objects-lifecycle-5: src/objects/tests.rs:304, 2 cases.
+objects-lifecycle-5.1	fixture=peer do=pages(P,2);send(R,2@1,observe,Q,3) call=kill(R,2@1,0)	ok
+objects-lifecycle-5.2	fixture=peer do=pages(P,2);send(R,2@1,observe,Q,3);kill(R,2@1,0) call=reap(R,2@1,0)	ok
+# objects-lifecycle-6: src/objects/tests.rs:433, 5 cases.
+objects-lifecycle-6.1	fixture=notified do=send(R,4@1,wait,P,2) call=wait(P,2@1,0,0)	blocks
+objects-lifecycle-6.2	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0) call=kill(R,2@1,1)	ok
+objects-lifecycle-6.3	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0);kill(R,2@1,1) call=signal(R,4@1,1,2)	ok
+objects-lifecycle-6.4	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0);kill(R,2@1,1);signal(R,4@1,1,2) call=word(N)	word=1
+objects-lifecycle-6.5	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0);kill(R,2@1,1);signal(R,4@1,1,2) call=scheduled(P)	removed
+# objects-lifecycle-7: src/objects/tests.rs:453, 6 cases.
+objects-lifecycle-7.1	fixture=peer do=send(Q,2@1,wait,P,2) call=wait(P,2@1,0,0)	blocks
+objects-lifecycle-7.2	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0) call=kill(R,5@1,1)	ok
+objects-lifecycle-7.3	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0);kill(R,5@1,1) call=result(P)	peer-closed
+objects-lifecycle-7.4	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0);kill(R,5@1,1) call=exit(P,7,2)	ends
+objects-lifecycle-7.5	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0);kill(R,5@1,1);exit(P,7,2) call=kill(R,2@1,3)	ok
+objects-lifecycle-7.6	fixture=peer do=send(Q,2@1,wait,P,2);wait(P,2@1,0,0);kill(R,5@1,1);exit(P,7,2);kill(R,2@1,3) call=query(R,2@1,0)	ok state=Dead reason=Exited code=7
+# cx-18: src/execution/tests/context.rs:267, 6 cases.
+cx-18.1	fixture=child do=- call=exit(P,0,0)	ends
+cx-18.2	fixture=child do=exit(P,0,0) call=scheduled(P)	removed
+cx-18.3	fixture=child do=exit(P,0,0) call=context(P)	Context::new(0x4020000000,0x4020200000)
+cx-18.4	fixture=child do=- call=fault(P,DataTranslation,0)	ends
+cx-18.5	fixture=child do=fault(P,DataTranslation,0) call=scheduled(P)	removed
+cx-18.6	fixture=child do=fault(P,DataTranslation,0) call=context(P)	Context::new(0x4020000000,0x4020200000)
+# cx-29: src/execution/tests/returns.rs:250, 7 cases.
+cx-29.1	fixture=notified do=send(R,4@1,wait,P,2) call=wait(P,2@1,0,0)	blocks
+cx-29.2	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0) call=kill(R,2@1,1)	ok
+cx-29.3	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0);kill(R,2@1,1) call=result(P)	none
+cx-29.4	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0);kill(R,2@1,1) call=reap(R,2@1,1)	ok
+cx-29.5	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0);kill(R,2@1,1);reap(R,2@1,1) call=spawn(R,5,6)	ok 5@1 6@1
+cx-29.6	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0);kill(R,2@1,1);reap(R,2@1,1);spawn(R,5,6) call=query(R,2@1,0)	err=StaleReference
+cx-29.7	fixture=notified do=send(R,4@1,wait,P,2);wait(P,2@1,0,0);kill(R,2@1,1);reap(R,2@1,1);spawn(R,5,6);query(R,2@1,0) call=context(1:0:2)	Context::new(0x4020000000,0x4020200000)
+# activations-dying-owner: src/objects/tests/activations.rs:341, 2 cases.
+# activations-dying-owner: dying_owner, which no page freezes.
+activations-dying-owner.1	fixture=child do=- call=kill_first(R,2@1,0)	again
+activations-dying-owner.2	fixture=child do=kill_first(R,2@1,0) call=scheduled(P)	removed
+# activations-dead-owner: src/objects/tests/activations.rs:345, 2 cases.
+# activations-dead-owner: dead_owner, which no page freezes.
+activations-dead-owner.1	fixture=child do=- call=kill(R,2@1,0)	ok
+activations-dead-owner.2	fixture=child do=kill(R,2@1,0) call=scheduled(P)	removed
+# abi-lifecycle-1: src/abi/tests/lifecycle.rs:5, 9 cases.
+# abi-lifecycle-1: all its cases; its last is also a line of verification/vectors/runtime-sdk/dispatch.vectors, as abi-authority-5.1.
+abi-lifecycle-1.1	fixture=abi do=- call=query(C,2@1,0)	ok state=Alive
+abi-lifecycle-1.2	fixture=abi do=query(C,2@1,0);sleep(P,100,0) call=query(C,2@1,0)	ok state=Alive
+abi-lifecycle-1.3	fixture=abi do=query(C,2@1,0);sleep(P,100,0);query(C,2@1,0);expire(100) call=query(P,0@1,0)	ok state=Alive
+abi-lifecycle-1.4	fixture=abi do=query(C,2@1,0);sleep(P,100,0);query(C,2@1,0);expire(100);query(P,0@1,0) call=exit(P,31,101)	ends
+abi-lifecycle-1.5	fixture=abi do=query(C,2@1,0);sleep(P,100,0);query(C,2@1,0);expire(100);query(P,0@1,0);exit(P,31,101) call=query(C,2@1,0)	ok state=Dying reason=Exited code=31
+abi-lifecycle-1.6	fixture=abi do=query(C,2@1,0);sleep(P,100,0);query(C,2@1,0);expire(100);query(P,0@1,0);exit(P,31,101);query(C,2@1,0) call=kill(R,2@1,102)	ok
+abi-lifecycle-1.7	fixture=abi do=query(C,2@1,0);sleep(P,100,0);query(C,2@1,0);expire(100);query(P,0@1,0);exit(P,31,101);query(C,2@1,0);kill(R,2@1,102) call=query(C,2@1,0)	ok state=Dead reason=Exited code=31
+abi-lifecycle-1.8	fixture=abi do=query(C,2@1,0);sleep(P,100,0);query(C,2@1,0);expire(100);query(P,0@1,0);exit(P,31,101);query(C,2@1,0);kill(R,2@1,102);query(C,2@1,0) call=reap(R,2@1,102)	ok
+abi-lifecycle-1.9	fixture=abi do=query(C,2@1,0);sleep(P,100,0);query(C,2@1,0);expire(100);query(P,0@1,0);exit(P,31,101);query(C,2@1,0);kill(R,2@1,102);query(C,2@1,0);reap(R,2@1,102) call=query(C,2@1,0)	err=StaleReference
+# abi-lifecycle-3: src/abi/tests/lifecycle.rs:99, 2 cases.
+# abi-lifecycle-3: the cases 3 and 4.
+abi-lifecycle-3.3	fixture=abi do=derive(C,2@1,control,4);query(C,4@1,0) call=kill(C,4@1,0)	ok
+abi-lifecycle-3.4	fixture=abi do=derive(C,2@1,control,4);query(C,4@1,0);kill(C,4@1,0) call=query(C,2@1,0)	ok state=Dead reason=Killed code=0
+# abi-authority-1: src/abi/tests/authority.rs:4, 1 case.
+# abi-authority-1: the case 6.
+abi-authority-1.6	fixture=abi do=query(O,2@1,0);close(O,2@1);revoke(O,2@1);kill(O,2@1,0);derive(O,2@1,observe,4) call=query(C,2@1,0)	ok state=Alive
+# abi-authority-2: src/abi/tests/authority.rs:46, 1 case.
+# abi-authority-2: the case 2.
+abi-authority-2.2	fixture=abi do=derive(C,2@1,observe,4) call=query(C,4@1,0)	ok state=Alive
+# abi-authority-4: src/abi/tests/authority.rs:108, 1 case.
+# abi-authority-4: the case 3.
+abi-authority-4.3	fixture=abi do=derive(C,2@1,observe,0);derive(C,2@1,observe,1);derive(C,2@1,observe,4);derive(C,2@1,observe,5);derive(C,2@1,observe,6);derive(C,2@1,observe,7);derive(C,2@1,observe,4);derive(C,2@1,observe,8) call=query(C,2@1,0)	ok state=Alive
+# abi-lifecycle-2: src/abi/tests/lifecycle.rs:57, 3 cases.
+# abi-lifecycle-2: the cases 5, 8 and 11.
+abi-lifecycle-2.5	fixture=abi do=derive(C,2@1,observe+control+grant+revoke+create,4);derive(C,4@1,observe,5);close(C,4@1);query(C,4@1,0) call=query(C,5@1,0)	ok state=Alive
+abi-lifecycle-2.8	fixture=abi do=derive(C,2@1,observe+control+grant+revoke+create,4);derive(C,4@1,observe,5);close(C,4@1);query(C,4@1,0);query(C,5@1,0);revoke(C,2@1);query(C,5@1,0) call=query(C,2@1,0)	ok state=Alive
+abi-lifecycle-2.11	fixture=abi do=derive(C,2@1,observe+control+grant+revoke+create,4);derive(C,4@1,observe,5);close(C,4@1);query(C,4@1,0);query(C,5@1,0);revoke(C,2@1);query(C,5@1,0);query(C,2@1,0);derive(C,2@1,observe,4);close(C,5@1) call=query(C,4@2,0)	ok state=Alive

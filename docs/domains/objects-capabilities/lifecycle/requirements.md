@@ -251,10 +251,12 @@ owner that no longer holds CONTROL on a child cannot reap it, and that child
 is reclaimed only with the destruction of the owner. The criterion: a reap
 by a holder without CONTROL is `PermissionDenied`, a reap by a holder of
 CONTROL that is not the owner is `NotOwner`, a reap of a process that is
-alive or dying is `InvalidState`, each changing nothing; after a reap, the
-counts of pages, endpoints, notifications, capabilities and ASIDs and the
-quota records of the owner are those before the creation, over three rounds;
-and the frozen vectors of reaping hold.
+alive or dying is `InvalidState`, each changing nothing; after a reap, and
+once the owner has closed its two capabilities to the process and to its
+thread, which the reap leaves stale in their slots, the counts of pages,
+endpoints, notifications, capabilities and ASIDs and the quota records of
+the owner are those before the creation, over three rounds; and the frozen
+vectors of reaping hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `lifecycle::reap` (planned).
