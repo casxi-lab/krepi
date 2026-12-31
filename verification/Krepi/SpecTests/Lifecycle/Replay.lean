@@ -92,10 +92,12 @@ def digit (c : Char) : Option Nat :=
   else if 'a' ≤ c ∧ c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
   else none
 
-/-- A number below $2^{\mathrm{bits}}$, in decimal, or in hexadecimal after `0x`. -/
+/-- A number below $2^{\mathrm{bits}}$, in decimal without a leading zero, or in hexadecimal after
+`0x`. -/
 def numberBelow (bits : Nat) (s : String) : Option Nat := do
   let (base, ds) := match s.toList with
     | '0' :: 'x' :: ds => (16, ds)
+    | '0' :: _ :: _ => (10, [])
     | ds => (10, ds)
   if ds.isEmpty then none
   let n ← ds.foldlM (fun a c => do
@@ -562,14 +564,15 @@ def replay (input : String) : String :=
   "ok state=Alive"
 
 /-- Inputs that `replay` refuses: a piece that is no field, the fields in another order, an unknown
-fixture, step, process, handle and cause, a right twice, two slots of a creation that are not next
-to each other, an argument too many, a process without a thread, and reads of an object that is
-gone, of a slot beyond the pool and of the progress of a process that is alive. -/
+fixture, step, process, handle and cause, a number with a leading zero, a right twice, two slots of
+a creation that are not next to each other, an argument too many, a process without a thread, and
+reads of an object that is gone, of a slot beyond the pool and of the progress of a process that is
+alive. -/
 def malformed : List String :=
   ["fixture=child garbage do=- call=resources()", "do=- fixture=child call=resources()",
     "fixture=other do=- call=resources()", "fixture=child do=- call=stop(R,2@1,0)",
     "fixture=child do=- call=kill(Q,2@1,0)", "fixture=child do=- call=kill(R,2,0)",
-    "fixture=child do=- call=fault(P,Other,0)",
+    "fixture=child do=- call=fault(P,Other,0)", "fixture=child do=- call=exit(P,017,0)",
     "fixture=child do=- call=derive(R,2@1,grant+grant,5)",
     "fixture=child do=- call=spawn(R,5,7)", "fixture=child do=- call=kill(R,2@1,0,0)",
     "fixture=child do=kill(R,2@1,0);reap(R,2@1,0) call=exit(P,0,0)",

@@ -215,14 +215,17 @@ def queued (s : State) : Bool :=
 
 /-- **LIFE-R04, accepted.** Criterion: "for each of the five states of a target [...] the kill [...]
 returns the lent context whole and ends the wait", without a result, since no thread observes it.
-The lent context has gone from both servers. Of three queued calls the two others stay, linked to
-each other in both wait records. P that kills itself does not return. And "a second kill of the dead
-process gives the same result", and leaves every field. -/
+The lent context has gone from both servers, and the end of the delivered call has raised the
+generation of the replies of S. Of three queued calls the two others stay, linked to each other in
+both wait records. P that kills itself does not return. And "a second kill of the dead process gives
+the same result", and leaves every field. -/
 def KillsAccepted : Prop :=
   struck.map (fun r => (gone r.1.state, r.2.getLast?)) =
       List.replicate 8 (true, some (.step .again)) ∧
     ((struck.drop 2).head?.any fun r => [1, 7].all fun t =>
       (r.1.state.ledger.state.recordAt t).source == none) = true ∧
+    (lentTwice :: ((struck.drop 2).take 1).map (·.1.state)).map (fun s =>
+      ((s.ipc.replyAt 0).call, (s.ipc.replyAt 0).generation)) = [(.delivered, 1), (.none, 2)] ∧
     (struck.drop 6).map (fun r => queued r.1.state) = [true, true] ∧
     selfKill.2 = [.done, .step .noReturn, .status (.state 1 2 0 10)] ∧
     leaves dead (killOnce byR (handle 2) 30) (.step .done)
@@ -266,13 +269,38 @@ def destruction : Machine × List (Option Progress × Out × Nat) :=
   let kill := killStep (root 8) (handle 2) 1
   traced kill (fun s => (s.recordAt 0).progress) 21 (kill (.of loaded.1.state)).1
 
+/-- R has two endpoints for S, the thread of P. S serves the call of Q on the first one, on the
+context of Q, and the thread of a third child waits in a call in the queue of the second one. -/
+def serving : Machine × List Out :=
+  let r := root 4
+  (start 4 16).run
+    [spawn r (newborn 2 0 20 10), spawn r (newborn 4 0 10 5), spawn r (newborn 6 0 5 2),
+      createEndpoint r (handle 0) (handle 3) 8, createEndpoint r (handle 0) (handle 3) 9,
+      send R (handle 8) 1 Q 2, send R (handle 8) 2 P 2, send R (handle 9) 1 (inSlot 2).process 2,
+      calling byQ (handle 2) 0, receiving byP (handle 2) 3 0, calling (inSlot 2) (handle 2) 0,
+      turnTo r 0]
+
+/-- The first nine calls of the kill of P by R in `serving`: after each the progress, the call that
+S serves, and the results of the two callers. -/
+def unbinding :
+    Machine × List ((Option Progress × Option Nat × List (Option Waits.Written)) × Out × Nat) :=
+  traced (killStep (root 4) (handle 2) 1) (fun s => ((s.recordAt 0).progress,
+    (s.ipc.replyAt 0).serving, [1, 2].map fun t => (s.waits.threadAt t).results)) 9
+    (.of serving.1.state)
+
+/-- The results of a call that ends with the closure of its endpoint. -/
+def shut : Option Waits.Written := some ⟨.six, .only .peerClosed⟩
+
 /-- **LIFE-R05, accepted.** Criterion: "the steps in the order of the contract". After phase 0 the
 destruction takes 21 steps, where the formula of the contract gives 43: phase 1; five for the two
 endpoints, one for each queued call, one for each release and one to the end of the pool; two for
 the endpoint of R; two for the notification; four for the 16 slots of the table; 6a with the plan of
 the release, 6b with that of the reset, 6c with 64 zero plans, with one and without one; 6d; and
 phase 8. The two calls and the wait end with `PeerClosed`; P uses nothing but its page tables; its
-65 frames are free; and the endpoint of R still names S. -/
+65 frames are free; and the endpoint of R still names S. In `serving` the call that S serves stays
+through phase 0. Phase 3 takes two steps for each endpoint of R, one that ends the call and one that
+moves past the endpoint, in the order of the slots; both callers get `PeerClosed` and are ready, the
+generation of the replies rises for the delivered call alone, and S gives the context of Q back. -/
 def DestructionAccepted : Prop :=
   destruction.2 =
       [(some (.endpoints 0), .step .again, 0), (some (.endpoints 0), .step .again, 0),
@@ -292,7 +320,21 @@ def DestructionAccepted : Prop :=
     destruction.1.state.table.slot? .process 0 = some (slotOf (root 8).process
       (quota ⟨0, 0, 0⟩ ⟨2, 0, 0⟩ ⟨1, 0, 0⟩ ⟨16, 0, 0⟩ ⟨64, 0, 0⟩ ⟨2, 0, 0⟩)) ∧
     (loaded.1.state.pool.free, destruction.1.state.pool.free) = (0, 65) ∧
-    destruction.1.state.endpoints.getD 2 .cleared = ⟨S, none, none, none⟩
+    destruction.1.state.endpoints.getD 2 .cleared = ⟨S, none, none, none⟩ ∧
+    unbinding.2 =
+      [((some .devices, some 1, [none, none]), .step .again, 0),
+        ((some (.endpoints 0), some 1, [none, none]), .step .again, 0),
+        ((some (.bindings 0), some 1, [none, none]), .step .again, 0),
+        ((some (.bindings 0), none, [shut, none]), .step .again, 0),
+        ((some (.bindings 1), none, [shut, none]), .step .again, 0),
+        ((some (.bindings 1), none, [shut, shut]), .step .again, 0),
+        ((some (.bindings 2), none, [shut, shut]), .step .again, 0),
+        ((some (.notifications 0), none, [shut, shut]), .step .again, 0),
+        ((some (.table 0), none, [shut, shut]), .step .again, 0)] ∧
+    [1, 2].map (fun t => ((unbinding.1.state.ipc.threadAt t).run,
+        (unbinding.1.state.ipc.replyAt t).generation)) = [(.ready, 2), (.ready, 1)] ∧
+    [serving, (unbinding.1, [])].map (fun r =>
+      (r.1.state.ledger.state.recordAt 0).source.isSome) = [true, false]
 
 /-- **LIFE-R05, rejected.** Criterion: "no frame back before the reset and the invalidation of its
 process": while the plan of 6a and that of 6b are in flight, the four free frames of `F` are the
@@ -662,8 +704,8 @@ def every : List Machine :=
   causes.map (fun c => (runs F (c ++ later)).1) ++
     ([0, 1, 2, 255, 4294967295] : List UInt64).map (fun x => (exits x).1) ++
     (FaultRecord.refusedContext :: faultRows.map (·.1)).map (fun r => (faults r).1) ++
-    destruction.1 ::
-    ([ownerFirst, ownerSecond, selfKill, loaded, tree, reapAlone, reaping, orphan, queries,
+    destruction.1 :: unbinding.1 ::
+    ([ownerFirst, ownerSecond, selfKill, loaded, serving, tree, reapAlone, reaping, orphan, queries,
       watching, died, woken, beside, watchedKill, rooted, retiring] ++ struck ++ felled ++ mended ++
       further).map (·.1)
 
