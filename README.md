@@ -170,7 +170,7 @@ Where each component stands:
 | Loader validation (`loader`) | The kernel's validation of a program image that the EL0 loader loaded | Specification and its properties proved; code tested on the host and on QEMU virt, not proved |
 | Process creation (`creation`) | The boot of the first process, the root, and the creation of objects and of child processes by a program | Specification and its properties proved; code of the boot of the root and of every creation, tested on the host and on QEMU virt, and not proved |
 | Virtual memory (`vm`) | The private memory of a process: the regions of its VM window, the page pool and the limits of commits | Specification and its properties proved; code of the check of the configuration and of the page pool, from which a child takes its pages, tested on the host and on QEMU virt, and not proved; the operations have no code yet |
-| Process lifecycle (`lifecycle`) | The exit, the faults and the kill of a process, and the release of what it holds | Requirements and contract written |
+| Process lifecycle (`lifecycle`) | The exit, the faults and the kill of a process, and the release of what it holds | Specification written, with its statements still to be proved; no code yet |
 | Kernel root (`KernelRoot`) | The state that the entries of the core share | Written, with the state of the components that have code, and tested; not proved |
 
 All code outside the eight proved targets is unverified. Each privileged

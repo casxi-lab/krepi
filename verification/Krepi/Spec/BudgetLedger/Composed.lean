@@ -44,8 +44,8 @@ The state holds the state of this component, with its object table, and two
 abstract relations: the creator of each admitted thread, by thread slot,
 and the thread to which each thread has lent its context. These relations
 and the occupation of the thread slots are what the specifications of the
-composing components, creation, lifecycle, IPC and dispatch, are to align
-with these transitions: the projection of each of their transactions is a
+composing components, creation, lifecycle, IPC and dispatch, align with
+these transitions: the projection of each of their transactions is a
 finite sequence of these transitions, none for a transaction that changes
 none of these items, from the projection of the state before the
 transaction to that of the state after its write-back. The projection of a
