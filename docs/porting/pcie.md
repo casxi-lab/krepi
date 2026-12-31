@@ -18,12 +18,16 @@ paths:
   - src/platform/rp1/link/access_tests.rs
   - src/platform/rp1/link/admission_tests.rs
   - src/drivers/rp1/access.rs
+  - src/drivers/rp1/admission.rs
   - src/board/pi5/kernel/rp1_link.rs
   - src/board/pi5/kernel/rp1_mmio.rs
   - src/board/pi5/kernel/rp1.rs
+  - docs/rp1.md
 destination:
   - kernel/boards/pi5/src/pcie.rs
   - kernel/boards/pi5/src/pcie/
+  - kernel/boards/pi5/src/lib.rs
+  - kernel/boards/pi5/src/main.rs
 treatment: ported
 features:
   - krepi.platform.pi5-pcie
@@ -37,10 +41,13 @@ The bring-up of the PCIe link between the BCM2712 and RP1. The steps, the
 registers with their values and waits, and the containment are those of
 `initialize` in `src/platform/rp1/link/`; the reads of RP1 with the BAR
 sizes and the window are `probe` of `link/mmio/`; the baseline is
-`prepare_owner` of `link/mmio/handoff.rs` with the condition `releasable` of
+`prepare_owner` of `link/mmio/handoff.rs` with the condition `ready` of
 `src/drivers/rp1/access.rs`; the values of the firmware are the `Handoff` of
 `src/platform/rp1.rs`; and the register accesses and waits are those of the
-board files. The binding of the device tree is in the
+board files, their bounds in `lib.rs` and the call in `main.rs`. The
+[contract](../domains/boot-platform/pcie-rp1/contract.md) takes the order,
+the bounds and the sources of the registers from `docs/rp1.md`. The binding
+of the device tree is in the
 [resources](resources.md) record. The legacy areas `src/platform`,
 `src/drivers` and `src/board` are ported, as
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)
@@ -60,7 +67,8 @@ classifies them.
   the order taken here.
 - **The values of the firmware.** The snapshot adds the windows, the inbound
   windows and the MSI target to the ten registers of `Handoff`, and the
-  reset lines.
+  reset lines. The BARs of RP1 are recorded and only their types judged: RP1
+  is in reset at the hand-over, so they may hold what the reset left.
 - **Zero BARs.** The legacy `probe` restored the BARs and the window
   addresses that it found. Here the baseline is set before and after the
   reads of RP1, so these are always 0.
@@ -74,20 +82,28 @@ classifies them.
 - **SErrors.** The pending bit is read before the first step and after each
   one. The prototype did not look at it.
 - **Register accesses.** `DSB SY` with `ISB` follows each access, in place of
-  a `DSB SY` before each read and after each write. The bound of a wait is
+  a `DSB SY` before each read and after each write. An access is checked
+  against the size of its window, and RP1 is only read; the prototype also
+  named the offsets of the two resets that may be read or written, which the
+  model of the host tests does here. The bound of a wait is
   1,000 reads of the counter and 50 for each microsecond, in place of
-  100,000 and 1,000, since a read takes longer with the caches off.
+  100,000 and 1,000, since a read takes longer with the caches off. A wait
+  is no longer checked to be 1 µs to 100 ms, as each is a constant, nor the
+  difference of the counter cut to 56 bits, which it does not reach.
 - **Records** are written as each step ends, in place of one report at the
-  end, so that a failure does not lose the values before it.
+  end, so that a failure does not lose the values before it. The type of the
+  BARs is judged after their record, and the failure is recorded before the
+  containment, whose result has a record of its own.
 - **Annotations.** Each file names the feature with
   `//! Feature: krepi.platform.pi5-pcie`.
 
 Where Linux does something else, the port keeps the choice of the prototype:
-all inbound windows closed, neither L0s nor L1 reported, no vendor-defined
-messages, the bus interface configured before the PHY, and a reference clock
-that never stops. Linux opens the inbound windows of `dma-ranges`, removes
-only L0s, may enable vendor-defined messages, configures the PHY first and
-uses the L1 substates.
+`PERST#` asserted again after the bridge reset, all inbound windows closed,
+neither L0s nor L1 reported, no vendor-defined messages, the bus interface
+configured before the PHY, and a reference clock that never stops. Linux
+asserts `PERST#` there only on the BCM2711, opens the inbound windows of
+`dma-ranges`, removes only L0s, may enable vendor-defined messages,
+configures the PHY first and uses the L1 substates.
 
 ## Tests carried over
 
@@ -95,13 +111,14 @@ uses the L1 substates.
 | --- | --- |
 | `src/platform/rp1/tests.rs`, 2 tests: the registers that are read, and the polarity of each status bit | `ex1_…`, `ex3_…` and `the_records_have_their_forms` of `pcie::tests`, on the longer list |
 | `link/test_io.rs`, the model of the registers | `pcie::tests::model`, without the GPIO, with the rules of an access and of a way to memory as assertions on every access |
-| `link/tests.rs`, 13 tests | `pcie::tests`: the sequence, the refused states, the waits, the counter, the lost link, the identities, the windows, the stepping, the bridge that stays in reset and the dropped writes; the sequence is held as one list of writes |
-| `link/mmio/tests.rs`, 10 tests | `pcie::tests`: the BAR sizes and types, the window, the chip, the lost link and the dropped writes; `untrusted_cpu_window_causes_no_io` is a rule of the binding |
+| `link/tests.rs`, 13 tests | `pcie::tests`: the sequence, the refused states, the waits, the counter, the lost link, the identities, the windows, the stepping, the bridge that stays in reset and the dropped writes; the sequence is held as one list of writes and waits |
+| `link/mmio/tests.rs`, 10 tests | `pcie::tests`: the BAR sizes and types, the window, the chip, the lost link and the dropped writes; the unrelated command bits, in `ex1_…`; `untrusted_cpu_window_causes_no_io` is a rule of the binding, and that the assigned BARs are aligned and disjoint shows in their constants alone |
 | `link/access_tests.rs`, 4 tests of the baseline: refused types, a failed clearing, inherited window addresses and a dropped write | `pcie::tests::ex2_…`, `a_dropped_write_never_passes_for_the_baseline` and `the_baseline_check_names_what_breaks_it` |
-| `link/admission_tests.rs`, 2 of 5: closing keeps the addresses of a window, and no release of RP1 with an inbound path open | The assertions of the model, and `a_window_that_does_not_close_keeps_rp1_in_reset` |
+| `link/admission_tests.rs`, 2 of 5: closing keeps the addresses of a window, and no release of RP1 with an inbound path open | `the_writes_follow_the_sequence` with an address in every window, and the assertions of the model |
 
 New tests: the SErrors, a containment that fails, another role of the root
-complex after its reset, and the forms of the records.
+complex after its reset, a register that changes after its write was read
+back, and the forms of the records.
 
 ## Behaviour changes
 
@@ -110,6 +127,7 @@ complex after its reset, and the forms of the records.
 | The BARs and window addresses are 0 after the bring-up, not those of the firmware | `pcie::tests::ex1_the_link_comes_up_and_leaves_the_baseline` |
 | The root complex is not read while its bridge is in reset | `pcie::tests::ex3_another_state_of_the_firmware_is_refused_without_a_write` |
 | A pending SError ends the bring-up and the boot | `pcie::tests::a_pending_system_error_stops_the_steps` |
+| The failure is written before the containment, and its result after it | `pcie::tests::a_failed_containment_is_reported_and_tries_every_part` |
 | The link comes up with the MMU and the caches off | The entry `pi5-default` on the bench |
 
 ## Hardware evidence to re-obtain

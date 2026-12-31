@@ -31,14 +31,15 @@
 //! or command that a received byte triggers. A failed check before the
 //! hand-over panics at once, and a failed step of the hand-over after its
 //! failure record; when the link fails and RP1 is held in reset, the image
-//! writes its failure record and goes on. The three checks with the caches on and the interrupt
-//! write their records and let the image go on; when one of them failed,
-//! the image panics after the record of UART10, in place of its ready
-//! record, so that one board run shows the readings of every step. When
-//! every check and the interrupt passed, the image carves the storage of
-//! the object table for the default capacity record of the board, builds
-//! the capability tables and then the object table on it and writes the
-//! per-CPU record of the CPU with the platform parameters of the board
+//! writes the records of the failure and goes on. The three checks with
+//! the caches on and the interrupt write their records and let the image go
+//! on; when one of them failed, the image panics after the record of
+//! UART10, in place of its ready record, so that one board run shows the
+//! readings of every step. When every check and the interrupt passed, the
+//! image carves the storage of the object table for the default capacity
+//! record of the board, builds the capability tables and then the object
+//! table on it and writes the per-CPU record of the CPU with the platform
+//! parameters of the board
 //! before its ready record; this writes no record, and a step that fails
 //! panics with its static message: `invalid device tree` or `CPU nodes
 //! rejected` for the CPU nodes of the tree, `page ownership table
@@ -265,9 +266,10 @@ mod image {
         // stack. `dtb` is the `x0` of the firmware, which its boot protocol
         // sets to the address of the tree that it loaded into RAM, and the
         // firmware wrote the image and the tree to the point of coherency and
-        // left no dirty line of them. `pcie::device::start` runs once, with
-        // the MMU off and the tree of the firmware, and leaves RP1, the only
-        // device that it touches, with no way to memory.
+        // left no dirty line of them; it writes only the regions that the
+        // tree reserves for it, never the image. `pcie::device::start` runs
+        // once, with the MMU off and the tree of the firmware, and gives RP1,
+        // the only device that it brings up, no way to memory at any time.
         unsafe { wire(dtb, |resources, tree| pcie::device::start(resources, tree)) }
     }
 

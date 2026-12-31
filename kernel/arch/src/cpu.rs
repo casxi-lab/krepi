@@ -3,6 +3,7 @@
 //!
 //! Feature: krepi.platform.qemu-virt-boot
 //! Feature: krepi.platform.pi5-boot
+//! Feature: krepi.platform.pi5-pcie
 //!
 //! Each function acts on the CPU that executes it, and only on its system
 //! registers: none reads or writes memory, so none needs a lock or a barrier

@@ -82,9 +82,10 @@ caches off. Every data access is then Device-nGnRnE at its physical
 address, so no window of the link is in the kernel tables, and the size of
 these tables does not depend on it. Two conditions follow:
 
-- When `start` returns, RP1 cannot write memory: the invalidation of the
-  image that follows in the hand-over relies on the CPU being the only
-  writer ([boot contract](../boot/contract.md#cache-and-tlb-maintenance)).
+- RP1 has no way to memory while `start` runs, nor after it returns: the
+  invalidation of the image that follows in the hand-over relies on no
+  device writing the image
+  ([boot contract](../boot/contract.md#cache-and-tlb-maintenance)).
 - After the MMU is on, an image that uses a window of the link maps it.
 
 ## Steps
@@ -105,15 +106,15 @@ read decides a value, and `0x1100` and `0x1104`, which the PHY answers.
 | | `0x416c`, `0x40a0`, `0x00bc` | Errata of the bus interface: bit 7 off, bits 11 to 13 on, and where bit 12 stays 0, as on the C1 stepping, at most 15 requests; no vendor messages; no ASPM and no clock power management | - |
 | `Phy` | `0x1100`, `0x1104`, `0x184c` | Eight writes to the PHY for the 54 MHz reference clock: `0x1f`=`0x1600`, `0x16`=`0x50b9`, `0x17`=`0xbda1`, `0x18`=`0x0094`, `0x19`=`0x97b4`, `0x1b`=`0x5030`, `0x1c`=`0x5030`, `0x1e`=`0x0007`; the clock period `0x12` | 8 × 10 × 10 µs, 100 µs |
 | `Training` | `0x04dc`, `0x00dc`, `0x4304`, `0x4064`, `0x4068`, `0x00bc`, `0x04f8` | Generation 2 as limit and target; releases RP1 from reset; requires the link up with four lanes at 5 GT/s; leaves the reference clock always on | 100 ms, then 20 × 5 ms |
-| `Endpoint` | `0x0018`, `0x9000`, configuration space | Names bus 1; requires the ID `0x00011de4` of RP1 and header type 0; turns decoding, bus mastering and INTx off; reads the six BARs, before any write to them, and requires the type of 32-bit memory that is not prefetchable | - |
+| `Endpoint` | `0x0018`, `0x9000`, configuration space | Names bus 1; requires the ID `0x00011de4` of RP1 and header type 0; turns decoding, bus mastering and INTx off; reads the six BARs, before any write to them, writes the records of the link and of RP1, and then requires the type of 32-bit memory that is not prefetchable | - |
 | `Baseline` | Those of the baseline | Sets the baseline and checks it | - |
 | `Sysinfo` | The BARs, outbound window 0, `0x0020`, both command registers; RP1 `0x0`, `0x4` | Requires the BAR sizes 16 KiB, 4 MiB and 64 KiB; assigns `0x410000`, 0 and `0x400000`; opens 1 MiB from `0x1f_0000_0000` to bus address 0 and the memory decoding, not the bus mastering; requires `CHIP_ID` `0x20001927` and bits 1 and 0 of `PLATFORM` 2, an ASIC | - |
 | `Close` | Those of the baseline | Sets the baseline and checks it again | - |
 
 - The order, the values and the waits are those of the prototype, which ran
   them on the board; the source of the Linux driver and the reset drivers
-  confirm each register and value but the device ID of the root complex,
-  which the prototype read
+  confirm each register and value but the device ID and the revision of the
+  root complex, which the prototype read
   ([porting record](../../../porting/pcie.md)). Where Linux chooses
   otherwise, the values are those of the prototype: L1 is not reported
   either, the reference clock never stops, and no vendor message is
@@ -132,6 +133,8 @@ After a successful bring-up:
 - the link is up with four lanes at 5 GT/s, RP1 is out of reset, ASPM and
   the clock power management are off, the bridge is out of reset and no
   calibration runs;
+- the bus behind the link is bus 1, `0x0018`, and the window on the
+  configuration space selects device 0, function 0 on it, `0x9000`;
 - the root complex decodes no memory and masters no bus; its ten inbound
   windows with their remap registers, its MSI target and its four outbound
   windows are closed;
@@ -140,16 +143,32 @@ After a successful bring-up:
 - RP1 decodes nothing, masters no bus and signals no INTx, and its six BARs
   are 0.
 
-A closed window that keeps an address is not the baseline: whoever opens it
-next would take the address over unseen. The check reads every part again
-after the writes. It is a check of its own, not the sum of the read-backs,
-and the failure names the register that breaks it with its value. It runs
-twice, the second time after the registers of RP1 were read; each time that
-it holds the image writes `CASXI_CHECK name=pcie-baseline` with 0 failures.
+The check reads every part again after the writes. It is a check of its own,
+not the sum of the read-backs, and the failure names the register that
+breaks it with its value. It runs twice, the second time after the registers
+of RP1 were read; each time that it holds the image writes
+`CASXI_CHECK name=pcie-baseline` with 0 failures.
+
+An address that stayed in a closed window would be taken over unseen by
+whoever opens the window next. The baseline clears those that a driver needs
+first, the six BARs and the bus address of outbound window 0. It writes no
+address into the registers below. They hold what the firmware or the reset
+of the bridge left, and whoever opens one of them writes all of it first:
+
+- the bus addresses of outbound windows 1 to 3, `0x4014` to `0x4028`;
+- the address bits of the inbound windows and of the MSI target, which are
+  closed, with their high words, which no record holds;
+- the I/O window of the bridge, `0x001c`, and its prefetchable window,
+  `0x0024` to `0x002c`. They have no closed bit: they pass nothing as long
+  as the root complex decodes and masters nothing, and in the step `Sysinfo`
+  the CPU sends only the two reads;
+- the expansion ROM register of RP1, which is not accessed; a reset clears
+  its enable bit.
 
 ## Failure
 
-- **SError.** SErrors stay masked in the hand-over. Before the first step,
+- **SError.** SErrors stay masked in the hand-over and after it, so one that
+  shows only after the last step is not seen. Before the first step,
   and at the end of each step, the code completes its accesses and reads the
   pending bit `ISR_EL1.A`. One that is pending before the first step came
   from before the image and is `InheritedSystemError`; a later one is
@@ -160,20 +179,30 @@ it holds the image writes `CASXI_CHECK name=pcie-baseline` with 0 failures.
   the state of the firmware, which was not understood; no containment runs.
 - **Containment.** After a write, the code takes the bridge out of reset if
   needed, puts RP1 in reset, closes the windows and stops a calibration that
-  it started, trying each part when another fails. `HeldInReset` means that
-  every part read back and no SError is pending; otherwise the outcome is
-  `Failed`. While the bridge is in reset the root complex is not accessed.
-- **Record.** `CASXI_PCIE_FAIL` names the step, the error, the outcome and
-  the register read last before the containment.
+  it started, trying each part when another fails, and the windows as far as
+  the first that does not close. `HeldInReset` means that every part read
+  back and no SError is pending; otherwise the outcome is `Failed`. While
+  the bridge is in reset the root complex is not accessed.
+- **Records.** `CASXI_PCIE_FAIL` names the step, the error and, if one was
+  read, the register read last. It is written before the containment, so
+  that an access of the containment that never completes does not hide it.
+  `CASXI_PCIE_CONTAINED` follows the containment: `held=1` when every part
+  read back, `serror=1` when an SError is pending. `HeldInReset` is `held=1`
+  with `serror=0`; after `Untouched` this record is missing.
 - **Then.** After `HeldInReset` the boot goes on without RP1. After
   `Untouched` and `Failed` RP1 might reach memory, and `start` panics with
   `PCIe link not contained`. A tree without the binding of the link panics
   with `Pi 5 resources rejected`, after `CASXI_HANDOVER_FAIL step=rp1`.
+- A read that ends in a synchronous abort is taken by the exception vectors:
+  the image writes `CASXI_EXCEPTION` and halts, without a containment.
 - A transaction that never completes stops the CPU: no bound in the code
   covers it. The step written last names where. The rules that keep it from
   happening are the check of the bridge reset before the first access, the
   check of the link before each access to RP1, and the timeouts of the
-  `Host` step.
+  `Host` step. No rule covers the calibration: according to the Linux driver
+  its registers may not answer once the root complex that it counts as
+  number 1 is turned off, and it does not say which reset line that is. The
+  code records the state of the lines 32 to 63 before it reads them.
 
 ## Register access
 
@@ -241,10 +270,11 @@ which no record shows.
   access to the root complex in reset, on a configuration access without the
   link, on a read of RP1 without the window, on a write of a BAR that
   decodes, and whenever RP1 is out of reset with a way to memory.
-- They hold the writes up to the first configuration access against the
-  list of the steps, and break each check once: every state of the firmware,
-  every window register, every part of the baseline, every wait, each
-  identity and the link at each configuration access.
+- They hold the writes and waits up to the first configuration access
+  against the list of the steps, and break each check: every bit that the
+  firmware must leave and every bit of the baseline alone, every window
+  register, every wait, each identity and the link at each configuration
+  access.
 - The binding is tested on the vectors of the fdt contract and on trees
   that change one property at a time.
 - The board shows what no model can: that the hardware does what the

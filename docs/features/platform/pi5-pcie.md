@@ -3,6 +3,7 @@ id: krepi.platform.pi5-pcie
 title: PCIe link to RP1
 status: partial
 modules:
+  - kernel/arch/src/cpu.rs
   - kernel/boards/pi5/src/main.rs
   - kernel/boards/pi5/src/pcie.rs
   - kernel/boards/pi5/src/pcie/baseline.rs
@@ -19,6 +20,7 @@ modules:
 tests:
   - kernel/boards/pi5/src/pcie/tests.rs
   - kernel/boards/pi5/src/pcie/tests/model.rs
+  - kernel/boards/pi5/src/resources/tests.rs
   - kernel/boards/pi5/src/resources/tests/pci.rs
   - kernel/boards/pi5/src/resources/tests/rp1.rs
   - kernel/boards/pi5/src/resources/tests/rp1/fixture.rs
@@ -38,8 +40,9 @@ The Raspberry Pi 5 default image brings up the PCIe link to RP1, the chip
 that holds the Ethernet, USB, GPIO and display interfaces of the board. It
 finds the link in the device tree, records what the firmware left in it,
 resets the root complex, trains the link to four lanes at 5 GT/s,
-identifies RP1 and leaves the hand-over baseline: every address of the
-firmware cleared and every window closed. The feature belongs to the kernel
+identifies RP1 and leaves the hand-over baseline: every inbound and outbound
+window closed, and the base address registers of RP1 and the addresses of
+outbound window 0 cleared. The feature belongs to the kernel
 at EL1 and is the ground for the drivers of RP1 devices. It drives no
 device of RP1, takes none of its interrupts and gives RP1 no way to memory.
 
@@ -51,7 +54,8 @@ device of RP1, takes none of its interrupts and gives RP1 no way to memory.
   [boot contract](../../domains/boot-platform/boot/contract.md#records)
   gives: `CASXI_PCIE_FIRMWARE`, `CASXI_PCIE_LINK`, `CASXI_RP1_BARS`,
   `CASXI_CHECK name=pcie-baseline`, `CASXI_RP1_SYSINFO` and the check again.
-  A bring-up that fails writes `CASXI_PCIE_FAIL`.
+  A bring-up that fails writes `CASXI_PCIE_FAIL`, and
+  `CASXI_PCIE_CONTAINED` once it has tried to put RP1 back in reset.
 - **Kernel functions.** `krepi_pi5::pcie::device::start`, which the default
   image gives `handover::wire`; `pcie::bring_up`, the steps over any
   `pcie::Io`; and `resources::Resources::add_rp1`, the binding with its
@@ -126,8 +130,10 @@ the three windows stay as they were.
   `Io`. The host tests run them on a model that panics on an access that
   could hang the CPU or open a way to memory.
 - **Zero instead of restoring.** The prototype restored the addresses that
-  it found. Here the baseline has one form, so a driver never depends on a
-  firmware version.
+  it found. Here the registers of the baseline have one value, whatever the
+  firmware left. The
+  [contract](../../domains/boot-platform/pcie-rp1/contract.md#the-baseline)
+  lists the registers of other windows that keep an address.
 - **Check apart from the writes.** The baseline is read again as a whole,
   so that a register that a later write disturbs shows.
 - **One reset path.** The bridge is reset through the reset controller of
@@ -153,7 +159,8 @@ the Arm architecture manual.
   the baseline and its check. `pcie/sysinfo.rs`: the BAR sizes, the open
   window and the two registers of RP1.
 - `pcie/device.rs`: the register accesses, the waits on the counter and
-  `start`, for the bare-metal target only.
+  `start`, for the bare-metal target only, with the pending SError of
+  `cpu.rs` of `krepi-arch`.
 - `resources/rp1.rs`: the binding and `add_rp1`; `resources/pci.rs`: the
   windows of a PCI host bridge.
 

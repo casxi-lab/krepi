@@ -167,7 +167,7 @@ pub struct Wired {
 /// from the invalidation. Before the panic, the steps `address`, `size`,
 /// `parse`, `resources`, `tree-pages`, `layout`, `kernel-map` and
 /// `direct-map` write the failure record `CASXI_HANDOVER_FAIL` with the
-/// step and what it refused.
+/// step and what it refused, as the step `rp1` of `pcie::device::start` does.
 ///
 /// # Safety
 ///
@@ -178,8 +178,10 @@ pub struct Wired {
 /// loaded into RAM above the image: its bytes, up to its `totalsize`, are
 /// readable and nothing writes them while the kernel runs. The firmware
 /// wrote the image and the tree to the point of coherency and left no dirty
-/// line of them in a cache. When `devices` returns, no device writes memory:
-/// the invalidation of the image would lose or keep such a write.
+/// line of them in a cache. From the load of the image to the return of
+/// `wire` no device writes the image, neither one that the firmware left
+/// running nor one that `devices` brings up: the invalidation of the image
+/// would lose or keep such a write.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 #[inline(never)]
 pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> Wired {
@@ -215,8 +217,8 @@ pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> W
     };
     let slot = &raw mut RESOURCES;
     // SAFETY: `wire` runs once, so no other reference to `RESOURCES` exists
-    // or has existed; the resources are written here and only read
-    // afterwards.
+    // or has existed. The resources are written here, `devices` may add to
+    // them through this reference, and after it they are only read.
     let resources = store_resources(unsafe { &mut *slot }, fdt, dtb, image.span());
     devices(resources, fdt);
     let resources: &'static Resources = resources;
@@ -277,10 +279,10 @@ pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> W
     // sets among it, at its physical address, from `__text_start`, the start
     // of `IMAGE_WINDOW`, to `__image_end`, which the link script keeps in
     // the window; the kernel owns it alone. The firmware left no dirty line
-    // of it, as the caller vouches, and since then only this CPU has written
-    // it, with the caches off and no device that writes memory, as the
-    // caller vouches too, so the invalidation loses no write. The window
-    // holds neither the tree nor a reservation of another owner.
+    // of it, and since then no device has written it, as the caller vouches,
+    // so only this CPU has, with the caches off, and the invalidation loses
+    // no write. The window holds neither the tree nor a reservation of
+    // another owner.
     unsafe { cache::invalidate_handoff_image(invalidated.start, invalidated.size, IMAGE_WINDOW) };
     // SAFETY: the MMU is off, as checked above, and every exception masked,
     // as the caller vouches. Both plans were executed to their last step, a

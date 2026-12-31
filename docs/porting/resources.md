@@ -132,7 +132,8 @@ classifies them.
   UART10 and the GIC-400; the board needs two sets, the 7 windows of
   `Mmio`, which `add_rp1` adds, and the 11 of `El0` for its test builds,
   which only the tests check. Each window is the pages that the span of the
-  tree touches, in place of a size written for it.
+  tree touches, that of `SYSINFO` the first page of the peripherals, in
+  place of a size written for it.
 - **Tests.** The builder of the test trees is
   `resources::tests::builder`, `pub(crate)`, and `root`, `ram` and `finish`
   of `src/fdt/pi5/tests.rs` are helpers of `resources::tests`. The address
@@ -176,8 +177,8 @@ windows. New tests: `resources::tests::binding`, the shared readings of the
 bindings on a tree of a bus with two devices; two examples of the feature
 document in `resources::tests::kernel`; and
 `resources::tests::rp1::every_property_of_the_binding_has_its_one_value`,
-which changes each byte and removes each property of the nodes of the RP1
-binding.
+which changes each byte and removes each property of the seven nodes of the
+RP1 binding, and `rejects_clocks_that_are_no_child_of_rp1`.
 
 ## Behaviour changes
 

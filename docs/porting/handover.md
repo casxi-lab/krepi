@@ -91,7 +91,8 @@ classifies it.
   `CASXI_HANDOVER_FAIL step=<step> error=<error>` to UART10: the step,
   `address`, `size`, `parse`, `resources`, `tree-pages`, `layout`,
   `kernel-map` or `direct-map`, and what it refused, the `Debug` form of
-  the error that the step returned or the refused `x0` or `totalsize`. A
+  the error that the step returned or the refused `x0` or `totalsize`; the
+  [PCIe link](pcie.md) writes it for the step `rp1`. A
   static panic message does not name the error, and the legacy steps
   wrote none.
 - **Devices before the MMU.** `wire` calls a closure of its caller between

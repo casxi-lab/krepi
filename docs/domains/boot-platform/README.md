@@ -32,7 +32,9 @@ security and lifecycle domain decides which images a board may boot. The
 primitives and the QEMU virt board support with its console. The
 [fdt](fdt/requirements.md) component holds the bounded parsing of the
 device tree, the discovery of memory and CPUs from it and the boot memory
-map that the memory domain takes. The [context](context/requirements.md)
+map that the memory domain takes. The [pcie-rp1](pcie-rp1/requirements.md)
+component holds the bring-up of the PCIe link to RP1 on the Raspberry Pi 5
+and its binding. The [context](context/requirements.md)
 component holds the saved user context of a thread: its layout, its
 initial value, its validation before every return to EL0, the results that
 a call writes into it, and the save and restore of the FP/SIMD and TLS
@@ -511,7 +513,8 @@ hands EL0 drivers a known baseline: the bridge reset of the root complex is
 released through the reset controller of the SoC rather than through the
 reset register inside the root complex, the resistor calibration and the
 PHY are set up, the link trains to Gen2 with four lanes, and every base
-address register is zero with every bridge window closed. RP1 can signal
+address register of RP1 is zero with every inbound and outbound window of
+the root complex closed. RP1 can signal
 each of its interrupt sources as its own MSI-X message or all of them on
 the shared legacy INTA line of the link; the prototype used the shared
 line, and the kernel's choice between the two is still open. QEMU virt has

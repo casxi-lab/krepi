@@ -55,15 +55,16 @@ both records with these values and reach `CASXI_READY`.
 
 ### PCI-R02
 
-**The hand-over baseline holds and nothing of the firmware stays.** After
+**The hand-over baseline holds whatever the firmware left.** After
 the bring-up every inbound and outbound window, the MSI target, the
 decoding and the bus mastering of both ends are closed, and the addresses of
 window 0 and the six BARs of RP1 are 0. The image records what the firmware
 left before it changes it, checks every part of the baseline again and
 writes `CASXI_CHECK name=pcie-baseline` with 0 failures, before and after it
-reads the registers of RP1. An address of the firmware that stays is
-refused, and the failure names the register. The criterion: the host tests
-break each part of the baseline once, and each is refused with its register;
+reads the registers of RP1. An address of the firmware that stays in one of
+these registers is refused, and the failure names it. The contract lists the
+registers of windows that keep an address. The criterion: the host tests
+change each bit of the baseline alone, and each is refused with its register;
 each cold boot of the board writes the two check records.
 
 - **Examples.** [ex1](../../../features/platform/pi5-pcie.md#ex1-the-link-comes-up-and-leaves-the-baseline)
@@ -75,15 +76,18 @@ each cold boot of the board writes the two check records.
 - **Proof path.** None, as for PCI-R01.
 - **Evidence.** The host tests of `kernel/boards/pi5/src/pcie/tests.rs`; the
   markers of `pi5-default` for the board, as for PCI-R01. RP1 is in reset
-  when the firmware hands over, so on the board its BARs may read 0 before
-  the image clears them: the refusal is shown on the model only.
+  when the firmware hands over. Once released, its first three BARs read
+  `0xffffc000`, `0xffc00000` and `0xffff0000` on the prototype's board, not 0
+  and not addresses of the firmware: the refusal of such an address is shown
+  on the model only.
 
 ### PCI-R03
 
 **A failure is reported and leaves RP1 without a way to memory.** Each step
 announces itself with `CASXI_PCIE_STAGE`, every wait is bounded, and a
-failure writes `CASXI_PCIE_FAIL` with the step, the error, the outcome and
-the register read last. When RP1 is back in reset with its windows closed
+failure writes `CASXI_PCIE_FAIL` with the step, the error and the register
+read last, and once a register was written `CASXI_PCIE_CONTAINED` with the
+outcome of the containment. When RP1 is back in reset with its windows closed
 the boot goes on to `CASXI_READY`; when a state of the firmware was not
 understood, when the containment fails or when an SError is pending, the
 image panics. The criterion: the host tests reach every error of the steps

@@ -9,6 +9,7 @@ treatment: ported
 features:
   - krepi.platform.qemu-virt-boot
   - krepi.platform.pi5-boot
+  - krepi.platform.pi5-pcie
 ---
 
 # Porting record: kernel/arch/src/cpu.rs
@@ -57,8 +58,9 @@ classifies them.
   reads did.
 - `system_error_pending` is new: it reads the bit `A` of `ISR_EL1`, with
   the read that `irq_pending` uses for the bit `I`.
-- The lines `//! Feature: krepi.platform.qemu-virt-boot` and
-  `//! Feature: krepi.platform.pi5-boot` name the features.
+- The lines `//! Feature: krepi.platform.qemu-virt-boot`,
+  `//! Feature: krepi.platform.pi5-boot` and
+  `//! Feature: krepi.platform.pi5-pcie` name the features.
 
 ## Tests carried over
 
