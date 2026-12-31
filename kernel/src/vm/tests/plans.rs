@@ -99,15 +99,16 @@ fn refuses_all(rig: &mut Rig) {
 }
 
 /// The plans of a commit, a decommit and an `mprotect` in a live region. Until the end
-/// of the decommit the frame 0 is off the pool and its page in the usage.
+/// the frame of each plan is off the pool and its page in the usage.
 #[test]
 fn a_plan_in_flight_refuses_every_call_of_its_process() {
-    for (call, plans, usage) in [
-        (Commit(at(2), 1), vec![Map(at(2), 2, RW)], [3, 3]),
-        (Decommit(at(0), 1), vec![Unmap(at(0)), Zero(0)], [2, 1]),
+    for (call, plans, frame, usage) in [
+        (Commit(at(2), 1), vec![Map(at(2), 2, RW)], 2, [3, 3]),
+        (Decommit(at(0), 1), vec![Unmap(at(0)), Zero(0)], 0, [2, 1]),
         (
             Mprotect(at(0), 1, 1),
             vec![Unmap(at(0)), Map(at(0), 0, RO)],
+            0,
             [2, 2],
         ),
     ] {
@@ -119,7 +120,7 @@ fn a_plan_in_flight_refuses_every_call_of_its_process() {
             assert_eq!(given, Ok(plan));
             refuses_all(&mut rig);
             assert_eq!(rig.seen(A).usage, [usage[0], 0]);
-            assert!(!rig.stack().contains(&0));
+            assert!(!rig.stack().contains(&frame));
             given = rig.acknowledge(A);
         }
         assert_eq!(given, Ok(Done));

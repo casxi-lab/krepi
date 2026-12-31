@@ -55,13 +55,14 @@ fn a_revocation_of_65_frames_takes_three_steps() {
 /// revocation without a plan.
 #[test]
 fn the_steps_of_a_revocation_follow_the_number_of_frames() {
-    for (frames, calls) in [(0, 1), (1, 2), (64, 2)] {
+    for (frames, end) in [(0, Done), (1, Again), (64, Again)] {
         let mut rig = Rig::new(64, 8, 64, 64);
         rig.region(A, 0, 64, frames);
         rig.reset(A);
-        assert_eq!(rig.complete(A, Revoke), calls, "{frames}");
-        assert_eq!(rig.spaces[A].head, Regions::new());
+        let (plans, given) = rig.run(A, Revoke);
+        assert_eq!((plans.len() as u64, given), (frames, end));
         assert_eq!(rig.call(A, Revoke), Ok(Done), "{frames}");
+        assert_eq!(rig.spaces[A].head, Regions::new());
         assert_eq!(rig.stack().len(), 64);
     }
 }

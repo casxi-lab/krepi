@@ -160,6 +160,7 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
         "ledger/copies.rs",
         "scheduler/copies.rs",
         "creation/root.rs",
+        "vm/operations.rs",
     ] {
         assert!(others.iter().any(|(other, _)| other == path), "{path}");
     }
@@ -216,6 +217,7 @@ fn only_creation_and_vm_may_replace_a_record() {
         "creations.rs",
         "waits.rs",
         "ledger/vm.rs",
+        "vms.rs",
     ] {
         assert_eq!(refused(path, record).as_deref(), Some(".set_record"));
     }

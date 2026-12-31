@@ -68,6 +68,7 @@ fn the_ranges_are_checked_at_their_limits() {
     }];
     for range in ranges {
         for (address, pages, error) in [
+            (most + 0x800, 1, Error::Alignment),
             (most, 0, Error::Length),
             (most, 513, Error::Length),
             (at(0), 513, Error::Length),
@@ -164,6 +165,21 @@ fn a_commit_goes_up_to_the_free_tables() {
     rig.refuses(A, Commit(at(1_024), 1), Error::OutOfTables);
     rig.refuses(A, Commit(at(1_023), 2), Error::OutOfTables);
     rig.complete(A, Commit(at(0), 1));
+}
+
+/// With one table free, a commit beside a slot in use takes it as its level 3 table, in
+/// each word of the set: it finds the slot, and so the level 2 table of the window.
+#[test]
+fn a_commit_finds_the_slots_of_every_word() {
+    for word in 0..8 {
+        let mut rig = Rig::new(2, 8, 2, 2);
+        rig.region(A, 0, 262_144, 0);
+        rig.complete(A, Commit(at(word * 64 * 512), 1));
+        rig.spaces[A].used = 31;
+        rig.complete(A, Commit(at((word * 64 + 1) * 512), 1));
+        let slot = word as usize * 64;
+        assert_eq!(rig.seen(A).slots, [slot, slot + 1]);
+    }
 }
 
 /// With 200 pages committed, 100 more are beyond the limit of 288, and 57 beyond the

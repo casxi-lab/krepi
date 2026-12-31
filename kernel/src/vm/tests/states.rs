@@ -97,3 +97,19 @@ fn a_region_takes_the_lowest_free_row() {
     let expected = [vec![3, 0, 1], vec![2, 3, 0, 1], vec![2, 3, 4, 0, 1]];
     assert_eq!(order, expected);
 }
+
+/// The rows in use fill the four words of their set. In each word, a release frees a row,
+/// and the next region takes it.
+#[test]
+fn a_region_takes_a_row_of_every_word() {
+    let mut rig = Rig::new(1, 256, 1, 1);
+    for page in 0..256 {
+        rig.region(A, page, 1, 0);
+    }
+    for row in [0, 63, 64, 128, 255] {
+        rig.refuses(A, Reserve(0, 1), Error::RegionTableFull);
+        rig.complete(A, Release(at(row)));
+        rig.region(A, 256 + row, 1, 0);
+        assert_eq!(rig.rows(A).last(), Some(&(row as usize)));
+    }
+}
