@@ -1256,10 +1256,11 @@ component.
   the fatal path of the boot component with `CASXI_HALTED`.
 - Each error of [Errors](#errors) through a call that gives it, compared
   field by field before and after; for each pair of consecutive checks of
-  an operation whose errors differ, a call that breaks both and gets the
-  error of the earlier; for each fault-injection point of the
-  implementation, an operation that fails there leaves every field as
-  before.
+  an operation whose errors differ and that one call can break together, in
+  a state that the kernel reaches or that the test builds, a call that
+  breaks both and gets the error of the earlier; for each fault-injection
+  point of the implementation, an operation that fails there leaves every
+  field as before.
 - The tests take their expected values from this page, from the vectors
   and from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).

@@ -190,15 +190,18 @@ space, with the invalidation of its ASID before its tables are reset and
 its frames return, and then its children; each step stays within a fixed
 bound of work and writes, and between two steps is a preemption point, at
 which the progress stays in the process and a later kill continues from
-it. The calls and waits on the objects of the process end with
-`PeerClosed` in these steps. The criterion: a property test of trees of
-processes, killed by calls that end with `Again` and are executed again at
-once or, at random steps, after other threads have run, finds the steps in
-the order of the contract, every write set within its bound, no frame back
-before the reset and the invalidation of its process, and the same final
-state of the tree in both cases, when the threads that run in between
-change neither the tree, nor the capability of the kill, nor the process of
-its caller; and the frozen vectors of destruction hold.
+it. The calls and the receives on the endpoints of the process, the calls
+on the endpoints that its thread is bound to, and the waits on its
+notifications end in these steps with `PeerClosed`, and a wait set that has
+registered an endpoint or a notification of the process reports a removed
+source. The criterion: a property test of trees of processes, killed by
+calls that end with `Again` and are executed again at once or, at random
+steps, after other threads have run, finds the steps in the order of the
+contract, every write set within its bound, no frame back before the reset
+and the invalidation of its process, and the same final state of the tree
+in both cases, when the threads that run in between change neither the
+tree, nor the capability of the kill, nor the process of its caller; and
+the frozen vectors of destruction hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `lifecycle::destroy_step`, `lifecycle::acknowledge`
@@ -247,11 +250,14 @@ Exited; and a child that kills its owner ends its own call at its phase 0.
 **Reaping.** Only the owner of a process, holding CONTROL on it, reaps it,
 and only once it is dead; the reap releases its process and thread, returns
 its limits and its holdings to the owner, and leaves every capability to it
-stale. No capability, reference or binding holds back the reap, and every
-object, page, slot and limit of the process has returned once it is dead. An
-owner that no longer holds CONTROL on a child cannot reap it, and that child
-is reclaimed only with the destruction of the owner. The criterion: a reap
-by a holder without CONTROL is `PermissionDenied`, a reap by a holder of
+stale. A dying owner reaps its dead children in its own destruction,
+without a capability. No capability, reference or binding holds back the
+reap: once a process is dead, its objects, its pages, its capability slots
+and the limits of its children have returned; its own limits return to the
+owner at the reap. An owner that no longer holds CONTROL on a child cannot
+reap it until it holds CONTROL on it again, and meanwhile that child is
+reclaimed only with the destruction of the owner. The criterion: a reap by
+a holder without CONTROL is `PermissionDenied`, a reap by a holder of
 CONTROL that is not the owner is `NotOwner`, a reap of a process that is
 alive or dying is `InvalidState`, each changing nothing; after a reap, and
 once the owner has closed its two capabilities to the process and to its
@@ -314,10 +320,12 @@ compete, one notification is made, for the first. One slot of every
 process is kept for its owner, so other observers cannot keep the owner
 from its notification, and a registration that finds no free slot is
 refused with an error of shared capacity. The criterion: one case for each
-of these five rules, among them a deterministic exit and kill in the same
-order every run, a notification registered as a source of a wait set,
-and a full set of observers beside the owner's registration; and the
-frozen vectors of observation hold.
+of the [five rules](contract.md#death-notifications) of the contract (once;
+late watch; the observer first; one winner; kept until the reap), among
+them a deterministic exit and kill in the same order every run, and,
+besides these, a notification registered as a source of a wait set and a
+full set of observers beside the owner's registration; and the frozen
+vectors of observation hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `lifecycle::watch`, `lifecycle::exit`,
@@ -362,9 +370,10 @@ gives no plan and counts nothing. The errors follow the order of the
 security model: the form of the register arguments, handle resolution,
 rights, object state, shared capacity. The criterion: for each error of
 the contract, a call that gives it leaves every field compared before and
-after unchanged; for each pair of consecutive checks whose errors differ,
-a call that breaks both gets the error of the earlier; and the frozen
-vectors of refusals hold.
+after unchanged; for each pair of consecutive checks whose errors differ
+and that one call can break together, in a state that the kernel reaches or
+that the test builds, a call that breaks both gets the error of the
+earlier; and the frozen vectors of refusals hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** Every row of the
