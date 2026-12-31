@@ -542,7 +542,10 @@ no work in the background.
   after a zero plan of 6c, what `vm::acknowledge` of the working process
   gives, its next zero plan or the end of the step. The step of 6c that
   finds the committed chain empty completes the revocation, and the
-  progress becomes 6d in its write set. With no plan in flight,
+  progress becomes 6d in its write set; how the chain is found empty before
+  that write set is written is in the
+  [VM](../../memory/vm/contract.md#check-and-execute) contract. With no plan
+  in flight,
   `acknowledge` is `InvalidState`, a call that no composer makes, which
   changes nothing. A plan of 6a or 6b is in flight while the progress holds
   that it has been given, and a zero plan of 6c while the VM head of the

@@ -237,7 +237,7 @@ composes the components below it:
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::reset` | The formal target `page-tables` |
 | [Waits](../../ipc-waits/waits/proof.md) | `waits::cancel`, `drain`, `signal` and `unpause` | The formal target `waits` |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::settle`, `drain_step` and `reply_deleted` | The formal target `ipc`, under its assumptions on the functions of the scheduler |
-| [VM](../../memory/vm/proof.md#vm) | `vm::revoke_step` and `vm::acknowledge` (planned) | None: the planned target `vm` is to prove them |
+| [VM](../../memory/vm/proof.md#vm) | `vm::revoke_step` and `vm::acknowledge` | None: the planned target `vm` is to prove them |
 | [Address space](../../memory/address-space/contract.md#open-obligations) | `Asids::release_plan` and `Asids::release`; `TablePool::segment` | None: its target is planned, without a specification ([unclosed dependencies](#unclosed-dependencies)) |
 | [Scheduler](../../scheduling/scheduler/contract.md#open-obligations) | `scheduler::remove`, `requeue` and `enqueue` | None: it has no specification ([unclosed dependencies](#unclosed-dependencies)) |
 
