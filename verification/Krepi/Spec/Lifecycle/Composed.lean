@@ -290,14 +290,17 @@ def keptOrNone [BEq α] (after before : Option α) : Bool := after.isNone || aft
 /-- The first requirement: the fields of this component, `homes`, the ASIDs and the address
 spaces are not touched, and no slot of a process or of a thread is occupied, released or
 given another owner or generation, nor a thread another creator: a new process comes only
-with the commit of its creation, and one goes only with its reap. The slots of every pool
-stay as many as they are. -/
+with the commit of its creation, and one goes only with its reap. No tables of a process
+are reset, which its own destruction alone does (`Destruction`, sub-step 6b). The slots of
+every pool stay as many as they are. -/
 abbrev State.KeepsProcesses (s s' : State) : Prop :=
   s'.processes = s.processes ∧ s'.homes = s.homes ∧ s'.asids = s.asids ∧
     s'.addressSpaces = s.addressSpaces ∧ s'.table.caps = s.table.caps ∧
     s'.table.first = s.table.first ∧ s'.ledger.creator = s.ledger.creator ∧
     (∀ q ∈ [Pool.process, .thread], ∀ i < s.table.capacity q,
       s'.generationAt q i = s.generationAt q i ∧ s'.ownerAt q i = s.ownerAt q i) ∧
+    (∀ i < s.table.capacity .process, (s'.spaceAt i).reset = (s.spaceAt i).reset) ∧
+    s'.spaces.length = s.spaces.length ∧ s'.staged.length = s.staged.length ∧
     s'.endpoints.length = s.endpoints.length ∧ s'.threads.length = s.threads.length ∧
     s'.notifications.length = s.notifications.length ∧ s'.waiting.length = s.waiting.length
 
@@ -339,29 +342,39 @@ abbrev State.UnservedGetNoWait (s s' : State) : Prop :=
           (s'.ipc.waitAt t).kind = (s.ipc.waitAt t).kind ∧
           ((s'.ipc.replyAt t).call = .delivered → (s.ipc.replyAt t).call = .delivered)
 
-/-- The fourth: a thread that an endpoint binds anew is live, and its process is
-alive. -/
+/-- The fourth: a thread that an endpoint binds anew is live, and its process is alive. An
+endpoint binds anew when it is new in its slot, whatever the slot still holds of an earlier
+one, or when its bound thread is another. -/
 abbrev State.BindsAlive (s s' : State) : Prop :=
   ∀ k < s.endpoints.length, (s'.ownerAt .endpoint k).isSome = true →
-    (s'.generationAt .endpoint k ≠ s.generationAt .endpoint k ∨
+    (s.ownerAt .endpoint k = none ∨ s'.generationAt .endpoint k ≠ s.generationAt .endpoint k ∨
       (s'.ipc.endpointAt k).bound ≠ (s.ipc.endpointAt k).bound) →
       let bound := (s'.ipc.endpointAt k).bound
       s'.threadRef bound.slot.toNat = bound ∧ s'.schedulable bound.slot.toNat = true
 
-/-- The fifth: a thread that is removed, or a slot without a thread, is not made ready and
-not chosen to run; its wait record stays, so that it begins no call, receive, other wait
-or pause and joins no queue; and it gets no call to serve and no context, lent to it or
-of its own lent on. The call that it serves, and with it the context that it borrows, may
-end. -/
-abbrev State.RemovedStayOut (s s' : State) : Prop :=
-  ∀ t < s.threads.length, s.schedulable t = false →
-    (s'.ipc.threadAt t).run = (s.ipc.threadAt t).run ∧ s'.isCurrent t = s.isCurrent t ∧
+/-- Whether thread slot `t` stays out of the scheduler and of every wait in the step from `s`
+to `s'`: its thread is not made ready and not chosen to run; its wait record stays, so that
+it begins no call, receive, other wait or pause; it becomes the receiver of no endpoint and
+joins no queue of calls; and it gets no call to serve and no context, lent to it or of its
+own lent on. The call that it serves, and with it the context that it borrows, may end. -/
+abbrev State.StaysOut (s s' : State) (t : Nat) : Prop :=
+  ((s'.ipc.threadAt t).run = (s.ipc.threadAt t).run ∧ s'.isCurrent t = s.isCurrent t ∧
       s'.waits.waitAt t = s.waits.waitAt t ∧ s'.ipc.waitAt t = s.ipc.waitAt t ∧
-      (s'.ipc.replyAt t).call = (s.ipc.replyAt t).call ∧
-      keptOrNone (s'.ipc.replyAt t).serving (s.ipc.replyAt t).serving = true ∧
-      keptOrNone (s'.ledger.state.recordAt t).source (s.ledger.state.recordAt t).source =
-        true ∧
-      keptOrNone (s'.ledger.lentAt t) (s.ledger.lentAt t) = true
+      (s'.ipc.replyAt t).call = (s.ipc.replyAt t).call) ∧
+    (∀ k < s.endpoints.length,
+      ((s'.ipc.endpointAt k).receiver = some t → (s.ipc.endpointAt k).receiver = some t) ∧
+        (t ∈ s'.ipc.queue k → t ∈ s.ipc.queue k)) ∧
+    keptOrNone (s'.ipc.replyAt t).serving (s.ipc.replyAt t).serving = true ∧
+    keptOrNone (s'.ledger.state.recordAt t).source (s.ledger.state.recordAt t).source = true ∧
+    keptOrNone (s'.ledger.lentAt t) (s.ledger.lentAt t) = true
+
+/-- As for `State.NothingNew`. -/
+instance (s s' : State) (t : Nat) : Decidable (s.StaysOut s' t) := inferInstance
+
+/-- The fifth: a thread that is removed, or a slot without a thread, stays out of the
+scheduler and of every wait. -/
+abbrev State.RemovedStayOut (s s' : State) : Prop :=
+  ∀ t < s.threads.length, s.schedulable t = false → s.StaysOut s' t
 
 /-- The sixth: a notification slot without a notification holds the cleared fields, also
 one whose notification the step has released, and the generation of a slot does not
