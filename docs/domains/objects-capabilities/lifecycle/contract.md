@@ -233,9 +233,9 @@ The slot of every process holds these fields of this page,
 | `first_child`, `last_child` | The ends of the chain of its children, or none | `init` of a child, the reap of a child |
 | `previous_sibling`, `next_sibling` | Its neighbours in the chain of the children of its owner, or none | `init` of the process or of the next child of its owner, the reap of the process or of a neighbour |
 
-`ObjectTable::occupy` and `release` of the objects component leave these
-fields as the release of the earlier occupant cleared them, and `init`
-writes them for the new process.
+`ObjectTable::occupy` and `release` of the objects component do not write
+these fields: the reap clears them in its write set ([Reaping](#reaping)),
+and `init` writes them for the new process.
 
 | From | Entry or event | To | Write set |
 | --- | --- | --- | --- |
@@ -615,7 +615,20 @@ process that it does not own.
   the owner, after `scheduler::requeue` of the current thread when the
   record of the owner is the owner of the context of the current dispatch
   ([admission and release](../../scheduling/budget-ledger/contract.md#admission-and-release));
-  and the unlinking from the chain of the owner.
+  and the unlinking from the chain of the owner. The same write set clears
+  the rows of the two slots in the tables that the kernel root keeps by
+  slot number: of the process slot, the fields of this page and the staging
+  record of the creation component; of the thread slot, its process. The
+  saved context of the thread, which no copy of a write set holds
+  ([check and execute](../creation/contract.md#check-and-execute)), is
+  cleared after the write-back, in the same transition. So the next process
+  of the slot finds nothing staged, whatever the reaped process had staged.
+  The record `Space` was cleared in 6d and the VM head in 6c, and a record
+  of the waits, IPC or scheduler component that names an earlier generation
+  of its slot reads as that of a new thread, so the reap writes none of
+  these. The rows count as the items of the two slots
+  ([records of a slot](../objects/contract.md#object-kinds-and-pools)), so
+  they add none.
 - **Write set.** At most 10 items: the process slot and the thread slot of
   the target and the counts of their two pools; the process slot of the
   owner, with its quota record and the ends of its chain; the thread slot
@@ -914,9 +927,9 @@ the release follows the drains of its step, which have committed; and
 | `fault` | The root; the state | At most 5, as `exit` | As `exit` |
 | `kill`, phase 0 | The lookup; the root; the state; the state of the thread of the target | At most 16: the process slot, and at most 15 for the thread | As `exit` |
 | `kill`, a later call | The lookup; the state | That of `destroy_step`, or nothing for a dead target | Those of `destroy_step` |
-| `destroy_step` | The state and the progress of the target; the descent to the working process; the checks of the entries of the phase | That of the phase, at most 54 ([Destruction](#destruction)) | The plan of the step, if there is one; the transactions of `waits::drain` and the release of phase 2 or 4; the death notifications of a phase 0 in phase 7 |
+| `destroy_step` | The state and the progress of the target; the descent to the working process; the checks of the entries of the phase | That of the phase, at most 54 ([Destruction](#destruction)) | The plan of the step, if there is one; the transactions of `waits::drain` and the release of phase 2 or 4; the death notifications of a phase 0 in phase 7; the clear of the saved context of a child that phase 7 reaps |
 | `acknowledge` | The descent; a plan in flight | At most 2: the process slot, and for a zero plan the VM head of the working process, the write set of `vm::acknowledge` | The next plan, if there is one |
-| `reap` | The lookup; the owner; the state | At most 10 ([Reaping](#reaping)) | Nothing |
+| `reap` | The lookup; the owner; the state | At most 10 ([Reaping](#reaping)) | The clear of the saved context of the thread |
 | `watch` | The bits; the two lookups; the state of the target; a free slot or the registration of the notification | 1: the process slot of the target; for a target that has left Alive, at most 13: the signal and its enqueue | Nothing |
 
 - **Reads that decide the effect.** The state of the target, the state of
@@ -1064,8 +1077,9 @@ The chain of children, `first_child`, `last_child`, `previous_sibling`
 and `next_sibling`, which `init` links in the write set of a creation and
 the reap of this page unlinks, is classified with the staging record of a
 creation in the [State fields](../creation/contract.md#state-fields) of the
-creation contract; this page does not read the staging record. The process
-slot, its owner and its quota record are fields of the
+creation contract; this page does not read the staging record, which its
+reap clears with the process slot ([Reaping](#reaping)). The process slot,
+its owner and its quota record are fields of the
 [objects](../objects/contract.md#state-fields) component; and the record
 `Space`, the ASID allocator and the lower tables of a process those of the
 [address-space](../../memory/address-space/contract.md#state-fields)
@@ -1354,7 +1368,7 @@ replayed here; the count of 47 leaves them out.
 
 | Vector | Page and file | Line | Test | Here | Entry |
 | --- | --- | ---: | --- | --- | --- |
-| `cx-18` | The [context contract](../../boot-platform/context/contract.md#legacy-test-vectors), `src/execution/tests/context.rs` | 267 | `terminal_thread_cannot_resume_reconfigure_or_accept_saved_state` | After an exit and after a fault of P, its thread is removed and never chosen again, so it does not run, and no entry writes its saved context; the prototype's reads, runs, suspensions and configurations of a domain have no counterpart | `exit`, `fault` |
+| `cx-18` | The [context contract](../../boot-platform/context/contract.md#legacy-test-vectors), `src/execution/tests/context.rs` | 267 | `terminal_thread_cannot_resume_reconfigure_or_accept_saved_state` | After an exit and after a fault of P, its thread is removed and never chosen again, so it does not run, and no entry writes its saved context until its reap clears it; the prototype's reads, runs, suspensions and configurations of a domain have no counterpart | `exit`, `fault` |
 | `cx-29` | The context contract, `src/execution/tests/returns.rs` | 250 | `six_register_publication_cannot_modify_terminal_retired_or_reused_domains` | A wait of P that R's kill ends has the outcome `Cancelled`, which writes no result into P's saved context; after R reaps P and creates P2 in its slot, R's capability to P gives `err=StaleReference`, and P2's thread starts from its initial context | `kill`, `reap` |
 | `dying_owner`, in the modules `legacy` and `parallel` | The prototype's `src/objects/tests/activations.rs`, not frozen | 341 | `dying_owner` | The thread of a process that has left Alive was removed in its phase 0 and is in no run queue, so it is never chosen and no entry activates it ([removal](../../scheduling/scheduler/contract.md#blocking-and-readiness)) | `kill`, `exit`, `fault` |
 | `dead_owner`, in the modules `legacy` and `parallel` | The prototype's `src/objects/tests/activations.rs`, not frozen | 345 | `dead_owner` | As `dying_owner`, for a dead process | `kill` |
