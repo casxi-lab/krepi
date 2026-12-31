@@ -337,11 +337,11 @@ The target is to add no item to the boundary:
 The entries of the module have no row of their own in the contract's [open
 obligations](contract.md#open-obligations): beside the two paths of the module,
 which the target closes, its rows are the adapter `krepi_arch::frames::apply`,
-with its file, and the carving of the page pool and the slice of the frame
-metadata, which each board makes. These two stay open beside the target: the
-first is carried by the proof of contexts, user copies and the private VM, the
-second by the proof of the boot and board assembly, the kernel boot and
-initialization code and the unsafe sites, each by release 0.2. The composition
+with its file, and what each board makes: the carving of the page pool and the
+slices of the frame metadata and of the region rows. They stay open beside the
+target: the adapter is carried by the proof of contexts, user copies and the
+private VM, the rest by the proof of the boot and board assembly, the kernel boot
+and initialization code and the unsafe sites, each by release 0.2. The composition
 of the entries into a transition of the dispatch, into the creation of a
 process and into its destruction is an open obligation of those contracts,
 carried by the proof of object lifetimes, waits and sequential composition, by

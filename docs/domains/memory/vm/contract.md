@@ -195,8 +195,8 @@ The adapter `frames` of `krepi-arch`, in `kernel/arch/src/frames.rs`,
 does not follow the subset: it copies bytes of the boot bundle into a frame
 and zeroes a frame with `krepi_arch::mmu::zero_frames` of the
 [page-tables](../page-tables/contract.md#write-plans-and-publication)
-component. The boot wiring, code of the board crates, forms the slice of the
-frame metadata on the pages that it carves. Both are
+component. The boot wiring, code of the board crates, forms the slices of the
+frame metadata and of the region rows on pages that it carves. Both are
 [open obligations](#open-obligations). The prototype's VM controller called
 its backend for each hardware action, which this page replaces by plans;
 its rules are sources of this page ([References](#references)). The source
@@ -1228,8 +1228,8 @@ entries use the write-set buffer that the first composer of a write entry
 lends ([objects](../../objects-capabilities/objects/contract.md#extractability)).
 The other rows below are the adapter that executes the frame plans of this
 page and, in the board crate, the carving of the page pool with its metadata
-and the forming of the slice of that metadata; those of the Raspberry Pi 5
-are added with its boot wiring (planned).
+and the forming of two slices, of that metadata and of the region rows; those
+of the Raspberry Pi 5 are added with its boot wiring (planned).
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |

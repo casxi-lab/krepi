@@ -494,7 +494,7 @@ unsafe fn frame_metadata(range: PhysRange) -> &'static mut [u32] {
 ///
 /// # Panics
 ///
-/// Panics with `region rows unmapped` when `range` has no room for them or the
+/// Panics with `object storage rejected` when `range` has no room for them or the
 /// direct map lacks it.
 ///
 /// # Safety
@@ -507,7 +507,7 @@ pub unsafe fn region_rows(range: PhysRange, count: u32) -> &'static mut [vm::Row
     let count = count as usize;
     let fits = (count * size_of::<vm::Row>()) as u64 <= range.size();
     let address = direct_address(range).filter(|_| fits);
-    let address = address.unwrap_or_else(|| panic!("region rows unmapped"));
+    let address = address.unwrap_or_else(|| panic!("object storage rejected"));
     // SAFETY: as in `frame_metadata`, but that the rows, by the check above, may
     // fill only the start of the range; a page is aligned to more than a row
     // needs, and a row of zeros is valid, in the layout of C.
