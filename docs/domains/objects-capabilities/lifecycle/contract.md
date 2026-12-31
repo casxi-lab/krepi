@@ -30,7 +30,9 @@ release of the ASID and the reset of the lower tables of a process to the
 return of its frames to the [VM](../../memory/vm/contract.md) component.
 This page orders their entries into the destruction of a process. The
 observable behaviour that these rules serve, with its evidence, is in the
-[requirements](requirements.md), the other document of the component.
+[requirements](requirements.md). The [specification](specification.md)
+states these rules in Lean, and the [proof path](proof.md) plans the proof
+of the code against it.
 
 ## Terms
 
@@ -145,13 +147,13 @@ takes no time, since it ends no wait and stops no dispatch.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `lifecycle::WATCH_SLOTS` and `SCAN_BATCH` (planned) | Constants, host-testable | The entries of this page | None | [Death notifications](#death-notifications), [Destruction](#destruction), [Work bounds](#work-bounds) |
-| `lifecycle::init` (planned) | Write entry on the copies of a write set, host-testable | `creation::spawn_commit` (planned), in the write set of the commit of a child process, after `ObjectTable::occupy` of its process slot; `creation::boot_root`, in the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
-| `lifecycle::is_alive` (planned) | Read entry, host-testable | `creation::create_endpoint` (planned), for the process of the thread that a new endpoint binds; `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it is to pass to `ipc` as a value (planned) | None | [States and exit reasons](#states-and-exit-reasons) |
+| `lifecycle::init` (planned) | Write entry on the copies of a write set, host-testable | `creation::spawn_commit`, whose call is planned, in the write set of the commit of a child process, after `ObjectTable::occupy` of its process slot; `creation::boot_root`, whose call is planned, in the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
+| `lifecycle::is_alive` (planned) | Read entry, host-testable | `creation::create_endpoint`, whose call is planned, for the process of the thread that a new endpoint binds; `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it is to pass to `ipc` as a value (planned) | None | [States and exit reasons](#states-and-exit-reasons) |
 | `lifecycle::exit` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `exit` (planned) | `exit` | [Exit](#exit), [The root](#the-root) |
 | `lifecycle::fault` (planned), with the value type `lifecycle::FaultRecord` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a user fault that `address_space::classify` gives (planned); `dispatch::compose_return`, at a saved context that `validate` refuses at a return to EL0 (planned) | None | [Faults](#faults), [The root](#the-root) |
 | `lifecycle::kill` (planned), with the value type `lifecycle::Step` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `kill` (planned), also when the call is executed again | `kill` | [Kill](#kill), [Destruction](#destruction), [The root](#the-root) |
 | `lifecycle::destroy_step` (planned) | Write entry on the copies of a write set, host-testable; one step of the destruction of a process, which gives plans | `kill` of this page, for a target that is dying | None | [Destruction](#destruction), [Children](#children) |
-| `lifecycle::acknowledge` (planned) | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that a step of a destruction gave, with the target of the kill | None | [Destruction](#destruction) |
+| `lifecycle::acknowledge` (planned) | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, whose call is planned, after the architecture crate has executed a plan that a step of a destruction gave, with the target of the kill | None | [Destruction](#destruction) |
 | `lifecycle::reap` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reap` (planned) | `reap` | [Reaping](#reaping) |
 | `lifecycle::query` (planned), with the value type `lifecycle::Status` | Read entry, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `query` (planned) | `query` | [Queries and CPU time](#queries-and-cpu-time) |
 | `lifecycle::watch` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `watch` (planned) | `watch` | [Death notifications](#death-notifications) |
@@ -1268,21 +1270,23 @@ component.
 ## Open obligations
 
 The module `lifecycle` has no `unsafe` code, no assembly and no MMIO, and
-its entries are to be covered by its targets. What each of the entries
-below changes in the state of other components, through the entries of
-those components that it composes, is an effect across components: the
-forced kill of a process across its objects and its reclamation, with the
-revocation of the frames of the VM component, the release of the ASID and
-the reset of the tables. Each composed entry is covered by the targets of
-its own component, and the composition by none; the rows below record it,
-carried by the proof of object lifetimes, waits and sequential
-composition, by release 0.2. The plans that the steps give are executed by
+its entries are those that the [specification](specification.md) of the
+component covers and the planned target `lifecycle` of its
+[proof path](proof.md) is to prove. What each of the entries below changes
+in the state of other components, through the entries of those components
+that it composes, is an effect across components: the forced kill of a
+process across its objects and its reclamation, with the revocation of the
+frames of the VM component, the release of the ASID and the reset of the
+tables. Each composed entry is covered by the targets of its own component,
+and the composition by none; the rows below record it, carried by the proof
+of object lifetimes, waits and sequential composition, by release 0.2. The
+plans that the steps give are executed by
 `krepi_arch::el0::invalidate_asid`, `krepi_arch::mmu::apply` and
 `krepi_arch::frames::apply`, rows of the open obligations of the
 [address-space](../../memory/address-space/contract.md#open-obligations),
 [page-tables](../../memory/page-tables/contract.md#open-obligations) and
-[VM](../../memory/vm/contract.md#open-obligations) contracts, and the
-halt by the fatal path of the boot contract.
+[VM](../../memory/vm/contract.md#open-obligations) contracts, and the halt
+by the fatal path of the boot contract.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
@@ -1381,6 +1385,40 @@ otherwise, and R's `wait` on N, an operation of the
 [waits](../../ipc-waits/waits/contract.md#notifications) component; the
 publication of an exit is the death notification of P.
 
+**The fixtures.** Each test starts from one of seven states, at the time 0,
+after the boot of the root R and the creations that the state names. Unless
+its item says otherwise, a fixture is a table of
+`processes=4 threads=8 endpoints=8 notifications=8` with
+`capability_slots=16 reserved_processes=1 reserved_threads=1`, as the
+fixture of the [creation](../creation/contract.md#legacy-test-vectors)
+contract; P, Q and Q1 to Q4 have the image, the segments and the shares of
+its P, but for a share of notifications of 1 where they create one. The
+masks of their two fixed slots hold every right of the kind. Their classes,
+ceilings and amounts are those that the vector notation of the
+[specification](specification.md) fixes; no expected output depends on
+them.
+
+- `root`: R, and the notification N that R created into R[4], `4@1`.
+- `child`: R and its child P, in R[2], `2@1`, with its thread in R[3],
+  `3@1`.
+- `notified`: `child`, with N in R[4], `4@1`.
+- `peer`: `notified`, with Q, a second child of R, in R[5], `5@1`, its
+  thread in R[6], `6@1`, and a notification M that Q created into Q[2],
+  `2@1`.
+- `single`: `child` with `processes=2`, so that P takes the whole limit of
+  child processes of R.
+- `crowd`: `notified` with `processes=8`, and four more children of R, Q1
+  to Q4, each with a notification of its own in its slot 2, `2@1`, and a
+  capability to P with OBSERVE in its slot 3, `3@1`.
+- `abi`: the fixture of the tests of `src/abi/tests/` of the
+  [dispatch](../../runtime-sdk/dispatch/contract.md#legacy-test-vectors)
+  contract, with `capability_slots=8`.
+
+A further capability that a row gives to a process is written into its
+table by the test. P2, a child that a test lets R create after P, takes
+R[5] and R[6], `5@1` and `6@1`, since R[2] and R[3] still hold the
+capabilities to P and its thread.
+
 **Notation.** Times are decimal ticks of the virtual counter. "P exits with
 c" is `exit(c)` by the thread of P; "R kills P" is `kill` by R through its
 capability to P, called again until it gives its result; "R reaps P" is
@@ -1389,8 +1427,20 @@ capability to P, called again until it gives its result; "R reaps P" is
 entries the row names. "The query" of a process is `query` with the
 selector 0 through R's capability to it, and its results are written
 `state=<s> reason=<r> code=<c>` with the names of
-[Queries and CPU time](#queries-and-cpu-time), its CPU time left out.
-"Changes nothing" means that every field of the kernel state is as before.
+[Queries and CPU time](#queries-and-cpu-time) and the code in decimal, its
+CPU time left out. "Changes nothing" means that every field of the kernel
+state is as before. A handle is written `<slot>@<generation>`, and `R[s]`
+is slot $s$ of the table of R. An execution that gives no result has
+another output: `ends` for an `exit` and a `fault`, also when the process
+had left Alive before and nothing changes; `again` for a single execution
+of the call of a kill that ends with `Again`, and for an `acknowledge` that
+ends its step; `plan=<plan>` for an execution of a kill, or an
+`acknowledge`, that gives a plan which the test holds; and `blocks` for a
+wait that blocks. A query leaves out the reason and the code when the
+reason is none and the code is 0, so that of an alive process gives
+`state=Alive`. The names of the plans, of the values that a line reads and
+of the writes of a test are those of the vector notation of the
+[specification](specification.md).
 
 **Behaviour changes.** The rules of
 [Current deviations](#current-deviations) change these vectors:
@@ -1436,7 +1486,7 @@ selector 0 through R's capability to it, and its results are written
 | Vector | Line | Test | Prototype | Expected output |
 | --- | ---: | --- | --- | --- |
 | `joins-1` | 14 | `publication_reads_the_actual_first_exit_after_quiescence` | With a record of the target and a wait of the waiter: the observation is none; `publish` at 1 is `err=InvalidState`; after the target is activated, exits with 37 and is terminated, `publish` at 1 is `err=InvalidState` and the time of the registry is 0; after its quiescence, `publish` at 1 gives `Exited(37)`, a second `publish` at 2 is `err=AlreadyPublished`, and the take of the wait gives `Exited(Exited(37))` | R watches P with N, `ok`, and waits on N, which blocks; P exits with 37: R's wait ends with the bits 1; R kills P, `ok`, and the query gives `state=Dead reason=Exited code=37`; R's next wait on N, with a deadline later than the kill, times out at that deadline, since the death notification is made once |
-| `joins-2` | 42 | `exit_observation_and_late_join_survive_target_reap` | After the target exits with -9, the record is published at 2 and the target reaped: its handle is `err=StaleHandle`, the observation gives `Exited(-9)`, and a wait begun at 3 with the deadline 0 takes `Exited(Exited(-9))` at once; after the release of the record at 4, 0 records and 0 waits remain | P exits with `0xfffffff7`, the 32 bits of -9: the query gives `state=Dying reason=Exited code=0xfffffff7`; R kills and reaps P; then R's query and watch of P are each `err=StaleReference`. The record of an exit does not outlive the reap: the service that reaps a process reads it before |
+| `joins-2` | 42 | `exit_observation_and_late_join_survive_target_reap` | After the target exits with -9, the record is published at 2 and the target reaped: its handle is `err=StaleHandle`, the observation gives `Exited(-9)`, and a wait begun at 3 with the deadline 0 takes `Exited(Exited(-9))` at once; after the release of the record at 4, 0 records and 0 waits remain | P exits with 4294967287, `0xfffffff7`, the 32 bits of -9: the query gives `state=Dying reason=Exited code=4294967287`; R kills and reaps P; then R's query and watch of P are each `err=StaleReference`. The record of an exit does not outlive the reap: the service that reaps a process reads it before |
 | `joins-3` | 65 | `terminated_target_reports_its_stored_reason` | With a wait on the record of the target, a termination and then an exit with 8: `publish` gives `Terminated`, and the take of the wait `Exited(Terminated)` | R watches P with N and waits on N; Q, holding a capability to P with CONTROL that R derived, kills P: R's wait ends with the bits 1, and the query gives `reason=Killed code=0`. The later exit has no case: P's thread was removed at the kill |
 | `joins-4` | 83 | `pending_wait_does_not_change_execution_metadata` | A wait with the deadline 10 begun at 0: its result is none, its take is `err=WaitInProgress`, the waiter is Ready, and the snapshot of the object pool is unchanged | R's watch of P, alive, writes only the registration in P's process slot: the query of P and the states of P's and R's threads are as before. The join wait and its take have no case |
 | `joins-5` | 99 | `timeout_at_equality_wins_pending_exit_publication` | A wait with the deadline 10; the target exits with 3; `publish` at 10 gives `Exited(3)`; the take gives `TimedOut`; the observation gives `Exited(3)` | R watches P with N and waits on N with the deadline 10; P exits with 3 in a transition at 10: the expiry settles R's wait with `Timeout` first, and the bit of the death notification stays in N's word for R's next wait; the query gives `reason=Exited code=3` |
