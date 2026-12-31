@@ -562,6 +562,20 @@ def endsWithin (s s' : State) (w u : Nat) : Prop :=
       Waits.isOk (x.context.validate s.bounds) = true →
         x'.results = some ⟨x.wait.form, Waits.Results.only .peerClosed⟩)
 
+/-- Whether every queue of `s'` is the one of `s` without the threads whose wait has ended, in its
+order: the waiter queue and the direct queue of each notification, the deadline table, and the calls
+and the receiver of each endpoint. So a thread that waits no more is in none of them, and one that
+waits on keeps its place (the waits contract, `Wait records`, Completion; the IPC contract,
+`Endpoint queues`). -/
+def queuesWithin (s s' : State) : Prop :=
+  let waitsOn (u : Nat) : Bool := (s'.waits.waitAt u).kind == (s.waits.waitAt u).kind
+  s'.waits.queue .deadlines = (s.waits.queue .deadlines).filter waitsOn ∧
+    (∀ k < s.table.capacity .notification,
+      s'.waits.queue (.waiters k) = (s.waits.queue (.waiters k)).filter waitsOn ∧
+        s'.waits.queue (.direct k) = (s.waits.queue (.direct k)).filter waitsOn) ∧
+    ∀ k < s.table.capacity .endpoint, s'.ipc.queue k = (s.ipc.queue k).filter waitsOn ∧
+      (s'.ipc.endpointAt k).receiver = (s.ipc.endpointAt k).receiver.filter waitsOn
+
 /-- What `exit`, `fault`, `kill` and `destroy_step` may write from `s` to `s'` when they act on the
 process of slot `w`, the one that they end or the one that the descent reaches (`Destruction`, the
 write sets of its table):
@@ -580,6 +594,7 @@ write sets of its table):
   `Revocation at process destruction`);
 - the steps of the phases 1, 6 and 8 leave the threads, the waits, the endpoints, the notifications
   and the deadlines;
+- every queue is the one from before without the threads whose wait has ended (`queuesWithin`);
 - every thread but its own is within `threadWithin`, and a wait of it that ends is within
   `endsWithin`. -/
 def stepWithin (s s' : State) (w : Nat) : Prop :=
@@ -601,6 +616,7 @@ def stepWithin (s s' : State) (w : Nat) : Prop :=
         s'.occupied .endpoint k = false → s'.ipc.endpointAt k = .cleared) ∧
       (∀ k < s.table.capacity .endpoint, s'.occupied .endpoint k = true →
         (s'.ipc.endpointAt k).bound = (s.ipc.endpointAt k).bound) ∧
+      queuesWithin s s' ∧
       (g = 1 ∨ 6 ≤ g → s'.threads = s.threads ∧ s'.waiting = s.waiting ∧
         s'.endpoints = s.endpoints ∧ s'.notifications = s.notifications ∧
         s'.deadlines = s.deadlines) ∧
