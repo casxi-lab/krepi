@@ -132,13 +132,13 @@ mod image {
     /// Takes one interrupt of the pins of RP1 and leaves the link at its
     /// baseline.
     fn use_rp1(link: Rp1, inta: Inta) -> Result<(), Failure> {
-        let intid = inta.intid;
+        let (intid, slot) = (inta.intid, &raw mut REGISTERS);
         // SAFETY: `link` and `inta` are those that the hand-over found in the
         // tree, whose windows it mapped as Device memory at their addresses,
         // with the caches on. This function runs once, so nothing else uses
         // the registers or refers to `REGISTERS`, and only with IRQs masked:
         // `Test::serve` runs in the dispatch.
-        let registers = unsafe { (*(&raw mut REGISTERS)).insert(Registers::new(link, inta)) };
+        let registers = unsafe { (*slot).insert(Registers::new(link, inta)) };
         let mut rp1 = pcie::open(registers)?;
         let (interrupts, pins) = match prepare(&mut rp1, intid) {
             Ok(prepared) => prepared,
@@ -151,12 +151,12 @@ mod image {
             found: None,
         };
         // SAFETY: IRQs are masked, and nothing refers to `TEST`.
-        unsafe { *(&raw mut TEST) = Some(test) };
+        unsafe { TEST = Some(test) };
         // GPIO17 was driven with IRQs masked, so that the registers of RP1
         // have one user at a time: the interrupt is pending here.
         let count = interrupts::wait_shared(deadline());
         // SAFETY: IRQs are masked again, so the dispatch does not use `TEST`.
-        let mut test = unsafe { (*(&raw mut TEST)).take() }.expect("the test");
+        let mut test = unsafe { (&raw mut TEST).replace(None) }.expect("the test");
         match test.finish(count, &pins) {
             Ok(()) => test.rp1.close(),
             Err(error) => Err(give_up(test.rp1, error)),
@@ -258,10 +258,11 @@ mod image {
         if frame.vector != IRQ {
             uart10::report_fatal(frame)
         }
+        let slot = &raw mut TEST;
         // SAFETY: an IRQ arrives only while `interrupts::wait` or
         // `interrupts::wait_shared` has IRQs unmasked, when `kernel_main` holds
         // no reference to `TEST`, and none nests.
-        let test = unsafe { (*(&raw mut TEST)).as_mut() };
+        let test = unsafe { (*slot).as_mut() };
         match test {
             None => interrupts::handle(),
             Some(test) => interrupts::handle_shared(test.intid, || test.found = Some(test.serve())),
