@@ -270,7 +270,14 @@ mod image {
         // tree reserves for it, never the image. `pcie::device::start` runs
         // once, with the MMU off and the tree of the firmware, and gives RP1,
         // the only device that it brings up, no way to memory at any time.
-        unsafe { wire(dtb, |resources, tree| pcie::device::start(resources, tree)) }
+        unsafe {
+            wire(dtb, |resources, tree| {
+                // The image uses no device of RP1, so it goes on without the
+                // link and maps none of its windows.
+                pcie::device::start(resources, tree);
+                []
+            })
+        }
     }
 
     /// The storage of the object table that the boot carves for the default

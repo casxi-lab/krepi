@@ -155,10 +155,11 @@ pub struct Wired {
 /// slice of the tree and parses it; writes its resources, with the boot
 /// memory of the hand-over profile and the boot memory map of all its RAM;
 /// calls `devices` with them and the tree, for the devices that the image
-/// brings up while the MMU is off; reads the physical address size of the CPU; executes the plans of
-/// `kernel_map` with the layout of the image, the tree, UART10 and the
-/// GIC-400 and of `direct_map` with the boot memory map on the two kernel
-/// table sets; invalidates the whole image in the caches, from
+/// brings up while the MMU is off; reads the physical address size of the
+/// CPU; executes the plans of `kernel_map` with the layout of the image, the
+/// tree, UART10, the GIC-400 and the windows that `devices` returned, at most
+/// [`DEVICE_WINDOWS`], and of `direct_map` with the boot memory map on the two
+/// kernel table sets; invalidates the whole image in the caches, from
 /// `__text_start` to `__image_end`, within [`IMAGE_WINDOW`]; and turns the
 /// MMU on with the caches on. It is a call of its own, so that its frame
 /// leaves the stack before the boot goes on.
@@ -189,7 +190,10 @@ pub struct Wired {
 /// would lose or keep such a write.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 #[inline(never)]
-pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> Wired {
+pub unsafe fn wire<W: AsRef<[Span]>>(
+    dtb: u64,
+    devices: impl FnOnce(&mut Resources, Fdt<'_>) -> W,
+) -> Wired {
     // The link script defines these symbols; only their addresses are read.
     unsafe extern "C" {
         static __text_start: u8;
@@ -225,7 +229,7 @@ pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> W
     // or has existed. The resources are written here, `devices` may add to
     // them through this reference, and after it they are only read.
     let resources = store_resources(unsafe { &mut *slot }, fdt, dtb, image.span());
-    devices(resources, fdt);
+    let others = devices(resources, fdt);
     let resources: &'static Resources = resources;
     let Some(bits) = mmu::physical_width() else {
         panic!("unsupported physical address size")
@@ -235,8 +239,8 @@ pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> W
         panic!("Pi 5 resources rejected")
     };
     let guards = [image.stack_guard];
-    let devices = device_windows(&resources.devices);
-    let layout = mmu::layout(&image, tree_pages, &devices, &guards);
+    let (devices, count) = device_windows(&resources.devices, others.as_ref());
+    let layout = mmu::layout(&image, tree_pages, &devices[..count], &guards);
     let Ok(layout) = layout.inspect_err(|error| report("layout", error)) else {
         panic!("kernel tables rejected")
     };
@@ -317,25 +321,35 @@ pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> W
 /// `x0` in 16 hexadecimal digits, for `size` the refused `totalsize` in
 /// decimal, and for `tree-pages` `None`, the missing span of the tree.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-pub(crate) fn report(step: &str, error: &dyn Debug) {
+pub fn report(step: &str, error: &dyn Debug) {
     uart10::print(format_args!(
         "CASXI_HANDOVER_FAIL step={step} error={error:?}\n"
     ));
 }
 
-/// The windows of the devices that the lower kernel set maps: UART10, and
-/// the distributor and the CPU interface of the GIC-400 as one window.
+/// The most windows that the devices of an image add to those of UART10 and
+/// the GIC-400; with the parts of the image and the tree they fit a layout.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-fn device_windows(devices: &Devices) -> [Span; 2] {
+pub const DEVICE_WINDOWS: usize = 8;
+
+/// The windows of the devices that the lower kernel set maps, and their
+/// number: UART10, the distributor and the CPU interface of the GIC-400 as
+/// one window, and `others`.
+///
+/// # Panics
+///
+/// Panics when `others` has more than [`DEVICE_WINDOWS`] windows.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+fn device_windows(devices: &Devices, others: &[Span]) -> ([Span; 2 + DEVICE_WINDOWS], usize) {
     let regions = devices.regions();
     let (distributor, interface) = (regions[1], regions[2]);
-    [
-        devices.uart(),
-        Span {
-            start: distributor.start,
-            size: interface.start + interface.size - distributor.start,
-        },
-    ]
+    let mut windows = [devices.uart(); 2 + DEVICE_WINDOWS];
+    windows[1] = Span {
+        start: distributor.start,
+        size: interface.start + interface.size - distributor.start,
+    };
+    windows[2..][..others.len()].copy_from_slice(others);
+    (windows, 2 + others.len())
 }
 
 /// The tree at `dtb`: the slice of its 40-byte header, then of its

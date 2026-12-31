@@ -4,7 +4,7 @@
 
 extern crate std;
 
-mod model;
+pub(crate) mod model;
 
 use std::string::{String, ToString};
 use std::vec::Vec;

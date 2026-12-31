@@ -309,3 +309,71 @@ values = [
   { field = "region_tables", line = '^CASXI_ALLOCATION name=region-tables pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
   { field = "write_sets", line = '^CASXI_ALLOCATION name=write-sets pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
 ]
+
+# The Raspberry Pi 5 test build of an interrupt of RP1 of the image artifact
+# of a CI run, with the config.txt of its board crate: three cold boots from
+# the network. It needs the wire of the bench between GPIO17 and GPIO27.
+# Each cold boot writes the boot record with the build-id, the start record
+# and the records of the link, which has to come up as for the default image.
+# With the MMU and the caches on it opens the window on RP1 again, takes its
+# interrupts with every source disabled and the message interrupts off, and
+# drives GPIO17 high once. The interrupt record then says that the shared
+# line, 261, was taken once; that source 0, the pins, was raised, whatever
+# the sources that krepi does not own do, was the only one enabled and was
+# the only one that the demultiplexing gave; and that GPIO27 alone raised it,
+# with GPIO17 and GPIO27 high. After it no source is enabled, the baseline
+# holds once more and the resumption record ends the run. The values record
+# the build-id, the link and the interrupt. A run in which no interrupt came
+# writes the count 0 and the registers as they were, and does not pass.
+[[entries]]
+name = "pi5-rp1"
+image = "pi5-rp1"
+build = "test"
+config_txt = "kernel/boards/pi5/config.txt"
+kernel_name = "krepi-pi5.img"
+cold_boots = 3
+boot_timeout_ms = 60000
+end = { marker = "resumed" }
+sends = false
+markers = [
+  { name = "boot", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=[0-9a-f]{40}$' },
+  { name = "test", line = '^CASXI_TEST image=pi5-rp1$' },
+  { name = "pcie_firmware", line = '^CASXI_PCIE_FIRMWARE reset=0x[0-9a-f]{8}( [0-9a-f]{4}=0x[0-9a-f]{8}){16} outbound=0x[0-9a-f]{8}(,0x[0-9a-f]{8}){19} inbound=0x[0-9a-f]{8}(,0x[0-9a-f]{8}){19}$' },
+  { name = "pcie_link", line = '^CASXI_PCIE_LINK reset=0x[0-9a-f]{8} calibration=0x[0-9a-f]{8} status=0x[0-9a-f]{6}b[0-9a-f] link=0x[0-9a-f][048c]42 control=0x[0-9a-f]{8} speed=2 width=4$' },
+  { name = "rp1_bars", line = '^CASXI_RP1_BARS id=0x00011de4 class=0x[0-9a-f]{8} header=0x[0-9a-f]{8} command=0x[0-9a-f]{4} bars=0x[0-9a-f]{8}(,0x[0-9a-f]{8}){5}$' },
+  { name = "pcie_baseline", line = '^CASXI_CHECK name=pcie-baseline failures=0x0{16}$' },
+  { name = "rp1_sysinfo", line = '^CASXI_RP1_SYSINFO chip=0x20001927 platform=0x[0-9a-f]{7}[26ae] masks=0xffffc000,0xffc00000,0xffff0000(,0x0{8}){3}$' },
+  { name = "open", line = '^CASXI_PCIE_STAGE name=Open$' },
+  { name = "interrupts", line = '^CASXI_PCIE_STAGE name=Interrupts$' },
+  { name = "rp1_irq", line = '^CASXI_RP1_IRQ intid=261 count=1 raw=0x[0-9a-f]{7}[13579bdf],0x[0-9a-f]{8} enabled=0x0{15}1 sources=0x0{15}1 raised=0x08000000 levels=0x[0-9a-f][89a-f][0-9a-f][2367abef][0-9a-f]{4}$' },
+  { name = "rp1_sources", line = '^CASXI_CHECK name=rp1-sources failures=0x0{16}$' },
+  { name = "resumed", line = '^CASXI_RESUMED$' },
+]
+expect = [
+  { marker = "board.network_boot", min = 1 },
+  { marker = "board.sd_boot", count = 0 },
+  { marker = "board.recovery", count = 0 },
+  { marker = "board.eeprom_write", count = 0 },
+  { marker = "board.eeprom_updated", count = 0 },
+  { marker = "boot", count = 1 },
+  { marker = "test", count = 1 },
+  { marker = "pcie_firmware", count = 1 },
+  { marker = "pcie_link", count = 1 },
+  { marker = "rp1_bars", count = 1 },
+  { marker = "pcie_baseline", count = 3 },
+  { marker = "rp1_sysinfo", count = 1 },
+  { marker = "open", count = 1 },
+  { marker = "interrupts", count = 1 },
+  { marker = "rp1_irq", count = 1 },
+  { marker = "rp1_sources", count = 1 },
+  { marker = "resumed", count = 1 },
+]
+order = [
+  { markers = ["board.os_start", "boot", "test", "pcie_firmware", "pcie_link", "rp1_bars", "pcie_baseline", "rp1_sysinfo", "open", "interrupts", "rp1_irq", "rp1_sources", "resumed"] },
+]
+forbid = [{ line = '^CASXI_(PANIC|EXCEPTION|UART_FAIL|HALTED|GIC_ACTIVE|HANDOVER_FAIL|PCIE_FAIL)' }]
+values = [
+  { field = "build", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=(?P<value>[0-9a-f]{40})$' },
+  { field = "pcie_link", line = '^CASXI_PCIE_LINK (?P<value>.+)$' },
+  { field = "rp1_irq", line = '^CASXI_RP1_IRQ (?P<value>.+)$' },
+]

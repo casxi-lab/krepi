@@ -29,13 +29,16 @@ mod baseline;
 pub mod device;
 mod endpoint;
 mod host;
+mod opened;
 mod phy;
 mod records;
 mod registers;
 mod sysinfo;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
+
+pub use opened::{Opened, open};
 
 use registers::{
     BRIDGE_MEMORY, BUSES, COMMAND, CONTROL, HARD_DEBUG, ID, INBOUND_WINDOWS, LINK, MISC_CONTROL,
@@ -54,9 +57,19 @@ pub enum Block {
     Rescal,
     /// The first page of the peripherals of RP1, behind the link.
     Sysinfo,
+    /// The first bank of the GPIO controller of RP1: the control and the
+    /// interrupts of its pins.
+    GpioIo,
+    /// The same bank: the levels and the output enables of its pins.
+    GpioRio,
+    /// The same bank: the pads of its pins.
+    GpioPads,
+    /// The interrupt registers of RP1.
+    Interrupts,
 }
 
-/// The steps, in their order; `Contain` follows a step that failed.
+/// The steps, in their order; `Contain` follows a step that failed, and
+/// [`open`] starts the two before it, after which `Close` follows again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
     /// Reads what the firmware left and checks that it is a link at rest.
@@ -80,6 +93,11 @@ pub enum Stage {
     Sysinfo,
     /// Sets the baseline again and checks it.
     Close,
+    /// Opens the window on the peripherals of RP1 again, up to its interrupt
+    /// registers.
+    Open,
+    /// Uses an interrupt of RP1.
+    Interrupts,
     /// Holds RP1 in reset and closes the windows after a failure.
     Contain,
 }
@@ -109,6 +127,14 @@ pub enum Error {
     Chip,
     /// The hand-over baseline does not hold.
     Baseline,
+    /// A message interrupt of RP1 is on, or its capabilities are not those
+    /// of RP1.
+    MessageInterrupts,
+    /// An interrupt source of RP1 is enabled or raised and should not be, or
+    /// another one than expected interrupted.
+    Source,
+    /// The two pins of a test build are not at rest.
+    Pins,
     /// An SError was pending before the first step.
     InheritedSystemError,
     /// An SError became pending in a step.
@@ -300,41 +326,46 @@ struct Session<'a, T> {
 /// windows are closed, as far as the registers still answer.
 #[inline(never)]
 pub fn bring_up(io: &mut impl Io) -> Result<(), Failure> {
-    let mut session = Session {
-        io,
-        stage: Stage::Firmware,
-        touched: false,
-        calibrating: false,
-        last: None,
-    };
-    let Err(error) = session.run() else {
-        return Ok(());
-    };
-    let mut failure = Failure {
-        stage: session.stage,
-        error,
-        recovery: Recovery::Untouched,
-        observation: session.last,
-    };
-    // Recorded first: an access of the containment may never return.
-    let record = Record::Failure(failure.stage, error, failure.observation);
-    session.io.record(&record);
-    if session.touched {
-        let held = session.contain().is_ok();
-        let system_error = session.io.system_error_pending();
-        session
-            .io
-            .record(&Record::Containment { held, system_error });
-        failure.recovery = if held && !system_error {
-            Recovery::HeldInReset
-        } else {
-            Recovery::Failed
-        };
-    }
-    Err(failure)
+    let mut session = Session::new(io, Stage::Firmware);
+    session.run().map_err(|error| session.fail(error))
 }
 
-impl<T: Io> Session<'_, T> {
+impl<'a, T: Io> Session<'a, T> {
+    fn new(io: &'a mut T, stage: Stage) -> Session<'a, T> {
+        Session {
+            io,
+            stage,
+            touched: false,
+            calibrating: false,
+            last: None,
+        }
+    }
+
+    /// Ends the run in its step after `error`: records it and, once a
+    /// register was written, contains the link.
+    fn fail(&mut self, error: Error) -> Failure {
+        let mut failure = Failure {
+            stage: self.stage,
+            error,
+            recovery: Recovery::Untouched,
+            observation: self.last,
+        };
+        // Recorded first: an access of the containment may never return.
+        let record = Record::Failure(failure.stage, error, failure.observation);
+        self.io.record(&record);
+        if self.touched {
+            let held = self.contain().is_ok();
+            let system_error = self.io.system_error_pending();
+            self.io.record(&Record::Containment { held, system_error });
+            failure.recovery = if held && !system_error {
+                Recovery::HeldInReset
+            } else {
+                Recovery::Failed
+            };
+        }
+        failure
+    }
+
     fn run(&mut self) -> Result<(), Error> {
         if self.io.system_error_pending() {
             return Err(Error::InheritedSystemError);

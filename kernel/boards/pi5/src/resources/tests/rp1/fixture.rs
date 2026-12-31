@@ -13,6 +13,12 @@ struct Node {
     properties: Vec<(&'static str, Vec<u8>)>,
 }
 
+/// The lines INTA to INTD of the link at the GIC-400, whose `phandle` is 1.
+pub const INTERRUPT_MAP: [u32; 32] = [
+    0, 0, 0, 1, 1, 0, 229, 4, 0, 0, 0, 2, 1, 0, 230, 4, 0, 0, 0, 3, 1, 0, 231, 4, 0, 0, 0, 4, 1, 0,
+    232, 4,
+];
+
 /// The nodes of the tree, each before its children.
 pub struct Fixture(Vec<Node>);
 
@@ -114,6 +120,9 @@ impl Fixture {
                 ),
                 ("interrupt-parent", &[1]),
                 ("interrupts", &[0, 233, 4, 0, 234, 4]),
+                ("#interrupt-cells", &[1]),
+                ("interrupt-map-mask", &[0, 0, 0, 7]),
+                ("interrupt-map", &INTERRUPT_MAP),
                 ("resets", &[4, 5, 44]),
             ],
         );

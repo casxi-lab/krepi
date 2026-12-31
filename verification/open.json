@@ -763,7 +763,7 @@
       "contract": "docs/domains/boot-platform/boot/contract.md"
     },
     {
-      "item": "kernel/boards/pi5/src/interrupts.rs#wait",
+      "item": "kernel/boards/pi5/src/interrupts.rs#unmask_until",
       "kind": "unsafe",
       "verified_state": "neither",
       "carrier": "The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites",
@@ -859,6 +859,14 @@
       "contract": "docs/domains/boot-platform/pcie-rp1/contract.md"
     },
     {
+      "item": "kernel/boards/pi5/src/pcie/device.rs#Registers::new",
+      "kind": "unsafe",
+      "verified_state": "neither",
+      "carrier": "The proof of device authority and IRQ routing",
+      "stage": "0.2",
+      "contract": "docs/domains/boot-platform/pcie-rp1/contract.md"
+    },
+    {
       "item": "kernel/boards/pi5/src/pcie/device.rs#Registers::read",
       "kind": "mmio",
       "verified_state": "neither",
@@ -892,6 +900,14 @@
     },
     {
       "item": "kernel/boards/pi5/src/resources/rp1.rs",
+      "kind": "code",
+      "verified_state": "neither",
+      "carrier": "The proof of device authority and IRQ routing",
+      "stage": "0.2",
+      "contract": "docs/domains/boot-platform/pcie-rp1/contract.md"
+    },
+    {
+      "item": "kernel/boards/pi5/src/rp1_interrupts.rs",
       "kind": "code",
       "verified_state": "neither",
       "carrier": "The proof of device authority and IRQ routing",

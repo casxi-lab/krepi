@@ -37,9 +37,10 @@
 //! and `krepi-pi5-elf`, the ELF itself, `krepi-pi5.elf`, whose symbols, line
 //! tables and build-id a fault is resolved with; then `pi5-test`, the flat
 //! test build, `pi5-test.img`, and `pi5-test-elf`, its ELF, `pi5-test.elf`;
-//! last `pi5-object-table` and `pi5-object-table-elf`, the test build of the
-//! object table, in `pi5-object-table.img` and `pi5-object-table.elf`. A
-//! downstream job takes each image with the digest that the record gives, as
+//! `pi5-object-table` and `pi5-object-table-elf`, the test build of the
+//! object table, in `pi5-object-table.img` and `pi5-object-table.elf`; last
+//! `pi5-rp1` and `pi5-rp1-elf`, the test build of an interrupt of RP1, in
+//! `pi5-rp1.img` and `pi5-rp1.elf`. A downstream job takes each image with the digest that the record gives, as
 //! `cargo xtask suite --images` does, and a board run takes a flat image.
 
 use std::fs;
@@ -208,11 +209,33 @@ pub const PI5_OBJECT_TABLE_ELF: Source = Source {
     },
 };
 
+/// The flat Raspberry Pi 5 test build of an interrupt of RP1.
+pub const PI5_RP1: Source = Source {
+    name: "pi5-rp1",
+    file: "pi5-rp1.img",
+    origin: Origin::Board {
+        package: "krepi-pi5",
+        target: Target::Example("pi5-rp1"),
+        form: Form::Flat,
+    },
+};
+
+/// The ELF of the Raspberry Pi 5 test build of an interrupt of RP1.
+pub const PI5_RP1_ELF: Source = Source {
+    name: "pi5-rp1-elf",
+    file: "pi5-rp1.elf",
+    origin: Origin::Board {
+        package: "krepi-pi5",
+        target: Target::Example("pi5-rp1"),
+        form: Form::Elf,
+    },
+};
+
 /// Every image source, in the order of the record: the test image, then the
 /// default image and the test images of the QEMU boot suite in the order of
 /// its cases, then the flat image and the ELF of the Raspberry Pi 5 default
 /// image and those of its test builds.
-pub const SOURCES: [Source; 31] = [
+pub const SOURCES: [Source; 33] = [
     TEST_ELF,
     Source::kernel("krepi-qemu-virt", "krepi-qemu-virt.elf"),
     Source::kernel("el1-brk", "el1-brk.elf"),
@@ -244,6 +267,8 @@ pub const SOURCES: [Source; 31] = [
     PI5_TEST_ELF,
     PI5_OBJECT_TABLE,
     PI5_OBJECT_TABLE_ELF,
+    PI5_RP1,
+    PI5_RP1_ELF,
 ];
 
 /// The source named `name`, if there is one.
@@ -742,7 +767,8 @@ mod tests {
             ["krepi-pi5", "krepi-pi5-elf", "pi5-test", "pi5-test-elf"]
         );
         let object_table = ["pi5-object-table", "pi5-object-table-elf"];
-        assert_eq!(names[qemu + 4..], object_table);
+        assert_eq!(names[qemu + 4..qemu + 6], object_table);
+        assert_eq!(names[qemu + 6..], ["pi5-rp1", "pi5-rp1-elf"]);
     }
 
     /// The forms of the board target `target` of `krepi-pi5` among the
@@ -819,6 +845,18 @@ mod tests {
         assert_eq!(forms(target), files);
         let command = board_command("krepi-pi5", target);
         assert_eq!(command[1..], board_arguments("--example", name));
+    }
+
+    #[test]
+    fn the_pi5_rp1_build_is_written_flat_and_as_its_elf() {
+        let target = Target::Example("pi5-rp1");
+        let files = [
+            ("pi5-rp1", "pi5-rp1.img", Form::Flat),
+            ("pi5-rp1-elf", "pi5-rp1.elf", Form::Elf),
+        ];
+        assert_eq!(forms(target), files);
+        let command = board_command("krepi-pi5", target);
+        assert_eq!(command[1..], board_arguments("--example", "pi5-rp1"));
     }
 
     /// The flat image of the test image holds its two load segments from

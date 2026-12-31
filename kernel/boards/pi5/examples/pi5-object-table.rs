@@ -96,7 +96,7 @@ mod image {
         // The firmware writes only the regions that the tree reserves for it,
         // never the image, and the image brings up no device before the MMU
         // is on.
-        let wired = unsafe { handover::wire(dtb, |_, _| {}) };
+        let wired = unsafe { handover::wire(dtb, |_, _| []) };
         write_map(&wired);
         let record = DEFAULT_CAPACITIES;
         // SAFETY: the build calls the wiring once, on CPU 0, right after the

@@ -138,9 +138,9 @@ back, and the forms of the records.
 
 ## Not carried over
 
-- The GPIO loopback, polled and with an interrupt, of `link/mmio/gpio.rs`,
-  `src/platform/rp1/gpio/` and `src/drivers/rp1/interrupt.rs`: the bring-up
-  drives no device of RP1.
+- The polled GPIO loopback of `link/mmio/gpio.rs` and
+  `src/platform/rp1/gpio/`; the one with an interrupt is in
+  [rp1_interrupts](rp1_interrupts.md).
 - The access rules of a driver at EL0 and its admission,
   `src/drivers/rp1/` but the baseline: device authority belongs to the
   devices and DMA domain.

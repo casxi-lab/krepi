@@ -7,6 +7,7 @@ destination:
 treatment: ported
 features:
   - krepi.platform.pi5-boot
+  - krepi.platform.pi5-pcie
 ---
 
 # Porting record: kernel/boards/pi5/src/interrupts.rs
@@ -64,6 +65,11 @@ classifies it.
   two atomics with a plain load and store, as only it writes them, with
   every exception masked, in place of the legacy statistics; it returns
   which of the three it was, `Interrupt`.
+- **Shared line.** `handle_shared` takes the order of the INTA interrupt of
+  RP1 in the legacy `handle_local`, disabled at the distributor before its
+  end, and `wait_shared` waits for it; its count is apart from that of the
+  other interrupts. The device is served between the two steps, where the
+  legacy handler only noted the interrupt for its route.
 - **Annotations.** The line `//! Feature: krepi.platform.pi5-boot` takes
   the place of the legacy annotation `system.platform.physical-entry`.
 
@@ -93,10 +99,10 @@ bare-metal target.
   initialization once and its access with IRQs masked, which comes with
   CPU-local state.
 - The statistics with `snapshot`, which served the serial diagnostics.
-- The routing of a device interrupt, the INTA interrupt of RP1, with
-  `rp1_configure`, `rp1_enable`, `rp1_mask` and `rp1_drain`, which comes
-  with the PCIe link to RP1, and `device_idle` with `Idle`, which come with
-  the routing of interrupts to EL0 drivers.
+- `rp1_configure`, `rp1_enable`, `rp1_mask` and `rp1_drain`, for which the
+  functions of [gic](gic.md) on a shared peripheral interrupt stand, and the
+  route of the interrupt and `device_idle` with `Idle`, which come with the
+  routing of interrupts to EL0 drivers.
 - `set_deadline`, `set_syscall_probe_deadline` and `restore_periodic`,
   which served the scheduler and a diagnostic probe.
 - The multicore parts, `init_secondary`, `shutdown_local`,

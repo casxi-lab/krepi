@@ -3,12 +3,15 @@ source: prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e
 paths:
   - src/board/qemu/irq.rs
   - src/arch/aarch64/gic.rs
+  - src/arch/aarch64/gic/local/routing.rs
+  - src/devices/spi.rs
 destination:
   - kernel/arch/src/gic.rs
 treatment: ported
 features:
   - krepi.platform.qemu-virt-boot
   - krepi.platform.pi5-boot
+  - krepi.platform.pi5-pcie
 ---
 
 # Porting record: kernel/arch/src/gic.rs
@@ -89,6 +92,14 @@ classifies them.
   `interrupt_id` and `SPECIAL` name the interrupt ID field and the first
   special ID, 1020. The choice of what to do with an interrupt is in
   [irq](irq.md).
+- `Gic::configure_spi`, `enable_spi`, `disable_spi` and `drain_spi` are the
+  steps of `src/devices/spi.rs` for one shared peripheral interrupt, with
+  its checks and read-backs, that `gic/local/routing.rs` called. They always
+  configure a level, as the one interrupt that uses them needs, name one
+  error, `Readback`, for each write that does not hold, and take the CPU
+  from all eight target registers of the private interrupts, as those of
+  group 0 read as zero in the `NonSecure` view. The routes with their
+  generations and owners are left out.
 - `barrier` keeps `DSB SY` and `ISB` and their options.
 - The `SAFETY` comments are written again for a controller whose addresses
   the board gives, and name the Device memory of the MMU while it is off;
@@ -97,7 +108,9 @@ classifies them.
 ## Tests carried over
 
 None: the legacy module had no host tests, as its functions run only on the
-bare-metal target.
+bare-metal target. The four tests of `src/devices/spi/tests.rs` need a model
+of the registers, which this module has not: the read-backs on the bench
+take their place.
 
 ## Behaviour changes
 
@@ -118,6 +131,8 @@ bare-metal target.
   implements GICv2 with the Security Extensions, with the timer interrupt
   30 that its firmware puts in group 1: the timer interrupt of its default
   image, the entry `pi5-default` on the bench.
+- A shared peripheral interrupt on the same GIC-400, interrupt 261, which
+  its firmware must have put in group 1: the entry `pi5-rp1` on the bench.
 
 ## Not carried over
 

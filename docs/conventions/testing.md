@@ -791,11 +791,12 @@ the flat image that the firmware loads, in `krepi-pi5.img`, which the
 from the ELF with `-O binary`, and `krepi-pi5-elf`, the ELF, in
 `krepi-pi5.elf`; then those of its test build, which the same command
 builds with `--example pi5-test` in place of `--bin krepi-pi5`: `pi5-test`
-in `pi5-test.img` and `pi5-test-elf` in `pi5-test.elf`; last those of the
+in `pi5-test.img` and `pi5-test-elf` in `pi5-test.elf`; those of the
 test build of the object table, with `--example pi5-object-table`:
 `pi5-object-table` in `pi5-object-table.img` and `pi5-object-table-elf` in
-`pi5-object-table.elf`. The command prints
-the size and
+`pi5-object-table.elf`; last those of the test build of an interrupt of RP1,
+with `--example pi5-rp1`: `pi5-rp1` in `pi5-rp1.img` and `pi5-rp1-elf` in
+`pi5-rp1.elf`. The command prints the size and
 digest of each image and the path of the record, and exits with 0, or with
 2 after a usage error or a failure, such as a build that fails. It is not
 part of the check. Its unit tests run in the `test` step above and compare

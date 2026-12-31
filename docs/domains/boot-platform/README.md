@@ -33,8 +33,8 @@ primitives and the QEMU virt board support with its console. The
 [fdt](fdt/requirements.md) component holds the bounded parsing of the
 device tree, the discovery of memory and CPUs from it and the boot memory
 map that the memory domain takes. The [pcie-rp1](pcie-rp1/requirements.md)
-component holds the bring-up of the PCIe link to RP1 on the Raspberry Pi 5
-and its binding. The [context](context/requirements.md)
+component holds the bring-up of the PCIe link to RP1 on the Raspberry Pi 5,
+its binding and the demultiplexing of the interrupts of RP1. The [context](context/requirements.md)
 component holds the saved user context of a thread: its layout, its
 initial value, its validation before every return to EL0, the results that
 a call writes into it, and the save and restore of the FP/SIMD and TLS

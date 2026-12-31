@@ -151,7 +151,8 @@ card, or run on QEMU.
   ([board runs](../../conventions/testing.md#board-runs)); the entry
   `pi5-test` runs the test build in the same way, and the entry
   `pi5-object-table` the test build of the object table that the feature
-  [`krepi.kernel.object-table`](../kernel/object-table.md) describes.
+  [`krepi.kernel.object-table`](../kernel/object-table.md) describes, and
+  `pi5-rp1` that of [`krepi.platform.pi5-pcie`](pi5-pcie.md).
 
 ## Semantics
 

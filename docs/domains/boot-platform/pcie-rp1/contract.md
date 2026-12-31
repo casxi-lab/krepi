@@ -3,12 +3,13 @@
 This page governs the code of the `pcie-rp1` component of the
 [boot and platform](../README.md) domain: the bring-up of the PCIe link
 between the BCM2712 and RP1 on the Raspberry Pi 5, the hand-over baseline
-that it leaves, and the binding of the two in the device tree. The records
+that it leaves, the binding of the two in the device tree, and the
+demultiplexing of the interrupts of RP1 on their shared line. The records
 of the link are those of the [boot contract](../boot/contract.md#records),
 and so is the console that writes them. The observable behaviour that these
 rules serve, with its evidence, is in the [requirements](requirements.md),
-the other document of the component. The interrupts of RP1 are not part of
-these rules.
+the other document of the component. How a driver in EL0 receives an
+interrupt of RP1 is not part of these rules.
 
 ## Terms
 
@@ -26,6 +27,10 @@ these rules.
   takes it over ([The baseline](#the-baseline)).
 - **Containment.** What a failed bring-up does last
   ([Failure](#failure)).
+- **Source.** One of the 61 interrupt inputs of RP1, numbered from 0: 0 is
+  the GPIO pins 0 to 27, 6 the Ethernet controller.
+- **Shared line.** INTA of the link, on which every enabled source of RP1
+  shows as one level: interrupt 261 of the GIC-400.
 
 ## Entry points
 
@@ -35,6 +40,10 @@ these rules.
 | `krepi_pi5::pcie::bring_up` | Function, host-testable | `pcie::device::start` | [Steps](#steps), [The baseline](#the-baseline), [Failure](#failure), [Register access](#register-access) |
 | `krepi_pi5::resources::Resources::add_rp1` | Function, host-testable | `pcie::device::start` | [Binding](#binding) |
 | `krepi_pi5::resources::pci::PciSpan::decode`, `Ranges::new`, `Ranges::windows` and `Ranges::to_parent` | Functions, host-testable | The binding of RP1 | [Binding](#binding) |
+| `krepi_pi5::resources::Resources::add_inta` | Function, host-testable | The hand-over of the test build `pi5-rp1`, after `start` | [Binding](#binding) |
+| `krepi_pi5::pcie::open`, and the methods of the `Opened` that it returns | Functions, host-testable | The test build `pi5-rp1` | [Steps](#steps), [Register access](#register-access), [Failure](#failure) |
+| `krepi_pi5::pcie::device::Registers::new` | `unsafe` function | The test build `pi5-rp1`, once, on the boot CPU after the hand-over | [Place in the boot](#place-in-the-boot), [Register access](#register-access) |
+| `krepi_pi5::rp1_interrupts::demultiplex`, and `Interrupts::take`, `enabled`, `check`, `enable`, `raw`, `acknowledge` and `disable` | Functions, host-testable | The test build `pi5-rp1`; its dispatch for `demultiplex`, `raw` and `acknowledge` | [Interrupts](#interrupts) |
 | `krepi_arch::cpu::system_error_pending` | Function | `pcie::device` | [Processor registers](../boot/contract.md#processor-registers) of the boot contract |
 
 ## Extractability
@@ -69,8 +78,12 @@ node with its ancestors is enabled:
 Any other tree is `Error::Rp1`. The four windows, the root complex, the
 calibration, the bridge reset and the first page of RP1, join the device
 windows as whole pages; a window that the list refuses is `Error::Device`,
-and a failure leaves the list as it was. The binding says nothing of the
-state of the link. A PCI address goes through a window only when the space
+and a failure leaves the list as it was. `add_inta` then requires the
+`interrupt-map` of the root complex to give the four INTx pins the
+interrupts 261 to 264, level-sensitive, returns 261, and adds four windows
+of RP1 in the same way: the control registers and the RIO of the pins 0 to
+27 with their aliases, `0x4000` bytes each, their pads, and the interrupt
+registers. The binding says nothing of the state of the link. A PCI address goes through a window only when the space
 and the prefetchable bit of its tag are those of the window, and the whole
 span fits in that one window.
 
@@ -86,7 +99,11 @@ these tables does not depend on it. Two conditions follow:
   invalidation of the image that follows in the hand-over relies on no
   device writing the image
   ([boot contract](../boot/contract.md#cache-and-tlb-maintenance)).
-- After the MMU is on, an image that uses a window of the link maps it.
+- After the MMU is on, an image that uses a window of the link maps it: the
+  closure that it gives `handover::wire` returns the windows, and the lower
+  kernel set maps them as Device memory at their physical addresses. The
+  default image returns none; `pi5-rp1` returns the eight of the link and
+  creates no process, so its larger table set takes from no budget.
 
 ## Steps
 
@@ -110,6 +127,14 @@ read decides a value, and `0x1100` and `0x1104`, which the PHY answers.
 | `Baseline` | Those of the baseline | Sets the baseline and checks it | - |
 | `Sysinfo` | The BARs, outbound window 0, `0x0020`, both command registers; RP1 `0x0`, `0x4` | Requires the BAR sizes 16 KiB, 4 MiB and 64 KiB; assigns `0x410000`, 0 and `0x400000`; opens 1 MiB from `0x1f_0000_0000` to bus address 0 and the memory decoding, not the bus mastering; requires `CHIP_ID` `0x20001927` and bits 1 and 0 of `PLATFORM` 2, an ASIC | - |
 | `Close` | Those of the baseline | Sets the baseline and checks it again | - |
+
+`bring_up` ends there. `open` starts the use of RP1 by a test build, and
+`Opened::close` runs `Close` once more:
+
+| Step | Registers | Action | Longest wait |
+| --- | --- | --- | --- |
+| `Open` | Those of the baseline and of `Sysinfo` | Checks the baseline, assigns the BARs as `Sysinfo` does and opens 2 MiB, `0x4070` and `0x0020` with the limit `0x10_0000` | - |
+| `Interrupts` | The configuration space and the interrupt registers of RP1; in `pi5-rp1` also the two pins and the GIC-400 | [Interrupts](#interrupts) | 100 µs, in which the pins settle |
 
 - The order, the values and the waits are those of the prototype, which ran
   them on the board; the source of the Linux driver and the reset drivers
@@ -145,8 +170,8 @@ After a successful bring-up:
 
 The check reads every part again after the writes. It is a check of its own,
 not the sum of the read-backs, and the failure names the register that
-breaks it with its value. It runs twice, the second time after the registers
-of RP1 were read; each time that it holds the image writes
+breaks it with its value. A bring-up runs it twice, the second time after the
+registers of RP1 were read; each time that it holds the image writes
 `CASXI_CHECK name=pcie-baseline` with 0 failures.
 
 An address that stayed in a closed window would be taken over unseen by
@@ -158,8 +183,8 @@ of the bridge left, and whoever opens one of them writes all of it first:
 - the bus addresses of outbound windows 1 to 3, `0x4014` to `0x4028`;
 - the address bits of the inbound windows and of the MSI target, which are
   closed, with their high words, which no record holds;
-- the I/O window of the bridge, `0x001c`, and its prefetchable window,
-  `0x0024` to `0x002c`. They have no closed bit: they pass nothing as long
+- the I/O window of the bridge, `0x001c` with its high half `0x0030`, which
+  no record holds, and its prefetchable window, `0x0024` to `0x002c`. They have no closed bit: they pass nothing as long
   as the root complex decodes and masters nothing, and in the step `Sysinfo`
   the CPU sends only the two reads;
 - the expansion ROM register of RP1, which is not accessed; a reset clears
@@ -193,6 +218,10 @@ of the bridge left, and whoever opens one of them writes all of it first:
   `Untouched` and `Failed` RP1 might reach memory, and `start` panics with
   `PCIe link not contained`. A tree without the binding of the link panics
   with `Pi 5 resources rejected`, after `CASXI_HANDOVER_FAIL step=rp1`.
+- **After `open`.** A failure is recorded and contained in the same way, and
+  its outcome is never `Untouched`. `pi5-rp1` first turns the output of its
+  pin off, as far as RP1 answers, and then panics with `RP1 interrupt not
+  delivered`, whatever the outcome.
 - A read that ends in a synchronous abort is taken by the exception vectors:
   the image writes `CASXI_EXCEPTION` and halts, without a containment.
 - A transaction that never completes stops the CPU: no bound in the code
@@ -214,7 +243,46 @@ of the bridge left, and whoever opens one of them writes all of it first:
   the window open.
 - A command or link control register shares its word with status bits that
   clear when written as 1: that half is written as 0.
-- Nothing writes a register of RP1 itself, and no device of RP1 is used.
+- The bring-up writes no register of RP1 itself and uses none of its
+  devices. The accesses of an `Opened` go to RP1 one by one, each after a
+  read of the link up, and it has one owner: `pi5-rp1` hands it to the
+  dispatch by unmasking IRQs, and takes it back by masking them.
+
+## Interrupts
+
+RP1 can signal a source as a message of its own or all sources on the shared
+line. Which of the two the drivers in EL0 will use is open; these rules hold
+for the shared line, as the prototype used it on the board.
+
+- **Demultiplexing.** The status words `0x108` and `0x10c` of the interrupt
+  registers hold the raw state of all sources, enabled or not. The sources
+  that interrupt are those raised in them whose enable bit, bit 0 of
+  `MSIX_CFG(n)` at `0x008 + 4n`, is set. A raised source that is not enabled,
+  such as that of the Ethernet controller, is neither served nor acknowledged
+  nor a failure.
+- **Copy of the enable bits.** The kernel masks with its own copy, so an
+  interrupt costs two reads of RP1 and not 63. `Interrupts` alone writes the
+  registers, changes the copy with them, and compares all 61 with it when it
+  takes the interrupts, when all must be clear and none under test, and
+  after it disabled a source.
+- **Admission.** `take` requires a list of capabilities that ends and has
+  one MSI-X, with MSI and MSI-X off, and sets the interrupt pin of RP1 to
+  INTA. `enable` requires a source that is not raised. INTx stays off in the
+  command register but while a source is enabled.
+- **Order at an interrupt.** The dispatch acknowledges interrupt 261,
+  disables it at the distributor and reads that back, since its level stays
+  up until the source is quiet; reads the status words; quiets the device;
+  acknowledges the source, `IACK` of `MSIX_CFG(n)`, which must then read
+  quiet; and ends the interrupt
+  ([boot contract](../boot/contract.md#interrupts)). An interrupt without
+  an enabled source is a failure.
+- **Stopping.** The device is quieted first, then the source acknowledged
+  and disabled and INTx turned off, and last interrupt 261, disabled since
+  the dispatch, is cleared at the distributor and must stay so.
+- **Pins of `pi5-rp1`.** GPIO17 drives GPIO27 through a resistor of the
+  bench. The build requires both at rest before it writes to them, turns the
+  output of GPIO17 on last and low, never that of GPIO27, and puts the
+  registers of both back.
 
 ## Platform parameters
 
@@ -222,13 +290,15 @@ of the bridge left, and whoever opens one of them writes all of it first:
 | --- | --- | ---: |
 | `LINK_POLLS[0]` | Reads of the counter that every wait may make | 1,000 |
 | `LINK_POLLS[1]` | Further reads for each microsecond of the wait | 50 |
+| `LINK_POLLS_CACHED` | The same two with the caches on, after `open` | 1,000 and 1,000 |
+| `SHARED_PRIORITY` | The priority of interrupt 261, that of the timer | `0x80` |
 
 The waits run on `CNTPCT_EL0` at 54 MHz, which `start` requires of
 `CNTFRQ_EL0`. The two parameters only bound a counter that stands still.
 With the caches off, a read of the counter with its loop takes well over
 20 ns, so a wait on a running counter never reaches the bound, and at most
 about 1 µs, so the longest wait, 100 ms, ends after about 5 s when the
-counter stands still.
+counter stands still. With the caches on such a read takes at least 1 ns.
 
 ## Check and execute
 
@@ -249,6 +319,8 @@ ends in the containment.
   meets it, and with it the bring-up.
 - The containment makes a fixed number of register accesses and at most one
   wait of 100 µs.
+- `take` reads at most 48 capabilities, and `check` the 61 registers. An
+  interrupt takes a fixed number of accesses.
 
 ## Determinism
 
@@ -260,9 +332,10 @@ which no record shows.
 
 | Field | Class | Lock or owner | Linearization point | Publication |
 | --- | --- | --- | --- | --- |
-| The registers of the root complex, line 44 of the reset controller and the configuration space of RP1 | Shared | The boot CPU alone, in the hand-over | The volatile access to the register | `none`: no other CPU runs, and no code uses them after `start` |
+| The registers of the root complex, line 44 of the reset controller and the configuration space of RP1 | Shared | The boot CPU alone, in the hand-over; after it, in `pi5-rp1`, through one `Opened` | The volatile access to the register | `none`: no other CPU runs, and the default image does not use them after `start` |
+| The interrupt registers of RP1 and the copy of their enable bits | Shared | The boot CPU alone, through one `Interrupts` | The volatile access to the register | `none` |
 | The resistor calibration, which the SATA PHY shares | Shared | The boot CPU alone; no code uses the SATA PHY | The volatile access to the register | `none` |
-| The device windows of the resources | Shared, read-only after the hand-over | The boot CPU, in the hand-over | The assignment in `add_rp1` | `none` |
+| The device windows of the resources | Shared, read-only after the hand-over | The boot CPU, in the hand-over | The assignment in `add_rp1` and `add_inta` | `none` |
 
 ## Testing obligations
 
@@ -275,10 +348,17 @@ which no record shows.
   firmware must leave and every bit of the baseline alone, every window
   register, every wait, each identity and the link at each configuration
   access.
+- The interrupts run on the same model, with the Ethernet source raised all
+  the while: what is delivered, that no write names a source of another
+  owner, each source enabled or under test, message interrupts on, a list of
+  capabilities of another form, a source that does not stop, and no access
+  after the link is lost.
 - The binding is tested on the vectors of the fdt contract and on trees
   that change one property at a time.
 - The board shows what no model can: that the hardware does what the
-  registers say, with the MMU and the caches off.
+  registers say, with the MMU and the caches off, and that an edge of a pin
+  arrives as interrupt 261. The register frames of the GIC-400 and the pins
+  have no model: their read-backs on the board check them.
 
 ## Open obligations
 
@@ -286,20 +366,22 @@ which no record shows.
 | --- | --- | --- | --- | --- | --- |
 | `kernel/boards/pi5/src/pcie` | `code` | Neither | The proof of device authority and IRQ routing | `0.2` | - |
 | `kernel/boards/pi5/src/pcie.rs` | `code` | Neither | The proof of device authority and IRQ routing | `0.2` | - |
-| `kernel/boards/pi5/src/pcie/device.rs#Registers::read` | `mmio` | Neither (reads a register of the root complex, of its reset and calibration, of the configuration space of RP1 or of its first page) | The proof of device authority and IRQ routing | `0.2` | - |
-| `kernel/boards/pi5/src/pcie/device.rs#Registers::write` | `mmio` | Neither (writes a register of the root complex, of its reset and calibration or of the configuration space of RP1) | The proof of device authority and IRQ routing | `0.2` | - |
+| `kernel/boards/pi5/src/pcie/device.rs#Registers::read` | `mmio` | Neither (reads a register of the root complex, of its reset and calibration, of the configuration space of RP1 or of RP1 itself) | The proof of device authority and IRQ routing | `0.2` | - |
+| `kernel/boards/pi5/src/pcie/device.rs#Registers::write` | `mmio` | Neither (writes a register of the root complex, of its reset and calibration, of the configuration space of RP1 or, in a test build, of its pins and interrupts) | The proof of device authority and IRQ routing | `0.2` | - |
+| `kernel/boards/pi5/src/pcie/device.rs#Registers::new` | `unsafe` | Neither (its caller vouches for the mapped windows of the tree and their use by one CPU with IRQs masked) | The proof of device authority and IRQ routing | `0.2` | - |
 | `kernel/boards/pi5/src/pcie/device.rs#start` | `unsafe` | Neither (its caller vouches for the registers of the tree, their use by one CPU and the MMU off) | The proof of device authority and IRQ routing | `0.2` | - |
 | `kernel/boards/pi5/src/resources/pci.rs` | `code` | Neither | The proof of device authority and IRQ routing | `0.2` | - |
 | `kernel/boards/pi5/src/resources/rp1.rs` | `code` | Neither | The proof of device authority and IRQ routing | `0.2` | - |
+| `kernel/boards/pi5/src/rp1_interrupts.rs` | `code` | Neither | The proof of device authority and IRQ routing | `0.2` | - |
 
 ## Legacy test vectors
 
 The component has no specification, so it freezes no test vectors of its
 own. The vectors of its binding are `fdt-pci-1` to `-5`, `fdt-pi5-rp1-1` to
-`-5`, `fdt-pi5-rp1-resources-1` and `-2` and `fdt-pi5-rp1-firmware-1` of the
+`-6`, `fdt-pi5-rp1-resources-1` and `-2` and `fdt-pi5-rp1-firmware-1` of the
 [fdt contract](../fdt/contract.md#pi-5-device-binding-vectors); the porting
-record of the [link](../../../porting/pcie.md) lists the tests of the
-steps.
+records of the [link](../../../porting/pcie.md) and of the
+[interrupts](../../../porting/rp1_interrupts.md) list their tests.
 
 ## References
 
@@ -315,7 +397,10 @@ steps.
   for the binding.
 - Raspberry Pi Ltd, *RP1 Peripherals*, release 1.1, 2023,
   <https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf>: the address
-  map of RP1 and its three BARs.
+  map of RP1 and its three BARs; chapter 3, the pins; chapter 6, the
+  sources, `MSIX_CFG` and the raw status words. It describes the sources
+  as messages and says nothing of the shared line, for which the prototype
+  is the source.
 - PCI-SIG, *PCI Express Base Specification*, revision 5.0, 2019: the
   configuration space and the 100 ms after a reset.
 - Arm Limited, *Arm Architecture Reference Manual for A-profile

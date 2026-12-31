@@ -12,7 +12,8 @@
 //! nothing and grant no allocation: the windows and the page describe
 //! memory, and the board maps what it uses. [`Resources::discover`] needs no
 //! RP1 in the tree: [`Resources::add_rp1`] checks its binding and adds the
-//! windows of its link.
+//! windows of its link, and [`Resources::add_inta`] those that a test
+//! build needs to take an interrupt of RP1.
 
 pub mod binding;
 pub mod controller;
@@ -27,7 +28,7 @@ use krepi_kernel::fdt::{self, Fdt, MemoryPlan, PlanError, Span};
 
 pub use controller::{Interrupts, PpiTrigger, TimerPpi};
 pub use devices::{DeviceError, Devices};
-pub use rp1::Rp1;
+pub use rp1::{Inta, Rp1};
 
 use crate::handover::{self, HAND_OVER, IMAGE_START};
 
@@ -85,7 +86,8 @@ pub struct Resources {
     /// then the tree as boot storage.
     pub memory: MemoryPlan,
     /// The register windows of UART10, of the distributor of the GIC-400
-    /// and of its CPU interface, and those that [`Resources::add_rp1`] adds.
+    /// and of its CPU interface, and those that [`Resources::add_rp1`] and
+    /// [`Resources::add_inta`] add.
     pub devices: Devices,
     /// The first page of RAM from 4 GiB on that the boot memory leaves
     /// available, if there is one.

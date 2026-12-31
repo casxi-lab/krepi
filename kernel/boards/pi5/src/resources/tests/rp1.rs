@@ -1,6 +1,6 @@
 //! The binding of RP1 and of its PCIe root complex on a tree of which each
 //! test changes one property, and the windows of the link in the list of
-//! devices: the vectors `fdt-pi5-rp1-1` to `-5`,
+//! devices: the vectors `fdt-pi5-rp1-1` to `-6`,
 //! `fdt-pi5-rp1-resources-1` and `-2` and `fdt-pi5-rp1-firmware-1` of the
 //! fdt contract. The last is ignored; it reads its files from the directory
 //! that an environment variable names.
@@ -10,10 +10,10 @@
 use super::pci::cells;
 use super::*;
 use crate::resources::Rp1;
-use crate::resources::rp1::{bind, discover as discover_tree};
+use crate::resources::rp1::{bind, discover as discover_tree, discover_inta};
 
 mod fixture;
-use fixture::Fixture;
+use fixture::{Fixture, INTERRUPT_MAP};
 
 const fn span(start: u64, size: u64) -> Span {
     Span { start, size }
@@ -57,6 +57,9 @@ const TEST_WINDOWS: [Span; 4] = [
     span(0x1f000f0000, 0x1000),
     span(0x1f00108000, 0x1000),
 ];
+
+/// The properties of the root complex that give its lines INTA to INTD.
+const MAP_PROPERTIES: [&str; 3] = ["#interrupt-cells", "interrupt-map-mask", "interrupt-map"];
 
 fn discover(fixture: Fixture) -> Result<Rp1, FdtError> {
     discover_tree(Fdt::parse(&fixture.finish()).unwrap())
@@ -242,16 +245,25 @@ fn link_profile_rejects_additional_host_dependencies() {
 fn every_property_of_the_binding_has_its_one_value() {
     for node in ["pcie", "rp1", "gpio", "clocks", "clock", "rescal", "reset"] {
         for (name, value) in Fixture::new().properties(node).clone() {
+            // The link does not use the lines INTA to INTD.
+            let lines = node == "pcie" && MAP_PROPERTIES.contains(&name);
+            let refused = |fixture: Fixture| {
+                let bytes = fixture.finish();
+                let tree = Fdt::parse(&bytes).unwrap();
+                assert!(!lines || discover_tree(tree).is_ok(), "{name}");
+                discover_inta(tree).is_err() && (lines || discover_tree(tree).is_err())
+            };
             for index in 0..value.len() {
+                let mut fixture = Fixture::new();
                 let mut value = value.clone();
                 value[index] ^= 1;
-                assert!(
-                    changed(node, name, &value).is_err(),
-                    "{node}/{name} byte {index}"
-                );
+                fixture.set(node, name, &value);
+                assert!(refused(fixture), "{node}/{name} byte {index}");
             }
+            let mut fixture = Fixture::new();
+            fixture.remove(node, name);
             let default = node == "rp1" && name == "#address-cells";
-            assert_eq!(removed(node, name).is_ok(), default, "{node}/{name}");
+            assert_eq!(refused(fixture), !default, "{node}/{name}");
         }
     }
 }
@@ -263,15 +275,56 @@ fn resources() -> Resources {
 }
 
 /// Adds the link of `tree` to `resources` and checks the windows, also with
-/// those of a test build after them.
+/// those of a test build after them, which a full list refuses as a whole.
 fn check_windows(mut resources: Resources, tree: Fdt<'_>) {
     assert_eq!(resources.add_rp1(tree), Ok(EXPECTED));
     assert_eq!(resources.devices.regions(), LINK_WINDOWS);
+    let link = resources.devices;
+    let inta = resources.add_inta(tree, &EXPECTED).unwrap();
+    assert_eq!((inta.intid, inta.gpio[..].len()), (261, 3));
+    assert_eq!([&inta.gpio[..], &[inta.interrupts]].concat(), TEST_WINDOWS);
+    assert_eq!(
+        resources.devices.regions(),
+        [&LINK_WINDOWS[..], &TEST_WINDOWS].concat()
+    );
     for window in TEST_WINDOWS {
         assert!(EXPECTED.peripheral.contains(window).unwrap());
+    }
+    resources.devices = link;
+    for index in 0..5 {
+        let window = span(0x2000000000 + index * 0x1000, 0x1000);
         resources.devices.add(window, &resources.memory).unwrap();
     }
-    assert_eq!(resources.devices.regions().len(), 11);
+    let refused = resources.add_inta(tree, &EXPECTED);
+    assert_eq!(refused, Err(Error::Device(DeviceError::Capacity)));
+    assert_eq!(resources.devices.regions().len(), 12);
+}
+
+/// The vector `fdt-pi5-rp1-6`, with a map of three lines and of a word more,
+/// and a binding that the link refuses.
+#[test]
+fn intx_rejects_changed_wiring_and_trigger_before_mapping() {
+    let inta = |name, words: &[u32]| {
+        let mut fixture = Fixture::new();
+        fixture.set("pcie", name, &cells(words));
+        discover_inta(Fdt::parse(&fixture.finish()).unwrap())
+    };
+    assert_eq!(inta("interrupt-map", &INTERRUPT_MAP), Ok(261));
+    for index in 0..32 {
+        let mut words = INTERRUPT_MAP;
+        words[index] ^= 1;
+        assert!(inta("interrupt-map", &words).is_err(), "word {index}");
+    }
+    let longer = [&INTERRUPT_MAP[..], &[0]].concat();
+    for (name, words) in [
+        ("interrupt-map", &INTERRUPT_MAP[..24]),
+        ("interrupt-map", &longer),
+        ("#interrupt-cells", &[2]),
+        ("interrupt-map-mask", &[0, 0, 0, 3]),
+        ("brcm,tperst-clk-ms", &[100]),
+    ] {
+        assert!(inta(name, words).is_err(), "{name}");
+    }
 }
 
 /// The vector `fdt-pi5-rp1-resources-1` for the windows of the link and for
@@ -330,7 +383,7 @@ fn rp1_projection_is_atomic_on_late_binding_and_capacity_failure() {
     assert_eq!(resources.devices.regions(), before);
 }
 
-/// The vector `fdt-pi5-rp1-firmware-1` without its interrupt line.
+/// The vector `fdt-pi5-rp1-firmware-1`.
 #[test]
 #[ignore = "reads merged device-tree files from KREPI_PI5_VALIDATED_DTB_DIR"]
 fn discovers_rp1_in_all_merged_firmware_profiles() {

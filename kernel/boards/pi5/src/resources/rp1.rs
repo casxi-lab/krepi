@@ -1,6 +1,7 @@
 //! RP1 and the PCIe root complex in front of it in the device tree that the
-//! firmware hands over: their binding, and the register windows that the
-//! bring-up of the link needs.
+//! firmware hands over: their binding, the register windows that the
+//! bring-up of the link needs, and the shared interrupt line of the link
+//! with the windows of a test build that takes an interrupt of a pin.
 //!
 //! Feature: krepi.platform.pi5-pcie
 //!
@@ -101,6 +102,71 @@ impl Resources {
         self.devices = devices;
         Ok(rp1)
     }
+}
+
+/// The interrupt line that carries INTA of the link, and the windows of RP1
+/// that taking an interrupt of a pin needs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Inta {
+    /// The interrupt ID of the line at the GIC-400.
+    pub intid: u32,
+    /// The parts of the IO, RIO and PADS windows of the GPIO controller that
+    /// hold the first bank with its aliases for setting and clearing bits.
+    pub gpio: [Span; 3],
+    /// The page of the interrupt registers of RP1.
+    pub interrupts: Span,
+}
+
+impl Resources {
+    /// Adds the windows of [`Inta`] to the devices, in the order of its
+    /// fields, for the RP1 `rp1` that [`Resources::add_rp1`] found in the
+    /// same `tree`. A root complex that does not route INTA to INTD to the
+    /// shared peripheral interrupts 229 to 232, level high, `Rp1`; a window
+    /// that the list refuses, `Device`; a failure leaves the devices
+    /// unchanged.
+    pub fn add_inta(&mut self, tree: Fdt<'_>, rp1: &Rp1) -> Result<Inta, Error> {
+        let intid = discover_inta(tree).map_err(Error::Rp1)?;
+        let window = |offset, size| Span {
+            start: rp1.peripheral.start + offset,
+            size,
+        };
+        let inta = Inta {
+            intid,
+            gpio: [
+                window(0xd_0000, 0x4000),
+                window(0xe_0000, 0x4000),
+                window(0xf_0000, PAGE_SIZE),
+            ],
+            interrupts: window(0x10_8000, PAGE_SIZE),
+        };
+        let mut devices = self.devices;
+        for span in inta.gpio.into_iter().chain([inta.interrupts]) {
+            devices.add(span, &self.memory).map_err(Error::Device)?;
+        }
+        self.devices = devices;
+        Ok(inta)
+    }
+}
+
+/// The interrupt ID of INTA of the link in `tree`, whose `interrupt-map`
+/// must give the four lines of the link to the GIC-400 as the board wires
+/// them: the errors of [`discover`], and `UnsupportedCells`, `BadProperty`
+/// or `MissingProperty` for another map.
+pub(super) fn discover_inta(tree: Fdt<'_>) -> Result<u32, fdt::Error> {
+    discover(tree)?;
+    let (_, host) = bind(tree)?;
+    let gic = node_handle(tree, unique_compatible(tree, "arm,gic-400")?)?;
+    expect_word(host, "#interrupt-cells", 1)?;
+    expect_words(required(host, "interrupt-map-mask")?, &[0, 0, 0, 7])?;
+    let map = required(host, "interrupt-map")?;
+    let (entries, rest) = map.as_chunks::<32>();
+    if entries.len() != 4 || !rest.is_empty() {
+        return Err(fdt::Error::BadProperty);
+    }
+    for (entry, line) in entries.iter().zip(0..) {
+        expect_words(entry, &[0, 0, 0, line + 1, gic, 0, 229 + line, 4])?;
+    }
+    Ok(32 + 229)
 }
 
 /// The pages that `span`, whose end fits in 64 bits, touches.
