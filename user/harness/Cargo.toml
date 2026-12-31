@@ -57,6 +57,12 @@ path = "src/bin/creation.rs"
 test = false
 bench = false
 
+[[bin]]
+name = "vm"
+path = "src/bin/vm.rs"
+test = false
+bench = false
+
 # The program of the child that `creation` stages.
 [[bin]]
 name = "creation-child"
