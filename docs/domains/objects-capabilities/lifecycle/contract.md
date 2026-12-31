@@ -225,12 +225,12 @@ The slot of every process holds these fields of this page,
 
 | Field | Content | Written by |
 | --- | --- | --- |
-| `state` | Alive, Dying or Dead | `init`, the transaction that leaves Alive, the last step of the destruction |
-| `reason`, `code` | The exit reason, none while alive, and the exit code, 0 unless the reason is Exited | The transaction that leaves Alive |
-| `fault` | The fault record, empty unless the reason is Faulted | The transaction that leaves Alive by a fault |
-| `watches` | `WATCH_SLOTS` registrations, each none or a notification reference with nonzero bits | `watch`; cleared by the transaction that leaves Alive |
-| `progress` | The progress of the destruction | The steps of the destruction |
-| `first_child`, `last_child` | The ends of the chain of its children, or none | `init` of a child, the reap of a child |
+| `state` | Alive, Dying or Dead | `init`, the transaction that leaves Alive, the last step of the destruction, the reap |
+| `reason`, `code` | The exit reason, none while alive, and the exit code, 0 unless the reason is Exited | `init`, the transaction that leaves Alive, the reap |
+| `fault` | The fault record, empty unless the reason is Faulted | `init`, the transaction that leaves Alive by a fault, the reap |
+| `watches` | `WATCH_SLOTS` registrations, each none or a notification reference with nonzero bits | `init`; `watch`; cleared by the transaction that leaves Alive; the reap |
+| `progress` | The progress of the destruction | `init`; the transaction that leaves Alive, which sets it to phase 1; the steps of the destruction and each `acknowledge` of a plan of 6a or 6b; the reap |
+| `first_child`, `last_child` | The ends of the chain of its children, or none | `init` of the process or of a child, the reap of a child or of the process |
 | `previous_sibling`, `next_sibling` | Its neighbours in the chain of the children of its owner, or none | `init` of the process or of the next child of its owner, the reap of the process or of a neighbour |
 
 `ObjectTable::occupy` and `release` of the objects component do not write
@@ -1096,9 +1096,9 @@ The component leaves no other choice open.
 
 | Field | Class | Lock or owner | Linearization point | Publication |
 | --- | --- | --- | --- | --- |
-| The `state`, `reason`, `code` and `fault` of each process, in its process slot | Shared | The token of the process slot; with one CPU, the executing CPU | The write-back of the transaction that leaves Alive, of the step that makes the process dead, and of the reap that releases the slot | Under the token, by the release of the lock that provides it once CPUs share it |
-| The `watches` of each process | Shared | The token of the process slot | The write-back of the `watch` that writes a registration, and of the transaction that leaves Alive, which clears them | Under the token |
-| The `progress` of each process: its phase, cursor, `next` and sub-step with whether its plan has been given | Shared | The token of the process slot; a kill of the process or of an ancestor takes it for its step | The write-back of each step of the destruction | Under the token |
+| The `state`, `reason`, `code` and `fault` of each process, in its process slot | Shared | The token of the process slot; with one CPU, the executing CPU | The write-back of the creation or of the boot that calls `init`, of the transaction that leaves Alive, of the step that makes the process dead, and of the reap that releases the slot | Under the token, by the release of the lock that provides it once CPUs share it |
+| The `watches` of each process | Shared | The token of the process slot | The write-back of the creation or of the boot that calls `init`, of the `watch` that writes a registration, of the transaction that leaves Alive, which clears them, and of the reap that releases the slot | Under the token |
+| The `progress` of each process: its phase, cursor, `next` and sub-step with whether its plan has been given | Shared | The token of the process slot; a kill of the process or of an ancestor takes it for its step | The write-back of the creation or of the boot that calls `init`, of the transaction that leaves Alive, which sets it to phase 1, of each step of the destruction, of each `acknowledge` of a plan of 6a or 6b, and of the reap that releases the slot | Under the token |
 
 The chain of children, `first_child`, `last_child`, `previous_sibling`
 and `next_sibling`, which `init` links in the write set of a creation and
