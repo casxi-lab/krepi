@@ -1302,8 +1302,12 @@ expected outputs are those that the test bodies assert, written in the
 rules of this page. In the table of each file, the column Prototype gives
 what the test body asserts of the prototype, and the column Expected output
 gives the cases here, through the entries that its calls name in the
-notation below. The vectors are not yet in a file of the repository, so
-the section holds no `vectors` block.
+notation below. The vector file is the one that the block below names; the
+replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/objects-capabilities/lifecycle.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
