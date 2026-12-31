@@ -697,7 +697,13 @@ results are values of `lifecycle::Status` (planned):
 then looks up `process` for the kind process with OBSERVE and
 `notification` for the kind notification with SIGNAL; when both lookups
 fail, the error of the earlier place in the order of errors decides, and
-at the same place that of `process`. Then:
+at the same place that of `process`. A place is here one of the places of
+the order of errors of the
+[security model](../../../security.md#internal-choices); the finer order
+that [Errors](#errors) gives within a place orders the checks of one
+lookup, and does not order the errors of the two lookups against each
+other. So a `process` that has been reaped, with a `notification` whose
+slot number is out of range, gives `StaleReference`. Then:
 
 - when the target has left Alive, the call signals the notification with
   `bits` at once, as a death notification, and registers nothing;
