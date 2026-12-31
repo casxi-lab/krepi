@@ -1075,7 +1075,7 @@ On the Pi 5, PCIe and RP1 bring-up uses the independent reset controller
 RESCAL, the PHY and Gen2 x4 link training, and hands EL0 a baseline with all
 BARs zero and bridge windows closed. RP1 can signal each interrupt source as
 its own MSI-X message or all of them on the shared INTA line, and the
-kernel's choice between the two is open
+kernel's choice between the two is [open](#open-design-questions)
 ([PCIe and RP1 links](domains/boot-platform/README.md#pcie-and-rp1-links)). On
 the shared line, which the prototype used, the interrupts are demultiplexed
 by masking the interrupt status with the enable bit of each source; it also
@@ -1441,6 +1441,10 @@ These points of power management depend on hardware that is not yet settled:
   discharge, and whether the board cuts off its peripherals after a shutdown;
 - the channel that dims a panel;
 - power-on by opening the lid after a software shutdown, which is planned.
+
+Whether the kernel takes the interrupts of RP1 on the shared INTA line or as
+one MSI-X message for each source is open too
+([Devices and DMA](#devices-and-dma)).
 
 The [SMP design rules](conventions/smp.md) and the
 [provable Rust subset](conventions/provable-subset.md) are stated in the
