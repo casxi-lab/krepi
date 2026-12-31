@@ -46,14 +46,14 @@ evidence, is in the [requirements](requirements.md). The
 - **Region table.** The table of a process in the storage of the VM region
   tables that the objects component carves
   ([storage carved at boot](../../objects-capabilities/objects/contract.md#storage-carved-at-boot)):
-  its VM head and its `vm_regions` rows, `vm_regions` being the field of the
+  its `vm_regions` rows, `vm_regions` being the field of the
   [capacity record](../../objects-capabilities/objects/contract.md#capacity-record).
-- **VM head.** `vm::Regions` (planned): the record at the start of the
-  region table of a process: the set of its rows in use, its first row in
-  address order, the set of the 2 MiB slots of its VM window that hold a
-  level 3 table, and the cursor of the operation in progress.
-- **Row.** One row of a region table: the start and the pages of a region,
-  its neighbours in address order, the count of its pages that hold a
+- **VM head.** `vm::Regions`: the record of a process beside its region
+  table, in the kernel root by process slot (planned): its rows in use, as a
+  set, its first row in address order, the set of the 2 MiB slots of its VM
+  window with a level 3 table, and the cursor of the operation in progress.
+- **Row.** `vm::Row`, one row of a region table: the start and the pages of
+  a region, its neighbours in address order, the count of its pages that hold a
   frame and its phase, live or pending with the progress of its release. A
   commit raises the count by its pages, and the return of each frame of the
   region to the pool in a decommit or a release lowers it by one; the
@@ -72,16 +72,17 @@ evidence, is in the [requirements](requirements.md). The
 - **Plan.** What an entry of this page gives the architecture crate to
   execute: a write plan of the page-tables component, `page_tables::WritePlan`,
   or a frame plan, `vm::FramePlan`, which copies bytes of the boot bundle
-  into one frame or, planned, zeroes one frame
+  into one frame or zeroes one frame
   ([Acknowledgement and reclamation](#acknowledgement-and-reclamation)).
-- **Step.** `vm::Step` (planned): what `commit`, `decommit`, `mprotect`,
-  `release`, `acknowledge` and `revoke_step` give: a plan; `Again`, the end
-  of a step of a long operation whose progress is stored and which has no
-  result yet; or the result of the operation. A `reserve` gives no plan, so
-  it gives its `start` as it is and no step. The result of a commit, a
-  decommit, an `mprotect`, a release and a revocation carries no value;
-  that of a revocation is given only at its completion, so the lifecycle
-  component writes its next sub-step in the same write set.
+- **Step.** `vm::Step`: what `commit`, `decommit`, `mprotect`, `release`,
+  `acknowledge` and `revoke_step` give: a plan; `Again`, the end of a step of a
+  long operation whose progress is stored and which has no result yet; the
+  result of the operation; or, from an operation alone, a failure after its
+  write-back. A `reserve` gives no plan, so it gives its `start` as it is and
+  no step. The result of a commit, a decommit, an `mprotect`, a release and a
+  revocation carries no value; that of a revocation is given only at its
+  completion, so the lifecycle component writes its next sub-step in the same
+  write set.
 - **Cursor.** The field of the VM head that holds the operation in
   progress and what its next plans follow from. For an operation on a
   region: its row; the next page and the end of its range or, for a
@@ -111,8 +112,7 @@ evidence, is in the [requirements](requirements.md). The
 
 ## Entry points
 
-The entries of the core are in the module `vm` of `krepi-kernel`, which holds
-`check_config` and those of the page pool; the others are planned. The adapter
+The entries of the core are in the module `vm` of `krepi-kernel`. The adapter
 that executes frame plans is the module `frames` of `krepi-arch`. Five entries
 are operations of the ABI inventory, in its production range: `reserve`,
 `commit`, `decommit`, `mprotect` and `release` (planned). They act only on the
@@ -134,19 +134,19 @@ other three before any other check ([Errors](#errors)).
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `vm::VM_START`, `VM_END`, `MAX_REGIONS`, `MAX_CALL_PAGES`, `RELEASE_BATCH`, `MAX_POOL_PAGES`, `OWNER_PAGE_POOL` and `OWNER_PAGE_FRAMES`; the first five are planned | Constants, host-testable | The entries of this page; the boot wiring; the composers, for the layout of the EL0 window (planned). The module `objects`, which does not import `vm`, holds the value of `MAX_REGIONS` as a constant of its own | None | [VM window and regions](#vm-window-and-regions), [Configuration and the page pool](#configuration-and-the-page-pool), [Work bounds](#work-bounds) |
+| `vm::VM_START`, `VM_END`, `MAX_REGIONS`, `MAX_CALL_PAGES`, `RELEASE_BATCH`, `MAX_POOL_PAGES`, `OWNER_PAGE_POOL` and `OWNER_PAGE_FRAMES` | Constants, host-testable | The entries of this page; the boot wiring; the composers, for the layout of the EL0 window (planned). The module `objects`, which does not import `vm`, holds the value of `MAX_REGIONS` as a constant of its own | None | [VM window and regions](#vm-window-and-regions), [Configuration and the page pool](#configuration-and-the-page-pool), [Work bounds](#work-bounds) |
 | `vm::check_config`, with the value type `vm::Config` | Function that writes nothing, host-testable | The boot wiring of QEMU virt, once, after check 1 of the capacity record, its framing, and before check 2, `objects::validate_capacities`, and before it carves any storage, and that of the Raspberry Pi 5 (planned); the boot of the root, `creation::boot_root`, takes the root's limit of committed VM pages, which its caller reads from the `Config` that this gives | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
 | `Pool::new`, with the value type `vm::Pool` | Write entry, host-testable | The boot wiring of QEMU virt, once, after it has carved the page pool and its metadata; that of the Raspberry Pi 5 (planned) | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
 | `Pool::free` and `Pool::take` | A read entry and a write entry outside write sets, host-testable | `creation::spawn_commit`: `free` in its checks; `take` after its write-backs, once for each private page of the image that it loads | None | [Configuration and the page pool](#configuration-and-the-page-pool), [Quotas](#quotas) |
 | `Pool::next` | Read entry outside write sets, host-testable, that writes nothing | `creation::acknowledge`, in the continuation of a commit of `creation::spawn_commit`, to name the frame of each next private page in turn | None | [Configuration and the page pool](#configuration-and-the-page-pool) |
-| `Regions::new` (planned), with the value type `vm::Regions` | Function that writes nothing, host-testable | `creation::spawn_commit` (planned) and `creation::boot_root`, for the first write set of a commit and that of the boot of the root | None | [VM window and regions](#vm-window-and-regions) |
-| `vm::reserve` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reserve` (planned) | `reserve` | [VM window and regions](#vm-window-and-regions) |
-| `vm::commit` (planned), with the value types `vm::Step` (planned) and `vm::FramePlan` | Write entry on the copies of a write set, host-testable; gives write plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `commit` (planned) | `commit` | [Commit](#commit), [Quotas](#quotas), [Tables and extents](#tables-and-extents) |
-| `vm::decommit` (planned) | Write entry on the copies of a write set, host-testable; gives write plans and frame plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `decommit` (planned) | `decommit` | [Decommit](#decommit), [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
-| `vm::mprotect` (planned) | Write entry on the copies of a write set, host-testable; gives write plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `mprotect` (planned) | `mprotect` | [Protection and W^X](#protection-and-wx) |
-| `vm::release` (planned) | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives write plans and frame plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `release` (planned), also when the call is executed again | `release` | [Two-phase release](#two-phase-release) |
-| `vm::acknowledge` (planned) | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that an entry of this page gave, through `lifecycle::acknowledge` (planned) for the plans of `revoke_step` | None | [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
-| `vm::revoke_step` (planned) | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives frame plans | `lifecycle::destroy_step` (planned), in the destruction of a process, after the invalidation of its ASID and the reset of its lower tables | None | [Revocation at process destruction](#revocation-at-process-destruction) |
+| `Regions::new`, with the value type `vm::Regions` | Function that writes nothing, host-testable | `creation::spawn_commit` (planned) and `creation::boot_root` (planned), for the first write set of a commit and that of the boot of the root | None | [VM window and regions](#vm-window-and-regions) |
+| `vm::reserve` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reserve` (planned) | `reserve` | [VM window and regions](#vm-window-and-regions) |
+| `vm::commit`, with the value types `vm::Step` and `vm::FramePlan` | Write entry on the copies of a write set, host-testable; gives write plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `commit` (planned) | `commit` | [Commit](#commit), [Quotas](#quotas), [Tables and extents](#tables-and-extents) |
+| `vm::decommit` | Write entry on the copies of a write set, host-testable; gives write plans and frame plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `decommit` (planned) | `decommit` | [Decommit](#decommit), [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
+| `vm::mprotect` | Write entry on the copies of a write set, host-testable; gives write plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `mprotect` (planned) | `mprotect` | [Protection and W^X](#protection-and-wx) |
+| `vm::release` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives write plans and frame plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `release` (planned), also when the call is executed again | `release` | [Two-phase release](#two-phase-release) |
+| `vm::acknowledge` | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component (planned), after the architecture crate has executed a plan that an entry of this page gave, through `lifecycle::acknowledge` (planned) for the plans of `revoke_step` | None | [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
+| `vm::revoke_step` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives frame plans | `lifecycle::destroy_step` (planned), in the destruction of a process, after the invalidation of its ASID and the reset of its lower tables | None | [Revocation at process destruction](#revocation-at-process-destruction) |
 | `krepi_arch::frames::apply` | `unsafe` function | The test image `kernel-memory`, for a self-check; and the module `transition` of the QEMU virt board crate, for `el0_dispatch`, for a frame plan that `dispatch::entry` or `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) component returns | None | [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
 
 ## Extractability
@@ -154,33 +154,37 @@ other three before any other check ([Errors](#errors)).
 The module `vm` of the core, in `kernel/src/vm.rs` and the files below
 `kernel/src/vm`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the VM part
-of the capacity record and the page pool with the metadata of its frames;
-and, planned, the window and its constants, the region tables, the five
-operations with their checks and steps, the revocation at the destruction of
-a process and the acknowledgement of plans. It is in layer 5 of the
+of the capacity record; the page pool with the metadata of its frames; the
+window and its constants, the region tables, the five operations with their
+checks and steps, the revocation at the destruction of a process and the
+acknowledgement of plans. It is in layer 5 of the
 [module order](../../../architecture.md#module-order-in-the-core). It refers
-to `objects` of layer 1, for references, `Allocation` and, planned, write sets
-and quota records; and, planned, to `address_space` of layer 1, for the EL0
-window and the table pool, and to `page_tables` of layer 2, for the entries
-of the lower tables of a process and their write plans. It works on the page
-pool and, planned, the region tables of the kernel root. It refers to no module
-of its own layer, `waits` and `scheduler`, or above it: `ipc`, `lifecycle`,
-`creation` and `dispatch`. It reads no state of a process beyond its region
-table, its quota record, its lower tables and its frames; whether a process is
-alive is the state of `lifecycle`, which calls `revoke_step` only for a process
-whose destruction has reached it, and the dispatch of the core passes no such
-state to the operations, which only the running thread of a live process calls.
+to `objects` of layer 1, for references, `Allocation`, write sets and quota
+records; to `address_space` of layer 1, for the number of the tables of a
+segment; and to `page_tables` of layer 2, for the entries of the lower tables
+of a process and their write plans. It works on the parts of the kernel root
+that its composer lends: the object table, the page pool, and the VM head, the
+region table and the lower tables of one process. The composer takes the
+segment of the process from the table pool, not this module. The module refers
+to no module of its own layer, `waits` and `scheduler`, or above it: `ipc`,
+`lifecycle`, `creation` and `dispatch`. It reads no state of a process beyond
+its VM head, its region table, its quota record, its lower tables and its
+frames; whether a process is alive is the state of `lifecycle`, which calls
+`revoke_step` only for a process whose destruction has reached it, and the
+dispatch of the core passes no such state to the operations, which only the
+running thread of a live process calls.
 
 Its items are `pub(crate)` except the rows that the boot wiring calls,
-`check_config` and `Pool::new`, with the value types that those rows and
-the architecture crate take and return, `Config`, `Pool`, `FramePlan` and
-the error type, and the constants of the first row that the boot wiring
-uses, `MAX_POOL_PAGES`, `OWNER_PAGE_POOL` and `OWNER_PAGE_FRAMES`
-([provable core](../../../architecture.md#the-provable-core)). The write
-entries take by `&mut` the parts of the kernel root that they change
-([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root))
-and the write-set buffer of the executing CPU by an explicit `&mut`
-argument
+`check_config` and `Pool::new`, the function `Pool::range`, which gives the
+boot wiring the first frame and the number of the frames of a pool, the value
+types that the boot wiring and the architecture crate take, return or form,
+`Config`, `Pool`, `Row`, `FramePlan` and the error type, and the constants of
+the first row, of which the boot wiring uses `MAX_POOL_PAGES`,
+`OWNER_PAGE_POOL` and `OWNER_PAGE_FRAMES` ([provable
+core](../../../architecture.md#the-provable-core)). The write entries take by
+`&mut` the parts of the kernel root that they change ([rule
+3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root))
+and the write-set buffer of the executing CPU by an explicit `&mut` argument
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
 The module touches no register and defines no callback for a hardware
 action: every change of a table or of the bytes of a frame is a plan that
@@ -189,7 +193,7 @@ the architecture crate executes, and an operation continues through
 
 The adapter `frames` of `krepi-arch`, in `kernel/arch/src/frames.rs`,
 does not follow the subset: it copies bytes of the boot bundle into a frame
-and, planned, zeroes a frame with `krepi_arch::mmu::zero_frames` of the
+and zeroes a frame with `krepi_arch::mmu::zero_frames` of the
 [page-tables](../page-tables/contract.md#write-plans-and-publication)
 component. The boot wiring, code of the board crates, forms the slice of the
 frame metadata on the pages that it carves. Both are
@@ -688,7 +692,7 @@ for all its regions and its loaded frames at once.
 
 **Frame plans.** `vm::FramePlan` is one of two forms, and neither fails:
 
-- `Zero(frame)` (planned): write 0 into the 4096 bytes of a frame through the
+- `Zero(frame)`: write 0 into the 4096 bytes of a frame through the
   direct map, which `krepi_arch::frames::apply` executes with
   `krepi_arch::mmu::zero_frames`;
 - `Copy(source, frame, bytes)`: copy `bytes` bytes, at most 4096, from the
@@ -797,7 +801,7 @@ its holder.
   of loaded images, is of the ordinary class. The root's limit of the item
   is `root_vm_pages`, which the boot of the root passes to `root_limits`; a
   child's limit is the share that its creator splits to it from its own
-  limit (planned)
+  limit
   ([splitting limits](../../objects-capabilities/objects/contract.md#metadata-quotas)).
 - **The cap.** A commit is refused with `CommitLimit` when the ordinary
   usage of committed VM pages of the caller plus `pages` exceeds
@@ -886,10 +890,11 @@ its holder.
   an error leaves every field of the kernel state as it was, the copies in
   its write set included, gives no plan and writes no counter; a composing
   operation that meets an error discards its buffer, so the kernel state
-  after any failed operation equals the state before it. There is no
-  exception. The settlements before the operation in its transition are
-  transactions of their own and stay. The result registers of a failed
-  system call follow the
+  after any failed operation equals the state before it. The one exception
+  is a failure of an operation after its write-back, which its checks
+  exclude (Totality, below). The settlements before the operation in its
+  transition are transactions of their own and stay. The result registers of
+  a failed system call follow the
   [observable outputs](../../../security.md#observable-outputs) of the
   security model, and `OutOfPages`, an error of shared capacity, is outside
   the output sources there.
@@ -901,7 +906,10 @@ its holder.
   component do not reach the operations: the checks of this page find
   every page free or mapped as its plan needs before the first write.
   `WrongPool`, `StaleReference` and `InvalidState`, and `OutOfPages` of
-  `Pool::take`, answer calls that no composer makes.
+  `Pool::take`, answer calls that no composer makes. A failure of an
+  operation after its write-back, which its checks exclude, is no refusal:
+  the operation gives it as a step of its own, and the dispatch is to halt
+  the system (planned).
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory. `ExecuteDenied` is
   the refusal at the place of rights: no capability is resolved, so it is
@@ -934,9 +942,9 @@ Every write entry of the core on this page makes all its checks before its
 first write, then changes only the copies in the write set of its caller
 ([write-set transactions](../../objects-capabilities/objects/contract.md#write-set-transactions)),
 and its plans and the writes outside write sets follow the write-back. The
-items of this page are the VM head and the rows of each region table, keyed
-by the region table of the process slot and by the head or the row
-number, and the process slots, for their quota records. The page pool, the
+items of this page are the VM head of each process and the rows of its
+region table, keyed by the process slot and by the head or the row number,
+and the process slots, for their quota records. The page pool, the
 frame metadata, the lower tables and the bytes of the frames are no items
 of a write set: their writes are fixed by the checks and executed after the
 write-back in a fixed order, and none of them fails. So the write phase of
@@ -1100,13 +1108,13 @@ of a process, are fields of the
 
 ## Testing obligations
 
-- The host tests of the module `vm` are to replay every line of the
-  vector file that [Legacy test vectors](#legacy-test-vectors) names, with
-  its expected output, and to write their results for the comparison with
-  the specification (planned)
-  ([host results](../../../formal-verification.md#host-results)); the
-  cases whose entries belong to the lifecycle component are replayed by the
-  tests of that component with the entries of this page.
+- The host tests of the module `vm` replay every line of the vector file
+  that [Legacy test vectors](#legacy-test-vectors) names, with its expected
+  output, and write their results for the comparison with the specification
+  ([host results](../../../formal-verification.md#host-results)). The lines
+  after the start of a revocation are among them: the tests call
+  `revoke_step` themselves, after they have reset the lower tables, which the
+  lifecycle component is to do in the destruction of a process (planned).
 - Configuration: each check of [Configuration and the page pool](#configuration-and-the-page-pool)
   at its limit and one beyond: a record of 64 and of 63 bytes; each of the
   three fields at 1 and at 0; `pool_pages` at `MAX_POOL_PAGES` and one
@@ -1176,13 +1184,14 @@ The module `vm` has no `unsafe` code, no assembly and no MMIO, and its
 entries are those that the [specification](specification.md) of the
 component covers and the planned target `vm` of its
 [proof path](proof.md) is to prove. The rows of the two paths of the module
-cover the functions of the page pool and of the check of the configuration
-until the refinement proof of the target proves them. No root that exists
-reaches the four readers of `Config`, `root_vm_pages`, `vm_page_cap`,
-`pool_pages` and `allocations`, nor `Pool::processes`, which serve the boot
-wiring, `KernelRoot::new` and, planned, the commit of pages: the rows cover
-these five until the registration of the target decides which of them it
-proves. The composition of its entries into a transition by the dispatch of
+cover every function of the module until the refinement proof of the target
+proves them. No root reaches the four readers of `Config`, `root_vm_pages`,
+`vm_page_cap`, `pool_pages` and `allocations`, nor `Pool::processes` and
+`Pool::range`, the first frame and the number of the frames of a pool, which
+serve the boot wiring, `KernelRoot::new` and, planned, the kernel root,
+which is to hold the cap that a commit takes as a value: the rows cover these
+six until the registration of the target decides which of them it proves.
+The composition of its entries into a transition by the dispatch of
 the core, with the round trip of plans, into the creation of a process by the
 creation component, and into the destruction of a process by the lifecycle
 component are effects across components, open obligations of the
@@ -1204,7 +1213,7 @@ are added with its boot wiring (planned).
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
 | `kernel/arch/src/frames.rs` | `code` | Neither | The proof of contexts, user copies and the private VM | `0.2` |
-| `kernel/arch/src/frames.rs#apply` | `unsafe` | Neither (executes one frame plan: copies at most 4096 bytes of the boot bundle, read through the kernel's read-only mapping of the image, to the start of one frame of the page pool through the direct map; it changes the bytes of frames, which no proof describes, and no table, metadata or quota) | The proof of contexts, user copies and the private VM | `0.2` |
+| `kernel/arch/src/frames.rs#apply` | `unsafe` | Neither (executes one frame plan: copies at most 4096 bytes of the boot bundle, read through the kernel's read-only mapping of the image, to the start of one frame of the page pool through the direct map, or zeroes one such frame with `krepi_arch::mmu::zero_frames`, after it has checked the alignment of the frame and its address in the direct map; it changes the bytes of frames, which no proof describes, and no table, metadata or quota) | The proof of contexts, user copies and the private VM | `0.2` |
 | `kernel/boards/qemu-virt/src/root.rs#page_pool` | `unsafe` | Neither (writes zeros, through the direct map, into the pages that the page ownership table chooses for the page pool and the frame metadata, before it takes them for their owner identities, and calls `frame_metadata` once, on the pages of the metadata; it gives the range of the page pool with the pool) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/qemu-virt/src/root.rs#frame_metadata` | `unsafe` | Neither (forms, through the direct map, the slice of the frame metadata on the pages that the page ownership table holds for `OWNER_PAGE_FRAMES`, after their zeroing, of the size that `Config` gives; it reads and writes none of its contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/src/vm.rs` | `code` | - | The refinement proof of the target vm | `0.1` |
@@ -1219,11 +1228,14 @@ rules of this page. In the table of each file, the column Prototype
 gives what the test body asserts of the prototype, and the column
 Expected output gives the cases here, through the entries of this page,
 or why the vector has none. The vector file is the one that the block
-below names; the replay is named once the host tests write their
-results.
+below names. The replay module answers each line from the
+[specification](specification.md), and its answers are compared with the
+results that the host tests write
+([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
 vectors = "verification/vectors/memory/vm.vectors"
+replay = "Krepi.SpecTests.Vm.Replay"
 ```
 
 | File | Vectors |

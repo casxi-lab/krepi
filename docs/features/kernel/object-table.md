@@ -349,6 +349,6 @@ a second gives `QuotaExceeded` before any write.
   releases it. A process and a thread are never released yet (planned). Beside
   them the boot of the root ([kernel root](root.md)) and the test compositions
   `scheduling_rig` and `ipc_rig` of the core occupy slots.
-- The size of a VM region row is that of the specification's tests until
-  its component gives its type; a capability entry takes the 736 bytes of
-  the fields of the capabilities contract.
+- A VM region row takes the 64 bytes of `vm::Row`, which that module asserts,
+  and a capability entry the 736 bytes of the fields of the capabilities
+  contract.

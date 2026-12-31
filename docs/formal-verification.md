@@ -26,8 +26,8 @@ device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
 waits, dispatch, creation and vm components. All their statements are proved.
 The dispatch component has two planned targets, `dispatch` and `loader`,
 whose three roots exist; the creation component
-one, `creation`, whose nine roots exist; and the vm component one, `vm`, of
-whose thirteen roots `check_config` and the four of `Pool` exist
+one, `creation`, whose nine roots exist; and the vm component one, `vm`, whose
+thirteen roots exist
 ([specifications](#specifications)). The planned target `address-space`
 extracts the code of the address-space component, which has no specification
 yet. Eight formal targets, `fdt`, `page-tables`, `objects`, `context`,
@@ -4539,8 +4539,8 @@ code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables, objects, context, budget-ledger,
-capabilities, ipc and waits components name their vector files and their
-replay modules, and those of the address-space, dispatch, creation and vm
+capabilities, ipc, waits and vm components name their vector files and their
+replay modules, and those of the address-space, dispatch and creation
 components name their vector files and no replay yet.
 
 ### Contract block
@@ -5489,7 +5489,9 @@ initializer calls a `const fn`, written whole into an element of an array
 (`constant-from-const-fn`), and that of the dispatch table: a `match` on two
 integers with one arm for each row (`match-on-two-integers`). One
 records a form to avoid: a field with the name of a module before a
-field whose type comes from that module (`field-named-as-module`). One more case
+field whose type comes from that module (`field-named-as-module`). One is of the
+vm component: a set of numbers in an array of words, whose bit for a number is
+read and written with a shift by that number (`shift-by-element`). One more case
 records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do
