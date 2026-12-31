@@ -17,7 +17,7 @@ use crate::creation::{CreationError, Step};
 use crate::objects::{FaultPoint, ObjectRef, ObjectTable};
 use crate::scheduler::{self, SchedulerError};
 use crate::waits::{self, Outcome, Party, VALUES, WaitReturn, Waits};
-use crate::{CallTables, THREADS};
+use crate::{CallTables, THREADS, vm};
 
 /// The results of an operation that gives none.
 const NO_RESULTS: [u64; VALUES] = [0; VALUES];
@@ -43,8 +43,14 @@ pub(super) enum Staged<'s> {
     /// No write set is in progress.
     Closed(Ending),
     /// No write set is in progress, and the call may go on: the first step of a
-    /// commit that its checks have passed.
+    /// commit of a child that its checks have passed.
     Step(Step<'s>),
+    /// No write set is in progress, and the call may go on: the first step of an
+    /// operation on private memory.
+    Memory(vm::Step),
+    /// No write set is in progress, and the call was not made, since a part that it
+    /// needs of its process is missing: the halt.
+    Halt,
 }
 
 /// The end of `yield`.
@@ -136,6 +142,24 @@ pub(super) fn committed(result: Result<Step<'_>, CreationError>) -> Staged<'_> {
             error,
             Request::SpawnCommit,
         ))),
+    }
+}
+
+/// The end of `reserve`, whose entry has ended its write set and whose result is the
+/// start of the region.
+pub(super) fn reserved(result: Result<u64, vm::Error>) -> Staged<'static> {
+    Staged::Closed(match result {
+        Ok(start) => Ending::Success([start, 0, 0, 0, 0]),
+        Err(error) => Ending::Failure(status::of_vm(error)),
+    })
+}
+
+/// The end of `commit`, `decommit`, `mprotect` or `release`, whose entry has ended its
+/// write set: its first step, or the refusal of a call that has changed nothing.
+pub(super) fn begun(result: Result<vm::Step, vm::Error>) -> Staged<'static> {
+    match result {
+        Ok(step) => Staged::Memory(step),
+        Err(error) => Staged::Closed(Ending::Failure(status::of_vm(error))),
     }
 }
 

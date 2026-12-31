@@ -3,8 +3,8 @@
 //!
 //! Feature: krepi.kernel.creation
 //!
-//! The child reports two self-checks with its own registers. Bits 0 to 2 of
-//! `child-image` are its first registers, all 0, the top of its stack and clear
+//! The child reports three self-checks, two of them about what it starts with. Bits
+//! 0 to 2 of `child-image` are its first registers, all 0, the top of its stack and clear
 //! flags; bits 3 to 5 the constant of its R segment, the zeros after the bytes of
 //! the file in its RW segment and the zeros of its stack; and bits 6 to 8 the value
 //! with bytes in the file, the last of those zeros and the first of the stack, each
@@ -13,6 +13,12 @@
 //! derivation with every right from its process at `0@1` and from its thread at
 //! `1@1`; bit 3 about its grant in slot 2, which it may not copy; and bit 4 about
 //! slot 3, which is empty.
+//!
+//! The third, `child-memory`, is about private memory of its own, of which its share
+//! allows one page. Bit 0 is the first region, of two pages, at the start of the
+//! window, as in every process; bit 1 the commit of both, refused; bit 2 that of the
+//! first; bit 3 its zeros; bit 4 a value in each word, written and read back; and
+//! bit 5 the release.
 //!
 //! Then the child closes its grant. The root has closed its own capability to the
 //! same endpoint, so the endpoint goes with the later of the two, which the root
@@ -26,8 +32,9 @@ mod child {
     use core::ptr::{read_volatile, with_exposed_provenance_mut};
     use krepi_abi::IMAGE_BASE;
     use krepi_abi::operation::{CLOSE, COPY, SLEEP};
-    use krepi_abi::status::{INVALID_HANDLE, PERMISSION_DENIED};
-    use krepi_harness::{PAGE, STATE, call, check, first_handles, handle, operate, round_trip};
+    use krepi_abi::status::{INVALID_HANDLE, OVERFLOW, PERMISSION_DENIED};
+    use krepi_harness::{PAGE, STATE, VM_START, call, check, commit, first_handles, handle};
+    use krepi_harness::{holds, operate, release, reserve, reserved, round_trip, write};
 
     /// The top of the initial stack, the end of an image window of 512 pages, and
     /// its pages, those of the capacity record of the image.
@@ -79,6 +86,18 @@ mod child {
         }
     }
 
+    /// The checks of `child-memory`.
+    fn memory() -> [bool; 6] {
+        [
+            reserve(0, 2) == reserved(VM_START),
+            commit(VM_START, 2) == [OVERFLOW, 0, 0, 0, 0, 0],
+            commit(VM_START, 1) == [0; 6],
+            holds(VM_START, 1, |_| 0),
+            write(VM_START, 1, |address| address),
+            release(VM_START) == [0; 6],
+        ]
+    }
+
     /// The status of a copy of the capability `source` into the empty slot 254.
     fn copy(source: u64) -> u64 {
         operate(COPY, [source, 254, 0, 0, 0])[0]
@@ -97,6 +116,7 @@ mod child {
         let given = copy(grant) == PERMISSION_DENIED;
         let empty = copy(handle(3, 1)) == INVALID_HANDLE;
         check("child-handles", &[first, process, thread, given, empty]);
+        check("child-memory", &memory());
         operate(CLOSE, [grant, 0, 0, 0, 0]);
         loop {
             operate(SLEEP, [u64::MAX, 0, 0, 0, 0]);

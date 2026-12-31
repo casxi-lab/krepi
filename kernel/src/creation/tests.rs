@@ -57,6 +57,10 @@ mod writes;
 /// reserve of one process and one thread.
 const RECORD: [u32; 12] = [4, 8, 8, 8, 1, 16, 1, 1, 1, 0, 0, 0];
 
+/// The VM part of the record: the limit of the root on committed pages, the cap
+/// of each process, the frames of the page pool and the reserved field.
+const VM_PART: [u32; 4] = [256, 64, 64, 0];
+
 /// The number of the process pool.
 const POOL: u64 = 1;
 
@@ -219,7 +223,7 @@ pub(crate) struct Fixture {
     /// The process slot and the steps of the copy that the last commit gave.
     copy: (u32, Vec<crate::page_tables::Step>),
     /// The number of the segments that a call lends.
-    lent: usize,
+    pub(crate) lent: usize,
     plan: RootPlan,
     /// The limit of the root on committed pages.
     committed: u64,
@@ -237,7 +241,16 @@ impl Fixture {
 
     /// The same state on the tables of the record.
     fn of(record: [u32; 12]) -> Fixture {
+        Fixture::with(record, VM_PART)
+    }
+
+    /// The same state on the tables of the record with this VM part.
+    fn with(record: [u32; 12], part: [u32; 4]) -> Fixture {
         let capacities = capacities(record);
+        let fields = record.into_iter().chain(part);
+        let bytes: Vec<u8> = fields.flat_map(u32::to_le_bytes).collect();
+        let config = vm::check_config(&bytes, record[0]).expect("the VM part");
+        let frames = config.pool_pages();
         let [
             processes,
             threads,
@@ -261,7 +274,7 @@ impl Fixture {
             device_grants: pool(grants),
             capability_tables: entries,
         };
-        let words = std::vec![0; 4 * 64 + 2 * processes as usize].leak();
+        let words = std::vec![0; (4 * frames + 2 * processes) as usize].leak();
         let root = KernelRoot::new(
             ObjectTable::new(capacities, POOL, storage).expect("the object table"),
             capacities,
@@ -270,7 +283,10 @@ impl Fixture {
             Asids::new(processes, 255).expect("the ASIDs"),
             TablePool::new(SEGMENTS, processes),
             LIMITS,
-            vm::Pool::new(FRAMES, 64, words, processes),
+            vm::Pool::new(FRAMES, frames, words, processes),
+            std::vec![vm::Row::EMPTY; (processes * record[6]) as usize].leak(),
+            record[6],
+            config.vm_page_cap(),
             leaked(|| const { SlotTables::empty() }),
             leaked(|| const { CallTables::empty() }),
         );
@@ -309,7 +325,7 @@ impl Fixture {
             copy: (0, Vec::new()),
             lent: processes as usize,
             plan: plan(&IMAGE, 6),
-            committed: 256,
+            committed: config.root_vm_pages() as u64,
             now: 250,
         }
     }
@@ -326,10 +342,21 @@ impl Fixture {
     pub(crate) fn completed(slots: u32) -> Fixture {
         let mut record = RECORD;
         record[5] = slots;
-        let mut fixture = Fixture::of(record);
-        assert_eq!(fixture.boots(), Ok(ROOT));
-        fixture.complete();
-        fixture
+        Fixture::of(record).ended()
+    }
+
+    /// The same state on tables with 3 region rows for each process and this VM part.
+    pub(crate) fn regions(part: [u32; 4]) -> Fixture {
+        let mut record = RECORD;
+        record[6] = 3;
+        Fixture::with(record, part).ended()
+    }
+
+    /// The state after the end of the boot of the root.
+    fn ended(mut self) -> Fixture {
+        assert_eq!(self.boots(), Ok(ROOT));
+        self.complete();
+        self
     }
 
     /// The boot bundle as the board lends it.
@@ -465,7 +492,7 @@ impl Fixture {
 
     /// Changes the quota record of the process, as no operation of the module
     /// does.
-    fn quota(&mut self, process: ObjectRef, change: impl FnOnce(&mut QuotaRecord)) {
+    pub(crate) fn quota(&mut self, process: ObjectRef, change: impl FnOnce(&mut QuotaRecord)) {
         let key = WriteKey::Slot(Pool::Process, process.slot);
         let changed = self.table(|_, objects, buffer| {
             buffer.stage(objects, key)?;
@@ -602,8 +629,10 @@ impl Fixture {
             staged: root.slots.staging.iter().map(Staging::held).collect(),
             contexts: root.slots.contexts.iter().map(registers).collect(),
             tables: self.segments.iter().map(|s| s.tables.used()).collect(),
+            regions: root.slots.regions.iter().map(head).collect(),
+            rows: root.rows.iter().map(|row| format!("{row:?}")).collect(),
             free: root.pool.free(),
-            chained: (0..64)
+            chained: (0..root.pool.range().1 as u64)
                 .map(|frame| root.pool.next(FRAMES + 0x1000 * frame))
                 .collect(),
             audit: self.buffers.audit,
@@ -660,7 +689,7 @@ pub(crate) struct Held {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct State {
     /// The slots of each pool.
-    slots: Vec<Vec<Row>>,
+    pub(crate) slots: Vec<Vec<Row>>,
     /// The counts of each pool.
     counts: [Counts; 6],
     /// The quota record of the kernel domain.
@@ -674,16 +703,19 @@ pub(crate) struct State {
     /// The address space of each process.
     pub(crate) spaces: [Option<String>; 255],
     /// The cursor of each process.
-    cursors: Vec<Option<Place>>,
+    pub(crate) cursors: Vec<Option<Place>>,
     /// What each process has staged.
     pub(crate) staged: Vec<Held>,
     /// The saved context of each thread.
     pub(crate) contexts: Vec<Registers>,
     /// The tables in use of each segment.
-    tables: Vec<usize>,
+    pub(crate) tables: Vec<usize>,
+    /// The VM head of each process, none for an empty one, and every region row.
+    pub(crate) regions: Vec<Option<String>>,
+    pub(crate) rows: Vec<String>,
     /// The free frames of the page pool, and the frame after each on its chain.
-    free: u64,
-    chained: Vec<Option<u64>>,
+    pub(crate) free: u64,
+    pub(crate) chained: Vec<Option<u64>>,
     /// The audit counters.
     audit: Audit,
     /// The class, the ceiling and the holdings of each thread slot, the
@@ -698,6 +730,35 @@ pub(crate) struct State {
 /// The items of a quota record.
 fn quota(record: QuotaRecord) -> [ItemQuota; 7] {
     ITEMS.map(|item| record.usage(item))
+}
+
+/// The fields of a VM head, or none when it is that of a new process.
+fn head(head: &vm::Regions) -> Option<String> {
+    (*head != vm::Regions::new()).then(|| format!("{head:?}"))
+}
+
+/// The VM head of a process with a region, in which the map of a page is in
+/// flight: every field is another than that of a new process.
+fn used_head() -> vm::Regions {
+    let mut other = Fixture::completed(16);
+    let (root, buffers) = (&mut other.root, &mut other.buffers);
+    let (head, rows) = (&mut root.slots.regions[3], &mut *root.rows);
+    let (objects, buffer, audit) = (&mut root.objects, &mut buffers.buffer, &mut buffers.audit);
+    let (tables, start) = (&mut other.segments[3].tables, 0x40_4000_0000);
+    let made = vm::reserve(objects, head, rows, buffer, audit, ROOT, start, 1);
+    assert_eq!(made, Ok(start));
+    let pool = &mut root.pool;
+    let step = vm::commit(
+        objects, head, rows, tables, SEGMENT, BITS, pool, 1, buffer, audit, ROOT, start, 1,
+    );
+    assert!(matches!(step, Ok(vm::Step::Write(_))));
+    std::mem::replace(head, vm::Regions::new())
+}
+
+/// The key of the VM head of the process slot in a write set: the ASCII bytes of
+/// `VMREGS` above 257 items for each slot, of which the first is the head.
+const fn head_of(slot: u64) -> WriteKey {
+    WriteKey::Other(0x564d_5245_4753_0000 + 257 * slot)
 }
 
 /// The fields of a cursor.
@@ -753,8 +814,8 @@ fn item(limit: u64, ordinary: u64, control: u64) -> ItemQuota {
 /// The state after the first write set of the boot, from the state before it:
 /// the pair in the reserved slots, of the kernel domain, which is charged for
 /// it; the starting limits, with the private pages; the two capabilities, each
-/// the only one to its object; the process of the thread; and the cursor at
-/// the first page.
+/// the only one to its object; the process of the thread; the empty VM head; and
+/// the cursor at the first page.
 fn with_pair(before: &State) -> State {
     let mut state = before.clone();
     let owned = SlotState::Allocated(ObjectOwner::Kernel);
@@ -781,6 +842,7 @@ fn with_pair(before: &State) -> State {
     root[0].words[..7].copy_from_slice(&[1, 1, 1, 31 << 8, 1, 3, 1]);
     root[1].words[..7].copy_from_slice(&[1, 1, 1, 1 | 15 << 8, 2, 7, 1]);
     state.processes[7] = Some(ROOT);
+    state.regions[3] = None;
     let no_child = (NO_OBJECT, [0; 2], 0, 0, false);
     state.cursors[3] = Some((plan(&IMAGE, 6), 0, 0, PRIVATE, BUNDLE, THREAD, no_child));
     state

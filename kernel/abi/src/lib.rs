@@ -29,6 +29,9 @@ pub const THREAD_SLOT: u64 = 1;
 /// the two slots above.
 pub const SPAWN_GRANTS: u64 = 4;
 
+/// The most pages of one `COMMIT`, `DECOMMIT` or `MPROTECT`.
+pub const MAX_CALL_PAGES: u64 = 512;
+
 /// The numbers of the operations, with their arguments in order.
 pub mod operation {
     /// Lets another thread run.
@@ -75,6 +78,21 @@ pub mod operation {
     pub const SPAWN_COMMIT: u64 = 0x0025;
     /// Discards the staged creation.
     pub const SPAWN_ABORT: u64 = 0x0026;
+    /// Reserves a region of `pages` pages of 4 KiB at `address`, or where the kernel
+    /// chooses for the address 0; gives its start. No page of it can be used before it
+    /// is committed.
+    pub const RESERVE: u64 = 0x0050;
+    /// Gives each of the `pages` pages from `address`, all in one region, memory that
+    /// can be read and written and holds 0.
+    pub const COMMIT: u64 = 0x0051;
+    /// Takes the memory of each of the `pages` pages from `address` back, all in one
+    /// region, which stays reserved. What they hold is lost.
+    pub const DECOMMIT: u64 = 0x0052;
+    /// Gives each of the `pages` committed pages from `address`, all in one region, the
+    /// access `protection`, bits of [`protection`](super::protection).
+    pub const MPROTECT: u64 = 0x0053;
+    /// Releases the region that starts at `address`, with the memory of its pages.
+    pub const RELEASE: u64 = 0x0054;
 }
 
 /// The statuses. The value 12 is not used.
@@ -85,8 +103,9 @@ pub mod status {
     pub const PERMISSION_DENIED: u64 = 1;
     /// A handle names no capability of the caller.
     pub const INVALID_HANDLE: u64 = 2;
-    /// An argument has a form or a range that the operation refuses, or a
-    /// register that must be 0 is not.
+    /// An argument has a form or a range that the operation refuses, or names
+    /// memory outside the regions of the caller, or a register that must be 0 is
+    /// not.
     pub const INVALID_ARGUMENT: u64 = 3;
     /// The kernel does not serve the version in `x7`.
     pub const UNSUPPORTED_VERSION: u64 = 4;
@@ -95,15 +114,16 @@ pub mod status {
     /// A capacity that the callers share is used up, or a chain of derivations
     /// or of loans would be too long.
     pub const NO_CAPACITY: u64 = 6;
-    /// The state of an object, a capability, a slot or a staged image does not
-    /// allow the operation.
+    /// The state of an object, a capability, a slot, a staged image or a page does
+    /// not allow the operation, or no room for a region is free where the caller
+    /// asks for it.
     pub const INVALID_STATE: u64 = 7;
     /// The object of a capability no longer exists.
     pub const OBJECT_GONE: u64 = 8;
-    /// The quota of the caller is used up, or a class, a ceiling or an amount is
-    /// above that of the caller, or the generations of a capability
-    /// slot, a wait or a reply are. For an end beyond 64 bits the status is
-    /// [`INVALID_ARGUMENT`].
+    /// The quota of the caller, the cap of its committed pages, its page tables or
+    /// its regions are used up, or a class, a ceiling or an amount is above that of
+    /// the caller, or the generations of a capability slot, a wait or a reply are
+    /// used up. For an end beyond 64 bits the status is [`INVALID_ARGUMENT`].
     pub const OVERFLOW: u64 = 9;
     /// The object of a capability is of another kind.
     pub const WRONG_TYPE: u64 = 10;
@@ -127,7 +147,8 @@ pub mod class {
     pub const CONTROL: u64 = 2;
 }
 
-/// The access of a segment: the flags of an ELF program header.
+/// The access of a segment: the flags of an ELF program header. They are not the
+/// bits of a [`protection`].
 pub mod segment {
     /// Read.
     pub const READ: u64 = 4;
@@ -135,6 +156,18 @@ pub mod segment {
     pub const READ_EXECUTE: u64 = 5;
     /// Read and write.
     pub const READ_WRITE: u64 = 6;
+}
+
+/// The bits of a protection of `MPROTECT`. They are not those of a [`segment`]:
+/// read and execute have each other's value.
+pub mod protection {
+    /// Read, which every protection has.
+    pub const READ: u64 = 1;
+    /// Write.
+    pub const WRITE: u64 = 2;
+    /// Execute, which the kernel refuses: with `PERMISSION_DENIED` beside `READ`, and
+    /// with `INVALID_ARGUMENT` without it.
+    pub const EXECUTE: u64 = 4;
 }
 
 /// The rights of a capability, bits of a mask. The kind of the object gives

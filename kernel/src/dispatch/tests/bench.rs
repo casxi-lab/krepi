@@ -75,7 +75,7 @@ pub(super) enum Given {
     Returns(u32, u64),
     /// The wait of the CPU.
     Waits(Option<u64>),
-    /// A plan of a commit, which the test does not execute.
+    /// A plan, which the test does not execute.
     Plans,
     /// The halt.
     Halts,
@@ -93,7 +93,7 @@ pub(super) struct Bench {
 
 impl Bench {
     /// The state of a kernel without a dispatch.
-    pub(super) fn of(fixture: fn() -> Fixture) -> Bench {
+    pub(super) fn of(fixture: impl FnOnce() -> Fixture) -> Bench {
         let working = Bench::copies();
         let fixture = Bench::kernel(fixture);
         Bench { fixture, working }
@@ -105,15 +105,21 @@ impl Bench {
     }
 
     /// The kernel of the fixture.
-    fn kernel(fixture: fn() -> Fixture) -> Box<Fixture> {
+    fn kernel(fixture: impl FnOnce() -> Fixture) -> Box<Fixture> {
         Box::new(fixture())
     }
 
     /// The state after the boot of the root, which has staged an image, before
-    /// its first dispatch. Every field of its saved context has a value of its
-    /// own, and its `elr` is the address after its `SVC`.
+    /// its first dispatch.
     pub(super) fn booted() -> Bench {
-        let mut bench = Bench::of(Fixture::staged);
+        Bench::filled(Fixture::staged)
+    }
+
+    /// The state of a kernel after the boot of the root, before its first dispatch.
+    /// Every field of its saved context has a value of its own, and its `elr` is the
+    /// address after its `SVC`.
+    pub(super) fn filled(fixture: impl FnOnce() -> Fixture) -> Bench {
+        let mut bench = Bench::of(fixture);
         bench.fill(THREAD);
         bench
     }

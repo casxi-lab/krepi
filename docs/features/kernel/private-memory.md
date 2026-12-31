@@ -1,7 +1,7 @@
 ---
 id: krepi.kernel.private-memory
 title: Private memory
-status: partial
+status: implemented
 modules:
   - kernel/src/vm.rs
   - kernel/src/vm/acknowledge.rs
@@ -9,8 +9,15 @@ modules:
   - kernel/src/vm/operations.rs
   - kernel/src/vm/regions.rs
   - kernel/arch/src/frames.rs
-operations: none
+operations:
+  - reserve
+  - commit
+  - decommit
+  - mprotect
+  - release
 tests:
+  - kernel/src/dispatch/tests/halts.rs
+  - kernel/src/dispatch/tests/memory.rs
   - kernel/src/vm/tests.rs
   - kernel/src/vm/tests/limits.rs
   - kernel/src/vm/tests/plans.rs
@@ -23,7 +30,8 @@ tests:
   - kernel/src/vm/tests/vectors.rs
   - kernel/src/vm/tests/write_sets.rs
   - kernel/arch/src/frames.rs
-suites: none
+suites:
+  - qemu-boot
 theorems: none
 related:
   - krepi.kernel.creation
@@ -44,37 +52,53 @@ ranges. The kernel does all of it in EL1, on the region table, the lower page
 tables and the quota of that process and on the [page
 pool](kernel-memory.md). The segments and the stack of an image belong to the
 [creation](creation.md) of a process, and memory that processes share is not
-provided. The module `vm` of the core has the entries, and no system call
-reaches them yet (planned).
+provided. A program asks for it with five system calls of the
+[dispatch](dispatch.md).
 
 ## Interface
 
-The entries of `krepi_kernel::vm`, rows of the [entry
-table](../../domains/memory/vm/contract.md#entry-points) of the contract:
+| Operation | Number | Arguments from `x0` on | Result in `x1` |
+| --- | --- | --- | --- |
+| `reserve` | `0x0050` | `address`, or 0 for a place that the kernel chooses, `pages` | The start of the region |
+| `commit` | `0x0051` | `address`, `pages` | None |
+| `decommit` | `0x0052` | `address`, `pages` | None |
+| `mprotect` | `0x0053` | `address`, `pages`, `protection` | None |
+| `release` | `0x0054` | `address`, the start of a region | None |
 
-| Entry | Arguments of the call | Result |
-| --- | --- | --- |
-| `reserve` | `address`, or 0 for a place that the kernel chooses, and `pages` | The start of the region |
-| `commit` | `address`, `pages` | None |
-| `decommit` | `address`, `pages` | None |
-| `mprotect` | `address`, `pages`, `protection` | None |
-| `release` | `address`, the start of a region | None |
+None of them takes a handle or needs a right. `kernel/abi/inventory.toml` has
+the errors of each in the order of its checks, and these statuses for them:
+
+| Status | Errors |
+| --- | --- |
+| `INVALID_ARGUMENT` | `Alignment`, `Length`, `Window`, `Protection`, `NoRegion`, `RegionBounds` |
+| `PERMISSION_DENIED` | `ExecuteDenied` |
+| `INVALID_STATE` | `Overlap`, `WindowFull`, `AlreadyCommitted`, `NotCommitted` |
+| `OVERFLOW` | `QuotaExceeded`, `CommitLimit`, `OutOfTables`, `RegionTableFull` |
+| `NO_CAPACITY` | `OutOfPages` |
+
+The [contract](../../domains/memory/vm/contract.md#errors) of the component says
+what each error means, and that of the
+[dispatch](../../domains/runtime-sdk/dispatch/contract.md#errors) how a program
+tells those of one status apart.
 
 - **Pages.** One call commits, gives back or changes from 1 to 512 pages, all in
-  one region. A reserve takes any number of pages that fits the window, and a
-  release takes the whole region.
+  one region; the crate `krepi-abi` gives the 512 as `MAX_CALL_PAGES`. A reserve
+  takes any number of pages that fits the window, and a release takes the whole
+  region. The crate does not give the bounds of the window.
 - **Protection.** 1 is read-only and 3 read and write. The bits of a protection,
-  1 to read, 2 to write and 4 to execute, are not those of a segment of an
-  image, 4 to read, 2 to write and 1 to execute. In release 0.1 each refuses
-  every value that the other accepts.
-- **Steps.** `reserve` gives its start at once. The other four give a `Step`: a
-  write plan or a frame plan, which the caller executes before it calls
-  `acknowledge(process)` for the next step; `Again`, after which the same call
-  is made again; or the end. `revoke_step(process)` takes back every frame of a
-  process whose address space is gone, in the same way.
-- **Errors.** The [errors](../../domains/memory/vm/contract.md#errors) of the
-  contract, in its order. The operation inventory gives each its status; the
-  numbers of the operations in it are planned.
+  1 to read, 2 to write and 4 to execute, are in the module `protection` of
+  `krepi-abi`. They are not those of a segment of an image, 4 to read, 2 to
+  write and 1 to execute. In release 0.1 each refuses every value that the other
+  accepts.
+- **Entries.** Each operation is the entry of its name in `krepi_kernel::vm`, a
+  row of the [entry table](../../domains/memory/vm/contract.md#entry-points).
+  `reserve` gives its start at once. The other four give a `Step`: a write plan
+  or a frame plan, which is executed before `acknowledge(process)` gives the
+  next step; `Again`, after which the thread makes the same call again; the end;
+  or a failure after the write-back, which the checks exclude and which halts
+  the system. `revoke_step(process)` takes back every frame of a process whose
+  address space is gone, in the same way; the end of a process is to call it
+  (planned).
 
 ## Semantics
 
@@ -94,18 +118,25 @@ table](../../domains/memory/vm/contract.md#entry-points) of the contract:
   frame to the pool and the page to the quota.
 - **Limits.** A commit stays within the limit of the process on committed pages,
   the cap of the capacity record for every process, the 32 page tables of the
-  process and the free frames of the pool, checked in this order. A region table
-  has the rows that the capacity record gives, at most 256.
-- **Release in steps.** One call of `release` goes through at most 64 pages and
-  gives `Again` while pages are left. From the first call on, `commit`,
-  `decommit` and `mprotect` in the region are refused with `Pending`.
+  process and the free frames of the pool, checked in this order. The capacity
+  record gives the root its limit, and a creator gives a child a share of its
+  own. A region table has the rows that the capacity record gives, at most 256,
+  and is empty when a process starts.
+- **Release in steps.** One step of a `release` goes through at most 64 pages.
+  While pages are left the thread executes the call again, at once or after an
+  interrupt or another thread, so a program sees one call with one result. From
+  the first step on, `commit`, `decommit` and `mprotect` in the region are
+  refused with `Pending`.
 - **Plans in flight.** While a plan of a process is not acknowledged, every
   other operation of that process is refused, and those of other processes go
-  on.
-- **Undefined.** Nothing for the arguments of a call. The caller of an entry
-  keeps the rules that the module cannot check: it lends the parts of one
-  process, executes each plan once and in order, and calls `revoke_step` only
-  after the invalidation of the ASID and the reset of the tables.
+  on. The plans of a call, or of one step of a `release`, are all executed in
+  one transition, and a process has one thread, so no program meets this refusal
+  or `Pending`.
+- **Undefined.** Nothing for the arguments of a call. The module cannot check
+  three rules, which its callers keep: the dispatch lends it the parts of one
+  process, that of the current thread; the board executes each plan once and in
+  order; and `revoke_step` comes only after the invalidation of the ASID and the
+  reset of the tables.
 
 ## Examples
 
@@ -151,7 +182,9 @@ executes, one at a time, and the VM head of the process holds a cursor to the
 next one. So the core touches no table and no frame, and a test can hold a call
 between any two of its steps. The entry ends its own write set before it gives
 the first plan, and its checks leave nothing to refuse after that, as long as
-the caller passes the tables of that process.
+the caller passes the tables of that process. The dispatch takes the VM head,
+the rows and the lower tables from the slot of the process in one function, for
+an operation and for the acknowledgement of its plans, so the two cannot differ.
 
 The rows of a region table lie in storage that the boot carves, linked in the
 order of their addresses. The VM head beside them has the set of the rows in
@@ -180,7 +213,10 @@ the sets of a region table, `checks.rs` the checks of each operation,
 `operations.rs` their writes and first plans, and `acknowledge.rs` the plans
 that follow and the revocation. The page pool is part of the [kernel
 memory](kernel-memory.md). `krepi_arch::frames` zeroes a frame, and
-`krepi_arch::mmu` executes the write plans.
+`krepi_arch::mmu` executes the write plans. The decoding of the calls and the
+way from an entry to its result are part of the
+[dispatch](dispatch.md#implementation), and so is the module of the board that
+executes the plans.
 
 ## Verification
 
@@ -194,7 +230,8 @@ memory](kernel-memory.md). `krepi_arch::frames` zeroes a frame, and
   own. The tests execute the plans on tables and frames of their own, so they
   show nothing of a CPU that uses the tables. Those of the adapter `frames` try
   each refusal of a zeroing and that a zero plan zeroes its frame alone and
-  copies nothing, with a double in place of the write.
+  copies nothing, with a double in place of the write. The tests of the
+  [dispatch](dispatch.md#verification) make the operations as system calls.
 - **Vectors.** They replay the 107 cases of the [frozen
   vectors](../../domains/memory/vm/contract.md#legacy-test-vectors), and `cargo
   xtask formal vectors` compares their results with the replay of the
@@ -203,20 +240,36 @@ memory](kernel-memory.md). `krepi_arch::frames` zeroes a frame, and
   `vm-regions-private-fields`, `vm-row-private-fields` and
   `vm-regions-no-clone`: no other module builds a VM head or a row, and no VM
   head is copied.
-- **QEMU.** None yet: a test image whose program makes the calls at EL0 is
-  planned. No run shows the zeroing of a frame on a CPU.
+- **QEMU.** The case `vm` of `cargo xtask qemu-boot` boots a root program that
+  makes the calls at EL0 ([testing](../../conventions/testing.md#entry-points)).
+  It has each operation accepted and refused. Committed pages read 0, in RAM
+  that the image has filled with a pattern before, and keep what is written. A
+  write to a read-only page, the execution of a page of data and an access to a
+  page that was given back are user faults, which the image takes and gives to
+  the program. A commit beyond the limit of the root or beyond the cap changes
+  nothing, and passes once enough pages are given back. A release of 256 pages
+  goes on after a timer interrupt and ends with one result. In the case
+  `creation` a child reserves a region, commits the one page that its share
+  allows, uses it and releases the region. Each case runs once, on `virt-8.2`
+  with one Cortex-A76 and 128 MiB under TCG and with the caches off, so they
+  show nothing of the caches or of other CPUs, and no case bounds the time of a
+  call. They rely on the board code that executes the plans, whose `unsafe`
+  sites are [open
+  obligations](../../domains/memory/address-space/contract.md#open-obligations).
+- **Board.** None: the boot of the Raspberry Pi 5 starts no root (planned).
 - **Proofs.** The [specification](../../domains/memory/vm/specification.md) and
   its statements are proved. That the code refines it is not: the target `vm` of
   `verification/targets.json` is planned
   ([proof path](../../domains/memory/vm/proof.md)).
 - **Unverified.** The `unsafe` zeroing of a frame, an [open
-  obligation](../../domains/memory/vm/contract.md#open-obligations), and the use
-  of the entries by the kernel, which has no caller for them yet (planned).
+  obligation](../../domains/memory/vm/contract.md#open-obligations), beyond the
+  zeros that the case `vm` reads, and the revocation in a running kernel, which
+  nothing calls yet (planned).
 
 ## Limitations
 
-- No system call reaches the entries, so no program has private memory of this
-  kind yet (planned).
+- Only the test images `vm` and `creation` of QEMU virt run a program that makes
+  the calls. The default images run no program.
 - One CPU: the invalidation of a translation on other CPUs is not covered.
 - There is no executable memory and no page without access but one that is not
   committed.

@@ -23,7 +23,7 @@ use crate::objects::{
 };
 use crate::page_tables::{Kind, WritePlan};
 use crate::vm::{self, FramePlan};
-use crate::{SlotTables, capabilities};
+use crate::{PROCESSES, SlotTables, capabilities};
 
 /// The flags of an RX and of an RW segment of a plan, which else holds R segments.
 const READ_EXECUTE: u64 = 5;
@@ -99,6 +99,14 @@ pub(super) fn write_back(
     carried(buffers.buffer.commit(objects, audit, point))?;
     capabilities.write_counts(objects);
     Ok(())
+}
+
+/// Writes the VM head of a new process, an empty one, into its slot.
+pub(super) fn empty_regions(slots: &mut SlotTables, slot: u32) {
+    let index = slot as usize;
+    if index < PROCESSES {
+        slots.regions[index] = vm::Regions::new();
+    }
 }
 
 /// The first plan of the lower tables of the process slot: the copy of the
