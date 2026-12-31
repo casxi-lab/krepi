@@ -10,7 +10,7 @@ use std::string::{String, ToString};
 use std::vec::Vec;
 
 use super::*;
-use model::{Event, Model};
+use model::{Disturbance, Event, Model};
 
 /// The writes and waits of the steps up to the bus numbers, in their order.
 /// A window keeps the bits of its address.
@@ -483,7 +483,11 @@ fn a_register_that_changes_later_is_refused() {
         (Sysinfo, opened, 0x4074, 0),
     ] {
         let mut model = Model::new();
-        model.disturbed = Some((stage, seen, (offset, value)));
+        model.disturbed = Some(Disturbance {
+            stage,
+            seen,
+            then: (offset, value),
+        });
         let failure = fail(&mut model);
         let error = match stage {
             Sysinfo => Error::Readback,

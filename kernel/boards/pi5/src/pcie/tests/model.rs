@@ -21,6 +21,16 @@ pub enum Event {
     Stage(Stage),
 }
 
+/// A register of the root complex that takes another value on its own, each
+/// register with its offset and value.
+#[derive(Clone, Copy)]
+pub struct Disturbance {
+    pub stage: Stage,
+    /// The read of the step after which the other register changes.
+    pub seen: (u32, u32),
+    pub then: (u32, u32),
+}
+
 pub struct Model {
     words: BTreeMap<(u8, u32), u32>,
     pub events: Vec<Event>,
@@ -38,10 +48,7 @@ pub struct Model {
     pub masks: [u32; 6],
     /// A register that drops the writes of one step, or of all.
     pub stuck: Option<(Option<Stage>, Block, u32)>,
-    /// A register of the root complex that takes another value on its own:
-    /// in a step, once a read there gave a value, the offset and value of
-    /// both.
-    pub disturbed: Option<(Stage, (u32, u32), (u32, u32))>,
+    pub disturbed: Option<Disturbance>,
     /// The wait in which the counter stands still.
     pub stopped: Option<u32>,
     /// The reads of the configuration space so far, and the one of them, or
@@ -268,10 +275,10 @@ impl Io for Model {
         if drop_link {
             self.set(Block::Root, 0x4068, 0x1_e080);
         }
-        if let Some((stage, seen, (register, other))) = self.disturbed
+        if let Some(Disturbance { stage, seen, then }) = self.disturbed
             && (stage, Block::Root, seen) == (self.stage, block, (offset, value))
         {
-            self.set(Block::Root, register, other);
+            self.set(Block::Root, then.0, then.1);
         }
         value
     }
