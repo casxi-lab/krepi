@@ -65,11 +65,18 @@ observable behaviour that these rules serve, with its evidence, is in the
 - **Step.** One transaction of a destruction after phase 0, with the plans
   that it gives and their acknowledgement; between two steps is a
   preemption point. `lifecycle::Step` (planned) is also the value that an
-  entry of this page gives the dispatch of the core: a plan; `Again`, the
-  end of a step of a long operation whose progress is stored and which has
-  no result yet; `Halt`, the halt of the system ([The root](#the-root)); or
-  the result of the operation, which for an `exit` and for a kill of the
-  caller's own process is that its thread does not return.
+  entry of this page gives the dispatch of the core, one of five: a plan,
+  which is the release plan of an ASID, the write plan of a reset or the
+  zero plan of a frame; `Again`, the end of a step of a long operation
+  whose progress is stored and which has no result yet; the end of the
+  operation, whose result carries no value; that the calling thread does
+  not return, so that there is no result; and `Halt`, the halt of the
+  system ([The root](#the-root)). A `kill` gives each of the five: a plan,
+  `Again`, the end once the target is dead, no return after a phase 0 of
+  the caller's own process, and the halt for the root. `destroy_step` gives
+  each but the halt, `acknowledge` a plan or `Again`, and `exit` and
+  `fault` no return or the halt. `reap` and `watch` give a result without a
+  value, `query` its `Status`, and none of the three a step.
 - **Progress.** The field of a process slot that holds where its
   destruction stands: the phase, the cursor in a pool, the progress of the
   teardown of its table, and the sub-step of the reclamation of its address
@@ -113,6 +120,19 @@ the numeric values of their errors belong to the inventory; this page
 names the arguments and the results and fixes the values of the results.
 The other entries are called by the composers. The first row holds
 constants.
+
+The five operations take, beside the arguments of the call, `caller`, the
+calling thread with its process, and `now`, the time that the dispatch read
+on entry; no register of the call carries either. They are `exit(caller,
+code, now)`, `kill(caller, process, now)`, `query(caller, process,
+selector, now)`, `reap(caller, process, now)` and `watch(caller, process,
+notification, bits, now)`, where `process` and `notification` are handles;
+the rules below leave `caller` and `now` out, and `query` does not use the
+time. The other entries are `init(process, owner)`, `is_alive(process)`,
+`fault(process, record, now)`, `destroy_step(target, now)` and
+`acknowledge(target)`, where `process` and `target` are references, and
+`owner` is the reference of a process or the kernel domain. `acknowledge`
+takes no time, since it ends no wait and stops no dispatch.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -220,7 +240,7 @@ writes them for the new process.
 | Alive, the root | Its `exit`, a user fault of its thread, or a `kill` of it | The halt of the system, without a change | None |
 | Dying | A step of its destruction, which a kill makes | Dying, its progress advanced | The write set of the step, at most 54 items |
 | Dying, phases 1 to 7 done | The last step of its destruction | Dead | 1: the process slot |
-| Dying or Dead | A user fault, which only a host test reports for it; the destruction of its owner reaching it | No change of its reason, code or record | None |
+| Dying or Dead | An exit or a user fault, which only a host test reports for it; the destruction of its owner reaching it | No change of its reason, code or record | None |
 | Dead | `kill` | No change: the kill gives its result | None |
 | Dead | `reap` by its owner, or a step of the destruction of its owner | Reaped: its process slot and its thread slot are released | At most 10 items ([Reaping](#reaping)) |
 
@@ -297,8 +317,11 @@ writes them for the new process.
   most a part of the serial diagnostics, which are not an output
   ([observable outputs](../../../security.md#observable-outputs)).
 - **A late fault.** A user fault of a process that has left Alive does not
-  arise, since its thread no longer runs; `fault` of such a process, which
-  only a host test makes, changes nothing.
+  arise, since its thread no longer runs. `fault` of such a process, or
+  with a reference that is not live, which only a host test makes, changes
+  nothing and gives that the thread does not return. An `exit` by the
+  thread of such a process, which only a host test makes as well, does the
+  same after the check of its code.
 - **No handler.** Release 0.1 has no fault handler of a thread, so every
   user fault ends its process, and a user fault never ends another process.
 - **An abort.** An aborted program ends by a user fault of the cause
@@ -795,9 +818,12 @@ of [Testing obligations](#testing-obligations):
   Alive succeed.
 - **Totality.** `init`, `is_alive` and `fault` have no error: `is_alive`
   gives false for every reference that does not name an alive process,
-  and `fault` of a process that is not alive changes nothing. The errors of
-  references of `destroy_step` and `acknowledge`, and their `InvalidState`,
-  answer calls that no composer makes; the answer changes nothing.
+  and `fault` of a process that is not alive, or with a reference that is
+  not live, changes nothing and gives that the thread does not return, as
+  `exit` by the thread of such a process does once its code has passed. The
+  errors of references of `destroy_step` and `acknowledge`, and their
+  `InvalidState`, answer calls that no composer makes; the answer changes
+  nothing.
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory. `NotOwner` is the
   refusal of an owner, not of a right: the entry holds CONTROL, so it is
