@@ -316,11 +316,11 @@ at a fault-injection point of a test build, leaves the kernel state as it
 was: a refused operation writes nothing, gives no plan, takes no frame and
 changes no table, and no refusal is counted. Outside such a point, an
 operation that has passed its checks cannot fail: its takes and its first
-plan follow its write-back, and the checks exclude an error there as long as
-the tables, the base and the ASID width that it gets are those of the process.
-The errors follow the order of the security model: the form of the arguments,
-the region that the address names, the execute bit, object state, the
-caller's quota, shared capacity. The criterion: for each error of the
+plan follow its write-back, and the checks exclude an error there; its caller
+must pass the VM head, the rows, the tables, the base and the physical width of
+the process. The errors follow the order of the security model: the form of the
+arguments, the region that the address names, the execute bit, object state,
+the caller's quota, shared capacity. The criterion: for each error of the
 contract, a call that gives it leaves every field compared before and
 after unchanged; for each pair of consecutive checks whose errors differ
 and that one call can break together, in a state that the kernel reaches

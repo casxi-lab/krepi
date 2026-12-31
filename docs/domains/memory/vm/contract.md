@@ -911,10 +911,10 @@ its holder.
   `WrongPool`, `StaleReference` and `InvalidState`, and `OutOfPages` of
   `Pool::take`, answer calls that no composer makes. A failure of an
   operation after its write-back is no refusal: the operation gives it as a
-  step of its own. Its checks exclude one as long as the tables, the base and
-  the ASID width that its caller passes are those of the process. At such a
-  step, and at an error of `acknowledge`, the dispatch is to halt the system
-  (planned).
+  step of its own. Its checks exclude one as long as the VM head, the rows,
+  the tables, the base and the physical width that its caller passes are those
+  of the process. At such a step, and at an error of `acknowledge`, the
+  dispatch is to halt the system (planned).
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory. `ExecuteDenied` is
   the refusal at the place of rights: no capability is resolved, so it is
