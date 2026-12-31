@@ -317,7 +317,7 @@ The frame is the `repr(C)` structure `Frame` of `krepi_arch::exception`,
 - The period is the counter frequency divided by `TIMER_RATE`, rounded up
   and at least 1.
 - An image whose scheduler takes the timer over, the test images
-  `budget-schedule`, `root-boot`, `dispatch` and `creation`, sets
+  `budget-schedule`, `root-boot`, `dispatch`, `creation` and `vm`, sets
   the timer after `irq::handle` returns to the timer deadline that the
   [scheduler](../../scheduling/scheduler/contract.md#platform-parameters-and-time)
   gives, the deadline of the next dispatch or the wake time of an idle
@@ -355,12 +355,12 @@ Every record is one line that ends in CR LF. The text of a boot record
 holds no time, and no count or address but in the count records of the
 test image of `boot-memory`, the allocation records of the test image of
 `object-table` and the publication and EL0 records of the test images of `root-boot`,
-`dispatch` and `creation`, whose counts and addresses are the same at every
-cold boot of their image, and in the page and entry records of the test image of
-`el0-processes` and the rounds record of the test image of `asid-reuse`,
-which run once, the return address of the timer interrupt differing
-between runs; the `midr` field is the value that the CPU reports, and the
-fields of the exception record are the registers of the exception.
+`dispatch`, `creation` and `vm`, whose counts and addresses are the same at
+every cold boot of their image, and in the page and entry records of the test
+image of `el0-processes` and the rounds record of the test image of
+`asid-reuse`, which run once, the return address of the timer interrupt
+differing between runs; the `midr` field is the value that the CPU reports, and
+the fields of the exception record are the registers of the exception.
 
 | Record | Form | Written | Then |
 | --- | --- | --- | --- |
@@ -373,12 +373,12 @@ fields of the exception record are the registers of the exception.
 | `CASXI_UART_FAIL` | A line break, then `CASXI_UART_FAIL reason=` and `clock`, `length`, `deadline`, `stalled` or `format` | When a console write fails | `CASXI_HALTED` |
 | `CASXI_DISPATCH_HALT` | A line break, then `CASXI_DISPATCH_HALT` | Once, when the [dispatch](../../runtime-sdk/dispatch/contract.md#the-halt) of the core gives the halt, in an image whose root it dispatches; an error before the first return of the root is a panic instead | `CASXI_HALTED` |
 | `CASXI_HALTED` | `CASXI_HALTED` | Last, on a fatal path | The CPU masks every exception and waits forever |
-| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; `CASXI_ALLOCATION` in the test image of `object-table`; `CASXI_PANIC` in the test image of `object-table-too-large`; `CASXI_PUBLISH` in the test images of `root-boot`, `dispatch` and `creation`; `CASXI_PAGE` in the test image of `el0-processes`; `CASXI_ROUNDS` in the test image of `asid-reuse`; the self-checks in the test images of `context-switch`, `context-validate` and `budget-schedule`; otherwise the records of the exceptions that the image takes |
+| `CASXI_TEST` | `CASXI_TEST image=<image>`, the name of the test image | First, in a test image only | `CASXI_MEMORY` in the test image of `boot-memory`; `CASXI_ALLOCATION` in the test image of `object-table`; `CASXI_PANIC` in the test image of `object-table-too-large`; `CASXI_PUBLISH` in the test images of `root-boot`, `dispatch`, `creation` and `vm`; `CASXI_PAGE` in the test image of `el0-processes`; `CASXI_ROUNDS` in the test image of `asid-reuse`; the self-checks in the test images of `context-switch`, `context-validate` and `budget-schedule`; otherwise the records of the exceptions that the image takes |
 | `CASXI_MEMORY` | `CASXI_MEMORY tree=<bytes> ram=<n> reserved=<n> boot=<n> managed=<n> usable=<n>`, in decimal: the `totalsize` of the device tree and the numbers of RAM banks, firmware reservations, spans of boot storage, managed banks and usable ranges of the boot memory map | Once, after `CASXI_TEST`, in the test image of `boot-memory` only | `CASXI_TABLES` |
 | `CASXI_TABLES` | `CASXI_TABLES lower=<tables>,<blocks>,<pages> direct=<tables>,<blocks>,<pages>`, in decimal: for the lower kernel set and for the direct map, the tables in use, the root and one for each table that its plan zeroed, and the block and the page descriptors that its plan stored | Once, after `CASXI_MEMORY` | The self-checks of the image |
 | `CASXI_ALLOCATION` | `CASXI_ALLOCATION name=<allocation> pages=<n> start=0x<16> end=0x<16>`: the name of an allocation of the [storage of the object table](../../objects-capabilities/objects/contract.md#storage-carved-at-boot), `processes`, `threads`, `endpoints`, `notifications`, `device-grants`, `capability-tables`, `region-tables` or `write-sets`, its pages in decimal, and the start and the end of its physical range in 16 lowercase hexadecimal digits | Once for each allocation, in their order, after `CASXI_TEST`, in the test image of `object-table` only | The next allocation record, then the self-checks of the image |
-| `CASXI_PUBLISH` | `CASXI_PUBLISH start=0x<16> pages=<n>`: the start of the pages of the code of an RX segment of the root in the boot bundle, in 16 lowercase hexadecimal digits, and their number in decimal, of the [first process](../../memory/address-space/contract.md#first-process-and-boot-information) | Once for each RX segment of the root, in the order of the directory, after `CASXI_TEST` and after its code is published, in the test images of `root-boot`, `dispatch` and `creation` only | The next publication record, then `CASXI_EL0` |
-| `CASXI_EL0` | `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`: the root entry and the top of the root's stack in 16 lowercase hexadecimal digits, and the ASID of the root's address space in decimal | Once, after the publication records and before the first return to EL0, in the test images of `root-boot`, `dispatch` and `creation` only | The self-checks of the root, then the self-check `stack-depth` of the image |
+| `CASXI_PUBLISH` | `CASXI_PUBLISH start=0x<16> pages=<n>`: the start of the pages of the code of an RX segment of the root in the boot bundle, in 16 lowercase hexadecimal digits, and their number in decimal, of the [first process](../../memory/address-space/contract.md#first-process-and-boot-information) | Once for each RX segment of the root, in the order of the directory, after `CASXI_TEST` and after its code is published, in the test images of `root-boot`, `dispatch`, `creation` and `vm` only | The next publication record, then `CASXI_EL0` |
+| `CASXI_EL0` | `CASXI_EL0 entry=0x<16> stack=0x<16> asid=<n>`: the root entry and the top of the root's stack in 16 lowercase hexadecimal digits, and the ASID of the root's address space in decimal | Once, after the publication records and before the first return to EL0, in the test images of `root-boot`, `dispatch`, `creation` and `vm` only | The self-checks of the root, then the self-check `stack-depth` of the image |
 | `CASXI_PAGE` | `CASXI_PAGE asid=<n> va=0x<16> pa=0x<16>`: the ASID of a process in decimal, and the address and the physical page of the first page of its RW segment in 16 lowercase hexadecimal digits | Once for each of the first two processes, after its creation, in the test image of `el0-processes` only | The next page record, then the records of the entries from EL0 |
 | `CASXI_ENTRY` | `CASXI_ENTRY vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16> class=<class>`: the vector number in decimal, the three registers of the entry in 16 lowercase hexadecimal digits and the class of the [exception classes](../../memory/address-space/contract.md#exception-classes) of the address-space contract in lowercase with hyphens, such as `data-abort`; for a user fault followed by ` cause=<n> ec=0x<2>` and ` address=0x<16>` or ` address=none`: the cause value of the [user faults](../../memory/address-space/contract.md#user-faults), the exception class in 2 lowercase hexadecimal digits and the address of the fault record | For each entry from EL0 that the case judges, in the test image of `el0-processes` only | The next entry record or a self-check |
 | `CASXI_ROUNDS` | `CASXI_ROUNDS rounds=<n> asid=<n>`: in decimal, the rounds of the creation and the end of a process and the ASID of the first | Once, after the last round, in the test image of `asid-reuse` only | The self-checks of the image |

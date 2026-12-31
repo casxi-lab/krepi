@@ -93,9 +93,9 @@ and the [proof path](proof.md) plans the proof of the code against it.
   component. A plan is **in flight** from the entry that gives it to its
   acknowledgement.
 - **Pending value.** `dispatch::Pending`: what the dispatch gives the board
-  crate with a plan and takes back with `resume`: the process whose cursor
-  holds the plan and the time of the transition; with a second component that
-  gives plans (planned), the component too. Only the core forms one, and none
+  crate with a plan and takes back with `resume`: the component that gave the
+  plan, creation or VM, the process whose cursor holds it, and the time of the
+  transition. Only the core forms one, and none
   is copied.
 - **Again.** The end of a step of a long operation that has stored its
   progress in its object and has no result yet, which `kill` of the
@@ -138,7 +138,7 @@ are listed in [Rights](#rights). The first row holds constants.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `dispatch::VERSION`, `loader::IMAGE_BASE`, `IMAGE_END`, `MAX_WINDOW_PAGES`, `MAX_SEGMENTS` and `MAX_BUNDLE_PAGES` | Constants, host-testable | The entries of this page; the operations of the module `creation` that begin and commit a child, for the image window and the segments of a plan; the ABI crate `krepi-abi`, which gives the version and `IMAGE_BASE` to EL0 | None | [Operation numbers and versions](#operation-numbers-and-versions), [The image window](#the-image-window), [Loading configuration](#loading-configuration) |
-| `dispatch::entry`, with the value types `dispatch::Cpu`, `Lent`, `Working`, `Event`, `Transition`, `TablePlan`, `ReturnPlan` and `Pending` | Write entry, host-testable; composes the entries of other components and gives plans | The module `transition` of the QEMU virt board crate, for `el0_dispatch` of the test images `root-boot`, `dispatch` and `creation`: at each exception taken from EL0, at an interrupt that is pending before a return, that of the first return of the root among them, and at the wake of an idle CPU; `el0_dispatch` of every other image that enters EL0 (planned) | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
+| `dispatch::entry`, with the value types `dispatch::Cpu`, `Lent`, `Working`, `Event`, `Transition`, `TablePlan`, `ReturnPlan` and `Pending` | Write entry, host-testable; composes the entries of other components and gives plans | The module `transition` of the QEMU virt board crate, for `el0_dispatch` of the test images `root-boot`, `dispatch`, `creation` and `vm`: at each exception taken from EL0, at an interrupt that is pending before a return, that of the first return of the root among them, and at the wake of an idle CPU; `el0_dispatch` of every other image that enters EL0 (planned) | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
 | `dispatch::syscall`, with the value types `dispatch::Call` and `dispatch::Status` | Function that writes nothing, host-testable | `dispatch::entry`, at each system call | None of its own: it decodes every operation of the table | [Operation numbers and versions](#operation-numbers-and-versions), [Rejection](#rejection), [Order of errors](#order-of-errors), [Rights](#rights) |
 | `dispatch::resume` | Write entry, host-testable; gives the next plan or the end of the transition | The module `transition` of the QEMU virt board crate, for `el0_dispatch`, after it has executed a plan that `entry` or `resume` gave, with the pending value of that plan | None | [The round trip of plans](#the-round-trip-of-plans) |
 | `dispatch::compose_return` | Write entry, host-testable; gives the return plan, the wait or the halt | `dispatch::entry` and `dispatch::resume`, at the end of every transition whose event or operation has not halted the system | None | [The return](#the-return) |
@@ -163,12 +163,12 @@ classification of an exception and the return; `page_tables` of layer 2,
 for the write plans that it hands on; the kernel root; `capabilities`
 and `ledger` of layer 4, for the operations on capabilities and the lookup of a
 served endpoint, and for the budget ledger of the CPU that the scheduler
-takes; `vm`, for the frame plans that it hands on, `waits` and `scheduler` of
-layer 5; `ipc` of layer 6;
-`lifecycle` of layer 7 (planned); and `creation` of layer 8, for the operations
-of the table and their acknowledgements. Of `loader`, of layer 1, it refers to
-the error type alone, to give each error its status; it calls no entry of
-that module, which the creation component and the boot wiring call.
+takes; `vm`, for its five operations, the acknowledgement of their plans and the
+frame plans that it hands on, `waits` and `scheduler` of layer 5; `ipc` of layer
+6; `lifecycle` of layer 7 (planned); and `creation` of layer 8, for the
+operations of the table and their acknowledgements. Of `loader`, of layer 1, it
+refers to the error type alone, to give each error its status; it calls no entry
+of that module, which the creation component and the boot wiring call.
 
 The module `loader` of the core, in `kernel/src/loader.rs`, follows the
 subset as well: the values of a plan and of the
@@ -605,8 +605,9 @@ and the parts of the state that the entry takes, and composes it with the
 entries that its contract names. The dispatch table has the
 rows of `yield`, `sleep`, `copy`, `derive`, `close`, `revoke`,
 `create_endpoint`, `create_notification`, `spawn_begin`,
-`spawn_segment`, `spawn_grant`, `spawn_commit` and `spawn_abort`; those of the
-other operations follow with the code of their entries (planned):
+`spawn_segment`, `spawn_grant`, `spawn_commit`, `spawn_abort`, `reserve`,
+`commit`, `decommit`, `mprotect` and `release`; those of the other operations
+follow with the code of their entries (planned):
 
 | Operation | What the dispatch composes | Rule |
 | --- | --- | --- |
@@ -641,10 +642,11 @@ transaction of its own, with the write set that its contract bounds. The
 dispatch merges none of them and adds no item to any. It ends each of its
 transactions with one call of `IpcCopies::finish`; the operations
 of the creation component but `create_endpoint` and `create_notification`,
-whose write sets the dispatch ends in the same way, end each of
-their own. The largest is the 54 items of a step of the teardown of a table
+whose write sets the dispatch ends in the same way, and those of the VM
+component end each of their own. The largest is the 54 items of a step of the
+teardown of a table
 ([destruction](../../objects-capabilities/lifecycle/contract.md#destruction)),
-the first write set of a commit of a child has at most 27 items, two of them
+the first write set of a commit of a child has at most 27 items, one of them
 planned, and its second at most 5
 ([check and execute](../../objects-capabilities/creation/contract.md#check-and-execute))
 and an entry of the VM component at most 5
@@ -670,7 +672,7 @@ release plan of an ASID follows with the first operation that releases one
 | The return: the return plan of a thread, or, when the CPU has no thread to run, the wait of the CPU | For a return plan, it arms the timer for the timer deadline of the scheduler record and, while no interrupt is pending, calls `__el0_return` with the plan; with an interrupt pending, it acknowledges it and calls `entry` with that IRQ for the thread of the plan, whose saved context is complete. For the wait, it calls `krepi_arch::el0::load_kernel_tables`, arms the timer for the wake time, waits for an interrupt and calls `entry` with the wake |
 | A write plan, with the number of the process slot whose segment it writes and a pending value | `krepi_arch::mmu::apply`, on that segment, then `resume` with the pending value |
 | The release plan of an ASID, with a pending value (planned) | `krepi_arch::el0::invalidate_asid`, then `resume` with the pending value |
-| A frame plan, with a pending value: the copy of bytes of the boot bundle into a frame or, planned, the zeroing of a frame | `krepi_arch::frames::apply`, then `resume` with the pending value |
+| A frame plan, with a pending value: the copy of bytes of the boot bundle into a frame, or the zeroing of a frame | `krepi_arch::frames::apply`, then `resume` with the pending value |
 | The halt of the system | The fatal path of the [boot](../../boot-platform/boot/contract.md#records) component ([The halt](#the-halt)) |
 
 - **The first return of the root.** The boot wiring is the
@@ -699,30 +701,30 @@ release plan of an ASID follows with the first operation that releases one
   acknowledges it and calls `entry` with that IRQ for the root's thread. From
   then on each result of a transition is handled as the table above states; a
   refused context at the first return is the halt. On QEMU virt the test images
-  `root-boot`, `dispatch` and `creation` do this; every other test image that
-  enters EL0 composes its returns itself.
+  `root-boot`, `dispatch`, `creation` and `vm` do this; every other test image
+  that enters EL0 composes its returns itself.
 - **Resume.** `resume(root, cpu, lent, pending)` checks that the process of the
   pending value is that of the current thread, else it gives the halt, and
-  calls the acknowledgement of the component that gave the plan:
+  calls the acknowledgement of the component that the pending value names:
   `creation::acknowledge` of the caller, whose staging record holds the cursor
-  of a commit; planned, `vm::acknowledge` of the caller, whose VM head holds
+  of a commit; `vm::acknowledge` of the caller, whose VM head holds
   the cursor of an operation of the VM component; or, planned,
   `lifecycle::acknowledge` of the target of a kill, below which the working
   process holds the progress of a destruction, and which calls
   `vm::acknowledge` for the zero plans of the
-  revocation of the frames of a process. The acknowledgement gives the next
-  plan, which `resume` gives with a pending value; `Again`; or the result
-  of the operation. Then `resume` ends the transition as `entry` does after
-  the operation ([Operations](#operations)), with the time that the pending
-  value holds.
+  revocation of the frames of a process. An error of an acknowledgement gives
+  the halt. The acknowledgement gives the next plan, which `resume` gives with a
+  pending value; `Again`; or the result of the operation. Then `resume` ends the
+  transition as `entry` does after the operation ([Operations](#operations)),
+  with the time that the pending value holds.
 - **What a result borrows.** A return borrows the saved context of its thread
   in the kernel root. A plan borrows nothing of the root: a write plan is a
   value of `dispatch::TablePlan`, either the copy of the lower kernel set,
   which holds a reference to its source, that set of `Lent`, alone, or the
-  mapping of one page, which holds none, as a frame plan does not either. So
-  the board crate executes a plan after the call of the core, when it has taken
-  the kernel root and the state of the CPU back, and lends them and the storage
-  anew to `resume`.
+  mapping or the unmapping of one page, which holds none, as a frame plan does
+  not either. So the board crate executes a plan after the call of the core,
+  when it has taken the kernel root and the state of the CPU back, and lends
+  them and the storage anew to `resume`.
 - **One at a time.** One plan is executed before the next is given, and no
   other entry runs on the tables, the VM head, the staging record or the
   progress of that process in between
@@ -841,8 +843,10 @@ context, of whatever process, and when a premise of the core does not hold.
 These premises are that an exception has a class and arrives while a thread has
 a scheduler dispatch; that a current or chosen thread has a process, an address
 space and a segment of the table pool; that the constants of the EL0 window give
-bounds; that no transaction that belongs to no call fails; and that no commit
-of a child fails after its first write-back
+bounds; that no transaction that belongs to no call fails; that the process of
+an operation on private memory has a VM head, region rows and lower tables; and
+that neither a commit of a child nor an operation of the VM component fails
+after its first write-back, an acknowledgement of one of its plans included
 ([Check and execute](#check-and-execute)). A normal build does not break them.
 
 ## Load validation
@@ -1201,7 +1205,8 @@ The dispatch refuses a call with three statuses of the ABI, which the
   ABI inventory. An error that no program can cause in release 0.1 has a
   status as well: `NO_CAPACITY` for `WriteSetFull` and for a fault-injection
   point, `OBJECT_GONE` for a stale reference and `INVALID_STATE` for every
-  other.
+  other, a full write set of an operation of the VM component among them, which
+  that component gives as `InvalidState`.
 - **Errors with one status.** Several errors of an operation can have one
   status, and the result of the call does not tell them apart. `derive`
   gives `INVALID_STATE` for three, each with another way out:
@@ -1269,21 +1274,48 @@ The dispatch refuses a call with three statuses of the ABI, which the
   used up: what is staged stays, and the caller commits again once other
   processes have given some of it back.
 
+  The five operations on private memory share a status in the same way. They
+  give `INVALID_ARGUMENT` for the form of the arguments, `Alignment`, `Length`,
+  `Window` and `Protection`, which the caller can check itself, but for the
+  bounds of the VM window: a `reserve` whose other arguments are in form gets it
+  for `Window` alone, and a range in a region of the caller lies in the window;
+  and for `NoRegion` and `RegionBounds`: only its own calls make and release the
+  regions of a process, so it knows from their results where each lies.
+  `reserve` gives `INVALID_STATE` for `Overlap` when the caller names an address
+  and for `WindowFull` when it leaves the choice to the kernel, and `OVERFLOW`
+  for `RegionTableFull` alone, for which it releases a region. `commit` gives
+  `INVALID_STATE` for `AlreadyCommitted`, and `decommit` and `mprotect` give it
+  for `NotCommitted`; a region in release, `Pending`, no program of release 0.1
+  can name, since its one thread is in the `release`. `mprotect` gives
+  `PERMISSION_DENIED` for `ExecuteDenied` alone.
+
+  `commit` gives `OVERFLOW` for three. The result does not tell `QuotaExceeded`,
+  the limit of the caller, from `CommitLimit`, the cap of each process. When a
+  `spawn_begin` that shares as many committed pages then passes, which needs
+  `CREATE` and which a `spawn_abort` discards, the limit leaves them, so it was
+  not the limit of the caller. The way out of both is to ask for less or to give
+  pages back first. The third, `OutOfTables`, comes from the place: a `commit`
+  of as many pages in 2 MiB blocks in which the caller has committed pages
+  before needs no table, so it gives `OVERFLOW` for the first two alone. The
+  `NO_CAPACITY` of `commit` has one meaning, as that of `spawn_commit`: the
+  frames that the processes share are used up, nothing has changed, and the
+  caller commits again once some have been given back.
+
 The prototype's ABI had ten statuses besides those of IPC and waits, which
 the IPC and waits contracts map, and its loader nine errors. Here:
 
 | Prototype status or error | Here |
 | --- | --- |
 | `OK` | Kept: the status of success, in `x0` |
-| `PERMISSION_DENIED` | Not a status of this page: a status of the ABI inventory, for errors that refuse authority, such as `PermissionDenied` of the capabilities component, `NotReceiver` of the IPC component, `NotOwner` of the lifecycle component and `NotOwnProcess` of the creation component; the mapping and the value belong to the inventory |
+| `PERMISSION_DENIED` | Not a status of this page: a status of the ABI inventory, for errors that refuse authority, such as `PermissionDenied` of the capabilities component, `NotReceiver` of the IPC component, `NotOwner` of the lifecycle component, `NotOwnProcess` of the creation component and `ExecuteDenied` of the VM component; the mapping and the value belong to the inventory |
 | `INVALID_HANDLE` | Not a status of this page: a status of the inventory for the errors of the resolution of a handle, `InvalidHandle`, `NoCapability` and `StaleHandle` of the capabilities component |
-| `INVALID_ARGUMENT` | Kept, for an `x6` or an unused argument register other than 0; the inventory gives the same status to the errors of the form of the register arguments that its operations give, and to `NoImage` of the creation component, an index that names no image, whose place is in handle resolution |
+| `INVALID_ARGUMENT` | Kept, for an `x6` or an unused argument register other than 0; the inventory gives the same status to the errors of the form of the register arguments that its operations give, to `NoImage` of the creation component, an index that names no image, and to `NoRegion` and `RegionBounds` of the VM component, a range that is not in one region of the caller or, for `release`, an address at which no region starts; the place of these three is in handle resolution |
 | `UNSUPPORTED_VERSION` | Kept, for an `x7` other than 1, where the prototype refused every value other than 0 |
 | `UNSUPPORTED_OPERATION` | Kept, for an immediate other than 0, the bits of `x8` above bit 15, the number 0 and a number without a row, the diagnostic numbers among them |
 | `NO_CAPACITY` | Not a status of this page: a status of the inventory for errors of shared capacity; the full capability space of the prototype is `SlotOccupied` or `InvalidSlot` of the capabilities component, since the caller names the slot |
 | `INVALID_STATE` | Not a status of this page: a status of the inventory for errors of object state |
 | `OBJECT_GONE` | Not a status of this page: a status of the inventory for `StaleReference` of the objects component |
-| `OVERFLOW` | Not a status of this page: a status of the inventory for errors of the caller's quota, a class or a ceiling above that of the caller and an amount beyond its holding among them, and of the exhausted generations of a capability slot, a wait or a reply; those of the ASIDs, a capacity that the processes share, are `NO_CAPACITY`; it is not the status of `Overflow` of the load validation, an error of the form of the arguments, which is `INVALID_ARGUMENT`; the prototype's overflow of its global token and transaction counters does not apply, since no identifier of the kernel is global |
+| `OVERFLOW` | Not a status of this page: a status of the inventory for errors of the caller's quota, a class or a ceiling above that of the caller, an amount beyond its holding, the cap of its committed pages, its page tables and the rows of its region table among them, and of the exhausted generations of a capability slot, a wait or a reply; those of the ASIDs, a capacity that the processes share, are `NO_CAPACITY`; it is not the status of `Overflow` of the load validation, an error of the form of the arguments, which is `INVALID_ARGUMENT`; the prototype's overflow of its global token and transaction counters does not apply, since no identifier of the kernel is global |
 | `Truncated` | Rewritten: a range of the file beyond the entry of its image, rounded up to a page, not beyond the whole bundle; the truncations of an ELF file belong to the parser of the runtime of EL0 |
 | `Format` | Moved to the creation component: `NoImage` of `spawn_begin`, an index that names no entry of the kind Image; the format of an ELF file belongs to the parser of the runtime of EL0 |
 | `Capacity` | Kept, for a plan with no segment at a commit and for a segment beyond `image_segments` or `MAX_SEGMENTS` |
@@ -1335,9 +1367,11 @@ return that chooses its thread refuses it too ([Results](#results)).
   discards that transaction and leaves the state from before it; the
   transactions before it in the transition, the settlements of expired
   waits among them, stay. The dispatch then writes the status of the error
-  of the call, `NO_CAPACITY` for both, as for every refused call. A failure of
-  a commit of a child after its first write-back has no status: it gives the
-  halt ([The halt](#the-halt)).
+  of the call, `NO_CAPACITY` for both, as for every refused call; an operation
+  of the VM component gives a full write set, which its at most 4 items never
+  meet, as `InvalidState`, and the call gets the status of that error. A failure
+  of a commit of a child or of an operation of the VM component after its first
+  write-back has no status: it gives the halt ([The halt](#the-halt)).
 - **Transactions of no call.** The settlement of an expired wait, the stop by
   `scheduler::preempt`, the choice by `scheduler::choose` and `start` belong
   to no call, so no status could show their failure, which means that a
@@ -1496,11 +1530,13 @@ contracts.
   are constants that a test checks. A host double executes the plans: a commit
   of a child gives its plans and copies in their order, one at a time, through
   `entry` and `resume`, and a pending value of another process than that of the
-  current thread gives the halt. With the other operations that give plans
-  (planned), a commit of the VM component gives its plans in the same way; a
-  kill gives the release plan, the reset plan and the zero plans of its steps,
-  and ends each step with `Again` and the `elr` moved back; a refused context
-  of a child starts the return again; and the exit of the root gives the halt.
+  current thread gives the halt. The plans of `commit`, `decommit`, `mprotect`
+  and `release` go through the same double, and a step of a `release` that gives
+  `Again` moves the `elr` back. With the operations that have no code yet
+  (planned), a kill gives the release plan, the reset plan and the zero plans of
+  its steps, and ends each step with `Again` and the `elr` moved back; a refused
+  context of a child starts the return again; and the exit of the root gives the
+  halt.
 - Load validation: each error of a segment step and of a commit step
   through a case that gives it, the plan given back unchanged; segments at
   the edges of the segment range, at `IMAGE_BASE`, at the last page below
@@ -1529,7 +1565,12 @@ contracts.
   a sleep to its deadline and the end of the root's budget, after which it runs
   again. Between two segments of a child that are accepted the root stages one
   that overlaps the first, which is refused, and the child then runs as it was
-  planned. The 8 GB Pi 5 is to run the same (planned).
+  planned. The image `vm` makes accepted and refused calls of the five
+  operations on private memory. Its root writes and reads what it commits, and
+  meets a user fault at a write to a page that it may only read, at the
+  execution of a page of data and at an access to a page that it has given back;
+  the image takes these faults itself, before the core. The 8 GB Pi 5 is to run
+  the same (planned).
 - The tests take their expected values from this page, from the vectors
   and from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).
@@ -1574,7 +1615,7 @@ contract.
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
 | `kernel/src/dispatch.rs#entry` | `code` | Reads and writes (composes the expiry of waits with `waits::first_deadline`, `waits::complete`, `ipc::settle` and `scheduler::enqueue`, `address_space::classify`, the entry of each operation of the table with the compositions of [Operations](#operations), `IpcCopies::finish` at the end of each transaction, `lifecycle::fault` (planned), and the result registers with `Context::set_return_registers`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/dispatch.rs#resume` | `code` | Reads and writes (composes `creation::acknowledge` and, planned, `vm::acknowledge` and `lifecycle::acknowledge` after an executed plan, and ends the transition as `entry` does) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch.rs#resume` | `code` | Reads and writes (composes `creation::acknowledge`, `vm::acknowledge` and, planned, `lifecycle::acknowledge` after an executed plan, and ends the transition as `entry` does) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#compose_return` | `code` | Reads and writes (composes `scheduler::preempt`, `scheduler::choose` with `waits::first_deadline`, `Context::validate`, `lifecycle::fault` of a refused context (planned), `Space::join` and `Space::ttbr0`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#start` | `code` | Reads and writes (composes `scheduler::choose` with `waits::first_deadline` before the first return of the root) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#running` | `code` | Reads (the current thread of the CPU, its process and its saved context) | The proof of object lifetimes, waits and sequential composition | `0.2` |
@@ -1583,7 +1624,7 @@ contract.
 | `kernel/src/dispatch.rs#Working::empty` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#window` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#succeeded` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/dispatch/entry.rs` | `code` | Reads and writes (the steps of `entry`, the expiry of waits and the event, and of `resume`, the steps of a commit with their plans) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch/entry.rs` | `code` | Reads and writes (the steps of `entry`, the expiry of waits and the event, and of `resume`, the steps of a commit of a child and of the operations of the VM component with their plans) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch/operations.rs` | `code` | Reads and writes (the end of a call, that of its write set and its results) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch/returns.rs` | `code` | Reads and writes (the steps of `compose_return` and `start`: the stop, the choice and the return plan) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#syscall` | `code` | - | The refinement proof of the target dispatch | `0.1` |

@@ -1199,8 +1199,8 @@ sequential refinement:
     that do not, as the kernel root, lent whole by `&mut` again and again in
     one function. Aeneas reports nothing: the definition that gives the
     borrows back nests what the calls give back and repeats the inside once
-    for each such field, so for the kernel root it grows threefold with each
-    call, until the extraction runs out of memory. A function with four such
+    for each such field, so for the kernel root, which had three then, it grew
+    threefold with each call, until the extraction ran out of memory. A function with four such
     calls took 817 MB, and an extraction with a function of six passed the
     16 GB of a CI runner. The object table may be lent so: most of its fields
     borrow, so the tool writes each step as an update of what the call gives

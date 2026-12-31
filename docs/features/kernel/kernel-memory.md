@@ -118,12 +118,12 @@ RAM from which the private pages of the images of child processes come. The VM
 part of the capacity record gives their number. The boot of
 QEMU virt checks that part, and an image that boots a root carves the pool
 with its metadata and puts it into the [kernel root](root.md). The commit of a
-child takes them ([creation](creation.md)); the operations on the [private
-memory](private-memory.md) of a process take and return them, which no system
-call reaches yet (planned). The adapter `frames` of `krepi-arch` copies bytes of
-the boot bundle into a frame, for the plans of a commit on QEMU virt and for a
-test image, and zeroes a frame before it returns to the pool. The boot of the
-Raspberry Pi 5 neither checks the VM part nor carves a pool (planned).
+child takes them ([creation](creation.md)); so does the [private
+memory](private-memory.md) of a process, which gives them back as well. The
+adapter `frames` of `krepi-arch` copies bytes of the boot bundle into a frame,
+for the plans of a commit on QEMU virt and for a test image, and zeroes a frame
+before it returns to the pool. The boot of the Raspberry Pi 5 neither checks the
+VM part nor carves a pool (planned).
 
 ## Interface
 
@@ -648,11 +648,11 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   ([proof path](../../domains/memory/vm/proof.md)).
 - **Unverified.** The page pool in a running kernel, which `page_pool` of the
   module `root` carves in the images that boot a root: the boot checks the owner
-  and the size of its range, and before each copy the module `transition` that
-  the frame lies in it. No check covers a frame that takes no bytes of the file,
-  such as one of a stack, so a pool that starts a page off passes them. A child
-  of the case `creation` reads its data and its zeros, but the RAM of QEMU starts
-  as zeros, so these do not show that the boot zeroed the pool, and no test
+  and the size of its range and that the pool begins with its first page and has
+  its number of frames, and before each plan of a frame the module `transition`
+  that the frame lies in it. The image `vm` writes a pattern into the RAM before
+  the boot carves the pool, and its root finds zeros in every page that it
+  commits, so the boot, or a zeroing, has cleared them. No test
   reads the metadata; the
   copy into a frame on a board; the bank shapes of the 1, 2, 4 and 16 GB models,
   which the tests take from the ranges that the fdt contract infers; the tables
@@ -682,8 +682,9 @@ unchanged. The page `0x8000` of the process, mapped into the target as
 - One CPU: the acknowledgement of a TLB invalidation by the other CPUs is
   not covered.
 - The default pool of 4,096 frames, 16 MiB, is a provisional value.
-- The cap of committed VM pages of a process, `vm_page_cap`, is checked at boot
-  and enforced by `vm::commit`, which no system call reaches yet (planned).
+- The cap of committed VM pages of a process, `vm_page_cap`, is checked at boot;
+  `commit` enforces it ([private memory](private-memory.md)). Its default, 256
+  pages, is a provisional value.
 - The modules of the core that take pages of the page ownership table and that
   reset a table set are planned, so the entries that only they call have no
   caller in the core yet.
