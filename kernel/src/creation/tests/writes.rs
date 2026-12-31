@@ -9,9 +9,9 @@ use super::*;
 use crate::scheduler::{self, Selection};
 
 /// The keys of the first write set: the slots of the process and of the
-/// thread, the counts of their pools, the record of the kernel domain and the
-/// two entries of the table of the process.
-const PAIR: [WriteKey; 7] = [
+/// thread, the counts of their pools, the record of the kernel domain, the two
+/// entries of the table of the process and its VM head.
+const PAIR: [WriteKey; 8] = [
     WriteKey::Slot(Pool::Process, 3),
     WriteKey::Slot(Pool::Thread, 7),
     WriteKey::Counts(Pool::Process),
@@ -19,6 +19,7 @@ const PAIR: [WriteKey; 7] = [
     WriteKey::Kernel,
     WriteKey::Entry(3, 0),
     WriteKey::Entry(3, 1),
+    head_of(3),
 ];
 
 /// The error of an armed fault-injection point.
@@ -130,21 +131,21 @@ fn first_plan() -> Result<WritePlan, CreationError> {
 /// The keys of [`PAIR`] are the items of the first write set: staged again,
 /// they add none.
 #[test]
-fn the_first_write_set_has_the_7_items_of_the_pair() {
+fn the_first_write_set_has_the_8_items_of_the_pair() {
     let mut fixture = Fixture::new();
     assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
-    assert_eq!(fixture.items_with(&[]), 7);
+    assert_eq!(fixture.items_with(&[]), 8);
     fixture.root.capabilities.drop_counts();
     assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
-    assert_eq!(fixture.items_with(&PAIR), 7);
+    assert_eq!(fixture.items_with(&PAIR), 8);
 }
 
 /// The admission changes the thread slot, which the first write set has too,
-/// and two items of the ledger and of the scheduler, which it has not: 9 items
-/// in all, those of the contract but the VM head, which is planned.
+/// and two items of the ledger and of the scheduler, which it has not: 10 items
+/// in all, those of the contract.
 #[test]
 fn the_admission_has_3_items_and_shares_1_with_the_pair() {
-    for (keys, count) in [(&PAIR[1..2], 3), (&PAIR[..], 9)] {
+    for (keys, count) in [(&PAIR[1..2], 3), (&PAIR[..], 10)] {
         let mut fixture = Fixture::new();
         assert_eq!(fixture.create(), Ok((ROOT, THREAD)));
         assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(()));
@@ -210,10 +211,12 @@ fn a_fault_leaves_the_ledger_and_the_run_queues_as_they_were() {
 }
 
 /// The fault-injection point of the first write set leaves the state from
-/// before the boot, which then succeeds as if there had been no fault.
+/// before the boot, with the VM head that the slot had, and the boot then
+/// succeeds as if there had been no fault.
 #[test]
 fn a_fault_in_the_first_write_set_leaves_the_state_from_before() {
     let mut fixture = Fixture::new();
+    fixture.root.slots.regions[3] = used_head();
     let before = fixture.state();
     fixture.refuses(FAULT, Fixture::boot_at_fault);
     assert_eq!(fixture.boots(), Ok(ROOT));

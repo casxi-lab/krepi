@@ -15867,3 +15867,34 @@ pub mod shift_by_element {
         changed
     }
 }
+
+/// Rows linked by numbers, that of a row plus 1 and 0 for none, as in the region table
+/// of a process: a link chooses whether a field of the head or one of a row is written.
+pub mod write_by_link {
+    pub struct Head {
+        pub first: u32,
+    }
+
+    #[derive(Clone, Copy)]
+    pub struct Row {
+        pub previous: u32,
+        pub next: u32,
+    }
+
+    /// Writes the row of the link and links its two neighbours with it.
+    pub fn join(head: &mut Head, rows: &mut [Row], link: u32, row: Row) {
+        rows[(link - 1) as usize] = row;
+        set_next(head, rows, row.previous, link);
+        if row.next != 0 {
+            rows[(row.next - 1) as usize].previous = link;
+        }
+    }
+
+    fn set_next(head: &mut Head, rows: &mut [Row], link: u32, next: u32) {
+        if link == 0 {
+            head.first = next;
+        } else {
+            rows[(link - 1) as usize].next = next;
+        }
+    }
+}

@@ -133,8 +133,10 @@ regions.
 
 ## Hardware evidence to re-obtain
 
-The prototype showed private memory on QEMU virt through its C runtime. Nothing
-of it is shown here yet: it waits for the operations (planned).
+The prototype showed private memory on QEMU virt through its C runtime. The case
+`vm` of `cargo xtask qemu-boot` shows it on QEMU virt with a root program, and
+the case `creation` with a child, both in CI. A run on the 8 GB Raspberry Pi 5
+is still to be obtained; it needs the boot wiring that boots a root there.
 
 ## Not carried over
 

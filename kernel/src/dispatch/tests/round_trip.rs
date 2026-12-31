@@ -43,7 +43,7 @@ impl Bench {
         let mut memory: Box<Memory> = Box::new([[0; ENTRIES]; _]);
         let mut pending = None;
         for index in 0..=expected.len() + 1 {
-            let used = self.fixture.store(&memory);
+            let used = self.fixture.store(0, &memory);
             let last = self.lend(|root, cpu, lent| {
                 let places = places(root);
                 let transition = match pending.take() {
@@ -59,12 +59,12 @@ impl Bench {
                         }
                         pending
                     }
-                    (Transition::Write(TablePlan::Map(plan), 0, pending), Some(planned)) => {
-                        assert_eq!(Some(plan), model::mapping(&memory, used, *planned));
+                    (Transition::Write(TablePlan::Page(plan), 0, pending), Some(planned)) => {
+                        assert_eq!(Some(plan), model::writes(&memory, 0, used, *planned));
                         model::execute(&mut memory, &plan.steps[..plan.len]);
                         pending
                     }
-                    (Transition::Frame(plan, pending), Some(Planned::Copy(copy))) => {
+                    (Transition::Frame(plan, pending), Some(Planned::Frame(copy))) => {
                         assert_eq!(plan, *copy);
                         pending
                     }

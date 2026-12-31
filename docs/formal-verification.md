@@ -5494,10 +5494,11 @@ initializer calls a `const fn`, written whole into an element of an array
 (`constant-from-const-fn`), and that of the dispatch table: a `match` on two
 integers with one arm for each row (`match-on-two-integers`). One
 records a form to avoid: a field with the name of a module before a
-field whose type comes from that module (`field-named-as-module`). One is of the
-vm component: a set of numbers in an array of words, whose bit for a number is
-read and written with a shift by that number (`shift-by-element`). One more case
-records two extractions of one enumeration, as two targets make them, whose
+field whose type comes from that module (`field-named-as-module`). Two are of
+the vm component: a set of numbers in an array of words, whose bit for a number
+is read and written with a shift by that number (`shift-by-element`), and a
+write whose place, a head or a row, a number chooses (`write-by-link`). One more
+case records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do
 not translate into code that a proof can rely on; the

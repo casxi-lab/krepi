@@ -18,11 +18,13 @@ use loader::{Accepted, Boot, validate};
 pub(crate) type Memory = [[u64; ENTRIES]; KERNEL_TABLES];
 
 /// A plan after the copy of the lower kernel set: the mapping of the page at an
-/// address to a physical page, or the copy into a frame.
+/// address to a physical page, or the plan of a frame; and, of the operations on
+/// private memory alone, the unmapping of the page at an address.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Given {
     Map(u64, u64, Kind),
-    Copy(FramePlan),
+    Unmap(u64),
+    Frame(FramePlan),
 }
 
 /// The plans of a child of these segments, those of `spawn_segment`, in the order of
@@ -42,7 +44,7 @@ pub(crate) fn plans_of(segments: &[[u64; 5]], limits: loader::Limits) -> Vec<Giv
                 let frame = frames.next().expect("a frame");
                 if start < file {
                     let bytes = (file - start).min(0x1000);
-                    given.push(Given::Copy(FramePlan::Copy {
+                    given.push(Given::Frame(FramePlan::Copy {
                         source,
                         frame,
                         bytes,
@@ -74,13 +76,16 @@ pub(crate) fn execute(memory: &mut Memory, steps: &[Write]) {
     }
 }
 
-/// The plan of the mapping `given` on tables of which the lowest `used` are in use.
-pub(crate) fn mapping(memory: &Memory, used: usize, given: Given) -> Option<WritePlan> {
-    let Given::Map(address, physical, kind) = given else {
-        return None;
+/// The write plan of `given` on the tables of the process slot, of which the lowest
+/// `used` are in use.
+pub(crate) fn writes(memory: &Memory, slot: u32, used: usize, given: Given) -> Option<WritePlan> {
+    let (mut tables, base) = (set(memory, used), SEGMENTS + slot as u64 * 0x2_1000);
+    let plan = match given {
+        Given::Map(address, physical, kind) => tables.map_page(address, physical, kind, base, BITS),
+        Given::Unmap(address) => (tables.unmap_page(address, base, BITS)).map(|(plan, _)| plan),
+        Given::Frame(_) => return None,
     };
-    let mapped = set(memory, used).map_page(address, physical, kind, SEGMENTS, BITS);
-    Some(mapped.expect("a plan"))
+    Some(plan.expect("a plan"))
 }
 
 /// The set of the tables, of which the lowest `used` are in use: the record counts the
@@ -110,11 +115,18 @@ impl Fixture {
     }
 
     /// Writes the tables, those that the executed plans have left, into the segment of
-    /// the child in slot 0, and gives the number of them in use.
-    pub(crate) fn store(&mut self, memory: &Memory) -> usize {
-        let used = self.segments[0].tables.used();
-        self.segments[0].tables = set(memory, used);
+    /// the process slot, and gives the number of them in use.
+    pub(crate) fn store(&mut self, slot: u32, memory: &Memory) -> usize {
+        let tables = &mut self.segments[slot as usize].tables;
+        let used = tables.used();
+        *tables = set(memory, used);
         used
+    }
+
+    /// Takes tables of the segment of the process slot for other mappings, until `used`
+    /// of them are in use, and unmaps every page.
+    pub(crate) fn crowd(&mut self, slot: u32, used: usize) {
+        self.segments[slot as usize].tables = set(&[[0; ENTRIES]; KERNEL_TABLES], used);
     }
 
     /// Commits what is staged and executes each plan on the segment of the child,
@@ -127,13 +139,13 @@ impl Fixture {
         assert_eq!(self.copy.0, 0);
         execute(&mut memory, &self.copy.1);
         for given in expected {
-            let used = self.store(&memory);
+            let used = self.store(0, &memory);
             match (self.acknowledge(ROOT), *given) {
                 (Ok(Step::MapPage(plan, 0)), Given::Map(..)) => {
-                    assert_eq!(Some(plan), mapping(&memory, used, *given), "{given:x?}");
+                    assert_eq!(Some(plan), writes(&memory, 0, used, *given), "{given:x?}");
                     execute(&mut memory, &plan.steps[..plan.len]);
                 }
-                (Ok(Step::CopyFrame(plan)), Given::Copy(copied)) => assert_eq!(plan, copied),
+                (Ok(Step::CopyFrame(plan)), Given::Frame(copied)) => assert_eq!(plan, copied),
                 (step, _) => panic!("{:?} or another step than {given:x?}", step.err()),
             }
         }

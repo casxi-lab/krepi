@@ -175,9 +175,9 @@ New in krepi, and not taken from the CAS project:
 - the case after `constant-from-const-fn` in `cases.json` and its module at the
   end of `src/lib.rs`: `field-named-as-module`, which records a form that the
   [provable subset](../conventions/provable-subset.md) excludes;
-- the case after `field-named-as-module` in `cases.json` and its module at the
-  end of `src/lib.rs`: `shift-by-element`, which records a
-  [code shape](../domains/memory/vm/proof.md#code-shapes) of the vm module;
+- the cases after `field-named-as-module` in `cases.json` and their modules at
+  the end of `src/lib.rs`: `shift-by-element` and `write-by-link`, which record
+  [code shapes](../domains/memory/vm/proof.md#code-shapes) of the vm module;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -303,8 +303,9 @@ New in krepi, and not taken from the CAS project:
   `flags_with_lent_table`. Each defines the types it uses.
 - The modules of the dispatch table and of the staging record are appended
   after `flags_with_lent_table`: `match_on_two_integers` and
-  `constant_from_const_fn`; `field_named_as_module` and that of the vm module,
-  `shift_by_element`, follow them. Each defines the types it uses.
+  `constant_from_const_fn`; `field_named_as_module` and those of the vm module,
+  `shift_by_element` and `write_by_link`, follow them. Each defines the types it
+  uses.
 
 ### The cases
 
@@ -358,12 +359,12 @@ for `result-array-by-value`, `plan-loop-descent`, `enum-in-two-parts`,
 `borrowed-structure-in-field`, `root-lent-in-parts`,
 `plan-from-slice-element`, `update-from-call`, `queue-by-payload`,
 `flags-with-lent-table`, `match-on-two-integers`,
-`constant-from-const-fn`, `field-named-as-module` and `shift-by-element`,
-their expectations are what the same tools gave on `darwin-arm64` for the
-extraction with the arguments of the gate: the diagnostics, the external items
-and the loops. Those sixteen were not extracted there: their expectations are
-what the qualification of the gate gives, which is the first to extract them
-and to build their generated code.
+`constant-from-const-fn`, `field-named-as-module`, `shift-by-element` and
+`write-by-link`, their expectations are what the same tools gave on
+`darwin-arm64` for the extraction with the arguments of the gate: the
+diagnostics, the external items and the loops. Those seventeen were not
+extracted there: their expectations are what the qualification of the gate
+gives, which is the first to extract them and to build their generated code.
 It is also the first to extract `components-in-one-write-set` in its present
 form, since the tools rejected a branch of its first form, and the first to
 build the generated code of the device-tree cases that are translated; that of
@@ -455,6 +456,7 @@ type errors of `r8-variant-named-bool`, `r8-variant-named-result` and
 | `constant-from-const-fn` | A constant whose initializer calls a `const fn`, written whole into an element of an array behind a `&mut`, as the creation module empties the staging record of a process slot: an associated constant of a structure that is not `Copy` holds another constant, a flag and the plan that the `const fn` gives, which fills an array of structures with a constant by a repeat expression, and a function that checks the index assigns the constant to the element; in `const-array-repeat` a constant holds such a repeat expression itself and a function returns it, and in `record-from-constant` constants without a call are returned or are the base of a structure update | Translated, without external items or loops |
 | `field-named-as-module` | A structure with a field that has the name of a module of the crate, before a field whose type comes from that module: in the generated structure the name of the field stands for the field in the types after it. The generated names start with the module below the crate root, so the field has the name of the module of the case itself | Ill-typed: in `Types.lean` Lean takes the name of the module for the field (`Invalid field`); no diagnostics, external items or loops |
 | `shift-by-element` | A set of numbers with one bit for each in an array of words of 64 bits, as the VM head of a process holds its rows in use and its 2 MiB slots with a table: the word of an element is its number divided by 64, and its bit is read with `>>`, set with `<<` and `|` and cleared with `<<` and `^`, each shift by the remainder, a variable, in functions that take the array by value and its length as a const generic parameter; a function that takes the structure of two sets of different lengths by `&mut` branches on a bit and writes both sets; in `record-in-words` every shift is by a constant | Translated, without external items or loops |
+| `write-by-link` | A write whose place a link chooses, as the vm module takes a region into its table and out of it: a link is the number of a row plus 1, or 0 for none, and a function without a result that takes the structure of the head and the slice of the rows by `&mut` writes a field of the head for the link 0 and else one of the row of the link; its caller writes the row of a link before it and one of another row, or none, after it, by the links of a row that it takes by value; in `link-walk-through-tables` links are only read, and in `queue-neighbours-in-copies` a neighbour is an `Option` | Translated, without external items or loops |
 
 `r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
 CAS project has: their `start_from` is empty and their `parts` list two

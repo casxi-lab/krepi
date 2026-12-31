@@ -5,24 +5,26 @@
 //!
 //! The current thread is read from the scheduler record after the settlements
 //! and before the operation, since `yield` and a `sleep` that blocks end its
-//! dispatch. The result goes to the thread that was read. A commit keeps its
-//! dispatch, so the thread is read again after each of its plans.
+//! dispatch. The result goes to the thread that was read. An operation that gives
+//! plans keeps its dispatch, so the thread is read again after each of them.
 
 use super::operations::{self, Ending, Staged};
 use super::{
-    Call, Cpu, Event, Lent, Pending, Status, TablePlan, Transition, compose_return, finish,
+    Call, Cpu, Event, Giver, Lent, Pending, Status, TablePlan, Transition, compose_return, finish,
     succeeded, syscall, window,
 };
-use crate::address_space::{self, Exception};
+use crate::address_space::{self, Exception, TablePool};
 use crate::capabilities::{Handle, Tables};
 use crate::context::{Bounds, Context};
 use crate::creation::{self, Process, Segments, Step};
 use crate::ipc::{self, SettleOutcome, SettleResult};
 use crate::ledger::Amounts;
 use crate::objects::{FaultPoint, ObjectRef, ObjectTable};
+use crate::page_tables::{self, KERNEL_TABLES};
 use crate::scheduler::{self, RunQueues};
+use crate::vm::{self, Regions, Row};
 use crate::waits::{self, Expiry, Outcome, Party, VALUES, WaitCopies, WaitKind, Waits};
-use crate::{CallTables, KernelRoot, SlotTables, THREADS, names};
+use crate::{CallTables, KernelRoot, PROCESSES, SlotTables, THREADS, names};
 
 /// What an event asks for.
 enum Caught {
@@ -34,12 +36,26 @@ enum Caught {
     Call(Party, Result<Call, Status>),
 }
 
+/// The parts of one process that the module `vm` takes.
+struct Memory<'m> {
+    /// Its VM head.
+    regions: &'m mut Regions,
+    /// Its region rows alone.
+    rows: &'m mut [Row],
+    /// Its lower tables.
+    tables: &'m mut page_tables::Tables<KERNEL_TABLES, false>,
+    /// The physical base of the pool of these tables.
+    base: u64,
+    /// The physical width.
+    bits: u8,
+}
+
 /// The body of [`super::entry()`], with the fault-injection point `point` of the
 /// write set of the operation.
 pub(super) fn transition<'r, 's>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
-    lent: Lent<'s>,
+    mut lent: Lent<'s>,
     event: Event,
     now: u64,
     point: FaultPoint,
@@ -67,6 +83,10 @@ pub(super) fn transition<'r, 's>(
     };
     let process = caller.process;
     let (objects, buffer) = (&mut root.objects, &mut cpu.buffers.buffer);
+    // What an operation on private memory takes beside the two.
+    let (slots, rows, count) = (&mut *root.slots, &mut *root.rows, root.vm_regions);
+    let (segments, tables, slot) = (&mut lent.segments, root.tables, process.slot);
+    let (pool, cap, audit) = (&mut root.pool, root.vm_page_cap, &mut cpu.buffers.audit);
     let staged = match call {
         Err(status) => Staged::Closed(Ending::Failure(status)),
         Ok(Call::Yield) => {
@@ -196,6 +216,97 @@ pub(super) fn transition<'r, 's>(
         Ok(Call::SpawnAbort) => {
             operations::spawned(creation::spawn_abort(root, cpu.buffers, process))
         }
+        Ok(Call::Reserve { address, pages }) => {
+            match memory_of(slots, rows, count, segments, tables, slot) {
+                Some(memory) => operations::reserved(vm::reserve(
+                    objects,
+                    memory.regions,
+                    memory.rows,
+                    buffer,
+                    audit,
+                    process,
+                    address,
+                    pages,
+                )),
+                None => Staged::Halt,
+            }
+        }
+        Ok(Call::Commit { address, pages }) => {
+            match memory_of(slots, rows, count, segments, tables, slot) {
+                Some(memory) => operations::begun(vm::commit(
+                    objects,
+                    memory.regions,
+                    memory.rows,
+                    memory.tables,
+                    memory.base,
+                    memory.bits,
+                    pool,
+                    cap,
+                    buffer,
+                    audit,
+                    process,
+                    address,
+                    pages,
+                )),
+                None => Staged::Halt,
+            }
+        }
+        Ok(Call::Decommit { address, pages }) => {
+            match memory_of(slots, rows, count, segments, tables, slot) {
+                Some(memory) => operations::begun(vm::decommit(
+                    objects,
+                    memory.regions,
+                    memory.rows,
+                    memory.tables,
+                    memory.base,
+                    memory.bits,
+                    buffer,
+                    audit,
+                    process,
+                    address,
+                    pages,
+                )),
+                None => Staged::Halt,
+            }
+        }
+        Ok(Call::Mprotect {
+            address,
+            pages,
+            protection,
+        }) => match memory_of(slots, rows, count, segments, tables, slot) {
+            Some(memory) => operations::begun(vm::mprotect(
+                objects,
+                memory.regions,
+                memory.rows,
+                memory.tables,
+                memory.base,
+                memory.bits,
+                buffer,
+                audit,
+                process,
+                address,
+                pages,
+                protection,
+            )),
+            None => Staged::Halt,
+        },
+        Ok(Call::Release { address }) => {
+            match memory_of(slots, rows, count, segments, tables, slot) {
+                Some(memory) => operations::begun(vm::release(
+                    objects,
+                    memory.regions,
+                    memory.rows,
+                    memory.tables,
+                    memory.base,
+                    memory.bits,
+                    buffer,
+                    audit,
+                    process,
+                    address,
+                )),
+                None => Staged::Halt,
+            }
+        }
     };
     match staged {
         Staged::Open(result) => {
@@ -213,16 +324,54 @@ pub(super) fn transition<'r, 's>(
         }
         Staged::Closed(ending) => ended(root, cpu, &bounds, caller, ending, now),
         Staged::Step(step) => stepped(root, cpu, &bounds, caller, step, now),
+        Staged::Memory(step) => memory_stepped(root, cpu, &bounds, caller, step, now),
+        Staged::Halt => Transition::Halt,
+    }
+}
+
+/// The parts of the process in the slot `slot` that the module `vm` takes, or none
+/// when one is missing: its VM head; its rows, of which `rows` holds `count` for each
+/// slot; and the lower tables in its segment, whose physical base `pool` gives. An
+/// operation and the acknowledgement of its plans both get them here, so the two work
+/// on the same parts.
+fn memory_of<'m>(
+    slots: &'m mut SlotTables,
+    rows: &'m mut [Row],
+    count: u32,
+    segments: &'m mut Segments<'_>,
+    pool: TablePool,
+    slot: u32,
+) -> Option<Memory<'m>> {
+    let (index, count) = (slot as usize, count as usize);
+    let first = index * count;
+    if index >= PROCESSES || first + count > rows.len() {
+        return None;
+    }
+    let base = match pool.segment(slot) {
+        Some(base) => base,
+        None => return None,
+    };
+    let bits = segments.bits();
+    match segments.tables(slot) {
+        Some(tables) => Some(Memory {
+            regions: &mut slots.regions[index],
+            rows: &mut rows[first..first + count],
+            tables,
+            base,
+            bits,
+        }),
+        None => None,
     }
 }
 
 /// The body of [`super::resume`] with the storage of the lower tables. The current
 /// thread, which gets the result, has to be one of the process of the pending value,
-/// and `creation::acknowledge` refuses the other values without a plan in flight.
+/// and the acknowledgement of the component of that value refuses the others without a
+/// plan in flight.
 pub(super) fn resume<'r, 's>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
-    segments: Segments<'s>,
+    mut segments: Segments<'s>,
     pending: Pending,
 ) -> Transition<'r, 's> {
     let bounds = match window() {
@@ -237,9 +386,35 @@ pub(super) fn resume<'r, 's>(
     if !names(Some(caller.process), reference) {
         return Transition::Halt;
     }
-    match creation::acknowledge(root, cpu.buffers, segments, Process { reference }) {
-        Ok(step) => stepped(root, cpu, &bounds, caller, step, pending.now),
-        Err(_) => Transition::Halt,
+    match pending.giver {
+        Giver::Creation => {
+            match creation::acknowledge(root, cpu.buffers, segments, Process { reference }) {
+                Ok(step) => stepped(root, cpu, &bounds, caller, step, pending.now),
+                Err(_) => Transition::Halt,
+            }
+        }
+        Giver::Memory => {
+            let (slots, rows, count) = (&mut *root.slots, &mut *root.rows, root.vm_regions);
+            let (tables, slot) = (root.tables, reference.slot);
+            match memory_of(slots, rows, count, &mut segments, tables, slot) {
+                Some(memory) => match vm::acknowledge(
+                    &mut root.objects,
+                    memory.regions,
+                    memory.rows,
+                    memory.tables,
+                    memory.base,
+                    memory.bits,
+                    &mut root.pool,
+                    &mut cpu.buffers.buffer,
+                    &mut cpu.buffers.audit,
+                    reference,
+                ) {
+                    Ok(step) => memory_stepped(root, cpu, &bounds, caller, step, pending.now),
+                    Err(_) => Transition::Halt,
+                },
+                None => Transition::Halt,
+            }
+        }
     }
 }
 
@@ -259,16 +434,48 @@ pub(super) fn stepped<'r, 's>(
     let pending = Pending {
         process: caller.process,
         now,
+        giver: Giver::Creation,
     };
     match step {
         Step::CloneKernel(plan, slot) => Transition::Write(TablePlan::Clone(plan), slot, pending),
-        Step::MapPage(plan, slot) => Transition::Write(TablePlan::Map(plan), slot, pending),
+        Step::MapPage(plan, slot) => Transition::Write(TablePlan::Page(plan), slot, pending),
         Step::CopyFrame(plan) => Transition::Frame(plan, pending),
         Step::Created(handles) => {
             let ending = Ending::Success([handles[0].0, handles[1].0, 0, 0, 0]);
             ended(root, cpu, bounds, caller, ending, now)
         }
         Step::Complete | Step::Failed(_) => Transition::Halt,
+    }
+}
+
+/// What a step of an operation of the module `vm` in the call of the thread `caller`
+/// makes of the transition that began at `now`: its plan, with a pending value for that
+/// module; for `Again` the call made again; for `Done` success without a result; and the
+/// halt for a failure after the write-back. An error from before the write-back is no
+/// step but the status of the call.
+pub(super) fn memory_stepped<'r>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    bounds: &Bounds,
+    caller: Party,
+    step: vm::Step,
+    now: u64,
+) -> Transition<'r, 'static> {
+    let process = caller.process;
+    let pending = Pending {
+        process,
+        now,
+        giver: Giver::Memory,
+    };
+    match step {
+        vm::Step::Write(plan) => Transition::Write(TablePlan::Page(plan), process.slot, pending),
+        vm::Step::Frame(plan) => Transition::Frame(plan, pending),
+        vm::Step::Again => ended(root, cpu, bounds, caller, Ending::Again, now),
+        vm::Step::Done => {
+            let ending = Ending::Success([0; VALUES]);
+            ended(root, cpu, bounds, caller, ending, now)
+        }
+        vm::Step::Failed(_) => Transition::Halt,
     }
 }
 

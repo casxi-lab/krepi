@@ -60,6 +60,13 @@ image reads interrupt 30 back enabled at priority `0x80`, which it would
 read as 0 and `0x00` in group 0, and takes it; a firmware that leaves it in
 group 0 fails the entry `pi5-default`.
 
+The [PCIe link to RP1](../features/platform/pi5-pcie.md) comes up from the
+state that the firmware of the row leaves: the bridge of the root complex
+out of reset, no link and RP1 in reset. The image checks that state and
+refuses another. It also relies on the firmware to leave SErrors to EL1,
+which it cannot check: one that EL3 takes does not show in the
+[bring-up](../domains/boot-platform/pcie-rp1/contract.md#failure).
+
 ## Boot configuration
 
 [`kernel/boards/pi5/config.txt`](../../kernel/boards/pi5/config.txt) has

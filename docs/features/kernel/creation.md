@@ -35,6 +35,7 @@ related:
   - krepi.kernel.capabilities
   - krepi.kernel.dispatch
   - krepi.kernel.ipc
+  - krepi.kernel.private-memory
   - krepi.kernel.root
 ---
 
@@ -79,10 +80,11 @@ the fields of the four packed registers.
   amounts, a zeroed private page for each page of its RW segments and its
   stack, its segments at their addresses, and a copy of each granted
   capability. Its thread is ready with the stack pointer at the top of the
-  image window and every general register 0. The call returns the two handles
+  image window and every general register 0. It starts without a region of
+  [private memory](private-memory.md). The call returns the two handles
   once the last page is mapped; no thread runs before that.
 - **Bounds.** The write set of a creation has 4 items, that of a staging call
-  1, and the two of a commit have at most 25 and 5. A commit gives one plan at a
+  1, and the two of a commit have at most 26 and 5. A commit gives one plan at a
   time: one that copies the kernel tables, and then at most two for each page.
 
 ## Examples

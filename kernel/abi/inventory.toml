@@ -315,3 +315,54 @@ arguments = {}
 results = {}
 rights = {}
 errors = ["creation.NotStaged"]
+
+[[operation]]
+name = "reserve"
+number = 0x0050
+since = 1
+arguments = { x0 = "address", x1 = "pages" }
+results = { x1 = "start" }
+rights = {}
+errors = ["vm.Alignment", "vm.Length", "vm.Window", "vm.Overlap", "vm.WindowFull", "vm.RegionTableFull"]
+
+[[operation]]
+name = "commit"
+number = 0x0051
+since = 1
+arguments = { x0 = "address", x1 = "pages" }
+results = {}
+rights = {}
+errors = [
+    "vm.Alignment", "vm.Length", "vm.Window", "vm.NoRegion", "vm.RegionBounds", "vm.AlreadyCommitted",
+    "vm.QuotaExceeded", "vm.CommitLimit", "vm.OutOfTables", "vm.OutOfPages",
+]
+
+[[operation]]
+name = "decommit"
+number = 0x0052
+since = 1
+arguments = { x0 = "address", x1 = "pages" }
+results = {}
+rights = {}
+errors = ["vm.Alignment", "vm.Length", "vm.Window", "vm.NoRegion", "vm.RegionBounds", "vm.NotCommitted"]
+
+[[operation]]
+name = "mprotect"
+number = 0x0053
+since = 1
+arguments = { x0 = "address", x1 = "pages", x2 = "protection" }
+results = {}
+rights = {}
+errors = [
+    "vm.Alignment", "vm.Length", "vm.Window", "vm.Protection", "vm.NoRegion", "vm.RegionBounds", "vm.ExecuteDenied",
+    "vm.NotCommitted",
+]
+
+[[operation]]
+name = "release"
+number = 0x0054
+since = 1
+arguments = { x0 = "address" }
+results = {}
+rights = {}
+errors = ["vm.Alignment", "vm.Window", "vm.NoRegion"]

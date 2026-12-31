@@ -39,6 +39,10 @@ const STATUSES: &str = "kernel/src/dispatch/status.rs";
 const ABI: &str = "kernel/abi/src/lib.rs";
 const RIGHTS: &str = "kernel/src/capabilities.rs";
 const SEGMENTS: &str = "kernel/src/loader.rs";
+/// The file of the most pages of one call on private memory.
+const MEMORY: &str = "kernel/src/vm.rs";
+/// The file of the bits of a protection.
+const PROTECTIONS: &str = "kernel/src/vm/checks.rs";
 /// The file of the fixed slots of a new process and of the number of its grants.
 const SLOTS: &str = "kernel/src/creation.rs";
 /// The file of `class_of`, whose `match` gives the class of a number.
@@ -51,7 +55,7 @@ const PROGRAMS: &str = "user/harness/src/lib.rs";
 /// The published operations: the number, the version that added it and the
 /// name. The inventory keeps each as it is and may have more. The change that
 /// publishes an operation adds its row here; no change edits or removes one.
-const PUBLISHED: [(u64, u64, &str); 13] = [
+const PUBLISHED: [(u64, u64, &str); 18] = [
     (0x0001, 1, "yield"),
     (0x0002, 1, "sleep"),
     (0x0010, 1, "copy"),
@@ -65,6 +69,11 @@ const PUBLISHED: [(u64, u64, &str); 13] = [
     (0x0024, 1, "spawn_grant"),
     (0x0025, 1, "spawn_commit"),
     (0x0026, 1, "spawn_abort"),
+    (0x0050, 1, "reserve"),
+    (0x0051, 1, "commit"),
+    (0x0052, 1, "decommit"),
+    (0x0053, 1, "mprotect"),
+    (0x0054, 1, "release"),
 ];
 
 /// The values that no status takes, which the inventory keeps in its
@@ -342,7 +351,8 @@ fn errors(function: &[Token], mut bodies: BTreeMap<String, String>) -> Result<()
 }
 
 /// Checks `krepi-abi`. Its constants that the inventory does not have are the
-/// rights of the core and those that its loader has for a segment.
+/// rights of the core, those that its loader has for a segment, and those that its
+/// module `vm` has for the bits of a protection and the pages of a call.
 fn constants(tree: &Tree, code: &[Token], inventory: &Inventory) -> Result<(), String> {
     let of = |name: &str, value: &str| format!("pub const {name} : u64 = {value} ; ");
     let (mut operations, mut rights) = <(String, String)>::default();
@@ -370,11 +380,18 @@ fn constants(tree: &Tree, code: &[Token], inventory: &Inventory) -> Result<(), S
     let segment = |name| Ok(of(name, &constant(&loader, SEGMENTS, name)?.0));
     let names = ["READ", "READ_EXECUTE", "READ_WRITE"].into_iter();
     let access = names.map(segment).collect::<Result<String, String>>()?;
+    let checks = source(tree, PROTECTIONS)?;
+    let bit = |name| Ok(of(name, &constant(&checks, PROTECTIONS, name)?.0));
+    let bits = ["READ", "WRITE", "EXECUTE"].into_iter().map(bit);
+    let bits = bits.collect::<Result<String, String>>()?;
+    let pages = constant(&source(tree, MEMORY)?, MEMORY, "MAX_CALL_PAGES")?.0;
     let first = of("VERSION", &inventory.version.to_string()) + &segment("IMAGE_BASE")? + &slots;
+    let first = first + &of("MAX_CALL_PAGES", &pages);
     let asked = format!(
         "#! [ no_std ] {first} pub mod operation {{ {operations} }} pub mod status {{ {statuses} }}
         pub mod class {{ {classes} }}
-        pub mod segment {{ {access} }} pub mod right {{ {rights} }} <end>"
+        pub mod segment {{ {access} }} pub mod protection {{ {bits} }}
+        pub mod right {{ {rights} }} <end>"
     );
     follow(code, &asked).map(drop)
 }
@@ -388,7 +405,7 @@ fn versions(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
     for name in ["CHECK", "FINISH"] {
         follow(&[value(PROGRAMS, name)?], &value(IMAGES, name)?.0)?;
     }
-    for name in ["STATE", "COUNTS"] {
+    for name in ["STATE", "COUNTS", "ARM", "FAULT", "HOLD", "HELD"] {
         follow(&[value(PROGRAMS, name)?], &value(KERNEL_IMAGES, name)?.0)?;
     }
     Ok(())

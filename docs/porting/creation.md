@@ -108,8 +108,8 @@ process (planned): `endpoints-admission-2.6` and `.7`,
 
 The prototype ran its bootstrap diagnostic on QEMU virt, on its own execution
 manager. The test image `root-boot` of krepi boots its root through this module
-on QEMU virt, in CI, and the test images `dispatch` and `creation` have the same
-boot; a boot on the 8 GB Raspberry Pi 5 is still to be shown.
+on QEMU virt, in CI, and the test images `dispatch`, `creation` and `vm` have
+the same boot; a boot on the 8 GB Raspberry Pi 5 is still to be shown.
 
 ## Not carried over
 

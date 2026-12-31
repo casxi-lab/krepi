@@ -90,7 +90,10 @@ mod image {
         // of the firmware, which its boot protocol sets to the address of the
         // tree that it loaded into RAM, and the firmware wrote the image and
         // the tree to the point of coherency and left no dirty line of them.
-        let wired = unsafe { handover::wire(dtb) };
+        // The firmware writes only the regions that the tree reserves for it,
+        // never the image, and the image brings up no device before the MMU
+        // is on.
+        let wired = unsafe { handover::wire(dtb, |_, _| {}) };
         write_map(&wired);
         let record = DEFAULT_CAPACITIES;
         // SAFETY: the build calls the wiring once, on CPU 0, right after the
