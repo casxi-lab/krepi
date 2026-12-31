@@ -10,6 +10,7 @@ modules:
   - kernel/src/creation/staging.rs
   - kernel/boards/qemu-virt/src/root.rs
 tests:
+  - kernel/src/creation/root/old.rs
   - kernel/src/creation/staging/tests.rs
   - kernel/src/creation/tests.rs
   - kernel/src/creation/tests/boot.rs
