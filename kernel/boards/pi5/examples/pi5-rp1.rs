@@ -152,9 +152,13 @@ mod image {
         };
         // SAFETY: IRQs are masked, and nothing refers to `TEST`.
         unsafe { TEST = Some(test) };
-        // GPIO17 was driven with IRQs masked, so that the registers of RP1
-        // have one user at a time: the interrupt is pending here.
-        let count = interrupts::wait_shared(deadline());
+        // GPIO17 goes high with IRQs unmasked, as no source says that the line
+        // stays up until it is served.
+        // SAFETY: the window is that of the RIO, which the hand-over mapped,
+        // `rp1` opened the window of the link, which `prepare` last read up,
+        // and only this call drives the pin while the dispatch uses `TEST`.
+        let start = || unsafe { loopback::raise(inta.gpio[1]) };
+        let count = interrupts::wait_shared(deadline(), start);
         // SAFETY: IRQs are masked again, so the dispatch does not use `TEST`.
         let mut test = unsafe { (&raw mut TEST).replace(None) }.expect("the test");
         match test.finish(count, &pins) {
@@ -163,8 +167,8 @@ mod image {
         }
     }
 
-    /// Takes the interrupts and the pins of RP1, enables the source of the
-    /// pins and the shared line `intid`, and drives GPIO17 high.
+    /// Takes the interrupts and the pins of RP1 and enables the source of the
+    /// pins and the shared line `intid`.
     fn prepare(
         rp1: &mut Opened<'static, Registers>,
         intid: u32,
@@ -178,7 +182,6 @@ mod image {
         interrupts.enable(rp1, SOURCE)?;
         let enabled = GIC.enable_spi(intid).is_ok();
         assert!(enabled, "GIC-400 refused the shared line");
-        loopback::raise(rp1)?;
         Ok((interrupts, pins))
     }
 

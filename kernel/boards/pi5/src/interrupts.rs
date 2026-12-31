@@ -118,7 +118,7 @@ pub fn init() -> Result<PpiState, Active> {
 /// count has reached `deadline`, then masks them again and stops the
 /// timer, and returns what the dispatch took.
 pub fn wait(deadline: u64) -> Taken {
-    unmask_until(deadline, || TAKEN.load(Ordering::Relaxed) != NONE);
+    unmask_until(deadline, || {}, || TAKEN.load(Ordering::Relaxed) != NONE);
     timer::stop_physical();
     let intid = TAKEN.load(Ordering::Relaxed);
     Taken {
@@ -127,22 +127,23 @@ pub fn wait(deadline: u64) -> Taken {
     }
 }
 
-/// Unmasks IRQs until [`handle_shared`] has taken the shared line or the
-/// physical count has reached `deadline`, then masks them again, and returns
-/// how often it was taken since the boot.
-pub fn wait_shared(deadline: u64) -> u32 {
-    unmask_until(deadline, || SHARED.load(Ordering::Relaxed) != 0);
+/// Unmasks IRQs, calls `start`, waits until [`handle_shared`] has taken the
+/// shared line or the physical count has reached `deadline`, then masks them
+/// again, and returns how often it was taken since the boot.
+pub fn wait_shared(deadline: u64, start: impl FnOnce()) -> u32 {
+    unmask_until(deadline, start, || SHARED.load(Ordering::Relaxed) != 0);
     SHARED.load(Ordering::Relaxed)
 }
 
-/// Unmasks IRQs until `done` or until the physical count has reached
-/// `deadline`, then masks them again.
-fn unmask_until(deadline: u64, done: impl Fn() -> bool) {
+/// Unmasks IRQs and calls `start`, until `done` or until the physical count
+/// has reached `deadline`, then masks them again.
+fn unmask_until(deadline: u64, start: impl FnOnce(), done: impl Fn() -> bool) {
     // SAFETY: clearing `DAIF.I` lets the IRQ that `init` set up be taken by
     // the vectors, whose dispatch calls `handle`; it touches no memory, the
     // stack or the flags, and the asm is not `nomem`, so the compiler keeps
     // the setup before it.
     unsafe { asm!("msr daifclr, #2", options(nostack, preserves_flags)) };
+    start();
     while !done() && cpu::physical_counter() < deadline {
         core::hint::spin_loop();
     }

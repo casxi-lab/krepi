@@ -246,7 +246,8 @@ of the bridge left, and whoever opens one of them writes all of it first:
 - The bring-up writes no register of RP1 itself and uses none of its
   devices. The accesses of an `Opened` go to RP1 one by one, each after a
   read of the link up, and it has one owner: `pi5-rp1` hands it to the
-  dispatch by unmasking IRQs, and takes it back by masking them.
+  dispatch by unmasking IRQs, and takes it back by masking them. In between
+  it makes one write of its own, which drives its pin.
 
 ## Interrupts
 
@@ -280,7 +281,8 @@ for the shared line, as the prototype used it on the board.
   and disabled and INTx turned off, and last interrupt 261, disabled since
   the dispatch, is cleared at the distributor and must stay so.
 - **Pins of `pi5-rp1`.** GPIO17 drives GPIO27 through a resistor of the
-  bench. The build requires both at rest before it writes to them, turns the
+  bench, with IRQs unmasked before the edge: that the shared line stays up
+  until the source is served is not documented. The build requires both at rest before it writes to them, turns the
   output of GPIO17 on last and low, never that of GPIO27, and puts the
   registers of both back.
 

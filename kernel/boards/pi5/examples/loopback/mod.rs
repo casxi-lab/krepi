@@ -5,6 +5,10 @@
 //!
 //! Feature: krepi.platform.pi5-pcie
 
+use core::ptr;
+
+use krepi_arch::gic;
+use krepi_kernel::fdt::Span;
 use krepi_pi5::pcie::{Block, Error, Io, Opened};
 
 /// The output, the input, and their bits in the registers of the bank.
@@ -147,10 +151,20 @@ pub fn release(rp1: &mut Opened<'_, impl Io>) -> Result<(), Error> {
     rp1.expect(Block::GpioRio, ENABLES, BOTH, 0)
 }
 
-/// Drives GPIO17 high.
-pub fn raise(rp1: &mut Opened<'_, impl Io>) -> Result<(), Error> {
-    rp1.write(Block::GpioRio, SET + LEVELS, OUTPUT)?;
-    rp1.expect(Block::GpioRio, LEVELS, OUTPUT, OUTPUT)
+/// Drives GPIO17 high with one write to the RIO in `window`. It goes past
+/// `Opened`, which the dispatch uses as soon as the write is out.
+///
+/// # Safety
+///
+/// `window` is the mapped window of the RIO, the link is up with its window
+/// open, and nothing else drives the pin.
+pub unsafe fn raise(window: Span) {
+    let register = (window.start + u64::from(SET + LEVELS)) as usize;
+    let register = ptr::with_exposed_provenance_mut::<u32>(register);
+    // SAFETY: the caller vouches for the window, which holds the aligned
+    // register. The write sets one bit and has no other effect.
+    unsafe { ptr::write_volatile(register, OUTPUT) };
+    gic::barrier();
 }
 
 /// The pins that interrupt through PCIe and the levels of the pins. Reading

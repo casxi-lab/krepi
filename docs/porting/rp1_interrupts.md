@@ -43,9 +43,9 @@ reached through `pcie::Opened`, the window of the link on RP1.
   level before it changes the function of the pins. The first check, the
   one edge and the restoring are those of the interrupt test; its four round
   trips and its injected faults are left out.
-- **IRQs.** GPIO17 is driven with IRQs masked, and the pending interrupt is
-  taken when they are unmasked, where the prototype drove it with them
-  unmasked: the registers of RP1 then have one user at a time.
+- **Drive.** GPIO17 goes high with IRQs unmasked, as in the prototype, by one
+  write past `Opened`, which the dispatch uses then. The prototype read the
+  level back; here the dispatch reads the levels of both pins.
 
 ## Tests carried over
 
