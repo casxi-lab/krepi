@@ -106,6 +106,6 @@ impl Devices {
 }
 
 /// Whether `a` and `b`, whose ends fit in 64 bits, share an address.
-fn overlaps(a: Span, b: Span) -> bool {
+pub(super) fn overlaps(a: Span, b: Span) -> bool {
     a.start < b.start + b.size && b.start < a.start + a.size
 }

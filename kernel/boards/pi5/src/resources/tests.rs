@@ -1,10 +1,11 @@
 //! The host tests of the resources of the Raspberry Pi 5: trees of a Pi 5
 //! root built with their RAM, reservations, buses and devices, and the test
 //! modules of the kernel resources, of the GIC-400 and the timer with their
-//! refused descriptions, of the firmware trees, of the device windows and
-//! of the shared readings of the bindings.
+//! refused descriptions, of the firmware trees, of the device windows, of
+//! the shared readings of the bindings and of the PCIe link to RP1.
 //!
 //! Feature: krepi.platform.pi5-boot
+//! Feature: krepi.platform.pi5-pcie
 
 extern crate std;
 
@@ -18,6 +19,8 @@ mod controller;
 mod devices;
 mod firmware;
 pub(crate) mod kernel;
+mod pci;
+mod rp1;
 pub(crate) use builder::Builder;
 
 /// The address of the tree in the tests of the kernel resources, the fixed
