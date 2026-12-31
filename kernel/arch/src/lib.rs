@@ -10,8 +10,8 @@
 //! range, the adapter of the page tables, which executes the write plans of the
 //! provable core `krepi-kernel`, turns the MMU on and zeroes frames through
 //! the direct map, the adapter of frame plans, which copies bytes of the boot
-//! bundle into a frame, the adapter of address spaces, with the entry from EL0,
-//! the return to it and the EL0 controls, the adapter of saved contexts,
+//! bundle into a frame or zeroes one, the adapter of address spaces, with the
+//! entry from EL0, the return to it and the EL0 controls, the adapter of saved contexts,
 //! with the save and the restore of the FP/SIMD and TLS registers of EL0
 //! and the switch of their access, the per-CPU record with the budget
 //! ledger and the scheduler record of the core, which it lends with the

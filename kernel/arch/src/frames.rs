@@ -1,16 +1,18 @@
 //! The adapter of frame plans: it copies bytes of the boot bundle into a frame
-//! of the page pool, through the direct map.
+//! of the page pool, or zeroes one, through the direct map.
 //!
 //! Feature: krepi.kernel.kernel-memory
+//! Feature: krepi.kernel.private-memory
 //!
 //! The rules are those of the contract of the VM component,
 //! `docs/domains/memory/vm/contract.md`, in its section Acknowledgement and
 //! reclamation. The core gives each change of the bytes of a frame as a plan,
-//! and `apply` executes one plan, whole, on the CPU that calls it. The plan
-//! that zeroes a frame is planned. The checks that `apply` makes before it
-//! writes are plain code, which the host tests run; `apply` is compiled only
-//! for the bare-metal target.
+//! and `apply` executes one plan, whole, on the CPU that calls it. The checks
+//! that `apply` makes before it writes are plain code, which the host tests run;
+//! `apply` is compiled only for the bare-metal target.
 
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+use crate::mmu;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use core::ptr;
 
@@ -21,45 +23,59 @@ use krepi_kernel::vm::FramePlan;
 /// A frame, 4 KiB.
 const PAGE_SIZE: u64 = 0x1000;
 
-/// Executes `plan`: copies its bytes from the boot bundle `bundle` to the start
-/// of its frame, through the address of the frame in the direct map. It writes
-/// no other byte, of the frame or of another.
+/// Executes `plan` through the address of its frame in the direct map: copies its
+/// bytes from the boot bundle `bundle` to the start of the frame, or zeroes the
+/// whole frame. It writes no other byte, of the frame or of another.
 ///
 /// # Panics
 ///
-/// Panics before the first byte is written: with `frame copy over a page` when
-/// the plan has more than 4096 bytes, with `frame misaligned` when its frame is
-/// not aligned to a page, with `frame unmapped` when the frame has no address in
-/// the direct map, and with `frame copy outside the bundle` when `bundle` does
-/// not hold the bytes of the plan.
+/// Panics before the first byte is written: with `frame misaligned` when the frame
+/// of the plan is not aligned to a page and with `frame unmapped` when it has no
+/// address in the direct map; and for a copy, with `frame copy over a page` when
+/// the plan has more than 4096 bytes and with `frame copy outside the bundle` when
+/// `bundle` does not hold the bytes of the plan.
 ///
 /// # Safety
 ///
 /// The MMU is on with the direct map in `TTBR1_EL1`, which maps the frame of
 /// `plan`, a page of RAM, `ReadWrite`. Nothing else uses the frame during the
-/// call: no Rust reference reaches its bytes, and no mapping of EL0 names it.
+/// call: no Rust reference reaches its bytes, and no mapping of EL0 names it. A
+/// frame to zero was mapped at EL0 before: that mapping is gone, and its
+/// translations are invalidated.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub unsafe fn apply(plan: FramePlan, bundle: &[u8]) {
-    let FramePlan::Copy {
-        source,
-        frame,
-        bytes,
-    } = plan;
-    let (bytes, target) = copy_parts(bundle, source, frame, bytes);
-    // SAFETY: `target` is the address of the frame in the direct map, which maps
-    // the page `ReadWrite`, as the caller vouches. `copy_parts` has checked that
-    // the frame is aligned to a page and that the bytes are at most a page, so
-    // they stay in it. The source is the slice `bytes` of as many bytes. It
-    // shares none with the frame, to which no reference exists. A byte needs no
-    // alignment. The frame belongs to no allocation of the Rust program, so the
-    // pointer needs the provenance of none.
-    unsafe {
-        ptr::copy_nonoverlapping(
-            bytes.as_ptr(),
-            ptr::with_exposed_provenance_mut::<u8>(target as usize),
-            bytes.len(),
-        )
-    };
+    match plan {
+        FramePlan::Copy {
+            source,
+            frame,
+            bytes,
+        } => {
+            let (bytes, target) = copy_parts(bundle, source, frame, bytes);
+            // SAFETY: `target` is the address of the frame in the direct map, which maps
+            // the page `ReadWrite`, as the caller vouches. `copy_parts` has checked that
+            // the frame is aligned to a page and that the bytes are at most a page, so
+            // they stay in it. The source is the slice `bytes` of as many bytes. It
+            // shares none with the frame, to which no reference exists. A byte needs no
+            // alignment. The frame belongs to no allocation of the Rust program, so the
+            // pointer needs the provenance of none.
+            unsafe {
+                ptr::copy_nonoverlapping(
+                    bytes.as_ptr(),
+                    ptr::with_exposed_provenance_mut::<u8>(target as usize),
+                    bytes.len(),
+                )
+            };
+        }
+        FramePlan::Zero { frame } => {
+            let (page, _) = page_parts(frame);
+            // SAFETY: `page` is the whole frame and nothing else. `page_parts` has checked
+            // that it is aligned to a page and has an address in the direct map, without
+            // which `zero_frames` would write nothing and report nothing. The direct map
+            // maps it `ReadWrite`, and no reference and no mapping of EL0 reaches its
+            // bytes, as the caller vouches.
+            unsafe { mmu::zero_frames(page) };
+        }
+    }
 }
 
 /// The bytes that a copy of `bytes` bytes from the offset `source` of `bundle`
@@ -67,11 +83,7 @@ pub unsafe fn apply(plan: FramePlan, bundle: &[u8]) {
 /// Panics as `apply` states.
 fn copy_parts(bundle: &[u8], source: u64, frame: u64, bytes: u64) -> (&[u8], u64) {
     assert!(bytes <= PAGE_SIZE, "frame copy over a page");
-    assert!(frame.is_multiple_of(PAGE_SIZE), "frame misaligned");
-    let page = PhysRange::new(frame, PAGE_SIZE).ok();
-    let Some(target) = page.and_then(direct_address) else {
-        panic!("frame unmapped")
-    };
+    let (_, target) = page_parts(frame);
     let rest = bundle.get(source as usize..);
     let Some(bytes) = rest.and_then(|rest| rest.get(..bytes as usize)) else {
         panic!("frame copy outside the bundle")
@@ -79,9 +91,21 @@ fn copy_parts(bundle: &[u8], source: u64, frame: u64, bytes: u64) -> (&[u8], u64
     (bytes, target)
 }
 
+/// The page of the frame at the physical address `frame`, whole, and its address in
+/// the direct map. Panics as `apply` states for every plan.
+fn page_parts(frame: u64) -> (PhysRange, u64) {
+    assert!(frame.is_multiple_of(PAGE_SIZE), "frame misaligned");
+    if let Ok(page) = PhysRange::new(frame, PAGE_SIZE)
+        && let Some(target) = direct_address(page)
+    {
+        return (page, target);
+    }
+    panic!("frame unmapped")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{PAGE_SIZE, copy_parts};
+    use super::{PAGE_SIZE, copy_parts, page_parts};
     use std::panic::catch_unwind;
     use std::ptr;
 
@@ -117,6 +141,31 @@ mod tests {
         ] {
             let stopped = catch_unwind(|| copy_parts(BUNDLE, source, frame, bytes));
             let stopped = stopped.unwrap_err().downcast::<&str>();
+            assert_eq!(*stopped.expect("a static message"), message);
+        }
+    }
+
+    /// The range to zero is the 4096 bytes of the frame, also of the first and of the
+    /// last one that the direct map has.
+    #[test]
+    fn a_zero_plan_covers_its_frame_and_nothing_else() {
+        for frame in [0, 0x4000_0000, (1 << 39) - 0x1000] {
+            let (page, target) = page_parts(frame);
+            assert_eq!((page.start(), page.size()), (frame, 4096));
+            assert_eq!(target, 0xffff_ff80_0000_0000 | frame);
+        }
+    }
+
+    #[test]
+    fn a_zero_plan_of_no_frame_stops_with_a_static_message() {
+        for (frame, message) in [
+            (0x1001, "frame misaligned"),
+            (0x1800, "frame misaligned"),
+            (1 << 39, "frame unmapped"),
+            (!0xfff, "frame unmapped"),
+        ] {
+            let stopped = catch_unwind(|| page_parts(frame)).unwrap_err();
+            let stopped = stopped.downcast::<&str>();
             assert_eq!(*stopped.expect("a static message"), message);
         }
     }
