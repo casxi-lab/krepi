@@ -152,10 +152,12 @@ impl<T: Io> Session<'_, T> {
         Ok(())
     }
 
-    /// Holds RP1 in reset and closes the windows; each part is tried even
-    /// when another fails. The bridge stays out of reset, since with it in
-    /// reset the calibration that the SATA PHY shares may not answer; when
-    /// it does not come out of reset, the root complex is not accessed.
+    /// Holds RP1 in reset, closes the windows and stops the calibration; each
+    /// of the three is tried even when another fails, and the windows as far
+    /// as the first that does not close. The bridge stays out of reset, as
+    /// Linux leaves those of this SoC: the calibration may not answer once the
+    /// one that Linux counts as number 1 is off. When the bridge does not come
+    /// out of reset, the root complex is not accessed.
     pub(super) fn contain(&mut self) -> Result<(), Error> {
         self.io.stage(Stage::Contain);
         if self.read_in(Block::BridgeReset, RESET_STATUS) & RESET_BIT != 0 {

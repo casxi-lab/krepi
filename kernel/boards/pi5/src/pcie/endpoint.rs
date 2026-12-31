@@ -39,19 +39,25 @@ impl<T: Io> Session<'_, T> {
         let kept = self.config(ENDPOINT_COMMAND)? as u16;
         let command = (kept & !DECODE_AND_MASTER as u16) | INTX_DISABLE as u16;
         self.set_command(command)?;
-        let endpoint = Endpoint {
+        Ok(Endpoint {
             id,
             class: self.config(0x08)?,
             header,
             command,
             bars: self.bars()?,
-        };
-        // Bits 3 to 0 are 0 for a 32-bit memory register that is not
-        // prefetchable, as the three of RP1 are.
-        if endpoint.bars.iter().any(|bar| bar & 0xf != 0) {
-            return Err(Error::BarProfile);
+        })
+    }
+
+    /// Accepts only base address registers whose bits 3 to 0 are 0, those of
+    /// 32-bit memory that is not prefetchable, as the three of RP1 are. Each
+    /// is read again, so that the register read last is the one refused.
+    pub(super) fn check_bar_types(&mut self) -> Result<(), Error> {
+        for index in 0..6 {
+            if self.bar(index)? & 0xf != 0 {
+                return Err(Error::BarProfile);
+            }
         }
-        Ok(endpoint)
+        Ok(())
     }
 
     /// Writes the command register; the status above it, whose bits clear
@@ -95,10 +101,14 @@ impl<T: Io> Session<'_, T> {
     }
 
     /// The bits of a base address register that hold an address: what it
-    /// reads after all ones were written. The register is left at 0.
-    pub(super) fn bar_mask(&mut self, index: u32) -> Result<u32, Error> {
+    /// reads after all ones were written, which must be `expected`. The
+    /// register is then left at 0, and as it is when it is refused.
+    pub(super) fn bar_mask(&mut self, index: u32, expected: u32) -> Result<u32, Error> {
         self.write_config(BARS + index * 4, u32::MAX)?;
         let mask = self.bar(index)?;
+        if mask != expected {
+            return Err(Error::BarProfile);
+        }
         self.set_bar(index, 0)?;
         Ok(mask)
     }

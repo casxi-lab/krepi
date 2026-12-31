@@ -86,7 +86,7 @@ end = { marker = "ready" }
 markers = [
   { name = "boot", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=[0-9a-f]{40}$' },
   { name = "entry", line = '^CASXI_ENTRY el=2 sctlr=0x[0-9a-f]{16} ee=0 m=0 c=0 i=0 start=0x0000000000080000$' },
-  { name = "pcie_firmware", line = '^CASXI_PCIE_FIRMWARE reset=0x[0-9a-f]{8}( [0-9a-f]{4}=0x[0-9a-f]{8}){12} outbound=0x[0-9a-f]{8}(,0x[0-9a-f]{8}){19} inbound=0x[0-9a-f]{8}(,0x[0-9a-f]{8}){19}$' },
+  { name = "pcie_firmware", line = '^CASXI_PCIE_FIRMWARE reset=0x[0-9a-f]{8}( [0-9a-f]{4}=0x[0-9a-f]{8}){16} outbound=0x[0-9a-f]{8}(,0x[0-9a-f]{8}){19} inbound=0x[0-9a-f]{8}(,0x[0-9a-f]{8}){19}$' },
   { name = "pcie_link", line = '^CASXI_PCIE_LINK reset=0x[0-9a-f]{8} calibration=0x[0-9a-f]{8} status=0x[0-9a-f]{6}b[0-9a-f] link=0x[0-9a-f][048c]42 control=0x[0-9a-f]{8} speed=2 width=4$' },
   { name = "rp1_bars", line = '^CASXI_RP1_BARS id=0x00011de4 class=0x[0-9a-f]{8} header=0x[0-9a-f]{8} command=0x[0-9a-f]{4} bars=0x[0-9a-f]{8}(,0x[0-9a-f]{8}){5}$' },
   { name = "pcie_baseline", line = '^CASXI_CHECK name=pcie-baseline failures=0x0{16}$' },

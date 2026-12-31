@@ -1,8 +1,8 @@
 //! The PCIe link of the Raspberry Pi 5 to RP1, the chip behind which the
 //! Ethernet, USB and GPIO of the board lie: the internal root complex of
 //! the BCM2712 is taken out of reset, its link trained to four lanes at
-//! 5 GT/s, RP1 identified, and every address that the firmware left in the
-//! way of a driver cleared.
+//! 5 GT/s, RP1 identified, and the addresses that the firmware left in its
+//! base address registers and in outbound window 0 cleared.
 //!
 //! Feature: krepi.platform.pi5-pcie
 //!
@@ -71,7 +71,8 @@ pub enum Stage {
     Phy,
     /// Releases the reset of RP1 and waits for the link.
     Training,
-    /// Identifies RP1 and reads its base address registers.
+    /// Identifies RP1, reads its base address registers and checks their
+    /// types.
     Endpoint,
     /// Sets the hand-over baseline and checks it.
     Baseline,
@@ -120,9 +121,10 @@ pub enum Recovery {
     /// No register was written: the state is that of the firmware, which was
     /// not understood.
     Untouched,
-    /// RP1 is held in reset with every window closed, as read back.
+    /// RP1 is held in reset with every window closed, as read back, and no
+    /// SError is pending.
     HeldInReset,
-    /// The containment itself failed.
+    /// A part of the containment did not read back, or an SError is pending.
     Failed,
 }
 
@@ -158,18 +160,19 @@ pub struct Firmware {
     /// The reset lines 32 to 63.
     pub reset: u32,
     /// The registers of [`Firmware::OFFSETS`], in that order.
-    pub words: [u32; 12],
+    pub words: [u32; 16],
     /// For each outbound window its bus address, low and high word, its base
     /// and limit, and their high words.
     pub outbound: [[u32; 5]; 4],
-    /// For each inbound window its BAR and its remap register.
+    /// For each inbound window the low words of its BAR and of its remap
+    /// register.
     pub inbound: [[u32; 2]; 10],
 }
 
 impl Firmware {
     /// The registers of the root complex that are recorded one by one. None
     /// of them changes when it is read.
-    pub const OFFSETS: [u32; 12] = [
+    pub const OFFSETS: [u32; 16] = [
         ID,
         COMMAND,
         0x0008,
@@ -182,6 +185,12 @@ impl Firmware {
         HARD_DEBUG,
         BRIDGE_MEMORY,
         MSI_BAR,
+        // The I/O and the prefetchable window of the bridge, which no step
+        // writes.
+        0x001c,
+        0x0024,
+        0x0028,
+        0x002c,
     ];
 }
 
@@ -241,6 +250,17 @@ pub enum Record {
     Baseline,
     /// Of [`Stage::Sysinfo`].
     Sysinfo(Sysinfo),
+    /// Of a step that failed: the step, why, and the register read last.
+    Failure(Stage, Error, Option<Observation>),
+    /// Of [`Stage::Contain`]: whether every part of it read back, so that RP1
+    /// is held in reset with its windows closed, and whether an SError is
+    /// pending.
+    Containment {
+        /// Every part read back.
+        held: bool,
+        /// An SError is pending.
+        system_error: bool,
+    },
 }
 
 /// The access to the registers. A read or write is one aligned 32-bit
@@ -290,20 +310,28 @@ pub fn bring_up(io: &mut impl Io) -> Result<(), Failure> {
     let Err(error) = session.run() else {
         return Ok(());
     };
-    let (stage, observation) = (session.stage, session.last);
-    let recovery = if !session.touched {
-        Recovery::Untouched
-    } else if session.contain().is_ok() && !session.io.system_error_pending() {
-        Recovery::HeldInReset
-    } else {
-        Recovery::Failed
-    };
-    Err(Failure {
-        stage,
+    let mut failure = Failure {
+        stage: session.stage,
         error,
-        recovery,
-        observation,
-    })
+        recovery: Recovery::Untouched,
+        observation: session.last,
+    };
+    // Recorded first: an access of the containment may never return.
+    let record = Record::Failure(failure.stage, error, failure.observation);
+    session.io.record(&record);
+    if session.touched {
+        let held = session.contain().is_ok();
+        let system_error = session.io.system_error_pending();
+        session
+            .io
+            .record(&Record::Containment { held, system_error });
+        failure.recovery = if held && !system_error {
+            Recovery::HeldInReset
+        } else {
+            Recovery::Failed
+        };
+    }
+    Err(failure)
 }
 
 impl<T: Io> Session<'_, T> {
@@ -330,6 +358,7 @@ impl<T: Io> Session<'_, T> {
         let link = self.read_link(calibration);
         self.io.record(&Record::Link(link));
         self.io.record(&Record::Endpoint(endpoint));
+        self.check_bar_types()?;
         self.enter(Stage::Baseline)?;
         self.set_baseline()?;
         self.enter(Stage::Sysinfo)?;

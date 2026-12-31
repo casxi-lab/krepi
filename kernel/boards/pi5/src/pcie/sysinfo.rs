@@ -29,10 +29,7 @@ impl<T: Io> Session<'_, T> {
     pub(super) fn read_sysinfo(&mut self) -> Result<Sysinfo, Error> {
         let mut masks = [0; 6];
         for ((mask, size), index) in masks.iter_mut().zip(BAR_SIZES).zip(0..) {
-            *mask = self.bar_mask(index)?;
-            if *mask != size.wrapping_neg() {
-                return Err(Error::BarProfile);
-            }
+            *mask = self.bar_mask(index, size.wrapping_neg())?;
         }
         self.set_bars(BAR_ADDRESSES)?;
         self.open_window()?;

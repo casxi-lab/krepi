@@ -5,8 +5,10 @@
 //! The firmware may leave any address in the base address registers of RP1
 //! and in the windows of the root complex. A closed window or a cleared
 //! command bit keeps such an address without effect, and the next user who
-//! opens the window would take it over unseen. So the addresses are zeroed,
-//! and the check reads every part again instead of trusting the writes.
+//! opens the window would take it over unseen. So the addresses of what a
+//! driver opens first, the base address registers and outbound window 0, are
+//! zeroed; the contract lists the registers that keep one. The check reads
+//! every part again instead of trusting the writes.
 
 use super::endpoint::{BUS_NUMBERS, DECODE_AND_MASTER, ENDPOINT_COMMAND, INTX_DISABLE, SELECTED};
 use super::host::{BASE_LIMIT, CLOSED};

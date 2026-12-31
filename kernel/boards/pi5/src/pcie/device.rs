@@ -49,19 +49,21 @@ impl Io for Registers {
         // SAFETY: `start` vouches for the windows: the address is that of an
         // aligned register of a device that nothing else uses, reached as
         // Device memory. No register that the steps read acts on a read.
-        // `bring_up` reads `Sysinfo` only while the link and the outbound
-        // window are up.
+        // `bring_up` reads `Sysinfo` only through its open window, right
+        // after it read the link up.
         let value = unsafe { ptr::read_volatile(register) };
         gic::barrier();
         value
     }
 
     fn write(&mut self, block: Block, offset: u32, value: u32) {
+        assert!(block != Block::Sysinfo, "RP1 is only read");
         let register = ptr::with_exposed_provenance_mut::<u32>(self.address(block, offset));
         // SAFETY: as for `read`. A write reaches only a register of the root
         // complex, of its reset and calibration or of the configuration
-        // space of RP1. None lets a device reach memory: `bring_up` keeps
-        // every inbound window closed and the bus mastering off.
+        // space of RP1. None lets a device reach memory: `bring_up` releases
+        // RP1 from its reset only after every inbound window and the bus
+        // mastering read back closed, and no later write opens them.
         unsafe { ptr::write_volatile(register, value) };
         gic::barrier();
     }
@@ -81,6 +83,8 @@ impl Io for Registers {
 
     fn stage(&mut self, stage: Stage) {
         uart10::print(format_args!("CASXI_PCIE_STAGE name={stage:?}\n"));
+        // The name leaves for the UART before the step accesses the link.
+        gic::barrier();
     }
 
     fn record(&mut self, record: &Record) {
@@ -89,9 +93,10 @@ impl Io for Registers {
 }
 
 /// Brings up the link to RP1 as `tree` describes it, with its windows added
-/// to `resources`, and writes its records. A failure writes its record; the
-/// call returns after one that left RP1 in reset with its windows closed,
-/// and the boot goes on without RP1.
+/// to `resources`, and writes its records, those of a failure among them. The
+/// call returns after a failure that left RP1 in reset with its windows
+/// closed, and the boot goes on without RP1. A call that returns gave RP1 no
+/// way to memory at any time and leaves it none.
 ///
 /// # Panics
 ///
@@ -126,7 +131,6 @@ pub unsafe fn start(resources: &mut Resources, tree: Fdt<'_>) {
         peripherals: rp1.peripheral.start,
     };
     if let Err(failure) = bring_up(&mut registers) {
-        uart10::print(format_args!("{failure}"));
         assert!(
             failure.recovery == Recovery::HeldInReset,
             "PCIe link not contained"

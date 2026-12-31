@@ -5,7 +5,7 @@
 
 use core::fmt;
 
-use super::{Endpoint, Failure, Firmware, Link, Record, Sysinfo};
+use super::{Endpoint, Firmware, Link, Record, Sysinfo};
 
 impl fmt::Display for Record {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -17,6 +17,23 @@ impl fmt::Display for Record {
                 writeln!(f, "CASXI_CHECK name=pcie-baseline failures={:#018x}", 0)
             }
             Record::Sysinfo(sysinfo) => sysinfo.fmt(f),
+            Record::Failure(stage, error, last) => {
+                write!(f, "CASXI_PCIE_FAIL stage={stage:?} error={error:?}")?;
+                if let Some(last) = last {
+                    write!(
+                        f,
+                        " block={:?} offset={:#06x} value={:#010x}",
+                        last.block, last.offset, last.value
+                    )?;
+                }
+                writeln!(f)
+            }
+            Record::Containment { held, system_error } => writeln!(
+                f,
+                "CASXI_PCIE_CONTAINED held={} serror={}",
+                u8::from(*held),
+                u8::from(*system_error)
+            ),
         }
     }
 }
@@ -72,24 +89,6 @@ impl fmt::Display for Sysinfo {
             self.chip, self.platform
         )?;
         list(f, &self.masks)?;
-        writeln!(f)
-    }
-}
-
-impl fmt::Display for Failure {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "CASXI_PCIE_FAIL stage={:?} error={:?} recovery={:?}",
-            self.stage, self.error, self.recovery
-        )?;
-        if let Some(last) = self.observation {
-            write!(
-                f,
-                " block={:?} offset={:#06x} value={:#010x}",
-                last.block, last.offset, last.value
-            )?;
-        }
         writeln!(f)
     }
 }

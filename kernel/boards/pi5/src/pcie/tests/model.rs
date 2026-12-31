@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use std::string::String;
 use std::vec::Vec;
 
-use super::super::registers::inbound;
 use super::super::{Block, Io, Record, Stage};
+use super::WINDOWS;
 
 /// What the steps did, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +38,10 @@ pub struct Model {
     pub masks: [u32; 6],
     /// A register that drops the writes of one step, or of all.
     pub stuck: Option<(Option<Stage>, Block, u32)>,
+    /// A register of the root complex that takes another value on its own:
+    /// in a step, once a read there gave a value, the offset and value of
+    /// both.
+    pub disturbed: Option<(Stage, (u32, u32), (u32, u32))>,
     /// The wait in which the counter stands still.
     pub stopped: Option<u32>,
     /// The reads of the configuration space so far, and the one of them, or
@@ -50,8 +54,9 @@ pub struct Model {
 }
 
 impl Model {
-    /// The state that the firmware leaves, with stale addresses in the
-    /// windows and in the base address registers of RP1.
+    /// The state that the firmware leaves, with every window open, a stale
+    /// address of its own in each register of one and in two base address
+    /// registers of RP1, and bits set that no step has to change.
     pub fn new() -> Self {
         let mut model = Model {
             words: BTreeMap::new(),
@@ -65,24 +70,34 @@ impl Model {
             fixed: true,
             masks: [0xffff_c000, 0xffc0_0000, 0xffff_0000, 0, 0, 0],
             stuck: None,
+            disturbed: None,
             stopped: None,
             config_reads: 0,
             last_config_read: None,
             last_sysinfo_read: None,
             system_error: None,
         };
+        for (offset, index) in WINDOWS.into_iter().zip(0..) {
+            model.set(Block::Root, offset, 0x1000_001f + (index << 20));
+        }
         for (offset, value) in [
             (0x0, 0x2712_14e4),
-            (0x4, 0x10_0000),
+            (0x4, 0x10_0140),
+            (0x1c, 0x2000_e1d1),
             (0x20, 0xabf1_cef2),
+            (0x24, 0x1ff1_1001),
+            (0x28, 4),
+            (0x2c, 7),
             (0xbc, 0x42_0000),
+            (0xdc, 0x1_0000),
             (0x400c, 0x12_0000),
             (0x4010, 0x42),
+            (0x4014, 0x34_0000),
             (0x4068, 0x1_e080),
             (0x406c, 0x500),
             (0x416c, 0x80),
             (0x8000, 0x0001_1de4),
-            (0x8004, 0xf810_0007),
+            (0x8004, 0xf810_0147),
             (0x8008, 0x0200_0002),
             (0x8010, 0x41_0000),
             (0x8018, 0x40_0000),
@@ -108,16 +123,22 @@ impl Model {
     }
 
     /// The writes as `<block>:<offset>=<value>`, the block by its first
-    /// letter, in hexadecimal.
-    pub fn writes(&self) -> Vec<String> {
-        let write = |event: &Event| match *event {
+    /// three letters, in hexadecimal, and the waits as `+<microseconds>`.
+    pub fn trace(&self) -> Vec<String> {
+        let step = |event: &Event| match *event {
             Event::Write(block, offset, value) => {
                 let block = &std::format!("{block:?}").to_lowercase()[..3];
                 Some(std::format!("{block}:{offset:x}={value:x}"))
             }
+            Event::Delay(micros) => Some(std::format!("+{micros}")),
             _ => None,
         };
-        self.events.iter().filter_map(write).collect()
+        self.events.iter().filter_map(step).collect()
+    }
+
+    pub fn written(&self) -> bool {
+        let write = |event: &Event| matches!(event, Event::Write(..));
+        self.events.iter().any(write)
     }
 
     pub fn delays(&self, micros: u32) -> usize {
@@ -183,10 +204,9 @@ impl Model {
         }
         assert_eq!(self.root(0x4) & 5, 0);
         assert_eq!(self.root(0x4044) & 1, 0);
-        for index in 0..10 {
-            let (bar, remap) = inbound(index);
-            assert_eq!(self.root(bar) & 0x1f, 0, "{bar:#x}");
-            assert_eq!(self.root(remap) & 1, 0, "{remap:#x}");
+        for (index, offset) in WINDOWS[..20].iter().enumerate() {
+            let mask = if index < 10 { 0x1f } else { 1 };
+            assert_eq!(self.root(*offset) & mask, 0, "{offset:#x}");
         }
     }
 
@@ -248,6 +268,11 @@ impl Io for Model {
         if drop_link {
             self.set(Block::Root, 0x4068, 0x1_e080);
         }
+        if let Some((stage, seen, (register, other))) = self.disturbed
+            && (stage, Block::Root, seen) == (self.stage, block, (offset, value))
+        {
+            self.set(Block::Root, register, other);
+        }
         value
     }
 
@@ -274,6 +299,11 @@ impl Io for Model {
 
     fn stage(&mut self, stage: Stage) {
         self.events.push(Event::Stage(stage));
+        // An access of the containment may never return, so the failure is
+        // recorded before it.
+        if stage == Stage::Contain {
+            assert!(matches!(self.records.last(), Some(Record::Failure(..))));
+        }
         // A pending SError stays pending.
         if self.system_error == Some(self.stage) {
             self.system_error = Some(stage);
