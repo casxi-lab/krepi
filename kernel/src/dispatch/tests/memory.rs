@@ -419,7 +419,8 @@ const PASSING: [(u64, &[u64]); 5] = [
 /// plan is in flight.
 #[test]
 fn a_broken_state_that_an_operation_checks_is_refused_with_its_status() {
-    let changes: [(fn(&mut Bench), u64); 3] = [
+    type Change = fn(&mut Bench);
+    let changes: [(Change, u64); 3] = [
         (|bench| with_process(bench, |process| process.pool += 1), 7),
         (
             |bench| with_process(bench, |process| process.generation += 1),
