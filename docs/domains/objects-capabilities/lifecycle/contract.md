@@ -860,13 +860,17 @@ of [Testing obligations](#testing-obligations):
 
 - **Order.** Each entry checks in the order of its rule section and returns
   the first error. The places of the last column are those of the order of
-  errors of the [security model](../../../security.md#internal-choices),
-  after the operation number and version and the reserved and unused
-  registers, which the dispatch of the ABI checks: the form of the register
-  arguments; handle resolution; rights; object state; shared capacity. The
-  operations take all their arguments in registers, so the form of the exit
-  code, of the selector and of the bits precedes handle resolution. No error
-  of this page is one of the caller's quota.
+  errors of the [security model](../../../security.md#internal-choices):
+  the operation number and version, which the dispatch of the ABI checks;
+  the form of the register arguments, among which the dispatch checks the
+  reserved and the unused registers first; handle resolution; rights; the
+  range of user buffers and the form of argument structures, which no
+  operation of this page has; object state; the caller's quota, to which no
+  error of this page belongs; shared capacity. Every argument of the
+  operations of this page is in a register, so its form, that of the exit
+  code, of the selector and of the bits, is checked in place 2, before
+  handle resolution, by the rule of the place of an argument of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#order-of-errors).
 - **No change on failure.** No error changes state: an entry that returns
   an error leaves every field of the kernel state as it was, the copies in
   its write set included, gives no plan, signals nothing and writes no
@@ -979,7 +983,7 @@ alive writes nothing and has none either.
 | `destroy_step` | The state and the progress of the target; the descent to the working process; the checks of the entries of the phase | That of the phase, at most 54 ([Destruction](#destruction)) | The plan of the step, if there is one; the transactions of `waits::drain` and the release of phase 2 or 4; the death notifications of a phase 0 in phase 7; the clear of the saved context of a child that phase 7 reaps |
 | `acknowledge` | The descent; a plan in flight | At most 2: the process slot, and for a zero plan the VM head of the working process, the write set of `vm::acknowledge` | The next plan, if there is one |
 | `reap` | The lookup; the owner; the state | At most 10 ([Reaping](#reaping)) | The clear of the saved context of the thread |
-| `watch` | The bits; the two lookups; the state of the target; a free slot or the registration of the notification | 1: the process slot of the target; for a target that has left Alive, at most 13: the signal and its enqueue | Nothing |
+| `watch` | The bits; the two lookups; the state of the target; the registration of the notification or, without one, a free slot | 1: the process slot of the target; for a target that has left Alive, at most 13: the signal and its enqueue | Nothing |
 
 - **Reads that decide the effect.** The state of the target, the state of
   its thread, the progress and the descent decide what an entry does, not
