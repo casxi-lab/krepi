@@ -892,7 +892,7 @@ receipts and transcripts and weakened forms of them; the command on a fake
 QEMU, a shell script that prints a line and exits; and a case of a kernel
 image on a fake QEMU that writes its records and runs until the runner
 stops it at a shortened window. A test of the `xtask` binary runs
-`cargo xtask image`, whose record must hold the 32 images, and then
+`cargo xtask image`, whose record must hold the 34 images, and then
 `cargo xtask suite --base HEAD`, which runs only the smoke case, on the test
 image by its digest, and with another digest, with the QEMU of the host, as
 the image and suite jobs of CI do.
