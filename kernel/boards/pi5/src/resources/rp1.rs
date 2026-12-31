@@ -50,7 +50,9 @@ const UNSERVED: [&str; 12] = [
 ];
 
 /// RP1 and its root complex in a checked tree: the spans that the tree
-/// gives, at their CPU addresses and not rounded to pages.
+/// gives, at their CPU addresses and not rounded to pages. The bring-up of
+/// the link uses the root complex, its two resets and the peripherals; the
+/// other fields complete the profile that the fdt contract states.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rp1 {
     /// The registers of the root complex.
@@ -162,8 +164,8 @@ pub(super) fn bind(tree: Fdt<'_>) -> Result<(Rp1, Node<'_>), fdt::Error> {
             0xc0, 0x400d0000, 0, 0xc000, 0xc0, 0x400e0000, 0, 0xc000, 0xc0, 0x400f0000, 0, 0xc000,
         ],
     )?;
-    check_interrupts(tree, gpio, rp1, host)?;
-    check_clocks(tree, rp1)?;
+    let rp1_handle = check_interrupts(tree, gpio, rp1, host)?;
+    check_clocks(tree, rp1_handle)?;
     let [rescal, bridge_reset] = resets(tree, host)?;
     let found = Rp1 {
         controller,
@@ -226,12 +228,13 @@ fn peripherals(rp1: Node<'_>, host: Node<'_>) -> Result<Span, fdt::Error> {
 /// raise its interrupts 0 to 2, level high; the root complex raises the
 /// shared peripheral interrupts 233 and 234 of the GIC-400, level high. An
 /// `interrupts-extended`, which would take the place of these, is refused.
+/// The result is the `phandle` of RP1, which names no other node.
 fn check_interrupts(
     tree: Fdt<'_>,
     gpio: Node<'_>,
     rp1: Node<'_>,
     host: Node<'_>,
-) -> Result<(), fdt::Error> {
+) -> Result<u32, fdt::Error> {
     if !flag(gpio, "gpio-controller")?
         || !flag(gpio, "interrupt-controller")?
         || !flag(rp1, "interrupt-controller")?
@@ -256,17 +259,16 @@ fn check_interrupts(
     {
         return Err(fdt::Error::BadProperty);
     }
-    Ok(())
+    Ok(rp1_handle)
 }
 
-/// The clocks of RP1: one enabled clock controller, a child of `rp1`, that
-/// takes a fixed oscillator of 50 MHz.
-fn check_clocks(tree: Fdt<'_>, rp1: Node<'_>) -> Result<(), fdt::Error> {
+/// The clocks of RP1: one enabled clock controller, a child of the node of
+/// the `phandle` `rp1_handle`, that takes a fixed oscillator of 50 MHz.
+fn check_clocks(tree: Fdt<'_>, rp1_handle: u32) -> Result<(), fdt::Error> {
     let clocks = unique_compatible(tree, "raspberrypi,rp1-clocks")?;
     enabled_path(clocks)?;
-    // The `phandle` of RP1 names no other node, so it identifies the parent.
-    let parent = clocks.parent().ok_or(fdt::Error::BadTree)?;
-    if phandle(parent)? != Some(node_handle(tree, rp1)?) {
+    let parent = clocks.parent().ok_or(fdt::Error::BadProperty)?;
+    if phandle(parent)? != Some(rp1_handle) {
         return Err(fdt::Error::BadProperty);
     }
     expect_word(clocks, "#clock-cells", 1)?;

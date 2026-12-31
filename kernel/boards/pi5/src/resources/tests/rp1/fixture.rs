@@ -190,6 +190,17 @@ impl Fixture {
         &mut node.unwrap().properties
     }
 
+    /// The value of the property `name` of the node `node`.
+    pub fn value(&mut self, node: &str, name: &str) -> Vec<u8> {
+        let mut properties = self.properties(node).iter();
+        properties.find(|(key, _)| *key == name).unwrap().1.clone()
+    }
+
+    /// Moves the last node, `clocks`, to the depth `depth`.
+    pub fn move_last(&mut self, depth: usize) {
+        self.0.last_mut().unwrap().depth = depth;
+    }
+
     /// Gives the node `node` the property `name` with `value`, in place of
     /// one that it has.
     pub fn set(&mut self, node: &str, name: &'static str, value: &[u8]) {

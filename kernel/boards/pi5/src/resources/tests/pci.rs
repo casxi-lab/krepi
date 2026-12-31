@@ -5,7 +5,7 @@
 //! Feature: krepi.platform.pi5-pcie
 
 use super::*;
-use crate::resources::pci::{MAX_RANGES, PciSpan, Ranges};
+use crate::resources::pci::{MAX_RANGES, PciSpan, Ranges, Space};
 
 /// The bytes of the cells `values`.
 pub(super) fn cells(values: &[u32]) -> Vec<u8> {
@@ -44,6 +44,18 @@ fn full_width_cpu_translation_preserves_pci_tags() {
             expected,
             "{tag:#x} {start:#x}"
         );
+    }
+    // A request that no one decoded is checked as well.
+    for (span, error) in [
+        (span(0xd0000, 0), FdtError::EmptyRegion),
+        (span(1 << 32, 4), FdtError::Overflow),
+    ] {
+        let request = PciSpan {
+            space: Space::Memory32,
+            prefetchable: false,
+            span,
+        };
+        assert_eq!(ranges.to_parent(request), Err(error));
     }
 }
 

@@ -91,8 +91,11 @@ fn rejects_external_host_and_unsupported_encodings() {
         ("pcie", "num-lanes", &[1]),
         ("pcie", "linux,pci-domain", &[1]),
         ("pcie", "#address-cells", &[2]),
+        ("axi", "#size-cells", &[1]),
         ("pcie", "bus-range", &[1, 255]),
         ("pcie", "interrupts-extended", &[1, 0, 233, 4]),
+        ("gpio", "interrupts-extended", &[2, 0, 4]),
+        ("timer", "interrupts", &[1, 13, 0xf08]),
         (
             "rp1",
             "ranges",
@@ -108,7 +111,7 @@ fn rejects_external_host_and_unsupported_encodings() {
         ("clocks", "clocks", &[99]),
     ] {
         let error = match property {
-            "#address-cells" => FdtError::UnsupportedCells,
+            "#address-cells" | "#size-cells" => FdtError::UnsupportedCells,
             "clocks" => FdtError::MissingProperty,
             _ => FdtError::BadProperty,
         };
@@ -148,15 +151,18 @@ fn rejects_disabled_ancestors_providers_and_duplicate_phandles() {
     }
 }
 
-/// The vector `fdt-pi5-rp1-4`, and a GPIO controller of one window and
-/// clocks outside the peripherals of RP1.
+/// The vector `fdt-pi5-rp1-4`, and a third window of the root complex, a GPIO
+/// controller of one window and clocks outside the peripherals of RP1.
 #[test]
 fn rejects_missing_or_malformed_cpu_translations() {
     let moved_bus = cells(&[0x10, 0, 0x20, 0, 0x10, 0]);
     let one_bank = cells(&[0xc0, 0x400d0000, 0, 0xc000]);
     let outside = cells(&[0xc0, 0x40410000, 0, 0x10038]);
+    let mut windows = Fixture::new().value("pcie", "ranges");
+    windows.extend(cells(&[0x03000000, 0x10, 0, 0x18, 0, 0, 0x1000]));
     for (node, property, value, error) in [
         ("pcie", "ranges", &[][..], FdtError::Unmapped),
+        ("pcie", "ranges", &windows, FdtError::BadProperty),
         ("axi", "ranges", &moved_bus, FdtError::BadProperty),
         ("rp1", "ranges", &[0; 27], FdtError::BadProperty),
         ("gpio", "reg", &one_bank, FdtError::BadProperty),
@@ -181,6 +187,21 @@ fn rejects_missing_or_malformed_cpu_translations() {
     ] {
         assert_eq!(removed(node, property), Err(error), "{node}/{property}");
     }
+}
+
+/// The clock controller is a child of RP1, neither of the root complex nor
+/// the root itself.
+#[test]
+fn rejects_clocks_that_are_no_child_of_rp1() {
+    let mut fixture = Fixture::new();
+    fixture.move_last(3);
+    assert_eq!(discover(fixture), Err(FdtError::BadProperty));
+    let mut fixture = Fixture::new();
+    let mut root = fixture.value("", "compatible");
+    root.extend(fixture.value("clocks", "compatible"));
+    fixture.set("", "compatible", &root);
+    fixture.remove("clocks", "compatible");
+    assert_eq!(discover(fixture), Err(FdtError::BadProperty));
 }
 
 /// The vector `fdt-pi5-rp1-5`: the bring-up refuses a root complex that
@@ -214,8 +235,8 @@ fn link_profile_rejects_additional_host_dependencies() {
     }
 }
 
-/// No property of the binding is left unread: the tree is refused with any
-/// byte of one changed and without any of them, but for the
+/// No property of the seven nodes of the binding is left unread: the tree is
+/// refused with any byte of one changed and without any of them, but for the
 /// `#address-cells` of RP1, whose default is its value.
 #[test]
 fn every_property_of_the_binding_has_its_one_value() {
