@@ -448,7 +448,7 @@ no work in the background.
 | 6b | The lower tables: `Tables::reset` of the table set of the segment of the process, whose plan holds one `Zero` for each table in use, at most 32; at its `acknowledge`, the step ends | 1: the process slot | 1 |
 | 6c | The frames: one `vm::revoke_step` of the process, which gives at most `RELEASE_BATCH` zero plans of frames of its committed chain, each acknowledged by `vm::acknowledge` | 1 for the step, the VM head of the process; 2 for each `acknowledge` of a zero plan, the process slot and the VM head; 2 for the step that completes the revocation, the VM head and the process slot with the next sub-step | $\lceil m / 64 \rceil + 1$, $m$ being the frames that the process holds, committed and loaded |
 | 6d | The release: `Asids::release` with the release plan, which `release_plan` gives again, and the record `Space` of the process cleared; the segment of the table pool then serves the next process of the slot | 1: the process slot | 1 |
-| 7 | The children: one step of the destruction of the working process below the process, or the reap of a dead child ([Children](#children)) | That of the step of the working process; at most 7 for the reap of a dead child by its dying owner | The steps of the destructions of all descendants, and one reap for each of them |
+| 7 | The children: one step of the destruction of the working process below the process, or the reap of a dead child ([Children](#children)) | That of the step of the working process; at most 7 for the reap of a dead child by its dying owner | For each descendant, its phase 0 when it is alive, the steps of its destruction and its reap |
 | 8 | Dead: the step that finds the chain of children empty writes the state Dead | 1: the process slot | 1 |
 
 - **Order.** The objects of the process other than processes go first, by
@@ -1064,9 +1064,11 @@ alive writes nothing and has none either.
   thread capacity, $c$ = `capability_slots`, $r$ the steps of pending
   revocations that its teardown meets and $m$ the frames that it holds;
   the 5 are the steps of 6a, 6b and 6d, the last of 6c and that of phase
-  8. Phase 7 adds the destructions of its descendants and one reap for
-  each. The number of steps grows with what the process holds, while every
-  step stays within its bound.
+  8. Phase 7 adds, for each descendant, its phase 0 when it is alive, the
+  steps of its own destruction, at most the same sum over what the
+  descendant holds, and its reap, so at most two steps more for each
+  descendant than that sum. The number of steps grows with what the process
+  holds, while every step stays within its bound.
 - **Without a preemption point.** Phase 0 with its death notifications,
   the release of one endpoint with at most the thread capacity calls of
   `waits::drain`, and the release of one notification in the same way, run
@@ -1098,7 +1100,8 @@ alive writes nothing and has none either.
   Alive; a second watch with the same notification ORs its bits into the
   same registration. A new registration takes slot 0 for the owner when it
   is free, and otherwise the lowest free of slots 1 to 3; the slot of a
-  registration is an internal identifier that no output carries.
+  registration is an internal identifier that no result carries, and it
+  decides the order of the signals of one transition.
 - **Order of wake-ups.** A death notification completes the first waiter
   of its notification, as the waits component chooses, and the death
   notifications of one transition complete their waiters in the order of
