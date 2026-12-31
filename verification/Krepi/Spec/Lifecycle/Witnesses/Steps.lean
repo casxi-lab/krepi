@@ -50,7 +50,7 @@ theorem notAlwaysSucceeding :
       (∃ s c h x e, State.query s c h x = .error e) ∧
       ∃ s c h n b e, State.watch s c h n b false = .error e :=
   ⟨⟨_, _, _, _, _, exitInvalidExitCode.1⟩, ⟨_, _, _, _, _, killStaleReference⟩,
-    ⟨_, _, _, _, destroyStepStaleReference⟩, ⟨_, _, _, acknowledgeStaleReference⟩,
+    ⟨_, _, _, _, destroyStepStaleReference.1⟩, ⟨_, _, _, acknowledgeStaleReference.1⟩,
     ⟨_, _, _, _, _, reapStaleReference⟩, ⟨_, _, _, _, _, queryStaleReference⟩,
     ⟨_, _, _, _, _, _, watchInvalidBits⟩⟩
 
@@ -175,12 +175,39 @@ theorem armedInjects :
 
 /-! ## The steps of other components -/
 
-/-- Which of the seven requirements of a step of another component the change from `s` to `s'`
-meets, in their order. -/
-def verdicts (s s' : State) : List Bool :=
-  [decide (s.KeepsProcesses s'), decide (s.LeftGetNothing s'), decide (s.UnservedGetNoWait s'),
-    decide (s.BindsAlive s'), decide (s.RemovedStayOut s'), decide (s.KeepsNotifications s'),
-    decide (s.StaysQuiet s')]
+/-- The clauses of a proposition, each decided by itself, in the order in which they are
+written: those of a conjunction one after the other, each of them for every value of a bounded
+quantifier, and that of an implication true where its premise is false. -/
+class Clauses (p : Prop) where
+  /-- Whether each clause holds. -/
+  each : List Bool
+
+export Clauses (each)
+
+/-- The clauses that hold in every list of `l`, one list for each value of a quantifier. -/
+def inEvery : List (List Bool) → List Bool
+  | [] => []
+  | x :: l => l.foldl (List.zipWith and) x
+
+instance (priority := low) [Decidable p] : Clauses p := ⟨[decide p]⟩
+instance [Clauses p] [Clauses q] : Clauses (p ∧ q) := ⟨each p ++ each q⟩
+instance [Decidable p] [Clauses q] : Clauses (p → q) :=
+  ⟨if p then each q else (each q).map fun _ => true⟩
+instance {p : Nat → Prop} [∀ i, Clauses (p i)] : Clauses (∀ i < n, p i) :=
+  ⟨inEvery ((List.range n).map fun i => each (p i))⟩
+instance {l : List α} {p : α → Prop} [∀ a, Clauses (p a)] : Clauses (∀ a ∈ l, p a) :=
+  ⟨inEvery (l.map fun a => each (p a))⟩
+instance (s s' : State) (i : Nat) : Clauses (s.NothingNew s' i) := inferInstance
+instance (s s' : State) (t : Nat) : Clauses (s.StaysOut s' t) := inferInstance
+
+/-- The clauses that the change from `s` to `s'` breaks, each by the number of its requirement
+and its own in it, counted from 1. -/
+def broken (s s' : State) : List (Nat × Nat) :=
+  let all := [each (s.KeepsProcesses s'), each (s.LeftGetNothing s'),
+    each (s.UnservedGetNoWait s'), each (s.BindsAlive s'), each (s.RemovedStayOut s'),
+    each (s.KeepsNotifications s'), each (s.StaysQuiet s')]
+  (all.zipIdx 1).flatMap fun (l, i) => (l.zipIdx 1).filterMap fun (b, j) =>
+    if b then none else some (i, j)
 
 /-- Q runs, with a capability to an endpoint that is bound to the thread of R. -/
 def asking : State := turn (give (endpoint F R 7 RT) R (handle 7) 1 Q 3) 1
@@ -189,50 +216,83 @@ def asking : State := turn (give (endpoint F R 7 RT) R (handle 7) 1 Q 3) 1
 S. -/
 def late : State := turn (give exited R (handle 7) 1 Q 4) 1
 
+/-- `exited` with an endpoint of R in the endpoint slot 1, bound to the thread of R. -/
+def served : State := endpoint exited R 8 RT
+
+/-- The state with `x` in slot `i` of the pool `q` of the object table. -/
+def withSlot (s : State) (q : Objects.Pool) (i : Nat) (x : Objects.Slot) : State :=
+  { s with caps.kernel.table := s.table.setSlot q i x }
+
 /-- The records of a thread in a sleep without a deadline. -/
 def slept : Waits.ThreadSlot :=
   { Waits.ThreadSlot.fresh with wait := { Waits.WaitRecord.fresh with kind := .sleep } }
 
-/-- Steps that are allowed: the creation of a notification and of an endpoint, a derivation, a
-transfer, a close, the first call of a revocation, a dispatch, a call that queues, its
-delivery, a wait, and a replenishment, which no operation asks for; and, with P dying, a
-creation of R, a transfer between R and Q and the close of a capability of P. And for each
-requirement changes that break it alone: the record of a process, the process of a thread, an
-ASID and the creator of a thread changed; a capability, a page and a staged creation for the
-dying P; a call queued at an endpoint whose bound thread is gone; an endpoint bound to that
-thread; that thread made ready, chosen, and given a wait; the fields of a free notification
-slot written, and the generation of one lowered; and a page charged and not taken. -/
+/-- Steps that are allowed, each with the states before and after it: the creation of a
+notification and of an endpoint, a derivation, a transfer, a close, the first call of a
+revocation, a dispatch, a call that queues, its delivery, a wait, and a replenishment, which no
+operation asks for; and, with P dying, a creation of R, a transfer between R and Q and the close
+of a capability of P. -/
+def allowed : List (State × State) :=
+  let queued := dispatch (call asking byQ (handle 3) 0) 7 0
+  let paid := (exited.ledger.apply (.account (.replenish (.thread S) 120))).bind (·.toOption)
+  [(F, notification F R 7), (F, endpoint F R 7 RT), (F, derive F R (handle 2) 1 7),
+    (F, give F R (handle 2) 1 Q 3), (F, closed), (F, revoke F R (handle 2)), (F, turn F 1),
+    (asking, call asking byQ (handle 3) 0), (queued, receive queued byR (handle 7) 8 0),
+    (turn F 1, block (turn F 1) byQ 0 ((turn F 1).waits.wait ⟨QT, Q⟩ (handle 2) 0 0)),
+    (exited, { exited with ledger := paid.getD default }), (exited, notification exited R 8),
+    (exited, give exited R (handle 4) 1 Q 4), (exited, close exited P (handle 1))]
+
+/-- Changes that no step makes, by the state before them, each with the clauses that it breaks:
+of one requirement alone, and but for a call and a dispatch one clause of it. The first: the
+record of a process, the process of a thread, an ASID and the creator of a thread changed, a
+process slot occupied by no commit, the tables of the alive P reset, and the lists of the spaces
+and of the staged creations made longer. The second: an endpoint, a notification, a capability,
+a page and a staged creation for the dying P or an empty slot. The third: a call queued at an
+endpoint whose bound thread is gone, and the delivery of one there. The fourth: an endpoint
+bound to that thread, and one new in a slot that already names it, at the same generation. The
+fifth: that thread made ready, chosen, given a wait, the receiver of an endpoint, in its queue,
+and lent a context. The sixth: the fields of a free notification slot written, and the
+generation of one lowered. The seventh: a page charged and not taken. -/
+def refused : List (State × List (State × List (Nat × Nat))) :=
+  [(F,
+      [({ F with processes := F.processes.set 0 { F.recordAt 0 with code := 1 } }, [(1, 1)]),
+        ({ F with homes := F.homes.set 0 none }, [(1, 2)]),
+        ({ F with asids := F.asids.set 1 ⟨true, 2⟩ }, [(1, 3)]),
+        ({ F with ledger.creator := F.ledger.creator.set 0 none }, [(1, 7)]),
+        (withSlot F .process 2 (slotOf R), [(1, 9)]),
+        ({ F with spaces := F.spaces.set 0 { space 0 with reset := true } }, [(1, 10)]),
+        ({ F with spaces := F.spaces ++ [.empty] }, [(1, 11)]),
+        ({ F with staged := F.staged ++ [false] }, [(1, 12)]),
+        ({ F with notifications := F.notifications.set 5 ⟨1, .none, .none⟩ }, [(6, 1)]),
+        (withSlot F .notification 5 (freeSlot 0), [(6, 2)]),
+        ({ F with spaces := F.spaces.set 0 { space 0 with untaken := 1 } }, [(7, 6)])]),
+    (exited,
+      [(withSlot served .endpoint 1 (slotOf P), [(2, 1)]),
+        (withSlot (notification exited R 8) .notification 2 (slotOf P), [(2, 1)]),
+        (give exited R (handle 4) 1 P 5, [(2, 3)]),
+        ({ exited with pool.chains := exited.pool.chains.set 0 [] }, [(2, 6)]),
+        ({ exited with staged := [true, false, true, false] }, [(2, 7)]),
+        (endpoint exited R 8 S, [(4, 2)]),
+        ({ exited with threads := exited.threads.modify 0 ({ · with run := .ready }) }, [(5, 1)]),
+        (turn exited 0, [(5, 1), (5, 2)]),
+        ({ exited with waiting := exited.waiting.set 0 slept }, [(5, 3)])]),
+    (late, [(call late byQ (handle 4) 20, [(3, 1), (3, 3), (3, 4), (3, 5)])]),
+    (dying, [({ dying with
+        threads := dying.threads.modify 1 ({ · with reply.call := .delivered }) }, [(3, 6)])]),
+    ({ exited with endpoints := exited.endpoints.set 1 ⟨S, none, none, none⟩ },
+      [(endpoint exited R 8 S, [(4, 2)])]),
+    (served,
+      [({ served with endpoints := served.endpoints.set 1 ⟨RT, none, none, some 0⟩ }, [(5, 6)]),
+        ({ served with endpoints := served.endpoints.set 1 ⟨RT, some 0, some 0, none⟩ }, [(5, 7)]),
+        ({ served with ledger.state.records :=
+            served.ledger.state.records.modify 0 ({ · with source := some ⟨RT, 1⟩ }) },
+          [(5, 9)])])]
+
+/-- The requirements hold of each of `allowed`; each of `refused` breaks the clauses that it
+lists, and no other one. -/
 theorem otherStepsDistinguish :
-    [(F, notification F R 7), (F, endpoint F R 7 RT), (F, derive F R (handle 2) 1 7),
-        (F, give F R (handle 2) 1 Q 3), (F, closed), (F, revoke F R (handle 2)), (F, turn F 1),
-        (asking, call asking byQ (handle 3) 0),
-        (dispatch (call asking byQ (handle 3) 0) 7 0,
-          receive (dispatch (call asking byQ (handle 3) 0) 7 0) byR (handle 7) 8 0),
-        (turn F 1, block (turn F 1) byQ 0 ((turn F 1).waits.wait ⟨QT, Q⟩ (handle 2) 0 0)),
-        (exited, { exited with
-          ledger := ((exited.ledger.apply (.account (.replenish (.thread S) 120))).bind
-            (·.toOption)).getD default }),
-        (exited, notification exited R 8), (exited, give exited R (handle 4) 1 Q 4),
-        (exited, close exited P (handle 1))].all (fun x => x.1.otherAllowed x.2) = true ∧
-      [{ F with processes := F.processes.set 0 { F.recordAt 0 with code := 1 } },
-          { F with homes := F.homes.set 0 none }, { F with asids := F.asids.set 1 ⟨true, 2⟩ },
-          { F with ledger.creator := F.ledger.creator.set 0 none }].map (verdicts F) =
-        List.replicate 4 [false, true, true, true, true, true, true] ∧
-      [give exited R (handle 4) 1 P 5,
-          { exited with pool := { exited.pool with chains := exited.pool.chains.set 0 [] } },
-          { exited with staged := [true, false, true, false] }].map (verdicts exited) =
-        List.replicate 3 [true, false, true, true, true, true, true] ∧
-      verdicts late (call late byQ (handle 4) 20) = [true, true, false, true, true, true, true] ∧
-      verdicts exited (endpoint exited R 8 S) = [true, true, true, false, true, true, true] ∧
-      [{ exited with threads := exited.threads.set 0 { Ipc.ThreadSlot.fresh with run := .ready } },
-          turn exited 0, { exited with waiting := exited.waiting.set 0 slept }].map
-            (verdicts exited) = List.replicate 3 [true, true, true, true, false, true, true] ∧
-      [{ F with notifications := F.notifications.set 5 ⟨1, .none, .none⟩ },
-          { F with caps.kernel.table.pools.notification.slots :=
-              F.table.pools.notification.slots.set 5 (freeSlot 0) }].map (verdicts F) =
-        List.replicate 2 [true, true, true, true, true, false, true] ∧
-      verdicts F { F with spaces := F.spaces.set 0 { space 0 with untaken := 1 } } =
-        [true, true, true, true, true, true, false] := by
+    allowed.all (fun (s, s') => s.otherAllowed s') = true ∧
+      refused.all (fun (s, l) => l.all fun (s', e) => broken s s' == e) = true := by
   decide +kernel
 
 /-! ## The premises -/
@@ -362,17 +422,13 @@ def lastHolder : State :=
   let s := give (close (give s R (handle 7) 1 P 0) R (handle 7)) R (handle 8) 1 P 1
   kills (close (give s R (handle 8) 1 P 2) R (handle 8)) 5 0
 
-/-- P in phase 5, with a pending revocation of its capability to itself, of which Q and R hold
-a copy each. -/
-def holdsPending : State :=
-  let s := give (give F P (handle 0) 1 Q 3) P (handle 0) 1 R 7
-  kills (revoke s P (handle 0)) 5 0
-
 /-- The steps of the object table that a step of phase 5 makes. For the four capabilities of
 `lastHolder`: the release of the first endpoint, the credit of a slot, the release of the
 second endpoint and the credit of a slot, all to P. For a batch of empty slots: none, and the
 batch is over. For the batch with a pending revocation: the credits for the two leaves, to the
-processes whose tables held them, with the progress as it was. -/
+processes whose tables held them, with the progress as it was. The same step ends the pause of
+the thread of Q, which names one of the two leaves, and makes it ready; the pause of the thread
+of R, which names a capability that the step does not remove, stays. -/
 theorem teardownKernelForms :
     kernelBy lastHolder
         [.releaseObject ⟨3, 0, 1⟩ .endpoint .ordinary (some P) false,
@@ -383,7 +439,11 @@ theorem teardownKernelForms :
       kernelBy (kills F 6 0) [] (.table 8) ((kills F 6 0).kill byR (handle 2) 0 false) = true ∧
       kernelBy holdsPending
         [.count Q .capabilitySlots 1 .credit false, .count R .capabilitySlots 1 .credit false]
-        (.table 0) (holdsPending.kill byR (handle 2) 0 false) = true := by
+        (.table 0) (holdsPending.kill byR (handle 2) 0 false) = true ∧
+      pausesOf holdsPaused = [(some ⟨1, 1, 3, 1⟩, some ⟨1, 1, 3, 1⟩, .blocked),
+        (some ⟨3, 1, 4, 1⟩, some ⟨3, 1, 4, 1⟩, .blocked)] ∧
+      (holdsPaused.destroyStep P 0 false).map (fun (s, x) => (pausesOf s, x)) =
+        .ok ([(none, none, .ready), (some ⟨3, 1, 4, 1⟩, some ⟨3, 1, 4, 1⟩, .blocked)], .again) := by
   decide +kernel
 
 /-! ## A reply capability in phase 5 -/

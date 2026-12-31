@@ -23,6 +23,7 @@ Every expected value is a literal worked out from the contract.
 namespace Krepi.Spec.Lifecycle.Witnesses
 
 open Krepi.Spec.Objects (ObjectRef PoolState)
+open Krepi.Spec.Capabilities (EntryRef)
 
 /-! ## `kill` -/
 
@@ -249,6 +250,31 @@ theorem acknowledgeOk :
         .ok (some .frames, .again, some 0) := by
   decide +kernel
 
+/-! ## A revocation in phase 5 -/
+
+/-- P in phase 5, with a pending revocation of its capability to itself, of which Q and R hold
+a copy each, in Q[3] and in R[7]. -/
+def holdsPending : State :=
+  let s := give (give F P (handle 0) 1 Q 3) P (handle 0) 1 R 7
+  kills (revoke s P (handle 0)) 5 0
+
+/-- The state with the thread of slot `t` paused by the entry `e`, in both wait records, and
+not ready. -/
+def paused (s : State) (t : Nat) (e : EntryRef) : State :=
+  let s' := s.afterWaits (s.waits.modifyWait t ({ · with pause := some e })) t
+  { s' with threads := s'.threads.modify t ({ · with run := .blocked }) }
+
+/-- `holdsPending` with no thread running and those of Q and R paused, each in a wait that a
+revocation has ended: that of Q by the copy in Q[3], and that of R by its capability to N,
+which is not in the subtree of the pending revocation. -/
+def holdsPaused : State :=
+  paused (paused { holdsPending with dispatch := none } 1 ⟨1, 1, 3, 1⟩) 7 ⟨3, 1, 4, 1⟩
+
+/-- The pauses of the threads of Q and of R in the two wait records, and whether each thread is
+ready. -/
+def pausesOf (s : State) : List (Option EntryRef × Option EntryRef × Ipc.RunState) :=
+  [1, 7].map fun t => ((s.waits.waitAt t).pause, (s.ipc.waitAt t).pause, (s.ipc.threadAt t).run)
+
 /-! ## `reap` -/
 
 /-- R reaps P at the time 30: the state `reaped`, of which this lists what the reap writes. The
@@ -278,6 +304,21 @@ theorem reapOk :
       reaped.lookup Q (handle 3) .kill = .error .staleReference := by
   decide +kernel
 
+/-! ## Another process in the slot of P -/
+
+/-- After the reap of P, R has created another child, with its capability in R[10]; its
+process and its thread are in the slots of P and of S. It is killed by `n + 1` calls at the
+time 31, each with its plans acknowledged but the last. -/
+def replaced (n : Nat) : State :=
+  let s := got (reaped.commit byR (child 10 ⟨0, 0, 0, 4, 1⟩ 1 ⟨0, 1, 0⟩) 30)
+  let kill := fun (s : State) => s.kill byR (handle 10) 31 false
+  got (kill (run kill ⟨1, 0, 2⟩ (fun _ => ()) s n).1)
+
+/-- Its reference, the owner of its slot, and its state with its progress. -/
+def occupant (s : State) :
+    ObjectRef × Option Objects.Owner × ProcessState × Option Progress :=
+  (s.processRef 0, s.ownerAt .process 0, (s.recordAt 0).state, (s.recordAt 0).progress)
+
 /-! ## The errors -/
 
 /-- A reference of a thread, and one of an old generation of that slot, which breaks the rule
@@ -287,8 +328,12 @@ theorem destroyStepWrongPool :
       reaped.destroyStep S 30 false = .error .wrongPool := by
   decide +kernel
 
-/-- P, which has been reaped. -/
-theorem destroyStepStaleReference : reaped.destroyStep P 30 false = .error .staleReference := by
+/-- P, which has been reaped: its slot is free; and it holds a dying process at the next
+generation, which the reference of P does not name. -/
+theorem destroyStepStaleReference :
+    reaped.destroyStep P 30 false = .error .staleReference ∧
+      occupant (replaced 0) = (⟨1, 0, 2⟩, some (.process R), .dying, some .devices) ∧
+      (replaced 0).destroyStep P 31 false = .error .staleReference := by
   decide +kernel
 
 /-- P alive and dead, and the root; and P while the plan of 6a, of 6b and of 6c is in
@@ -307,8 +352,14 @@ theorem acknowledgeWrongPool :
     exited.acknowledge S = .error .wrongPool ∧ reaped.acknowledge S = .error .wrongPool := by
   decide +kernel
 
-/-- P, which has been reaped. -/
-theorem acknowledgeStaleReference : reaped.acknowledge P = .error .staleReference := by
+/-- P, which has been reaped: its slot is free; it holds a dying process at the next
+generation; and the plan of 6a of that process is in flight. -/
+theorem acknowledgeStaleReference :
+    reaped.acknowledge P = .error .staleReference ∧
+      occupant (replaced 0) = (⟨1, 0, 2⟩, some (.process R), .dying, some .devices) ∧
+      (replaced 0).acknowledge P = .error .staleReference ∧
+      occupant (replaced 9) = (⟨1, 0, 2⟩, some (.process R), .dying, some (.asid true)) ∧
+      (replaced 9).acknowledge P = .error .staleReference := by
   decide +kernel
 
 /-- P dying in phase 2, with no plan in flight, and after the acknowledgement of the last
