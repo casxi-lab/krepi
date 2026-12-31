@@ -28,11 +28,12 @@
 //! set but those of `create_endpoint` and `create_notification`, which the
 //! dispatch ends, is written back by this module, the buffer first and then the
 //! counts of the capability tables, the copies of the ledger and of the
-//! scheduler and the tables of the root, or discarded with every copy. What a
-//! staging record holds is no part of a write set: the four staging entries
-//! write it after the write-back. A commit has two write sets as the boot of the
-//! root does: the occupation with the charges and the capabilities, then the
-//! admission, with no refusal between them.
+//! scheduler and the tables of the root, or discarded with every copy. The VM
+//! head of a new process is an item of its own, whose value is written after the
+//! write-back. What a staging record holds is no part of a write set: the four
+//! staging entries write it after the write-back. A commit has two write sets
+//! as the boot of the root does: the occupation with the charges and the
+//! capabilities, then the admission, with no refusal between them.
 //!
 //! State:
 //!
@@ -47,10 +48,10 @@
 //! The module follows the provable Rust subset
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the
 //! component's proof path
-//! (`docs/domains/objects-capabilities/creation/proof.md`). The root has three
+//! (`docs/domains/objects-capabilities/creation/proof.md`). The root has several
 //! fields that borrow for one lifetime, so in the translation of a function
 //! that lends the whole root again and again, what gives the borrows back
-//! grows threefold with each call; that is why the entries alone take it. A
+//! grows manyfold with each call; that is why the entries alone take it. A
 //! function that branches takes the object table by `&mut` also where it only
 //! lends it by `&`, since the pinned tools reject a branch in a function that
 //! takes it by `&`, and changes nothing in it but by a write-back. A function
@@ -257,6 +258,21 @@ impl<'s> Segments<'s> {
             kernel_base,
             bits,
         }
+    }
+
+    /// `tables(slot)`: the lower tables of the process slot, or none for a slot
+    /// beyond the segments. It writes nothing.
+    pub(crate) fn tables(&mut self, slot: u32) -> Option<&mut Tables<KERNEL_TABLES, false>> {
+        let index = slot as usize;
+        if index >= self.segments.len() {
+            return None;
+        }
+        Some(&mut self.segments[index].tables)
+    }
+
+    /// `bits()`: the physical width. It writes nothing.
+    pub(crate) fn bits(&self) -> u8 {
+        self.bits
     }
 }
 
@@ -661,11 +677,11 @@ pub(crate) fn spawn_grant(
 ///    the child (`InvalidState`).
 ///
 /// After any of these errors the state is as it was, what is staged included. The
-/// first write set, at most 25 items, occupies the pair with its shares, its
-/// charges and its capabilities, and the staging record gains the cursor; the
-/// second, at most 5, admits the thread. The record of the address space and then
-/// the frame of the first private page in the cursor have one of 1 item each. An
-/// error after the first write-back, which the checks exclude, is
+/// first write set, at most 26 items, occupies the pair with its shares, its
+/// charges, its capabilities and an empty VM head, and the staging record gains the
+/// cursor; the second, at most 5, admits the thread. The record of the address space
+/// and then the frame of the first private page in the cursor have one of 1 item
+/// each. An error after the first write-back, which the checks exclude, is
 /// [`Step::Failed`]. The thread is ready before the plans of its lower tables are
 /// executed, so no choice of a thread may come before the last of them.
 pub(crate) fn spawn_commit<'s>(

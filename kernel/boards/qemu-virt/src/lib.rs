@@ -39,6 +39,11 @@ pub mod transition;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod uart;
 
+/// The decision of the test image `vm` about the user faults of its program, for its
+/// host tests.
+#[cfg(test)]
+#[path = "../examples/el0/faults.rs"]
+mod faults;
 #[cfg(test)]
 mod tests;
 

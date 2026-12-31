@@ -19,7 +19,7 @@ pub(super) struct Row {
 }
 
 /// The rows of the inventory, all of the version 1.
-pub(super) static ROWS: [Row; 13] = [
+pub(super) static ROWS: [Row; 18] = [
     row(0x0001, 0, |_| Call::Yield),
     row(0x0002, 1, |x| Call::Sleep { deadline: x[0] }),
     row(0x0010, 2, |x| Call::Copy {
@@ -71,6 +71,24 @@ pub(super) static ROWS: [Row; 13] = [
         amount_background: x[5],
     }),
     row(0x0026, 0, |_| Call::SpawnAbort),
+    row(0x0050, 2, |x| Call::Reserve {
+        address: x[0],
+        pages: x[1],
+    }),
+    row(0x0051, 2, |x| Call::Commit {
+        address: x[0],
+        pages: x[1],
+    }),
+    row(0x0052, 2, |x| Call::Decommit {
+        address: x[0],
+        pages: x[1],
+    }),
+    row(0x0053, 3, |x| Call::Mprotect {
+        address: x[0],
+        pages: x[1],
+        protection: x[2],
+    }),
+    row(0x0054, 1, |x| Call::Release { address: x[0] }),
 ];
 
 /// A row, its fields in their order.

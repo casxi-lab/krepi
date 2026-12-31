@@ -6,18 +6,27 @@
 
 use super::bench::{Bench, Given, IRQ, NOW, PENDING, WAKE, given, places, svc, synchronous};
 use super::composition::waiting;
-use super::results::{COMMIT, SPAWN_COMMIT};
+use super::results::{COMMIT, COMMIT_PAGES, DECOMMIT, MPROTECT, RELEASE, RESERVE, SPAWN_COMMIT};
 use super::*;
 use crate::address_space::TablePool;
-use crate::creation::tests::{ROOT, THREAD};
+use crate::creation::tests::{ROOT, SEGMENTS, THREAD};
 use crate::creation::{CreationError, Step};
 use crate::ledger::Class;
+use crate::vm;
 use crate::waits::{self, Party, WaitReturn};
 
+/// The start of the VM window, where the first region of a process lies.
+const START: u64 = 0x40_4000_0000;
+
 /// Calls `resume` with a value that this module makes.
-fn resumes(bench: &mut Bench, process: ObjectRef) -> Given {
+fn resumes(bench: &mut Bench, giver: Giver, process: ObjectRef) -> Given {
     bench.lend(|root, cpu, lent| {
-        let (places, pending) = (places(root), Pending { process, now: NOW });
+        let (places, now) = (places(root), NOW);
+        let pending = Pending {
+            process,
+            now,
+            giver,
+        };
         given(resume(root, cpu, lent, pending), &places)
     })
 }
@@ -117,38 +126,166 @@ fn a_thread_without_a_process_a_space_or_a_segment_halts() {
     }
 }
 
-/// A pending value without a plan in flight: before a commit; in the middle of one on
+/// A pending value without a plan in flight in the component that it names: before the
+/// call that gives one; in the middle of its plans when it names the other component, on
 /// a CPU whose thread is of another process, which has no plan, or has no process, and
-/// for a process that is no longer live or is another one; and after its result.
+/// for a process that is no longer live, whether the thread names it too or not, or is
+/// another one; and after the result.
 #[test]
 fn a_pending_value_without_a_plan_in_flight_halts() {
-    let mut bench = Bench::started();
-    let other = bench.object(Pool::Process);
-    let refuses = |bench: &mut Bench, process, name| {
-        halts_in(bench, name, |bench| resumes(bench, process));
+    let refuses = |bench: &mut Bench, giver, process, name| {
+        halts_in(bench, name, |bench| resumes(bench, giver, process));
     };
-    refuses(&mut bench, ROOT, "before a commit");
-    bench.stages();
-    assert_eq!(bench.call(7, SPAWN_COMMIT, &COMMIT, NOW), Given::Plans);
-    let generation = ROOT.generation + 1;
-    refuses(
-        &mut bench,
-        ObjectRef { generation, ..ROOT },
-        "a stale process",
-    );
-    refuses(&mut bench, other, "another process");
-    for current in [Some(other), None] {
-        bench.fixture.root.slots.processes[7] = current;
-        refuses(&mut bench, ROOT, "a thread of another process");
+    let (child, pages) = (&COMMIT[..], &[START, 2][..]);
+    for (giver, without, number, arguments) in [
+        (Giver::Creation, Giver::Memory, SPAWN_COMMIT, child),
+        (Giver::Memory, Giver::Creation, COMMIT_PAGES, pages),
+    ] {
+        let mut bench = Bench::started();
+        let other = bench.object(Pool::Process);
+        bench.stages();
+        let reserved = bench.call(7, RESERVE, &[0, 2], NOW);
+        assert_eq!(reserved, Given::Returns(7, 260));
+        refuses(&mut bench, giver, ROOT, "before the call");
+        assert_eq!(bench.call(7, number, arguments, NOW), Given::Plans);
+        refuses(&mut bench, without, ROOT, "a plan of the other component");
+        let stale = ObjectRef {
+            generation: ROOT.generation + 1,
+            ..ROOT
+        };
+        refuses(&mut bench, giver, stale, "a stale process");
+        refuses(&mut bench, giver, other, "another process");
+        for current in [Some(other), None] {
+            bench.fixture.root.slots.processes[7] = current;
+            refuses(&mut bench, giver, ROOT, "a thread of another process");
+        }
+        bench.fixture.root.slots.processes[7] = Some(stale);
+        refuses(&mut bench, giver, stale, "a thread of a stale process");
+        bench.fixture.root.slots.processes[7] = Some(ROOT);
+        // The board has executed none of the plans, which these values acknowledge.
+        let mut given = (0..64).map(|_| resumes(&mut bench, giver, ROOT));
+        let last = given.find(|given| *given != Given::Plans);
+        assert_eq!(last, Some(Given::Returns(7, 260)));
+        refuses(&mut bench, giver, ROOT, "after the result");
+        let mut idle = Bench::booted();
+        refuses(&mut idle, giver, ROOT, "no dispatch");
     }
-    bench.fixture.root.slots.processes[7] = Some(ROOT);
-    // The board has executed none of the plans, which these values acknowledge.
-    let mut given = (0..64).map(|_| resumes(&mut bench, ROOT));
-    let last = given.find(|given| *given != Given::Plans);
-    assert_eq!(last, Some(Given::Returns(7, 260)));
-    refuses(&mut bench, ROOT, "after the result");
-    let mut idle = Bench::booted();
-    refuses(&mut idle, ROOT, "no dispatch");
+}
+
+/// With a plan of the commit of a child and one of a `commit` of its creator in flight
+/// together, which no transition leaves, a pending value goes on with the plans of the
+/// component that it names, and the cursor of the other stays.
+#[test]
+fn a_pending_value_goes_on_with_the_plans_of_its_component_alone() {
+    let mut bench = Bench::started();
+    bench.stages();
+    let reserved = bench.call(7, RESERVE, &[0, 2], NOW);
+    assert_eq!(reserved, Given::Returns(7, 260));
+    for (number, arguments) in [(SPAWN_COMMIT, &COMMIT[..]), (COMMIT_PAGES, &[START, 2])] {
+        assert_eq!(bench.call(7, number, arguments, NOW), Given::Plans);
+    }
+    for giver in [Giver::Memory, Giver::Creation] {
+        let mut expected = bench.fixture.state();
+        assert_eq!(resumes(&mut bench, giver, ROOT), Given::Plans);
+        let after = bench.fixture.state();
+        // The child has the slot 0. A map records the tables that it takes.
+        if giver == Giver::Memory {
+            assert_ne!(after.regions[3], expected.regions[3]);
+            expected.regions[3].clone_from(&after.regions[3]);
+            expected.tables[3] = after.tables[3];
+        } else {
+            assert_ne!(after.cursors[3], expected.cursors[3]);
+            expected.cursors[3] = after.cursors[3];
+            expected.tables[0] = after.tables[0];
+        }
+        assert_eq!(after, expected);
+    }
+}
+
+/// An operation on private memory for a process without a part that it needs, which no
+/// boot leaves, is not made and has no status, and neither has the continuation of one:
+/// without its rows, of which the last is missing, its lower tables or its segment.
+#[test]
+fn an_operation_without_a_part_of_its_process_halts() {
+    type Change = fn(&mut Bench);
+    let changes: [(&str, Change); 3] = [
+        ("the region rows", |bench| {
+            bench.fixture.root.rows = std::vec![vm::Row::EMPTY; 3].leak();
+        }),
+        ("the lower tables", |bench| bench.fixture.lent = 3),
+        ("the segment", |bench| {
+            bench.fixture.root.tables = TablePool::new(SEGMENTS, 3);
+        }),
+    ];
+    for (name, change) in changes {
+        let mut bench = Bench::started();
+        let reserved = bench.call(7, RESERVE, &[0, 2], NOW);
+        assert_eq!(reserved, Given::Returns(7, 260));
+        let given = bench.call(7, COMMIT_PAGES, &[START, 1], NOW);
+        assert_eq!(given, Given::Plans);
+        change(&mut bench);
+        halts_in(&mut bench, name, |bench| {
+            resumes(bench, Giver::Memory, ROOT)
+        });
+        for (number, arguments) in [
+            (RESERVE, &[0, 1][..]),
+            (COMMIT_PAGES, &[START, 1]),
+            (DECOMMIT, &[START, 1]),
+            (MPROTECT, &[START, 1, 1]),
+            (RELEASE, &[START]),
+        ] {
+            bench.load(7, number, arguments);
+            halts(&mut bench, svc(0), NOW, name);
+        }
+    }
+}
+
+/// A map that fails, in a state that no operation leaves: every table of the segment is
+/// in use, and those that the VM head counts have gone; or the second frame of the pool
+/// lies beyond the physical width of 40 bits, whose last page the first is. A `commit`
+/// whose own first map fails has written its write set, so it gives the halt and no
+/// status. In the acknowledgement of the plan before, the map fails before the
+/// write-back: the halt, and no change.
+#[test]
+fn a_map_that_fails_halts_and_writes_no_result() {
+    type Change = fn(&mut Bench);
+    let changes: [(&str, Change, Change); 2] = [
+        ("no table", |_| (), |bench| bench.fixture.crowd(3, 32)),
+        (
+            "the physical width",
+            |bench| {
+                let words = std::vec![0; 4 * 64 + 2 * 4].leak();
+                bench.fixture.root.pool = vm::Pool::new((1 << 40) - 0x1000, 64, words, 4);
+            },
+            |_| (),
+        ),
+    ];
+    for (name, first, then) in changes {
+        for pages in [1, 2] {
+            let mut bench = Bench::started();
+            first(&mut bench);
+            let reserved = bench.call(7, RESERVE, &[0, 2], NOW);
+            assert_eq!(reserved, Given::Returns(7, 260));
+            let given = bench.call(7, COMMIT_PAGES, &[START, pages], NOW);
+            assert_eq!(given, Given::Plans, "{name}");
+            if pages == 2 {
+                then(&mut bench);
+                halts_in(&mut bench, name, |bench| {
+                    resumes(bench, Giver::Memory, ROOT)
+                });
+                continue;
+            }
+            let returned = resumes(&mut bench, Giver::Memory, ROOT);
+            assert_eq!(returned, Given::Returns(7, 260));
+            then(&mut bench);
+            bench.load(7, COMMIT_PAGES, &[START + 0x1000, 1]);
+            let before = bench.fixture.state();
+            assert_eq!(bench.enter(svc(0), NOW), Given::Halts, "{name}");
+            let after = bench.fixture.state();
+            assert_eq!(after.contexts, before.contexts, "{name}");
+            assert_eq!(after.free, before.free - 1, "{name}");
+        }
+    }
 }
 
 /// The two steps that no commit gives without a broken premise: a failure after the

@@ -626,7 +626,7 @@ runs H with the deadline 17.
 ## Limitations
 
 - The [dispatch](dispatch.md) schedules the thread of the root, for the
-  test images `root-boot`, `dispatch` and `creation` of QEMU
+  test images `root-boot`, `dispatch`, `creation` and `vm` of QEMU
   virt. In the image `creation` it schedules the threads of two children as
   well. The reap of a child process is not implemented, and no operation makes
   a call, by which the module `ipc` lends budgets. For more threads only the

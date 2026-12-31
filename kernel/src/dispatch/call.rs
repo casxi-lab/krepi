@@ -113,4 +113,40 @@ pub(crate) enum Call {
     },
     /// `spawn_abort`, of the module `creation`.
     SpawnAbort,
+    /// `reserve`, of the module `vm`.
+    Reserve {
+        /// The address of the region, or 0 for a place that the kernel chooses.
+        address: u64,
+        /// The pages of the region.
+        pages: u64,
+    },
+    /// `commit`, of the module `vm`.
+    Commit {
+        /// The address of the first page.
+        address: u64,
+        /// The number of the pages.
+        pages: u64,
+    },
+    /// `decommit`, of the module `vm`.
+    Decommit {
+        /// The address of the first page.
+        address: u64,
+        /// The number of the pages.
+        pages: u64,
+    },
+    /// `mprotect`, of the module `vm`.
+    Mprotect {
+        /// The address of the first page.
+        address: u64,
+        /// The number of the pages.
+        pages: u64,
+        /// The access that the pages get, whose bits are not those of the flags of
+        /// a segment.
+        protection: u64,
+    },
+    /// `release`, of the module `vm`.
+    Release {
+        /// The address of the region.
+        address: u64,
+    },
 }

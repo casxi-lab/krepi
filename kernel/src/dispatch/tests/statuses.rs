@@ -14,7 +14,7 @@ use crate::objects::ObjectError;
 use crate::page_tables::TableError;
 use crate::scheduler::SchedulerError;
 use crate::waits::WaitsError;
-use status::{Request, of_capabilities, of_creation, of_ipc, of_scheduler, of_waits};
+use status::{Request, of_capabilities, of_creation, of_ipc, of_scheduler, of_vm, of_waits};
 
 /// The values are those of the inventory, from 0 to 15 without 12.
 #[test]
@@ -250,8 +250,9 @@ fn an_error_of_ledger_or_scheduler_has_its_status_wherever_it_is_carried() {
     check(&functions, rows);
 }
 
-/// The errors of `address_space`, of `page_tables` and of `vm`, which only those
-/// of `creation` carry, and those of `creation` itself.
+/// The errors of `address_space` and of `page_tables`, which only those of `creation`
+/// carry; those of `vm`, which its operations give and those of `creation` carry; and
+/// those of `creation` itself.
 #[test]
 fn an_error_of_creation_or_of_the_address_space_has_its_status() {
     use AddressSpaceError as A;
@@ -303,6 +304,7 @@ fn an_error_of_creation_or_of_the_address_space_has_its_status() {
     check(&[|error| of_segment(CreationError::Table(error))], rows);
 
     use crate::vm::Error as V;
+    let functions: [fn(V) -> Status; 2] = [of_vm, |error| of_segment(CreationError::Vm(error))];
     let rows: Rows<'_, V> = &[
         (
             Status::InvalidArgument,
@@ -341,7 +343,7 @@ fn an_error_of_creation_or_of_the_address_space_has_its_status() {
             ],
         ),
     ];
-    check(&[|error| of_segment(CreationError::Vm(error))], rows);
+    check(&functions, rows);
 
     use CreationError as E;
     let rows: Rows<'_, E> = &[

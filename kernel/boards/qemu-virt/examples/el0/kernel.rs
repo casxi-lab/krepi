@@ -1,7 +1,7 @@
 //! The kernel of the test images whose root the core dispatches, `root-boot`,
-//! whose header describes it, `dispatch` and `creation`: only they declare this
-//! module, from this file. Each boots the root program that has its name, on its
-//! capacity record `CAPACITIES`.
+//! whose header describes it, `dispatch`, `creation` and `vm`: only they declare
+//! this module, from this file. Each boots the root program that has its name, on
+//! its capacity record `CAPACITIES`.
 //!
 //! Feature: krepi.kernel.root
 
@@ -13,20 +13,25 @@ use core::{ptr, slice};
 use crate::el0::{self, Aligned, Boot, Call};
 use crate::stack::stack_depth;
 use crate::{CAPACITIES, common};
+use faults::Faults;
 use krepi_arch::exception::Frame;
 use krepi_arch::{cpu, percpu};
 use krepi_kernel::address_space::{Asids, Exception, ROOT_STACK_TOP, classify};
 use krepi_kernel::capabilities::Tables;
+use krepi_kernel::context::Context;
 use krepi_kernel::creation::{Buffers, Process};
 use krepi_kernel::dispatch::{self, Cpu};
 use krepi_kernel::objects::{
     CapabilityEntry, ObjectError, ObjectSlot, ObjectTable, ProcessSlot, Storage,
 };
-use krepi_kernel::page_tables::{PhysRange, direct_address};
+use krepi_kernel::page_tables::{Direction, PhysRange, Placement, direct_address};
 use krepi_kernel::vm::Pool;
 use krepi_kernel::{CallTables, KernelRoot, SlotTables};
 use krepi_qemu_virt::object_table::{self, Carved, FIRST_POOL};
-use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, uart};
+use krepi_qemu_virt::{BUDGETS, CONTROL_CAP, SCHEDULING};
+use krepi_qemu_virt::{irq, root, stop_install, transition, uart};
+
+mod faults;
 
 /// The deepest use of the stack that the self-check admits: 48 KiB of its
 /// 64 KiB.
@@ -40,6 +45,30 @@ const STATE: u64 = 0x800e;
 /// of the pools of processes, threads, endpoints and notifications, each in 16
 /// bits, from bit 0 on, and 0 in `x0`.
 const COUNTS: u64 = 0x800f;
+
+/// The diagnostic operation of the image `vm` that lets it take the next user fault
+/// of one of the four kinds of [`Faults`].
+const ARM: u64 = 0x8010;
+
+/// The diagnostic operation of the image `vm` that gives in `x0` the number of the
+/// cause of the fault that it took since [`ARM`] and in `x1` its address, and 0 in
+/// both for none.
+const FAULT: u64 = 0x8011;
+
+/// The diagnostic operation of the image `vm` that has it hold up the next `release`
+/// at its first entry.
+const HOLD: u64 = 0x8012;
+
+/// The diagnostic operation of the image `vm` that gives in `x0` the number of the
+/// interrupts from the first entry of the release that [`HOLD`] chose to its last
+/// entry, and in `x1` those from the first entry to this call.
+const HELD: u64 = 0x8013;
+
+/// The number of the operation `release` of the ABI.
+const RELEASE: u64 = 0x54;
+
+/// The pattern in every byte of the page pool of the image `vm` before it is carved.
+const PATTERN: u8 = 0xa5;
 
 /// The immediate of the `BRK` with which the program `dispatch` ends.
 const LAST_FAULT: u64 = 2;
@@ -86,6 +115,41 @@ static mut STARTED: Option<(Process, u64)> = None;
 static ENTRIES: [AtomicU64; CAPACITIES.threads as usize] =
     [const { AtomicU64::new(0) }; CAPACITIES.threads as usize];
 
+/// The faults that the image `vm` takes for its program.
+static mut FAULTS: Faults = Faults::NONE;
+
+/// The release that the image `vm` holds up.
+static mut HELD_UP: Release = Release {
+    chosen: false,
+    interrupts: [0; 2],
+};
+
+/// A release of a region that the image `vm` holds up at its first entry, with the
+/// number of the interrupts so far at the first and at the last of its entries. It
+/// enters the core once for each of its steps, by the same `SVC` again.
+struct Release {
+    /// Whether the next entry is the first.
+    chosen: bool,
+    /// The two numbers.
+    interrupts: [u64; 2],
+}
+
+impl Release {
+    /// Notes an entry. The first holds the CPU for twice the budget of the thread of
+    /// the root in a period, with every exception masked, so that the thread cannot
+    /// make the second within its budget: the header of the image `vm` says why the
+    /// timer interrupts the release then.
+    fn enter(&mut self) {
+        self.interrupts[1] = transition::interrupts();
+        if core::mem::take(&mut self.chosen) {
+            self.interrupts[0] = self.interrupts[1];
+            let (start, held) = (cpu::virtual_counter(), 2 * CONTROL_CAP);
+            let ticks = held * cpu::counter_frequency() / 1_000_000;
+            while cpu::virtual_counter() - start < ticks {}
+        }
+    }
+}
+
 // The entry of the image, the cold entry.
 global_asm!(
     r#"
@@ -123,15 +187,16 @@ fn slots<T>(range: PhysRange, count: u32) -> &'static mut [T] {
     unsafe { slice::from_raw_parts_mut(ptr::with_exposed_provenance_mut(address as usize), count) }
 }
 
-/// The kernel root, in its static, of the object table and the capability
-/// tables on the storage `carved`, the ASIDs `asids`, the table pool on
-/// `table_pool`, the limits of loading of `carved`, the page pool `pages` and
-/// the statics of the tables that it borrows. Not inlined, so that none of these
-/// values is in the frame of [`kernel_main`].
+/// The kernel root, in its static, of the object table, the capability tables and
+/// the region tables on the storage `carved`, the ASIDs `asids`, the table pool on
+/// `table_pool`, the limits of loading of `carved` and the most committed pages of a
+/// process by its configuration, the page pool `pages` and the statics of the tables
+/// that it borrows. Not inlined, so that none of these values is in the frame of
+/// [`kernel_main`].
 ///
 /// # Panics
 ///
-/// Panics as [`slots`] and `object_table::stop` do.
+/// Panics as [`slots`], `root::region_rows` and `object_table::stop` do.
 #[inline(never)]
 fn kernel_root(
     asids: Asids,
@@ -147,10 +212,16 @@ fn kernel_root(
         notifications,
         grants,
         tables,
+        rows,
         ..,
     ] = carved.ranges;
     let entries = record.processes * record.capability_slots;
     let entries = slots::<CapabilityEntry>(tables, entries);
+    let count = record.processes * record.vm_regions;
+    // SAFETY: `el0::boot_with` turned the MMU on with the direct map and carved the
+    // object storage, zeroed. Nothing else uses the pages of the region tables, and
+    // the image calls this function once.
+    let rows = unsafe { root::region_rows(rows, count) };
     let Ok(tables) = Tables::new(capacities, entries) else {
         panic!("object storage rejected")
     };
@@ -170,8 +241,10 @@ fn kernel_root(
     // the two of its tables.
     let (root, slots, calls) = unsafe { (&mut *root, &mut *slots, &mut *calls) };
     let (pool, limits) = (root::table_pool(table_pool), carved.limits);
+    let (regions, cap) = (record.vm_regions, carved.config.vm_page_cap());
     match root.write(KernelRoot::new(
-        objects, capacities, FIRST_POOL, tables, asids, pool, limits, pages, slots, calls,
+        objects, capacities, FIRST_POOL, tables, asids, pool, limits, pages, rows, regions, cap,
+        slots, calls,
     )) {
         Ok(root) => root,
         Err(error) => object_table::stop(*error),
@@ -185,8 +258,46 @@ extern "C" fn kernel_main() -> ! {
     boot_root(el0::boot_with::<1>(image, &BUNDLE.0, &CAPACITIES))
 }
 
+/// Whether the image is `vm`, which alone fills the page pool with [`PATTERN`] and has
+/// the operations, the faults and the release of [`serve_memory`].
+fn is_vm() -> bool {
+    env!("CARGO_BIN_NAME") == "vm"
+}
+
+/// Fills the free pages that `root::page_pool` is about to carve for the frames of the
+/// page pool with [`PATTERN`]: those that the page ownership table of `boot` would give
+/// for the first allocation of the VM part. Their range.
+///
+/// # Panics
+///
+/// Panics as `root::stop_ownership` does with the error of the table, and with
+/// `page pool unmapped` when the direct map lacks the pages.
+fn fill_pool(boot: &Boot<1>) -> PhysRange {
+    let [frames, _] = boot.carved.config.allocations();
+    let low = Placement {
+        direction: Direction::Low,
+        window: None,
+    };
+    let choice = (boot.wired.ownership).choose(frames.owner, frames.pages, 1, low);
+    let choice = choice.unwrap_or_else(|error| root::stop_ownership(error));
+    let range = choice.range();
+    let Some(address) = direct_address(range) else {
+        panic!("page pool unmapped")
+    };
+    let start = ptr::with_exposed_provenance_mut::<u8>(address as usize);
+    // SAFETY: the pages are free in the page ownership table, so nobody holds them and
+    // nothing refers to them; the direct map maps them `ReadWrite` at `address`. They
+    // belong to no allocation of the Rust program, so the pointer needs the provenance
+    // of none.
+    unsafe { ptr::write_bytes(start, PATTERN, range.size() as usize) };
+    range
+}
+
 /// Builds the per-CPU record, carves the page pool, builds the kernel root,
-/// boots the root and enters it.
+/// boots the root and enters it. The image `vm` fills the frames of the pool with a
+/// pattern first, so there the kernel has written each 0 that the program reads in
+/// its memory; the other images do not.
+///
 /// Not inlined, so that its frame is not that of [`kernel_main`], from which
 /// the deepest path of the boot stack goes through the boot wiring of memory.
 #[inline(never)]
@@ -198,11 +309,16 @@ fn boot_root(mut boot: Boot<1>) -> ! {
     if let Err(error) = unsafe { percpu::install(BUDGETS, frequency, epoch, SCHEDULING) } {
         stop_install(error)
     }
+    let filled = is_vm().then(|| fill_pool(&boot));
     let (config, processes) = (&boot.carved.config, CAPACITIES.processes);
     // SAFETY: the image calls it once, on CPU 0, after `el0::boot_with` turned
     // the MMU on with the direct map and carved the table pool and the private
     // allocation; nothing else uses the free pages of the table.
     let (pages, frames) = unsafe { root::page_pool(&mut boot.wired, config, processes) };
+    assert!(
+        filled.is_none_or(|filled| filled == frames),
+        "page pool not filled"
+    );
     let kernel = kernel_root(boot.asids, &boot.carved, boot.table_pool, pages);
     // SAFETY: the zeroed static is an empty buffer and audit counters of 0, as
     // the module `creation` states for the layout of `Buffers`; the image calls
@@ -249,9 +365,10 @@ fn boot_root(mut boot: Boot<1>) -> ! {
     // with the bundle at its physical addresses, and with the direct map, which maps
     // both pools `ReadWrite`. The kernel root was built from `boot.table_pool` and from
     // the pool of `root::page_pool` on `frames`; both ranges were zeroed when they were
-    // carved. Only the plans of `root::boot` have written the table pool, whose
-    // references to its segments ended with it, and nothing has formed a reference to
-    // `frames`. Nothing uses the frames of this stack after the call.
+    // carved. Only the plans of `root::boot` and the core, by the segments that it
+    // lent, have written the table pool, whose references to its segments ended with
+    // it, and nothing has formed a reference to `frames`. Nothing uses the frames of
+    // this stack after the call.
     unsafe {
         let pools = [boot.table_pool, frames];
         transition::first_return(kernel, buffers, boot.bundle, &boot.wired, pools, process)
@@ -281,21 +398,22 @@ extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
     // entry and with every exception masked.
     unsafe {
         transition::exception(vector, esr, far, |kernel, cpu| {
-            serve(kernel, cpu, vector, esr)
+            serve(kernel, cpu, vector, esr, far)
         })
     }
 }
 
-/// Serves the entry from EL0 at `vector` with `esr` when it is a call of the
+/// Serves the entry from EL0 at `vector` with `esr` and `far` when it is a call of the
 /// harness, whose registers are in the saved context of the current thread in
-/// `kernel`, and tells whether it was one. For [`STATE`] it checks `kernel` as the
-/// last transition left it, and for [`COUNTS`] it gives the use of the
-/// pools. The fault that ends the program `dispatch` gets the last self-check here
-/// and its halt from the core.
+/// `kernel`, or for the image `vm` one of [`serve_memory`], and tells whether it was
+/// one: then the image has handled the entry, and the core gets every other. For
+/// [`STATE`] it checks `kernel` as the last transition left it, and for [`COUNTS`] it
+/// gives the use of the pools. The fault that ends the program `dispatch` gets the
+/// last self-check here and its halt from the core.
 ///
 /// The context is that of the thread that entered, the current thread of the CPU
 /// `cpu`, which `dispatch::running` gives.
-fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64) -> bool {
+fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64, far: u64) -> bool {
     // SAFETY: only the boot CPU runs, and `boot_root` wrote the static before
     // the first entry from EL0.
     let Some((process, ttbr0)) = (unsafe { STARTED }) else {
@@ -318,6 +436,9 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64)
     let Some(current) = dispatch::running(kernel, cpu) else {
         return false;
     };
+    if is_vm() && serve_memory(current.context, vector, esr, far) {
+        return true;
+    }
     let x = &mut current.context.x;
     let mut bytes = [0; 16];
     match el0::call(vector, esr, x, &mut bytes) {
@@ -330,6 +451,52 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64)
         Some(Call::Other) if x[8] == COUNTS => [x[0], x[1]] = [0, counts],
         Some(Call::Other) | None => return false,
     }
+    true
+}
+
+/// Serves what the image `vm` has beside the others, for the entry at `vector` with
+/// `esr` and `far` of the thread with the saved context `context`, and tells whether
+/// it was that.
+///
+/// It takes one user fault for each [`ARM`], only of the four kinds of [`Faults`]: the
+/// thread goes on after the access, or for a fetch at the return address in `x30`, and
+/// [`FAULT`] gives the cause and the address. Every other fault, and one that is not
+/// armed, goes to the core, which halts. An entry of `release` goes to the core as
+/// well, and the release that [`HOLD`] chose is noted first by [`Release::enter`].
+fn serve_memory(context: &mut Context, vector: u64, esr: u64, far: u64) -> bool {
+    let (faults, release) = (&raw mut FAULTS, &raw mut HELD_UP);
+    // SAFETY: only the boot CPU runs, with every exception masked in the kernel, and
+    // only this function, which none of its callees calls, uses the two statics.
+    let (faults, release) = unsafe { (&mut *faults, &mut *release) };
+    if let Some(next) = faults.take(vector, esr, far, context.elr, context.x[30]) {
+        context.elr = next;
+        return true;
+    }
+    let x = &mut context.x;
+    let Some(Call::Other) = el0::call(vector, esr, x, &mut [0; 16]) else {
+        return false;
+    };
+    let results = match x[8] {
+        ARM => {
+            faults.arm();
+            [0; 2]
+        }
+        FAULT => faults.read(),
+        HOLD => {
+            release.chosen = true;
+            [0; 2]
+        }
+        HELD => {
+            let [first, last] = release.interrupts;
+            [last - first, transition::interrupts() - first]
+        }
+        RELEASE => {
+            release.enter();
+            return false;
+        }
+        _ => return false,
+    };
+    [x[0], x[1]] = results;
     true
 }
 

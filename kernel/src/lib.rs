@@ -14,12 +14,12 @@
 //! Feature: krepi.kernel.root
 //!
 //! This file holds the kernel root, [`KernelRoot`]: the state that the
-//! entries of the core share, with the two groups of tables that it borrows,
-//! [`SlotTables`] and [`CallTables`]. An entry that composes the entries of
-//! several components receives the root by `&mut`; every other entry takes
-//! parts of it by reference. Its fields are `pub(crate)`: a board crate
-//! builds the root and passes it on, and of its parts gets only what
-//! [`KernelRoot::first_return`] gives for the first return of the root to
+//! entries of the core share, with the rows of the VM region tables and the two
+//! groups of tables that it borrows, [`SlotTables`] and [`CallTables`]. An entry
+//! that composes the entries of several components receives the root by `&mut`;
+//! every other entry takes parts of it by reference. Its fields are `pub(crate)`:
+//! a board crate builds the root and passes it on, and of its parts gets only
+//! what [`KernelRoot::first_return`] gives for the first return of the root to
 //! EL0, the saved context of a thread and a value of `TTBR0_EL1`, and what
 //! [`dispatch::running`] and [`dispatch::counts`] give a test image.
 //!
@@ -91,6 +91,13 @@ pub struct KernelRoot<'a> {
     pub(crate) limits: loader::Limits,
     /// The page pool, whose frames the boot carves.
     pub(crate) pool: vm::Pool<'a>,
+    /// The rows of the region tables of all processes, `vm_regions` for each
+    /// process slot, in the order of the slots.
+    pub(crate) rows: &'a mut [vm::Row],
+    /// The rows of the region table of one process.
+    pub(crate) vm_regions: u32,
+    /// The most committed pages of one process.
+    pub(crate) vm_page_cap: u32,
     /// The records of the slots that no component keeps itself.
     pub(crate) slots: &'a mut SlotTables,
     /// The records of the waits and of the calls.
@@ -108,7 +115,13 @@ pub struct SlotTables {
     pub(crate) processes: [Option<ObjectRef>; THREADS],
     /// The staging record of each process.
     pub(crate) staging: [Staging; PROCESSES],
+    /// The VM head of each process: which of its region rows are in use, and the
+    /// cursor of its operation.
+    pub(crate) regions: [vm::Regions; PROCESSES],
 }
+
+// The bytes that the tables take in the zeroed storage of an image.
+const _: () = assert!(size_of::<SlotTables>() == 549_616);
 
 /// The records of `ipc` and of `waits`. It is neither `Clone` nor `Copy`.
 pub struct CallTables {
@@ -161,6 +174,9 @@ const NO_SPACE: Option<Space> = None;
 /// The process of a thread slot without a thread.
 const NO_PROCESS: Option<ObjectRef> = None;
 
+/// The VM head of a process slot without a process.
+const NO_REGIONS: vm::Regions = vm::Regions::new();
+
 impl SlotTables {
     /// `SlotTables::empty()`: the tables before the boot of the root, without
     /// a process or a thread. Every field is 0, so that a static of them lies
@@ -172,6 +188,7 @@ impl SlotTables {
             spaces: [NO_SPACE; PROCESSES],
             processes: [NO_PROCESS; THREADS],
             staging: [Staging::EMPTY; PROCESSES],
+            regions: [NO_REGIONS; PROCESSES],
         }
     }
 }
@@ -198,11 +215,14 @@ impl<'a> KernelRoot<'a> {
     /// built. It refuses, with `InvalidConfiguration`, an object table with
     /// more processes, threads, endpoints or notifications than the tables of
     /// the root have rows, capacities or a page pool with another number of
-    /// processes than the object table, and a `first_pool` that is not the
+    /// processes than the object table, a number of region rows that is not its
+    /// processes times the `vm_regions` given, and a `first_pool` that is not the
     /// number of its first pool. That the threads and the reserves of
     /// `capacities` are those of the object table rests on the wiring, which
     /// builds both from one value, and so does that `limits` are those that
-    /// the step `Limits` of `loader::validate` accepted. It writes nothing.
+    /// the step `Limits` of `loader::validate` accepted, and that `vm_regions` and
+    /// `vm_page_cap` are those of the capacity record that the boot has checked. It
+    /// writes nothing.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         objects: ObjectTable<'a>,
@@ -213,6 +233,9 @@ impl<'a> KernelRoot<'a> {
         tables: TablePool,
         limits: loader::Limits,
         pool: vm::Pool<'a>,
+        rows: &'a mut [vm::Row],
+        vm_regions: u32,
+        vm_page_cap: u32,
         slots: &'a mut SlotTables,
         calls: &'a mut CallTables,
     ) -> Result<KernelRoot<'a>, ObjectError> {
@@ -224,6 +247,8 @@ impl<'a> KernelRoot<'a> {
             || processes != capacities.processes() as u64
             // A take writes the head of the chain of a process slot.
             || processes != pool.processes() as u64
+            // The dispatch lends a process the rows of its slot.
+            || rows.len() as u64 != processes * vm_regions as u64
         {
             return Err(ObjectError::InvalidConfiguration);
         }
@@ -244,6 +269,9 @@ impl<'a> KernelRoot<'a> {
             tables,
             limits,
             pool,
+            rows,
+            vm_regions,
+            vm_page_cap,
             slots,
             calls,
         })

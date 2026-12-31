@@ -25,6 +25,11 @@ pub(super) const SPAWN_SEGMENT: u64 = 0x0023;
 pub(super) const SPAWN_GRANT: u64 = 0x0024;
 pub(super) const SPAWN_COMMIT: u64 = 0x0025;
 pub(super) const SPAWN_ABORT: u64 = 0x0026;
+pub(super) const RESERVE: u64 = 0x0050;
+pub(super) const COMMIT_PAGES: u64 = 0x0051;
+pub(super) const DECOMMIT: u64 = 0x0052;
+pub(super) const MPROTECT: u64 = 0x0053;
+pub(super) const RELEASE: u64 = 0x0054;
 
 /// The registers of a `spawn_begin` of the root that passes: the image of the
 /// directory for the slots 12 and 13, without a right or a share.
@@ -48,12 +53,13 @@ fn with(mut registers: Registers, results: [u64; 6]) -> Registers {
 /// Each operation that completes gives `OK` with its results from `x1` and 0 in
 /// the registers of `x1` to `x5` that it does not use, whatever they held, and
 /// changes no other field of the saved context. The root has staged a child. The
-/// commit of one has a test with its plans.
+/// commit of one, and the operations on private memory that give plans, have tests
+/// with their plans.
 #[test]
 fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
     let mut bench = Bench::started();
     let segment = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
-    let calls: [(u64, &[u64], u64); 13] = [
+    let calls: [(u64, &[u64], u64); 14] = [
         (YIELD, &[], 0),
         (SLEEP, &[NOW], 0),
         (SLEEP, &[0], 0),
@@ -67,6 +73,7 @@ fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
         (SPAWN_BEGIN, &BEGIN, 0),
         (CREATE_ENDPOINT, &[handle(0), handle(1), 7], handle(7)),
         (CREATE_NOTIFICATION, &[handle(0), 8], handle(8)),
+        (RESERVE, &[0, 2], 0x40_4000_0000),
     ];
     for (number, arguments, result) in calls {
         bench.load(7, number, arguments);
@@ -87,6 +94,7 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
     // The first return joins the CPU to the address space.
     assert_eq!(bench.enter(PENDING, NOW), Given::Returns(7, 260));
     let segment = [0, 0x1000, 0x40_2000_0000, 0, 5];
+    let with_flags = |flags| [0, 0x1000, 0x40_2000_0000, 0x1000, flags];
     let [_, slots, ..] = BEGIN;
     let [_, entry, class, amounts @ ..] = COMMIT;
     // A commit uses `x0` to `x5`, so `x6` is the first that it does not use.
@@ -94,7 +102,7 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         let [control, interactive, background] = amounts;
         [create, entry, class, control, interactive, background, x6]
     };
-    let calls: [(u16, u64, &[u64], u64); 29] = [
+    let calls: [(u16, u64, &[u64], u64); 31] = [
         (1, COPY, &[handle(0), 5], 5),
         (1 << 15, COPY, &[handle(0), 5], 5),
         (0, 0x0014, &[], 5),
@@ -105,6 +113,9 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         (0, CLOSE, &[handle(9)], 2),
         (0, REVOKE, &[handle(9)], 2),
         (0, SPAWN_SEGMENT, &segment, 3),
+        // The protections that an `mprotect` takes, which are no flags of a segment.
+        (0, SPAWN_SEGMENT, &with_flags(1), 3),
+        (0, SPAWN_SEGMENT, &with_flags(3), 3),
         (0, COPY, &[handle(0), 1], 7),
         // `x5`, which only a commit uses, and `x6`.
         (0, SLEEP, &[0, 0, 0, 0, 0, 1], 3),

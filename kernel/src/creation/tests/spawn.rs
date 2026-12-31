@@ -84,7 +84,8 @@ fn ex1_a_segment_joins_the_plan_of_its_caller_and_changes_nothing_else() {
 /// A segment that the loading component refuses gives the error of that
 /// component as it is, by the limits of the kernel root, and leaves the plan:
 /// the plan holds two pages, of which a third segment shares the first, and
-/// has 63 private pages left.
+/// has 63 private pages left. The protections 1 and 3 that an `mprotect` takes, to
+/// read and to read and write, are no flags of a segment.
 #[test]
 fn ex2_a_refused_segment_leaves_the_plan() {
     let mut fixture = Fixture::staged();
@@ -97,6 +98,8 @@ fn ex2_a_refused_segment_leaves_the_plan() {
         (Error::Alignment, [1, 0x1000, next, 0x1000, 5]),
         (Error::Overflow, [0, 0, u64::MAX - 0xfff, 0x1000, 6]),
         (Error::Permissions, [0, 0x1000, next, 0x1000, 7]),
+        (Error::Permissions, [0, 0x1000, next, 0x1000, 1]),
+        (Error::Permissions, [0, 0x1000, next, 0x1000, 3]),
         (Error::Truncated, [0x4000, 0x1000, next, 0x1000, 5]),
         (Error::Overlap, TEXT),
         (Error::PrivatePages, [0, 0, next, 64 * 0x1000, 6]),

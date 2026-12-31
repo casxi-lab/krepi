@@ -347,7 +347,9 @@ fn operation(draw: &mut Draw, state: &Seen, left: [u64; 4]) -> Call {
         4 => Commit(start, length.min(left[3]).max(1)),
         5..8 => Commit(page, pages),
         8..10 => Decommit(page, pages),
-        10..13 if draw.one_in(6) => Mprotect(page, pages, draw.of(&[0, 2, 4, 5, 6, 7, 8, 1 << 63])),
+        10..13 if draw.one_in(6) => {
+            Mprotect(page, pages, draw.of(&[0, 2, 4, 5, 6, 7, 8, 9, 1 << 63]))
+        }
         10..13 => Mprotect(page, pages, draw.of(&[1, 3])),
         13 | 14 => Release(page),
         _ => Release(start),

@@ -125,6 +125,11 @@
 //! of the harness in the same way once, and is judged as `root-boot` is, with
 //! the self-checks of its own program and, before each of the two that create a
 //! child, those of the child.
+//! The case `vm` boots the test image that boots the program `vm` of the
+//! harness in the same way once, and is judged as `root-boot` is, with the
+//! self-checks of its own program: the operations on private memory, their
+//! refusals and limits, and the user faults that the image takes for the
+//! program.
 //!
 //! The case `el0-processes` boots the test image that runs processes of the
 //! program of its name at EL0 once. Its transcript must hold the start
@@ -683,7 +688,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 24] = [
+pub const CASES: [Case; 25] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -916,7 +921,7 @@ pub const CASES: [Case; 24] = [
     },
     Case {
         name: "creation",
-        criterion: "One cold boot of the test image that boots a root which creates endpoints, notifications and children: a creation without the right, beyond the limit of the root or into a slot that is taken is refused with the status of the ABI and changes no count, and passes once the cause is gone; each operation that creates refuses a register that it does not use; three rounds of creation, copy and close leave the counts of the pools as they were; the staging calls are refused while nothing is staged; the begin of a child without the right or beyond the limit of child processes is refused and stages nothing, and passes once the cause is gone; a segment that shares a page with a staged one is refused, after which the other segments and a grant are staged; a child that the root stages from an image of its boot bundle and commits runs at EL0 with its segments, its zero stack and its initial capabilities; a commit into a slot that has been taken is refused, changes nothing and passes once the slot is empty; an image with an access that no segment may have is refused; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
+        criterion: "One cold boot of the test image that boots a root which creates endpoints, notifications and children: a creation without the right, beyond the limit of the root or into a slot that is taken is refused with the status of the ABI and changes no count, and passes once the cause is gone; each operation that creates refuses a register that it does not use; three rounds of creation, copy and close leave the counts of the pools as they were; the staging calls are refused while nothing is staged; the begin of a child without the right or beyond the limit of child processes is refused and stages nothing, and passes once the cause is gone; a segment that shares a page with a staged one is refused, after which the other segments and a grant are staged; a child that the root stages from an image of its boot bundle and commits runs at EL0 with its segments, its zero stack and its initial capabilities, and reserves, commits, uses and releases private memory of its own; a commit into a slot that has been taken is refused, changes nothing and passes once the slot is empty; an image with an access that no segment may have is refused; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
         image: Image::Test("creation"),
         machine: Machine::Virt,
         runs: 1,
@@ -934,10 +939,42 @@ pub const CASES: [Case; 24] = [
             "child-refused",
             "child-image",
             "child-handles",
+            "child-memory",
             "child-created",
             "child-image",
             "child-handles",
+            "child-memory",
             "child-occupied",
+            "stack-depth",
+        ])),
+    },
+    Case {
+        name: "vm",
+        criterion: "One cold boot of the test image that boots a root which makes the operations on private memory: reserve, commit, decommit, mprotect and release pass and give their results; a committed page reads 0, in memory that the image has filled with a pattern before, and keeps what is written until it is given back; each operation is refused for an unused register and for an illegal argument, and a call is refused that overlaps a region, leaves the window or a region, asks for the access to execute, or passes the limit of the root, the cap of the process, the regions of its table or the window, each with the status of the ABI and 0 in x1 to x5 and without a change; a commit that the pages of another region leave no room for passes once enough of them are given back; a write to a read-only page, a jump into a page of data and an access to a page without memory are user faults at their addresses, which the image takes; a release of 256 pages enters the kernel four times, with at least one timer interrupt between its first entry and its last, and gives its result once; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
+        image: Image::Test("vm"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::RootBoot(End::Resumed(&[
+            "first-region",
+            "first-commit",
+            "unused-registers",
+            "bad-arguments",
+            "reserve",
+            "commit",
+            "decommit",
+            "mprotect",
+            "release",
+            "overlap",
+            "bounds",
+            "no-execution",
+            "many-pages",
+            "denied-accesses",
+            "returned-pages",
+            "long-release",
+            "page-limits",
+            "region-limits",
+            "quota",
+            "quota-returned",
             "stack-depth",
         ])),
     },

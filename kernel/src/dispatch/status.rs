@@ -254,7 +254,7 @@ fn of_page_tables(error: TableError) -> Status {
 /// The status of an error of the module `vm`. An address that names no region or a
 /// range beyond the end of one is the form of an argument, since no handle names a
 /// region.
-fn of_vm(error: vm::Error) -> Status {
+pub(super) fn of_vm(error: vm::Error) -> Status {
     match error {
         vm::Error::Alignment
         | vm::Error::Length
