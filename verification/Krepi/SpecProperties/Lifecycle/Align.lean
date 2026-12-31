@@ -199,6 +199,18 @@ def endedCalls (s s' : State) : List Nat :=
   (List.range (s.table.capacity .thread)).filter fun c =>
     (s.ipc.replyAt c).call == .delivered && (s'.ipc.replyAt c).call == .none
 
+/-- The delivered calls that the drain of a step of phase 2 or 3 from `s` to `s'` for the process of
+slot `i` ends. The endpoint `k` that decides is the one that the step drains, at which it leaves the
+cursor, and not the source of a call that ends. While a call is in its queue the drain ends the
+first of these as one that has lent nothing, whatever its reply record says, so the list is empty.
+From a state that satisfies `State.PartsHold` a queue holds queued calls alone, and these are the
+calls of `endedCalls`. -/
+def servedEnds (s s' : State) (i : Nat) : List Nat :=
+  match (s'.recordAt i).progress with
+  | some (.endpoints k) | some (.bindings k) =>
+    if (s.ipc.endpointAt k).first = none then endedCalls s s' else []
+  | _ => []
+
 /-- The steps for the removal of the thread of slot `t` at the time `now`, by a step from `s` to
 `s'`: those for the end of its own delivered call, when the step ends it; and, when it is the
 current thread, the charge of its dispatch, which a charge at that end has begun again at `now` on
@@ -251,7 +263,7 @@ successful `destroy_step` at the time `now` that reaches a process that is not a
 steps:
 
 - in the phases 2 and 3 those for the end of the delivered call that the step ends, if it ends one
-  (`endSteps`);
+  (`servedEnds`, `endSteps`);
 - in phase 5, without a pending revocation in the 4 slots of the step, those for the live reply
   capabilities that it deletes (`replySteps`), and with one none;
 - for a dead child the reap of its thread alone;
@@ -267,7 +279,7 @@ def DestroyStepProjectsLedger : Prop :=
             (s.threadOf (s.processRef i)).toList.map fun t => .reap (s.threadRef t) now
           else match r.progress with
             | some (.endpoints _) | some (.bindings _) =>
-              (endedCalls s s').flatMap (endSteps s · now)
+              (servedEnds s s' i).flatMap (endSteps s · now)
             | some (.table next) =>
               if (batchAt s i next).any (·.revocation == .removing) then []
               else replySteps now (s.putCaps s'.caps) (((batchAt s i next).filter

@@ -148,11 +148,14 @@ def destroyStepTable (s : State) (target : ObjectRef) (now : UInt64) (armed : Bo
       (planGiven s (s.workerOf target), .invalidState),
       (armed && stepHasPoint s target now, .injectedFault)]
 
-/-- `acknowledge` (`Destruction`, Acknowledgement). -/
+/-- `acknowledge` (`Destruction`, Acknowledgement). The plan in flight is one of 6a, 6b or 6c of the
+process that the descent reaches, so that process is dying: a plan of an operation of an alive child
+on its own pages, which only a state between two steps of a transition holds, is none of them. -/
 def acknowledgeTable (s : State) (target : ObjectRef) : List (Bool × Error) :=
   referenceRows s target ++
     [((s.recordAt target.slot.toNat).state != .dying, .invalidState),
-      (!planGiven s (s.workerOf target), .invalidState)]
+      (!planGiven s (s.workerOf target), .invalidState),
+      ((s.recordAt (s.workerOf target)).state != .dying, .invalidState)]
 
 /-- `reap` (`Reaping`, The call). -/
 def reapTable (s : State) (caller : ObjectRef) (process : UInt64) (armed : Bool) :
