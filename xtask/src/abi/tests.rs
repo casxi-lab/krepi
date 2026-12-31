@@ -4,13 +4,15 @@
 use super::*;
 use crate::common::repo;
 
-const FILES: [&str; 11] = [
+const FILES: [&str; 13] = [
     INVENTORY,
     TABLE,
     STATUSES,
     ABI,
     RIGHTS,
     SEGMENTS,
+    MEMORY,
+    PROTECTIONS,
     SLOTS,
     CLASSES,
     IMAGES,
@@ -124,6 +126,8 @@ fn a_change_of_a_place_fails_at_its_line() {
             INTERACTIVE: u64 = 1 ~ INTERACTIVE: u64 = 2 ~ 2 ~ 1
             THREAD_SLOT: u64 = 1 ~ THREAD_SLOT: u64 = 2 ~ 2 ~ 1
             SPAWN_GRANTS: u64 = 4 ~ SPAWN_GRANTS: u64 = 8 ~ 8 ~ 4
+            MAX_CALL_PAGES: u64 = 512 ~ MAX_CALL_PAGES: u64 = 256 ~ 256 ~ 512
+            EXECUTE: u64 = 4 ~ EXECUTE: u64 = 2 ~ 2 ~ 4
             CREATE: u64 = 16;\n ~ CREATE: u64 = 16;\n    pub const ALL: u64 = 31;\n ~ pub ~ }
             CREATE: u64 = 16;\n}\n ~ CREATE: u64 = 16;\n}\nuse core::u64;\n ~ use ~ <end>
             pub const COPY ~ #[cfg(test)]\n    pub const COPY ~ # ~ pub
@@ -216,6 +220,16 @@ fn a_change_that_shows_elsewhere_fails_there() {
             SEGMENTS,
             ABI,
             "READ_WRITE: u64 = 6 ~ READ_WRITE: u64 = 7 ~ READ_WRITE: u64 ~ `6`, and its source has `7`",
+        ),
+        (
+            MEMORY,
+            ABI,
+            "MAX_CALL_PAGES: u64 = 512 ~ MAX_CALL_PAGES: u64 = 256 ~ MAX_CALL_PAGES: u64 ~ `512`, and its source has `256`",
+        ),
+        (
+            PROTECTIONS,
+            ABI,
+            "WRITE: u64 = 2 ~ WRITE: u64 = 8 ~ WRITE: u64 = 2 ~ `2`, and its source has `8`",
         ),
         (
             IMAGES,

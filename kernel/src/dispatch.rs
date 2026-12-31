@@ -24,8 +24,9 @@
 //! result, and ends with [`compose_return`], which gives the thread that runs.
 //! [`start`] gives the root its first dispatch before any transition. The core
 //! gives its result as a value, a [`Transition`], and the board executes it. For a
-//! commit of a child that is one plan after another: the board executes each and
-//! calls [`resume`] with its [`Pending`] value, and the last call ends the
+//! commit of a child, and for a `commit`, a `decommit`, an `mprotect` and a
+//! `release` of private memory, that is one plan after another: the board executes
+//! each and calls [`resume`] with its [`Pending`] value, and the last call ends the
 //! transition.
 //! Between two transitions a test image reads the current thread with
 //! [`running`] and the use of the pools with [`counts`].
@@ -35,7 +36,8 @@
 //! exactly once, with `finish`, which writes the buffer and the copies back or
 //! discards them all, on each path, also after the first entry that fails; so
 //! each begins with an empty buffer and empty copies. The entries of `creation`
-//! that write a staging record, those of a commit among them, end their own.
+//! that write a staging record, those of a commit among them, and those of `vm`
+//! end their own.
 //!
 //! State: [`Working`], the copies of the modules `ipc` and `waits`, is per-CPU,
 //! as `creation::Buffers` is: only the CPU that it belongs to uses it, and it is
@@ -149,7 +151,8 @@ pub struct Cpu<'a> {
 /// What the board lends for one entry beside the state of the CPU: what neither
 /// the kernel root nor the CPU holds.
 pub struct Lent<'s> {
-    /// The storage of the lower tables, for the plans of a child.
+    /// The storage of the lower tables, for the plans of a child and those of
+    /// private memory.
     pub segments: Segments<'s>,
     /// The boot bundle, for the image of a child.
     pub images: Images<'s>,
@@ -208,8 +211,10 @@ pub enum Transition<'r, 's> {
     /// segment of the table pool; constants of the EL0 window that give no
     /// bounds; a transaction that belongs to no call and fails, the
     /// settlement of an expired wait, the stop of a dispatch or the choice of
-    /// the next; a commit that fails after its first write-back; and a
-    /// [`Pending`] value without a plan in flight.
+    /// the next; a commit of a child, or an operation of the module `vm`, that
+    /// fails after its first write-back; such an operation for a process without a
+    /// VM head, region rows or lower tables; and a [`Pending`] value without a plan
+    /// in flight.
     Halt,
 }
 
@@ -217,19 +222,30 @@ pub enum Transition<'r, 's> {
 pub enum TablePlan<'s> {
     /// The copy of the lower kernel set.
     Clone(ClonePlan<'s, KERNEL_TABLES, false>),
-    /// The mapping of one page.
-    Map(WritePlan),
+    /// The mapping or the unmapping of one page.
+    Page(WritePlan),
+}
+
+/// The component that gives a plan and acknowledges it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Giver {
+    /// The module `creation`, whose cursor is in the staging record of the process.
+    Creation,
+    /// The module `vm`, whose cursor is in the VM head of the process.
+    Memory,
 }
 
 /// What [`entry()`] and [`resume`] give with a plan, and what [`resume`] takes back
-/// once the board has executed the plan: the process whose staging record holds the
-/// cursor of the plan, and the time of the transition. Its fields are private, so
-/// only this module makes one.
+/// once the board has executed the plan: the component that gave the plan, the
+/// process whose staging record or VM head holds its cursor, and the time of the
+/// transition. Its fields are private, so only this module makes one.
 pub struct Pending {
     /// The process, that of the thread that made the call.
     process: ObjectRef,
     /// The time, which the board read once at the start of the transition.
     now: u64,
+    /// The component that gave the plan, whose acknowledgement comes next.
+    giver: Giver,
 }
 
 // A pending value is neither `Clone` nor `Copy`: given back twice, it would
@@ -263,8 +279,8 @@ pub struct Current<'r> {
 /// later than `now`; it handles the event, for a system call with its operation
 /// and the result in the saved context of its caller; and it composes the
 /// return. An error of the call or of its write set is the status of the call.
-/// After the write-backs of a commit it gives the first plan of the child instead,
-/// and [`resume`] makes the rest of the transition.
+/// After the write-backs of an operation that gives plans it gives the first of them
+/// instead, and [`resume`] makes the rest of the transition.
 /// It gives [`Transition::Halt`] for the events and the failures named there,
 /// and then takes no further step.
 pub fn entry<'r, 's>(
@@ -279,12 +295,14 @@ pub fn entry<'r, 's>(
 
 /// `resume(root, cpu, lent, pending)`: the rest of the transition whose plan came
 /// with `pending`, once the board has executed that plan. It gives the next plan of
-/// the commit, with a new value; or, after the last, it writes the handles of the
-/// caller to the child and to its thread as the result of the call and composes the
-/// return at the time of `pending`. It reads no other time and handles no event.
+/// the operation, with a new value; or, after the last, it writes the result of the
+/// call, for a commit of a child the two handles, or, after a step of a `release`
+/// that is not its last, leaves the call to be made again, and composes the return
+/// at the time of `pending`. It reads no other time and handles no event.
 /// It gives [`Transition::Halt`] and changes nothing for a value without a plan in
 /// flight: the current thread is not one of its process, or the process is no longer
-/// live or has no cursor.
+/// live or has no cursor in that component; and for any other error of the
+/// acknowledgement.
 pub fn resume<'r, 's>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
@@ -559,6 +577,36 @@ pub(crate) fn syscall(immediate: u16, registers: &[u64; 9]) -> Result<Call, Stat
             accept(registers, 6, call)
         }
         (1, 0x0026) => accept(registers, 0, Call::SpawnAbort),
+        (1, 0x0050) => {
+            let address = registers[0];
+            let pages = registers[1];
+            accept(registers, 2, Call::Reserve { address, pages })
+        }
+        (1, 0x0051) => {
+            let address = registers[0];
+            let pages = registers[1];
+            accept(registers, 2, Call::Commit { address, pages })
+        }
+        (1, 0x0052) => {
+            let address = registers[0];
+            let pages = registers[1];
+            accept(registers, 2, Call::Decommit { address, pages })
+        }
+        (1, 0x0053) => {
+            let address = registers[0];
+            let pages = registers[1];
+            let protection = registers[2];
+            let call = Call::Mprotect {
+                address,
+                pages,
+                protection,
+            };
+            accept(registers, 3, call)
+        }
+        (1, 0x0054) => {
+            let address = registers[0];
+            accept(registers, 1, Call::Release { address })
+        }
         _ => Err(Status::UnsupportedOperation),
     }
 }
