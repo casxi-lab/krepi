@@ -711,3 +711,71 @@ fn a_commit_that_the_checks_pass_always_admits_the_thread() {
     }
     assert!(admitted > 40 && refused > 40, "{admitted} {refused}");
 }
+
+/// The function that makes the first write set of a commit.
+type Create = fn(
+    &mut ObjectTable<'_>,
+    u64,
+    &mut CapabilityTables,
+    &mut WriteSet,
+    ObjectRef,
+    &Checked,
+) -> Result<(ObjectRef, ObjectRef, [Handle; 2]), CreationError>;
+
+/// The first write set gives the result and the state of its code before: without and
+/// with the masks and the four grants, with room for all its items and for fewer, and
+/// where a slot that the checks chose or a share is taken after them. The two name a
+/// full buffer by the component whose item met it, which is not the same for both; no
+/// commit meets one.
+#[test]
+fn the_first_write_set_of_a_commit_agrees_with_its_code_before() {
+    let ended = |create: Create, masks: [u64; 2], grants: u64, broken: u8, room: usize| {
+        let mut fixture = Fixture::completed(SLOTS as u32);
+        fixture.stages();
+        fixture.request(|r| (r.process_mask, r.thread_mask) = (masks[0], masks[1]));
+        for slot in 10..10 + grants {
+            let made = fixture.creates(Pool::Endpoint, [OWN, OWN_THREAD, slot]);
+            assert_eq!(made, Ok(Handle(at(slot))));
+            fixture.derive(at(slot), 1, slot + 10);
+            assert_eq!(fixture.grants([at(slot), 1, slot]), Ok(()));
+        }
+        let checked = fixture.checked();
+        match broken {
+            0 => {}
+            1 => drop(fixture.object(Pool::Process, ObjectOwner::Process(ROOT))),
+            2 => drop(fixture.object(Pool::Thread, ObjectOwner::Process(ROOT))),
+            _ => {
+                let left = fixture.root.objects.resolve(ROOT, ObjectKind::Process);
+                let left = left.expect("the root").record.usage(QuotaItem::Endpoints);
+                let taken = left.limit - left.ordinary;
+                fixture.charge(ROOT, QuotaItem::Endpoints, taken);
+            }
+        }
+        fixture.fill(None, room);
+        let (root, buffer) = (&mut fixture.root, &mut fixture.buffers.buffer);
+        let (objects, capabilities) = (&mut root.objects, &mut root.capabilities);
+        let made = create(objects, POOL, capabilities, buffer, ROOT, &checked);
+        let made = made.map_err(|error| match error {
+            E::Capability(CapabilityError::Object(ObjectError::WriteSetFull)) => {
+                E::Object(ObjectError::WriteSetFull)
+            }
+            error => error,
+        });
+        match made {
+            Ok(_) => assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(())),
+            Err(_) => fixture.discards(),
+        }
+        fixture.settled();
+        (made, fixture.state())
+    };
+    for (masks, grants) in [([0, 0], 0), ([21, 11], 0), ([21, 11], 4)] {
+        for (broken, room) in (0..27)
+            .map(|room| (0, room))
+            .chain([(1, 64), (2, 64), (3, 64)])
+        {
+            let new = ended(commit::create, masks, grants, broken, room);
+            let old = ended(commit::old::create_old, masks, grants, broken, room);
+            assert_eq!(new, old, "{masks:?} {grants} {broken} {room}");
+        }
+    }
+}

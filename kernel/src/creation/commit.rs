@@ -720,3 +720,6 @@ fn take_frames(
     }
     Ok(frame)
 }
+
+#[cfg(test)]
+pub(super) mod old;

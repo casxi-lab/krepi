@@ -28,9 +28,25 @@ pub(super) const FAULT: CreationError = CreationError::Object(ObjectError::Injec
 /// The error of a full buffer.
 const FULL: CreationError = CreationError::Object(ObjectError::WriteSetFull);
 
+/// The function that makes the first write set of the boot of the root.
+type Create = fn(
+    &mut ObjectTable<'_>,
+    Capacities,
+    u64,
+    &mut CapabilityTables,
+    &mut WriteSet,
+    &root::Checked,
+    &RootBoot,
+) -> Result<(ObjectRef, ObjectRef), CreationError>;
+
 impl Fixture {
     /// Makes the first write set on the copies.
     fn create(&mut self) -> Result<(ObjectRef, ObjectRef), CreationError> {
+        self.creates_by(root::create)
+    }
+
+    /// Makes the first write set on the copies by the function.
+    fn creates_by(&mut self, create: Create) -> Result<(ObjectRef, ObjectRef), CreationError> {
         let (boot, root) = (self.arguments(), &mut self.root);
         let (capacities, pool) = (root.capacities, root.tables);
         let (objects, ledger) = (&mut root.objects, &self.ledger);
@@ -41,7 +57,7 @@ impl Fixture {
         let Ok(checked) = checked else {
             panic!("the checks pass")
         };
-        root::create(
+        create(
             objects,
             capacities,
             POOL,
@@ -329,4 +345,37 @@ fn the_error_of_the_ledger_comes_before_the_scheduler() {
     fixture.ledger.discard();
     fixture.queues.discard();
     assert!((fixture.ledger.snapshot(), fixture.queues.snapshot()) == cpu);
+}
+
+/// The first write set of the boot gives the result, the number of items and the
+/// state of its code before, with room for its 8 items or for fewer. The two name a
+/// full buffer by the component whose item met it, which is not the same for both; no
+/// boot meets one.
+#[test]
+fn the_first_write_set_of_the_boot_agrees_with_its_code_before() {
+    let ended = |create: Create, room: usize| {
+        let mut fixture = Fixture::new();
+        fixture.fill(None, room);
+        let made = fixture.creates_by(create);
+        let items = match made {
+            Ok(_) => {
+                assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(()));
+                0
+            }
+            Err(_) => fixture.items_with(&[]),
+        };
+        fixture.root.capabilities.drop_counts();
+        fixture.settled();
+        let full = CreationError::Capability(CapabilityError::Object(ObjectError::WriteSetFull));
+        (
+            made.map_err(|error| if error == full { FULL } else { error }),
+            items,
+            fixture.state(),
+        )
+    };
+    for room in 0..9 {
+        let new = ended(root::create, room);
+        assert_eq!(new, ended(root::old::create_old, room), "{room}");
+        assert_eq!(new.0.is_ok(), room == 8, "{room}");
+    }
 }
