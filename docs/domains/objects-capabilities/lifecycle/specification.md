@@ -459,7 +459,7 @@ on the invariants of its own component:
 | `State.WaitsHold` | The waits view is well-formed, and its eight invariants hold: `WaiterQueuesLinked`, `DirectQueuesLinked`, `DeadlinesLinked`, `RegistrationsLinked`, `KindsMatch`, `SourcesDistinct`, `DirectWaitsOnZero` and `PausesSettled` |
 | `State.RecordsAligned` | The two copies of the wait record of each thread agree |
 | `State.NoneThroughMarked` | No pending wait goes through the subtree of a pending revocation |
-| `State.WaitEntriesHeld` | The capabilities through which a thread waits on a notification or on its wait set are live, in the table of its own process, and to the object that it waits on |
+| `State.WaitEntriesHeld` | The capabilities through which a thread waits on a notification or on its wait set are live, in the table of its own process, and to the object that it waits on, which is there |
 | `State.DispatchOwned` | The owner of the context of the present dispatch is a live thread |
 
 Eighteen statements take it, and what they say is said under this premise:
@@ -469,14 +469,14 @@ and is no part of a statement: each takes the whole premise.
 
 | Statements | Expected to read |
 | --- | --- |
-| `ExitWellFormed`, `FaultWellFormed`, `KillWellFormed`, `DestroyStepWellFormed`, `WatchWellFormed` | `WaiterQueuesLinked`, `DirectQueuesLinked` and `RegistrationsLinked`: a wait that ends leaves the queues of the notifications that it names, and none of these is a free slot, whose fields are cleared |
+| `ExitWellFormed`, `FaultWellFormed`, `KillWellFormed`, `DestroyStepWellFormed`, `WatchWellFormed` | `WaiterQueuesLinked`, `DirectQueuesLinked` and `RegistrationsLinked`: a wait that ends leaves the queues of the notifications that it names, and none of these is a free slot, whose fields are cleared; for `kill` and `destroy_step` also `RecordsAligned`: the call that ends with a reply capability in phase 5 is in no queue of a notification that the same step releases |
 | `ExitThreadsRemoved`, `FaultThreadsRemoved`, `KillThreadsRemoved`, `DestroyStepThreadsRemoved` | `RecordsAligned`, `CallsWait`, `ReceiversWaitIn` and `QueuesLinked`: the end of the one wait of the leaving thread takes it out of every queue and out of every place of a receiver, in both records |
 | `ExitSwept`, `FaultSwept` | `QueuesLinked`: a queued call that ends is taken out of the queue of its own endpoint, not out of one that another destruction has drained |
 | `KillSwept`, `DestroyStepSwept` | As `ExitSwept`; and `ServingMatches`, `CallsWait`, `InFlightHeld`, `ServersLive` and `LoansFollowCalls`: when `ipc::drain_step` gives `drained`, no delivered call of the endpoint is left, and once every endpoint that the thread serves is drained, it serves no call and holds no lent context |
 | `WatchThreadsRemoved`, `WatchSwept` | None that the reading finds: `State.wake` refuses a removed thread, and a signal ends one wait and begins none. They take the premise with the others of the five entries that end waits |
 | `ErrorsAsListed`, for `exit`, `fault`, `kill`, `destroy_step` and `watch` | `KindsMatch`, `RecordsAligned`, the parts on the queues and `ServersLive`: every thread whose wait ends is live, a drain ends within the thread capacity, and none that is made ready has been removed; `DispatchOwned`: a charge finds the owner of the context. So none of these gives `Error.broken` |
 | `DestructionCompletes`, its first and third clause | As `ErrorsAsListed` for `destroy_step`; and `QueuesLinked` and `ReceiversWaitIn`: each drain ends a wait on the endpoint that it drains, so the steps left fall |
-| `WritesWithin`, for the same five entries | `RecordsAligned`, `KindsMatch`, the parts on the queues, `ServingMatches`, `LoansFollowCalls` and `RepliesHeldIn`: the wait that ends is one that the step may end, and every other thread keeps its record and its place |
+| `WritesWithin`, for the same five entries | `RecordsAligned`, `KindsMatch`, the parts on the queues, `PausesSettled`, `ServingMatches`, `LoansFollowCalls`, `RepliesHeldIn`, `InFlightHeld` and `WaitEntriesHeld`: the wait that ends is one that the step may end, and every other thread keeps its record and its place |
 
 No statement says that an entry keeps `State.PartsHold`, and it does not follow
 from the invariants and the premise. Two facts stand behind that:
@@ -560,28 +560,38 @@ proof of a composition can use it between any two steps, and a host test may
 build such a state.
 
 **States that no evaluation has built.** Before any proof the statements were
-evaluated on states that the entries, the steps of other components and changes
-of single fields make. Some classes of states were not among them. For each,
-whether a statement could be false there alone:
+evaluated on 723 states that satisfy the twelve invariants, 711 of them with
+`State.PartsHold`; on 646 with pools of up to 130 endpoints and notifications;
+and on some 20,000 steps of other components. The entries, the steps of other
+components and changes of single fields make these states. Capability tables,
+object tables and ledgers that were changed by themselves are among them, and
+so are chains of three loans, wait sets with several sources, slots at their
+last generation and reply capabilities in states that no entry gives them. No
+statement was false. `ReachableHolds` was not evaluated, since its premise is
+an inductive relation; it follows by induction from the statements on the boot,
+on each entry and on the steps of other components. These classes of states
+were not among them. For each, whether a statement could be false there alone:
 
-- *The capability tables, the object table or the ledger changed by themselves,
-  with the invariants of the four layers still true.* The statements that read
-  them are those on `Swept` and `LayersHold`, `ReapAtDead`, the alignment and
-  `WritesWithin`. The facts that they need, a usage that is the number of the
-  objects owned, of the filled entries or of the frames of a chain, are exact
-  invariants of these layers and in the premises. The reading finds none that
-  could be false there alone.
-- *Chains of loans longer than two.* `LeaveProjectsLedger` and `WritesWithin`
-  speak of the end of a delivered call. One step `finish` of the ledger
-  withdraws the whole chain, whatever its length; the walk that finds the last
-  thread of the chain reads up to 8, `MAX_LOAN_DEPTH` of the ledger. The
-  reading finds none that could be false there alone.
 - *A reap with no current thread, or with a current thread that is not that of
   the caller.* `State.Running` excludes both, so a statement on `reap` says
-  nothing of them, and none can be false there.
-- *Several dispatches at once.* The state has one, so no statement speaks of
-  several CPUs. This is a limit of the model ([Limits](#limits)) and no finding
-  about them.
+  nothing of them.
+- *Several dispatches at once.* The state has one. This is a limit of the model
+  ([Limits](#limits)) and no finding about several CPUs.
+- *An endpoint or a notification that the kernel domain owns.* No entry creates
+  one. The statements compare an owner with a process, which the kernel domain
+  is not; and phase 3 drains an endpoint that binds the thread of the process,
+  whoever owns it. The reading finds none.
+- *Tables of up to 2^16 slots and pools beyond 130.* A slot is a natural number
+  in the specification, and the one cursor of 64 bits, that of phase 5, stays
+  below 2^16. The reading finds none.
+
+One class is excluded by the premise and not by the invariants: a thread that
+waits on a notification that is gone, in whose slot another one lies. No run
+leaves one, since the release of a notification ends the waits on it.
+`WritesWithin` would be false there: a signal finds the waiter by the slot, and
+the statement allows the end of a wait on the notification that is signalled
+and of no other. `State.WaitEntriesHeld` asks that the object of a wait is
+there.
 
 ### Properties
 
@@ -590,11 +600,12 @@ and
 [`Properties.lean`](../../../../verification/Krepi/SpecProperties/Lifecycle/Properties.lean)
 of the properties: eight statements over all inputs. Each takes `State.Holds`,
 and each names besides the premises of its calls and, where the table says so,
-`State.PartsHold`. The expected values are written from the contract. Four
-definitions beside them repeat calls of the entries, `signalAll`, `afterPlans`
-with `killAndSettle` and `killsFrom`, and `drainedBefore`; a defect of
-`State.signal`, `acknowledge`, `kill` or `State.drain` shows on both sides of a
-clause that uses them, and other statements cover it.
+`State.PartsHold`. The expected values are written from the contract. Some
+definitions beside them repeat calls: `signalAll` the `signal` of the waits
+component; `afterPlans`, `killAndSettle` and `killsFrom` those of `acknowledge`
+and `kill`; and `drainedBefore` and `ReclaimInOrder` those of `State.drain` and
+`State.drainStep`. A defect of one of these shows on both sides of a clause that
+uses it, and other statements cover it.
 
 | Statement | Content |
 | --- | --- |
@@ -604,8 +615,8 @@ clause that uses them, and other statements cover it.
 | `ReapAtDead` | A reap succeeds exactly when its handle passes the lookup with CONTROL, the process of the caller is the owner, and the target is dead; no capability, binding or other reference is asked. Then, as sums: the five split limits of the owner grow by those of the process, its usage of child processes falls by one, and the thread of the owner holds in each class what it held and what the reaped thread held; one process slot and one thread slot are allocated less; the chain of the owner loses that process; and a handle that found the process gives `StaleReference` |
 | `DestructionCompletes` | Four clauses. A step for a dying target, from a state of `State.PartsHold` with no plan in flight, succeeds with its acknowledgements, at most 64, and leaves fewer steps to make (`stepsLeft`). The steps left are at most the formula of the contract ([Work bounds](contract.md#work-bounds)), with one step more for an alive process and, for each descendant, its formula and two. A kill of a process that is not the root, by a caller that is neither it nor a descendant of it, makes it dead within the steps left when nothing comes in between, provided that every state between two calls satisfies `State.PartsHold`. And while no descendant of a dying process is alive, a step of another component does not raise its steps left |
 | `ChildrenInOrder` | A creation puts its process at the end of the chain of its creator, and every other call leaves the order of what stays, so a chain is in the order of creation. A step of phase 7 works on the first child of the first child and so on: an alive one is killed, a dead one is reaped with the reason that it had, and one without a child in phase 7 is made dead. Every other process keeps its state |
-| `ReclaimInOrder` | The stage of a process does not fall and rises by at most one in a call, that of 6a and of 6b by `acknowledge` alone; and what a step of the phases 1 to 6 gives. A frame leaves the chain of a process only by `acknowledge` in 6c, the first of the chain; the address space changes only in 6d, with no frame and usages of 0, and its ASID is then free at the same generation. A step of phase 2 or 4 releases an object after `ipc::drain_step`, for an endpoint, has given `drained` and `waits::drain` has given none. The object is one that the process owns, it is one alone, and no lower slot of the pool holds another of the process (`releasedInOrder`); the cursor then stands at the next slot. A cursor moves by at most 64 slots |
-| `WritesWithin` | What each entry may write, field by field, and what it leaves ([Check and execute](contract.md#check-and-execute)): `init` its three records; `exit`, `fault`, `kill` and `destroy_step` the fields of the phase of the process that they reach (`stepWithin`), with which waits of other threads may end in it (`mayEnd`), with `PeerClosed` in the phases 2 to 5 (`endsWithin`), and with every queue as it was but for the threads whose wait has ended (`queuesWithin`); `acknowledge` the fields of its sub-step, and what it gives; `reap` the two slots, cleared (`slotsReaped`); `watch` the registrations of an alive target (`registered`), and of another one no field of this component. The clauses of the four entries, and that of a `watch` whose target has left Alive, take `State.PartsHold` |
+| `ReclaimInOrder` | The stage of a process does not fall and rises by at most one in a call, that of 6a and of 6b by `acknowledge` alone; and what a step of the phases 1 to 6 gives. A frame leaves the chain of a process only by `acknowledge` in 6c, the first of the chain; the address space changes only in 6d, with no frame and usages of 0, and its ASID is then free at the same generation, with every other one as it was. A step of phase 2 or 4 releases an object after `ipc::drain_step`, for an endpoint, has given `drained` and `waits::drain` has given none. The object is one that the process owns, it is one alone, and no lower slot of the pool holds another of the process (`releasedInOrder`); the cursor then stands at the next slot. A cursor moves by at most 64 slots |
+| `WritesWithin` | What each entry may write, field by field, and what it leaves ([Check and execute](contract.md#check-and-execute)): `init` its three records; `exit`, `fault`, `kill` and `destroy_step` the fields of the phase of the process that they reach (`stepWithin`), with which waits of other threads may end in it (`mayEnd`), with `PeerClosed` in the phases 2 to 5 (`endsWithin`), with every queue as it was but for the threads whose wait has ended (`queuesWithin`), and with the wait and the reply record of every other thread as they were but for what the end of a wait writes (`threadWithin`); `acknowledge` the fields of its sub-step, and what it gives; `reap` the two slots, cleared (`slotsReaped`); `watch` the registrations of an alive target (`registered`), and of another one no field of this component. The clauses of the four entries, and that of a `watch` whose target has left Alive, take `State.PartsHold` |
 
 The process on which a step works is written apart from the descent of the
 entries, as `State.workerOf`.
@@ -632,7 +643,7 @@ proves of its steps then holds along the entries. None takes `State.PartsHold`.
 | `DestroyStepProjectsLedger` | A `destroy_step` that reaches a process that is not alive takes, on the ledger: in the phases 2 and 3 the steps for the end of the delivered call that it ends; in phase 5 those for the live reply capabilities that it deletes; `reap` for a dead child; and none otherwise |
 | `HomesMatchPools` | In every state of the invariants, `homes`, the object table and the ledger agree on every thread slot, each live process is that of one thread, and the threads have distinct processes in the sense of the IPC component (`HomesDistinct`); after a reap the slot of the thread is free in all three |
 | `PartsKeepCaps` | The functions of the IPC, waits and VM components that the entries call leave the state of the capabilities component as it was, and those of the VM component that of the objects component, but for the credit of a returned page. It speaks of functions of other components alone |
-| `InitMatchesCreation` | Under a relation `Abstracts` between the state here and the core state of the [creation specification](../creation/specification.md), a commit writes what `Core.start` and `Core.linkChild` write, for an ASID that was free; its capabilities are those of the transaction `spawnCommit`, its steps of the ledger the charge of a dispatch on the context of the creator and `spawn`; the new thread starts with nothing of an earlier one (`startsAlone`); and every charged page is taken. The boot of the root writes what `Core.start` writes |
+| `InitMatchesCreation` | Under a relation `Abstracts` between the state here and the core state of the [creation specification](../creation/specification.md), a commit writes what `Core.start` and `Core.linkChild` write, for an ASID that was free; its capabilities are those of the transaction `spawnCommit`, its steps of the ledger the charge of a dispatch on the context of the creator and `spawn`; the new process and its thread start with nothing of an earlier one (`startsAlone`); no page changes its content; and every charged page is taken. The boot of the root writes what `Core.start` writes |
 | `IsAliveMatchesCreation` | `is_alive` gives what `Core.isAlive` gives, and whether the creation finds the process of a thread alive is whether the scheduler has not removed that thread here |
 
 ### Specification tests
@@ -654,11 +665,11 @@ every field.
 
 | Test | Requirement | Input and result |
 | --- | --- | --- |
-| `CausesAccepted` | LIFE-R01 | P leaves Alive by `exit(3)`, by a data translation fault or by a kill, and after each another exit, another fault and a kill find it dying: the query gives the reason 1 with the code 3, 3 with the record, or 2, before and after the kill to its result. A child that the destruction of its owner has killed keeps the reason 2 under the kill of another holder |
+| `CausesAccepted` | LIFE-R01 | P leaves Alive by `exit(3)`, by a data translation fault or by a kill, and after each another exit, another fault and a kill find it dying: the query gives the reason 1 with the code 3, 3 with the record, or 2, before and after the kill to its result. A child that the destruction of its owner has killed keeps the reason 2 under an exit, a fault and the kill of another holder; and one that has faulted before that destruction keeps the reason 3 with its record |
 | `CausesRejected` | LIFE-R01 | A fault with another record of P dying and dead leaves every field; P is not alive while it is dying, once it is dead and once it has been reaped |
 | `ExitsAccepted` | LIFE-R02 | `exit` with the codes 0, 1, 2, 255 and 4294967295: the query gives the code back, the thread is blocked and does not return, and the progress is at phase 1 |
 | `ExitsRejected` | LIFE-R02 | `exit(4294967296)` and `exit(18446744073709551615)` are `InvalidExitCode`, also of the root, which then does not halt |
-| `FaultsAccepted` | LIFE-R03 | Each of the eleven records of the contract: the four results of the selector 1, and another process that stays as it was |
+| `FaultsAccepted` | LIFE-R03 | Each of the eleven records of the contract, and that of the alignment fault of a data access: the four results of the selector 1, and another process that stays as it was |
 | `FaultsRejected` | LIFE-R03 | After an exit and after a kill the four results are 0; the record of a refused context has neither class bits nor an address; a fault of the root halts and leaves every field |
 | `KillsAccepted` | LIFE-R04 | A kill of P ready, in a receive, in a delivered call with its context lent on, in a wait on a notification and on its wait set, in a sleep, and in a queued call between two others and before them: the thread has no wait, the context is withdrawn from both servers, and the other calls stay linked. P that kills itself does not return. A second kill of the dead P succeeds and leaves every field |
 | `KillsRejected` | LIFE-R04 | A handle without CONTROL is `PermissionDenied`, one of a reaped process `StaleReference`, and one of a slot that was never filled `NoCapability` |
@@ -848,8 +859,26 @@ what a wrong component could do that every statement lets pass.
 - **The deletion of a live reply capability.** By the order of the phases the
   calls that a thread serves have ended before phase 5, so no reply capability
   of its table is live there. The branch is specified all the same, as the
-  contract has it, and `replyBranch` evaluates it on a state that is built for
-  it.
+  contract has it. The steps of the ledger for it are stated by the function of
+  the branch itself, so one that does nothing passes the statements;
+  `replyBranch` evaluates it on a state that is built for it.
+- **The cursors of a scan.** The start of each phase, the cursor at the
+  endpoint while its drain gives `more`, and one wait at a time are not stated
+  apart. A cursor that skips an object leaves it to a later phase, which
+  `State.Swept` refuses, and one that goes slower than the contract makes
+  `DestructionCompletes` false. A component that starts the scan of a phase at
+  its first object, or ends two calls of an endpoint in one step, passes; the
+  replay and the refinement carry both, and `killOk` and `destroyStepOk` have
+  the cursors of one run.
+- **A creation that fails.** `InitMatchesCreation` speaks of a commit that
+  succeeds. A component that gives an error for a creation that could succeed,
+  such as one that never gives an ASID twice, passes here. The
+  [creation specification](../creation/specification.md) states the errors of a
+  creation.
+- **The record of a slot without a process.** It reads as dead, by
+  `Record.cleared`. The statements name that record and not its fields, so
+  another one there passes; every entry looks up the reference of a process
+  before it reads the record.
 - **Reads.** `WritesWithin` states what an entry writes. That an entry reads
   nothing of a process that it does not name is no statement.
 - **The boundary of the core.** The operation numbers, the registers, the
