@@ -506,12 +506,14 @@ that record the outcome of the shape in
    (`table-of-mut-slices`, `slice-element-by-mut`); the module allocates
    nothing ([rule
    2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time)).
-8. **The neighbours of a row and of a frame.** A new row, a row that leaves and
-   its neighbours are changed in the copies of the write set, each read through
-   the copy that an earlier step staged (`queue-neighbours-in-copies`). The
-   links of a frame are outside write sets: they change after the write-back,
-   in a function that takes the pool alone, first those of the neighbours, then
-   the head or the top, and none of these writes can fail.
+8. **The neighbours of a row and of a frame.** The write set holds the keys of
+   the VM head and of the rows and no copy. After the write-back a function that
+   takes the head and the rows alone writes the row that is new or leaves, and
+   then in each of its two neighbours one link, where the head stands for the
+   row before the first. No case records this choice of a place by a link.
+   The links of a frame change after the write-back as well, in a function that
+   takes the pool alone, first those of the neighbours, then the head or the
+   top. None of these writes can fail.
 9. **Plans as values.** The plans of `map_page` and `unmap_page` are values, so
    a `Step` has no lifetime and borrows nothing when `acknowledge` is called.
    `acknowledge` works out the next plan from the cursor and the state in one

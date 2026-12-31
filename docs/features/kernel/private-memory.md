@@ -65,8 +65,8 @@ table](../../domains/memory/vm/contract.md#entry-points) of the contract:
   release takes the whole region.
 - **Protection.** 1 is read-only and 3 read and write. The bits of a protection,
   1 to read, 2 to write and 4 to execute, are not those of a segment of an
-  image, 4 to read, 2 to write and 1 to execute; a value of one is wrong in the
-  other.
+  image, 4 to read, 2 to write and 1 to execute. In release 0.1 each refuses
+  every value that the other accepts.
 - **Steps.** `reserve` gives its start at once. The other four give a `Step`: a
   write plan or a frame plan, which the caller executes before it calls
   `acknowledge(process)` for the next step; `Again`, after which the same call
@@ -150,7 +150,8 @@ A call changes page tables and frames through plans that the architecture crate
 executes, one at a time, and the VM head of the process holds a cursor to the
 next one. So the core touches no table and no frame, and a test can hold a call
 between any two of its steps. The entry ends its own write set before it gives
-the first plan, and its checks leave nothing to refuse after that.
+the first plan, and its checks leave nothing to refuse after that, as long as
+the caller passes the tables of that process.
 
 The rows of a region table lie in storage that the boot carves, linked in the
 order of their addresses. The VM head beside them has the set of the rows in
@@ -192,7 +193,8 @@ memory](kernel-memory.md). `krepi_arch::frames` zeroes a frame, and
   random calls of several processes, with revocations, against a model of their
   own. The tests execute the plans on tables and frames of their own, so they
   show nothing of a CPU that uses the tables. Those of the adapter `frames` try
-  each refusal of a zeroing and its range, and not the zeroing itself.
+  each refusal of a zeroing and that a zero plan zeroes its frame alone and
+  copies nothing, with a double in place of the write.
 - **Vectors.** They replay the 107 cases of the [frozen
   vectors](../../domains/memory/vm/contract.md#legacy-test-vectors), and `cargo
   xtask formal vectors` compares their results with the replay of the

@@ -20,7 +20,8 @@ use crate::objects::WriteKey;
 pub(super) const NO_ROW: u32 = 0;
 
 /// The number of the first key of another component that this module gives in a
-/// write-set buffer: the ASCII bytes of `VMREGS` above the number of the item.
+/// write-set buffer, to which the number of the item is added: the ASCII bytes of `VMREGS`
+/// and two bytes of 0. The items of any process slot leave its first two bytes as they are.
 pub(super) const KEYS: u64 = 0x564d_5245_4753_0000;
 
 /// The keys of the table of one process slot: that of its VM head and those of its

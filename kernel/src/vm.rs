@@ -25,11 +25,12 @@
 //! the rows and the page pool and give a first plan. `acknowledge` and
 //! `revoke_step` end theirs as well; the plan that `acknowledge` gives is made
 //! before its write-back. A refused call changes nothing. An error of an operation
-//! after its write-back, which its checks exclude, is a step of its own,
-//! `Step::Failed`, and no refusal; one of `acknowledge` is an error. The dispatch
-//! is to stop at either (planned): no system call reaches these entries yet. No
-//! function reads or writes a byte of a frame or writes an entry of a table: the
-//! architecture crate executes each [`FramePlan`] and each write plan.
+//! after its write-back is a step of its own, `Step::Failed`, and no refusal: the
+//! checks exclude it when the tables, `base` and `bits` that the entry gets are those
+//! of the process. One of `acknowledge` is an error. The dispatch is to stop at
+//! either (planned): no system call reaches these entries yet. No function reads or
+//! writes a byte of a frame or writes an entry of a table: the architecture crate
+//! executes each [`FramePlan`] and each write plan.
 //!
 //! State, as the state fields of the contract classify it; with one CPU the
 //! executing CPU holds every token:
@@ -457,8 +458,8 @@ pub(crate) enum Step {
     Again,
     /// The result: the operation or the revocation is complete.
     Done,
-    /// An error of an operation after its write-back, which its checks exclude. The
-    /// write set stays written, so it is no refusal.
+    /// An error of an operation after its write-back, which its checks and the premise
+    /// of its caller exclude. The write set stays written, so it is no refusal.
     Failed(Error),
 }
 
@@ -625,7 +626,8 @@ pub(crate) fn decommit(
 /// read-only for the protection 1 and read-write for 3, by an unmap and a map of its
 /// frame. A page that has the access gets no plan, and a call that changes no page
 /// writes nothing and is done at once. The bits are 1 for read, 2 for write and 4
-/// for execute, which are not the bits of the flags of a segment of an image. It
+/// for execute. The flags of a segment of an image have other bits: this call refuses
+/// each of their values, and the loader the protections 1 and 3. It
 /// checks as `decommit` does, with the protection (`Protection`) after the range and
 /// the execute bit (`ExecuteDenied`) after the bounds of the region.
 // No system call reaches it yet.
@@ -727,7 +729,8 @@ pub(crate) fn acknowledge(
 /// [`RELEASE_BATCH`] frames. For a process without a frame it empties the VM head,
 /// which frees every row, and is done. It checks the reference and that no plan is in
 /// flight (`InvalidState`), and has no fault-injection point. It writes its write set
-/// back with the items that its composer has staged in the buffer before.
+/// back with the items that its composer has staged in the buffer before, whichever
+/// step it gives.
 // Called by the module lifecycle, which is planned.
 #[allow(dead_code)]
 pub(crate) fn revoke_step(

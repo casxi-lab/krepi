@@ -683,7 +683,7 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   not covered.
 - The default pool of 4,096 frames, 16 MiB, is a provisional value.
 - The cap of committed VM pages of a process, `vm_page_cap`, is checked at boot
-  and enforced by no operation yet (planned).
+  and enforced by `vm::commit`, which no system call reaches yet (planned).
 - The modules of the core that take pages of the page ownership table and that
   reset a table set are planned, so the entries that only they call have no
   caller in the core yet.

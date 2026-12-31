@@ -81,8 +81,8 @@ evidence, is in the [requirements](requirements.md). The
   write-back. A `reserve` gives no plan, so it gives its `start` as it is and
   no step. The result of a commit, a decommit, an `mprotect`, a release and a
   revocation carries no value; that of a revocation is given only at its
-  completion, so the lifecycle component writes its next sub-step in the same
-  write set.
+  completion, whose write set also holds the next sub-step of the lifecycle
+  component ([Check and execute](#check-and-execute)).
 - **Cursor.** The field of the VM head that holds the operation in
   progress and what its next plans follow from. For an operation on a
   region: its row; the next page and the end of its range or, for a
@@ -485,7 +485,11 @@ it gives no result value.
 committed pages from `address`, all in one region of the caller, and gives
 no result value. `protection` is a mask: bit 0, value 1, read; bit 1, value
 2, write; bit 2, value 4, execute. The value 1 gives `UserReadOnly` and the
-value 3 `UserReadWrite`.
+value 3 `UserReadWrite`. The `flags` of a
+[load segment](../../runtime-sdk/dispatch/contract.md#load-validation) use
+other bits, 4 to read, 2 to write and 1 to execute. In release 0.1 neither
+takes a value of the other: `mprotect` refuses 4 and 6 with `Protection` and 5
+with `ExecuteDenied`, and the loader refuses 1 and 3 with `Permissions`.
 
 - **Checks.** The form of `address`, `pages` and the range, as for a commit
   (`Alignment`, `Length`, `Window`), and of `protection`: no bit above
@@ -660,7 +664,7 @@ for all its regions and its loaded frames at once.
 - An entry of this page fixes in its checks every plan that it and its
   steps give: which pages, which frames, which kinds and in which order
   follow from the state and the arguments by the rules of this page. Every
-  plan comes after the write-back of the write set of the entry, and no
+  plan is given after the write-back of the write set of the entry, and no
   plan fails ([write plans](../page-tables/contract.md#write-plans-and-publication)),
   so an operation has no error after its first plan.
 - The core sets no callback and never writes a frame. An entry gives a
@@ -887,12 +891,11 @@ its holder.
   process is Alive: `revoke_step` takes the reference of a process that has
   left Alive.
 - **No change on failure.** No error changes state: an entry that returns
-  an error leaves every field of the kernel state as it was, the copies in
-  its write set included, gives no plan and writes no counter; a composing
-  operation that meets an error discards its buffer, so the kernel state
-  after any failed operation equals the state before it. The one exception
-  is a failure of an operation after its write-back, which its checks
-  exclude (Totality, below). The settlements before the operation in its
+  an error leaves every field of the kernel state as it was, gives no plan,
+  writes no counter and discards the buffer that it was lent, so the kernel
+  state after any failed operation equals the state before it. The one exception
+  is a failure of an operation after its write-back, which is excluded
+  (Totality, below). The settlements before the operation in its
   transition are transactions of their own and stay. The result registers of
   a failed system call follow the
   [observable outputs](../../../security.md#observable-outputs) of the
@@ -907,9 +910,11 @@ its holder.
   every page free or mapped as its plan needs before the first write.
   `WrongPool`, `StaleReference` and `InvalidState`, and `OutOfPages` of
   `Pool::take`, answer calls that no composer makes. A failure of an
-  operation after its write-back, which its checks exclude, is no refusal:
-  the operation gives it as a step of its own, and the dispatch is to halt
-  the system (planned).
+  operation after its write-back is no refusal: the operation gives it as a
+  step of its own. Its checks exclude one as long as the tables, the base and
+  the ASID width that its caller passes are those of the process. At such a
+  step, and at an error of `acknowledge`, the dispatch is to halt the system
+  (planned).
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory. `ExecuteDenied` is
   the refusal at the place of rights: no capability is resolved, so it is
@@ -939,19 +944,24 @@ The prototype's VM registry had fourteen errors. Here:
 ## Check and execute
 
 Every write entry of the core on this page makes all its checks before its
-first write, then changes only the copies in the write set of its caller
-([write-set transactions](../../objects-capabilities/objects/contract.md#write-set-transactions)),
-and its plans and the writes outside write sets follow the write-back. The
+first write, then changes only copies in the write-set buffer that its
+caller lends it, and writes that buffer back or discards it itself
+([write-set transactions](../../objects-capabilities/objects/contract.md#write-set-transactions)).
+Its plans and the writes outside write sets follow the write-back. The
 items of this page are the VM head of each process and the rows of its
 region table, keyed by the process slot and by the head or the row number,
-and the process slots, for their quota records. The page pool, the
+and the process slots, for their quota records. The buffer holds the key of a
+head or of a row without a copy: the entry writes the new value right after
+the write-back, as part of it. `acknowledge` makes its next plan once every
+item is staged and gives it after the write-back; the tables that a map takes
+are recorded in the table set when it is made. The page pool, the
 frame metadata, the lower tables and the bytes of the frames are no items
 of a write set: their writes are fixed by the checks and executed after the
 write-back in a fixed order, and none of them fails. So the write phase of
 an operation can meet only `WriteSetFull` of `stage`, which a write set of
-at most 5 items never meets, and the fault-injection points of test builds,
-which discard the buffer and leave the state from before the operation;
-then no plan has been given and no write outside the write set made.
+at most 5 items never meets, and `InjectedFault` at the fault-injection
+points of test builds. Both discard the buffer and leave the state from before
+the operation: no plan has been given and no write outside the write set made.
 `acknowledge` and `revoke_step` have no fault-injection point, since they
 follow plans that have been executed: the plans of an operation, and for
 `revoke_step` the invalidation and the reset of the destruction.
@@ -984,6 +994,16 @@ follow plans that have been executed: the plans of an operation, and for
   the lifecycle component, whose
   [contract](../../objects-capabilities/lifecycle/contract.md#destruction)
   counts its write set.
+- An entry writes back or discards what its composer has staged before
+  together with its own items; the dispatch stages nothing before an operation.
+  `revoke_step` gives its result only after the write-back, so the lifecycle
+  component first reads the usages of the committed VM pages and of the private
+  pages of loaded images, and stages the next sub-step when both are 0. Between
+  two entries they are 0 exactly when the chain is empty, which completes the
+  revocation: the charge of a page and the take of its frame are in one entry,
+  and so are its credit and the return of its frame. Only the root has pages in
+  these usages that are no frames of the pool, and it
+  [is not destroyed](../../objects-capabilities/lifecycle/contract.md#the-root).
 - A refused operation gives no plan and changes no table, no frame and no
   metadata.
 
