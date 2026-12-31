@@ -25,7 +25,7 @@ use krepi_kernel::objects::{
     CapabilityEntry, ObjectError, ObjectSlot, ObjectTable, ProcessSlot, Storage,
 };
 use krepi_kernel::page_tables::{Direction, PhysRange, Placement, direct_address};
-use krepi_kernel::vm::{Pool, Row};
+use krepi_kernel::vm::Pool;
 use krepi_kernel::{CallTables, KernelRoot, SlotTables};
 use krepi_qemu_virt::object_table::{self, Carved, FIRST_POOL};
 use krepi_qemu_virt::{BUDGETS, CONTROL_CAP, SCHEDULING};
@@ -180,10 +180,10 @@ fn slots<T>(range: PhysRange, count: u32) -> &'static mut [T] {
     // wiring carved, held by the page ownership table, zeroed and mapped
     // `ReadWrite` by the direct map at `address`, which is aligned to 4 KiB;
     // the items fit them, nothing else references them and the image forms
-    // this slice once. Zero bytes are a valid slot, free at generation 0, a valid
-    // entry of a capability table and a valid row of a region table, all of the C
-    // layout. The pages belong to no allocation of the Rust program, so the pointer
-    // needs the provenance of none.
+    // this slice once. Zero bytes are a valid slot, free at generation 0, and a
+    // valid entry of a capability table, both of the C layout. The pages belong
+    // to no allocation of the Rust program, so the pointer needs the provenance
+    // of none.
     unsafe { slice::from_raw_parts_mut(ptr::with_exposed_provenance_mut(address as usize), count) }
 }
 
@@ -196,7 +196,7 @@ fn slots<T>(range: PhysRange, count: u32) -> &'static mut [T] {
 ///
 /// # Panics
 ///
-/// Panics as [`slots`] and `object_table::stop` do.
+/// Panics as [`slots`], `root::region_rows` and `object_table::stop` do.
 #[inline(never)]
 fn kernel_root(
     asids: Asids,
@@ -217,7 +217,11 @@ fn kernel_root(
     ] = carved.ranges;
     let entries = record.processes * record.capability_slots;
     let entries = slots::<CapabilityEntry>(tables, entries);
-    let rows = slots::<Row>(rows, record.processes * record.vm_regions);
+    let count = record.processes * record.vm_regions;
+    // SAFETY: `el0::boot_with` turned the MMU on with the direct map and carved the
+    // object storage, zeroed. Nothing else uses the pages of the region tables, and
+    // the image calls this function once.
+    let rows = unsafe { root::region_rows(rows, count) };
     let Ok(tables) = Tables::new(capacities, entries) else {
         panic!("object storage rejected")
     };

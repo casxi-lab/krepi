@@ -489,6 +489,31 @@ unsafe fn frame_metadata(range: PhysRange) -> &'static mut [u32] {
     unsafe { slice::from_raw_parts_mut(ptr::with_exposed_provenance_mut(address as usize), count) }
 }
 
+/// The `count` rows of the region tables of the kernel root, from the start of
+/// `range` on, formed through the direct map.
+///
+/// # Panics
+///
+/// Panics with `region rows unmapped` when `range` has no room for them or the
+/// direct map lacks it.
+///
+/// # Safety
+///
+/// The MMU is on with the direct map, which maps `range` `ReadWrite`; `range`
+/// is whole pages, which the page ownership table holds for the region tables,
+/// zeroed; nothing else uses them, and the function is called once for them.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+pub unsafe fn region_rows(range: PhysRange, count: u32) -> &'static mut [vm::Row] {
+    let count = count as usize;
+    let fits = (count * size_of::<vm::Row>()) as u64 <= range.size();
+    let address = direct_address(range).filter(|_| fits);
+    let address = address.unwrap_or_else(|| panic!("region rows unmapped"));
+    // SAFETY: as in `frame_metadata`, but that the rows, by the check above, may
+    // fill only the start of the range; a page is aligned to more than a row
+    // needs, and a row of zeros is valid, in the layout of C.
+    unsafe { slice::from_raw_parts_mut(ptr::with_exposed_provenance_mut(address as usize), count) }
+}
+
 /// The arguments of the boot of the root of `plan` at the time `now`, with its
 /// private pages from `private` and the bundle from `bundle`, both physical;
 /// the root's limit of committed VM pages is `root_vm_pages` of `config`.
