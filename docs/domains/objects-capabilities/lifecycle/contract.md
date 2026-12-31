@@ -38,7 +38,12 @@ observable behaviour that these rules serve, with its evidence, is in the
   [objects](../objects/contract.md#object-kinds-and-pools) component and
   its one thread, an object of the thread pool, which the creation
   component creates together. A process has one thread in release 0.1, so
-  "the thread of P" names one thread.
+  "the thread of P" names one thread. The process slot does not name the
+  thread. An entry finds the thread of a process by the process that each
+  thread slot records
+  ([state fields](../creation/contract.md#state-fields)), which for a
+  process that is not reaped exactly one thread slot does; it does not go
+  by the owner of the thread slot, which the children of one process share.
 - **Owner.** The owner of a process, a field of its slot that the objects
   component keeps: the process that created it, or the kernel domain for
   the root; it never changes
@@ -81,7 +86,9 @@ observable behaviour that these rules serve, with its evidence, is in the
   destruction stands: the phase, the cursor in a pool, the progress of the
   teardown of its table, and the sub-step of the reclamation of its address
   space with whether its plan has been given
-  ([Destruction](#destruction)).
+  ([Destruction](#destruction)). A process has a progress only while it is
+  Dying: phase 0 writes the start of phase 1, and the step of phase 8
+  empties it. Phase 8 is the name of that step, which no progress holds.
 - **Working process.** The process whose destruction a step of a kill
   advances: the target of the kill, or, while the target destroys its
   children, one of its descendants ([Children](#children)).
@@ -507,7 +514,11 @@ no work in the background.
   finds the committed chain empty completes the revocation, and the
   progress becomes 6d in its write set. With no plan in flight,
   `acknowledge` is `InvalidState`, a call that no composer makes, which
-  changes nothing.
+  changes nothing. A plan of 6a or 6b is in flight while the progress holds
+  that it has been given, and a zero plan of 6c while the VM head of the
+  working process holds its cursor; this page calls both a plan in flight.
+  None is in flight between two transitions, since a step runs with its
+  plans in one.
 - **Within W.** Every transaction of a destruction stays within $W$ = 64
   items of the objects contract; the largest, 54, is a step of the teardown
   that deletes the live reply capability.
@@ -953,6 +964,13 @@ the release follows the drains of its step, which have committed; and
   `ledger::cpu_time`.
 - `watch` makes two lookups, compares the notification with at most
   `WATCH_SLOTS` registrations and writes one, or makes one signal.
+- Finding the thread of a process reads at most the thread capacity slots
+  of the thread pool each time, beside the bounds above: the thread of the
+  process for a phase 0, a step of phase 3, a `query` or a reap, for the
+  reap of a dead child in phase 7 also the thread of its dying owner, and,
+  for each capability that a step of a pending revocation removes in phase
+  5, at most `REVOKE_BATCH` of them, the thread of the process whose table
+  held it.
 - **The long operation.** The destruction of a process is the only long
   operation of this page, and `kill` the only entry that advances it after
   phase 0. Its preemption points are between two steps, and its progress
