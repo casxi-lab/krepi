@@ -30,10 +30,11 @@ Seven properties of the entries of the component, beside the order of its errors
 The statements take the invariants of the component as their premise. `DestructionCompletes`, and
 `WritesWithin` for the entries that end waits, take `State.PartsHold` besides, and say so where they
 do. The expected values are written from the contract. The definitions below read a state, but for
-`signalAll`, `afterPlans`, `killAndSettle`, `killsFrom` and `drainedBefore`, which repeat calls of
-`State.signal`, `acknowledge`, `kill` and `State.drain`: a defect of one of these four shows on both
-sides of a statement that uses it. `stepWithin` takes the tables of phase 5 from the step of the
-capabilities component.
+`signalAll`, which repeats the `signal` of the waits component, `afterPlans`, `killAndSettle` and
+`killsFrom`, which repeat calls of `acknowledge` and `kill`, and `drainedBefore` and
+`ReclaimInOrder`, which repeat `State.drain` and `State.drainStep`: a defect of one of these shows
+on both sides of a statement that uses it. `stepWithin` takes the tables of phase 5 from the step
+of the capabilities component.
 -/
 
 @[expose] public section
@@ -111,9 +112,11 @@ positions. -/
 def liveRegistrations (s : State) (r : Record) : List Registration :=
   (r.watches.filterMap id).filter fun w => named s .notification w.notification
 
-/-- The state after one signal for each of the registrations, one after the other. -/
+/-- The state after one signal for each of the registrations, one after the other: a `signal` of
+the waits component by the kernel, and the thread that it completes ready. -/
 def signalAll (s : State) (l : List Registration) : Except Error State :=
-  l.foldlM (fun s w => s.signal w.notification w.bits) s
+  l.foldlM (fun s w =>
+    (s.afterCompletion (s.waits.signal (.reference w.notification) w.bits)).map (·.1)) s
 
 /-- The state in which the process of slot `i` has no registration. -/
 def unwatched (s : State) (i : Nat) : State :=
@@ -161,7 +164,7 @@ def DeathSignalledOnce : Prop :=
     | .watch c process notification bits =>
       if (s.recordAt (objectOf s c.process process).slot.toNat).state = .alive then
         nothingSignalled s s' none
-      else s.signal (objectOf s c.process notification) bits = .ok s'
+      else signalAll s [⟨objectOf s c.process notification, bits⟩] = .ok s'
     | _ => (∀ i < s.table.capacity .process, (s.recordAt i).state = .alive →
         (s'.recordAt i).state = .alive) → nothingSignalled s s' none
 
@@ -235,16 +238,17 @@ def waitersAt (s : State) (k : Nat) : Nat :=
 
 /-- The endpoints that the process of slot `i` owns, by slot. -/
 def ownEndpoints (s : State) (i : Nat) : List Nat :=
-  (List.range (s.table.capacity .endpoint)).filter (s.ownedBy (s.processRef i) .endpoint)
+  (List.range (s.table.capacity .endpoint)).filter (s.owns (s.processRef i) .endpoint)
 
 /-- The endpoints that others own and whose bound thread is that of the process of slot `i`. -/
 def boundEndpoints (s : State) (i : Nat) : List Nat :=
   (List.range (s.table.capacity .endpoint)).filter fun k =>
-    (s.threadOf (s.processRef i)).any fun t => s.boundElsewhere (s.processRef i) (s.threadRef t) k
+    s.occupied .endpoint k && !s.owns (s.processRef i) .endpoint k &&
+      (s.threadOf (s.processRef i)).any fun t => (s.ipc.endpointAt k).bound == s.threadRef t
 
 /-- The notifications that the process of slot `i` owns. -/
 def ownNotifications (s : State) (i : Nat) : List Nat :=
-  (List.range (s.table.capacity .notification)).filter (s.ownedBy (s.processRef i) .notification)
+  (List.range (s.table.capacity .notification)).filter (s.owns (s.processRef i) .notification)
 
 /-- The steps of the pending revocations that the teardown of the table of the process of slot `i`
 meets: for each entry that is marked, one for every 4 capabilities below it, and at least one. -/
@@ -370,7 +374,7 @@ def ChildrenInOrder : Prop :=
     ∀ o < s.table.capacity .process, staysIn s s' .process o →
       let rest := (s.childrenAt o).filter (s'.occupied .process ·)
       if e = .init then s'.childrenAt o = s.childrenAt o ∨
-        ∃ j, s.occupied .process j = false ∧ s'.ownedBy (s.processRef o) .process j = true ∧
+        ∃ j, s.occupied .process j = false ∧ s'.owns (s.processRef o) .process j = true ∧
           s'.childrenAt o = s.childrenAt o ++ [j]
       else s'.childrenAt o = rest) ∧
   ∀ (s s' : State) (target : ObjectRef) (now : UInt64) (step : Step), s.Holds → s.Quiet →
@@ -406,8 +410,8 @@ dying process of slot `w` in phase 2 or 4, keeps the order of the scan (`Destruc
 lower slot holds an object that the process owns, every other slot of the pool stays occupied or
 free as it was, and the cursor stands at the next slot. -/
 def releasedInOrder (s s' : State) (w : Nat) (q : Pool) (k : Nat) : Prop :=
-  s.ownedBy (s.processRef w) q k = true ∧
-    (∀ j < k, s.ownedBy (s.processRef w) q j = false) ∧
+  s.owns (s.processRef w) q k = true ∧
+    (∀ j < k, s.owns (s.processRef w) q j = false) ∧
     (∀ j < s.table.capacity q, j ≠ k → s'.occupied q j = s.occupied q j) ∧
     cursorOf (s'.recordAt w) (s.recordAt w).stage = k + 1
 
@@ -425,7 +429,7 @@ def drainedBefore (s1 s' : State) (target : Waits.DrainTarget) : Prop :=
 - A frame leaves the chain of a process only by `acknowledge` in 6c, the first of its chain, after
   the acknowledgements of the release of its ASID and of the reset of its tables; the address space
   of a process changes only in 6d, when it holds no frame and its usages of committed and loaded
-  pages are 0, and then its ASID is free at the same generation.
+  pages are 0, and then its ASID is free at the same generation and every other one is as it was.
 - A step of phase 2 releases an endpoint only when `ipc::drain_step` has given `drained`, and after
   `waits::drain` with its bound thread has given none; a step of phase 4 releases a notification
   only after `waits::drain` has given none. So the threads that these calls end wait no more.
@@ -444,7 +448,7 @@ def ReclaimInOrder : Prop :=
           (g = 9 ∧ g' = 10) ∧ s.pool.chainAt i = [] ∧ s.usageAt i .committedPages = 0 ∧
             s.usageAt i .loadedPages = 0 ∧ s'.addressSpaces.getD i none = none ∧
             ∀ x ∈ s.addressSpaces.getD i none,
-              s'.asids[x.asid - 1]? = some ⟨false, x.generation⟩)) ∧
+              s'.asids = s.asids.set (x.asid - 1) ⟨false, x.generation⟩)) ∧
   ∀ (s s' : State) (target : ObjectRef) (now : UInt64) (step : Step), s.Holds → s.Quiet →
     s.destroyStep target now false = .ok (s', step) →
       let w := s.workerOf target
@@ -456,6 +460,7 @@ def ReclaimInOrder : Prop :=
         (g = 2 → ∀ k < s.table.capacity .endpoint, s.occupied .endpoint k = true →
           s'.occupied .endpoint k = false → releasedInOrder s s' w .endpoint k ∧
             ∃ s1 bound, s.drainStep (s.refAt .endpoint k) now = .ok (s1, .drained bound) ∧
+              (s.ipc.drainStep (s.refAt .endpoint k) now).map (·.2) = .ok (.drained bound) ∧
               drainedBefore s1 s' (.endpoint (s.refAt .endpoint k) bound)) ∧
         (g = 4 → ∀ k < s.table.capacity .notification, s.occupied .notification k = true →
           s'.occupied .notification k = false → releasedInOrder s s' w .notification k ∧
@@ -493,27 +498,39 @@ def slotsReaped (s s' : State) (i t : Nat) : Prop :=
     s'.asids = s.asids ∧ s'.pool.stack = s.pool.stack ∧ s'.contents = s.contents ∧
     s'.caps.tables = s.caps.tables
 
-/-- What a call that ends waits may do to the thread of slot `u`, whose process it does not end: no
-wait begins, and one that goes on is the wait from before; the two copies of its wait record agree;
-the thread is ready when its wait or its pause has ended, and otherwise keeps its scheduling state;
-its saved context stays, and so do its result registers unless its wait has ended; the generation of
-its replies rises by 1 when its delivered call ends, and otherwise stays (the IPC contract,
-`Replies`, After the end of a call); and its pause ends exactly when the capability in the table of
-its own process that the pause names is deleted. -/
+/-- What a call that ends waits may do to the thread of slot `u`, whose process it does not end:
+
+- no wait and no pause begins, and of its wait record nothing else changes but its links in the
+  queues; so the generation stays, by which a later completion is refused. The two copies of the
+  record agree;
+- the thread is ready when its wait or its pause has ended, and otherwise keeps its scheduling
+  state. Its saved context stays;
+- while no wait of it ends, its result registers, the sources registered in its wait set and its
+  reply record stay, but for the call that it serves. When its wait ends it has no call, and the
+  generation of its replies rises by 1 if the call was delivered (the IPC contract, `Replies`, After
+  the end of a call);
+- it serves the call that it served, unless that call has ended;
+- its pause ends exactly when the capability in the table of its own process that the pause names is
+  deleted. -/
 def threadWithin (s s' : State) (u : Nat) : Prop :=
   let w := s.waits.waitAt u
   let w' := s'.waits.waitAt u
   let r := s.ipc.replyAt u
   let r' := s'.ipc.replyAt u
-  (w'.kind = .none ∨ w'.kind = w.kind ∧ w'.source = w.source ∧ w'.entries = w.entries ∧
-      w'.generation = w.generation ∧ w'.deadline = w.deadline) ∧
+  ((w'.kind = .none ∨ w'.kind = w.kind) ∧ (w.pause = none → w'.pause = none) ∧
+      { w' with kind := w.kind, pause := w.pause, queue := w.queue, direct := w.direct
+                deadlines := w.deadlines } = w) ∧
     s'.ipc.waitAt u = s'.waits.ipcWait u ∧
     (s'.ipc.threadAt u).run = (if w'.kind = w.kind ∧ w'.pause = w.pause then (s.ipc.threadAt u).run
       else .ready) ∧
     (s'.waits.threadAt u).context = (s.waits.threadAt u).context ∧
-    (w'.kind = w.kind → (s'.waits.threadAt u).results = (s.waits.threadAt u).results) ∧
-    r'.generation = (if r.call = .delivered ∧ r'.call = .none then r.generation + 1
-      else r.generation) ∧
+    (if w'.kind = w.kind then (s'.waits.threadAt u).results = (s.waits.threadAt u).results ∧
+        (∀ i < Waits.WAIT_SET_SOURCES, (s'.waits.registrationAt u i).map (·.source) =
+          (s.waits.registrationAt u i).map (·.source)) ∧
+        { r' with serving := r.serving } = r
+      else r'.call = .none ∧
+        r'.generation = if r.call = .delivered then r.generation + 1 else r.generation) ∧
+    r'.serving = r.serving.filter (fun c => (s'.ipc.replyAt c).call == .delivered) ∧
     ∀ e ∈ w.pause,
       (s.homeAt u).any (fun p => p.slot == e.process && p.generation == e.epoch) = true →
       if s.caps.state.live e = true ∧ s'.caps.state.live e = false then w'.pause = none

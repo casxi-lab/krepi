@@ -21,7 +21,8 @@ are no invariants of this one. `State.PartsHold` joins them into one premise, by
 - `State.RecordsAligned`: the two copies of the wait record of each thread agree;
 - `State.NoneThroughMarked`: no pending wait goes through the subtree of a pending revocation;
 - `State.WaitEntriesHeld`: the capabilities through which a thread waits on a notification or on its
-  wait set are live, in the table of its own process, and to the object that it waits on;
+  wait set are live, in the table of its own process, and to the object that it waits on, which is
+  there;
 - `State.DispatchOwned`: the owner of the context of the present dispatch is a live thread.
 
 **What is not said.** That the entries of this component keep `State.PartsHold` is stated nowhere
@@ -77,17 +78,18 @@ abbrev State.NoneThroughMarked (s : State) : Prop :=
     (s.caps.state.deref? e).all (fun x => !s.caps.state.markedAncestor x.path) = true
 
 /-- Whether the reference `e` names a live capability of the kind `kind` to `object` in the table of
-the process of thread slot `t`. -/
+the process of thread slot `t`, and `object` is there. -/
 def State.entryHeld (s : State) (t : Nat) (e : EntryRef) (kind : Kind) (object : ObjectRef) :
     Bool :=
-  s.caps.state.live e &&
+  Waits.isOk (s.table.resolve object kind) && s.caps.state.live e &&
     (s.homeAt t).any (fun p => p.slot == e.process && p.generation == e.epoch) &&
     (s.caps.state.deref? e).any fun x => x.kind == kind && x.object == object
 
 /-- **The entries of the waits are held.** A thread that waits on a notification waits through a
 live capability of its own process to that notification, and the registrations of one that waits on
-its wait set are of live capabilities of its own process to their sources. For a call and for a
-receive `State.CallsHold` says it. -/
+its wait set are of live capabilities of its own process to their sources. The object of each is
+there: it is released only when no thread waits on it (the waits contract, `Revocation and
+release`). For a call and for a receive `State.CallsHold` says it. -/
 abbrev State.WaitEntriesHeld (s : State) : Prop :=
   ∀ t < s.table.capacity .thread,
     ((s.waits.waitAt t).kind = .notification → ∀ n ∈ (s.waits.waitAt t).source,

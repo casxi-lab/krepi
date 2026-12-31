@@ -59,6 +59,11 @@ open Krepi.Spec.Objects (Item ObjectRef Owner Pool)
 /-- Whether slot `i` of pool `q` holds an object. -/
 def State.occupied (s : State) (q : Pool) (i : Nat) : Bool := (s.ownerAt q i).isSome
 
+/-- Whether the object table records the process `p` as the owner of the object in slot `i` of the
+pool `q`. It is written apart from the predicate of the entries, for the statements about them. -/
+def State.owns (s : State) (p : ObjectRef) (q : Pool) (i : Nat) : Bool :=
+  s.ownerAt q i == some (.process p)
+
 /-- The stage at which a progress stands: 1 to 5 for the phases 1 to 5, 6 to 9 for the sub-steps 6a
 to 6d, and 10 for phase 7. -/
 def Progress.stage : Progress → Nat
@@ -216,7 +221,7 @@ def State.linked (s : State) (i : Nat) : Bool :=
   let children := s.childrenAt i
   decide children.Nodup &&
     (List.range (s.table.capacity .process)).all (fun j =>
-      children.contains j == s.ownedBy (s.processRef i) .process j) &&
+      children.contains j == s.owns (s.processRef i) .process j) &&
     children.map (s.recordAt · |>.previousSibling) == (none :: children.map some).dropLast &&
     children.getLast? == r.lastChild &&
     r.lastChild.all (fun j => (s.recordAt j).nextSibling.isNone) &&
@@ -350,11 +355,11 @@ binds its thread is drained; and a passed slot of its table is not filled. -/
 abbrev State.scansSwept (s : State) (i : Nat) : Prop :=
   let p := s.processRef i
   let r := s.recordAt i
-  (∀ k < s.table.capacity .endpoint, r.passed 2 k = true → s.ownedBy p .endpoint k = false) ∧
+  (∀ k < s.table.capacity .endpoint, r.passed 2 k = true → s.owns p .endpoint k = false) ∧
     (∀ k < s.table.capacity .endpoint, r.passed 3 k = true → s.occupied .endpoint k = true →
       ∀ t ∈ s.threadOf p, (s.ipc.endpointAt k).bound = s.threadRef t → s.drainedAt k = true) ∧
     (∀ k < s.table.capacity .notification, r.passed 4 k = true →
-      s.ownedBy p .notification k = false) ∧
+      s.owns p .notification k = false) ∧
     ∀ j < s.caps.state.slots, r.passed 5 j = true → (s.caps.state.view p j).filled = false
 
 /-- Whether what the later stages have ended is gone: from 6a on the thread of the process serves no

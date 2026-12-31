@@ -54,6 +54,9 @@ def Abstracts (c : Creation.Core) (s : State) : Prop :=
 
 - the new thread is ready, with the context of its first instruction and of its stack, and its other
   fields are those of a slot that nothing has used;
+- the new process has the record of a new process but for its links, so no registration of a
+  notification, and a new space with one table, whose private pages are all taken; and no page
+  changes its content;
 - the staging record of the creator is empty;
 - every other thread keeps its fields; every other process keeps its record but for the links, its
   space and its frames; and the endpoints, the notifications, the deadlines, the bounds of the
@@ -61,6 +64,9 @@ def Abstracts (c : Creation.Core) (s : State) : Prop :=
 def startsAlone (s s' : State) (a : Commit) (o i t : Nat) : Prop :=
   s'.ipc.threadAt t = { Ipc.ThreadSlot.fresh with run := .ready } ∧
     s'.waits.threadAt t = { Waits.ThreadSlot.fresh with context := .new a.entry a.stack } ∧
+    unchained (s'.recordAt i) = .new ∧
+    s'.spaceAt i = { Vm.Space.empty with tables := 1 } ∧
+    s'.contents = s.contents ∧
     s'.staged = s.staged.set o false ∧
     (∀ u, u ≠ t → s'.ipc.threadAt u = s.ipc.threadAt u ∧
       s'.waits.threadAt u = s.waits.threadAt u) ∧
