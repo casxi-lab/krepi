@@ -131,7 +131,10 @@ def State.cancel (s : State) (t : Nat) : Except Error State := do
   pure (s.afterWaits w t)
 
 /-- The state after an entry of the waits component that gives `r`, its state and the
-thread to make ready, if any, by its slot. -/
+thread to make ready, if any, by its slot. Here `none` says that the record of no thread
+changed, so none is written into the IPC component. An end of a wait with `Revoked`, whose
+thread is paused, or with `Cancelled`, whose thread never runs again, gives `none` as well
+although a record changed: it takes `State.afterWaits`. -/
 def State.afterCompletion (s : State)
     (r : Except Waits.WaitsError (Waits.State × Option ObjectRef)) :
     Except Error (State × Option Nat) := do
