@@ -459,9 +459,10 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
 /// armed, goes to the core, which halts. An entry of `release` goes to the core as
 /// well, and the release that [`HOLD`] chose is noted first by [`Release::enter`].
 fn serve_memory(context: &mut Context, vector: u64, esr: u64, far: u64) -> bool {
+    let (faults, release) = (&raw mut FAULTS, &raw mut HELD_UP);
     // SAFETY: only the boot CPU runs, with every exception masked in the kernel, and
     // only this function, which none of its callees calls, uses the two statics.
-    let (faults, release) = unsafe { (&mut *(&raw mut FAULTS), &mut *(&raw mut HELD_UP)) };
+    let (faults, release) = unsafe { (&mut *faults, &mut *release) };
     if let Some(next) = faults.take(vector, esr, far, context.elr, context.x[30]) {
         context.elr = next;
         return true;
