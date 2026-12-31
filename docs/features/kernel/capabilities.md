@@ -421,8 +421,8 @@ the thread, which has the count 1.
 - **Sources.** A test that reads the sources holds that no module of the
   core but `objects` and `capabilities` names the words of an entry or the
   functions that replace a copy or a count, but for the copy of a quota record,
-  which `creation` replaces, and that none hides such a name behind a rename, a
-  qualified path or a macro.
+  which `creation` and `vm` replace, and that none hides such a name behind a
+  rename, a qualified path or a macro.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   three compile-fail cases below `kernel/compile-fail/`: a struct literal of
   `Tables` and one of `Entry` outside the module, which their private

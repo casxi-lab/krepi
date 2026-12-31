@@ -1,5 +1,7 @@
 ---
-features: none
+features:
+  - krepi.kernel.private-memory
+  - krepi.kernel.kernel-memory
 ---
 
 # VM requirements
@@ -10,8 +12,10 @@ regions of each process, the commit, decommit and protection of their
 pages, the two-phase release of a region and the revocation of the pages
 of a destroyed process, the VM part of the capacity record and the page
 pool, and the limits of commits. The rules that its code and tests follow
-are in the [contract](contract.md). No feature document covers the
-component, so the metadata lists none.
+are in the [contract](contract.md). The feature document
+[Private memory](../../../features/kernel/private-memory.md) describes the
+five operations and the state behind them, and
+[Kernel memory](../../../features/kernel/kernel-memory.md) the page pool.
 
 ## Sources
 
@@ -80,9 +84,10 @@ beyond, overlapping reserves, a reserve at 0 in a window with gaps, and a
 region table filled to its last row and one beyond give the results of the
 contract, and the frozen vectors of bounds and region capacity hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex1](../../../features/kernel/private-memory.md#ex1-a-region-goes-into-the-lowest-gap-that-fits)
 - **Entry points.** `vm::reserve` and `Regions::new`, with the constants
-  `vm::VM_START`, `VM_END` and `MAX_REGIONS` (planned).
+  `vm::VM_START`, `VM_END` and `MAX_REGIONS`.
 - **Contract.** [VM window and regions](contract.md#vm-window-and-regions).
 - **Specification.** [VM-R01](specification.md#vm-r01).
 - **Proof path.** The planned target [`vm`](proof.md#vm).
@@ -102,8 +107,9 @@ commit at the same addresses and get distinct frames, a commit of 512 pages
 succeeds and one of 513 is refused, and the frozen vector of isolated
 zeroed regions holds.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `vm::commit` and `vm::acknowledge` (planned).
+- **Examples.**
+  [ex2](../../../features/kernel/private-memory.md#ex2-a-commit-maps-zeroed-frames-page-by-page)
+- **Entry points.** `vm::commit` and `vm::acknowledge`.
 - **Contract.** [Commit](contract.md#commit) and
   [Configuration and the page pool](contract.md#configuration-and-the-page-pool).
 - **Specification.** [VM-R02](specification.md#vm-r02).
@@ -128,9 +134,9 @@ at each limit succeed and one page beyond each is refused with its error;
 a commit that breaks two limits gets the error of the earlier; and the
 frozen vectors of quota and exhaustion hold.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `vm::check_config` and `Pool::free`, and `vm::commit`
-  (planned).
+- **Examples.**
+  [ex5](../../../features/kernel/private-memory.md#ex5-a-refused-request-changes-nothing)
+- **Entry points.** `vm::check_config`, `Pool::free` and `vm::commit`.
 - **Contract.** [Quotas](contract.md#quotas),
   [Tables and extents](contract.md#tables-and-extents) and
   [Errors](contract.md#errors).
@@ -151,8 +157,10 @@ a decommit, the frames are in the pool and read zero, the usage is lower by
 the pages, the range can be committed again, and the plans come in the
 order unmap, zero, return for each page.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `vm::decommit` and `vm::acknowledge` (planned).
+- **Examples.** None: the [feature
+  document](../../../features/kernel/private-memory.md) has no example of this
+  requirement.
+- **Entry points.** `vm::decommit` and `vm::acknowledge`.
 - **Contract.** [Decommit](contract.md#decommit) and
   [Acknowledgement and reclamation](contract.md#acknowledgement-and-reclamation).
 - **Specification.** [VM-R04](specification.md#vm-r04).
@@ -173,8 +181,11 @@ read-write again succeeds; an execution from a committed page takes a
 permission fault; the execute bit is refused; and no sequence of operations
 of the property test maps a frame executable or twice.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `vm::mprotect` and `vm::acknowledge` (planned).
+- **Examples.**
+  [ex3](../../../features/kernel/private-memory.md#ex3-an-mprotect-passes-over-the-pages-that-have-the-kind)
+  and
+  [ex5](../../../features/kernel/private-memory.md#ex5-a-refused-request-changes-nothing)
+- **Entry points.** `vm::mprotect` and `vm::acknowledge`.
 - **Contract.** [Protection and W^X](contract.md#protection-and-wx).
 - **Specification.** [VM-R05](specification.md#vm-r05).
 - **Proof path.** The planned target [`vm`](proof.md#vm).
@@ -202,8 +213,9 @@ and a `reserve` that meets it is `Overlap`; and while a host test holds a
 plan without its acknowledgement, the frame of the page is off the pool and
 its page in the usage of the caller.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `vm::release` and `vm::acknowledge` (planned).
+- **Examples.**
+  [ex4](../../../features/kernel/private-memory.md#ex4-a-release-of-130-pages-takes-three-calls)
+- **Entry points.** `vm::release` and `vm::acknowledge`.
 - **Contract.** [Two-phase release](contract.md#two-phase-release) and
   [Acknowledgement and reclamation](contract.md#acknowledgement-and-reclamation).
 - **Specification.** [VM-R06](specification.md#vm-r06).
@@ -229,9 +241,10 @@ committed and loaded frames and a pending release is revoked to no frame
 and usages of 0 in the number of steps of the contract, while another
 process keeps its bytes; and the frozen vector of a faulted owner holds.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `Pool::take`, and `vm::revoke_step` and `vm::acknowledge`
-  (planned).
+- **Examples.** None: the [feature
+  document](../../../features/kernel/private-memory.md) has no example of this
+  requirement.
+- **Entry points.** `Pool::take`, `vm::revoke_step` and `vm::acknowledge`.
 - **Contract.** [Revocation at process destruction](contract.md#revocation-at-process-destruction).
 - **Specification.** [VM-R07](specification.md#vm-r07).
 - **Proof path.** The planned target [`vm`](proof.md#vm).
@@ -281,7 +294,9 @@ step, every frame with one holder and at most one mapping, every free frame
 zero, and the bytes of a process unchanged by the operations of another;
 and the frozen vectors of isolation hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the [feature
+  document](../../../features/kernel/private-memory.md) has no example of this
+  requirement.
 - **Entry points.** Every write entry of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Configuration and the page pool](contract.md#configuration-and-the-page-pool),
@@ -296,19 +311,24 @@ and the frozen vectors of isolation hold.
 
 ### VM-R10
 
-**No change on failure.** Every error of the component leaves the kernel
-state as it was: a refused operation writes nothing, gives no plan, takes
-no frame and changes no table, and no refusal is counted. The errors follow
-the order of the security model: the form of the arguments, the region that
-the address names, the execute bit, object state, the caller's quota,
-shared capacity. The criterion: for each error of the contract, a call that
-gives it leaves every field compared before and after unchanged; for each
-pair of consecutive checks whose errors differ and that one call can break
-together, in a state that the kernel reaches or that the test builds, a
-call that breaks both gets the error of the earlier; and the frozen vectors
-of refusals hold.
+**No change on failure.** Every refusal of the component, and every failure
+at a fault-injection point of a test build, leaves the kernel state as it
+was: a refused operation writes nothing, gives no plan, takes no frame and
+changes no table, and no refusal is counted. Outside such a point, an
+operation that has passed its checks cannot fail: its takes and its first
+plan follow its write-back, and the checks exclude an error there; its caller
+must pass the VM head, the rows, the tables, the base and the physical width of
+the process. The errors follow the order of the security model: the form of the
+arguments, the region that the address names, the execute bit, object state,
+the caller's quota, shared capacity. The criterion: for each error of the
+contract, a call that gives it leaves every field compared before and
+after unchanged; for each pair of consecutive checks whose errors differ
+and that one call can break together, in a state that the kernel reaches
+or that the test builds, a call that breaks both gets the error of the
+earlier; and the frozen vectors of refusals hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.**
+  [ex5](../../../features/kernel/private-memory.md#ex5-a-refused-request-changes-nothing)
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and

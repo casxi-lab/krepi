@@ -1,9 +1,11 @@
 //! The host tests of the module `vm`: the checks of the VM part of the
 //! capacity record with the pages of the frame metadata, the constants, the
-//! metadata that the page pool writes, and the takes and the chains against a
-//! model.
+//! metadata that the page pool writes, and the takes, the returns and the chains
+//! against a model; and, on the fixture of `rig`, the five operations, the plans
+//! that a test holds, the revocation and the write sets.
 //!
 //! Feature: krepi.kernel.kernel-memory
+//! Feature: krepi.kernel.private-memory
 //!
 //! The expected values come from the contract, from the witnesses of the
 //! specification and from the model, never from an earlier run.
@@ -13,14 +15,25 @@ extern crate std;
 use super::pool::{FREE, LOADED, NONE};
 use super::*;
 use crate::objects::{
-    Audit, AuditCounts, Capacities, FaultPoint, ObjectOwner, ObjectRef, ObjectSlot, ObjectTable,
-    Pool as ObjectPool, ProcessSlot, Storage, WriteKey, WriteSet, validate_capacities,
+    AllocClass, Audit, AuditCounts, Capacities, FaultPoint, Limits, ObjectOwner, ObjectRef,
+    ObjectSlot, ObjectTable, Pool as ObjectPool, ProcessSlot, Storage, WriteKey, WriteSet,
+    validate_capacities,
 };
 use std::vec::Vec;
 
 mod config;
+mod limits;
 mod model;
+mod plans;
 mod pool;
+mod random;
+mod refusals;
+mod release;
+mod revocation;
+mod rig;
+mod states;
+mod vectors;
+mod write_sets;
 
 /// A page in bytes, as the tests count them.
 const PAGE: u64 = 0x1000;

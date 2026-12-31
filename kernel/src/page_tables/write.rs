@@ -196,8 +196,6 @@ impl<const N: usize, const UPPER: bool> Tables<N, UPPER> {
     /// Removes the page leaf of `va` and gives its physical page; the
     /// tables under the leaf stay in use. The plan clears the leaf and
     /// invalidates the translation of `va`.
-    // Called by the module vm of the core, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn unmap_page(
         &mut self,
         va: u64,

@@ -392,7 +392,7 @@ components name, find the results in the result registers.
   [objects](../../objects-capabilities/objects/requirements.md) component
   and to the components of creation and of the lifecycle of processes; the
   image windows, the VM windows, the loading of images and the wait records
-  to the components of loading and of waits, and to that of VM (planned). The
+  to the components of loading and of waits, and to that of VM. The
   frozen
   vectors that assert those states are inputs of those components, and the
   [contract](contract.md#legacy-test-vectors) gives them no case.

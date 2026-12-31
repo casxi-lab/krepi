@@ -11,15 +11,13 @@ The proof path of the `vm` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `vm` holds five of the thirteen roots,
-`check_config` and the four of `Pool`; the other eight do not exist yet, so the
+and what no theorem states. The module `vm` holds the thirteen roots. The
 target is registered in `verification/targets.json` in the state `planned`,
 with its name, module, description and roots alone ([proof
 targets](../../../formal-verification.md#proof-targets)). Its obligations, its
 mutants and the lists of the functions that it proves and reaches are
-registered once the code exists, as this page plans them; until then the target
-is extracted and type-checked only when a run names it, and a run that names it
-fails, since eight of its roots do not exist.
+registered with its proofs, as this page plans them; until then the target is
+extracted and type-checked only when a run names it.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it meets and its specification tests, 150 in
@@ -42,7 +40,7 @@ theorems take the invariants that they need as hypotheses
 | --- | --- |
 | Name | `vm`, in the state `planned` |
 | Module | `Vm`, the namespace of the generated definitions |
-| Feature | None yet: no feature document covers the component; [`krepi.kernel.kernel-memory`](../../../features/kernel/kernel-memory.md) describes the page pool |
+| Feature | `krepi.kernel.private-memory`, [private memory](../../../features/kernel/private-memory.md); [`krepi.kernel.kernel-memory`](../../../features/kernel/kernel-memory.md) describes the page pool |
 | Entries | The 12 rows of functions of the [entry table](contract.md#entry-points), lines 138 to 149 of the contract, with the constants of line 137: one target, not split, since the rows are at most 12; the row of the adapter, line 150, is excluded, since it is `unsafe` code of the architecture crate ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | The 13 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -50,7 +48,7 @@ theorems take the invariants that they need as hypotheses
 The roots are the full paths of the functions that the rows of the entry table
 name, in the crate `krepi_kernel` of the root package and its module `vm`
 ([extractability](contract.md#extractability)): its `start_from`. The constants
-of line 137 and the value types `Config`, `Pool`, `Regions`, `Step` and
+of line 137 and the value types `Config`, `Pool`, `Regions`, `Row`, `Step` and
 `FramePlan` are not roots: the extraction reaches them through the functions
 that use them.
 
@@ -82,18 +80,18 @@ that the function returns. The mutants below name the theorem that each must
 fail as the refinement theorem of a function; the registration gives each
 theorem its Lean name. The parts of the relation that this component settles:
 
-- **The rows.** A region table of the code is a set of rows in use, the number
-  of the first and the rows with their neighbours; that of the specification is
-  a list. The relation is that the walk from the first row along the links
-  gives the list, each row once, that the links in the other direction agree,
-  and that the rows in use are those of the walk. A row has a number in the
-  code alone. That a new region takes the lowest free row ([VM window and
-  regions](contract.md#vm-window-and-regions), Rows) is therefore stated by the
-  refinement theorem of `reserve` itself, beside the relation, and by no
-  statement of the specification ([limits](specification.md#limits)). The items
-  of a write set are its as well: a `reserve` and the end of a release stage
-  the neighbours of their row, at most the numbers of [check and
-  execute](contract.md#check-and-execute).
+- **The rows.** In the code a region table is the rows with their neighbours,
+  and the VM head beside it holds the set of the rows in use and the number of
+  the first; in the specification both are one list. The relation is that the
+  walk from the first row along the links gives the list, each row once, that
+  the links in the other direction agree, and that the rows in use are those of
+  the walk. A row has a number in the code alone. That a new region takes the
+  lowest free row ([VM window and regions](contract.md#vm-window-and-regions),
+  Rows) is therefore stated by the refinement theorem of `reserve` itself,
+  beside the relation, and by no statement of the specification
+  ([limits](specification.md#limits)). The items of a write set are its as
+  well: a `reserve` and the end of a release stage the neighbours of their row,
+  at most the numbers of [check and execute](contract.md#check-and-execute).
 - **The chains and the free stack.** The metadata of the frames links the free
   stack in one direction and each committed chain in both, with the kind of
   each frame that a process holds; the relation is that the walks from the top
@@ -160,7 +158,7 @@ names by it.
 | `State.PendingSwept`: a release has left no page behind it | `release` (`ReleasePendingSwept`) | `<Entry>PendingSwept` | `release` and `acknowledge`, which look only at the pages after the progress |
 | `State.CursorSettled`: a cursor names a plan that the state admits | Each operation and `revoke_step` (`<Entry>CursorSettled`) | `acknowledge` (`AcknowledgeCursorSettled`); the steps of other components (`OtherCursorSettled`) | `acknowledge`, which finds the row, the frame and the page of the cursor and refuses only a VM head without a plan |
 | `Represents`: the table set of the process stands for its space, and is well-formed at the `base` and `bits` of its segment | The creation of the process, whose empty tables `OthersKeepTables` starts from; that its own plans, the copy of the lower kernel set and the maps of the image, lead to such a set is a rule of that component | `PlansApply` and `OthersKeepTables`, with the premises of the [page-tables proof path](../page-tables/proof.md#premises) | `commit`, `decommit`, `mprotect`, `release` and `acknowledge`, which read the pages with `lookup_page` and form their plans with `map_page` and `unmap_page` |
-| The process of an operation runs, `State.Running`; that of `Pool::take` waits for its private pages, `State.Loading`; and the tables of that of `revoke_step` have been reset, `State.Reset` | The [composers](specification.md#composed): the dispatch, the creation component and the lifecycle component | - | The relation of the tables, which holds of a process whose tables have not been reset; `Pool::take`, whose page is charged; `revoke_step`, which unmaps no page |
+| The process of an operation runs, `State.Running`; that of `Pool::take` waits for its private pages, `State.Loading`; and the tables of that of `revoke_step` have been reset, `State.Reset`. The VM head, the rows and the table set that the composer lends, with the `base` and the `bits` of the set, are those of that process | The [composers](specification.md#composed): the dispatch, the creation component and the lifecycle component | - | The relation of the tables, which holds of a process whose tables have not been reset; `Pool::take`, whose page is charged; `revoke_step`, which unmaps no page |
 | The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables or the VM head of the process since it was given | `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, [open obligations](contract.md#open-obligations); the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan reads the tables as the last one has left them |
 | The storage of the metadata has room for the frames and for the heads of the process slots, and no other holder | The boot wiring, which carves the pages that `Config` gives and forms the slice, an [open obligation](contract.md#open-obligations) | Guard 2 | `Pool::new`, which writes each entry once |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: that of the process, and that of the page pool for a take, a commit and the return of a frame; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Vm.Tokens` |
@@ -190,15 +188,15 @@ Premises that the translation does not show are fixed when the code compiles
 ([rule 6](../../../conventions/provable-subset.md#6-compile-time-guards)), each
 with a compile-fail case below `kernel/compile-fail/` that the `subset` step
 runs ([mechanical
-checks](../../../conventions/provable-subset.md#mechanical-checks)); the case
-of guard 1 comes with the region tables (planned):
+checks](../../../conventions/provable-subset.md#mechanical-checks)):
 
 1. **Private fields of `Regions` and of its rows.** The set of rows in use, the
    first row, the slots and the cursor of a VM head, and the links, the count
    and the phase of a row, are private to the module, so that a region table is
    one that the entries wrote: the creation component receives the empty VM
-   head from `Regions::new` and stages it, and builds no other. The case writes
-   a struct literal of `Regions` in another module and expects `E0451`.
+   head from `Regions::new` and stages it, and builds no other. A case for each
+   of the two types writes a struct literal of it in another module and expects
+   `E0451`.
 2. **Private fields of `Pool`.** The base, the number of the frames, the top
    and the count of the free stack, the number of the process slots and the
    metadata are private, so that a pool is one that `Pool::new` gave and the
@@ -209,11 +207,12 @@ of guard 1 comes with the region tables (planned):
    the formula when the boot wiring carves them and when the boot of the root
    reads its limit; other modules read it and do not build it. The case writes
    a struct literal of the type in another module and expects `E0451`.
-4. **No duplication of `Pool`.** The type is not `Copy` or `Clone`: a copy
-   would give a frame twice. The case derives `Clone` for the type and expects
-   the assertion of rule 6 to fail the build with `E0283`. The kernel root,
-   which holds the pool and, planned, the region tables, has its own guard,
-   that of the [creation proof
+4. **No duplication of `Pool` and `Regions`.** Neither type is `Copy` or
+   `Clone`: a copy of a pool would give a frame twice, and a copy of a VM head
+   would let two cursors of one process diverge. A case for each type derives
+   `Clone` for it and expects the assertion of rule 6 to fail the build with
+   `E0283`. The kernel root, which holds the pool and, planned, the VM heads
+   and the region tables, has its own guard, that of the [creation proof
    path](../../objects-capabilities/creation/proof.md#compile-time-guards).
 
 A `Step` needs no guard: no entry takes one back, so no theorem rests on where
@@ -236,19 +235,18 @@ allowlist ([rules 7 and
 
 ### Cluster and budget
 
-The target reaches functions of three other modules. Those with a specification
-it proves again, on its own generated types and for every input under the
-premises of their proof paths, and lists them in its `proves` with the
-functions that they reach in turn, so it depends on no theorem of another
-target. Which lemmas of their proof sides its proof modules may import, the
-`*Lemmas` modules that hold no registered theorem, is settled when its proofs
-are written.
+The target reaches functions of two other modules. It proves them again, on its
+own generated types and for every input under the premises of their proof paths,
+and lists them in its `proves` with the functions that they reach in turn, so it
+depends on no theorem of another target. Which lemmas of their proof sides its
+proof modules may import, the `*Lemmas` modules that hold no registered
+theorem, is settled when its proofs are written.
 
 | Component | Functions | Proved by |
 | --- | --- | --- |
-| [Objects](../../objects-capabilities/objects/proof.md) | `ObjectTable::resolve`; `QuotaRecord::check`, `charge` and `credit`; `WriteSet::stage` and `commit` | The formal target `objects` |
-| [Page tables](../page-tables/proof.md) | `Tables::lookup_page`, `map_page`, `unmap_page` and `used` | The formal target `page-tables` |
-| [Address space](../address-space/contract.md#table-pools) | `TablePool::segment` | None: its target is planned, without a specification ([unclosed dependencies](#unclosed-dependencies)) |
+| [Objects](../../objects-capabilities/objects/proof.md) | `ObjectTable::resolve`; `QuotaRecord::check`, `usage`, `charge` and `credit`; `WriteSet::stage`, `commit` and `discard` | The formal target `objects` |
+| The same | `WriteSet::record` and `set_record` | The formal target `capabilities` |
+| [Page tables](../page-tables/proof.md) | `descriptor`; `Tables::lookup_page`, `map_page`, `unmap_page` and `used` | The formal target `page-tables` |
 
 The target is registered without any premise of another one
 ([premises](../../../formal-verification.md#premises)). In the other
@@ -279,8 +277,8 @@ Estimates for the budget:
   page-tables components and, for the alignment, those of the loading and
   creation components, with the statement modules of the objects, page-tables
   and loading components, and the builder of the tests of the first. The replay
-  of the 107 cases of the vector file is a separate run of `cargo xtask formal
-  vectors`, once the contract names it beside the file.
+  of the 107 cases of the vector file, which the contract names beside the
+  file, is a separate run of `cargo xtask formal vectors`.
 
 ### Statements of the specification
 
@@ -314,9 +312,7 @@ that it gives is outside it, in `krepi_arch::mmu::apply` and
 
 The target is to add no item to the boundary:
 
-- **Cut points.** None, and no `opaque` entry, unless the translation of
-  `TablePool::segment` needs one ([unclosed
-  dependencies](#unclosed-dependencies)).
+- **Cut points.** None, and no `opaque` entry.
 - **Models and trusted axioms.** None: no item of `models.json` or `tcb.json`,
   and no `trusted_axioms`. The witnesses use `decide +kernel` and, for the
   tokens, simplification, which the kernel checks, and no native decision.
@@ -334,7 +330,7 @@ The target is to add no item to the boundary:
 | The provided methods of `Iterator` and the `IntoIterator::into_iter` of a `for` loop | The walk of the rows, the pages of a range, the takes of a commit, the entries of the metadata | Code shape 5 |
 | `u64::is_multiple_of`, `div_ceil`, `trailing_ones` and `count_ones` | The alignment of an address, the pages of the metadata, the lowest free row in the set of rows in use | Code shapes 4 and 6 |
 | `From` and `TryFrom` between integers, `from_le_bytes` of a slice | The fields of the capacity record, the numbers of rows and frames | Code shape 4 |
-| `Option` and `Result` combinators that take closures, and `From` through `?` | The lookups and the errors of three components | Code shape 3 |
+| `Option` and `Result` combinators that take closures, and `From` through `?` | The lookups and the errors of two components | Code shape 3 |
 
 ## Unclosed dependencies
 
@@ -351,19 +347,11 @@ process and into its destruction is an open obligation of those contracts,
 carried by the proof of object lifetimes, waits and sequential composition, by
 release 0.2.
 
-The `unclosed` of the target is to list the one function that it reaches and
-does not prove:
-
-| Function | Component | Local abstraction |
-| --- | --- | --- |
-| `TablePool::segment` | [Address space](../address-space/contract.md#open-obligations); its target is planned, without a specification | The table set of the process of a slot: `Represents`, whose `base` is that of its segment |
-
-It is a function of the crate, not an external item, so it is never
-`unconstrained`: the extraction translates it, and the refinement theorems of
-the operations and of `acknowledge` take as a hypothesis that it gives the
-segment of the process slot and changes no other. Such a hypothesis is one of
-the statement, for a person to review, and no premise of the registry. Where
-its composer lends the table set instead, the row goes.
+The `unclosed` of the target is to be empty, since it proves again every
+function of another module that it reaches ([cluster and
+budget](#cluster-and-budget)). No entry takes the segment of a process from the
+table pool: its composer lends the table set with its `base` and `bits`, those
+of the process, which is a rule of the composer ([premises](#premises)).
 
 The adapter that finds the per-CPU record of the executing CPU and masks its
 interrupts, and lends the write-set buffer, is a row of the open obligations of
@@ -377,10 +365,10 @@ table, among them the defects that the rules exclude: a frame that returns to
 the pool with its bytes (`acknowledge-return-unzeroed`), a page that a process
 may execute (`mprotect-executable`), a region that stays open while its release
 runs (`release-live-between`), and a range of which only the ends are checked
-(`commit-ends-checked`). Each mutant is to be registered with its file, the
-text that it finds and replaces and the theorems that must fail once the code
-exists; the table describes the edit, and the final list follows the classes
-that the implementation finds applicable.
+(`commit-ends-checked`). Once the target is registered as formal, each mutant is
+to be registered with its file, the text that it finds and replaces and the
+theorems that must fail; the table describes the edit, and the final list
+follows the classes that the implementation finds applicable.
 
 The last column names statements of the
 [specification](specification.md#invariants) that exclude the same change
@@ -453,19 +441,20 @@ that record the outcome of the shape in
    roots, with the arguments of their rules. An operation takes the parts of
    the kernel root that it changes by `&mut` ([rule
    3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
-   the object table, the region table of the process, the lower tables and the
-   page pool, and the write-set buffer of the executing CPU by `&mut` ([rule
-   8](../../../conventions/provable-subset.md#8-no-interior-mutability)). Its
-   composer lends these parts apart, once and in one call
-   (`root-lent-in-parts`). A function that branches takes the object table and
-   the pool by `&mut`, also where it only reads them (`mut-table-lent-shared`),
-   since the tools do not translate a branch or a loop that joins over a table
-   taken by `&` (`shared-table-read`, `shared-table-join`,
-   `shared-table-loop`).
+   the object table, the VM head and the rows of the process, its lower tables
+   and the page pool, and the write-set buffer of the executing CPU by `&mut`
+   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+   The physical base of the lower tables, the width of the physical addresses
+   and `vm_page_cap` are arguments by value. Its composer lends these parts
+   apart, once and in one call (`root-lent-in-parts`). A function that branches
+   takes the object table and the pool by `&mut`, also where it only reads them
+   (`mut-table-lent-shared`), since the tools do not translate a branch or a
+   loop that joins over a table taken by `&` (`shared-table-read`,
+   `shared-table-join`, `shared-table-loop`).
 2. **The checks of an entry in a function of their own.** Every check of an
    operation is in one function that gives a value that holds what the checks
-   have fixed, the row with its neighbours, the slots and the number of the
-   tables, and the first page with work, or the error; the write phase takes
+   have fixed, the row with its neighbours, the slots that have a table and the
+   first page with work, or the error; the write phase takes
    that value and reads nothing again ([rule
    1](../../../conventions/provable-subset.md#1-check-then-execute)). A check
    that is a loop comes before the branches on its result
@@ -476,8 +465,11 @@ that record the outcome of the shape in
    below is matched to it without a conversion through `From`
    (`error-conversion`, `option-combinators`). An error of the write phase,
    which the premises exclude, is not dropped: the entry discards the write set
-   in progress and returns it ([errors](contract.md#errors), Totality), and the
-   theorem shows that none comes.
+   in progress and returns it ([errors](contract.md#errors), Totality). After
+   the write-back no write set is in progress, and an operation gives such an
+   error as the step `Failed`, apart from a refusal. The theorem shows that no
+   `Failed` comes: the step of the specification is a plan, `again` or `done`,
+   and none of them stands for it.
 4. **Exact arithmetic.** The end of a range is `pages` compared with the pages
    from the address to the end of the window, after the check that the address
    is not above it, or a `checked_add` taken apart with `match` (`arithmetic`,
@@ -503,8 +495,8 @@ that record the outcome of the shape in
    bits and that of the 2 MiB slots one of eight, read and written with a shift
    and a mask, as the packed words of a record are (`record-in-words`). The
    lowest free row is found by a loop over the rows, not by a count of bits,
-   whose functions have no model. No case has a shift by the number of an
-   element yet.
+   whose functions have no model. The shift by the number of an element has a
+   case of its own (`shift-by-element`).
 7. **Rows and metadata of fixed size.** A row and the metadata of a frame hold
    integers, a link being a number with one value for none, and not an `Option`
    in an array. A phase and a cursor are enumerations that a function takes by
@@ -514,12 +506,14 @@ that record the outcome of the shape in
    (`table-of-mut-slices`, `slice-element-by-mut`); the module allocates
    nothing ([rule
    2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time)).
-8. **The neighbours of a row and of a frame.** A new row, a row that leaves and
-   its neighbours are changed in the copies of the write set, each read through
-   the copy that an earlier step staged (`queue-neighbours-in-copies`). The
-   links of a frame are outside write sets: they change after the write-back,
-   in a function that takes the pool alone, first those of the neighbours, then
-   the head or the top, and none of these writes can fail.
+8. **The neighbours of a row and of a frame.** The write set holds the keys of
+   the VM head and of the rows and no copy. After the write-back a function that
+   takes the head and the rows alone writes the row that is new or leaves, and
+   then in each of its two neighbours one link, where the head stands for the
+   row before the first. No case records this choice of a place by a link.
+   The links of a frame change after the write-back as well, in a function that
+   takes the pool alone, first those of the neighbours, then the head or the
+   top. None of these writes can fail.
 9. **Plans as values.** The plans of `map_page` and `unmap_page` are values, so
    a `Step` has no lifetime and borrows nothing when `acknowledge` is called.
    `acknowledge` works out the next plan from the cursor and the state in one
@@ -534,9 +528,9 @@ that record the outcome of the shape in
     write-set buffer, whose test configuration the objects component keeps
     apart from the image that is proved.
 11. **Visibility.** The items are `pub(crate)`, except `check_config`,
-    `Pool::new`, the constants that the boot wiring uses and the value types
-    that cross the crate, as [extractability](contract.md#extractability)
-    states.
+    `Pool::new`, `Pool::range`, which gives the boot wiring the frames of a
+    pool, the constants of the entry table and the value types that cross the
+    crate, as [extractability](contract.md#extractability) states.
 
 The qualification cases cover these shapes one by one. A shape of the
 implementation that no case records gets a case of its own before the target is
@@ -588,8 +582,8 @@ registered as formal.
   ranges of the root lie apart from it ([VM-R01](requirements.md#vm-r01)) is a
   host test; `WindowAboveImages` states the relation to the image window. The
   module `objects` has the value of `MAX_REGIONS` as a constant of its own
-  ([entry points](contract.md#entry-points)), and no theorem of the target
-  compares the two.
+  ([entry points](contract.md#entry-points)); a host test compares the two, and
+  no theorem of the target does.
 - **Results at EL0.** The numbers of the operations and of the errors and the
   registers of the results belong to the ABI inventory, which is to hold these
   operations (planned), and their

@@ -29,8 +29,8 @@ build on the specifications of the
 [objects](../../objects-capabilities/objects/specification.md) and
 [page-tables](../page-tables/specification.md) components
 ([Dependencies](#dependencies)). The [proof path](proof.md) plans the proof of
-the code against this specification, as the planned target `vm`. Of the entries
-below, `check_config` and those of `Pool` have code; the others are planned.
+the code against this specification, as the planned target `vm`. All the
+entries below have code.
 
 This page describes the modules of the state machine: the window, the
 protections, the errors and the plans; the VM part of the capacity record; the
@@ -71,7 +71,7 @@ An entry that writes takes the state and its arguments and gives an
 and nothing else: a refused call gives no state and no plan, so its caller
 keeps the state from before it. The entries act on the state as on the copies
 of the write set of their caller; the write-set buffer, its staging, its commit
-and its discard belong to the objects component and to the composing operation.
+and its discard belong to the objects component and to the code of the entry.
 The entries, their results and what each changes:
 
 | Entry | Lean | Result | Changes |
@@ -1006,8 +1006,9 @@ The comments of the vector file name the source of each vector, its number of
 cases and the parts that have none. The replay module checks one case or more
 of each of the eight vectors in 17 guards, and in one more that 25 inputs of
 another form are refused; the whole file is replayed through the same `replay`
-by the driver of `cargo xtask formal vectors`. The file has no `replay` key
-yet: it names the replay once the host tests write their results ([host
+by the driver of `cargo xtask formal vectors`. The contract names the module as
+the `replay` of the file, so the command compares its answers with the results
+that the host tests write ([host
 results](../../../formal-verification.md#host-results)).
 
 ### Coverage
@@ -1178,8 +1179,8 @@ column names. The carriers are these:
   and board assembly, the kernel boot and initialization code and the unsafe
   sites, by release 0.2.
 - **The host tests** and **the QEMU tests**: those of the [testing
-  obligations](contract.md#testing-obligations), of which the host tests of the
-  configuration and of the pool exist and the others are planned.
+  obligations](contract.md#testing-obligations), of which the host tests exist
+  and the QEMU tests are planned.
 
 "The orders" are the five witnesses `<entry>ErrorOrder`.
 
@@ -1315,12 +1316,13 @@ column names. The carriers are these:
 
 | Sentence | Governed by | Witnesses | Tests | Vectors | Carried elsewhere |
 | --- | --- | --- | --- | --- | --- |
-| 1. Every error leaves the kernel state as it was: a refused operation writes nothing, gives no plan, takes no frame, changes no table and is counted nowhere | The type of a result: an error comes without a state and without a plan | Every witness of an error | The rejected tests | The twelve cases `unchanged()` of `vm-2`, `vm-4` and `vm-authority-5` | That the code checks before its first write, and that the composer discards the buffer: the refinement and the composition |
-| 2. The errors follow the order of the security model | `ErrorsAsListed`; `Error.place` with `EntryPoint.errors` | The orders | `RefusalsAccepted`, `LimitsRejected`, `ProtectionsRejected` | None | The operation number, the version and the unused registers: the [dispatch specification](../../runtime-sdk/dispatch/specification.md) |
-| 3. Criterion: for each error of the contract, a call that gives it leaves every field unchanged | `ErrorsAsListed`; the type of a result | The witnesses of the errors | The rejected tests | As sentence 1 | The comparison of every field of the code: the host tests |
-| 4. Criterion: for each pair of consecutive checks whose errors differ and that one call can break together, the call gets the error of the earlier | `ErrorsAsListed` | The orders | `RefusalsAccepted`, `LimitsRejected` | None | - |
-| 5. A fault-injection point of a test build leaves the state from before the call ([Check and execute](contract.md#check-and-execute)) | `ErrorsAsListed`, for one point of each operation | `commitArmed` | `RefusalsRejected` | None | Each point of the write phase: the host tests |
-| 6. Criterion: the frozen vectors of refusals | None: they are cases | None | None | `vm-2`, `vm-3`, `vm-4`, `vm-authority-5` | - |
+| 1. Every error leaves the kernel state as it was: a refused operation writes nothing, gives no plan, takes no frame, changes no table and is counted nowhere | The type of a result: an error comes without a state and without a plan | Every witness of an error | The rejected tests | The twelve cases `unchanged()` of `vm-2`, `vm-4` and `vm-authority-5` | That the code checks before its first write and discards the buffer: the refinement |
+| 2. Outside a fault-injection point, an operation that has passed its checks cannot fail | The type of a step, which has no error | None | None | None | That `Step::Failed` of the code does not come: the refinement |
+| 3. The errors follow the order of the security model | `ErrorsAsListed`; `Error.place` with `EntryPoint.errors` | The orders | `RefusalsAccepted`, `LimitsRejected`, `ProtectionsRejected` | None | The operation number, the version and the unused registers: the [dispatch specification](../../runtime-sdk/dispatch/specification.md) |
+| 4. Criterion: for each error of the contract, a call that gives it leaves every field unchanged | `ErrorsAsListed`; the type of a result | The witnesses of the errors | The rejected tests | As sentence 1 | The comparison of every field of the code: the host tests |
+| 5. Criterion: for each pair of consecutive checks whose errors differ and that one call can break together, the call gets the error of the earlier | `ErrorsAsListed` | The orders | `RefusalsAccepted`, `LimitsRejected` | None | - |
+| 6. A fault-injection point of a test build leaves the state from before the call ([Check and execute](contract.md#check-and-execute)) | `ErrorsAsListed`, for one point of each operation | `commitArmed` | `RefusalsRejected` | None | Each point of the write phase: the host tests |
+| 7. Criterion: the frozen vectors of refusals | None: they are cases | None | None | `vm-2`, `vm-3`, `vm-4`, `vm-authority-5` | - |
 
 ## Dependencies
 

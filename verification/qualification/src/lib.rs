@@ -15828,3 +15828,42 @@ pub mod field_named_as_module {
         root.capacity.slots
     }
 }
+
+/// A set of numbers with one bit for each in an array of words, as the VM head
+/// of a process holds its rows in use and its 2 MiB slots with a table: the bit of
+/// an element is read and written with a shift by the number of the element
+/// within its word, by functions that take the array by value and its length as a
+/// const generic parameter. In `record_in_words` every shift is by a constant.
+pub mod shift_by_element {
+    /// The two sets of a table, of 256 rows and of 512 slots.
+    pub struct Head {
+        pub rows: [u64; 4],
+        pub slots: [u64; 8],
+    }
+
+    /// Puts the row and its slot into their sets, unless the row is in use.
+    pub fn take(head: &mut Head, row: usize, slot: usize) -> bool {
+        if holds(head.rows, row) {
+            return false;
+        }
+        head.rows = insert(head.rows, row);
+        head.slots = insert(head.slots, slot);
+        true
+    }
+
+    fn holds<const N: usize>(set: [u64; N], element: usize) -> bool {
+        (set[element / 64] >> (element % 64)) & 1 != 0
+    }
+
+    fn insert<const N: usize>(set: [u64; N], element: usize) -> [u64; N] {
+        let mut changed = set;
+        changed[element / 64] = set[element / 64] | (1 << (element % 64));
+        changed
+    }
+
+    pub fn remove<const N: usize>(set: [u64; N], element: usize) -> [u64; N] {
+        let mut changed = set;
+        changed[element / 64] = set[element / 64] ^ (1 << (element % 64));
+        changed
+    }
+}

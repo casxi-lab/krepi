@@ -304,11 +304,41 @@ fn an_error_of_creation_or_of_the_address_space_has_its_status() {
 
     use crate::vm::Error as V;
     let rows: Rows<'_, V> = &[
-        (Status::NoCapacity, &[V::OutOfPages]),
+        (
+            Status::InvalidArgument,
+            &[
+                V::Alignment,
+                V::Length,
+                V::Window,
+                V::Protection,
+                V::NoRegion,
+                V::RegionBounds,
+            ],
+        ),
+        (Status::PermissionDenied, &[V::ExecuteDenied]),
+        (Status::NoCapacity, &[V::OutOfPages, V::InjectedFault]),
         (Status::ObjectGone, &[V::StaleReference]),
         (
             Status::InvalidState,
-            &[V::InvalidConfiguration, V::WrongPool],
+            &[
+                V::InvalidConfiguration,
+                V::WrongPool,
+                V::Overlap,
+                V::WindowFull,
+                V::Pending,
+                V::AlreadyCommitted,
+                V::NotCommitted,
+                V::InvalidState,
+            ],
+        ),
+        (
+            Status::Overflow,
+            &[
+                V::QuotaExceeded,
+                V::CommitLimit,
+                V::OutOfTables,
+                V::RegionTableFull,
+            ],
         ),
     ];
     check(&[|error| of_segment(CreationError::Vm(error))], rows);
