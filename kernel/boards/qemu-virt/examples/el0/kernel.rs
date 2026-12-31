@@ -361,9 +361,10 @@ fn boot_root(mut boot: Boot<1>) -> ! {
     // with the bundle at its physical addresses, and with the direct map, which maps
     // both pools `ReadWrite`. The kernel root was built from `boot.table_pool` and from
     // the pool of `root::page_pool` on `frames`; both ranges were zeroed when they were
-    // carved. Only the plans of `root::boot` have written the table pool, whose
-    // references to its segments ended with it, and nothing has formed a reference to
-    // `frames`. Nothing uses the frames of this stack after the call.
+    // carved. Only the plans of `root::boot` and the core, by the segments that it
+    // lent, have written the table pool, whose references to its segments ended with
+    // it, and nothing has formed a reference to `frames`. Nothing uses the frames of
+    // this stack after the call.
     unsafe {
         let pools = [boot.table_pool, frames];
         transition::first_return(kernel, buffers, boot.bundle, &boot.wired, pools, process)

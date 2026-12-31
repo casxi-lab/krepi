@@ -332,8 +332,10 @@ fn enter_core(
         // SAFETY: the caller of `first_return` vouched for the direct map, which
         // stays as it is, for the table pool on `tables`, and that no reference to a
         // segment from before is used again. Since then this closure alone forms the
-        // slice, for one caller at a time, by `lend`. That of an earlier call went
-        // whole into the core, for a lifetime apart from those of the root and of the
+        // slice, for one caller at a time, by `lend`, and only the plans and the core
+        // have written the segments, as `segments` asks. The slice of an earlier call
+        // went whole into the core. `dispatch::entry` and `resume` take it for a
+        // lifetime of its own, which their signatures tie to neither the root nor the
         // CPU, so only a plan in the result could hold a part of it. The plan of a page
         // and that of a frame hold no reference, and that of the copy one to its source
         // alone, the lower kernel set. So no reference to a segment is left.
@@ -395,8 +397,9 @@ impl Machine for Board {
                 // - The plan of an operation on private memory, for the process of the
                 //   thread that made the call. `TTBR0_EL1` has held the set of its segment
                 //   since that thread returned to EL0, and a TLB may hold translations made
-                //   from it. The core gives a plan of one page of the VM window: a map of a
-                //   page that has no mapping, or an unmap, which invalidates its
+                //   from it. The core gives a plan of one page of the VM window, which
+                //   `map_page` or `unmap_page` made: a map of a page that has no mapping,
+                //   which ends with `DSB ISH` and `ISB`, or an unmap, which invalidates its
                 //   translation before it ends. The change of an access is an unmap and
                 //   then a map, two plans. The kernel reaches no memory through a mapping
                 //   of EL0, and no other CPU runs.
@@ -520,9 +523,10 @@ unsafe fn leave(given: Next) -> ! {
 /// the code, the data, the stack of the CPU and the bundle at their physical
 /// addresses, which it uses. The MMU is on with the direct map, which maps both
 /// `pools` `ReadWrite`. They are the table pool and the page pool from which `root`
-/// was built, carved and zeroed at boot. Only the plans of its segments have written
-/// the first, and no reference to a segment is used again; nothing has a reference
-/// to the second. The call abandons the frames of the kernel stack.
+/// was built, carved and zeroed at boot. Only the plans of its segments and the core,
+/// as `root::segments` asks, have written the first, and no reference to a segment is
+/// used again; nothing has a reference to the second. The call abandons the frames of
+/// the kernel stack.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub unsafe fn first_return(
     root: &'static mut KernelRoot<'static>,

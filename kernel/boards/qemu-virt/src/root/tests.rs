@@ -1,12 +1,12 @@
 //! The tests of the boot of the root on QEMU virt: the pairing of the RW
 //! segments with their private pages in the order of the directory, the
 //! kinds of the mappings, the physical page of each page of a mapping, the
-//! frames of the page pool and the stop of the boot; the round trip of the boot of the root, its order and
-//! its first return, with the scheduler dispatch that it starts and the stop
-//! when there is one already; the limits of the root; the plans of two children
-//! that it commits, as the board gets them; and the lower tables
-//! that the plans of the module `creation` make of a zeroed segment of the
-//! table pool, executed one after the other on memory of the host, against the
+//! frames of the page pool and the stop of the boot; the round trip of the
+//! boot of the root, its order and its first return, with the scheduler dispatch
+//! that it starts and the stop when there is one already; the limits of the root;
+//! the plans of two children that it commits, as the board gets them; and the
+//! lower tables that the plans of the module `creation` make of a zeroed segment of
+//! the table pool, executed one after the other on memory of the host, against the
 //! kind table of the page-tables contract and the mappings of the address-space
 //! contract.
 //!

@@ -19,9 +19,11 @@
 //!
 //! - The hold lasts twice the budget of the thread in a period, counted on the virtual
 //!   counter. The core reads the time after it, so it charges the thread with at least
-//!   that at the end of the first step. A new period in between gives back at most one
-//!   budget. So the thread has no budget left, nor has any other, and the core gives
-//!   the wait of the CPU for the next period instead of a return.
+//!   that at the end of the first step. The thread had at most one budget before, and
+//!   the first new period in between gives it at most one more; a further one comes only
+//!   after a whole period, which is longer than two budgets. So the thread has no
+//!   budget left, nor has any other, and the core gives the wait of the CPU for the
+//!   next period instead of a return.
 //! - The release has 4 steps for 256 pages and enters by the same `SVC` again for each,
 //!   so the second entry comes only after a return, and that only after the wait. The
 //!   timer alone ends the wait, since no other interrupt is enabled.

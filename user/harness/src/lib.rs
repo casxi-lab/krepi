@@ -423,9 +423,11 @@ mod bare {
     /// `x5` that the kernel returns.
     pub fn svc<const IMMEDIATE: u16>(registers: [u64; 9]) -> [u64; 6] {
         let [mut x0, mut x1, mut x2, mut x3, mut x4, mut x5, x6, x7, x8] = registers;
-        // SAFETY: no operation that the kernel has reads or writes the memory
-        // of the program by a call; the kernel returns after the `SVC` with
-        // every register as the call left it but `x0` to `x5`.
+        // SAFETY: no operation that the kernel has reads or writes an object of the
+        // program or its stack by a call. Those on private memory change the pages
+        // of a window in which no object lies, and without `nomem` the compiler
+        // moves no access to them across the call. The kernel returns after the
+        // `SVC` with every register as the call left it but `x0` to `x5`.
         unsafe {
             asm!(
                 "svc #{immediate}",
@@ -580,8 +582,9 @@ mod bare {
     /// what `value` gives for its address. A page that is not committed is a user
     /// fault, which ends the case.
     pub fn holds(start: u64, pages: u64, value: impl Fn(u64) -> u64) -> bool {
-        // SAFETY: `word` gives an address of the window for private memory, in which no
-        // object of the program lies.
+        // SAFETY: `word` gives the address of a word of the window for private memory,
+        // in which no object of the program lies. The program names pages that it has
+        // committed; at any other the access is the user fault that ends the case.
         words(start, pages).all(|at| unsafe { read_volatile(word(at)) } == value(at))
     }
 
@@ -589,7 +592,7 @@ mod bare {
     /// private memory from `start` on, and then tells whether each still holds it.
     pub fn write(start: u64, pages: u64, value: impl Fn(u64) -> u64) -> bool {
         for at in words(start, pages) {
-            // SAFETY: as in `holds`.
+            // SAFETY: as in `holds`; a page that may only be read is such a fault too.
             unsafe { write_volatile(word(at), value(at)) }
         }
         holds(start, pages, value)

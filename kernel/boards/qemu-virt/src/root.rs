@@ -274,7 +274,8 @@ pub fn segment_address(range: PhysRange, slot: u32) -> Option<u64> {
     direct_address(PhysRange::new(base, SEGMENT_PAGES * PAGE_SIZE).ok()?)
 }
 
-/// Whether the page at `page` lies in `range`.
+/// Whether the page at `page` lies in `range`. That `page` is the start of a page is
+/// the check of `frames::apply`, not of this function.
 pub fn holds(range: PhysRange, page: u64) -> bool {
     let offset = page.checked_sub(range.start());
     offset.is_some_and(|offset| offset < range.size() && range.size() - offset >= PAGE_SIZE)
@@ -706,8 +707,10 @@ pub unsafe fn boot(
 /// # Safety
 ///
 /// The MMU is on with the direct map, which maps `range` `ReadWrite`; `range`
-/// is the table pool, carved and zeroed at boot, which only the plans of its
-/// segments write; and no other reference to a segment is used again.
+/// is the table pool, carved and zeroed at boot; of each segment only its plans
+/// write the 32 tables, and only the core, through a slice that this function
+/// gave, the count of those in use, in the page behind them; and no other
+/// reference to a segment is used again.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub(crate) unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
     let address = direct_address(range).unwrap_or_else(|| panic!("table pool unmapped"));
@@ -717,10 +720,14 @@ pub(crate) unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
     // descriptors and the checks of the core use; the segments fit the range.
     // Zeroed pages, and those that a plan has written since, hold a value of
     // `Segment`, whose words take any bits. The caller vouches that no other
-    // reference is alive. The CPU may walk the segment of the process that runs
+    // reference is alive. The CPU may walk the tables of the process that runs
     // meanwhile, which `TTBR0_EL1` holds: such a walk only reads, since `HA` and
-    // `HD` of `TCR_EL1` are 0. The pages belong to no allocation of the Rust
-    // program, so the pointer needs the provenance of none.
+    // `HD` of `TCR_EL1` are 0, and only the 32 tables, which the core reads through
+    // the slice and does not write. The count that it writes is in the page behind
+    // them, which no descriptor names. That the compiler makes no store of its own
+    // through the slice to those tables is not shown: the open obligation of this
+    // function leaves it to the proof of the unsafe sites. The pages belong to no
+    // allocation of the Rust program, so the pointer needs the provenance of none.
     unsafe { slice::from_raw_parts_mut(ptr::with_exposed_provenance_mut(address as usize), count) }
 }
 
@@ -735,8 +742,12 @@ pub(crate) unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
 ///
 /// As for [`segments`]; `plan` is the last that the core gave for the process in
 /// `slot`. Either no `TTBR0_EL1` holds the set of the segment and no TLB holds a
-/// translation made from it; or the set is that of the process that runs, and
-/// `plan` is of one page, whose steps invalidate what they replace.
+/// translation made from it; or no other CPU runs, the set is that of the process
+/// that runs, and `plan` is one that `map_page` or `unmap_page` of
+/// `krepi_kernel::page_tables` made for a page of the VM window, so its steps
+/// invalidate what they replace and leave the lower kernel set in these tables as it
+/// is. A `TablePlan::Page` can hold the plan of another function, which this one
+/// cannot tell apart.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub(crate) unsafe fn execute(plan: TablePlan<'_>, range: PhysRange, slot: u32) -> Executed {
     let address = segment_address(range, slot);
@@ -758,7 +769,8 @@ pub(crate) unsafe fn execute(plan: TablePlan<'_>, range: PhysRange, slot: u32) -
     //   descriptor is atomic, so a walk sees the old one or the new one whole.
     // - A map changes one invalid entry, of which a TLB holds nothing: that of the
     //   page, or that which links the new tables, which the plan has written before
-    //   with a fence between.
+    //   with a fence between. It ends with `DSB ISH` and `ISB`, so what the CPU
+    //   does after it finds the entry.
     // - An unmap clears the entry of the page and invalidates its translation before
     //   it ends. Another map of the page is a later plan, so the entry is broken
     //   before it is made again.
