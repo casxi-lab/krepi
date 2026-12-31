@@ -182,7 +182,7 @@ class Clauses (p : Prop) where
   /-- Whether each clause holds. -/
   each : List Bool
 
-export Clauses (each)
+open Clauses (each)
 
 /-- The clauses that hold in every list of `l`, one list for each value of a quantifier. -/
 def inEvery : List (List Bool) → List Bool
@@ -530,10 +530,11 @@ theorem fixtureReached :
     (t := after (Objects.ObjectTable.new CAPS 1 ⟨4, 8, 8, 8, 1⟩))
     (tables := after (Capabilities.Tables.new CAPS 64))
     (l := after (BudgetLedger.Ledger.new ⟨100, 20, 50, 20, 10⟩ 1000000 0))
-    (p := ⟨100, 20, 50, 20, 10⟩) (f := 1000000) (epoch := 0) (config := F.config)
-    (base := 0x40000000) (bounds := F.bounds) (a := FIRST) (now := 0)
+    (p := ⟨100, 20, 50, 20, 10⟩) (f := 1000000) (epoch := 0) (base := 0x40000000)
+    (bounds := F.bounds) (a := FIRST) (now := 0)
     (record := List.replicate 48 0 ++ [128, 0, 0, 0, 64, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0])
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel : Vm.checkConfig _ _ = .ok F.config)
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 end Krepi.Spec.Lifecycle.Witnesses

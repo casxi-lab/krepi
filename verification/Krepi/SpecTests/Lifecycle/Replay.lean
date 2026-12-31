@@ -184,9 +184,9 @@ is 0. -/
 def statusText : Status → String
   | .state s r c _ =>
     let name (l : List String) (i : UInt64) := l.getD i.toNat (toString i)
-    s!"ok state={name ["Alive", "Dying", "Dead"] s}" ++
-      if r == 0 && c == 0 then ""
-      else s!" reason={name ["none", "Exited", "Killed", "Faulted"] r} code={c}"
+    let state := name ["Alive", "Dying", "Dead"] s
+    let reason := name ["none", "Exited", "Killed", "Faulted"] r
+    s!"ok state={state}" ++ if r == 0 && c == 0 then "" else s!" reason={reason} code={c}"
   | .fault c f e a => s!"ok cause={c} flags={f} ec={hex e.toNat} address={hex a.toNat}"
 
 /-- The results of a wait. -/
@@ -263,7 +263,8 @@ def progressText (s : State) (i : Nat) (p : Progress) : String :=
     | .frames => "6c"
     | .release => "6d"
     | .children => "7"
-  s!"phase={phase} plan={if s.inFlight i then "given" else "none"}"
+  let plan := if s.inFlight i then "given" else "none"
+  s!"phase={phase} plan={plan}"
 
 /-- Where thread slot `t` stands with the scheduler: running, ready, blocked in a wait or in a
 pause, or removed, blocked with neither in either record. -/
@@ -383,10 +384,11 @@ def round (names : List (String × ObjectRef)) (m : Machine) : Option (Machine �
       | .refused _ | .failed _ => true
       | _ => false
     let result := (m.state.waits.threadAt RT.slot.toNat).results.map (resultsText ·.results)
+    let last := result.getD "none"
     let all ← resourcesText names m.state true
     pure (m, match bad with
       | some o => text names m.state o
-      | none => s!"{result.getD "none"} {all}")
+      | none => s!"{last} {all}")
   | (m, o) => pure (m, text names m.state o)
 
 /-- `n` rounds, from the output `first` of the first one, if any: each is checked, and the output of
