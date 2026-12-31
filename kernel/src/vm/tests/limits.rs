@@ -168,15 +168,17 @@ fn a_commit_goes_up_to_the_free_tables() {
 }
 
 /// With one table free, a commit beside a slot in use takes it as its level 3 table, in
-/// each word of the set: it finds the slot, and so the level 2 table of the window.
+/// each word of the set: it finds the slot, and so the level 2 table of the window. Then
+/// no table is free, and another page of the first slot needs none.
 #[test]
 fn a_commit_finds_the_slots_of_every_word() {
     for word in 0..8 {
-        let mut rig = Rig::new(2, 8, 2, 2);
+        let mut rig = Rig::new(3, 8, 3, 3);
         rig.region(A, 0, 262_144, 0);
         rig.complete(A, Commit(at(word * 64 * 512), 1));
         rig.spaces[A].used = 31;
         rig.complete(A, Commit(at((word * 64 + 1) * 512), 1));
+        rig.complete(A, Commit(at(word * 64 * 512 + 1), 1));
         let slot = word as usize * 64;
         assert_eq!(rig.seen(A).slots, [slot, slot + 1]);
     }

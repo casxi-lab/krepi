@@ -120,7 +120,7 @@ fn page_parts(frame: u64) -> (PhysRange, u64) {
 
 #[cfg(test)]
 mod tests {
-    use super::{FramePlan, PAGE_SIZE, apply_with, copy_parts};
+    use super::{FramePlan, PAGE_SIZE, apply_with};
     use std::panic::catch_unwind;
     use std::ptr;
 
@@ -134,14 +134,25 @@ mod tests {
             (0x801, (1 << 39) - PAGE_SIZE, 0xfff),
             (0x1800, 0x1000, 0),
         ] {
-            let (read, target) = copy_parts(BUNDLE, source, frame, bytes);
             let expected = &BUNDLE[source as usize..(source + bytes) as usize];
-            assert!(ptr::eq(read, expected), "{source:#x}");
-            assert_eq!(target, 0xffff_ff80_0000_0000 | frame);
+            let mut copied = false;
+            let copy = |read: &[u8], target| {
+                assert!(ptr::eq(read, expected), "{source:#x}");
+                assert_eq!(target, 0xffff_ff80_0000_0000 | frame);
+                copied = true;
+            };
+            let plan = FramePlan::Copy {
+                source,
+                frame,
+                bytes,
+            };
+            apply_with(plan, BUNDLE, copy, |_| panic!("a zeroing"));
+            assert!(copied, "{source:#x}");
         }
     }
 
-    /// Each copy breaks one rule alone, by the least that breaks it.
+    /// Each copy breaks one rule alone, by the least that breaks it. The message is that
+    /// of the check, so it stops before either write.
     #[test]
     fn a_copy_that_leaves_its_frame_or_the_bundle_stops_with_a_static_message() {
         for (source, frame, bytes, message) in [
@@ -154,8 +165,14 @@ mod tests {
             (0x1801, 0x1000, 0, "frame copy outside the bundle"),
             (u64::MAX, 0x1000, 1, "frame copy outside the bundle"),
         ] {
-            let stopped = catch_unwind(|| copy_parts(BUNDLE, source, frame, bytes));
-            let stopped = stopped.unwrap_err().downcast::<&str>();
+            let (copy, zero) = (|_: &[u8], _| panic!("a copy"), |_| panic!("a zeroing"));
+            let plan = FramePlan::Copy {
+                source,
+                frame,
+                bytes,
+            };
+            let stopped = catch_unwind(|| apply_with(plan, BUNDLE, copy, zero)).unwrap_err();
+            let stopped = stopped.downcast::<&str>();
             assert_eq!(*stopped.expect("a static message"), message);
         }
     }
