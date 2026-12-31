@@ -231,13 +231,17 @@ pub(super) fn create(
     checked: &Checked,
     boot: &RootBoot,
 ) -> Result<(ObjectRef, ObjectRef), CreationError> {
+    let owner = ObjectOwner::Kernel;
     let number = first_pool;
-    let process = occupy(objects, buffer, Pool::Process, number, checked.process)?;
+    let pool = Pool::Process;
+    let process = occupy(objects, buffer, pool, number, checked.process, owner)?;
     let number = number + 1;
-    let thread = occupy(objects, buffer, Pool::Thread, number, checked.thread)?;
+    let pool = Pool::Thread;
+    let thread = occupy(objects, buffer, pool, number, checked.thread, owner)?;
     let key = WriteKey::Kernel;
     let item = QuotaItem::ChildProcesses;
     plans::stage(objects, buffer, key)?;
+    plans::stage(objects, buffer, vm::head_key(process.slot))?;
     charge(buffer, key, item, 1, AllocClass::Control)?;
     let key = WriteKey::Slot(Pool::Process, process.slot);
     let item = QuotaItem::LoadedPages;
@@ -268,23 +272,23 @@ pub(super) fn create(
         thread,
         THREAD_RIGHTS,
     )?;
-    plans::stage(objects, buffer, vm::head_key(process.slot))?;
     Ok((process, thread))
 }
 
-/// Occupies the slot of the pool, whose number is `number`, for the kernel
-/// domain, and gives the reference of the new object. Without the copies of
-/// the slot and of the counts, `ObjectTable::occupy` changes nothing.
-fn occupy(
+/// Occupies the slot of the pool, whose number is `number`, for `owner`, and
+/// gives the reference of the new object. Without the copies of the slot and of
+/// the counts, `ObjectTable::occupy` changes nothing.
+pub(super) fn occupy(
     objects: &ObjectTable<'_>,
     buffer: &mut WriteSet,
     pool: Pool,
     number: u64,
     slot: u32,
+    owner: ObjectOwner,
 ) -> Result<ObjectRef, CreationError> {
     let first = plans::stage(objects, buffer, WriteKey::Slot(pool, slot));
     let second = plans::stage(objects, buffer, WriteKey::Counts(pool));
-    let occupied = objects.occupy(buffer, number, slot, ObjectOwner::Kernel);
+    let occupied = objects.occupy(buffer, number, slot, owner);
     reference_of(plans::both(first, second), occupied)
 }
 
