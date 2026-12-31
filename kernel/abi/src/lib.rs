@@ -120,10 +120,10 @@ pub mod status {
     pub const INVALID_STATE: u64 = 7;
     /// The object of a capability no longer exists.
     pub const OBJECT_GONE: u64 = 8;
-    /// The quota of the caller, its page tables or its regions are used up, or a
-    /// class, a ceiling or an amount is above that of the caller, or the generations
-    /// of a capability slot, a wait or a reply are. For an end beyond 64 bits the
-    /// status is [`INVALID_ARGUMENT`].
+    /// The quota of the caller, the cap of its committed pages, its page tables or
+    /// its regions are used up, or a class, a ceiling or an amount is above that of
+    /// the caller, or the generations of a capability slot, a wait or a reply are
+    /// used up. For an end beyond 64 bits the status is [`INVALID_ARGUMENT`].
     pub const OVERFLOW: u64 = 9;
     /// The object of a capability is of another kind.
     pub const WRONG_TYPE: u64 = 10;
@@ -165,7 +165,8 @@ pub mod protection {
     pub const READ: u64 = 1;
     /// Write.
     pub const WRITE: u64 = 2;
-    /// Execute, which the kernel refuses with `PERMISSION_DENIED`.
+    /// Execute, which the kernel refuses: with `PERMISSION_DENIED` beside `READ`, and
+    /// with `INVALID_ARGUMENT` without it.
     pub const EXECUTE: u64 = 4;
 }
 

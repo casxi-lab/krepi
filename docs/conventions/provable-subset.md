@@ -1200,13 +1200,13 @@ sequential refinement:
     one function. Aeneas reports nothing: the definition that gives the
     borrows back nests what the calls give back and repeats the inside once
     for each such field, so for the kernel root, which had three then, it grew
-    threefold with each call, until the extraction ran out of memory. A function with four such
-    calls took 817 MB, and an extraction with a function of six passed the
-    16 GB of a CI runner. The object table may be lent so: most of its fields
-    borrow, so the tool writes each step as an update of what the call gives
-    back and repeats nothing. Alternative: only the entry takes the structure,
-    and it lends its parts apart, once and in one call; every function below
-    it takes the parts that it uses
+    threefold with each call, until the extraction ran out of memory. A function
+    with four such calls took 817 MB, and an extraction with a function of six
+    passed the 16 GB of a CI runner. The object table may be lent so: most of
+    its fields borrow, so the tool writes each step as an update of what the
+    call gives back and repeats nothing. Alternative: only the entry takes the
+    structure, and it lends its parts apart, once and in one call; every
+    function below it takes the parts that it uses
     ([rule 3](#3-flat-relations-and-one-kernel-root)). So written, the two
     entries of `creation` took 1.6 GB. Qualification: `root-lent-in-parts`
     (translated).
