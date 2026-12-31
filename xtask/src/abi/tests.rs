@@ -143,6 +143,10 @@ fn a_change_of_a_place_fails_at_its_line() {
             FINISH: u64 = 0x8002 ~ FINISH: u64 = 0x8001 ~ 0x8001 ~ 0x8002
             STATE: u64 = 0x800e ~ STATE: u64 = 0x800f ~ 0x800f ~ 0x800e
             COUNTS: u64 = 0x800f ~ COUNTS: u64 = 0x800e ~ 0x800e ~ 0x800f
+            ARM: u64 = 0x8010 ~ ARM: u64 = 0x8011 ~ 0x8011 ~ 0x8010
+            FAULT: u64 = 0x8011 ~ FAULT: u64 = 0x8010 ~ 0x8010 ~ 0x8011
+            HOLD: u64 = 0x8012 ~ HOLD: u64 = 0x8013 ~ 0x8013 ~ 0x8012
+            HELD: u64 = 0x8013 ~ HELD: u64 = 0x8012 ~ 0x8012 ~ 0x8013
             CHECK: u64 ~ CHECK: Word ~ Word ~ u64
             ",
         ),
@@ -396,6 +400,11 @@ fn a_wrong_row_of_the_inventory_fails() {
         number = 0x0024 ~ number = 0x0027 ~ 0x0024 is published as spawn_grant since 1
         number = 0x0025 ~ number = 0x0027 ~ 0x0025 is published as spawn_commit since 1
         name = "spawn_abort" ~ name = "abort" ~ 0x0026 is published as spawn_abort since 1
+        name = "reserve" ~ name = "hold" ~ 0x0050 is published as reserve since 1
+        number = 0x0051 ~ number = 0x0057 ~ 0x0051 is published as commit since 1
+        name = "decommit" ~ name = "uncommit" ~ 0x0052 is published as decommit since 1
+        number = 0x0053 ~ number = 0x0057 ~ 0x0053 is published as mprotect since 1
+        name = "release" ~ name = "free" ~ 0x0054 is published as release since 1
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 0 ~ revoke: no version 0
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 2 ~ revoke: no version 2
         reserved_statuses = [12] ~ reserved_statuses = [] ~ the status 12 is not reserved
