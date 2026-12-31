@@ -611,7 +611,11 @@ capabilities component; and `stepHasPoint` that of `destroy_step`.
 `FirstCauseDecides` compares the kill of a dying process with `destroy_step`,
 and `DeathSignalledOnce` a call with the same one without a registration. A
 defect of one of these shows on both sides of a clause that uses it, and other
-statements cover it.
+statements cover it, but for one case: the report of a wait on a wait set that
+`State.drain` ends, and the registration that goes with it. The witness
+`armedInjects` has such a report, and both are what the `drain` of the waits
+component writes, which its
+[specification](../../ipc-waits/waits/specification.md) covers.
 
 | Statement | Content |
 | --- | --- |
@@ -622,7 +626,7 @@ statements cover it.
 | `DestructionCompletes` | Four clauses. A step for a dying target, from a state of `State.PartsHold` with no plan in flight, succeeds with its acknowledgements, at most 64, and leaves fewer steps to make (`stepsLeft`). The steps left are at most the formula of the contract ([Work bounds](contract.md#work-bounds)), with one step more for an alive process and, for each descendant, its formula and two. A kill of a process that is not the root, by a caller that is neither it nor a descendant of it, makes it dead within the steps left when nothing comes in between, provided that every state between two calls satisfies `State.PartsHold`. And while no descendant of a dying process is alive, a step of another component does not raise its steps left |
 | `ChildrenInOrder` | After a creation each chain is as it was, or has at its end the new process, which the process of the chain owns; that the chain of the creator has it is `InitChildrenLinked`. Every other call leaves the order of what stays, so a chain is in the order of creation. A step of phase 7 works on the first child of the first child and so on: an alive one is killed, a dead one is reaped with the reason that it had, and one without a child in phase 7 is made dead. Every other process keeps its state |
 | `ReclaimInOrder` | The stage of a process does not fall and rises by at most one in a call, that of 6a and of 6b by `acknowledge` alone; and what a step of the phases 1 to 6 gives. A frame leaves the chain of a process only by `acknowledge` in 6c, the first of the chain; the address space changes only in 6d, with no frame and usages of 0, and its ASID is then free at the same generation, with every other one as it was. A step of the phases 1 to 4 is that of the scan (`scanWithin`): it stops at the first object of its phase within 64 slots from the cursor, and without one it writes the progress alone, the cursor behind these slots or the start of the next phase. At an endpoint it makes one `ipc::drain_step`: while that gives `more`, the cursor stays there; once it gives `drained`, phase 3 moves the cursor to the next slot and phase 2 releases the endpoint. A step releases an endpoint or a notification after `waits::drain` has given none. The object is one that the process owns, no other slot of its pool is released, no lower slot of the pool holds another of the process, and the cursor then stands at the next slot (`releasedInOrder`); that nothing of another pool goes is `DestroyStepProjects`. A step of phase 5 leaves the cursor where the step of the teardown of the capabilities component leaves it, and begins 6a once that is complete |
-| `WritesWithin` | What each entry may write, field by field, and what it leaves ([Check and execute](contract.md#check-and-execute)): `init` its three records, from a state in which the slot of the new process is still free (`InitMatchesCreation` has the commit as a whole); `exit`, `fault`, `kill` and `destroy_step` the fields of the phase of the process that they reach (`stepWithin`), with which waits of other threads may end in it (`mayEnd`), with `PeerClosed` in the phases 2 to 5, or no result for a saved context that `validate` refuses (`endsWithin`), with every queue as it was but for the threads whose wait has ended, and still linked (`queuesWithin`), with the wait, the wait set and the reply record of every other thread as they were but for what the end of a wait writes (`threadWithin`), and with the results, the saved context, the wait set and the reply record of its own thread as they were but for the end of its call (`ownWithin`); `acknowledge` the fields of its sub-step, the cursor of the VM head among them, and what it gives; `reap` the two slots, cleared (`slotsReaped`); `watch` the registrations of an alive target (`registered`), and of another one no field of this component. The ledger and, but for its thread at a reap, the dispatch are left to the alignment statements. The clauses of the four entries, and that of a `watch` whose target has left Alive, take `State.PartsHold` |
+| `WritesWithin` | What each entry may write, field by field, and what it leaves ([Check and execute](contract.md#check-and-execute)): `init` its three records, from a state in which the slot of the new process is still free (`InitMatchesCreation` has the commit as a whole); `exit`, `fault`, `kill` and `destroy_step` the fields of the phase of the process that they reach (`stepWithin`), with which waits of other threads may end in it (`mayEnd`), with `PeerClosed` in the phases 2 to 5, or no result for a saved context that `validate` refuses (`endsWithin`), with every queue as it was but for the threads whose wait has ended, and still linked (`queuesWithin`), with the wait, the wait set and the reply record of every other thread as they were but for what the end of a wait writes (`threadWithin`), and with the results, the saved context, the wait set and the reply record of its own thread as they were but for the end of its call and of the call that it serves (`ownWithin`); `acknowledge` the fields of its sub-step, the cursor of the VM head among them, and what it gives; `reap` the two slots, cleared (`slotsReaped`); `watch` the registrations of an alive target (`registered`), and of another one no field of this component. The ledger and, but for its thread at a reap, the dispatch are left to the alignment statements. The clauses of the four entries, and that of a `watch` whose target has left Alive, take `State.PartsHold` |
 
 The process on which a step works is written apart from the descent of the
 entries, as `State.workerOf`.
@@ -808,17 +812,21 @@ what a wrong component could do that every statement lets pass.
   With one CPU the executing CPU holds every token, so nothing rests on it in
   release 0.1; the refinement and the host tests carry it, and the order of the
   CPUs that contend is a matter of the multicore release.
-- **The reply record of a thread whose call ends.** Its call, the generation of
-  its replies and the call that it serves are stated (`threadWithin`,
-  `ownWithin`), and in the phases 2 to 4 the whole record (`scanWithin`). Of a
-  call that phase 0 or the deletion of a reply capability in phase 5 ends, it
-  is not stated what the badge, the words, the transfer and the two slots of
-  the record then hold, nor the links that the wait record keeps for a queue of
-  calls. A component that leaves the old values there passes. No entry reads
-  them: a removed thread makes no call, and the next call of another one writes
-  them. The functions of the
-  [IPC component](../../ipc-waits/ipc/specification.md) write them, and the
-  refinement carries that the code calls these.
+- **The rest of the reply record of a thread.** Its call, the generation of its
+  replies and the call that it serves are stated (`threadWithin`, `ownWithin`),
+  and in the phases 2 to 4 the whole record (`scanWithin`). Not stated is what
+  the badge, the words, the transfer and the two slots of the record hold, and
+  the links that its wait record keeps for a queue of calls or of waiters,
+  after phase 0 for the thread that leaves, whatever it waited in, and after
+  the deletion of a reply capability in phase 5 for the thread whose call it
+  ends. A component that leaves the old values there or writes others passes.
+  No entry reads them before they are written again. The thread that has left
+  makes no call and no receive, and its reap clears both records. For another
+  thread the next call writes the badge, the words and the transfer, the next
+  receive the two slots, and the next entry into such a queue the links. The
+  functions of the [IPC component](../../ipc-waits/ipc/specification.md) and of
+  the [waits component](../../ipc-waits/waits/specification.md) write them, and
+  the refinement carries that the code calls these.
 - **The order of the wake-ups.** The threads that a call wakes become ready. In
   which order they enter the run queues, and when `scheduler::enqueue` is
   called for each, is not modelled, since the scheduler has no specification. A
