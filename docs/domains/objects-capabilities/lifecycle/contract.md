@@ -557,6 +557,24 @@ faulted:
   phases and its reap;
 - its children keep running until phase 7 reaches them.
 
+**Nothing new.** From phase 0 on, a process gets no new object, capability,
+page, child or registration, and no new endpoint is bound to its thread;
+the reaps of its children only return limits and holdings to it. Its thread
+makes no call and waits for nothing, so the process creates no endpoint,
+notification or child and gets no page, and no message brings it a
+capability; a derivation, a copy and a creation put a capability only into
+the table of their caller or of the new child; a `watch` of it registers
+nothing ([Death notifications](#death-notifications)); a new endpoint binds
+only a thread whose process is alive, which `create_endpoint` is to check
+(planned) ([endpoints](../creation/contract.md#endpoints)); and no call and
+no receive joins an endpoint that it owns or that is bound to its thread,
+since neither is served
+([bound thread](../../ipc-waits/ipc/contract.md#bound-thread)). So what a
+phase has ended does not come back, and each scan passes its pool once. At
+Dead the usages of the five split items and of the capability slots are
+therefore 0, and the thread has no wait, no borrowed context and no loan of
+its own.
+
 ## Children
 
 - **The chain.** `init` links a new child at the end of the chain of its
@@ -872,7 +890,12 @@ of [Testing obligations](#testing-obligations):
   `exit` by the thread of such a process does once its code has passed. The
   errors of references of `destroy_step` and `acknowledge`, and their
   `InvalidState`, answer calls that no composer makes; the answer changes
-  nothing.
+  nothing. A reap that has passed its three checks has no error, and
+  neither has a release or a reap in a step: what `QuotaRecord::merge` and
+  `credit`, `ObjectTable::release` and `ledger::release` check then holds,
+  since what they count only falls after phase 0
+  ([Destruction](#destruction)) and a reap moves limits without a change of
+  their sum ([returning limits](../objects/contract.md#metadata-quotas)).
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory. `NotOwner` is the
   refusal of an owner, not of a right: the entry holds CONTROL, so it is
