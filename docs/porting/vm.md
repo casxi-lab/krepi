@@ -80,9 +80,10 @@ and zeroes one, is new code.
 The 15 tests of the area, `src/vm/tests.rs` and the two files below
 `src/vm/tests`, are frozen as
 [vectors](../domains/memory/vm/contract.md#legacy-test-vectors) of the contract,
-107 lines from eight of them. `kernel/src/vm/tests/vectors.rs` replays all of
-them, and their results are compared with those of the specification. The other
-tests below `kernel/src/vm/tests` are new.
+107 lines from eight of them. `results_of_the_frozen_vectors` of
+`kernel/src/vm/tests/vectors.rs` replays all of them, and their results are
+compared with those of the specification. The other tests below
+`kernel/src/vm/tests` are new.
 
 These expected values differ from those of the prototype, as the table of the
 vectors states for each:

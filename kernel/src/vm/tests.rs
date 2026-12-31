@@ -31,6 +31,7 @@ mod release;
 mod revocation;
 mod rig;
 mod states;
+mod vectors;
 mod write_sets;
 
 /// A page in bytes, as the tests count them.
