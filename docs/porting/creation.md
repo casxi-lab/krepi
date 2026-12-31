@@ -73,10 +73,10 @@ code of the prototype is taken. The prototype gives two things:
 
 ## Tests carried over
 
-The frozen vectors of the page are the 155 lines of
-`verification/vectors/objects-capabilities/creation.vectors`,
-75 of the prototype's endpoint pool and 64 of its notification
-pool. `the_vectors_of_the_entries_give_their_expected_outputs`
+The frozen vectors of the page are the 170 lines of
+`verification/vectors/objects-capabilities/creation.vectors`, 82 of the
+prototype's endpoint pool and 72 of its notification pool.
+`the_vectors_of_the_entries_give_their_expected_outputs`
 of `kernel/src/creation/tests/results.rs` replays 153 with their expected
 outputs: 73 and 64 of these pools, the 12 of `as-12` and `as-16`, and the four
 of `cx-12`:
@@ -88,8 +88,10 @@ of `cx-12`:
 | `cx-12.3` | The commit of a child of two segments | `ok 2@1 3@1`, the handles to it and to its thread |
 | `cx-12.4` | The saved context of the child's thread after it | The initial context of its entry and the top of its image window |
 
-Of the 155 lines of the file 153 are replayed; two of the endpoints,
-`endpoints-admission-2.6` and `.7`, wait for the end of a process (planned).
+Of the 170 lines of the file 153 are replayed; 17 wait for the end of a
+process (planned): `endpoints-admission-2.6` and `.7`,
+`endpoints-lifetime-2.6` to `.12` and `notifications-lifetime-2.4` to
+`.11`.
 
 ## Behaviour changes
 

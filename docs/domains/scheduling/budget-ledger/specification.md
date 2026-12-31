@@ -772,22 +772,33 @@ holdings for the next one.
   another component. A change of the object table of the objects
   specification changes the meaning of the references and the resolution
   of this one.
-- The composed layer is to be aligned with the specifications of the
-  components that compose these entries, when they are written: the
-  creation of a process and the boot of the root with `spawn` and
-  `bootRoot`; the reap of a process with `reap`; the delivery of a call with
-  `deliver` and its end, by reply, timeout, kill, revocation or peer
-  closure and in the destruction of a process, with `finish`; and the charges
-  of the scheduler's stops and of its `requeue`, which the IPC and dispatch
-  components compose, among them its `preempt`, `yield_now` and `block`,
-  with `account`. Each is to show that the projection of each of its
-  transactions, on the ledger, the records, the thread pool and the two
-  relations as [Composed](#composed) defines it, is a finite sequence of
-  transitions of the layer, none for a transaction that changes none of
-  these items, from the projection of the state before the transaction to
-  that of the state after its write-back.
-  Until then, Conservation and the holdings by class of the kernel rest on
-  that alignment.
+- The composed layer is aligned with the specifications of the components
+  that compose these entries: the creation of a process with `spawn`, after
+  an `account` when the current dispatch runs on the context of the thread
+  of the creator, and the boot of the root with `bootRoot`, by the
+  [creation specification](../../objects-capabilities/creation/specification.md);
+  the reap of a process with `reap`, after an `account` when the current
+  dispatch runs on the context of the owner's thread, and in its
+  destruction the end of a delivered call with `finish` and the charge of
+  the thread that is removed with `account`, by the
+  [lifecycle specification](../../objects-capabilities/lifecycle/specification.md),
+  whose statements are planned; the delivery of a call with `deliver`, its
+  end, by reply, timeout, kill, revocation or peer closure, with `finish`,
+  and the charge of a `requeue` with `account` by the
+  [IPC specification](../../ipc-waits/ipc/specification.md); and the
+  charges of the stops of the scheduler, its `preempt`, `yield_now` and
+  `block`, with `account` by the
+  [dispatch specification](../../runtime-sdk/dispatch/specification.md), on
+  its model of the stops, since the scheduler has no specification. Each
+  shows that the projection of each of its transactions, on the ledger, the
+  records, the thread pool and the two relations as [Composed](#composed)
+  defines it, is a finite sequence of transitions of the layer, none for a
+  transaction that changes none of these items, from the projection of the
+  state before the transaction to that of the state after its write-back.
+  That the code composes the entries so is the proof of object lifetimes,
+  waits and sequential composition, by release 0.2; until then,
+  Conservation and the holdings by class of the kernel rest on that
+  composition.
 - The scheduler, which has no specification: the check of its admission
   that `spawn` makes, its `requeue` before an admission or a release by the
   owner of the context of the current dispatch, and the dispatches of one

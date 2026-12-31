@@ -1518,8 +1518,10 @@ the child.
 
 - The host tests of the module `creation` replay the lines of the vector file
   that [Legacy test vectors](#legacy-test-vectors) names, with their expected
-  outputs, all but two of its 155, which need a process that is not alive,
-  `endpoints-admission-2.6` and `.7` (planned). Once every line is replayed,
+  outputs, all but 17 of its 170 (planned): `endpoints-admission-2.6` and
+  `.7`, which need a process that is not alive, and
+  `endpoints-lifetime-2.6` to `.12` and `notifications-lifetime-2.4` to
+  `.11`, which need the reaping of P. Once every line is replayed,
   their results are compared with the specification (planned)
   ([host results](../../../formal-verification.md#host-results)).
 - Errors: each error of [Errors](#errors) through a call that gives it,

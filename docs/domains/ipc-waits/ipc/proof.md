@@ -1156,9 +1156,10 @@ gets a case of its own before the code that has it merges.
   current reply capability of a delivered call lies in the table of the owner
   of its server, hold only under the reading of the owner of a thread slot as
   the process of the thread itself, which departs from the objects and
-  creation contracts ([invariants](specification.md#invariants)): the
-  specifications of the creation and lifecycle components are to align it,
-  and the statements of the specification that read it change with it. Those
+  creation contracts ([invariants](specification.md#invariants)): the proof
+  of object lifetimes, waits and sequential composition, by release 0.2, is
+  to align it, and the statements of the specification that read it change
+  with it. Those
   of the composition take the process of each thread as a parameter instead.
 - **Capabilities in replies.** A reply carries two words and no
   capability in this release ([Replies](contract.md#replies)); a later

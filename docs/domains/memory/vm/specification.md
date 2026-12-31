@@ -217,7 +217,7 @@ here is to align it with its own state:
 | --- | --- | --- | --- |
 | `Space.leaves` | The leaves of the lower tables of the process that map a frame of the pool, among them every leaf of the VM window (`Leaf`) | The `acknowledge` of a write plan | The statements `PlansApply`, `OthersKeepTables` and `LookupMatchesLeaves` of this component, with the table set of the [page-tables specification](../page-tables/specification.md#map) |
 | `Space.tables` | The number of the tables of its segment in use | A commit, which counts all the tables that it needs at its write-back, while the table set takes each with the plan that needs it | The same statements |
-| `Space.reset` | Whether the lower tables of the process have been reset | No entry | The specification of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, whose destruction resets them |
+| `Space.reset` | Whether the lower tables of the process have been reset | No entry | The [lifecycle specification](../../objects-capabilities/lifecycle/specification.md), whose destruction resets them by the step `reset` of this one |
 | `Space.untaken` | The private pages that the creation of the process has charged and not yet taken | `Pool::take` | The specification of the [creation](../../objects-capabilities/creation/specification.md) component, whose commit charges them in its first write set and takes them after the write-back of its second |
 | `Space.outside` | The private pages of loaded images that are not frames of the pool, those of the root in its private allocation | No entry | The specification of the creation component, whose boot of the root charges them |
 | `contents` | The bytes of a frame, the memory of its holder and no field of the kernel | The `acknowledge` of a zero plan | The proof of contexts, user copies and the private VM, by release 0.2, which describes the execution of the plans and the user memory |
@@ -395,8 +395,14 @@ calls of the entries and steps of other components reach from them, in any
 order. `fixtureReached` and `premisesDistinguish` give, for every kind of step
 of another component, a state on which it is enabled, and `premisesRefuse` two
 that a premise refuses ([Witnesses](#witnesses)).
-The specifications of the lifecycle component and of the composition are to
-align their transactions with these steps. The steps that make up a creation or
+The
+[lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
+calls the step `reset`, `revoke_step` and `acknowledge` here for the reset
+and the revocation of a destruction, and states that its reap and its
+releases keep the invariants of this component (`ReapLayersHold` and its
+like, planned); that the transactions of the components are these steps is
+to be stated with the composition, by release 0.2. The steps that make up a
+creation or
 a destruction are not composed here into one operation; that composition
 belongs to the proof of object lifetimes, waits and sequential composition, by
 release 0.2.
@@ -895,8 +901,12 @@ carries it:
   of [Composed](#composed) gives the rule behind each premise, and
   `fixtureReached` and `premisesDistinguish` show that each kind of step is
   possible with the result written there. That every transaction of these
-  components is such a step is to be stated by the specification of the
-  lifecycle component and with the composition.
+  components is such a step is to be stated with the composition, by
+  release 0.2. The
+  [lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
+  calls `reset`, `revoke_step` and `acknowledge` here, and states that its
+  reap and its releases keep the invariants of this component
+  (`ReapLayersHold` and its like, planned).
 - **Reads.** `WritesWithin` states what an operation writes. That an operation
   reads no page and no frame of another process is no statement here: the
   entries compute their results from the resolution of the reference, the
@@ -1161,8 +1171,9 @@ column names. The carriers are these:
 - **The composition**: the proof of object lifetimes, waits and sequential
   composition, by release 0.2, which composes these entries with the dispatch,
   the creation of a process and its destruction.
-- **The lifecycle specification** (planned): that of the
-  [lifecycle](../../objects-capabilities/lifecycle/contract.md) component.
+- **The lifecycle specification**: that of the
+  [lifecycle](../../objects-capabilities/lifecycle/specification.md)
+  component.
 - **The boot wiring**: the code of the board crates, with the proof of the boot
   and board assembly, the kernel boot and initialization code and the unsafe
   sites, by release 0.2.
@@ -1330,11 +1341,15 @@ column names. The carriers are these:
   plans; `TakesMatchCreation` and `PrivatePagesInOrder` give the frames to
   both. The `Config` gives the limit of committed VM pages that the boot of the
   root there takes as an argument.
-- The specification of the
-  [lifecycle](../../objects-capabilities/lifecycle/contract.md) component
-  (planned) is to state the reset, the revocation and the reaping in the order
-  of the destruction, and to align them with the steps `reset` and `kernel` and
-  with the calls of `revoke_step` here.
+- The
+  [lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
+  states the reset, the revocation and the reaping in the order of the
+  destruction, on a state that holds the fields of this one. It calls the
+  step `reset`, `revoke_step` and `acknowledge` here, and states that its
+  reap and its releases keep the invariants of this component
+  (`ReapLayersHold` and its like, planned); that the transactions of a
+  destruction are the steps `reset` and `kernel` here is to be stated with
+  the composition, by release 0.2.
 - The operation numbers, their registers and the values of the errors come from
   the ABI inventory, which is to hold these operations (planned).
 - The vectors come from the prototype tree at the commit of the contract's

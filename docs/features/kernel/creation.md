@@ -151,8 +151,9 @@ the staging record.
 
 Host tests cover each error, the order of adjacent checks, the write sets with
 a fault at the end of the first, the plans of a commit against a list from the
-contract, the quotas of random trees of processes against a model, and 153 of
-the 155 frozen vectors; the two others need the end of a process. On QEMU virt
+contract, the quotas of random trees of processes against a model, and 153
+of the 170 frozen vectors; the 17 others need the end of a process. On QEMU
+virt
 the case `creation` creates both kinds of object from EL0 and two children,
 which check their registers, segments, stack and capabilities at EL0 and sleep.
 Refused there are a begin without the right or beyond the quota, a segment that
