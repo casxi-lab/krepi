@@ -283,8 +283,8 @@ impl Rig {
             Call::Revoke => revoke_step(objects, head, pool, buffer, audit, process),
         };
         space.used = lower.used();
-        // The entry has left the buffer empty.
-        self.stage(0..64);
+        // The entry has left the buffer empty, of the keys from before it as well.
+        self.stage(64..128);
         self.buffer.discard();
         let step = given?;
         if let Some(start) = start {

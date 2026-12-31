@@ -101,7 +101,7 @@ pub(super) fn decommit(
 }
 
 /// The body of [`super::mprotect`]. Without a page to change it has no write phase, so
-/// it meets no fault-injection point.
+/// it discards the buffer and meets no fault-injection point.
 pub(super) fn mprotect(
     objects: &mut ObjectTable<'_>,
     regions: &mut Regions,
@@ -122,6 +122,7 @@ pub(super) fn mprotect(
     );
     let cursor = kept(checked, buffer)?;
     if !regions::in_flight(cursor) {
+        buffer.discard();
         return Ok(Step::Done);
     }
     start(
@@ -296,7 +297,8 @@ pub(super) fn staged_record(
 
 /// The plan in flight of the cursor. A map of a page records the tables that it takes
 /// in the set at once. The checks and the acknowledgement of the plan before exclude
-/// every error, that of an empty cursor included.
+/// every error, that of an empty cursor included, in the tables of the process with its
+/// `base` and `bits`.
 pub(super) fn plan(
     tables: &mut Tables<KERNEL_TABLES, false>,
     base: u64,
