@@ -34,6 +34,7 @@ fn the_metadata_links_the_stack_and_the_chains_in_both_directions() {
     let mut pool = Pool::new(BASE, 3, &mut metadata, 2);
     let fresh = words([free(1), free(2), free(NONE)], [NONE, NONE]);
     assert_eq!(snapshot(&pool), (BASE, [3, 2, 0, 3], fresh));
+    assert_eq!(pool.range(), (BASE, 3));
 
     // The take writes the link towards the head, whatever a free frame has.
     pool.metadata[1] = UNWRITTEN;

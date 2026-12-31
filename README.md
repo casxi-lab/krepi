@@ -21,7 +21,7 @@ space, with only the capabilities that the system grants them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
-  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context, ledger, capabilities, ipc and waits proved under the premises of their proof paths, that of ipc also under assumptions on waits and scheduler; vm with a proved specification and code of the page pool, tested and not proved; the decoding of dispatch with a proved specification and code, tested on the host and not proved; loader with a proved specification and code, tested on the host and not proved; scheduler with code tested on the host and on QEMU virt and no specification yet; creation with a proved specification and code, tested and not proved; the kernel root with code, tested, and no specification; lifecycle planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
+  <img alt="The layers of krepi. At EL0, planned: the root, the system services, the device drivers and the applications, which reach the kernel through system calls, IPC, notifications and shared pages, all authorized. At EL1, the kernel: the provable core, whose items are each to refine a Lean specification (the refinement of fdt, page_tables, objects, context, ledger, capabilities, ipc and waits proved under the premises of their proof paths, that of ipc also under assumptions on waits and scheduler; vm with a proved specification and code, tested and not proved; the decoding of dispatch with a proved specification and code, tested on the host and not proved; loader with a proved specification and code, tested on the host and not proved; scheduler with code tested on the host and on QEMU virt and no specification yet; creation with a proved specification and code, tested and not proved; the kernel root with code, tested, and no specification; lifecycle planned), returns write plans to the architecture crate, which carries them out on the hardware; the board crates pass board values to the core. The architecture and board code, with its assembly, unsafe and MMIO, is tested and listed as open obligations. Below: the Raspberry Pi 5 and QEMU virt." src=".github/assets/architecture.svg" width="840">
 </picture>
 
 krepi is at an early stage, and it is not a verified kernel. It boots on
@@ -111,8 +111,8 @@ walks the tables and how the TLBs hold them belong to the hardware model,
 which stays an assumption
 ([trusted boundary](docs/formal-verification.md#trusted-boundary)).
 `map_page` itself is called by the module `creation`, for the pages of the
-first process, and is to be called by the operations of the module `vm`
-(planned); both return its write plans in the same way.
+first process and of a child, and by the operations of the module `vm`, for
+those of private memory; both return its write plans in the same way.
 
 ## Hardware
 
@@ -169,7 +169,7 @@ Where each component stands:
 | System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification of the decoding and its properties proved, none yet of the entries that compose; code of the decoding, of thirteen operations, of the composition of an entry and of the round trip of plans, tested on the host, with test images for QEMU virt, and not proved |
 | Loader validation (`loader`) | The kernel's validation of a program image that the EL0 loader loaded | Specification and its properties proved; code tested on the host and on QEMU virt, not proved |
 | Process creation (`creation`) | The boot of the first process, the root, and the creation of objects and of child processes by a program | Specification and its properties proved; code of the boot of the root and of every creation, tested on the host and on QEMU virt, and not proved |
-| Virtual memory (`vm`) | The private memory of a process: the regions of its VM window, the page pool and the limits of commits | Specification and its properties proved; code of the check of the configuration and of the page pool, from which a child takes its pages, tested on the host and on QEMU virt, and not proved; the operations have no code yet |
+| Virtual memory (`vm`) | The private memory of a process: the regions of its VM window, the page pool and the limits of commits | Specification and its properties proved; code of the check of the configuration and of the page pool, from which a child takes its pages, tested on the host and on QEMU virt, and of the five operations, tested on the host; not proved, and no system call reaches the operations yet |
 | Process lifecycle (`lifecycle`) | The exit, the faults and the kill of a process, and the release of what it holds | Requirements and contract written |
 | Kernel root (`KernelRoot`) | The state that the entries of the core share | Written, with the state of the components that have code, and tested; not proved |
 

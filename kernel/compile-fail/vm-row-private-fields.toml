@@ -1,0 +1,7 @@
+# The fields of a row are private to the module vm: a struct literal of `Row`
+# in another module does not compile, so only the entries of the module write
+# the links, the count and the phase of a region.
+file = "kernel/src/lib.rs"
+find = "pub mod vm;"
+replace = "pub mod vm;\n\n/// A row that no entry of the module wrote.\npub fn forged(row: vm::Row) -> vm::Row {\n    vm::Row { ..row }\n}"
+error = "E0451"

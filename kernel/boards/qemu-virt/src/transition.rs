@@ -384,16 +384,27 @@ impl Machine for Board {
                 pending
             }
             Plan::Frame(plan, pending) => {
-                let FramePlan::Copy { frame, .. } = plan;
+                let frame = match plan {
+                    FramePlan::Copy { frame, .. } | FramePlan::Zero { frame } => frame,
+                };
                 let held = root::holds(kept.frames, frame);
                 assert!(held, "frame outside the page pool");
-                // SAFETY: the frame is a page of the page pool, by the check above, which
-                // the direct map maps `ReadWrite`, as the caller of `first_return` vouched,
-                // and to whose bytes nothing forms a reference: the core holds numbers of
-                // frames alone. It took the frame from the pool for the child, and no
-                // process had it before, since the core gives no frame back to the pool
-                // yet. It gives the plan that maps the frame only for `pending`, which
-                // leaves this function after the copy, so no mapping of EL0 names it.
+                // SAFETY: the 4096 bytes from `frame` lie in the page pool, by the check
+                // above, and `apply` checks before it writes that they are a page. The boot
+                // carved the pool from the page ownership table for `OWNER_PAGE_POOL`, and
+                // the direct map maps it `ReadWrite`, as the caller of `first_return`
+                // vouched. Nothing forms a reference to its bytes: the core holds numbers of
+                // frames alone. No mapping of EL0 names the frame. For a copy, the core took
+                // it from the pool for a child. A frame has at most one mapping of EL0,
+                // of the process that holds it, and before it returns to the pool that
+                // mapping is gone, its translation is invalidated and the frame is zeroed.
+                // The core gives the plan that maps the frame only for `pending`, which
+                // leaves this function after the copy. For a zeroing, the core gives the
+                // plan only for the `pending` of the plan that unmaps the page and
+                // invalidates its translation, which `execute` passes on once this function
+                // has executed that plan, or, for a process that has ended (planned), after
+                // the invalidation of its ASID and the reset of its tables; and it returns
+                // the frame to the pool only for the `pending` of the zeroing.
                 unsafe { frames::apply(plan, kept.bundle) };
                 pending
             }

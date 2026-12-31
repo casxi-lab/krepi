@@ -241,7 +241,7 @@ here is to align it with its own state:
 
 The owner of a thread slot is the process of its creator, or the kernel domain
 for the root's, and never the process of the thread, which `processOf` holds.
-The VM head of a region table, the descriptors of the tables of a process, the
+The VM head of a process, the descriptors of the tables of a process, the
 watches of a CPU and the order of a run queue are not in the state. `Core.init`
 is the state before the boot of the root.
 

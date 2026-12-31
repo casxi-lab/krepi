@@ -1,5 +1,6 @@
-//! The takes of several processes in a random order from fixed seeds, against
-//! a model of the pool that keeps the address of each frame in a list.
+//! The takes and the returns of several processes in a random order from fixed
+//! seeds, against a model of the pool that keeps the address of each frame in a
+//! list.
 //!
 //! Feature: krepi.kernel.kernel-memory
 
@@ -27,54 +28,44 @@ struct Model {
 }
 
 impl Model {
-    /// The frame that `next` gives: that of the take of the same process
-    /// before the one that gave the frame.
-    fn next(&self, frame: u64) -> Option<u64> {
+    /// The frames that `next` and `previous` give, of the takes of the same process
+    /// before and after the one that gave the frame, and the kind of the frame.
+    fn links(&self, frame: u64) -> (Option<u64>, Option<u64>, u32) {
         for held in &self.held {
-            match held.iter().position(|taken| *taken == frame) {
-                Some(0) => return None,
-                Some(place) => return Some(held[place - 1]),
-                None => {}
+            if let Some(place) = held.iter().position(|taken| *taken == frame) {
+                let next = place.checked_sub(1).map(|place| held[place]);
+                return (next, held.get(place + 1).copied(), LOADED);
             }
         }
-        None
+        (None, None, FREE)
     }
 }
 
 /// Checks that the pool answers as the model for every frame, for the bytes
-/// next to it and for the pages beside the pool, and that the links towards
-/// the heads, which no entry reads, are those of the model as well.
+/// next to it and for the pages beside the pool, and for the head of every chain.
 fn check(pool: &Pool<'_>, model: &Model, base: u64, frames: u64, place: &str) {
+    let links = |frame| (pool.next(frame), pool.previous(frame), pool.kind(frame));
     assert_eq!(pool.free(), model.free.len() as u64, "{place}");
     for index in 0..frames + 1 {
         let frame = base + index * PAGE;
-        assert_eq!(pool.next(frame), model.next(frame), "{place}: {frame:#x}");
-        assert_eq!(pool.next(frame + 1), None, "{place}: {frame:#x}");
-        assert_eq!(pool.next(frame - 1), None, "{place}: {frame:#x}");
+        assert_eq!(links(frame), model.links(frame), "{place}: {frame:#x}");
+        assert_eq!(links(frame + 1), (None, None, FREE), "{place}: {frame:#x}");
+        assert_eq!(links(frame - 1), (None, None, FREE), "{place}: {frame:#x}");
     }
-    assert_eq!(pool.next(base - PAGE), None, "{place}");
-    let number = |frame: Option<&u64>| match frame {
-        Some(frame) => ((frame - base) / PAGE) as u32,
-        None => NONE,
-    };
-    for (slot, held) in model.held.iter().enumerate() {
-        let head = pool.metadata[frames as usize * 4 + slot * 2];
-        assert_eq!(head, number(held.last()), "{place}");
-        for (index, frame) in held.iter().enumerate() {
-            let previous = pool.metadata[number(Some(frame)) as usize * 4 + 1];
-            assert_eq!(previous, number(held.get(index + 1)), "{place}");
-        }
+    assert_eq!(links(base - PAGE), (None, None, FREE), "{place}");
+    for (slot, held) in (0..).zip(&model.held) {
+        assert_eq!(pool.head(slot), held.last().copied(), "{place}");
     }
 }
 
-/// Four processes take frames in turns that 64 fixed seeds draw, with calls
-/// between them for references that do not resolve, until each pool has been
-/// empty for some calls: every call gives the result of the model and leaves
-/// the pool in its state.
+/// Four processes take frames in turns that 64 fixed seeds draw, with returns of
+/// any frame of a chain and calls for references that do not resolve between
+/// them, until each pool has been empty for some calls: every call gives the
+/// result of the model and leaves the pool in its state.
 #[test]
-fn random_takes_give_what_the_model_gives() {
+fn random_takes_and_returns_give_what_the_model_gives() {
     let (mut objects, processes) = table();
-    let mut seen = [0; 4];
+    let mut seen = [0; 5];
     for seed in 1..=64 {
         let mut draw = Draw(0x5eed_0000 + seed);
         let frames = 1 + draw.below(24);
@@ -89,7 +80,16 @@ fn random_takes_give_what_the_model_gives() {
         while empty < 8 {
             let place = std::format!("seed {seed}, {} free", model.free.len());
             check(&pool, &model, base, frames, &place);
+            empty += model.free.is_empty() as u32;
             let holder = draw.below(PROCESSES as u64) as usize;
+            let held = &mut model.held[holder];
+            if !held.is_empty() && draw.below(5) == 0 {
+                let frame = held.remove(draw.below(held.len() as u64) as usize);
+                pool.give_back(holder as u32, frame);
+                model.free.insert(0, frame);
+                seen[4] += 1;
+                continue;
+            }
             let (reference, expected) = if draw.below(4) == 0 {
                 let (reference, error) = refused(processes[holder])[draw.below(7) as usize];
                 (reference, Err(error))
@@ -107,7 +107,6 @@ fn random_takes_give_what_the_model_gives() {
                 Err(Error::StaleReference) => 2,
                 Err(_) => 3,
             }] += 1;
-            empty += model.free.is_empty() as u32;
         }
         check(&pool, &model, base, frames, "the last state");
     }

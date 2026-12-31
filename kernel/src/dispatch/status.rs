@@ -45,10 +45,10 @@ pub(crate) enum Status {
     InvalidState,
     /// A capability whose object no longer exists.
     ObjectGone,
-    /// The quota of the caller, a class, a ceiling or an amount above that of the
-    /// caller, or the exhausted generations of a capability
-    /// slot, a wait or a reply. An end beyond 64 bits, `loader::Error::Overflow`,
-    /// is an `InvalidArgument`.
+    /// The quota of the caller, the cap of its committed pages, its page tables or its
+    /// region rows, a class, a ceiling or an amount above that of the caller, or the
+    /// exhausted generations of a capability slot, a wait or a reply. An end beyond 64
+    /// bits, `loader::Error::Overflow`, is an `InvalidArgument`.
     Overflow,
     /// A capability for an object of another kind.
     WrongType,
@@ -251,12 +251,32 @@ fn of_page_tables(error: TableError) -> Status {
     }
 }
 
-/// The status of an error of the module `vm`.
+/// The status of an error of the module `vm`. An address that names no region or a
+/// range beyond the end of one is the form of an argument, since no handle names a
+/// region.
 fn of_vm(error: vm::Error) -> Status {
     match error {
-        vm::Error::OutOfPages => Status::NoCapacity,
+        vm::Error::Alignment
+        | vm::Error::Length
+        | vm::Error::Window
+        | vm::Error::Protection
+        | vm::Error::NoRegion
+        | vm::Error::RegionBounds => Status::InvalidArgument,
+        vm::Error::ExecuteDenied => Status::PermissionDenied,
         vm::Error::StaleReference => Status::ObjectGone,
-        vm::Error::InvalidConfiguration | vm::Error::WrongPool => Status::InvalidState,
+        vm::Error::InvalidConfiguration
+        | vm::Error::WrongPool
+        | vm::Error::Overlap
+        | vm::Error::WindowFull
+        | vm::Error::Pending
+        | vm::Error::AlreadyCommitted
+        | vm::Error::NotCommitted
+        | vm::Error::InvalidState => Status::InvalidState,
+        vm::Error::QuotaExceeded
+        | vm::Error::CommitLimit
+        | vm::Error::OutOfTables
+        | vm::Error::RegionTableFull => Status::Overflow,
+        vm::Error::OutOfPages | vm::Error::InjectedFault => Status::NoCapacity,
     }
 }
 

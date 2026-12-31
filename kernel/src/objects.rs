@@ -134,8 +134,7 @@ const CAPABILITY_ENTRY_BYTES: u64 = 736;
 const ENTRY_WORDS: usize = 92;
 
 /// The bytes of a row of a VM region table. The rows are the VM
-/// component's, which gives their type with its code; until then the size
-/// is that of the specification's tests.
+/// component's, `vm::Row`, which asserts this size.
 const REGION_ROW_BYTES: u64 = 64;
 
 /// The bytes of the write-set buffer of one CPU, [`WriteSet`]: $W$ keys of

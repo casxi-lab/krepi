@@ -1,6 +1,6 @@
 //! The page pool: its construction on the carved storage, the number of its
-//! free frames, the take of a frame for a process and the walk along the
-//! chain of a process.
+//! free frames, the take of a frame for a process, its return, and the walk along
+//! the chain of a process in both directions.
 //!
 //! Feature: krepi.kernel.kernel-memory
 //!
@@ -17,7 +17,8 @@ use crate::objects::{ObjectError, ObjectKind, ObjectRef, ObjectTable};
 const NEXT: usize = 0;
 
 /// The word of a frame that holds the frame before it on a chain, towards the
-/// head. A take writes it, so it has no meaning in a free frame.
+/// head. A take writes it, so it has no meaning in a free frame. The return of a
+/// frame and `Pool::previous` read it.
 const PREVIOUS: usize = 1;
 
 /// The word of a frame that holds its kind.
@@ -33,9 +34,11 @@ pub(super) const NONE: u32 = u32::MAX;
 /// The kind of a free frame.
 pub(super) const FREE: u32 = 0;
 
+/// The kind of a committed frame, a page that a process has committed.
+pub(super) const COMMITTED: u32 = 1;
+
 /// The kind of a loaded frame, a private page of an image that is loaded into
-/// a process. The kind 1 is for a committed frame, which a commit of pages
-/// takes (planned).
+/// a process.
 pub(super) const LOADED: u32 = 2;
 
 impl<'a> Pool<'a> {
@@ -65,6 +68,12 @@ impl<'a> Pool<'a> {
     /// The number of process slots with a chain. It writes nothing.
     pub(crate) fn processes(&self) -> u32 {
         self.processes
+    }
+
+    /// The physical address of frame 0 and the number of frames, for the board that
+    /// carved them. It writes nothing.
+    pub fn range(&self) -> (u64, u32) {
+        (self.base, self.frames)
     }
 
     /// `free()`: the number of free frames. It writes nothing.
@@ -100,7 +109,62 @@ impl<'a> Pool<'a> {
     /// none at the end of the chain, for a free frame and for an address that
     /// is not that of a frame of the pool. It writes nothing.
     pub(crate) fn next(&self, frame: u64) -> Option<u64> {
-        next_in(self.metadata, self.base, self.frames, frame)
+        linked(self.metadata, self.base, self.frames, frame, NEXT)
+    }
+
+    /// The frame before the frame at the address `frame` on its chain, towards the
+    /// head, as [`Pool::next`] gives the one after it.
+    pub(super) fn previous(&self, frame: u64) -> Option<u64> {
+        linked(self.metadata, self.base, self.frames, frame, PREVIOUS)
+    }
+
+    /// The physical address of the frame at the head of the chain of the process slot,
+    /// or none for an empty chain.
+    pub(super) fn head(&self, slot: u32) -> Option<u64> {
+        let first = self.metadata[head_of(self.frames, slot)];
+        address_or_none(self.base, first)
+    }
+
+    /// The kind of the frame at the address `frame`, that of a free frame for an address
+    /// that is not that of a frame of the pool.
+    pub(super) fn kind(&self, frame: u64) -> u32 {
+        kind_in(self.metadata, self.base, self.frames, frame)
+    }
+
+    /// The physical address of the frame on top of the free stack, which is not empty.
+    pub(super) fn top_frame(&self) -> u64 {
+        address_of(self.base, self.top)
+    }
+
+    /// Takes `pages` frames, of which there are as many free, as committed frames of the
+    /// process slot, one after the other to the head of its chain.
+    pub(super) fn take_committed(&mut self, slot: u32, pages: u64) {
+        let mut taken = 0;
+        while taken < pages {
+            self.hold(slot, COMMITTED);
+            taken += 1;
+        }
+    }
+
+    /// Moves the frame at the address `frame` from its place on the chain of the process
+    /// slot, which holds it, to the top of the free stack. No write of it fails.
+    pub(super) fn give_back(&mut self, slot: u32, frame: u64) {
+        let frame = frame_at(self.base, self.frames, frame);
+        let words = words_of(frame);
+        let next = self.metadata[words + NEXT];
+        let previous = self.metadata[words + PREVIOUS];
+        let link = if previous == NONE {
+            head_of(self.frames, slot)
+        } else {
+            words_of(previous) + NEXT
+        };
+        self.metadata[link] = next;
+        set_previous(self.metadata, next, previous);
+        self.metadata[words + NEXT] = self.top;
+        self.metadata[words + PREVIOUS] = NONE;
+        self.metadata[words + KIND] = FREE;
+        self.top = frame;
+        self.count += 1;
     }
 
     /// Moves the frame on top of the free stack, which is not empty, to the
@@ -157,17 +221,24 @@ fn set_previous(metadata: &mut [u32], frame: u32, previous: u32) {
     }
 }
 
-/// The body of [`Pool::next`] on the words of the metadata.
-fn next_in(metadata: &[u32], base: u64, frames: u32, address: u64) -> Option<u64> {
+/// The body of [`Pool::next`] and of [`Pool::previous`] on the words of the metadata,
+/// which reads the word `link` of the frame.
+fn linked(metadata: &[u32], base: u64, frames: u32, address: u64, link: usize) -> Option<u64> {
+    if kind_in(metadata, base, frames, address) == FREE {
+        return None;
+    }
     let frame = frame_at(base, frames, address);
-    if frame == NONE || metadata[words_of(frame) + KIND] == FREE {
-        return None;
+    address_or_none(base, metadata[words_of(frame) + link])
+}
+
+/// The body of [`Pool::kind`] on the words of the metadata.
+fn kind_in(metadata: &[u32], base: u64, frames: u32, address: u64) -> u32 {
+    let frame = frame_at(base, frames, address);
+    if frame == NONE {
+        FREE
+    } else {
+        metadata[words_of(frame) + KIND]
     }
-    let next = metadata[words_of(frame) + NEXT];
-    if next == NONE {
-        return None;
-    }
-    Some(address_of(base, next))
 }
 
 /// The number of the frame at the physical address, or `NONE` for an address
@@ -187,6 +258,15 @@ fn frame_at(base: u64, frames: u32, address: u64) -> u32 {
 /// physical addresses, so the sum fits.
 fn address_of(base: u64, frame: u32) -> u64 {
     base + frame as u64 * PAGE_SIZE
+}
+
+/// The physical address of the frame of a link, or none for `NONE`.
+fn address_or_none(base: u64, frame: u32) -> Option<u64> {
+    if frame == NONE {
+        None
+    } else {
+        Some(address_of(base, frame))
+    }
 }
 
 /// The index of the first word of the frame.

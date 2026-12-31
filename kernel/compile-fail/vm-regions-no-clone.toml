@@ -1,0 +1,7 @@
+# A VM head is neither `Clone` nor `Copy`: once `Regions` derives `Clone`, the
+# assertion of rule 6 on it is ambiguous and the module does not compile, so no
+# two cursors of one process diverge.
+file = "kernel/src/vm.rs"
+find = "pub(crate) struct Regions {"
+replace = "#[derive(Clone)]\npub(crate) struct Regions {"
+error = "E0283"

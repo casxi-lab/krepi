@@ -1,0 +1,7 @@
+# The fields of a VM head are private to the module vm: a struct literal of
+# `Regions` in another module does not compile, so only `Regions::new` and the
+# entries of the module write the rows in use, the slots and the cursor.
+file = "kernel/src/lib.rs"
+find = "pub mod vm;"
+replace = "pub mod vm;\n\n/// A VM head that no entry of the module wrote.\npub(crate) fn forged(head: vm::Regions) -> vm::Regions {\n    vm::Regions { ..head }\n}"
+error = "E0451"

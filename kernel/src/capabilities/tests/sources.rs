@@ -1,9 +1,10 @@
 //! The sources of the core that may reach the words of an entry, read as
 //! text: the modules other than `objects` and `capabilities` name none of
 //! the functions by which a write set replaces a copy or a count changes in
-//! place, and no word of an entry, except that `creation` replaces the copy
-//! of a quota record, for the limits and the charges of a new process. The
-//! compiler cannot refuse this: the
+//! place, and no word of an entry, except that `creation` and `vm` replace the
+//! copy of a quota record, `creation` for the limits and the charges of a new
+//! process and `vm` for the charge and the credits of the pages of a process.
+//! The compiler cannot refuse this: the
 //! objects component keeps the entries without a meaning and `capabilities`
 //! gives them theirs, so what lies between the two is visible in the whole
 //! crate. A rename of the two types, a path to one of the functions through any
@@ -19,7 +20,7 @@ use super::*;
 use std::path::Path;
 use std::string::{String, ToString};
 
-/// The names that only the two modules use, `set_record` also `creation`,
+/// The names that only the two modules use, `set_record` also `creation` and `vm`,
 /// each as the tokens of its use: a
 /// method call or a path of its type, the field, or the type of an entry; and
 /// what would hide one of them.
@@ -41,9 +42,12 @@ const NAMES: [&[&str]; 10] = [
 /// two modules among them: a use of the macro elsewhere would show no name.
 const MACRO: &[&str] = &["macro_rules"];
 
-/// The one of the names that `creation` uses as well: the method call that
-/// replaces the copy of a quota record.
-const OF_CREATION: &[&str] = NAMES[2];
+/// The one of the names that the modules of `RECORDS` use as well: the method call
+/// that replaces the copy of a quota record.
+const OF_RECORDS: &[&str] = NAMES[2];
+
+/// The modules that charge or credit a quota record in the copies of a write set.
+const RECORDS: [&str; 2] = ["creation", "vm"];
 
 /// The tokens of a source without its comments and its literals: each
 /// identifier or number, and each other character that is not a space. It
@@ -113,7 +117,7 @@ fn module(path: &str) -> &str {
 /// The first of the names that the source at the path, of a module other than
 /// the two, holds and may not use.
 fn refused(path: &str, tokens: &[String]) -> Option<String> {
-    let allowed = |name| module(path) == "creation" && name == OF_CREATION;
+    let allowed = |name| RECORDS.contains(&module(path)) && name == OF_RECORDS;
     let mut used = NAMES.into_iter().filter(|name| names(tokens, name));
     // A path through any type, such as `Self`, an alias or `<T as Trait>::Type`. The
     // ledger and the scheduler have functions of this name in modules `copies`.
@@ -156,6 +160,7 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
         "ledger/copies.rs",
         "scheduler/copies.rs",
         "creation/root.rs",
+        "vm/operations.rs",
     ] {
         assert!(others.iter().any(|(other, _)| other == path), "{path}");
     }
@@ -177,16 +182,21 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
     assert!(names(&tokens_of_own, &["pub", "(", "crate", ")", "words"]));
 }
 
-/// `creation` may replace the copy of a quota record by the method call, and
+/// `creation` and `vm` may replace the copy of a quota record by the method call, and
 /// may use no other name; no other module may use that one either.
 #[test]
-fn only_creation_may_replace_a_record() {
+fn only_creation_and_vm_may_replace_a_record() {
     let refused = |path: &str, source: &str| {
         let tokens = tokens(source).expect("no refusal");
         refused(path, &tokens)
     };
     let record = "buffer.set_record(key, r)";
-    for path in ["creation.rs", "creation/root.rs"] {
+    for path in [
+        "creation.rs",
+        "creation/root.rs",
+        "vm.rs",
+        "vm/operations.rs",
+    ] {
         assert_eq!(refused(path, record), None, "{path}");
         for source in [
             "b.set_entry(p, s, e)",
@@ -201,7 +211,14 @@ fn only_creation_may_replace_a_record() {
             assert!(refused(path, &both).is_some(), "{path}: {source}");
         }
     }
-    for path in ["lib.rs", "ledger/creation.rs", "creations.rs", "vm.rs"] {
+    for path in [
+        "lib.rs",
+        "ledger/creation.rs",
+        "creations.rs",
+        "waits.rs",
+        "ledger/vm.rs",
+        "vms.rs",
+    ] {
         assert_eq!(refused(path, record).as_deref(), Some(".set_record"));
     }
 }
