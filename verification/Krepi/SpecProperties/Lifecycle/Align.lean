@@ -17,7 +17,8 @@ order, as a list that `kernelAfter` or `ledgerAfter` walks from the state before
 - on the ledger, `ReapProjectsLedger`, `LeaveProjectsLedger` and `DestroyStepProjectsLedger`. The
   last two are written by event: for each delivered call that a step ends, the withdrawal of the
   context that its server still borrows, with the charge of the current thread when it is the last
-  from which the context is taken; and the charge of the current thread when it is removed.
+  from which the context is taken; and the charge of the current thread when it is removed. The
+  three say too what the dispatch is after the step.
 
 So the conservation of limits, usages and holdings that these layers prove of their steps holds
 along the entries of this one. None of the statements takes `State.PartsHold`. They do not say in
@@ -158,8 +159,8 @@ def AcknowledgeProjects : Prop :=
 of an alive or of a dead process and `watch` leave the layer of the capabilities component, and in
 it the state of the objects component, as it was. And `init`, `watch`, `acknowledge` and a `kill` of
 a dead process or of the root leave the ledger and the dispatch as they were. The commit of a
-creation, which calls `init`, takes steps of both layers, and none of these statements says which:
-those of the creation component are of the commit of its own specification. -/
+creation, which calls `init`, takes steps of both layers, which none of these statements says:
+`Krepi.SpecProperties.Lifecycle.InitMatchesCreation` does. -/
 def OthersProject : Prop :=
   ∀ s : State, s.Holds →
     (∀ (p : ObjectRef) (owner : Objects.Owner),
@@ -194,6 +195,18 @@ def endSteps (s : State) (c : Nat) (now : UInt64) : List BudgetLedger.Action :=
       (lentFrom s 8 v).getLast? == some d.thread && (s.ipc.threadAt d.thread).run == .running).map
         fun d => .account (.charge (s.threadRef d.thread) d.owner d.since now)
   else []
+
+/-- The dispatch after a call from `s` to `s'` that takes the steps `l` of the ledger at the time
+`now` and does not remove the current thread: when one of them is a charge, it continues from `now`
+on the context that the current thread has after the call (the scheduler contract, `Run queues`,
+Requeue); otherwise it is as it was. -/
+def dispatchAfter (s s' : State) (l : List BudgetLedger.Action) (now : UInt64) :
+    Option Ipc.Dispatch :=
+  let charged := l.any fun
+    | .account _ => true
+    | _ => false
+  s.dispatch.map fun d =>
+    if charged then ⟨d.thread, now, s'.ipc.contextOwner d.thread⟩ else d
 
 /-- The delivered calls that a step from `s` to `s'` ends, by the thread slots of their callers. -/
 def endedCalls (s s' : State) : List Nat :=
@@ -234,22 +247,24 @@ def replySteps (now : UInt64) : State → List (ObjectRef × UInt64) → List Bu
 /-- **A reap is one step of the ledger, after a charge or alone** (`Reaping`). A successful `reap`
 at the time `now` is, when the current thread runs on the context of the thread of the caller, the
 charge of its dispatch to that thread and then the reap of the thread of the target; and otherwise
-the reap alone. -/
+the reap alone. The dispatch continues, after a charge from `now` (`dispatchAfter`). -/
 def ReapProjectsLedger : Prop :=
   ∀ (s s' : State) (c : Ipc.Party) (h now : UInt64), s.Holds → s.Permits (.reap c h now) →
     s.reap c h now false = .ok s' →
       ∃ p, s.lookup c.process h .reap = .ok p ∧ ∃ t ∈ s.threadOf p,
         let charged := s.dispatch.toList.filter (·.owner == c.thread)
-        ledgerAfter s.ledger (charged.map (fun d =>
+        let l : List BudgetLedger.Action := charged.map (fun d =>
             .account (.charge (s.threadRef d.thread) d.owner d.since now)) ++
-          [.reap (s.threadRef t) now]) = some s'.ledger
+          [.reap (s.threadRef t) now]
+        ledgerAfter s.ledger l = some s'.ledger ∧ s'.dispatch = dispatchAfter s s' l now
 
 /-- **The steps of the ledger when a process leaves Alive** (`Exit`; `Faults`; `Kill`). A successful
 call at the time `now` by which the process of slot `i` leaves Alive, whose thread is that of slot
 `t`, takes the steps of `leaveSteps`: the withdrawal and the charge for the end of its delivered
 call, when that ends; and one charge when it is the current thread, whether it runs on its own
 context or on another's. So the removal of another thread is by itself no step, and nor is a death
-notification. -/
+notification. The dispatch ends when it is that of the thread, and otherwise continues, after a
+charge from `now` (`dispatchAfter`; `Kill`, The server of the killed caller). -/
 def LeaveProjectsLedger : Prop :=
   ∀ (s s' : State) (x : Call) (now : UInt64) (i t : Nat), s.Holds → s.Permits x →
     (match x with
@@ -257,7 +272,9 @@ def LeaveProjectsLedger : Prop :=
       | _ => False) →
       s.call x = .ok s' → i < s.table.capacity .process → (s.recordAt i).state = .alive →
         (s'.recordAt i).state ≠ .alive → s.threadOf (s.processRef i) = some t →
-          ledgerAfter s.ledger (leaveSteps s s' t now) = some s'.ledger
+          ledgerAfter s.ledger (leaveSteps s s' t now) = some s'.ledger ∧
+            s'.dispatch = if s.dispatch.any (·.thread == t) then none
+              else dispatchAfter s s' (leaveSteps s s' t now) now
 
 /-- **The steps of a destruction on the ledger** (`Destruction`; `Children`). A
 successful `destroy_step` at the time `now` that reaches a process that is not alive takes these
@@ -268,15 +285,17 @@ steps:
 - in phase 5, without a pending revocation in the 4 slots of the step, those for the live reply
   capabilities that it deletes (`replySteps`), and with one none;
 - for a dead child the reap of its thread alone;
-- and none in the phases 1, 4, 6 and 8. -/
+- and none in the phases 1, 4, 6 and 8.
+
+The dispatch continues, after a charge from `now` (`dispatchAfter`). -/
 def DestroyStepProjectsLedger : Prop :=
   ∀ (s s' : State) (target : ObjectRef) (now : UInt64) (step : Step), s.Holds → s.Quiet →
     s.destroyStep target now false = .ok (s', step) →
       let i := s.workerOf target
       let r := s.recordAt i
       r.state ≠ .alive →
-        ledgerAfter s.ledger
-          (if r.state = .dead then
+        let l : List BudgetLedger.Action :=
+          if r.state = .dead then
             (s.threadOf (s.processRef i)).toList.map fun t => .reap (s.threadRef t) now
           else match r.progress with
             | some (.endpoints _) | some (.bindings _) =>
@@ -285,6 +304,7 @@ def DestroyStepProjectsLedger : Prop :=
               if (batchAt s i next).any (·.revocation == .removing) then []
               else replySteps now (s.putCaps s'.caps) (((batchAt s i next).filter
                 (·.kind == .reply)).map fun e => (e.object, e.badge))
-            | _ => []) = some s'.ledger
+            | _ => []
+        ledgerAfter s.ledger l = some s'.ledger ∧ s'.dispatch = dispatchAfter s s' l now
 
 end Krepi.SpecProperties.Lifecycle

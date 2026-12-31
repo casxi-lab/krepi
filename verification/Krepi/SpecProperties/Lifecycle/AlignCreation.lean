@@ -1,6 +1,7 @@
 module
 
-public import Krepi.SpecProperties.Lifecycle.Invariants
+public import Krepi.SpecProperties.Lifecycle.Align
+public import Krepi.SpecProperties.Lifecycle.Properties
 public import Krepi.Spec.Creation.Commit
 
 /-!
@@ -16,12 +17,13 @@ reasons`, `Children`):
 - `InitMatchesCreation`: a commit of this component, which calls `init`, and the boot of the root
   write what `Core.start` and `Core.linkChild` write there: the child alive, the process of its
   thread, its ASID and its address space, and the child at the end of the chain of its creator; and
-  leave no private page to take;
+  leave no private page to take. The commit takes the steps of the creation on the capabilities and
+  on the budget ledger, and leaves the rows of every other thread and process;
 - `IsAliveMatchesCreation`: `is_alive` is the predicate that the creation reads, `Core.isAlive`, and
   so is what it reads of the process of a thread.
 
-What a commit does to the two layers below the core, to its dispatch, to its count of the free
-frames and to the contexts of the threads is said by neither.
+What the boot does to the two layers below the core and to the row of the thread of the root is said
+by neither, and nor is the count of the free frames after a commit or after the boot.
 -/
 
 @[expose] public section
@@ -46,6 +48,27 @@ def Abstracts (c : Creation.Core) (s : State) : Prop :=
     c.processOf = s.homes ∧ c.asids = s.asids.map (fun a => ⟨a.held, a.generation⟩) ∧
     c.spaces = s.addressSpaces.map (·.map fun x => ⟨x.asid, x.generation⟩)
 
+/-- What a commit of `a` by the process of slot `o` from `s` to `s'`, whose child is that of slot
+`i` and whose new thread is that of slot `t`, writes in the rows of the threads and of the processes
+(the creation contract, `Child processes`, Write and After the write-backs):
+
+- the new thread is ready, with the context of its first instruction and of its stack, and its other
+  fields are those of a slot that nothing has used;
+- the staging record of the creator is empty;
+- every other thread keeps its fields; every other process keeps its record but for the links, its
+  space and its frames; and the endpoints, the notifications, the deadlines, the bounds of the
+  window and the `Config` stay. -/
+def startsAlone (s s' : State) (a : Commit) (o i t : Nat) : Prop :=
+  s'.ipc.threadAt t = { Ipc.ThreadSlot.fresh with run := .ready } ∧
+    s'.waits.threadAt t = { Waits.ThreadSlot.fresh with context := .new a.entry a.stack } ∧
+    s'.staged = s.staged.set o false ∧
+    (∀ u, u ≠ t → s'.ipc.threadAt u = s.ipc.threadAt u ∧
+      s'.waits.threadAt u = s.waits.threadAt u) ∧
+    (∀ j, j ≠ i → unchained (s'.recordAt j) = unchained (s.recordAt j) ∧
+      s'.spaceAt j = s.spaceAt j ∧ s'.pool.chainAt j = s.pool.chainAt j) ∧
+    s'.endpoints = s.endpoints ∧ s'.notifications = s.notifications ∧
+    s'.deadlines = s.deadlines ∧ s'.bounds = s.bounds ∧ s'.config = s.config
+
 /-- **A creation writes what the creation component writes** (`Entry points`; `States and exit
 reasons`, Initialization; `Children`, The chain). Let a core state abstract the state before.
 
@@ -54,12 +77,26 @@ reasons`, Initialization; `Children`, The chain). Let a core state abstract the 
   child, abstracts the state after. That the ASID is the lowest free one is not said here.
 - After the boot of the root, which has no creator, that of `Core.start` alone does.
 - After either, every private page that a creation has charged is taken, in the space of every slot
-  (the creation contract, `Child processes`, After the write-backs). -/
+  (the creation contract, `Child processes`, After the write-backs).
+- A commit is, on the capabilities with their objects, the transaction of the creation component
+  (`Creation.FirstCaps.spawnCommit`), which gives the references and the handles too. On the ledger
+  it is the charge of the dispatch, when that runs on the context of the thread of the creator, and
+  then the admission of the new thread; and the dispatch continues, after a charge from `now`. The
+  rows of the threads and of the processes are those of `startsAlone`. -/
 def InitMatchesCreation : Prop :=
   (∀ (s s' : State) (creator : Ipc.Party) (a : Commit) (now : UInt64)
       (new : Creation.FirstCaps.Spawned) (c : Creation.Core), s.Holds →
     s.Permits (.init creator a now) → s.commit creator a now = .ok (s', new) → Abstracts c s →
+      let charged := s.dispatch.toList.filter (·.owner == creator.thread)
+      let l : List BudgetLedger.Action := charged.map (fun d =>
+          .account (.charge (s.threadRef d.thread) d.owner d.since now)) ++
+        [.spawn creator.thread new.thread.slot (.process creator.process) a.cls a.amounts a.ceiling
+          now]
       (∀ x ∈ s'.spaces, x.untaken = 0) ∧
+        Creation.FirstCaps.spawnCommit s.caps creator.process a.spawn = .ok (s'.caps, new) ∧
+        (ledgerAfter s.ledger l = some s'.ledger ∧ s'.dispatch = dispatchAfter s s' l now) ∧
+        startsAlone s s' a creator.process.slot.toNat new.child.slot.toNat
+          new.thread.slot.toNat ∧
         ∃ asid, (s.asids[asid]?).any (!·.held) = true ∧
           Abstracts ((c.start new.child new.thread asid).linkChild creator.process.slot.toNat
             new.child.slot.toNat) s') ∧
