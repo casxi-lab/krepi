@@ -465,6 +465,53 @@ fn a_refused_vm_part_stops_before_check_2_and_any_carving() {
     assert_eq!(stopped.downcast_ref(), Some(&"vm: InvalidConfiguration"));
 }
 
+/// A bundle with a root's segment of a page and, on the pages after it, `records`, each
+/// a capacity record of the directory.
+fn bundle_with_records(records: &[[u8; 92]]) -> Vec<u8> {
+    let entries = 1 + records.len() as u64;
+    let length = 0x1000 * (1 + entries);
+    let mut bytes = vec![0; length as usize];
+    let mut put = |at: usize, value: &[u8]| bytes[at..at + value.len()].copy_from_slice(value);
+    put(0, b"KREPIBB1");
+    let header = [1 | entries << 32, 64 + 48 * entries, length, 0x40_0000_1000];
+    put(8, header.map(u64::to_le_bytes).as_flattened());
+    // The kind and the access, the offset, the bytes in the file and in memory, and
+    // the address of an entry.
+    let segment = [1 | 1 << 32, 0x1000, 16, 16, 0x40_0000_1000];
+    put(64, segment.map(u64::to_le_bytes).as_flattened());
+    for (index, record) in records.iter().enumerate() {
+        let offset = 0x1000 * (2 + index);
+        let entry = [2, offset as u64, 92, 92, 0];
+        put(112 + 48 * index, entry.map(u64::to_le_bytes).as_flattened());
+        put(offset, record);
+    }
+    bytes
+}
+
+/// A bundle with two capacity records stops the boot with the error of its directory,
+/// also when `check_config` refuses the VM part of both: one such record gets that
+/// error. The boot carves nothing in either case.
+#[test]
+fn a_second_capacity_record_stops_the_boot_before_the_vm_part_of_the_first() {
+    let refused = Record {
+        vm_reserved: 1,
+        ..DEFAULT_CAPACITIES
+    };
+    let vm = CheckError::Vm(vm::Error::InvalidConfiguration);
+    let records = CheckError::AddressSpace(AddressSpaceError::CapacityRecords);
+    for (count, error) in [(1, vm), (2, records)] {
+        let bundle = bundle_with_records(&vec![refused.encode(); count]);
+        let mut table = ownership(&map(&[])).unwrap();
+        let zero = |_| panic!("an allocation is carved");
+        let carved = Directory::parse(&bundle, 0x4029_0000).map_err(CheckError::AddressSpace);
+        let carved = carved.and_then(|directory| {
+            let bytes = directory.capacity_record().unwrap();
+            carve_record(&mut table, bytes, limits(), facts(bytes), zero)
+        });
+        assert_eq!(carved.err(), Some(error), "{count}");
+    }
+}
+
 /// A loading part that the step `Limits` refuses stops the boot with the error
 /// of that step before any storage is carved, after the checks of the object
 /// part, whose error a record that fails both gets.

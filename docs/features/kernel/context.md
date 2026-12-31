@@ -271,9 +271,9 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
 
 ## Limitations
 
-- Only the test images `root-boot`,
-  `dispatch` and `creation` have their contexts from the
-  core, by the [dispatch](dispatch.md); the other test images compose their
-  returns themselves. Of the results that the end of a wait writes only that of
-  a `sleep` reaches a program, since no other operation waits yet (planned).
+- Only the test images `root-boot`, `dispatch`, `creation` and `vm` have their
+  contexts from the core, by the [dispatch](dispatch.md); the other test images
+  compose their returns themselves. Of the results that the end of a wait writes
+  only that of a `sleep` reaches a program, since no other operation waits yet
+  (planned).
 - One CPU: the handover of a saved context between CPUs is not covered.

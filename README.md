@@ -144,10 +144,10 @@ What boots today:
   tables and the object table and echoes its serial input on UART10.
 - **EL0 on QEMU virt.** Test images run processes of a test harness at
   EL0, each in an address space of its own, through the kernel's entry
-  from EL0 and return to it. The roots of two of them make the thirteen system
-  calls that exist: on capabilities, `yield`, `sleep` and those with which one
-  creates endpoints, notifications and a child process from an image of its
-  boot bundle.
+  from EL0 and return to it. The roots of three of them make the eighteen system
+  calls that exist: on capabilities, `yield`, `sleep`, those with which one
+  creates endpoints, notifications and a child process from an image of its boot
+  bundle, and those with which one manages its private memory.
 - **Not yet.** No program sends a message or waits for one, and there is no
   resident root and no service, so no user program runs.
 
@@ -166,10 +166,10 @@ Where each component stands:
 | Address spaces (`address_space`) | ASIDs, the table pool, the boot bundle and the root plan, the entry from EL0 and the return to it | Tested on the host and on QEMU virt; not proved |
 | IPC (`ipc`) | Endpoints, calls, receives and one-shot replies, the transfer of a capability with a message and the loan of a budget | The code refines its specification under the premises of its [proof path](docs/domains/ipc-waits/ipc/proof.md) and under assumptions on five functions of the waits, which the proof of the waits covers on its own copy of the definitions, with a check that both state the same, and on three of the scheduler, which no theorem proves; three theorems, under all eight assumptions, follow budgets, the outcome of a wait and a revocation over a whole transaction. Tested on the host, with one call on QEMU virt; the system call that creates an endpoint reaches it, and none makes a call |
 | Waits (`waits`) | What a blocked thread waits for: calls and receives, notifications, deadlines and wait sets | The code refines its specification under the premises of its [proof path](docs/domains/ipc-waits/waits/proof.md); the constructors of its state and the function that gives the endpoint of a source are open obligations. Tested on the host, with three waits on QEMU virt; one system call, `sleep`, reaches it |
-| System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification of the decoding and its properties proved, none yet of the entries that compose; code of the decoding, of thirteen operations, of the composition of an entry and of the round trip of plans, tested on the host, with test images for QEMU virt, and not proved |
+| System-call dispatch (`dispatch`) | The decoding of a system call with the checks of its version, number and registers, and the composition of each entry from EL0 | Specification of the decoding and its properties proved, none yet of the entries that compose; code of the decoding, of eighteen operations, of the composition of an entry and of the round trip of plans, tested on the host, with test images for QEMU virt, and not proved |
 | Loader validation (`loader`) | The kernel's validation of a program image that the EL0 loader loaded | Specification and its properties proved; code tested on the host and on QEMU virt, not proved |
 | Process creation (`creation`) | The boot of the first process, the root, and the creation of objects and of child processes by a program | Specification and its properties proved; code of the boot of the root and of every creation, tested on the host and on QEMU virt, and not proved |
-| Virtual memory (`vm`) | The private memory of a process: the regions of its VM window, the page pool and the limits of commits | Specification and its properties proved; code of the check of the configuration and of the page pool, from which a child takes its pages, tested on the host and on QEMU virt, and of the five operations, tested on the host; not proved, and no system call reaches the operations yet |
+| Virtual memory (`vm`) | The private memory of a process: the regions of its VM window, the page pool and the limits of commits | Specification and its properties proved; code of the check of the configuration, of the page pool, from which a child takes its pages, and of the five operations with their system calls, tested on the host and on QEMU virt, and not proved |
 | Process lifecycle (`lifecycle`) | The exit, the faults and the kill of a process, and the release of what it holds | Requirements and contract written |
 | Kernel root (`KernelRoot`) | The state that the entries of the core share | Written, with the state of the components that have code, and tested; not proved |
 

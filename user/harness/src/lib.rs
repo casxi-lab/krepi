@@ -13,9 +13,9 @@
 //! `0x8001`, gives the kernel a self-check, the mask of its failed checks in
 //! `x0` and its name in `x1` and `x2`, and [`finish`], `0x8002`, ends the
 //! case. A panic executes `BRK #0`, a user fault, which fails the case. The
-//! programs `root-boot`, `dispatch`, `creation` and `creation-child` also make
-//! operations of the ABI, with the numbers and the statuses of `krepi-abi`. The
-//! last is the program of a child, which the bundle of `creation` holds.
+//! programs `root-boot`, `dispatch`, `creation`, `vm` and `creation-child` also
+//! make operations of the ABI, with the numbers and the statuses of `krepi-abi`.
+//! The last is the program of a child, which the bundle of `creation` holds.
 //!
 //! The values of the address-space contract that a root reads, the layout of
 //! the directory of the boot bundle among them, are repeated here, as user
@@ -95,6 +95,34 @@ pub const STATE: u64 = 0x800e;
 /// processes, threads, endpoints and notifications, each in 16 bits, from bit 0
 /// on.
 pub const COUNTS: u64 = 0x800f;
+/// The diagnostic operation of the test image `vm` that lets the image take the next
+/// data or instruction fault of the program by the translation or by the access,
+/// after which the program goes on.
+pub const ARM: u64 = 0x8010;
+/// The diagnostic operation of the test image `vm` that gives in `x0` the cause of
+/// the fault taken since [`ARM`], from [`DATA_TRANSLATION`] on, and in `x1` its
+/// address, and 0 in both for none.
+pub const FAULT: u64 = 0x8011;
+/// The diagnostic operation of the test image `vm` that has the image hold up the next
+/// `release` at its first entry, until the budget of the thread is used up.
+pub const HOLD: u64 = 0x8012;
+/// The diagnostic operation of the test image `vm` that gives in `x0` the number of
+/// the interrupts from the first entry of the release that [`HOLD`] chose to its last
+/// entry, and in `x1` those from the first entry to this call.
+pub const HELD: u64 = 0x8013;
+/// The cause of a fault of an access to a page without a mapping.
+pub const DATA_TRANSLATION: u64 = 1;
+/// The cause of a fault of an access that its page does not allow.
+pub const DATA_PERMISSION: u64 = 2;
+/// The cause of a fault of a fetch from a page without a mapping.
+pub const INSTRUCTION_TRANSLATION: u64 = 3;
+/// The cause of a fault of a fetch from a page that does not execute.
+pub const INSTRUCTION_PERMISSION: u64 = 4;
+/// The start of the window for private memory, that of the contract of the VM
+/// component.
+pub const VM_START: u64 = 0x40_4000_0000;
+/// The end of that window.
+pub const VM_END: u64 = 0x40_8000_0000;
 /// What an `SVC` that is not a call gets in `x0`; no status of the ABI.
 pub const NOT_A_CALL: u64 = u64::MAX;
 /// What the test image `context-validate` returns for a field of a fault
@@ -317,11 +345,11 @@ pub fn loaded(bundle: &[u8], segment: &Segment, memory: &[u8]) -> bool {
 
 #[cfg(target_os = "none")]
 mod bare {
-    use super::{CHECK, COUNTS, FINISH, ROOT, THREAD, VERSION};
-    use super::{counts_of, failures, name_words};
+    use super::{ARM, CHECK, COUNTS, FAULT, FINISH, PAGE, ROOT, THREAD, VERSION};
+    use super::{VM_END, VM_START, counts_of, failures, name_words};
     use core::arch::{asm, global_asm};
-    use core::ptr::{read_volatile, write_volatile};
-    use krepi_abi::operation::{CLOSE, CREATE_ENDPOINT, DERIVE};
+    use core::ptr::{read_volatile, with_exposed_provenance_mut, write_volatile};
+    use krepi_abi::operation::{CLOSE, COMMIT, CREATE_ENDPOINT, DERIVE, RELEASE, RESERVE};
     use krepi_abi::right::{CONTROL, CREATE, GRANT, OBSERVE, REVOKE};
     use krepi_abi::status::OK;
 
@@ -395,9 +423,11 @@ mod bare {
     /// `x5` that the kernel returns.
     pub fn svc<const IMMEDIATE: u16>(registers: [u64; 9]) -> [u64; 6] {
         let [mut x0, mut x1, mut x2, mut x3, mut x4, mut x5, x6, x7, x8] = registers;
-        // SAFETY: no operation that the kernel has reads or writes the memory
-        // of the program by a call; the kernel returns after the `SVC` with
-        // every register as the call left it but `x0` to `x5`.
+        // SAFETY: no operation that the kernel has reads or writes an object of the
+        // program or its stack by a call. Those on private memory change the pages
+        // of a window in which no object lies, and without `nomem` the compiler
+        // moves no access to them across the call. The kernel returns after the
+        // `SVC` with every register as the call left it but `x0` to `x5`.
         unsafe {
             asm!(
                 "svc #{immediate}",
@@ -513,6 +543,97 @@ mod bare {
         }
     }
 
+    /// The results of a call that reserves a region from `start` on.
+    pub const fn reserved(start: u64) -> [u64; 6] {
+        [OK, start, 0, 0, 0, 0]
+    }
+
+    /// The `reserve` of `pages` pages at `address`, or where the kernel chooses for 0.
+    pub fn reserve(address: u64, pages: u64) -> [u64; 6] {
+        operate(RESERVE, [address, pages, 0, 0, 0])
+    }
+
+    /// The `commit` of `pages` pages from `address` on.
+    pub fn commit(address: u64, pages: u64) -> [u64; 6] {
+        operate(COMMIT, [address, pages, 0, 0, 0])
+    }
+
+    /// The `release` of the region at `address`.
+    pub fn release(address: u64) -> [u64; 6] {
+        operate(RELEASE, [address, 0, 0, 0, 0])
+    }
+
+    /// The word at `address`, as a pointer.
+    ///
+    /// # Panics
+    ///
+    /// Panics when it is not a word of the window for private memory.
+    fn word(address: u64) -> *mut u64 {
+        assert!((VM_START..VM_END).contains(&address) && address.is_multiple_of(8));
+        with_exposed_provenance_mut(address as usize)
+    }
+
+    /// The addresses of the words of `pages` pages from `start` on.
+    fn words(start: u64, pages: u64) -> impl Iterator<Item = u64> {
+        (start..start + pages * PAGE).step_by(8)
+    }
+
+    /// Whether each word of the `pages` pages of private memory from `start` on holds
+    /// what `value` gives for its address. A page that is not committed is a user
+    /// fault, which ends the case.
+    pub fn holds(start: u64, pages: u64, value: impl Fn(u64) -> u64) -> bool {
+        // SAFETY: `word` gives the address of a word of the window for private memory,
+        // in which no object of the program lies. The program names pages that it has
+        // committed; at any other the access is the user fault that ends the case.
+        words(start, pages).all(|at| unsafe { read_volatile(word(at)) } == value(at))
+    }
+
+    /// Writes what `value` gives for its address into each word of the `pages` pages of
+    /// private memory from `start` on, and then tells whether each still holds it.
+    pub fn write(start: u64, pages: u64, value: impl Fn(u64) -> u64) -> bool {
+        for at in words(start, pages) {
+            // SAFETY: as in `holds`; a page that may only be read is such a fault too.
+            unsafe { write_volatile(word(at), value(at)) }
+        }
+        holds(start, pages, value)
+    }
+
+    /// The cause and the address of the fault that the test image `vm` takes in
+    /// `access`, 0 for none.
+    fn taken(access: impl FnOnce()) -> (u64, u64) {
+        call(ARM, 0, 0);
+        access();
+        call(FAULT, 0, 0)
+    }
+
+    /// The fault of a read of the word of private memory at `address`.
+    pub fn read_fault(address: u64) -> (u64, u64) {
+        // SAFETY: as in `holds`. The image goes on after the one instruction, and what
+        // it loads is not used.
+        taken(|| unsafe {
+            asm!("ldr {0}, [{0}]", inout(reg) word(address) => _, options(nostack, readonly));
+        })
+    }
+
+    /// The fault of a write of 0 to the word of private memory at `address`.
+    pub fn write_fault(address: u64) -> (u64, u64) {
+        // SAFETY: as in `read_fault`.
+        taken(|| unsafe {
+            asm!("str xzr, [{0}]", in(reg) word(address), options(nostack));
+        })
+    }
+
+    /// The fault of a call of the code at `address` in private memory, whose first
+    /// instruction is `RET` where the page can be read.
+    pub fn jump_fault(address: u64) -> (u64, u64) {
+        // SAFETY: the image goes on at the return address of the call, the instruction
+        // after it. Without a fault the `RET` does, and neither changes a register but
+        // `x30`.
+        taken(|| unsafe {
+            asm!("blr {0}", in(reg) word(address), out("x30") _, options(nostack));
+        })
+    }
+
     /// Ends the program with a user fault, `BRK #2`, which no panic makes and for
     /// which the core halts.
     pub fn fault() -> ! {
@@ -536,7 +657,9 @@ mod bare {
 #[cfg(target_os = "none")]
 pub use bare::{call, check, check_root_handles, counter, counts, fault, finish};
 #[cfg(target_os = "none")]
-pub use bare::{first_handles, mapped, operate, round_trip, svc};
+pub use bare::{commit, holds, jump_fault, read_fault, release, reserve, reserved, write};
+#[cfg(target_os = "none")]
+pub use bare::{first_handles, mapped, operate, round_trip, svc, write_fault};
 
 #[cfg(test)]
 mod tests {

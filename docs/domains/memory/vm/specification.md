@@ -910,9 +910,8 @@ carries it:
   [page-tables](../page-tables/specification.md#ownership) component, and the
   boot wiring calls it.
 - **Values of the interface.** The operation numbers, the registers and the
-  numeric values of the errors belong to the ABI inventory, which is to hold
-  these operations (planned), and the
-  time that a step takes is not stated.
+  numeric values of the errors belong to the ABI inventory, which holds these
+  operations, and the time that a step takes is not stated.
 
 ### Vector notation
 
@@ -1168,8 +1167,8 @@ column names. The carriers are these:
   and board assembly, the kernel boot and initialization code and the unsafe
   sites, by release 0.2.
 - **The host tests** and **the QEMU tests**: those of the [testing
-  obligations](contract.md#testing-obligations), of which the host tests exist
-  and the QEMU tests are planned.
+  obligations](contract.md#testing-obligations), of which the host tests and the
+  tests on QEMU virt exist and the runs on the Raspberry Pi 5 are planned.
 
 "The orders" are the five witnesses `<entry>ErrorOrder`.
 
@@ -1338,6 +1337,6 @@ column names. The carriers are these:
   of the destruction, and to align them with the steps `reset` and `kernel` and
   with the calls of `revoke_step` here.
 - The operation numbers, their registers and the values of the errors come from
-  the ABI inventory, which is to hold these operations (planned).
+  the ABI inventory, which holds these operations.
 - The vectors come from the prototype tree at the commit of the contract's
   [legacy test vectors](contract.md#legacy-test-vectors).

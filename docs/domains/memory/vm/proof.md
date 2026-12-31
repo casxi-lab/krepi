@@ -211,7 +211,7 @@ checks](../../../conventions/provable-subset.md#mechanical-checks)):
    `Clone`: a copy of a pool would give a frame twice, and a copy of a VM head
    would let two cursors of one process diverge. A case for each type derives
    `Clone` for it and expects the assertion of rule 6 to fail the build with
-   `E0283`. The kernel root, which holds the pool and, planned, the VM heads
+   `E0283`. The kernel root, which holds the pool, the VM heads
    and the region tables, has its own guard, that of the [creation proof
    path](../../objects-capabilities/creation/proof.md#compile-time-guards).
 
@@ -337,11 +337,11 @@ The target is to add no item to the boundary:
 The entries of the module have no row of their own in the contract's [open
 obligations](contract.md#open-obligations): beside the two paths of the module,
 which the target closes, its rows are the adapter `krepi_arch::frames::apply`,
-with its file, and the carving of the page pool and the slice of the frame
-metadata, which each board makes. These two stay open beside the target: the
-first is carried by the proof of contexts, user copies and the private VM, the
-second by the proof of the boot and board assembly, the kernel boot and
-initialization code and the unsafe sites, each by release 0.2. The composition
+with its file, and what each board makes: the carving of the page pool and the
+slices of the frame metadata and of the region rows. They stay open beside the
+target: the adapter is carried by the proof of contexts, user copies and the
+private VM, the rest by the proof of the boot and board assembly, the kernel boot
+and initialization code and the unsafe sites, each by release 0.2. The composition
 of the entries into a transition of the dispatch, into the creation of a
 process and into its destruction is an open obligation of those contracts,
 carried by the proof of object lifetimes, waits and sequential composition, by
@@ -510,10 +510,10 @@ that record the outcome of the shape in
    the VM head and of the rows and no copy. After the write-back a function that
    takes the head and the rows alone writes the row that is new or leaves, and
    then in each of its two neighbours one link, where the head stands for the
-   row before the first. No case records this choice of a place by a link.
-   The links of a frame change after the write-back as well, in a function that
-   takes the pool alone, first those of the neighbours, then the head or the
-   top. None of these writes can fail.
+   row before the first. The choice of a place by a link has a case of its own
+   (`write-by-link`). The links of a frame change after the write-back as well,
+   in a function that takes the pool alone, first those of the neighbours, then
+   the head or the top. None of these writes can fail.
 9. **Plans as values.** The plans of `map_page` and `unmap_page` are values, so
    a `Step` has no lifetime and borrows nothing when `acknowledge` is called.
    `acknowledge` works out the next plan from the cursor and the state in one
@@ -545,7 +545,7 @@ registered as formal.
   read-only page a permission fault ([VM-R02](requirements.md#vm-r02),
   [VM-R04](requirements.md#vm-r04), [VM-R05](requirements.md#vm-r05)): the
   proof of contexts, user copies and the private VM, by release 0.2, and the
-  QEMU tests of the [contract](contract.md#testing-obligations) (planned). The
+  QEMU tests of the [contract](contract.md#testing-obligations). The
   specification has a number for the bytes of each frame, which the code does
   not hold.
 - **The steps of the other components.** That the dispatch, the creation of a
@@ -585,9 +585,8 @@ registered as formal.
   ([entry points](contract.md#entry-points)); a host test compares the two, and
   no theorem of the target does.
 - **Results at EL0.** The numbers of the operations and of the errors and the
-  registers of the results belong to the ABI inventory, which is to hold these
-  operations (planned), and their
-  write to the dispatch.
+  registers of the results belong to the ABI inventory, which holds these
+  operations, and their write to the dispatch.
 - **Faults.** The outcome of each fault-injection point of a test build is a
   host test; the specification states one armed point for each operation.
 - **Steps.** The [work bounds](contract.md#work-bounds) bound the steps of each

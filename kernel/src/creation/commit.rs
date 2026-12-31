@@ -4,18 +4,18 @@
 //! Feature: krepi.kernel.creation
 //!
 //! The first write set occupies the process and the thread of the child, with its
-//! shares, the charges and the capabilities, and the second admits the thread,
-//! since the ledger and the scheduler resolve it in the object table as the last
-//! write-back left it. No entry runs between the two and nothing refuses: the
-//! checks before the first write are those of the admission as well. Then the
-//! child takes its ASID, a third write set records its address space, the page
-//! pool gives its private pages, and a fourth records the frame of the first in
+//! shares, the charges, the capabilities and an empty VM head, and the second
+//! admits the thread, since the ledger and the scheduler resolve it in the object
+//! table as the last write-back left it. No entry runs between the two and nothing
+//! refuses: the checks before the first write are those of the admission as well.
+//! Then the child takes its ASID, a third write set records its address space, the
+//! page pool gives its private pages, and a fourth records the frame of the first in
 //! the cursor; the copy of the lower kernel set into the segment of the child is
 //! the first plan. An error after the first write-back, which the checks exclude,
 //! is a step of its own and no refusal.
 //!
-//! The first write set does not yet make the child alive, link it to the other
-//! children of its creator or write the head of its region table (planned).
+//! The first write set does not yet make the child alive or link it to the other
+//! children of its creator (planned).
 
 use super::staging::{self, Grants, Request};
 use super::{
@@ -145,6 +145,7 @@ pub(super) fn commit<'s>(
     let cursor = staging::first_of_child(process, thread, handles, arguments.entry, bundle);
     staging::set_process(slots, thread.slot, process);
     staging::set_cursor(slots, caller.slot, cursor);
+    plans::empty_regions(slots, process.slot);
     let written = write(
         objects,
         capabilities,
@@ -429,13 +430,14 @@ fn occupy(
     Ok(made)
 }
 
-/// The first write set of a commit on the copies, at most 25 items: the process
+/// The first write set of a commit on the copies, at most 26 items: the process
 /// and its thread in the slots that the checks chose, of the process `caller`; the
 /// shares and the charges; the capabilities of the caller to the two; and those of
 /// the child, in its fixed slots and by the grants. It gives the process, the thread
 /// and the handles of the caller to the two. The process of the thread and the
 /// cursor belong to the items of the thread slot and of the process slot of the
-/// caller, and the commit writes them after the write-back.
+/// caller, and the commit writes them after the write-back. The empty VM head of the
+/// child has an item of its own and is written then too.
 pub(super) fn create(
     objects: &mut ObjectTable<'_>,
     first_pool: u64,
@@ -487,6 +489,7 @@ pub(super) fn create(
     )?;
     let grants = checked.grants;
     give_grants(objects, capabilities, buffer, caller, grants, process)?;
+    plans::stage(objects, buffer, vm::head_key(process.slot))?;
     Ok((process, thread, [own, other]))
 }
 
