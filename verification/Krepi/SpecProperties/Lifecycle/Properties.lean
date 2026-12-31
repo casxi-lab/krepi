@@ -406,7 +406,8 @@ dying process of slot `w` in phase 2 or 4, keeps the order of the scan (`Destruc
 lower slot holds an object that the process owns, every other slot of the pool stays occupied or
 free as it was, and the cursor stands at the next slot. -/
 def releasedInOrder (s s' : State) (w : Nat) (q : Pool) (k : Nat) : Prop :=
-  (∀ j < k, s.ownedBy (s.processRef w) q j = false) ∧
+  s.ownedBy (s.processRef w) q k = true ∧
+    (∀ j < k, s.ownedBy (s.processRef w) q j = false) ∧
     (∀ j < s.table.capacity q, j ≠ k → s'.occupied q j = s.occupied q j) ∧
     cursorOf (s'.recordAt w) (s.recordAt w).stage = k + 1
 
@@ -428,10 +429,9 @@ def drainedBefore (s1 s' : State) (target : Waits.DrainTarget) : Prop :=
 - A step of phase 2 releases an endpoint only when `ipc::drain_step` has given `drained`, and after
   `waits::drain` with its bound thread has given none; a step of phase 4 releases a notification
   only after `waits::drain` has given none. So the threads that these calls end wait no more.
-- Such a step releases one object, and none while a lower slot of its pool holds one that the
-  process owns (`releasedInOrder`). A step of the phases 2 to 4 moves its cursor by 64 slots at
-  most, and begins the next phase only when at most 64 slots are left. That the object which it
-  releases is one of the process is not said here. -/
+- Such a step releases one object, which the process owns, and none while a lower slot of its pool
+  holds another one of it (`releasedInOrder`). A step of the phases 2 to 4 moves its cursor by 64
+  slots at most, and begins the next phase only when at most 64 slots are left. -/
 def ReclaimInOrder : Prop :=
   (∀ (e : EntryPoint) (s s' : State) (i : Nat), s.Holds → State.StepBy e s s' →
     i < s.table.capacity .process → staysIn s s' .process i →
