@@ -1222,26 +1222,30 @@ sequential refinement:
     type check of `Types.lean` in every extraction refuses such a structure.
     Qualification: `field-named-as-module` (ill-typed).
   - The object table given back in more than five steps by one function that
-    takes it by `&mut`. Each call that takes the table by `&mut` is a step, and
-    a call that takes it by `&` after the last of them makes one more; a call
-    that takes it by `&` before that makes none. Aeneas reports nothing, and
-    the generated definition grows by a few lines alone: most fields of the
-    table borrow, so the tool writes a step as one update of what the call
-    gives back. But it first builds a step as a whole table, in which each of
-    the six fields that borrow repeats all the steps inside, and joins the six
-    afterwards, so its memory grows up to sixfold with each step. The function
-    `create` of `creation::commit` had five calls that took the table by
-    `&mut`. When it staged one more item after the last of them, the extraction
-    of the target `creation` took 10.9 GB of the 16 GB of a CI runner; with
-    five steps or fewer in it, that extraction took 2.5 to 2.9 GB. There are
-    three alternatives:
-    - A function that only lends the table on has no branch, so that it takes
-      the table by `&` and is no step: it makes its calls, the later ones also
-      after one that failed, and gives their results to a function that takes
-      no table and gives the first error. The occupation of a slot, written so,
-      left `create` three steps.
+    takes it by `&mut`. The steps are counted on the path through the function
+    that has the most: each call that takes the table by `&mut` is one, and one
+    more is added when, after the last of them, a call takes the table by `&`,
+    or when the last of them returns `()` itself. A call that takes the table
+    by `&` before the last of them adds none. Aeneas reports nothing, and the
+    generated definition grows by a few lines alone, but the memory of the tool
+    grows up to sixfold with each step, since each of the six fields of the
+    table that borrow first repeats all the steps inside. The function `create`
+    of `creation::commit` had five calls that took the table by `&mut`. When it
+    staged one more item after the last of them, the extraction of the target
+    `creation` took 10.9 GB of the 16 GB of a CI runner; with three to five
+    steps in it, that extraction took 2.5 to 2.9 GB. New code stays at four, so
+    that one more step still fits; `write` of the same module has five. There
+    are three alternatives:
+    - A function whose calls all take the table by `&` is written without a
+      branch, so that it takes it by `&` too and is no step: it makes its
+      calls, the later ones also after one that failed, and gives their results
+      to a function that takes no table and gives the first error. A later call
+      may therefore change only what the caller discards after an error, as the
+      copies of a write set. The occupation of a slot, written so, took two
+      steps from `create`.
     - A call that takes the table by `&` comes before the last that takes it by
-      `&mut`, where the order is free, as it is for the items of one write set.
+      `&mut`, where the order is free: an item of a write set can be staged
+      earlier.
     - A private function makes some of the calls, which are then one step of
       its caller.
 

@@ -434,19 +434,21 @@ fn a_fault_in_the_first_write_set_leaves_the_state_from_before_the_commit() {
 /// With four grants of four objects, each with a capability derived earlier from
 /// its source, a thread in the queue of the class of the new one, and a creator
 /// that runs on its own context, the first write set has 26 items and the second 5,
-/// of which they share the slot of the new thread. The sibling link of the contract is
-/// planned.
+/// of which they share the slot of the new thread. A thread beside that of the root
+/// makes the slot of the new thread another number than that of the new process. The
+/// sibling link of the contract is planned.
 #[test]
 fn the_two_write_sets_of_a_commit_have_26_and_5_items() {
     let mut fixture = Fixture::completed(SLOTS as u32);
     fixture.child();
+    fixture.object(Pool::Thread, ObjectOwner::Process(ROOT));
     fixture.admits(Class::Interactive, [0, 20, 10]);
     fixture.dispatches(THREAD);
     fixture.stages();
     let mut first = std::vec![
         WriteKey::Slot(Pool::Process, ROOT.slot),
         WriteKey::Slot(Pool::Process, 1),
-        WriteKey::Slot(Pool::Thread, 1),
+        WriteKey::Slot(Pool::Thread, 2),
         WriteKey::Counts(Pool::Process),
         WriteKey::Counts(Pool::Thread),
         of_root(FREE as u32),
