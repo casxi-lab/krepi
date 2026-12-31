@@ -70,8 +70,9 @@ classifies it.
   end, and `wait_shared` waits for it; its count is apart from that of the
   other interrupts. The device is served between the two steps, where the
   legacy handler only noted the interrupt for its route.
-- **Annotations.** The line `//! Feature: krepi.platform.pi5-boot` takes
-  the place of the legacy annotation `system.platform.physical-entry`.
+- **Annotations.** The lines `//! Feature:` with `krepi.platform.pi5-boot`
+  and `krepi.platform.pi5-pcie` take the place of the legacy annotation
+  `system.platform.physical-entry`.
 
 ## Tests carried over
 
@@ -85,6 +86,7 @@ bare-metal target.
 | The default image takes one timer interrupt, after which the timer is stopped | The record `CASXI_IRQ intid=30 count=1 view=non-secure enabled=1 priority=0x80` of the entry `pi5-default` on the bench |
 | IRQs stay masked after the setup and are unmasked only while `wait` waits | The same record, which follows the check records |
 | An interrupt that is active at the setup is reported and the image panics | No test: the firmware leaves no interrupt active at the hand-over; the entry `pi5-default` forbids `CASXI_GIC_ACTIVE` |
+| The shared line stays disabled after the one interrupt that is served, where the prototype enabled it again for the next | The count 1 in the record `CASXI_RP1_IRQ` of the entry `pi5-rp1` on the bench |
 
 ## Hardware evidence to re-obtain
 
@@ -92,6 +94,8 @@ bare-metal target.
   view of the GIC-400, which relies on the firmware to have put it in
   group 1, on a Raspberry Pi 5 with the firmware, EEPROM and BL31 versions
   of a registry row: the entry `pi5-default` on the bench.
+- Interrupt 261, the shared line of RP1, through the same view: the entry
+  `pi5-rp1` on the bench.
 
 ## Not carried over
 

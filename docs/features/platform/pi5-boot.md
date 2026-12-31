@@ -91,7 +91,7 @@ card, or run on QEMU.
   firmware loads, and as `krepi-pi5.elf`, its ELF, under the names
   `krepi-pi5` and `krepi-pi5-elf` of `images.json`
   ([testing](../../conventions/testing.md#entry-points)).
-- **Test build.** `pi5-test`, one of the two examples of
+- **Test build.** `pi5-test`, one of the three examples of
   `kernel/boards/pi5`, built as the image with `--example pi5-test` in
   place of `--bin krepi-pi5`, which `cargo xtask image` writes as
   `pi5-test.img` and `pi5-test.elf`, the names `pi5-test` and
@@ -186,7 +186,8 @@ card, or run on QEMU.
   the boot memory, the boot memory map, the bindings and the device
   windows; `wire` writes `CASXI_HANDOVER_FAIL` with the step and its
   error and panics on each. After the resources are known the default image
-  brings up the PCIe link to RP1; the test builds bring up no device. A search of the boot memory for free memory,
+  brings up the PCIe link to RP1, and so does the test build `pi5-rp1`; the
+  others bring up no device. A search of the boot memory for free memory,
   `find_available`, starts at `0x1020_0000` at the lowest, above the
   window of the image, `[0x8_0000, 0x1000_0000)`, and that of the tree. The
   page ownership table that the boot wiring of the object table builds

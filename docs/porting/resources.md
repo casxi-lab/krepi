@@ -4,6 +4,7 @@ paths:
   - src/platform/pi5.rs
   - src/platform/pi5/rp1.rs
   - src/platform/devices.rs
+  - src/platform/rp1/link/mmio/gpio.rs
   - src/platform/mod.rs
   - src/platform/tests.rs
   - src/fdt/pci.rs
@@ -130,10 +131,14 @@ classifies them.
 - **The windows of the link.** `Resources::add_rp1` takes no profile. The
   five of `Pi5Rp1Profile` added 4, 6, 7, 10 or 11 windows with those of
   UART10 and the GIC-400; the board needs two sets, the 7 windows of
-  `Mmio`, which `add_rp1` adds, and the 11 of `El0` for its test builds,
-  which only the tests check. Each window is the pages that the span of the
+  `Mmio`, which `add_rp1` adds, and the 11 of `El0` for the test build that
+  uses the interrupts of RP1, of which `add_inta` adds the other four. Each
+  window of `add_rp1` is the pages that the span of the
   tree touches, that of `SYSINFO` the first page of the peripherals, in
-  place of a size written for it.
+  place of a size written for it. `add_inta` writes the sizes of its own, as
+  `El0` did: that of the GPIO registers is `0x4000` bytes, where the polled
+  loopback of `src/platform/rp1/link/mmio/gpio.rs` mapped `0x1000`, as the
+  aliases that set and clear bits lie at `0x2000` and `0x3000`.
 - **Tests.** The builder of the test trees is
   `resources::tests::builder`, `pub(crate)`, and `root`, `ram` and `finish`
   of `src/fdt/pi5/tests.rs` are helpers of `resources::tests`. The address
@@ -146,9 +151,9 @@ classifies them.
   are written in the test, in place of the constant of the legacy RP1 link.
   The tests of the RP1 binding compare each error, where the legacy tests
   asked for any. Their tree, `resources::tests::rp1::fixture`, is a list of
-  nodes with their depths, without the `interrupt-map` of the root complex,
-  and the windows of the link are added to the resources of the kernel
-  tree, in place of resources that the test put together.
+  nodes with their depths, and the windows of the link are added to the
+  resources of the kernel tree, in place of resources that the test put
+  together.
 - **Annotations.** Each file names its features, `krepi.platform.pi5-boot`,
   `krepi.platform.pi5-pcie` or both, in a line `//! Feature: <id>` each.
 
@@ -207,8 +212,7 @@ RP1 binding, and `rejects_clocks_that_are_no_child_of_rp1`.
   module `sdio`, which comes with the SD card.
 - From `src/platform/pi5/rp1.rs`: `Pi5Rp1Profile` with the profiles `Probe`,
   `Link` and `Gpio`, each for the image of a narrower Cargo feature
-  profile; the windows of `El0`, of which `add_inta` adds four for the test
-  build that uses RP1.
+  profile.
 - From `src/platform/mod.rs`: all but the error `DeviceSize`. The memory
   plan, its errors and `range` are in the core ([fdt](fdt.md)); `mapping`
   and `rp1`, the bring-up of the link, come with their components.

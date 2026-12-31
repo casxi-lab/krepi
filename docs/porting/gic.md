@@ -103,7 +103,8 @@ classifies them.
 - `barrier` keeps `DSB SY` and `ISB` and their options.
 - The `SAFETY` comments are written again for a controller whose addresses
   the board gives, and name the Device memory of the MMU while it is off;
-  the line `//! Feature: krepi.platform.qemu-virt-boot` names the feature.
+  the lines `//! Feature:` name `krepi.platform.qemu-virt-boot`,
+  `krepi.platform.pi5-boot` and `krepi.platform.pi5-pcie`.
 
 ## Tests carried over
 
@@ -158,7 +159,6 @@ take their place.
   and the cleared pending state of the SGIs and the bypass-disable bits of
   `GICC_CTLR`; the timer interrupt and its priority inside the driver,
   which a board gives `Gic::enable_ppi`; `has_pending`, `shutdown`,
-  `snapshot` with `GicReport`; the configuration, enable and drain of SPIs,
-  which come with the routing of device interrupts; and the per-CPU
+  `snapshot` with `GicReport`; and the per-CPU
   ownership of `gic/local.rs` with its SPI routing, which comes with
   secondary CPUs.

@@ -6,7 +6,6 @@ paths:
   - src/platform/rp1/gpio/registers.rs
   - src/platform/rp1/gpio/configure.rs
   - src/platform/rp1/gpio/mod.rs
-  - src/platform/rp1/link/mmio/gpio.rs
   - src/root/rp1/interrupt.rs
 destination:
   - kernel/boards/pi5/src/rp1_interrupts.rs
@@ -56,8 +55,19 @@ reached through `pcie::Opened`, the window of the link on RP1.
 | `lost_link_forbids_interrupt_mmio_and_cannot_claim_a_drained_source` | `a_lost_link_ends_the_accesses_to_the_interrupts` |
 
 New tests: the two examples of the feature document,
-`another_state_than_the_baseline_is_refused` and
+`another_state_than_the_baseline_is_refused`,
+`a_system_error_at_the_window_is_reported`, `a_dropped_write_is_reported`,
+`a_failure_is_recorded_before_the_pins_go_off` and
 `a_source_that_does_not_stop_is_reported`.
+
+## Behaviour changes
+
+| Change | Evidence |
+| --- | --- |
+| A raised source that is not enabled does not interrupt, and more than one source may be enabled | `demultiplex` in the tests `ex6_a_source_that_krepi_does_not_own_is_not_delivered` and `ex7_a_source_that_is_not_enabled_is_not_delivered` |
+| The use of the interrupts starts from the baseline and goes back to it | `another_state_than_the_baseline_is_refused`; the third `pcie-baseline` of the entry `pi5-rp1` on the bench |
+| One edge is taken, in place of four round trips | The count 1 in the record `CASXI_RP1_IRQ` of the same entry |
+| The registers of the pins are read back one by one after the use, where the prototype compared all of them once more | The end of the same entry, `CASXI_RESUMED` |
 
 ## Hardware evidence to re-obtain
 
