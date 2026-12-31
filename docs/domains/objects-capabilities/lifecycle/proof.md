@@ -273,7 +273,7 @@ Estimates for the budget:
   `destroy_step` and `kill`, which reach the most, in a part of their own,
   `acknowledge` with them, and the other seven in another.
 - The lane `lifecycle` holds the modules of the component, 25 modules of the
-  statement side, of about 8,750 lines, and the seven proof modules, with the
+  statement side, of about 8,850 lines, and the seven proof modules, with the
   budget of 2,400 s. Its modules import the specifications of the capabilities,
   budget-ledger, IPC, waits, VM and creation components, with their objects and
   context parts, the statement modules of the creation, budget-ledger, VM and
