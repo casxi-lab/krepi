@@ -447,15 +447,21 @@ pub(super) fn create(
     checked: &Checked,
 ) -> Result<(ObjectRef, ObjectRef, [Handle; 2]), CreationError> {
     let request = checked.request;
+    let owner = ObjectOwner::Process(caller);
     let number = first_pool;
     let pool = Pool::Process;
-    let process = occupied(objects, buffer, pool, number, checked.process, caller)?;
+    let process = root::occupy(objects, buffer, pool, number, checked.process, owner)?;
     let number = number + 1;
     let pool = Pool::Thread;
-    let thread = occupied(objects, buffer, pool, number, checked.thread, caller)?;
+    let thread = root::occupy(objects, buffer, pool, number, checked.thread, owner)?;
     let creator = WriteKey::Slot(Pool::Process, caller.slot);
     let child = WriteKey::Slot(Pool::Process, process.slot);
     plans::stage(objects, buffer, creator)?;
+    // Here and not at the end: after the last call that takes the table by `&mut`,
+    // one that takes it by `&` adds a step to what this function gives back, and
+    // each step multiplies the memory that the extraction takes for it
+    // (`docs/conventions/provable-subset.md`).
+    plans::stage(objects, buffer, vm::head_key(process.slot))?;
     share(buffer, creator, child, request.shares, checked.pages)?;
     let (kind, slot) = (ObjectKind::Process, request.process_slot);
     let rights = PROCESS_RIGHTS;
@@ -489,26 +495,7 @@ pub(super) fn create(
     )?;
     let grants = checked.grants;
     give_grants(objects, capabilities, buffer, caller, grants, process)?;
-    plans::stage(objects, buffer, vm::head_key(process.slot))?;
     Ok((process, thread, [own, other]))
-}
-
-/// Occupies the slot of the pool, whose number is `number`, for the process
-/// `owner`, and gives the reference of the new object.
-fn occupied(
-    objects: &mut ObjectTable<'_>,
-    buffer: &mut WriteSet,
-    pool: Pool,
-    number: u64,
-    slot: u32,
-    owner: ObjectRef,
-) -> Result<ObjectRef, CreationError> {
-    plans::stage(objects, buffer, WriteKey::Slot(pool, slot))?;
-    plans::stage(objects, buffer, WriteKey::Counts(pool))?;
-    match objects.occupy(buffer, number, slot, ObjectOwner::Process(owner)) {
-        Ok(reference) => Ok(reference),
-        Err(error) => Err(CreationError::Object(error)),
-    }
 }
 
 /// Moves the five shares from the quota record of the creator to that of the
@@ -733,3 +720,6 @@ fn take_frames(
     }
     Ok(frame)
 }
+
+#[cfg(test)]
+pub(super) mod old;

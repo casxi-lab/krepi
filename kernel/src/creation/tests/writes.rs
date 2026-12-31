@@ -28,9 +28,30 @@ pub(super) const FAULT: CreationError = CreationError::Object(ObjectError::Injec
 /// The error of a full buffer.
 const FULL: CreationError = CreationError::Object(ObjectError::WriteSetFull);
 
+/// The function that makes the first write set of the boot of the root.
+type Create = fn(
+    &mut ObjectTable<'_>,
+    Capacities,
+    u64,
+    &mut CapabilityTables,
+    &mut WriteSet,
+    &root::Checked,
+    &RootBoot,
+) -> Result<(ObjectRef, ObjectRef), CreationError>;
+
 impl Fixture {
     /// Makes the first write set on the copies.
     fn create(&mut self) -> Result<(ObjectRef, ObjectRef), CreationError> {
+        self.creates_by(root::create, |_| {})
+    }
+
+    /// Makes the first write set on the copies by the function, after a change of the
+    /// state that the checks have passed.
+    fn creates_by(
+        &mut self,
+        create: Create,
+        change: impl FnOnce(&mut Fixture),
+    ) -> Result<(ObjectRef, ObjectRef), CreationError> {
         let (boot, root) = (self.arguments(), &mut self.root);
         let (capacities, pool) = (root.capacities, root.tables);
         let (objects, ledger) = (&mut root.objects, &self.ledger);
@@ -41,8 +62,10 @@ impl Fixture {
         let Ok(checked) = checked else {
             panic!("the checks pass")
         };
-        root::create(
-            objects,
+        change(self);
+        let root = &mut self.root;
+        create(
+            &mut root.objects,
             capacities,
             POOL,
             &mut root.capabilities,
@@ -329,4 +352,64 @@ fn the_error_of_the_ledger_comes_before_the_scheduler() {
     fixture.ledger.discard();
     fixture.queues.discard();
     assert!((fixture.ledger.snapshot(), fixture.queues.snapshot()) == cpu);
+}
+
+/// The first write set of the boot gives the result and the state of its code before:
+/// with room for its 8 items or for fewer, and where a slot that the checks chose is
+/// taken after them or the kernel domain has no room for the charge. No case makes the
+/// start of the limits or the charge of the private pages fail, since they do not for a
+/// state that the checks pass. The two name a full buffer by the component whose item
+/// met it, which is not the same for both; no boot meets one.
+#[test]
+fn the_first_write_set_of_the_boot_agrees_with_its_code_before() {
+    let ended = |create: Create, broken: u8, room: usize| {
+        let mut fixture = Fixture::new();
+        fixture.fill(None, room);
+        let made = fixture.creates_by(create, |f| {
+            let changed = |f: &mut Fixture, pool: Pool, slot| {
+                f.table(|_, objects, buffer| {
+                    buffer.stage(objects, WriteKey::Slot(pool, slot))?;
+                    buffer.stage(objects, WriteKey::Counts(pool))?;
+                    objects.occupy(buffer, POOL + pool as u64, slot, ObjectOwner::Kernel)
+                })
+            };
+            match broken {
+                0 => {}
+                1 => assert_eq!(changed(f, Pool::Process, ROOT.slot), Ok(ROOT)),
+                2 => assert_eq!(changed(f, Pool::Thread, THREAD.slot), Ok(THREAD)),
+                _ => {
+                    let charged = f.table(|_, objects, buffer| {
+                        buffer.stage(objects, WriteKey::Kernel)?;
+                        let mut record = buffer.record(WriteKey::Kernel).expect("a record");
+                        record.charge(QuotaItem::ChildProcesses, u64::MAX, AllocClass::Control)?;
+                        buffer.set_record(WriteKey::Kernel, record)
+                    });
+                    assert_eq!(charged, Ok(()));
+                }
+            }
+        });
+        match made {
+            Ok(_) => assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(())),
+            Err(_) => fixture.buffers.buffer.discard(),
+        }
+        fixture.root.capabilities.drop_counts();
+        fixture.settled();
+        let full = CreationError::Capability(CapabilityError::Object(ObjectError::WriteSetFull));
+        let made = made.map_err(|error| if error == full { FULL } else { error });
+        (made, fixture.state())
+    };
+    let rooms = (0..9).map(|room| (0, room));
+    for (broken, room) in rooms.chain([(1, 64), (2, 64), (3, 64)]) {
+        let new = ended(root::create, broken, room);
+        let old = ended(root::old::create_old, broken, room);
+        assert_eq!(new, old, "{broken} {room}");
+        assert_eq!(new.0.is_ok(), room == 8, "{broken} {room}");
+        if broken != 0 {
+            let error = match broken {
+                3 => ObjectError::QuotaExceeded,
+                _ => ObjectError::InvalidState,
+            };
+            assert_eq!(new.0, Err(CreationError::Object(error)), "{broken}");
+        }
+    }
 }

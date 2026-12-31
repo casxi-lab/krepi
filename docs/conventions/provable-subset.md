@@ -1191,10 +1191,11 @@ sequential refinement:
     that takes the slice, reborrowed shared, in place of the structure holds
     the loop. Qualification: `shared-table-loop` (rejected) and
     `link-walk-through-tables` (translated).
-- Two constructs came under it in this way when the kernel root was written.
-  The alternative of the first changes the private functions below an entry,
-  and that of the second the order of the fields of a structure; neither
-  changes an entry or a value:
+- Three constructs came under it in this way, two when the kernel root was
+  written and the last when a commit staged one more item. The alternatives of
+  the first and the last change the private functions below an entry, and that
+  of the second the order of the fields of a structure; none changes an entry
+  or a value:
   - A structure with several fields that borrow for one lifetime beside more
     that do not, as the kernel root, lent whole by `&mut` again and again in
     one function. Aeneas reports nothing: the definition that gives the
@@ -1202,9 +1203,8 @@ sequential refinement:
     for each such field, so for the kernel root, which had three then, it grew
     threefold with each call, until the extraction ran out of memory. A function
     with four such calls took 817 MB, and an extraction with a function of six
-    passed the 16 GB of a CI runner. The object table may be lent so: most of
-    its fields borrow, so the tool writes each step as an update of what the
-    call gives back and repeats nothing. Alternative: only the entry takes the
+    passed the 16 GB of a CI runner. The object table may be lent so, but
+    not often (the last construct below). Alternative: only the entry takes the
     structure, and it lends its parts apart, once and in one call; every
     function below it takes the parts that it uses
     ([rule 3](#3-flat-relations-and-one-kernel-root)). So written, the two
@@ -1221,6 +1221,36 @@ sequential refinement:
     the target `creation` met it. The
     type check of `Types.lean` in every extraction refuses such a structure.
     Qualification: `field-named-as-module` (ill-typed).
+  - The object table given back in more than five steps by one function that
+    takes it by `&mut`. The steps are counted on the path through the function
+    that has the most: each call that takes the table by `&mut` is one, and one
+    more is added when, after the last of them, a call takes the table by `&`,
+    or when the last of them returns `()` itself. A call that takes the table
+    by `&` before the last of them adds none. Aeneas reports nothing, and the
+    generated definition grows by a few lines alone, but the memory of the tool
+    grows up to sixfold with each step, since each of the six fields of the
+    table that borrow first repeats all the steps inside. The function `create`
+    of `creation::commit` had five calls that took the table by `&mut`. When it
+    staged one more item after the last of them, the extraction of the target
+    `creation` took 10.9 GB of the 16 GB of a CI runner; with three to five
+    steps in it, that extraction took 2.5 to 2.9 GB. New code stays at four, so
+    that one more step still fits; `write` of the same module has five. There
+    are three alternatives:
+    - A function whose calls all take the table by `&` is written without a
+      branch, so that it takes it by `&` too and is no step: it makes its
+      calls, the later ones also after one that failed, and gives their results
+      to a function that takes no table and gives the first error. A later call
+      may therefore change only what the caller discards after an error, as the
+      copies of a write set. The occupation of a slot, written so, took two
+      steps from `create`.
+    - A call that takes the table by `&` comes before the last that takes it by
+      `&mut`, where the order is free: an item of a write set can be staged
+      earlier.
+    - A private function makes some of the calls, which are then one step of
+      its caller.
+
+    No qualification case records it: the tool translates both forms, and the
+    result of a case does not hold the memory that it took.
 
 ## Mechanical checks
 

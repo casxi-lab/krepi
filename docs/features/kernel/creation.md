@@ -18,6 +18,7 @@ operations:
   - spawn_commit
   - spawn_abort
 tests:
+  - kernel/src/creation/commit/old.rs
   - kernel/src/creation/staging/tests.rs
   - kernel/src/creation/tests.rs
   - kernel/src/creation/tests/children.rs
