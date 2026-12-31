@@ -352,7 +352,9 @@ def send (p : ObjectRef) (h rights : UInt64) (q : ObjectRef) (slot : UInt64) : A
     pure ((← c.commit r).1, ())) fun _ => .done
 
 /-- The creation of a notification, and of an endpoint with the thread of the handle `thread` as
-its bound one, by the capability `create` of the caller to a process. -/
+its bound one, by the capability `create` of the caller to a process. Two checks of the creation of
+an endpoint are not made, since no test needs them: that the process is that of the caller, and that
+the process of the bound thread is alive. -/
 def createNotification (c : Ipc.Party) (create slot : UInt64) : Act := fun m =>
   let m := m.bring c m.now
   let caps := m.state.caps

@@ -63,17 +63,28 @@ def later : List Act :=
     query byR (handle 2) 1]
 
 /-- The destruction of the owner first: R kills P, whose child X the 17th call reaches in phase 7;
-then Q, which holds CONTROL on X, kills it to its result, and R ends the kill of P. -/
+then an exit and a fault find X dying, Q, which holds CONTROL on X, kills it to its result, and R
+ends the kill of P. -/
 def ownerFirst : Machine × List Out :=
   runs (family S)
     [send P (handle 4) 3 Q 3, times 17 (killStep byR (handle 2) 10), query byQ (handle 3) 0,
+      exit (inSlot 2) 9 10, fault (inSlot 2) .breakpoint 10, query byQ (handle 3) 0,
       kill byQ (handle 3) 20, query byQ (handle 3) 0, kill byR (handle 2) 30,
       query byQ (handle 3) 0]
 
+/-- The destruction of the owner second: X faults after 5 ticks, and then the kill of P reaches
+it. -/
+def ownerSecond : Machine × List Out :=
+  runs (family S)
+    [send P (handle 4) 3 Q 3, turnTo (inSlot 2) 10, fault (inSlot 2) (.dataTranslation 0x1000) 15,
+      times 17 (killStep byR (handle 2) 20), query byQ (handle 3) 0, query byQ (handle 3) 1,
+      kill byR (handle 2) 30, query byQ (handle 3) 0]
+
 /-- **LIFE-R01, accepted.** Criterion: "for each pair of causes in both orders, the first decides
 the reason, and the second changes nothing". The query gives the reason 1 with the code 3, 3 with
-the record of the fault, or 2, with the code 0 for both, in Dying and in Dead; and a child that the
-destruction of its owner has killed keeps the reason 2 under a kill of another holder. -/
+the record of the fault, or 2, with the code 0 for both, in Dying and in Dead. A child that the
+destruction of its owner has killed keeps the reason 2 under an exit, a fault and a kill of another
+holder; and one that has faulted before keeps the reason 3 with its record. -/
 def CausesAccepted : Prop :=
   causes.map (fun c => (runs F (c ++ later)).2.drop 2) =
       [[.status (.state 1 1 3 10), .step .noReturn, .step .noReturn, .step .again,
@@ -86,8 +97,12 @@ def CausesAccepted : Prop :=
           .status (.state 1 2 0 0), .status (.fault 0 0 0 0), .step .done,
           .status (.state 2 2 0 0), .status (.fault 0 0 0 0)]] ∧
     ownerFirst.2 =
-      [.done, .step .again, .status (.state 1 2 0 0), .step .done, .status (.state 2 2 0 0),
-        .step .done, .refused .staleReference]
+      [.done, .step .again, .status (.state 1 2 0 0), .step .noReturn, .step .noReturn,
+        .status (.state 1 2 0 0), .step .done, .status (.state 2 2 0 0), .step .done,
+        .refused .staleReference] ∧
+    ownerSecond.2 =
+      [.done, .done, .step .noReturn, .step .again, .status (.state 1 3 0 5),
+        .status (.fault 1 3 0x24 0x1000), .step .done, .refused .staleReference]
 
 /-- **LIFE-R01, rejected.** Criterion: "the second changes nothing; a process never returns to
 Alive". A fault with another record of P dying and dead leaves every field; and P is not alive while
@@ -130,7 +145,8 @@ def faults (r : FaultRecord) : Machine × List Out :=
 /-- **LIFE-R03, accepted.** Criterion: "each of the eleven fault cases of the contract ends its
 process with the record of its row while [...] another process runs on". The rows give the cause,
 the flags, the bits of the exception class and the address, 0 without one; Q stays ready, and its
-record is as it was. -/
+record is as it was. The last row is no case of the table of the contract: the alignment fault of a
+data access, which has the bits 0x24 and an address. -/
 def FaultsAccepted : Prop :=
   ([(.dataTranslation 0x1000, .fault 1 3 0x24 0x1000),
       (.dataPermission 0x2000, .fault 2 3 0x24 0x2000),
@@ -139,7 +155,8 @@ def FaultsAccepted : Prop :=
       (.pcAlignment 0x5002, .fault 5 3 0x22 0x5002), (.undefined, .fault 6 1 0 0),
       (.trappedAccess 0x18, .fault 7 1 0x18 0), (.breakpoint, .fault 8 1 0x3c 0),
       (.other 0x32, .fault 9 1 0x32 0), (.spAlignment, .fault 5 1 0x26 0),
-      (.undefined, .fault 6 1 0 0)] : List (FaultRecord × Status)).all (fun (r, x) =>
+      (.undefined, .fault 6 1 0 0), (.dataAlignment 0x6001, .fault 5 3 0x24 0x6001)] :
+        List (FaultRecord × Status)).all (fun (r, x) =>
     (faults r).2 == [.done, .step .noReturn, .status (.state 1 3 0 10), .status x] &&
       ((faults r).1.state.ipc.threadAt 1).run == .ready &&
       (faults r).1.state.recordAt 1 ==
@@ -601,10 +618,18 @@ def retiring : Machine × List Out :=
       send R (handle 8) 2 Q 3, calling c (handle 2) 0, receiving byQ (handle 3) 4 0,
       kill r (handle 2) 5, reap r (handle 2) 6]
 
+/-- P makes a notification, Q registers it in its wait set and waits, and R kills P. -/
+def sourceGone : Machine × List Out :=
+  let r := root 4
+  (start 4 16).run
+    [spawn r (child 2 ⟨1, 1, 3, 16, 5⟩ 3 ⟨0, 20, 10⟩), spawn r (newborn 4 0 10 5),
+      createNotification byP (handle 0) 3, send P (handle 3) 2 Q 2, waitSetAdd byQ 0 (handle 2),
+      waitSetWait byQ 0 0, kill r (handle 2) 0]
+
 /-- Runs whose states no test above reaches: a notification with a waiter between two others of the
 same owner, all released by its destruction; a registered notification on which a thread waits when
-the kill comes; and the kills of the targets above to their results, with another kill and the
-reap. -/
+the kill comes; a notification in a wait set; and the kills of the targets above to their results,
+with another kill and the reap. -/
 def further : List (Machine × List Out) :=
   let r := root 4
   [(start 4 16).run
@@ -614,7 +639,7 @@ def further : List (Machine × List Out) :=
         spawn byP (child 6 ⟨0, 0, 0, 8, 2⟩ 2 ⟨0, 5, 0⟩), send P (handle 4) 2 Q 2,
         wait byQ (handle 2) 0 0, kill r (handle 2) 0, reap r (handle 2) 0],
     runs F [watch byR (handle 2) (handle 4) 1 0, send R (handle 4) 2 Q 3, wait byQ (handle 3) 0 0,
-      kill byR (handle 2) 5]] ++
+      kill byR (handle 2) 5], sourceGone] ++
     targets.map fun (s, l) => runs s (l ++ [kill byR (handle 2) 5, killOnce byR (handle 2) 6,
       reap byR (handle 2) 7])
 
@@ -622,13 +647,16 @@ def further : List (Machine × List Out) :=
 def every : List Machine :=
   causes.map (fun c => (runs F (c ++ later)).1) ++
     ([0, 1, 255, 4294967295] : List UInt64).map (fun x => (exits x).1) ++
-    [(faults .breakpoint).1, ownerFirst.1, loaded.1, destruction.1, tree.1, reaping.1, orphan.1,
-      queries.1, watching.1, died.1, rooted.1] ++
+    [(faults .breakpoint).1, ownerFirst.1, ownerSecond.1, loaded.1, destruction.1, tree.1,
+      reaping.1, orphan.1, queries.1, watching.1, died.1, rooted.1] ++
     (retiring :: struck ++ felled ++ mended ++ further).map (·.1)
 
 #guard every.all (·.sound)
-#guard further.map (·.2.getLast?) == [some .done, some (.step .done)] ++
+#guard further.map (·.2.getLast?) == [some .done, some (.step .done), some (.step .done)] ++
   List.replicate 8 (some .done)
+-- The wait on the wait set ends with a report that the source at the position 0 is removed.
+#guard (sourceGone.1.state.waits.threadAt 1).results ==
+  some ⟨.six, ⟨.success, .report ⟨[], [0]⟩⟩⟩
 -- The two slots retire, and the reply record keeps its generation, so no reply capability of the
 -- last thread of the slot names a later call.
 #guard retiring.2.getLast? == some .done &&
