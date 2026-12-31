@@ -9,11 +9,15 @@ extern crate std;
 use super::*;
 use crate::pcie::tests::model::{Event, Model};
 use crate::pcie::{Record, Recovery, Stage, bring_up, open};
+use std::string::ToString;
 use std::vec;
 use std::vec::Vec;
 
 /// The source of the pins 0 to 27.
 const PINS: u32 = 0;
+
+/// The last source, bit 28 of the second status word.
+const LAST: u32 = 60;
 
 /// The Ethernet controller, which krepi does not own; the model raises it.
 const ETHERNET: u32 = 1 << 6;
@@ -63,19 +67,21 @@ fn ex7_a_source_that_is_not_enabled_is_not_delivered() {
     assert_eq!(demultiplex([0, 1], 1), 0);
 }
 
-/// A raised source of another owner neither keeps the kernel from its own
-/// nor is touched: every write names source 0.
+/// Raised sources of other owners, in both status words, neither keep the
+/// kernel from its own nor are touched: every write names source 0.
 #[test]
 fn raw_inputs_of_others_neither_block_nor_are_acknowledged() {
     let mut model = linked();
+    model.set(Block::Interrupts, 0x10c, 0x1fff_ffff);
     let mut rp1 = open(&mut model).unwrap();
+    rp1.enter(Stage::Interrupts).unwrap();
     let mut interrupts = Interrupts::take(&mut rp1).unwrap();
     assert_eq!(rp1.config(0x04).unwrap() & 0x407, 0x402);
     interrupts.enable(&mut rp1, PINS).unwrap();
     assert_eq!(rp1.config(0x04).unwrap() & 0x407, 0x002);
     assert_eq!(rp1.config(0x3c).unwrap(), 0x1234_0100);
     let raw = interrupts.raw(&mut rp1).unwrap();
-    assert_eq!((raw, interrupts.enabled()), ([ETHERNET, 0], 1));
+    assert_eq!((raw, interrupts.enabled()), ([ETHERNET, 0x1fff_ffff], 1));
     interrupts.check(&mut rp1).unwrap();
     interrupts.acknowledge(&mut rp1, PINS).unwrap();
     interrupts.disable(&mut rp1, PINS).unwrap();
@@ -87,10 +93,13 @@ fn raw_inputs_of_others_neither_block_nor_are_acknowledged() {
         [(0x808, 9), (0x808, 4), (0x808, 4), (0xc08, 9)]
     );
     assert_eq!(model.records, [Record::Baseline]);
+    for stage in [Stage::Open, Stage::Interrupts, Stage::Close] {
+        assert!(model.events.contains(&Event::Stage(stage)), "{stage:?}");
+    }
 }
 
-/// The window opens from the baseline only, and an RP1 that masters the bus
-/// does not get to signal INTx.
+/// The window opens from the baseline only, and an RP1 that masters the bus,
+/// decodes I/O or no longer decodes memory does not get to signal INTx.
 #[test]
 fn another_state_than_the_baseline_is_refused() {
     let mut model = linked();
@@ -103,8 +112,22 @@ fn another_state_than_the_baseline_is_refused() {
     assert_eq!(failure.recovery, Recovery::HeldInReset);
     let mut model = linked();
     let mut rp1 = open(&mut model).unwrap();
-    rp1.io().set(Block::Root, 0x8004, 0x406);
-    assert_eq!(rp1.signal_intx(true), Err(Error::Readback));
+    for command in [0x406, 0x403, 0x400] {
+        rp1.io().set(Block::Root, 0x8004, command);
+        assert_eq!(rp1.signal_intx(true), Err(Error::Readback));
+    }
+}
+
+/// An SError that becomes pending while the window opens or closes is seen.
+#[test]
+fn a_system_error_at_the_window_is_reported() {
+    let mut model = linked();
+    model.system_error = Some(Stage::Open);
+    assert_eq!(open(&mut model).err().unwrap().error, Error::SystemError);
+    let mut model = linked();
+    let mut rp1 = open(&mut model).unwrap();
+    rp1.io().system_error = Some(Stage::Close);
+    assert_eq!(rp1.close().unwrap_err().error, Error::SystemError);
 }
 
 /// A message interrupt that is on, or a list of capabilities that is not
@@ -119,6 +142,7 @@ fn message_interrupts_that_are_on_are_refused() {
         // pointers into the header and off a word.
         (0x8050, 0x003c_0009),
         (0x8040, 0x4811),
+        (0x8040, 0x4a01),
         (0x8050, 0x003c_4811),
         (0x8050, 0x003c_4009),
         (0x8034, 0),
@@ -136,28 +160,76 @@ fn message_interrupts_that_are_on_are_refused() {
             "{offset:#x}={value:#x}"
         );
         assert_eq!(writes(&model), []);
+        assert_eq!(model.root(0x803c), 0x11);
     }
 }
 
-/// Each source that is enabled or under test is refused, and so is a use of
-/// the pins whose source is raised or waits for an acknowledgement.
+/// Each source that is enabled or under test is refused before the interrupt
+/// pin is written, and so is, before a write, the use of a source that is
+/// raised or waits for an acknowledgement.
 #[test]
 fn a_source_that_is_not_at_rest_is_refused() {
-    for source in 0..SOURCES {
+    for source in 0..=LAST {
         for bits in [1, 2] {
             let mut model = linked();
             model.set(Block::Interrupts, 8 + 4 * source, bits);
             assert_eq!(take(&mut model), Err(Error::Source), "{source}");
+            assert_eq!(model.root(0x803c), 0x1234_5600);
         }
     }
-    for (offset, value, error) in [(0x108, 1, Error::Source), (0x8, 8, Error::Readback)] {
+    for (source, offset, value, error) in [
+        (PINS, 0x108, 1, Error::Source),
+        (PINS, 0x8, 8, Error::Readback),
+        (LAST, 0x10c, 1 << 28, Error::Source),
+    ] {
         let mut model = linked();
         model.set(Block::Interrupts, offset, value);
         let mut rp1 = open(&mut model).unwrap();
         let mut interrupts = Interrupts::take(&mut rp1).unwrap();
-        assert_eq!(interrupts.enable(&mut rp1, PINS), Err(error));
+        assert_eq!(interrupts.enable(&mut rp1, source), Err(error));
         assert_eq!((interrupts.enabled(), writes(&model)), (0, Vec::new()));
     }
+}
+
+/// A write that does not hold shows, and the copy keeps a source that may be
+/// enabled, so that it is still stopped.
+#[test]
+fn a_dropped_write_is_reported() {
+    let mut model = linked();
+    model.stuck = Some((None, Block::Root, 0x803c));
+    assert_eq!(take(&mut model), Err(Error::Readback));
+    let mut model = linked();
+    model.stuck = Some((None, Block::Interrupts, 0x808));
+    let mut rp1 = open(&mut model).unwrap();
+    let mut interrupts = Interrupts::take(&mut rp1).unwrap();
+    assert_eq!(interrupts.enable(&mut rp1, PINS), Err(Error::Readback));
+    assert_eq!(interrupts.enabled(), 1);
+}
+
+/// A test build sets the pad of a pin and lets it settle. When that fails, the
+/// record names the register that failed and comes before the pins are turned
+/// off, for which RP1 still answers.
+#[test]
+fn a_failure_is_recorded_before_the_pins_go_off() {
+    let mut model = linked();
+    let mut rp1 = open(&mut model).unwrap();
+    rp1.set(Block::GpioPads, 0x48, 0xc2).unwrap();
+    rp1.delay(100).unwrap();
+    rp1.io().stopped = Some(100);
+    assert_eq!(rp1.delay(100), Err(Error::Timer));
+    rp1.io().stuck = Some((None, Block::GpioPads, 0x48));
+    let error = rp1.set(Block::GpioPads, 0x48, 0x42).unwrap_err();
+    let failure = rp1.fail(error, |rp1| {
+        assert_eq!(
+            rp1.io().records[0].to_string(),
+            "CASXI_PCIE_FAIL stage=Open error=Readback block=GpioPads offset=0x0048 \
+             value=0x000000c2\n"
+        );
+        rp1.set(Block::GpioPads, 0x70, 0xc6).unwrap();
+    });
+    assert_eq!(failure.recovery, Recovery::HeldInReset);
+    assert_eq!(model.records.len(), 2);
+    assert_eq!(model.get(Block::GpioPads, 0x70), 0xc6);
 }
 
 /// The copy and the registers are held against each other, and a source that
@@ -180,8 +252,12 @@ fn a_source_that_does_not_stop_is_reported() {
     let raised = after(|model| model.set(Block::Interrupts, 0x108, ETHERNET | 1));
     let refused = Err(Error::Source);
     assert_eq!(raised, ([Ok(()), refused, refused], 0));
-    let stuck = after(|model| model.stuck = Some((None, Block::Interrupts, 0xc08)));
-    assert_eq!(stuck, ([Ok(()), Ok(()), Err(Error::Readback)], 1));
+    // Only the bit of the acknowledged level stays.
+    let stuck = after(|model| {
+        model.set(Block::Interrupts, 0x8, 8);
+        model.stuck = Some((None, Block::Interrupts, 0xc08));
+    });
+    assert_eq!(stuck, ([refused, Ok(()), Err(Error::Readback)], 1));
     let dropped = after(|model| model.set(Block::Interrupts, 0x8, 0));
     assert_eq!(dropped, ([refused, Ok(()), Ok(())], 0));
     let other = after(|model| model.set(Block::Interrupts, 0xf8, 1));
@@ -202,7 +278,7 @@ fn a_lost_link_ends_the_accesses_to_the_interrupts() {
     assert_eq!(interrupts.check(&mut rp1), down);
     assert_eq!(interrupts.acknowledge(&mut rp1, PINS), down);
     assert_eq!(interrupts.disable(&mut rp1, PINS), down);
-    let failure = rp1.fail(Error::LinkDown);
+    let failure = rp1.fail(Error::LinkDown, |_| {});
     assert_eq!(failure.stage, Stage::Open);
     assert_eq!(failure.recovery, Recovery::HeldInReset);
     assert_eq!(

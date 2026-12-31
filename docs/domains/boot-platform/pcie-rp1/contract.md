@@ -36,14 +36,14 @@ interrupt of RP1 is not part of these rules.
 
 | Entry | Kind | Callers | Rules |
 | --- | --- | --- | --- |
-| `krepi_pi5::pcie::device::start` | `unsafe` function | `kernel_main` of the Raspberry Pi 5 default image, through `handover::wire`, once, on the boot CPU before the MMU is on | [Place in the boot](#place-in-the-boot), [Failure](#failure) |
+| `krepi_pi5::pcie::device::start` | `unsafe` function | `kernel_main` of the Raspberry Pi 5 default image and of the test build `pi5-rp1`, through `handover::wire`, once, on the boot CPU before the MMU is on | [Place in the boot](#place-in-the-boot), [Failure](#failure) |
 | `krepi_pi5::pcie::bring_up` | Function, host-testable | `pcie::device::start` | [Steps](#steps), [The baseline](#the-baseline), [Failure](#failure), [Register access](#register-access) |
 | `krepi_pi5::resources::Resources::add_rp1` | Function, host-testable | `pcie::device::start` | [Binding](#binding) |
 | `krepi_pi5::resources::pci::PciSpan::decode`, `Ranges::new`, `Ranges::windows` and `Ranges::to_parent` | Functions, host-testable | The binding of RP1 | [Binding](#binding) |
 | `krepi_pi5::resources::Resources::add_inta` | Function, host-testable | The hand-over of the test build `pi5-rp1`, after `start` | [Binding](#binding) |
-| `krepi_pi5::pcie::open`, and the methods of the `Opened` that it returns | Functions, host-testable | The test build `pi5-rp1` | [Steps](#steps), [Register access](#register-access), [Failure](#failure) |
+| `krepi_pi5::pcie::open`, and `enter`, `read`, `write`, `expect`, `set`, `delay`, `config`, `set_config`, `signal_intx`, `close` and `fail` of the `Opened` that it returns | Functions, host-testable | The test build `pi5-rp1` | [Steps](#steps), [Register access](#register-access), [Failure](#failure) |
 | `krepi_pi5::pcie::device::Registers::new` | `unsafe` function | The test build `pi5-rp1`, once, on the boot CPU after the hand-over | [Place in the boot](#place-in-the-boot), [Register access](#register-access) |
-| `krepi_pi5::rp1_interrupts::demultiplex`, and `Interrupts::take`, `enabled`, `check`, `enable`, `raw`, `acknowledge` and `disable` | Functions, host-testable | The test build `pi5-rp1`; its dispatch for `demultiplex`, `raw` and `acknowledge` | [Interrupts](#interrupts) |
+| `krepi_pi5::rp1_interrupts::demultiplex`, and `Interrupts::take`, `enabled`, `enable`, `raw`, `acknowledge` and `disable` | Functions, host-testable | The test build `pi5-rp1`; its dispatch for `demultiplex`, `raw` and `acknowledge` | [Interrupts](#interrupts) |
 | `krepi_arch::cpu::system_error_pending` | Function | `pcie::device` | [Processor registers](../boot/contract.md#processor-registers) of the boot contract |
 
 ## Extractability
@@ -211,17 +211,23 @@ of the bridge left, and whoever opens one of them writes all of it first:
 - **Records.** `CASXI_PCIE_FAIL` names the step, the error and, if one was
   read, the register read last. It is written before the containment, so
   that an access of the containment that never completes does not hide it.
+  With `InterruptController`, an error of the GIC-400, that register is still
+  one of RP1.
   `CASXI_PCIE_CONTAINED` follows the containment: `held=1` when every part
   read back, `serror=1` when an SError is pending. `HeldInReset` is `held=1`
   with `serror=0`; after `Untouched` this record is missing.
-- **Then.** After `HeldInReset` the boot goes on without RP1. After
+- **Then.** After `HeldInReset` the default image goes on without RP1, and
+  `pi5-rp1` panics with `RP1 link not up`. After
   `Untouched` and `Failed` RP1 might reach memory, and `start` panics with
   `PCIe link not contained`. A tree without the binding of the link panics
-  with `Pi 5 resources rejected`, after `CASXI_HANDOVER_FAIL step=rp1`.
+  with `Pi 5 resources rejected`, after `CASXI_HANDOVER_FAIL step=rp1`, or
+  `step=inta` for the interrupts of `pi5-rp1`.
 - **After `open`.** A failure is recorded and contained in the same way, and
-  its outcome is never `Untouched`. `pi5-rp1` first turns the output of its
-  pin off, as far as RP1 answers, and then panics with `RP1 interrupt not
-  delivered`, whatever the outcome.
+  its outcome is never `Untouched`. Between the record and the containment
+  `pi5-rp1` turns the outputs of its two pins off, whether or not it found
+  them at rest, as far as RP1 answers; a failure of `close` finds the pins
+  put back and touches them no more. After the containment it panics with
+  `RP1 interrupt not delivered`, whatever the outcome.
 - A read that ends in a synchronous abort is taken by the exception vectors:
   the image writes `CASXI_EXCEPTION` and halts, without a containment.
 - A transaction that never completes stops the CPU: no bound in the code
@@ -267,24 +273,27 @@ for the shared line, as the prototype used it on the board.
   takes the interrupts, when all must be clear and none under test, and
   after it disabled a source.
 - **Admission.** `take` requires a list of capabilities that ends and has
-  one MSI-X, with MSI and MSI-X off, and sets the interrupt pin of RP1 to
-  INTA. `enable` requires a source that is not raised. INTx stays off in the
-  command register but while a source is enabled.
+  one MSI-X, with MSI and MSI-X off, and the sources as above. Then it sets
+  the interrupt pin of RP1 to INTA; the pin is no part of the baseline, and
+  nothing puts it back. `enable` requires a source that is not raised and
+  turns INTx on in the command register, and `disable` turns it off.
 - **Order at an interrupt.** The dispatch acknowledges interrupt 261,
-  disables it at the distributor and reads that back, since its level stays
-  up until the source is quiet; reads the status words; quiets the device;
+  disables it at the distributor and reads that back, since its level may
+  stay up until the source is quiet; reads the status words; quiets the device;
   acknowledges the source, `IACK` of `MSIX_CFG(n)`, which must then read
   quiet; and ends the interrupt
   ([boot contract](../boot/contract.md#interrupts)). An interrupt without
-  an enabled source is a failure.
+  an enabled source is a failure, and so is a line that does not read back
+  disabled.
 - **Stopping.** The device is quieted first, then the source acknowledged
   and disabled and INTx turned off, and last interrupt 261, disabled since
   the dispatch, is cleared at the distributor and must stay so.
 - **Pins of `pi5-rp1`.** GPIO17 drives GPIO27 through a resistor of the
   bench, with IRQs unmasked before the edge: that the shared line stays up
-  until the source is served is not documented. The build requires both at rest before it writes to them, turns the
-  output of GPIO17 on last and low, never that of GPIO27, and puts the
-  registers of both back.
+  until the source is served is not documented. The build requires both at
+  rest before it configures them, turns the output of GPIO17 on last and low,
+  never that of GPIO27, and puts the registers of both back. Only a
+  [failure](#failure) turns their outputs off without that check.
 
 ## Platform parameters
 
@@ -321,8 +330,8 @@ ends in the containment.
   meets it, and with it the bring-up.
 - The containment makes a fixed number of register accesses and at most one
   wait of 100 µs.
-- `take` reads at most 48 capabilities, and `check` the 61 registers. An
-  interrupt takes a fixed number of accesses.
+- `take` reads at most 49 capabilities and the registers of the 61 sources.
+  An interrupt takes a fixed number of accesses.
 
 ## Determinism
 

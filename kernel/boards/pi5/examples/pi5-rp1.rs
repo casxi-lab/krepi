@@ -13,13 +13,14 @@
 //! and drives GPIO17 high once. The edge of GPIO27 raises source 0 and with
 //! it the shared line. The dispatch disables the line at the GIC-400, finds
 //! the source by its enable bit, clears the edge, acknowledges the source and
-//! ends the interrupt. `CASXI_RP1_IRQ` holds what it found or, when no
-//! interrupt came, the count 0 and the registers as they are then. The source
-//! is stopped, the pins are put back, `CASXI_CHECK name=rp1-sources` says that
-//! no source is enabled, the link goes back to its baseline and
-//! `CASXI_RESUMED` ends the run. A failure turns the drive of GPIO17 off,
-//! writes the failure records of the link, holds RP1 in reset and panics. On
-//! the host the build is an empty program.
+//! ends the interrupt. `CASXI_RP1_IRQ` holds what it found or, when it did
+//! not look, the registers as they are after the wait, such as with the count
+//! 0 when no interrupt came. The source is stopped, the pins are put back,
+//! `CASXI_CHECK name=rp1-sources` says that no source is enabled, the link
+//! goes back to its baseline and `CASXI_RESUMED` ends the run. A failure
+//! writes the failure record of the link, leaves the outputs of both pins off,
+//! holds RP1 in reset with a record of its own and panics. On the host the
+//! build is an empty program.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
 
@@ -62,8 +63,14 @@ mod image {
         intid: u32,
         rp1: Opened<'static, Registers>,
         interrupts: Interrupts,
-        /// The result of [`Test::serve`], once the dispatch called it.
-        found: Option<Result<Found, Error>>,
+        /// The IRQs that the dispatch took, also those that were gone when it
+        /// acknowledged them.
+        irqs: u32,
+        /// What [`Test::serve`] found, once the dispatch called it.
+        found: Option<Found>,
+        /// The result of [`Test::serve`]. The dispatch does not call it for a
+        /// line that does not read back disabled.
+        served: Result<(), Error>,
     }
 
     /// The registers, which [`use_rp1`] writes once.
@@ -101,7 +108,7 @@ mod image {
                 let Some(rp1) = device::start(resources, tree) else {
                     panic!("RP1 link not up")
                 };
-                let inta = resources.add_inta(tree, &rp1);
+                let inta = resources.add_inta(tree);
                 let Ok(inta) = inta.inspect_err(|error| handover::report("inta", error)) else {
                     panic!("Pi 5 resources rejected")
                 };
@@ -135,20 +142,23 @@ mod image {
         let (intid, slot) = (inta.intid, &raw mut REGISTERS);
         // SAFETY: `link` and `inta` are those that the hand-over found in the
         // tree, whose windows it mapped as Device memory at their addresses,
-        // with the caches on. This function runs once, so nothing else uses
-        // the registers or refers to `REGISTERS`, and only with IRQs masked:
-        // `Test::serve` runs in the dispatch.
+        // with the caches on. This function runs once, so nothing else refers
+        // to `REGISTERS` or uses the registers, but for the one write of
+        // `loopback::raise` below, and only with IRQs masked: `Test::serve`
+        // runs in the dispatch.
         let registers = unsafe { (*slot).insert(Registers::new(link, inta)) };
         let mut rp1 = pcie::open(registers)?;
         let (interrupts, pins) = match prepare(&mut rp1, intid) {
             Ok(prepared) => prepared,
-            Err(error) => return Err(give_up(rp1, error)),
+            Err(error) => return Err(rp1.fail(error, loopback::give_up)),
         };
         let test = Test {
             intid,
             rp1,
             interrupts,
+            irqs: 0,
             found: None,
+            served: Err(Error::InterruptController),
         };
         // SAFETY: IRQs are masked, and nothing refers to `TEST`.
         unsafe { TEST = Some(test) };
@@ -163,7 +173,7 @@ mod image {
         let mut test = unsafe { (&raw mut TEST).replace(None) }.expect("the test");
         match test.finish(count, &pins) {
             Ok(()) => test.rp1.close(),
-            Err(error) => Err(give_up(test.rp1, error)),
+            Err(error) => Err(test.rp1.fail(error, loopback::give_up)),
         }
     }
 
@@ -173,62 +183,59 @@ mod image {
         rp1: &mut Opened<'static, Registers>,
         intid: u32,
     ) -> Result<(Interrupts, Loopback), Error> {
+        let refused = |_| Error::InterruptController;
         rp1.enter(Stage::Interrupts)?;
         let mut interrupts = Interrupts::take(rp1)?;
-        let configured = GIC.configure_spi(intid, SHARED_PRIORITY).is_ok();
-        assert!(configured, "GIC-400 refused the shared line");
+        GIC.configure_spi(intid, SHARED_PRIORITY).map_err(refused)?;
         let pins = Loopback::new(rp1)?;
         pins.listen(rp1)?;
         interrupts.enable(rp1, SOURCE)?;
-        let enabled = GIC.enable_spi(intid).is_ok();
-        assert!(enabled, "GIC-400 refused the shared line");
+        GIC.enable_spi(intid).map_err(refused)?;
         Ok((interrupts, pins))
     }
 
-    /// Turns the drive of GPIO17 off, as far as RP1 answers, and contains the
-    /// link.
-    fn give_up(mut rp1: Opened<'static, Registers>, error: Error) -> Failure {
-        let _ = loopback::release(&mut rp1);
-        rp1.fail(error)
-    }
-
     impl Test {
-        /// Finds the source of the interrupt, clears the edge of the pin and
-        /// acknowledges the source, in the dispatch.
-        fn serve(&mut self) -> Result<Found, Error> {
+        /// Keeps what the registers show, finds the source of the interrupt,
+        /// clears the edge of the pin and acknowledges the source, in the
+        /// dispatch.
+        fn serve(&mut self) -> Result<(), Error> {
             let raw = self.interrupts.raw(&mut self.rp1)?;
+            let pins = loopback::observe(&mut self.rp1)?;
+            self.found = Some([raw, pins]);
             if demultiplex(raw, self.interrupts.enabled()) != 1 << SOURCE {
                 return Err(Error::Source);
             }
-            let pins = loopback::serve(&mut self.rp1)?;
-            self.interrupts.acknowledge(&mut self.rp1, SOURCE)?;
-            Ok([raw, pins])
+            loopback::serve(&mut self.rp1, pins)?;
+            self.interrupts.acknowledge(&mut self.rp1, SOURCE)
         }
 
         /// Writes the record of `count` interrupts, stops the source and puts
         /// the pins back.
         fn finish(&mut self, count: u32, pins: &Loopback) -> Result<(), Error> {
             let rp1 = &mut self.rp1;
-            let [raw, [raised, levels]] = match self.found.take() {
-                Some(found) => found?,
+            // Read again only when the dispatch did not look, so that its
+            // failure keeps the register that it read last.
+            let [raw, [raised, levels]] = match self.found {
+                Some(found) => found,
                 None => [self.interrupts.raw(rp1)?, loopback::observe(rp1)?],
             };
             let enabled = self.interrupts.enabled();
             let ([low, high], sources) = (raw, demultiplex(raw, enabled));
             uart10::print(format_args!(
-                "CASXI_RP1_IRQ intid={} count={count} raw={low:#010x},{high:#010x} \
+                "CASXI_RP1_IRQ intid={} irqs={} count={count} raw={low:#010x},{high:#010x} \
                  enabled={enabled:#018x} sources={sources:#018x} raised={raised:#010x} \
                  levels={levels:#010x}\n",
-                self.intid
+                self.intid, self.irqs
             ));
             if count != 1 {
                 return Err(Error::Source);
             }
+            self.served?;
             pins.ignore(rp1)?;
             self.interrupts.disable(rp1, SOURCE)?;
             pins.restore(rp1)?;
-            let drained = GIC.drain_spi(self.intid).is_ok();
-            assert!(drained, "shared line not quiet");
+            let drained = GIC.drain_spi(self.intid);
+            drained.map_err(|_| Error::InterruptController)?;
             uart10::print(format_args!(
                 "CASXI_CHECK name=rp1-sources failures={:#018x}\n",
                 self.interrupts.enabled()
@@ -268,7 +275,10 @@ mod image {
         let test = unsafe { (*slot).as_mut() };
         match test {
             None => interrupts::handle(),
-            Some(test) => interrupts::handle_shared(test.intid, || test.found = Some(test.serve())),
+            Some(test) => {
+                test.irqs += 1;
+                interrupts::handle_shared(test.intid, || test.served = test.serve())
+            }
         };
     }
 

@@ -203,7 +203,8 @@ impl Model {
                     (
                         Block::Interrupts,
                         0x8..0xfc | 0x108 | 0x10c | 0x808..0x8fc | 0xc08..0xcfc,
-                    ) => 0x10_0000,
+                    )
+                    | (Block::GpioPads, 0x48 | 0x70) => 0x10_0000,
                     _ => panic!("access {block:?} {offset:#x}"),
                 };
                 assert!(self.up());
@@ -280,7 +281,7 @@ impl Model {
             (Block::Root, 0x4 | 0xbc | 0xdc | 0x8004) => {
                 (old & !value & 0xffff_0000) | (value & 0xffff)
             }
-            (Block::Root, _) => value,
+            (Block::Root | Block::GpioPads, _) => value,
             _ => panic!("write {block:?} {offset:#x}"),
         };
         self.set(block, offset, value);

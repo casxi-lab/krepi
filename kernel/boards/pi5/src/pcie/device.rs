@@ -37,8 +37,8 @@ impl Registers {
     /// `link` and `inta` are those of the tree of the board, and the lower
     /// kernel set maps the windows that they added to the resources as Device
     /// memory at their physical addresses. The boot CPU alone uses these
-    /// registers, through this value and with IRQs masked, and the caches are
-    /// on.
+    /// registers, through this value and with IRQs masked, but for a write to
+    /// a pin that the caller vouches for on its own, and the caches are on.
     pub const unsafe fn new(link: Rp1, inta: Inta) -> Registers {
         Registers {
             link,

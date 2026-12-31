@@ -62,7 +62,7 @@ const TEST_WINDOWS: [Span; 4] = [
 const MAP_PROPERTIES: [&str; 3] = ["#interrupt-cells", "interrupt-map-mask", "interrupt-map"];
 
 fn discover(fixture: Fixture) -> Result<Rp1, FdtError> {
-    discover_tree(Fdt::parse(&fixture.finish()).unwrap())
+    discover_tree(Fdt::parse(&fixture.finish()).unwrap()).map(|(rp1, _)| rp1)
 }
 
 /// The result of the tree whose `node` has the property `name` with
@@ -96,7 +96,7 @@ fn rejects_external_host_and_unsupported_encodings() {
         ("pcie", "#address-cells", &[2]),
         ("axi", "#size-cells", &[1]),
         ("pcie", "bus-range", &[1, 255]),
-        ("pcie", "interrupts-extended", &[1, 0, 233, 4]),
+        ("pcie", "interrupts-extended", &[6, 0, 233, 4]),
         ("gpio", "interrupts-extended", &[2, 0, 4]),
         ("timer", "interrupts", &[1, 13, 0xf08]),
         (
@@ -106,7 +106,7 @@ fn rejects_external_host_and_unsupported_encodings() {
         ),
         ("gpio", "reg", &[0xc0, 0x40410000, 0, 4]),
         ("gpio", "interrupts", &[0, 1, 1, 4, 2, 4]),
-        ("gpio", "interrupt-parent", &[1]),
+        ("gpio", "interrupt-parent", &[6]),
         ("clock", "clock-frequency", &[25_000_000]),
         ("pcie", "resets", &[4, 5, 43]),
         ("pcie", "resets", &[4, 5]),
@@ -229,11 +229,8 @@ fn link_profile_rejects_additional_host_dependencies() {
         fixture.set("pcie", property, &cells(&[1]));
         let bytes = fixture.finish();
         let tree = Fdt::parse(&bytes).unwrap();
-        assert_eq!(
-            discover_tree(tree),
-            Err(FdtError::BadProperty),
-            "{property}"
-        );
+        let refused = discover_tree(tree).err();
+        assert_eq!(refused, Some(FdtError::BadProperty), "{property}");
         assert_eq!(bind(tree).unwrap().0, EXPECTED, "{property}");
     }
 }
@@ -280,7 +277,7 @@ fn check_windows(mut resources: Resources, tree: Fdt<'_>) {
     assert_eq!(resources.add_rp1(tree), Ok(EXPECTED));
     assert_eq!(resources.devices.regions(), LINK_WINDOWS);
     let link = resources.devices;
-    let inta = resources.add_inta(tree, &EXPECTED).unwrap();
+    let inta = resources.add_inta(tree).unwrap();
     assert_eq!((inta.intid, inta.gpio[..].len()), (261, 3));
     assert_eq!([&inta.gpio[..], &[inta.interrupts]].concat(), TEST_WINDOWS);
     assert_eq!(
@@ -295,7 +292,7 @@ fn check_windows(mut resources: Resources, tree: Fdt<'_>) {
         let window = span(0x2000000000 + index * 0x1000, 0x1000);
         resources.devices.add(window, &resources.memory).unwrap();
     }
-    let refused = resources.add_inta(tree, &EXPECTED);
+    let refused = resources.add_inta(tree);
     assert_eq!(refused, Err(Error::Device(DeviceError::Capacity)));
     assert_eq!(resources.devices.regions().len(), 12);
 }
@@ -307,7 +304,8 @@ fn intx_rejects_changed_wiring_and_trigger_before_mapping() {
     let inta = |name, words: &[u32]| {
         let mut fixture = Fixture::new();
         fixture.set("pcie", name, &cells(words));
-        discover_inta(Fdt::parse(&fixture.finish()).unwrap())
+        let inta = resources().add_inta(Fdt::parse(&fixture.finish()).unwrap());
+        inta.map(|inta| inta.intid)
     };
     assert_eq!(inta("interrupt-map", &INTERRUPT_MAP), Ok(261));
     for index in 0..32 {

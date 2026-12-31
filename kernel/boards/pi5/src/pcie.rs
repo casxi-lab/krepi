@@ -131,8 +131,11 @@ pub enum Error {
     /// of RP1.
     MessageInterrupts,
     /// An interrupt source of RP1 is enabled or raised and should not be, or
-    /// another one than expected interrupted.
+    /// another one than expected interrupted, or none did.
     Source,
+    /// The GIC-400 refused the shared line, or did not read back what was
+    /// written; the register read last is then one of RP1.
+    InterruptController,
     /// The two pins of a test build are not at rest.
     Pins,
     /// An SError was pending before the first step.
@@ -344,15 +347,27 @@ impl<'a, T: Io> Session<'a, T> {
     /// Ends the run in its step after `error`: records it and, once a
     /// register was written, contains the link.
     fn fail(&mut self, error: Error) -> Failure {
-        let mut failure = Failure {
+        let failure = self.report(error);
+        self.recover(failure)
+    }
+
+    /// Records `error` with the step and the register read last, before any
+    /// other access: one that follows a failure may never return.
+    fn report(&mut self, error: Error) -> Failure {
+        let failure = Failure {
             stage: self.stage,
             error,
             recovery: Recovery::Untouched,
             observation: self.last,
         };
-        // Recorded first: an access of the containment may never return.
         let record = Record::Failure(failure.stage, error, failure.observation);
         self.io.record(&record);
+        failure
+    }
+
+    /// Contains the link once a register was written, and gives `failure` the
+    /// outcome.
+    fn recover(&mut self, mut failure: Failure) -> Failure {
         if self.touched {
             let held = self.contain().is_ok();
             let system_error = self.io.system_error_pending();

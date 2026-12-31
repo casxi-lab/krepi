@@ -345,7 +345,7 @@ markers = [
   { name = "rp1_sysinfo", line = '^CASXI_RP1_SYSINFO chip=0x20001927 platform=0x[0-9a-f]{7}[26ae] masks=0xffffc000,0xffc00000,0xffff0000(,0x0{8}){3}$' },
   { name = "open", line = '^CASXI_PCIE_STAGE name=Open$' },
   { name = "interrupts", line = '^CASXI_PCIE_STAGE name=Interrupts$' },
-  { name = "rp1_irq", line = '^CASXI_RP1_IRQ intid=261 count=1 raw=0x[0-9a-f]{7}[13579bdf],0x[0-9a-f]{8} enabled=0x0{15}1 sources=0x0{15}1 raised=0x08000000 levels=0x[0-9a-f][89a-f][0-9a-f][2367abef][0-9a-f]{4}$' },
+  { name = "rp1_irq", line = '^CASXI_RP1_IRQ intid=261 irqs=[0-9]+ count=1 raw=0x[0-9a-f]{7}[13579bdf],0x[0-9a-f]{8} enabled=0x0{15}1 sources=0x0{15}1 raised=0x08000000 levels=0x[0-9a-f][89a-f][0-9a-f][2367abef][0-9a-f]{4}$' },
   { name = "rp1_sources", line = '^CASXI_CHECK name=rp1-sources failures=0x0{16}$' },
   { name = "resumed", line = '^CASXI_RESUMED$' },
 ]

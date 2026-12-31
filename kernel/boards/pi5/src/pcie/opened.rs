@@ -99,12 +99,15 @@ impl<T: Io> Opened<'_, T> {
         let closed = (self.enter(Stage::Close))
             .and_then(|()| self.0.set_baseline())
             .and_then(|()| self.0.check_system_error());
-        closed.map_err(|error| self.fail(error))
+        closed.map_err(|error| self.fail(error, |_| {}))
     }
 
-    /// Ends the use of RP1 after `error`: records it, holds RP1 in reset and
-    /// closes the windows.
-    pub fn fail(mut self, error: Error) -> Failure {
-        self.0.fail(error)
+    /// Ends the use of RP1 after `error`: records it with the register read
+    /// last, calls `quiet` to stop what the owner runs on RP1, as far as it
+    /// answers, holds RP1 in reset and closes the windows.
+    pub fn fail(mut self, error: Error, quiet: impl FnOnce(&mut Self)) -> Failure {
+        let failure = self.0.report(error);
+        quiet(&mut self);
+        self.0.recover(failure)
     }
 }

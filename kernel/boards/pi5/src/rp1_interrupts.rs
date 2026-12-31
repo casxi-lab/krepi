@@ -22,7 +22,7 @@ use crate::pcie::{Block, Error, Io, Opened};
 mod tests;
 
 /// The interrupt sources of RP1.
-pub const SOURCES: u32 = 61;
+const SOURCES: u32 = 61;
 
 /// The register of source 0; that of source `n` lies `4 n` bytes further, and
 /// the aliases that set and that clear its bits 0x800 and 0xc00.
@@ -67,14 +67,14 @@ pub struct Interrupts {
 }
 
 impl Interrupts {
-    /// Takes the interrupts with every source disabled, the message
-    /// interrupts off and RP1 set to INTA; INTx itself stays off.
+    /// Takes the interrupts with every source disabled and the message
+    /// interrupts off, and then sets RP1 to INTA; INTx itself stays off.
     pub fn take(rp1: &mut Opened<'_, impl Io>) -> Result<Interrupts, Error> {
         check_messages(rp1)?;
-        let pin = rp1.config(PIN)?;
-        rp1.set_config(PIN, (pin & !0xff00) | INTA)?;
         let interrupts = Interrupts { enabled: 0 };
         interrupts.check(rp1)?;
+        let pin = rp1.config(PIN)?;
+        rp1.set_config(PIN, (pin & !0xff00) | INTA)?;
         Ok(interrupts)
     }
 
@@ -85,7 +85,7 @@ impl Interrupts {
 
     /// Requires the enable bits of all sources to be those of the copy, and
     /// no source under test.
-    pub fn check(&self, rp1: &mut Opened<'_, impl Io>) -> Result<(), Error> {
+    fn check(&self, rp1: &mut Opened<'_, impl Io>) -> Result<(), Error> {
         for source in 0..SOURCES {
             let enabled = (self.enabled >> source) as u32 & ENABLE;
             if rp1.read(Block::Interrupts, CONFIG + 4 * source)? & (ENABLE | TEST) != enabled {
@@ -97,7 +97,7 @@ impl Interrupts {
 
     /// Enables `source`, which must not be raised, and lets RP1 signal INTA.
     pub fn enable(&mut self, rp1: &mut Opened<'_, impl Io>, source: u32) -> Result<(), Error> {
-        self.expect_quiet(rp1, source)?;
+        expect_quiet(rp1, source)?;
         let register = CONFIG + 4 * source;
         let bits = ENABLE | ACKNOWLEDGED_LEVEL;
         rp1.expect(Block::Interrupts, register, bits, 0)?;
@@ -119,7 +119,7 @@ impl Interrupts {
     pub fn acknowledge(&self, rp1: &mut Opened<'_, impl Io>, source: u32) -> Result<(), Error> {
         let register = SET + CONFIG + 4 * source;
         rp1.write(Block::Interrupts, register, ACKNOWLEDGE)?;
-        self.expect_quiet(rp1, source)
+        expect_quiet(rp1, source)
     }
 
     /// Disables `source`, whose device is quiet, keeps RP1 from signalling
@@ -132,14 +132,16 @@ impl Interrupts {
         rp1.signal_intx(false)?;
         rp1.expect(Block::Interrupts, register, bits, 0)?;
         self.enabled &= !(1 << source);
-        self.expect_quiet(rp1, source)?;
+        expect_quiet(rp1, source)?;
         self.check(rp1)
     }
+}
 
-    fn expect_quiet(&self, rp1: &mut Opened<'_, impl Io>, source: u32) -> Result<(), Error> {
-        let quiet = demultiplex(self.raw(rp1)?, 1 << source) == 0;
-        quiet.then_some(()).ok_or(Error::Source)
-    }
+/// Requires `source` not to be raised, in the one status word that holds it.
+fn expect_quiet(rp1: &mut Opened<'_, impl Io>, source: u32) -> Result<(), Error> {
+    let word = rp1.read(Block::Interrupts, STATUS + 4 * (source / 32))?;
+    let quiet = word & (1 << (source % 32)) == 0;
+    quiet.then_some(()).ok_or(Error::Source)
 }
 
 /// Requires MSI and MSI-X off in the capabilities of RP1, a list that ends

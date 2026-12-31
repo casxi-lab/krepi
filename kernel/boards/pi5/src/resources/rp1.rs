@@ -88,7 +88,7 @@ impl Resources {
     /// window that the list refuses, `Device`; a failure leaves the devices
     /// unchanged.
     pub fn add_rp1(&mut self, tree: Fdt<'_>) -> Result<Rp1, Error> {
-        let rp1 = discover(tree).map_err(Error::Rp1)?;
+        let (rp1, _) = discover(tree).map_err(Error::Rp1)?;
         let sysinfo = Span {
             size: PAGE_SIZE,
             ..rp1.peripheral
@@ -119,13 +119,13 @@ pub struct Inta {
 
 impl Resources {
     /// Adds the windows of [`Inta`] to the devices, in the order of its
-    /// fields, for the RP1 `rp1` that [`Resources::add_rp1`] found in the
-    /// same `tree`. A root complex that does not route INTA to INTD to the
+    /// fields, for the RP1 that [`Resources::add_rp1`] finds in the same
+    /// `tree`. A root complex that does not route INTA to INTD to the
     /// shared peripheral interrupts 229 to 232, level high, `Rp1`; a window
     /// that the list refuses, `Device`; a failure leaves the devices
     /// unchanged.
-    pub fn add_inta(&mut self, tree: Fdt<'_>, rp1: &Rp1) -> Result<Inta, Error> {
-        let intid = discover_inta(tree).map_err(Error::Rp1)?;
+    pub fn add_inta(&mut self, tree: Fdt<'_>) -> Result<Inta, Error> {
+        let (rp1, intid) = discover_inta(tree).map_err(Error::Rp1)?;
         let window = |offset, size| Span {
             start: rp1.peripheral.start + offset,
             size,
@@ -148,13 +148,12 @@ impl Resources {
     }
 }
 
-/// The interrupt ID of INTA of the link in `tree`, whose `interrupt-map`
-/// must give the four lines of the link to the GIC-400 as the board wires
-/// them: the errors of [`discover`], and `UnsupportedCells`, `BadProperty`
-/// or `MissingProperty` for another map.
-pub(super) fn discover_inta(tree: Fdt<'_>) -> Result<u32, fdt::Error> {
-    discover(tree)?;
-    let (_, host) = bind(tree)?;
+/// RP1 and the interrupt ID of INTA of the link in `tree`, whose
+/// `interrupt-map` must give the four lines of the link to the GIC-400 as the
+/// board wires them: the errors of [`discover`], and `UnsupportedCells`,
+/// `BadProperty` or `MissingProperty` for another map.
+pub(super) fn discover_inta(tree: Fdt<'_>) -> Result<(Rp1, u32), fdt::Error> {
+    let (rp1, host) = discover(tree)?;
     let gic = node_handle(tree, unique_compatible(tree, "arm,gic-400")?)?;
     expect_word(host, "#interrupt-cells", 1)?;
     expect_words(required(host, "interrupt-map-mask")?, &[0, 0, 0, 7])?;
@@ -166,7 +165,7 @@ pub(super) fn discover_inta(tree: Fdt<'_>) -> Result<u32, fdt::Error> {
     for (entry, line) in entries.iter().zip(0..) {
         expect_words(entry, &[0, 0, 0, line + 1, gic, 0, 229 + line, 4])?;
     }
-    Ok(32 + 229)
+    Ok((rp1, 32 + 229))
 }
 
 /// The pages that `span`, whose end fits in 64 bits, touches.
@@ -179,14 +178,14 @@ fn pages(span: Span) -> Span {
     }
 }
 
-/// The binding of the link in `tree`: the errors of [`bind`], and a root
-/// complex with a property of [`UNSERVED`], `BadProperty`.
-pub(super) fn discover(tree: Fdt<'_>) -> Result<Rp1, fdt::Error> {
+/// The binding of the link in `tree`, as [`bind`] gives it: its errors, and a
+/// root complex with a property of [`UNSERVED`], `BadProperty`.
+pub(super) fn discover(tree: Fdt<'_>) -> Result<(Rp1, Node<'_>), fdt::Error> {
     let (rp1, host) = bind(tree)?;
     if UNSERVED.iter().any(|name| host.property(name).is_some()) {
         return Err(fdt::Error::BadProperty);
     }
-    Ok(rp1)
+    Ok((rp1, host))
 }
 
 /// RP1 and the node of its root complex in `tree`, or the error of the

@@ -1,7 +1,8 @@
 //! The two pins of RP1 that a wire on the bench connects through a resistor:
 //! GPIO17 drives GPIO27, whose edges raise interrupt source 0. GPIO27 is
 //! never an output, so the two never drive against each other. Everything
-//! that the module changes it checks before and puts back after.
+//! that the module changes it checks before and puts back after, but for the
+//! outputs of both pins, which [`give_up`] turns off as it finds them.
 //!
 //! Feature: krepi.platform.pi5-pcie
 
@@ -69,26 +70,33 @@ impl Loopback {
     /// the voltage of the reset, and nothing in the bank routed to PCIe;
     /// then lets GPIO17 drive low and GPIO27 read it.
     pub fn new(rp1: &mut Opened<'_, impl Io>) -> Result<Loopback, Error> {
-        let mut busy = rp1.read(Block::GpioRio, ENABLES)? & BOTH;
+        // The bits `mask` must be clear. The check follows each read, so that
+        // a register that is refused is the one read last.
+        let mut at_rest = |block, offset, mask| {
+            let value = rp1.read(block, offset)?;
+            let clear = value & mask == 0;
+            clear.then_some(value).ok_or(Error::Pins)
+        };
+        at_rest(Block::GpioRio, ENABLES, BOTH)?;
         for route in PROCESSORS {
-            busy |= rp1.read(Block::GpioIo, route)? & BOTH;
+            at_rest(Block::GpioIo, route, BOTH)?;
         }
-        busy |= rp1.read(Block::GpioIo, TO_PCIE)? | rp1.read(Block::GpioIo, FORCED)?;
-        busy |= rp1.read(Block::GpioPads, 0)?;
+        at_rest(Block::GpioIo, TO_PCIE, u32::MAX)?;
+        at_rest(Block::GpioIo, FORCED, u32::MAX)?;
+        at_rest(Block::GpioPads, 0, u32::MAX)?;
         let mut found = Loopback {
             controls: [0; 2],
             pads: [0; 2],
-            levels: rp1.read(Block::GpioRio, LEVELS)? & BOTH,
+            levels: at_rest(Block::GpioRio, LEVELS, 0)? & BOTH,
         };
         for index in 0..2 {
-            let control = rp1.read(Block::GpioIo, CONTROLS[index])?;
-            let pad = rp1.read(Block::GpioPads, PADS[index])?;
-            busy |= (control & !(FILTER | FUNCTION | OUTPUT_OVERRIDE)) | (pad & !0xff);
-            busy |= u32::from(!matches!(control & FUNCTION, RIO | FUNCTION));
+            let others = !(FILTER | FUNCTION | OUTPUT_OVERRIDE);
+            let control = at_rest(Block::GpioIo, CONTROLS[index], others)?;
+            if !matches!(control & FUNCTION, RIO | FUNCTION) {
+                return Err(Error::Pins);
+            }
+            let pad = at_rest(Block::GpioPads, PADS[index], !0xff)?;
             (found.controls[index], found.pads[index]) = (control, pad);
-        }
-        if busy != 0 {
-            return Err(Error::Pins);
         }
         release(rp1)?;
         rp1.write(Block::GpioRio, CLEAR + LEVELS, OUTPUT)?;
@@ -141,8 +149,16 @@ impl Loopback {
     }
 }
 
+/// Turns the output of both pins off after a failure, whatever state they are
+/// in: at the RIO also when a pad does not read back.
+pub fn give_up(rp1: &mut Opened<'_, impl Io>) {
+    if release(rp1).is_err() {
+        let _ = rp1.write(Block::GpioRio, CLEAR + ENABLES, BOTH);
+    }
+}
+
 /// Turns the output of both pins off, at the pads and at the RIO.
-pub fn release(rp1: &mut Opened<'_, impl Io>) -> Result<(), Error> {
+fn release(rp1: &mut Opened<'_, impl Io>) -> Result<(), Error> {
     for pad in PADS {
         let value = rp1.read(Block::GpioPads, pad)?;
         rp1.set(Block::GpioPads, pad, value | OUTPUT_OFF)?;
@@ -174,13 +190,13 @@ pub fn observe(rp1: &mut Opened<'_, impl Io>) -> Result<[u32; 2], Error> {
     Ok([raised, rp1.read(Block::GpioRio, READ)?])
 }
 
-/// Requires the interrupt of GPIO27 with its level high, and clears it.
-pub fn serve(rp1: &mut Opened<'_, impl Io>) -> Result<[u32; 2], Error> {
-    let [raised, levels] = observe(rp1)?;
+/// Requires that [`observe`] found the interrupt of GPIO27 alone, with its
+/// level high, and clears it.
+pub fn serve(rp1: &mut Opened<'_, impl Io>, found: [u32; 2]) -> Result<(), Error> {
+    let [raised, levels] = found;
     if raised != INPUT || levels & INPUT == 0 {
         return Err(Error::Source);
     }
     rp1.write(Block::GpioIo, SET + CONTROLS[1], CLEAR_EDGES)?;
-    rp1.expect(Block::GpioIo, RAISED, INPUT, 0)?;
-    Ok([raised, levels])
+    rp1.expect(Block::GpioIo, RAISED, INPUT, 0)
 }

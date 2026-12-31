@@ -32,8 +32,8 @@ use krepi_arch::{cpu, timer};
 // which the resources of the device tree confirm before the kernel tables
 // map them with Device attributes at the same addresses, and which the MMU,
 // while it is off, reaches as Device memory. Only the boot CPU uses it,
-// with IRQs masked, and `handle` in the dispatch of an IRQ with every
-// exception masked.
+// with IRQs masked, as a test build that names it has to, and `handle` in
+// the dispatch of an IRQ with every exception masked.
 pub const GIC: Gic = unsafe { Gic::new(GIC_DISTRIBUTOR, GIC_CPU) };
 
 /// The interrupt ID that [`handle`] took, or [`NONE`] before it took one.
@@ -138,8 +138,9 @@ pub fn wait_shared(deadline: u64, start: impl FnOnce()) -> u32 {
 /// Unmasks IRQs and calls `start`, until `done` or until the physical count
 /// has reached `deadline`, then masks them again.
 fn unmask_until(deadline: u64, start: impl FnOnce(), done: impl Fn() -> bool) {
-    // SAFETY: clearing `DAIF.I` lets the IRQ that `init` set up be taken by
-    // the vectors, whose dispatch calls `handle`; it touches no memory, the
+    // SAFETY: clearing `DAIF.I` lets the IRQ that `init` or a test build set
+    // up be taken by the vectors, whose dispatch calls `handle` or
+    // `handle_shared`, also while `start` runs; it touches no memory, the
     // stack or the flags, and the asm is not `nomem`, so the compiler keeps
     // the setup before it.
     unsafe { asm!("msr daifclr, #2", options(nostack, preserves_flags)) };
