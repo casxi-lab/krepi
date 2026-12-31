@@ -200,7 +200,8 @@ module refuses part of them: it reads the sources of the core as text and
 fails when a module other than `objects` and `capabilities` names one of
 the functions that replace an entry, a count or the copy of a quota record,
 the function `ObjectTable::entries`, the field `words` of an entry or the
-type `CapabilityEntry`, renames `WriteSet` or `ObjectTable`
+type `CapabilityEntry`, but for `creation` and `vm`, which replace the copy
+of a quota record by a method call, renames `WriteSet` or `ObjectTable`
 or reaches one of these functions by a path through any type, or when
 a source declares a macro or holds a nested comment, a raw
 literal or a raw identifier, which it does not read. It does not look for
