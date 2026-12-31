@@ -48,10 +48,11 @@ open Krepi.Spec.Objects (Kind ObjectRef)
 
 /-- **The IPC component holds.** Its view of the state is well-formed; each process has one thread;
 the queues of the endpoints are linked, a receiver waits in its receive and a queued or delivered
-call in its call, and a thread that waits is blocked; the servers of the delivered calls, their
-loans and their replies match, without a cycle; the waits in flight stand on live capabilities of
-their own thread, the sources of the transfers among them, and the servers of the delivered calls
-are live. The process of a thread is that of `homes`, not the owner of its slot. -/
+call in its call, and a thread that waits in a call or in a receive is blocked; the servers of the
+delivered calls, their loans and their replies match, without a cycle; the waits in flight stand on
+live capabilities of their own thread, the sources of the transfers among them, and the servers of
+the delivered calls are live. The process of a thread is that of `homes`, not the owner of its
+slot. -/
 abbrev State.CallsHold (s : State) : Prop :=
   s.ipc.WellFormed ∧ s.ipc.HomesDistinct s.homeAt ∧ s.ipc.QueuesLinked ∧
     s.ipc.ReceiversWaitIn s.homeAt ∧ s.ipc.CallsWait ∧ s.ipc.WaitsBlock ∧

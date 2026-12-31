@@ -389,8 +389,8 @@ occupy a slot that a phase has passed.
 
 Established by the boot, whose process is alive (`BootSwept`); preserved by the steps, each of which
 passes a slot that it has emptied, and by the requirements on the steps of others, which give a
-process that has left Alive nothing new; read by the reap, which finds every usage at 0 and no loan,
-and by the measure of a destruction. Boot check: yes. -/
+process that has left Alive nothing new; read by the reap, which finds every usage but that of the
+page tables at 0, and no loan, and by the measure of a destruction. Boot check: yes. -/
 abbrev State.Swept (s : State) : Prop :=
   ∀ i < s.table.capacity .process, s.occupied .process i = true → s.scansSwept i ∧ s.stagesSwept i
 
@@ -468,10 +468,11 @@ and one thread pool in both layers. -/
 def State.OtherStepSound (s s' : State) : Prop := s.OtherStep s' ∧ s'.LayersHold ∧ s'.PoolsAgree
 
 /-- The states that a run reaches from the boot of the root while the premises hold: each step, a
-call of an entry with what the dispatch guarantees of it or a step of another component, leaves a
-state that satisfies `State.PartsHold`. All but `acknowledge` begin without a plan in flight, by
-`State.Permits` and by the seventh requirement. So a statement about these states is conditional: it
-does not say that the premise holds in every state that the kernel reaches. -/
+call of an entry with what the dispatch guarantees of it or a step of another component, starts from
+a state that satisfies `State.PartsHold`; nothing is asked of the state after it. All but
+`acknowledge` begin without a plan in flight, by `State.Permits` and by the seventh requirement. So
+a statement about these states is conditional: it does not say that the premise holds in every state
+that the kernel reaches. -/
 inductive State.Reachable : State → Prop
   | boot {s : State} : State.Booted s → State.Reachable s
   | entry {s s' : State} {e : EntryPoint} :

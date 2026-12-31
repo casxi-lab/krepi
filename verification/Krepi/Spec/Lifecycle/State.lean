@@ -306,8 +306,9 @@ premise, by these names; both read the fields of the slots alone, so a state dec
 /-- The caller `c` runs: its thread is the current thread and is running, and its process
 is that of the thread and is alive. The dispatch guarantees it of the thread and the
 process that it passes to an operation, and of the process that it passes to `fault`. The
-entries take the process from the caller and find its thread by `homes`, so nothing rests
-on the reference `c.thread` but this premise. -/
+entries take the process from the caller and find its thread by `homes`; the commit of a
+creation alone reads the reference `c.thread`, for the admission of the new thread to the
+ledger, and this premise makes it that thread. -/
 abbrev State.Running (s : State) (c : Ipc.Party) : Prop :=
   s.alive c.process = true ∧ s.dispatch.any (fun d => c.thread == s.threadRef d.thread &&
     s.homeAt d.thread == some c.process && (s.ipc.threadAt d.thread).run == .running) = true

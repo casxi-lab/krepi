@@ -9,9 +9,9 @@ Seven properties of the entries of the component, beside the order of its errors
 (`Krepi.SpecProperties.Lifecycle.Errors`)
 (`docs/domains/objects-capabilities/lifecycle/contract.md`):
 
-1. `FirstCauseDecides`: the call by which a process leaves Alive writes the reason, the code and the
-   fault record of its cause, and no later one changes them (`States and exit reasons`, First to
-   arrive).
+1. `FirstCauseDecides`: an exit, a fault and a kill of an alive process write the reason, the code
+   and the fault record of their cause, and no later call changes them (`States and exit reasons`,
+   First to arrive).
 2. `DeathSignalledOnce`: that call signals each registered notification that is still there once, in
    the order of the positions, and no other call signals but a `watch` that comes too late
    (`Death notifications`).
@@ -21,20 +21,22 @@ Seven properties of the entries of the component, beside the order of its errors
    the formula of the contract, and an uninterrupted kill ends (`Destruction`; `Work bounds`).
 5. `ChildrenInOrder`: phase 7 works from the first child down, and a parent is dead after its
    children (`Children`).
-6. `ReclaimInOrder`: the phases come one after the other, the pages return after the release of the
-   ASID and the reset of the tables, the ASID after the pages, and an object after its drain, one in
-   a step and in the order of the slots (`Destruction`).
+6. `ReclaimInOrder`: the phases come one after the other, the pages return after the invalidation of
+   the ASID and the reset of the tables, the ASID after the pages, and an object after its drain, in
+   the order of the slots of its pool (`Destruction`).
 7. `WritesWithin`: what each entry may write, by field and value, and which waits it may end, with
    what outcome (`Check and execute`).
 
 The statements take the invariants of the component as their premise. `DestructionCompletes`, and
 `WritesWithin` for the entries that end waits, take `State.PartsHold` besides, and say so where they
 do. The expected values are written from the contract. The definitions below read a state, but for
-`signalAll`, which repeats the `signal` of the waits component, `afterPlans`, `killAndSettle` and
-`killsFrom`, which repeat calls of `acknowledge` and `kill`, and `drainedBefore` and
-`ReclaimInOrder`, which repeat `State.drain` and `State.drainStep`: a defect of one of these shows
-on both sides of a statement that uses it. `stepWithin` takes the tables of phase 5 from the step
-of the capabilities component.
+`signalAll`, which repeats the `signal` of the waits component with `State.afterCompletion`,
+`afterPlans`, `killAndSettle` and `killsFrom`, which repeat calls of `acknowledge` and `kill`,
+`drainedBefore` and `ReclaimInOrder`, which repeat `State.drain` and `State.drainStep`, and
+`stepWithin`, which takes the tables of phase 5 from the step of the capabilities component.
+`FirstCauseDecides` compares the kill of a dying process with `destroy_step`, and
+`DeathSignalledOnce` a call with the same one without a registration. A defect of one of these
+shows on both sides of a statement that uses it.
 -/
 
 @[expose] public section
@@ -54,7 +56,7 @@ def leftFor (r : Record) (reason : Reason) (code : UInt32) (fault : Option Fault
   { r with state := .dying, reason := some reason, code, fault
            watches := [none, none, none, none], progress := some .devices }
 
-/-- Whether the process of slot `i` in `s` is still in its slot in `s'`. -/
+/-- Whether the object of slot `i` of the pool `q` in `s` is still in its slot in `s'`. -/
 def staysIn (s s' : State) (q : Pool) (i : Nat) : Prop :=
   s.occupied q i = true ∧ s'.occupied q i = true ∧ s'.generationAt q i = s.generationAt q i
 
@@ -122,8 +124,9 @@ def signalAll (s : State) (l : List Registration) : Except Error State :=
 def unwatched (s : State) (i : Nat) : State :=
   s.modifyRecord i ({ · with watches := [none, none, none, none] })
 
-/-- Whether thread slot `t` holds a thread that waits directly on the notification of slot `k`, and
-is in no other queue of a notification or of an endpoint and in no call. -/
+/-- Whether thread slot `t` holds a thread that waits directly on the notification of slot `k`, is
+in the waiter queue of no other notification, is neither in the queue of an endpoint nor its
+receiver, and is in no call. -/
 def waitsOnlyOn (s : State) (t k : Nat) : Prop :=
   let w := s.waits.waitAt t
   s.occupied .thread t = true ∧ w.kind = .notification ∧ w.source = some (s.refAt .notification k) ∧
@@ -148,7 +151,8 @@ def nothingSignalled (s s' : State) (leaving : Option Nat) : Prop :=
   keeps its word too (`Kill`, The outcome of the wait). Then it signals, one after the other in the
   order of the positions, each registered notification that is still there, with the bits of its
   registration. So it signals nothing for a registration whose notification is gone, nor to a later
-  notification of its slot; and no registration is left, as the record of `FirstCauseDecides` says.
+  notification of its slot. That no registration is left is in `FirstCauseDecides` and, for a child
+  that the destruction of its owner reaches, in `ChildrenInOrder`.
 - A `watch` of a process that is not alive signals the notification with the bits, and does nothing
   else.
 - No other call signals: that of a creation, a later step or kill, an `acknowledge`, a reap and a
@@ -185,8 +189,9 @@ def quotaAt (s : State) (i : Nat) : Objects.QuotaRecord :=
   the process held.
 - One process slot and one thread slot are allocated less. The process leaves the chain of its
   owner, whose other children keep their order. No capability is touched, and neither the process
-  nor its thread is named by its reference any more, so a handle that found the process gives
-  `StaleReference`. -/
+  nor its thread is named by its reference any more, so a `query` that succeeded for the process
+  gives `StaleReference` with the same handle. That every other lookup does follows with
+  `ErrorsAsListed`. -/
 def ReapAtDead : Prop :=
   ∀ (s : State) (c : Ipc.Party) (h now : UInt64), s.Holds → s.Permits (.reap c h now) →
     let p := objectOf s c.process h
@@ -359,15 +364,16 @@ def DestructionCompletes : Prop :=
 
 /-- **The children come in order** (`Children`).
 
-- A creation appends its process to the chain of the creator, and leaves every other chain; every
-  other call takes from each chain the processes that it reaps, and leaves the rest in their order.
-  So a chain is in the order of creation.
+- After a creation the chain of each process that stays is as it was, or has at its end the new
+  process, which that process owns; that the chain of the creator has it is `InitChildrenLinked`.
+  Every other call takes from each chain the processes that it reaps, and leaves the rest in their
+  order. So a chain is in the order of creation.
 - In phase 7 the target `t` of a step reaches the process `w` of the first child of the first child
   and so on (`State.workerOf`). When `w` is alive, it leaves Alive with the reason Killed, and the
   step gives that the calling thread does not return when it is the thread of `w`, and otherwise
   `Again`. When `w` is dead, the step reaps it, so its reason was the one that it had, and gives
-  `Again`. When `w` has no child, it is dead after the step, which ends the operation when `w` is
-  the target. In each case every other process keeps its state.
+  `Again`. When `w` is in phase 7, it has no child, and it is dead after the step, which ends the
+  operation when `w` is the target. In each case every other process keeps its state.
 - So no process is dead with a child: when a step makes `w` dead, its chain is empty. -/
 def ChildrenInOrder : Prop :=
   (∀ (e : EntryPoint) (s s' : State), s.Holds → State.StepBy e s s' →
@@ -427,15 +433,16 @@ def drainedBefore (s1 s' : State) (target : Waits.DrainTarget) : Prop :=
   and no sub-step is left out; that of 6a and of 6b rises by `acknowledge` alone. A step of the
   phases 1 to 6 gives what its sub-step asks for (`stepGives`).
 - A frame leaves the chain of a process only by `acknowledge` in 6c, the first of its chain, after
-  the acknowledgements of the release of its ASID and of the reset of its tables; the address space
-  of a process changes only in 6d, when it holds no frame and its usages of committed and loaded
-  pages are 0, and then its ASID is free at the same generation and every other one is as it was.
+  the acknowledgements of the release plan of its ASID and of the reset of its tables; the address
+  space of a process changes only in 6d, when it holds no frame and its usages of committed and
+  loaded pages are 0, and then its ASID is free at the same generation and every other one is as it
+  was.
 - A step of phase 2 releases an endpoint only when `ipc::drain_step` has given `drained`, and after
   `waits::drain` with its bound thread has given none; a step of phase 4 releases a notification
   only after `waits::drain` has given none. So the threads that these calls end wait no more.
-- Such a step releases one object, which the process owns, and none while a lower slot of its pool
-  holds another one of it (`releasedInOrder`). A step of the phases 2 to 4 moves its cursor by 64
-  slots at most, and begins the next phase only when at most 64 slots are left. -/
+- Such a step releases one object of its pool, which the process owns, and none while a lower slot
+  of the pool holds another one of it (`releasedInOrder`). A step of the phases 2 to 4 moves its
+  cursor by 64 slots at most, and begins the next phase only when at most 64 slots are left. -/
 def ReclaimInOrder : Prop :=
   (∀ (e : EntryPoint) (s s' : State) (i : Nat), s.Holds → State.StepBy e s s' →
     i < s.table.capacity .process → staysIn s s' .process i →
@@ -597,18 +604,18 @@ def queuesWithin (s s' : State) : Prop :=
 process of slot `w`, the one that they end or the one that the descent reaches (`Destruction`, the
 write sets of its table):
 
-- no input changes, and no slot of a process or of a thread is occupied. Unless the process was
-  dead, no process and no thread goes either, every other record stays as it was, with the pages,
+- no input changes. Unless the process was dead, every other record stays as it was, with the pages,
   the address space and the staged creation of its slot, and the homes stay; when it was dead, its
   slots are cleared (`slotsReaped`);
-- the object table, the quota records and the capability tables change only by the steps of the
-  phases: not at all while it was alive nor in the phases 1, 3, 6 and 8; and by the release of one
-  object, which leaves the tables, in the phases 2 and 4. In phase 5 the tables are those that
-  `Tables::teardown_step` gives. The slot of an endpoint that a step releases reads as cleared (the
-  IPC contract, `Extractability`), and every other endpoint keeps its bound thread. The ASIDs change
-  in 6d alone, and the space of the process in 6c alone, where the step writes the VM head: the
-  cursor of the first zero plan, or `Regions::new()` once the chain is empty (the VM contract,
-  `Revocation at process destruction`);
+- the object table, the quota records and the capability tables stay while it was alive and in the
+  phases 1, 3, 6 and 8. In the phases 2 and 4 the capability tables stay, and in phase 5 they are
+  those that `Tables::teardown_step` gives; what the object table and the quota records get in these
+  three phases is in `Krepi.SpecProperties.Lifecycle.DestroyStepProjects`;
+- the slot of an endpoint that a step releases reads as cleared (the IPC contract,
+  `Extractability`), and every other endpoint keeps its bound thread. The ASIDs change in 6d alone,
+  and the space of the process in 6c alone, where the step writes the VM head: the cursor of the
+  first zero plan, or `Regions::new()` once the chain is empty (the VM contract, `Revocation at
+  process destruction`);
 - the steps of the phases 1, 6 and 8 leave the threads, the waits, the endpoints, the notifications
   and the deadlines;
 - every queue is the one from before without the threads whose wait has ended (`queuesWithin`);
@@ -668,15 +675,20 @@ def acknowledgeGives (s : State) (w : Nat) : Step :=
 sections).
 
 - `init` writes the records alone: that of the new process, with the last child of its owner before
-  it; the links of the owner; and the next sibling of that last child.
+  it, and the links of the owner and of that last child. For an owner that is a process this is said
+  of a state in which the slot of the new process is still free and the owner is there. A commit
+  calls `init` after the occupation, which writes no record; what the commit writes is in
+  `Krepi.SpecProperties.Lifecycle.InitMatchesCreation`.
 - `exit` and `fault` act on the process of the caller, or of the fault, and `kill` and
   `destroy_step` on the process that the descent from their target reaches: from a state that
-  satisfies `State.PartsHold`, each writes within `stepWithin`, or nothing for the root, a dead
-  target of `kill` or a process that is not alive.
+  satisfies `State.PartsHold`, each writes within `stepWithin`, and `kill` nothing for the root and
+  for a dead target. That `exit` and `fault` write nothing for the root is in `ErrorsAsListed`, and
+  that they write nothing for a process that is not alive in `FirstCauseDecides`.
 - `acknowledge` writes, in the process that its descent reaches, the progress in 6a; the progress
   and the space without its tables in 6b; and in 6c the head of its space, the first frame of its
-  chain with its bytes, and one page of its quota record. It leaves everything else, and gives what
-  `acknowledgeGives` says.
+  chain with its bytes, and the state of the objects component, whose change, the credit of one
+  page, is in `Krepi.SpecProperties.Lifecycle.AcknowledgeProjects`. It leaves everything else, the
+  capability tables among them, and gives what `acknowledgeGives` says.
 - `reap` clears the slots of the target and of its thread (`slotsReaped`); the current thread stays.
 - `watch` of an alive target writes its registrations alone (`registered`), and of another target
   the notifications and the waits, so no field of this component. The latter is said from a state

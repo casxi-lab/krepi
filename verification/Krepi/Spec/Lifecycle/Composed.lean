@@ -42,9 +42,9 @@ or the dispatch guarantees by its rules and an invariant or a bound of this comp
 rests on. `State.otherAllowed` decides them on two states, so that a step of another
 component in a test can be checked against them. Two of them are a part of the invariant
 that rests on them, stated of the state after the step: that a slot without a notification
-is cleared, and, in the eighth (`State.OtherStep`), that the two thread pools agree. For
-these the statement about the step of another component adds nothing to the requirement,
-which that component has to meet.
+is cleared, and, in the eighth (`State.OtherStepSound`, with the invariants), that the two
+thread pools agree. For these the statement about the step of another component adds
+nothing to the requirement, which that component has to meet.
 -/
 
 @[expose] public section

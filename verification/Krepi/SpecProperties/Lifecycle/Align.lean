@@ -13,7 +13,8 @@ order, as a list that `kernelAfter` or `ledgerAfter` walks from the state before
 (`docs/domains/objects-capabilities/lifecycle/contract.md`, `Reaping`, `Destruction`, `Kill`):
 
 - on the objects, `ReapProjects`, `DestroyStepProjects`, `AcknowledgeProjects` and `OthersProject`,
-  the last of which says too that its calls take no step of the ledger;
+  the last of which says too that `init` alone, `watch`, `acknowledge` and a `kill` of a dead
+  process or of the root take no step of the ledger;
 - on the ledger, `ReapProjectsLedger`, `LeaveProjectsLedger` and `DestroyStepProjectsLedger`. The
   last two are written by event: for each delivered call that a step ends, the withdrawal of the
   context that its server still borrows, with the charge of the current thread when it is the last
@@ -217,8 +218,8 @@ def endedCalls (s s' : State) : List Nat :=
 slot `i` ends. The endpoint `k` that decides is the one that the step drains, at which it leaves the
 cursor, and not the source of a call that ends. While a call is in its queue the drain ends the
 first of these as one that has lent nothing, whatever its reply record says, so the list is empty.
-From a state that satisfies `State.PartsHold` a queue holds queued calls alone, and these are the
-calls of `endedCalls`. -/
+From a state that satisfies `State.PartsHold` a queue holds queued calls alone, so a step that ends
+one of them ends no delivered call, and the list is that of `endedCalls` in every case. -/
 def servedEnds (s s' : State) (i : Nat) : List Nat :=
   match (s'.recordAt i).progress with
   | some (.endpoints k) | some (.bindings k) =>
