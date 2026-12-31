@@ -327,7 +327,7 @@ impl<T: Io> Session<'_, T> {
         self.train()?;
         self.enter(Stage::Endpoint)?;
         let endpoint = self.identify()?;
-        let link = self.check_link(calibration)?;
+        let link = self.read_link(calibration);
         self.io.record(&Record::Link(link));
         self.io.record(&Record::Endpoint(endpoint));
         self.enter(Stage::Baseline)?;

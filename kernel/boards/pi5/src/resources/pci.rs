@@ -17,6 +17,7 @@
 use krepi_kernel::fdt::{Error, Span, cells_u64};
 
 use super::controller::word;
+use super::devices::overlaps;
 
 /// The bytes of a window of `ranges`: three cells of PCI address, two of
 /// parent address and two of size.
@@ -168,9 +169,4 @@ impl<'a> Ranges<'a> {
         }
         Err(Error::Unmapped)
     }
-}
-
-/// Whether `a` and `b`, whose ends fit in 64 bits, share an address.
-fn overlaps(a: Span, b: Span) -> bool {
-    a.start < b.start + b.size && b.start < a.start + a.size
 }

@@ -138,6 +138,12 @@ fn the_writes_follow_the_sequence() {
     assert_eq!(writes[..expected.len()], expected);
     let resets = |block: &str| writes.iter().filter(|w| w.starts_with(block)).count();
     assert_eq!((resets("bri"), resets("res")), (2, 2));
+    // The PHY takes the address before the value.
+    for (event, next) in model.events.iter().zip(&model.events[1..]) {
+        if let Event::Write(Block::Root, 0x1100, _) = event {
+            assert_eq!(*next, Event::Read(Block::Root, 0x1100));
+        }
+    }
     // RP1 has 100 ms from its reset to the first configuration access.
     let after = |event| model.events.iter().position(|e| *e == event).unwrap();
     let released = after(Event::Write(Block::Root, 0x4064, 4));
@@ -192,6 +198,19 @@ fn each_wait_is_bounded_and_ends_before_rp1_is_accessed() {
         assert_contained(&model, &failure);
         assert_eq!((model.delays(wait), model.config_reads), (times, 0));
     }
+}
+
+#[test]
+fn another_role_after_the_reset_is_refused() {
+    let mut model = Model::new();
+    model.root_port = false;
+    let failure = fail(&mut model);
+    assert_eq!(
+        (failure.stage, failure.error),
+        (Stage::Host, Error::Readback)
+    );
+    assert_eq!(failure.observation.unwrap().offset, 0x4068);
+    assert_contained(&model, &failure);
 }
 
 #[test]
@@ -361,6 +380,8 @@ fn the_baseline_check_names_what_breaks_it() {
         (Block::Root, 0x4064, 5),
         (Block::Root, 0xbc, 0x42_0100),
         (Block::Root, 0xbc, 0x42_0002),
+        (Block::Root, 0xbc, 0x41_0000),
+        (Block::Root, 0x9000, 0),
         (Block::Root, 0x18, 0x2_0100),
         (Block::Root, 0x4, 2),
         (Block::Root, 0x400c, 0x12_0000),

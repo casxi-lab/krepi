@@ -4,7 +4,7 @@
 
 use super::registers::{
     CONTROL, HARD_DEBUG, LINK, LINK_CAPABILITY, LINK_CONTROL2, MDIO_ADDRESS, MDIO_DATA,
-    PHY_CONTROL15, RESET_BIT, RESET_STATUS, ROOT_CAPABILITY, STATUS,
+    PHY_CONTROL15, RESET_STATUS, ROOT_CAPABILITY, STATUS,
 };
 use super::{Block, Error, Io, Link, Session};
 
@@ -25,9 +25,10 @@ const PHY: [(u32, u32); 8] = [
 /// The bit of [`MDIO_DATA`] that starts a write and clears when it is done.
 const MDIO_BUSY: u32 = 1 << 31;
 
-/// The link status of four lanes at 5 GT/s, and its bits.
-const NEGOTIATED: u32 = 0x42;
-const SPEED_AND_WIDTH: u32 = 0x3ff;
+/// The bits of [`LINK`] that hold the speed and the width of the link, and
+/// their value for four lanes at 5 GT/s.
+pub(super) const SPEED_AND_WIDTH: u32 = 0x3ff << 16;
+pub(super) const NEGOTIATED: u32 = 0x42 << 16;
 
 impl<T: Io> Session<'_, T> {
     /// Writes the values of [`PHY`], each within 100 µs.
@@ -70,7 +71,7 @@ impl<T: Io> Session<'_, T> {
         }
         self.expect(STATUS, 0xf0, 0xb0)
             .map_err(|_| Error::LinkDown)?;
-        self.expect(LINK, SPEED_AND_WIDTH << 16, NEGOTIATED << 16)
+        self.expect(LINK, SPEED_AND_WIDTH, NEGOTIATED)
             .map_err(|_| Error::LinkProfile)?;
         // The reference clock runs all the time: no L1 substate is reported
         // and the clock request does not gate it.
@@ -78,21 +79,15 @@ impl<T: Io> Session<'_, T> {
         self.update(HARD_DEBUG, 0x31_0002, 0x11_0000)
     }
 
-    /// Reads the link again after the first configuration accesses.
-    pub(super) fn check_link(&mut self, calibration: u32) -> Result<Link, Error> {
-        let link = Link {
+    /// Reads the link again, after the first configuration accesses. The
+    /// check of the baseline judges what it reads.
+    pub(super) fn read_link(&mut self, calibration: u32) -> Link {
+        Link {
             reset: self.read_in(Block::BridgeReset, RESET_STATUS),
             calibration,
             status: self.read(STATUS),
             control: self.read(CONTROL),
             link: (self.read(LINK) >> 16) as u16,
-        };
-        if link.reset & RESET_BIT != 0 || link.status & 0xf0 != 0xb0 || link.control & 5 != 4 {
-            return Err(Error::LinkDown);
         }
-        if u32::from(link.link) & SPEED_AND_WIDTH != NEGOTIATED {
-            return Err(Error::LinkProfile);
-        }
-        Ok(link)
     }
 }

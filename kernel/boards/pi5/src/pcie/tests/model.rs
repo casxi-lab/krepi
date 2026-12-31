@@ -30,6 +30,8 @@ pub struct Model {
     pub calibrates: bool,
     pub answers: bool,
     pub trains: bool,
+    /// Whether the root complex is a root port after its reset.
+    pub root_port: bool,
     /// Whether the chip has the fix that the C1 stepping lacks.
     pub fixed: bool,
     /// What the base address registers of RP1 hold of a write.
@@ -59,6 +61,7 @@ impl Model {
             calibrates: true,
             answers: true,
             trains: true,
+            root_port: true,
             fixed: true,
             masks: [0xffff_c000, 0xffc0_0000, 0xffff_0000, 0, 0, 0],
             stuck: None,
@@ -77,6 +80,7 @@ impl Model {
             (0x4010, 0x42),
             (0x4068, 0x1_e080),
             (0x406c, 0x500),
+            (0x416c, 0x80),
             (0x8000, 0x0001_1de4),
             (0x8004, 0xf810_0007),
             (0x8008, 0x0200_0002),
@@ -124,6 +128,11 @@ impl Model {
     pub fn reads(&self, block: Block) -> usize {
         let read = |event: &&Event| matches!(event, Event::Read(b, _) if *b == block);
         self.events.iter().filter(read).count()
+    }
+
+    /// `PCIE_STATUS` with the bits `up` of the link.
+    fn status(&self, up: u32) -> u32 {
+        0x1_e000 | u32::from(self.root_port) << 7 | up
     }
 
     fn up(&self) -> bool {
@@ -188,6 +197,7 @@ impl Model {
                 assert_eq!(value, 0x1000);
                 let lines = self.get(block, 0x20) & !0x1000;
                 let line = if offset == 0x18 { 0x1000 } else { 0 };
+                self.set(Block::Root, 0x4068, self.status(0));
                 return self.set(block, 0x20, lines | line);
             }
             (Block::BridgeReset | Block::Sysinfo, _) => panic!("write {block:?} {offset:#x}"),
@@ -204,7 +214,7 @@ impl Model {
                 } else {
                     0
                 };
-                self.set(block, 0x4068, 0x1_e080 | up);
+                self.set(block, 0x4068, self.status(up));
                 value
             }
             (Block::Root, 0x8010..=0x8024) => {

@@ -10,6 +10,7 @@
 
 use super::endpoint::{BUS_NUMBERS, DECODE_AND_MASTER, ENDPOINT_COMMAND, INTX_DISABLE, SELECTED};
 use super::host::{BASE_LIMIT, CLOSED};
+use super::phy::{NEGOTIATED, SPEED_AND_WIDTH};
 use super::registers::{
     BRIDGE_MEMORY, BUSES, CONFIG_INDEX, CONTROL, LINK, OUTBOUND_BUS_HIGH, OUTBOUND_BUS_LOW,
     RESCAL_START, RESET_BIT, RESET_STATUS, STATUS,
@@ -50,7 +51,7 @@ impl<T: Io> Session<'_, T> {
         }
         self.expect(STATUS, 0xf0, 0xb0)?;
         self.expect(CONTROL, 5, 4)?;
-        self.expect(LINK, 0x103, 0)?;
+        self.expect(LINK, SPEED_AND_WIDTH | 0x103, NEGOTIATED)?;
         self.expect(BUSES, 0xff_ffff, BUS_NUMBERS)?;
         self.expect(CONFIG_INDEX, u32::MAX, SELECTED)?;
         self.check_closed(0)?;
