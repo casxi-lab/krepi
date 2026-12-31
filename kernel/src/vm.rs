@@ -27,10 +27,9 @@
 //! before its write-back. A refused call changes nothing. An error of an operation
 //! after its write-back is a step of its own, `Step::Failed`, and no refusal: the
 //! checks exclude it when the tables, `base` and `bits` that the entry gets are those
-//! of the process. One of `acknowledge` is an error. The dispatch is to stop at
-//! either (planned): no system call reaches these entries yet. No function reads or
-//! writes a byte of a frame or writes an entry of a table: the architecture crate
-//! executes each [`FramePlan`] and each write plan.
+//! of the process. One of `acknowledge` is an error. The dispatch halts at either.
+//! No function reads or writes a byte of a frame or writes an entry of a table: the
+//! architecture crate executes each [`FramePlan`] and each write plan.
 //!
 //! State, as the state fields of the contract classify it; with one CPU the
 //! executing CPU holds every token:
@@ -47,8 +46,9 @@
 //!   their keys are its linearization point. The head holds a cursor from the
 //!   entry that gives a plan to its `acknowledge`.
 //! - The [`Config`] is shared and read-only: the boot CPU checks it, publishes
-//!   it once, before the secondary CPUs start, and never changes it. So far only
-//!   the boot reads it; a commit takes the cap as a value.
+//!   it once, before the secondary CPUs start, and never changes it. Only the boot
+//!   reads it: it puts the cap into the kernel root, from which a commit gets it as
+//!   a value.
 //!
 //! The metadata is one slice of 32-bit words on the storage that the boot
 //! carves. Each frame has four, in the order of the frames: its link away
@@ -98,7 +98,7 @@ mod regions;
 #[cfg(test)]
 mod tests;
 
-use crate::objects::{Allocation, Audit, FaultPoint, ObjectRef, ObjectTable, WriteSet};
+use crate::objects::{Allocation, Audit, FaultPoint, ObjectRef, ObjectTable, WriteKey, WriteSet};
 use crate::page_tables::{KERNEL_TABLES, Kind, Tables, WritePlan};
 
 /// The start of the VM window, the second 1 GiB slot of the EL0 window, in which
@@ -233,8 +233,8 @@ impl Config {
     }
 
     /// `vm_page_cap()`: the cap of the committed VM pages of each process, the
-    /// root included. The commit of pages gets it from its composer. It writes
-    /// nothing.
+    /// root included. The boot puts it into the kernel root, from which a commit
+    /// gets it. It writes nothing.
     pub fn vm_page_cap(&self) -> u32 {
         self.vm_page_cap
     }
@@ -445,8 +445,6 @@ pub(crate) enum Cursor {
 /// What an operation, `acknowledge` or `revoke_step` gives: a plan, which the
 /// architecture crate executes before `acknowledge` is called, or how the call ends.
 /// It borrows nothing.
-// No system call reaches a step yet.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
     /// A plan of the lower tables of the process.
@@ -509,6 +507,12 @@ fn borrows_nothing<T: 'static>(_: T) {}
 // the same parts of the root. A step with a lifetime would not compile here.
 const _: fn(Step) = borrows_nothing;
 
+/// The key of the VM head of the process slot in a write set. The module that creates
+/// a process stages it and writes [`Regions::new`] into the slot after the write-back.
+pub(crate) fn head_key(slot: u32) -> WriteKey {
+    regions::key(slot, regions::NO_ROW)
+}
+
 /// `reserve(address, pages)`: reserves a region of `pages` pages at `address`, or
 /// at the lowest address of the VM window with room for them when `address` is 0,
 /// for the process, and gives its start. No page of it is committed. `rows` are the
@@ -517,8 +521,6 @@ const _: fn(Step) = borrows_nothing;
 /// the reference (`WrongPool`, `StaleReference`); that no plan is in flight
 /// (`InvalidState`); that the range meets no region (`Overlap`) or, for the address
 /// 0, that the window has room (`WindowFull`); and a free row (`RegionTableFull`).
-// No system call reaches it yet.
-#[allow(dead_code)]
 pub(crate) fn reserve(
     objects: &mut ObjectTable<'_>,
     regions: &mut Regions,
@@ -552,8 +554,6 @@ pub(crate) fn reserve(
 /// in flight (`InvalidState`); that no page is committed (`AlreadyCommitted`); the
 /// limit of the process (`QuotaExceeded`), the cap (`CommitLimit`) and its tables
 /// (`OutOfTables`); and the free frames (`OutOfPages`).
-// No system call reaches it yet.
-#[allow(dead_code)]
 pub(crate) fn commit(
     objects: &mut ObjectTable<'_>,
     regions: &mut Regions,
@@ -591,8 +591,6 @@ pub(crate) fn commit(
 /// frame and returns it to the pool, page by page. The region stays reserved. It
 /// checks as `commit` does up to `InvalidState`, and then that every page is
 /// committed (`NotCommitted`).
-// No system call reaches it yet.
-#[allow(dead_code)]
 pub(crate) fn decommit(
     objects: &mut ObjectTable<'_>,
     regions: &mut Regions,
@@ -630,8 +628,6 @@ pub(crate) fn decommit(
 /// each of their values, and the loader the protections 1 and 3. It
 /// checks as `decommit` does, with the protection (`Protection`) after the range and
 /// the execute bit (`ExecuteDenied`) after the bounds of the region.
-// No system call reaches it yet.
-#[allow(dead_code)]
 pub(crate) fn mprotect(
     objects: &mut ObjectTable<'_>,
     regions: &mut Regions,
@@ -670,8 +666,6 @@ pub(crate) fn mprotect(
 /// otherwise by `acknowledge`, until the last one removes the region. It checks in
 /// this order: the address (`Alignment`, `Window`); the reference; the region
 /// (`NoRegion`); and that no plan is in flight (`InvalidState`).
-// No system call reaches it yet.
-#[allow(dead_code)]
 pub(crate) fn release(
     objects: &mut ObjectTable<'_>,
     regions: &mut Regions,
@@ -704,8 +698,6 @@ pub(crate) fn release(
 /// zeroing of a frame it returns the frame to the pool and credits its page to the
 /// process. It checks the reference and that a plan is in flight (`InvalidState`), and
 /// has no fault-injection point. The state excludes every other error of it.
-// No system call reaches it yet.
-#[allow(dead_code)]
 pub(crate) fn acknowledge(
     objects: &mut ObjectTable<'_>,
     regions: &mut Regions,
