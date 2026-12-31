@@ -53,6 +53,8 @@ use crate::uart10;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use krepi_arch::mmu::ImageSpans;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+use krepi_arch::mmu::{Counted, Counts};
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
 use krepi_arch::{cache, cpu, mmu};
 
 #[cfg(test)]
@@ -130,7 +132,8 @@ static mut RESOURCES: MaybeUninit<Resources> = MaybeUninit::uninit();
 
 /// What the hand-over leaves: the span of the tree, the link symbols of the
 /// image, the physical address size, the range of the image that it
-/// invalidated in the caches, and the resources of the tree.
+/// invalidated in the caches, the resources of the tree and the counts of
+/// the direct map.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub struct Wired {
     /// The span of the tree, from the address that the firmware passed, of
@@ -144,6 +147,8 @@ pub struct Wired {
     pub invalidated: Span,
     /// The resources of the tree.
     pub resources: &'static Resources,
+    /// The counts of the plan of the direct map.
+    pub direct: Counts,
 }
 
 /// Takes over from the firmware with the device tree at `dtb`: forms the
@@ -271,7 +276,9 @@ pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> W
     let Ok(plan) = plan.inspect_err(|error| report("direct-map", error)) else {
         panic!("kernel tables rejected")
     };
-    mmu::apply(&mut pool_direct, plan);
+    let mut direct = Counts::new();
+    let counts = &mut direct;
+    mmu::apply(&mut pool_direct, Counted { plan, counts });
     let invalidated = image.span();
     // SAFETY: the CPU runs at EL1 with the MMU and the caches off and every
     // exception masked, and no other CPU runs, as the caller vouches.
@@ -299,6 +306,7 @@ pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> W
         bits,
         invalidated,
         resources,
+        direct,
     }
 }
 

@@ -221,21 +221,23 @@ values = [
 ]
 
 # The Raspberry Pi 5 test build of the object table of the image artifact of
-# a CI run, with the config.txt of its board crate: three cold boots from the
-# network. Each cold boot runs the hand-over and the boot wiring of the
+# a CI run, with the config.txt of its board crate: three cold boots from
+# the network. Each cold boot runs the hand-over and the boot wiring of the
 # object table with the default capacity record of the board and writes, in
 # this order: the boot record with the build-id; the start record; the
-# device tree at the device_tree_address of config.txt; the RAM banks and the
-# firmware reservations of the boot memory map; the eight allocations of the
-# storage of the object table in their order, each with the pages that the
-# objects contract computes for the default record and the four CPUs of the
-# board and with its physical range; the self-check of the table without a
-# failure; and the end record. No panic, exception, failed console write,
-# halt or failed step of the hand-over may appear. The values record the
-# build-id, the tree and the range of each allocation. The markers do not
-# judge the ranges: the ignored host test object_wiring::tests::board_run of
-# the board crate holds the three cold boots of a receipt against each other
-# and against the ranges that the objects contract gives for the RAM banks
+# device tree at the device_tree_address of config.txt; the RAM banks and
+# the firmware reservations of the boot memory map; the tables, blocks and
+# pages of the direct map that the hand-over built of it; the eight
+# allocations of the storage of the object table in their order, each with
+# the pages that the objects contract computes for the default record and
+# the four CPUs of the board and with its physical range; the self-check of
+# the table without a failure; and the end record. No panic, exception,
+# failed console write, halt or failed step of the hand-over may appear. The
+# values record the build-id, the tree, the counts of the direct map and the
+# range of each allocation. The markers do not judge the counts and the
+# ranges: the ignored host test object_wiring::tests::board_run of the board
+# crate holds the three cold boots of a receipt against each other and
+# against what the page-tables and objects contracts give for the RAM banks
 # and the firmware reservations that they write, the tree and the link
 # symbols of the ELF of the same CI run.
 [[entries]]
@@ -254,6 +256,7 @@ markers = [
   { name = "tree", line = '^CASXI_DTB address=0x0000000010000000 bytes=[0-9]+ banks=[0-9]+ ram=[0-9]+$' },
   { name = "ram", line = '^CASXI_RAM start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
   { name = "reserved", line = '^CASXI_RESERVED start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
+  { name = "tables", line = '^CASXI_TABLES direct=[0-9]+,[0-9]+,[0-9]+$' },
   { name = "processes", line = '^CASXI_ALLOCATION name=processes pages=4 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
   { name = "threads", line = '^CASXI_ALLOCATION name=threads pages=4 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
   { name = "endpoints", line = '^CASXI_ALLOCATION name=endpoints pages=4 start=0x[0-9a-f]{16} end=0x[0-9a-f]{16}$' },
@@ -276,6 +279,7 @@ expect = [
   { marker = "test", count = 1 },
   { marker = "tree", count = 1 },
   { marker = "ram", min = 1 },
+  { marker = "tables", count = 1 },
   { marker = "processes", count = 1 },
   { marker = "threads", count = 1 },
   { marker = "endpoints", count = 1 },
@@ -289,12 +293,13 @@ expect = [
   { marker = "resumed", count = 1 },
 ]
 order = [
-  { markers = ["board.os_start", "boot", "test", "tree", "ram", "processes", "threads", "endpoints", "notifications", "device_grants", "capability_tables", "region_tables", "write_sets", "check", "resumed"] },
+  { markers = ["board.os_start", "boot", "test", "tree", "ram", "tables", "processes", "threads", "endpoints", "notifications", "device_grants", "capability_tables", "region_tables", "write_sets", "check", "resumed"] },
 ]
 forbid = [{ line = '^CASXI_(PANIC|EXCEPTION|UART_FAIL|HALTED|HANDOVER_FAIL)' }]
 values = [
   { field = "build", line = '^CASXI_BOOT kernel=krepi board=raspberry-pi-5 el=1 build=(?P<value>[0-9a-f]{40})$' },
   { field = "tree", line = '^CASXI_DTB (?P<value>address=.+)$' },
+  { field = "tables", line = '^CASXI_TABLES (?P<value>direct=.+)$' },
   { field = "processes", line = '^CASXI_ALLOCATION name=processes pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
   { field = "threads", line = '^CASXI_ALLOCATION name=threads pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },
   { field = "endpoints", line = '^CASXI_ALLOCATION name=endpoints pages=[0-9]+ (?P<value>start=0x[0-9a-f]{16} end=0x[0-9a-f]{16})$' },

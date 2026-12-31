@@ -864,8 +864,8 @@ boot contract.
   check every 2 MiB block against an independent page model as `dm-04` does, with the counts of
   tables, blocks and pages of that table. The frozen vector `dm-04` models the 8 GB board by
   its banks, with one page of boot storage and one `no-map` page; the counts of the 8 GB model
-  in [Table pool](#table-pool) are those that the prototype measured on the board, which the
-  board runs check. These models are not run on a board in release 0.1; only the 8 GB model is.
+  in [Table pool](#table-pool) are those that the prototype measured on the board with its own
+  image. The four other models are not run on a board in release 0.1; only the 8 GB model is.
 - A host test builds a direct map that needs exactly the 80 tables of the
   pool, and one that needs 81 fails with `OutOfTables` and gives no plan.
 - A host test initializes the page ownership table from the boot memory map of each board
@@ -887,8 +887,8 @@ boot contract.
   execute-never page, of an access to a guard and of an access to an excluded page; a `Device`
   page of the console is written. Three cold boots of `boot-memory` give the direct-map and
   kernel-table counts that the suite computes from this page, the RAM, link symbols and tree size.
-- On the Pi 5 with 8 GB, the board runs build the direct map of the whole
-  RAM and check its counts against [Table pool](#table-pool).
+- On the Pi 5 with 8 GB, the board runs build the direct map of the whole RAM and write its counts;
+  a host test holds them against the rule **Count** of [Table pool](#table-pool) for that run.
 
 ## Open obligations
 
