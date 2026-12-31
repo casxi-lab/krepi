@@ -2,18 +2,23 @@
 //! hands over: its boot memory, checked against the hand-over profile of
 //! the board, the boot memory map of all its RAM, the GIC-400 and the timer,
 //! UART10, the register windows of the devices and a page of RAM above
-//! 4 GiB.
+//! 4 GiB, with the PCIe link to RP1 as an addition that the board asks for.
 //!
 //! Feature: krepi.platform.pi5-boot
+//! Feature: krepi.platform.pi5-pcie
 //!
 //! The functions read values and byte slices, never an address: the
 //! hand-over forms the slice of the tree and gives its address. They map
 //! nothing and grant no allocation: the windows and the page describe
-//! memory, and the board maps what it uses.
+//! memory, and the board maps what it uses. [`Resources::discover`] needs no
+//! RP1 in the tree: [`Resources::add_rp1`] checks its binding and adds the
+//! windows of its link.
 
 pub mod binding;
 pub mod controller;
 pub mod devices;
+pub mod pci;
+pub mod rp1;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -22,6 +27,7 @@ use krepi_kernel::fdt::{self, Fdt, MemoryPlan, PlanError, Span};
 
 pub use controller::{Interrupts, PpiTrigger, TimerPpi};
 pub use devices::{DeviceError, Devices};
+pub use rp1::Rp1;
 
 use crate::handover::{self, HAND_OVER, IMAGE_START};
 
@@ -67,6 +73,9 @@ pub enum Error {
     /// A UART10 that is absent, disabled, of another `compatible` or at
     /// another window.
     Uart,
+    /// An error of the binding of RP1 and of the PCIe root complex in front
+    /// of it.
+    Rp1(fdt::Error),
 }
 
 /// The resources of a tree.
@@ -76,7 +85,7 @@ pub struct Resources {
     /// then the tree as boot storage.
     pub memory: MemoryPlan,
     /// The register windows of UART10, of the distributor of the GIC-400
-    /// and of its CPU interface.
+    /// and of its CPU interface, and those that [`Resources::add_rp1`] adds.
     pub devices: Devices,
     /// The first page of RAM from 4 GiB on that the boot memory leaves
     /// available, if there is one.

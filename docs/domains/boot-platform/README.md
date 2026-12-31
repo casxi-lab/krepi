@@ -32,7 +32,9 @@ security and lifecycle domain decides which images a board may boot. The
 primitives and the QEMU virt board support with its console. The
 [fdt](fdt/requirements.md) component holds the bounded parsing of the
 device tree, the discovery of memory and CPUs from it and the boot memory
-map that the memory domain takes. The [context](context/requirements.md)
+map that the memory domain takes. The [pcie-rp1](pcie-rp1/requirements.md)
+component holds the bring-up of the PCIe link to RP1 on the Raspberry Pi 5
+and its binding. The [context](context/requirements.md)
 component holds the saved user context of a thread: its layout, its
 initial value, its validation before every return to EL0, the results that
 a call writes into it, and the save and restore of the FP/SIMD and TLS
@@ -71,7 +73,7 @@ registers of EL0 at every entry from EL0 and return to it.
 | [Physical memory ranges](#physical-memory-ranges) | The banks of RAM and the reserved ranges, from the device tree and the image | [Device tree](../../features/platform/device-tree.md) | [fdt](fdt/requirements.md) |
 | [QEMU virt and Pi 5 board support](#qemu-virt-and-pi-5-board-support) | The constants and bring-up of each board, its serial console and its image | [QEMU virt boot](../../features/platform/qemu-virt-boot.md), [Raspberry Pi 5 boot](../../features/platform/pi5-boot.md) | [boot](boot/requirements.md) |
 | [Interrupt controllers](#interrupt-controllers) | The GICv2 of QEMU virt and the GIC-400 of the Pi 5: configuration, acknowledgement and end of interrupt | [QEMU virt boot](../../features/platform/qemu-virt-boot.md), [Raspberry Pi 5 boot](../../features/platform/pi5-boot.md) | [boot](boot/requirements.md) |
-| [PCIe and RP1 links](#pcie-and-rp1-links) | The bring-up of the PCIe link to RP1 and the baseline that EL0 drivers receive | - | The PCIe and RP1 bring-up |
+| [PCIe and RP1 links](#pcie-and-rp1-links) | The bring-up of the PCIe link to RP1 and the baseline that EL0 drivers receive | [PCIe link to RP1](../../features/platform/pi5-pcie.md) | [pcie-rp1](pcie-rp1/requirements.md) |
 | [CPU errata](#cpu-errata) | The errata of the Cortex-A76 that affect kernel code, and their workarounds | - | The errata register of each CPU model |
 | [Fault symbolization](#fault-symbolization) | Resolving the addresses of a fault record to functions and source lines of the image | - | The symbolization of the host tools |
 
@@ -511,7 +513,8 @@ hands EL0 drivers a known baseline: the bridge reset of the root complex is
 released through the reset controller of the SoC rather than through the
 reset register inside the root complex, the resistor calibration and the
 PHY are set up, the link trains to Gen2 with four lanes, and every base
-address register is zero with every bridge window closed. RP1 can signal
+address register of RP1 is zero with every inbound and outbound window of
+the root complex closed. RP1 can signal
 each of its interrupt sources as its own MSI-X message or all of them on
 the shared legacy INTA line of the link; the prototype used the shared
 line, and the kernel's choice between the two is still open. QEMU virt has
