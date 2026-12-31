@@ -375,6 +375,34 @@ fn a_release_of_130_pages_is_made_again_until_its_last_step() {
     assert!(ends[0] == ends[1]);
 }
 
+/// After a step of a release that leaves the call to be made again the return is that of
+/// the time of its entry, both for a step that ends in the acknowledgement of a plan and
+/// for one that finds no committed page. At the first the time slice of the root is over
+/// and at the second its budget, so the other thread runs, for the rest of its own.
+#[test]
+fn a_release_made_again_stops_at_the_deadline_of_its_dispatch() {
+    let mut bench = Bench::filled(|| Fixture::regions(PART));
+    let other = bench.thread(Class::Control, 8).slot;
+    assert_eq!(bench.start(NOW), Ok(260));
+    assert_eq!(bench.enter(PENDING, NOW), Given::Returns(7, 260));
+    let mut machine = Machine::of(bench);
+    machine.region(130, 1);
+    machine.bench.load(7, COMMIT_PAGES, &[at(129), 1]);
+    let last = machine.enter(7, NOW, &[Map(at(129), frame(1), RW)]);
+    assert_eq!(last, Given::Returns(7, 260));
+    machine.bench.load(7, RELEASE, &[at(0)]);
+    let first = machine.enter(7, 260, &[Unmap(at(0)), zero(0)]);
+    assert_eq!(first, Given::Returns(other, 268));
+    assert_eq!(machine.bench.context(7).elr, SVC);
+    // The root has 2 of its 12 ticks left, and the other thread then 7 of its 8.
+    let yielded = machine.bench.call(other, 1, &[], 261);
+    assert_eq!(yielded, Given::Returns(7, 263));
+    machine.bench.context(7).elr = SVC + 4;
+    let second = machine.enter(7, 263, &[]);
+    assert_eq!(second, Given::Returns(other, 270));
+    assert_eq!(machine.bench.context(7).elr, SVC);
+}
+
 /// An operation that its own checks refuse gets the status of its error and changes
 /// nothing: that of a state for a range that meets a region and for a page that is
 /// committed already or not at all; that of a right for a protection to execute; and
@@ -402,6 +430,8 @@ fn a_refused_operation_changes_nothing_and_the_dispatch_refuses_first() {
         registers.push(2);
         machine.refuses((number, &registers), 4);
     }
+    // Of the region itself, which the call without the register releases.
+    machine.refuses((RELEASE, &[at(0), 1]), 3);
 }
 
 /// The calls that pass on the region of [`Machine::region`] with 2 pages, of which one is
@@ -489,7 +519,9 @@ fn sleeping() -> Machine {
 /// Each of the five operations ends its own write set, whether it passes or is refused:
 /// the bench finds none in progress after any transition, and with the fault-injection
 /// point of the dispatch armed each call gives what it gives without. A wait that has
-/// expired at the time of the call is settled in the same transition and stays so.
+/// expired at the time of the call is settled in the same transition and stays so. The
+/// deadline of each return is that of the next wait and, after the last one, the end of
+/// the time slice of the root, which runs from 251 on.
 #[test]
 fn an_operation_on_private_memory_ends_its_own_write_set() {
     let passes = [
@@ -517,25 +549,17 @@ fn an_operation_on_private_memory_ends_its_own_write_set() {
         let ends = [false, true].map(|armed| {
             let mut machine = sleeping();
             machine.armed = armed;
-            let mut given = Vec::new();
             for (sleeper, ((number, arguments), plans)) in (0..).zip(calls) {
                 let now = 252 + sleeper as u64;
+                let deadline = if sleeper < 4 { now + 1 } else { 261 };
                 assert_eq!(machine.bench.results(sleeper)[0], now);
                 machine.bench.load(7, number, arguments);
-                given.push(machine.enter(7, now, plans));
+                let given = machine.enter(7, now, plans);
+                assert_eq!(given, Given::Returns(7, deadline), "{number:#x}");
                 assert_eq!(machine.bench.results(7)[0], status, "{number:#x}");
                 assert_eq!(machine.bench.results(sleeper), [0; 6], "{number:#x}");
             }
-            assert!(
-                given
-                    .iter()
-                    .all(|given| matches!(given, Given::Returns(7, _)))
-            );
-            (
-                given,
-                machine.bench.fixture.state(),
-                machine.bench.records(),
-            )
+            (machine.bench.fixture.state(), machine.bench.records())
         });
         assert!(ends[0] == ends[1], "{status}");
     }
@@ -651,7 +675,8 @@ fn each_process_works_on_its_own_memory() {
     // Neither takes a row of the other: each has 3.
     for caller in [OF_ROOT, OF_OTHER] {
         let statuses = [(); 4].map(|()| {
-            machine.bench.call(caller.0, RESERVE, &[0, 1], NOW);
+            let given = machine.bench.call(caller.0, RESERVE, &[0, 1], NOW);
+            assert_eq!(given, Given::Returns(caller.0, caller.1));
             machine.bench.results(caller.0)[0]
         });
         assert_eq!(statuses, [0, 0, 0, 9]);
