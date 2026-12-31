@@ -73,7 +73,7 @@ mod image {
     use krepi_pi5::self_check::{self, BuildId, ImageReads};
     use krepi_pi5::{
         BOARD, BUDGETS, CPU_MODEL, GIC_DISTRIBUTOR, INTERRUPT_WAIT_MS, SCHEDULING, TIMER_INTID,
-        UART_BASE, interrupts, stop_install, uart10,
+        UART_BASE, interrupts, pcie, stop_install, uart10,
     };
 
     /// The value of [`DATA_PROBE`] in the image.
@@ -262,8 +262,10 @@ mod image {
         // stack. `dtb` is the `x0` of the firmware, which its boot protocol
         // sets to the address of the tree that it loaded into RAM, and the
         // firmware wrote the image and the tree to the point of coherency and
-        // left no dirty line of them.
-        unsafe { wire(dtb) }
+        // left no dirty line of them. `pcie::device::start` runs once, with
+        // the MMU off and the tree of the firmware, and leaves RP1, the only
+        // device that it touches, with no way to memory.
+        unsafe { wire(dtb, |resources, tree| pcie::device::start(resources, tree)) }
     }
 
     /// The storage of the object table that the boot carves for the default

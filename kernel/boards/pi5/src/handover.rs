@@ -149,7 +149,8 @@ pub struct Wired {
 /// Takes over from the firmware with the device tree at `dtb`: forms the
 /// slice of the tree and parses it; writes its resources, with the boot
 /// memory of the hand-over profile and the boot memory map of all its RAM;
-/// reads the physical address size of the CPU; executes the plans of
+/// calls `devices` with them and the tree, for the devices that the image
+/// brings up while the MMU is off; reads the physical address size of the CPU; executes the plans of
 /// `kernel_map` with the layout of the image, the tree, UART10 and the
 /// GIC-400 and of `direct_map` with the boot memory map on the two kernel
 /// table sets; invalidates the whole image in the caches, from
@@ -176,9 +177,10 @@ pub struct Wired {
 /// loaded into RAM above the image: its bytes, up to its `totalsize`, are
 /// readable and nothing writes them while the kernel runs. The firmware
 /// wrote the image and the tree to the point of coherency and left no dirty
-/// line of them in a cache.
+/// line of them in a cache. When `devices` returns, no device writes memory:
+/// the invalidation of the image would lose or keep such a write.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-pub unsafe fn wire(dtb: u64) -> Wired {
+pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> Wired {
     // The link script defines these symbols; only their addresses are read.
     unsafe extern "C" {
         static __text_start: u8;
@@ -214,6 +216,8 @@ pub unsafe fn wire(dtb: u64) -> Wired {
     // or has existed; the resources are written here and only read
     // afterwards.
     let resources = store_resources(unsafe { &mut *slot }, fdt, dtb, image.span());
+    devices(resources, fdt);
+    let resources: &'static Resources = resources;
     let Some(bits) = mmu::physical_width() else {
         panic!("unsupported physical address size")
     };
@@ -272,7 +276,8 @@ pub unsafe fn wire(dtb: u64) -> Wired {
     // of `IMAGE_WINDOW`, to `__image_end`, which the link script keeps in
     // the window; the kernel owns it alone. The firmware left no dirty line
     // of it, as the caller vouches, and since then only this CPU has written
-    // it, with the caches off, so the invalidation loses no write. The window
+    // it, with the caches off and no device that writes memory, as the
+    // caller vouches too, so the invalidation loses no write. The window
     // holds neither the tree nor a reservation of another owner.
     unsafe { cache::invalidate_handoff_image(invalidated.start, invalidated.size, IMAGE_WINDOW) };
     // SAFETY: the MMU is off, as checked above, and every exception masked,
@@ -300,7 +305,7 @@ pub unsafe fn wire(dtb: u64) -> Wired {
 /// `x0` in 16 hexadecimal digits, for `size` the refused `totalsize` in
 /// decimal, and for `tree-pages` `None`, the missing span of the tree.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-fn report(step: &str, error: &dyn Debug) {
+pub(crate) fn report(step: &str, error: &dyn Debug) {
     uart10::print(format_args!(
         "CASXI_HANDOVER_FAIL step={step} error={error:?}\n"
     ));
@@ -378,7 +383,7 @@ fn store_resources(
     tree: Fdt<'_>,
     dtb: u64,
     image: Span,
-) -> &'static Resources {
+) -> &'static mut Resources {
     let resources = Resources::discover(tree, dtb, image);
     let Ok(resources) = resources.inspect_err(|error| report("resources", error)) else {
         panic!("Pi 5 resources rejected")

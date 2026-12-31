@@ -23,6 +23,9 @@ pub const MIDR_CORTEX_A76: u64 = 0x4100_d0b0;
 /// The bit of `ISR_EL1` that is set while an IRQ is pending.
 const IRQ_PENDING: u64 = 1 << 7;
 
+/// The bit of `ISR_EL1` of a pending SError.
+const SERROR_PENDING: u64 = 1 << 8;
+
 /// The exception level that the CPU executes at, from `CurrentEL`: 1 for the
 /// kernel.
 pub fn exception_level() -> u64 {
@@ -125,14 +128,24 @@ pub fn cpacr() -> u64 {
 /// Whether an IRQ is pending for the executing CPU, masked or not: the bit `I`
 /// of the interrupt status register `ISR_EL1`.
 pub fn irq_pending() -> bool {
+    interrupt_status() & IRQ_PENDING != 0
+}
+
+/// Whether an SError is pending for the executing CPU, masked or not: the
+/// bit `A` of `ISR_EL1`. An SError that EL3 takes does not show.
+pub fn system_error_pending() -> bool {
+    interrupt_status() & SERROR_PENDING != 0
+}
+
+fn interrupt_status() -> u64 {
     let value: u64;
     // SAFETY: `ISR_EL1` is readable at EL1. The read acknowledges no
     // interrupt, has no side effect and touches no memory, the stack or the
     // condition flags. The asm is not marked pure or `nomem`, so that the
-    // compiler neither merges two reads nor moves one before the writes of the
-    // timer and of the interrupt controller that precede it.
+    // compiler neither merges two reads nor moves one before the device
+    // accesses that precede it.
     unsafe { asm!("mrs {}, isr_el1", out(reg) value, options(nostack, preserves_flags)) };
-    value & IRQ_PENDING != 0
+    value
 }
 
 /// Waits with `WFI` until an interrupt is pending for the executing CPU, which

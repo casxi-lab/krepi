@@ -1,9 +1,9 @@
 //! The Raspberry Pi 5 board support of the krepi kernel: the UART10 serial
 //! console, which keeps the settings of the firmware, the wiring of the
 //! GIC-400 and of the EL1 physical timer, the resources of the device tree
-//! that the firmware hands over, the hand-over itself, which builds the
-//! kernel tables and turns the MMU on with the caches on, the checks of the
-//! default image, the boot wiring of the object table, which carves its
+//! that the firmware hands over, the PCIe link to RP1, the hand-over
+//! itself, which builds the kernel tables and turns the MMU on with the
+//! caches on, the checks of the default image, the boot wiring of the object table, which carves its
 //! storage, and the platform parameters of the board, with those of the
 //! budget ledger and the scheduler, which the boot wiring passes to the
 //! per-CPU record of `krepi-arch`, and the stop of the boot when they are
@@ -21,10 +21,11 @@
 //! passes `x0` on unchanged; the board takes the tree from it and never
 //! from a constant. The resources of the tree in [`resources`], the parts of
 //! the hand-over in [`handover`] that compute its bounds, the settings of
-//! the UART in [`uart10`], the evaluation of the checks in [`self_check`]
+//! the UART in [`uart10`], the steps of the link in [`pcie`], the evaluation of the checks in [`self_check`]
 //! and the default capacity record, the page ownership table and the
 //! carving with a given zeroing in [`object_wiring`] are plain code that the
-//! host tests run. The register accesses, the interrupt wiring,
+//! host tests run. The register accesses, those of the
+//! link in `pcie::device` among them, the interrupt wiring,
 //! [`interrupts`], the hand-over itself, `handover::wire`, and the boot
 //! wiring of the object table, `object_wiring::carve`, are compiled only for
 //! the bare-metal target.
@@ -35,6 +36,7 @@ pub mod handover;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub mod interrupts;
 pub mod object_wiring;
+pub mod pcie;
 pub mod resources;
 pub mod self_check;
 pub mod uart10;
@@ -94,6 +96,14 @@ pub const TIMER_RATE: u64 = 100;
 /// milliseconds on the counter, a platform parameter of the Raspberry Pi 5:
 /// the interrupt comes after one period of 10 ms.
 pub const INTERRUPT_WAIT_MS: u64 = 1000;
+
+/// The reads of the counter that a wait of the PCIe link makes at the most,
+/// a platform parameter of the Raspberry Pi 5: a fixed part and a part for
+/// each microsecond. The link comes up with the caches off, where a read
+/// with its loop takes well over 20 ns and at most about 1 µs, so a counter
+/// that runs ends every wait first, and one that stands still ends the
+/// longest wait, 100 ms, within about 5 s.
+pub const LINK_POLLS: [u32; 2] = [1_000, 50];
 
 /// `REPLENISH_PERIOD` of the Raspberry Pi 5 in microseconds, a platform
 /// parameter of the budget ledger and the scheduler: the period of
