@@ -5,7 +5,8 @@
 //! with the execution of the plans that it gives, the copy of the file bytes of
 //! the RW segments and of the boot information into the private pages, the
 //! publication of the code of the boot bundle, and what the first return to EL0
-//! loads.
+//! loads. The module `transition` executes the table plans of the dispatch with
+//! [`execute`] as well.
 //!
 //! Feature: krepi.kernel.user-execution
 //! Feature: krepi.kernel.root
@@ -47,6 +48,7 @@ use {
     krepi_kernel::{
         address_space::{BootInfo, OWNER_ROOT_PAGES, OWNER_TABLE_POOL},
         creation::{self, Buffers, Segment, Segments, Step},
+        dispatch::TablePlan,
         objects::Allocation,
         page_tables::KERNEL_TABLES,
     },
@@ -404,17 +406,18 @@ pub unsafe fn carve_storage(wired: &mut Wired, processes: u32, plan: &RootPlan) 
 /// Carves the page pool of `config` and then the metadata of its frames from
 /// the page ownership table of `wired`, as [`carve_storage`] carves its two
 /// ranges, with the owner identities that `config` gives, and builds the pool,
-/// with a chain for each of `processes` process slots, on them. It gives the pool
-/// with the range of its frames.
+/// with a chain for each of `processes` process slots, on them. It checks that the
+/// frames of the pool are those of the range with [`check_frames`], and gives the
+/// pool with that range.
 ///
 /// # Panics
 ///
 /// Panics as [`stop_ownership`] does with the error of the table, with
 /// `page pool misplaced` when the range of the frames is not that of
 /// `OWNER_PAGE_POOL` or has another size, with `frame metadata unmapped` when the
-/// direct map lacks the metadata, and as `vm::Pool::new` does when the metadata,
+/// direct map lacks the metadata, as `vm::Pool::new` does when the metadata,
 /// sized for the process capacity with which `config` was checked, has no room for
-/// `processes` slots.
+/// `processes` slots, and as `check_frames` does.
 ///
 /// # Safety
 ///
@@ -440,7 +443,23 @@ pub unsafe fn page_pool(
     // zeroed for the metadata, and this is the one call for them.
     let metadata = unsafe { frame_metadata(metadata) };
     let pool = vm::Pool::new(frames.start(), pages, metadata, processes);
+    check_frames(&pool, frames);
     (pool, frames)
+}
+
+/// Checks that the frames of `pool`, by the address of the first and their number,
+/// are the pages of `frames`, the range that the boot carved and zeroed for them.
+/// No later check would find a pool that is off by a page: only the file bytes of a
+/// child go through [`holds`], and a frame without them would be mapped at EL0
+/// although the kernel does not hold it.
+///
+/// # Panics
+///
+/// Panics with `page pool off its range` when they are not.
+pub fn check_frames(pool: &vm::Pool<'_>, frames: PhysRange) {
+    let (first, count) = pool.range();
+    let same = first == frames.start() && u64::from(count) * PAGE_SIZE == frames.size();
+    assert!(same, "page pool off its range");
 }
 
 /// The words of the frame metadata on `range`, 1,024 for each page, formed
@@ -647,9 +666,20 @@ pub unsafe fn boot(
     let booted = booted.unwrap_or_else(|| panic!("per-CPU record missing"));
     let (process, first) = booted.unwrap_or_else(|error| stop_creation(error));
     let (_, slot, _) = process.parts();
-    // SAFETY: the plan is of the boot of the root in process slot `slot`, whose
-    // segment no `TTBR` holds before the first return.
-    let run = |step: Step<'_>| unsafe { execute(step, pool, slot) };
+    let run = |step: Step<'_>| {
+        let plan = match step {
+            Step::CloneKernel(plan, _) => TablePlan::Clone(plan),
+            Step::MapPage(plan, _) => TablePlan::Page(plan),
+            Step::Complete => return Executed::End,
+            // The commit of a child alone gives these two.
+            Step::CopyFrame(_) | Step::Created(..) => panic!("root plans out of order"),
+            // No step of the boot of the root is a failure: its entries return theirs.
+            Step::Failed(error) => stop_creation(error),
+        };
+        // SAFETY: the plan is of the boot of the root in process slot `slot`, whose
+        // segment no `TTBR0_EL1` holds before the first return.
+        unsafe { execute(plan, pool, slot) }
+    };
     let next = || match creation::acknowledge(root, buffers, lend(), process) {
         Ok(step) => run(step),
         Err(error) => stop_creation(error),
@@ -687,13 +717,15 @@ pub(crate) unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
     // descriptors and the checks of the core use; the segments fit the range.
     // Zeroed pages, and those that a plan has written since, hold a value of
     // `Segment`, whose words take any bits. The caller vouches that no other
-    // reference is alive. The pages belong to no allocation of the Rust
+    // reference is alive. The CPU may walk the segment of the process that runs
+    // meanwhile, which `TTBR0_EL1` holds: such a walk only reads, since `HA` and
+    // `HD` of `TCR_EL1` are 0. The pages belong to no allocation of the Rust
     // program, so the pointer needs the provenance of none.
     unsafe { slice::from_raw_parts_mut(ptr::with_exposed_provenance_mut(address as usize), count) }
 }
 
-/// Executes the plan of `step`, if any, on the segment of process slot `slot`
-/// in the table pool on `range`, and tells what the step was.
+/// Executes `plan` on the segment of process slot `slot` in the table pool on
+/// `range`, and tells what it was.
 ///
 /// # Panics
 ///
@@ -701,11 +733,12 @@ pub(crate) unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
 ///
 /// # Safety
 ///
-/// As for [`segments`]; `step` is the last that the core gave for the process
-/// in `slot`. No `TTBR0_EL1` holds the set of the segment, and no TLB holds a
-/// translation made from it.
+/// As for [`segments`]; `plan` is the last that the core gave for the process in
+/// `slot`. Either no `TTBR0_EL1` holds the set of the segment and no TLB holds a
+/// translation made from it; or the set is that of the process that runs, and
+/// `plan` is of one page, whose steps invalidate what they replace.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
-pub(crate) unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Executed {
+pub(crate) unsafe fn execute(plan: TablePlan<'_>, range: PhysRange, slot: u32) -> Executed {
     let address = segment_address(range, slot);
     let address = address.unwrap_or_else(|| panic!("table pool unmapped"));
     // SAFETY: the pool of a segment is its first field, so the 32 tables start
@@ -719,20 +752,27 @@ pub(crate) unsafe fn execute(step: Step<'_>, range: PhysRange, slot: u32) -> Exe
     // copy holds one to its source alone, the lower kernel set, and the plan of
     // a page none. So the open question of `krepi_arch::mmu` about a plan that
     // borrows the set that it writes does not arise here.
+    // In the first case of the caller no CPU walks these tables. In the second the
+    // executing CPU, the only one that runs, walks them while the plan is executed:
+    // - A walk only reads, since `HA` and `HD` of `TCR_EL1` are 0, and a store of a
+    //   descriptor is atomic, so a walk sees the old one or the new one whole.
+    // - A map changes one invalid entry, of which a TLB holds nothing: that of the
+    //   page, or that which links the new tables, which the plan has written before
+    //   with a fence between.
+    // - An unmap clears the entry of the page and invalidates its translation before
+    //   it ends. Another map of the page is a later plan, so the entry is broken
+    //   before it is made again.
+    // - Both leave every other entry as it is. The lower kernel set, by whose copy in
+    //   these tables the CPU runs this code, lies in other entries of the root.
     let mut pool = unsafe { mmu::Pool::<KERNEL_TABLES>::new(address) };
-    match step {
-        Step::CloneKernel(plan, _) => {
+    match plan {
+        TablePlan::Clone(plan) => {
             mmu::apply(&mut pool, plan);
             Executed::Kernel
         }
-        Step::MapPage(plan, _) => {
+        TablePlan::Page(plan) => {
             mmu::apply(&mut pool, mmu::WriteSteps::new(plan));
             Executed::Page
         }
-        Step::Complete => Executed::End,
-        // The commit of a child alone gives these two.
-        Step::CopyFrame(_) | Step::Created(..) => panic!("root plans out of order"),
-        // No step of the boot of the root is a failure: its entries return theirs.
-        Step::Failed(error) => stop_creation(error),
     }
 }

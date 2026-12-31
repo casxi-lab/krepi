@@ -20,10 +20,11 @@
 //!   returns only while no interrupt is pending: one that is pending once its
 //!   deadline is armed enters the core first, for the thread of that return.
 //!   The results are executed in a loop, so the stack does not grow with them.
-//! - **Plans.** A plan of the commit of a child is executed whole, outside the
-//!   loan to the core, which then goes on with its pending value: from the first
-//!   plan to the end of the commit the module reads no time, sets no timer, looks
-//!   for no interrupt and returns to no thread. One plan is in flight at a time.
+//! - **Plans.** A plan of the commit of a child or of an operation on private
+//!   memory is executed whole, outside the loan to the core, which then goes on
+//!   with its pending value: from the first plan to the end of the operation, or
+//!   of its step, the module reads no time, sets no timer, looks for no interrupt
+//!   and returns to no thread. One plan is in flight at a time.
 //! - **Time.** The time of a transition is one read of the virtual count,
 //!   after its interrupt was acknowledged and right before the core is
 //!   entered. It never decreases, since the system counter only counts up, the
@@ -58,12 +59,12 @@ use {
     crate::irq::{self, Interrupt},
     crate::{TIMER_INTID, root, uart},
     core::ptr,
-    core::sync::atomic::{AtomicPtr, Ordering},
+    core::sync::atomic::{AtomicPtr, AtomicU64, Ordering},
     krepi_arch::el0::{__el0_return, load_kernel_tables},
     krepi_arch::{cpu, frames, percpu, timer},
     krepi_kernel::KernelRoot,
     krepi_kernel::address_space::Directory,
-    krepi_kernel::creation::{Buffers, Images, Process, Segments, Step},
+    krepi_kernel::creation::{Buffers, Images, Process, Segments},
     krepi_kernel::dispatch::{self, Cpu, Lent, Working},
     krepi_kernel::page_tables::{KERNEL_TABLES, PhysRange, Tables},
 };
@@ -238,6 +239,18 @@ static BUFFERS: AtomicPtr<Buffers> = AtomicPtr::new(ptr::null_mut());
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 static mut WORKING: Working = Working::empty();
 
+/// The number of the interrupts that the CPU has taken, which only grows.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+static INTERRUPTS: AtomicU64 = AtomicU64::new(0);
+
+/// The number of the interrupts with which the module has entered the core or is
+/// about to, a special ID not among them. Each is one of the timer, the only
+/// interrupt that `irq::init` enables. A test image reads it around a call.
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
+pub fn interrupts() -> u64 {
+    INTERRUPTS.load(Ordering::Relaxed)
+}
+
 /// What [`first_return`] keeps from the boot, which it writes once.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 static mut KEPT: Option<Kept> = None;
@@ -347,11 +360,13 @@ impl Machine for Board {
     type Pending = Pending;
 
     fn handle(&mut self) -> Option<u32> {
-        match irq::handle() {
+        let taken = match irq::handle() {
             Interrupt::Timer => Some(TIMER_INTID),
             Interrupt::Unexpected(intid) => Some(intid),
             Interrupt::Spurious => None,
-        }
+        };
+        INTERRUPTS.fetch_add(u64::from(taken.is_some()), Ordering::Relaxed);
+        taken
     }
 
     fn now(&mut self) -> u64 {
@@ -368,19 +383,24 @@ impl Machine for Board {
         let kept = kept();
         match plan {
             Plan::Table(plan, slot, pending) => {
-                let step = match plan {
-                    TablePlan::Clone(plan) => Step::CloneKernel(plan, slot),
-                    TablePlan::Map(plan) => Step::MapPage(plan, slot),
-                };
                 // SAFETY: the direct map and the table pool are those of `enter_core`,
                 // whose last call has ended, so no reference to a segment is left. The
                 // plan is the last that the core gave: it came by value, and the core
                 // gives the next for `pending`, which leaves this function after it. It
-                // is of a child whose commit has not ended, in a process slot that no
-                // process had before, since the core has no end of a process yet. So no
-                // thread has returned to EL0 with the set of that segment, no `TTBR0_EL1`
-                // has held it and no TLB holds a translation made from it.
-                unsafe { root::execute(step, kept.tables, slot) };
+                // is one of two:
+                // - The plan of a child whose commit has not ended, in a process slot that
+                //   no process had before, since the core has no end of a process yet. So
+                //   no thread has returned to EL0 with the set of that segment, no
+                //   `TTBR0_EL1` has held it and no TLB holds a translation made from it.
+                // - The plan of an operation on private memory, for the process of the
+                //   thread that made the call. `TTBR0_EL1` has held the set of its segment
+                //   since that thread returned to EL0, and a TLB may hold translations made
+                //   from it. The core gives a plan of one page of the VM window: a map of a
+                //   page that has no mapping, or an unmap, which invalidates its
+                //   translation before it ends. The change of an access is an unmap and
+                //   then a map, two plans. The kernel reaches no memory through a mapping
+                //   of EL0, and no other CPU runs.
+                unsafe { root::execute(plan, kept.tables, slot) };
                 pending
             }
             Plan::Frame(plan, pending) => {

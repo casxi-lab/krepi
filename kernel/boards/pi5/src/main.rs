@@ -159,8 +159,8 @@ mod image {
         assert!(image, "image maintenance check failed");
         assert!(interrupt, "timer interrupt not taken once");
         let storage = object_storage(&wired);
-        // The VM region tables and the write-set buffers are handed on once
-        // their components exist.
+        // The VM region tables and the write-set buffers are for a kernel root,
+        // which this image does not build.
         let _others = storage.others;
         let entries = &mut *storage.pools.capability_tables;
         let Ok(_tables) = Tables::new(storage.capacities, entries) else {
@@ -269,8 +269,8 @@ mod image {
     /// The storage of the object table that the boot carves for the default
     /// record of the board: the capacities of the record, the slots of the
     /// five pools with the entries of the capability tables, and the bytes of
-    /// the VM region tables and the write-set buffers, whose types their
-    /// components give.
+    /// the VM region tables and the write-set buffers, which this image does not
+    /// use.
     struct ObjectStorage {
         capacities: Capacities,
         pools: Storage<'static>,

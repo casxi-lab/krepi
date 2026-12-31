@@ -1,7 +1,7 @@
 //! The tests of the boot of the root on QEMU virt: the pairing of the RW
 //! segments with their private pages in the order of the directory, the
-//! kinds of the mappings, the physical page of each page of a mapping and
-//! the stop of the boot; the round trip of the boot of the root, its order and
+//! kinds of the mappings, the physical page of each page of a mapping, the
+//! frames of the page pool and the stop of the boot; the round trip of the boot of the root, its order and
 //! its first return, with the scheduler dispatch that it starts and the stop
 //! when there is one already; the limits of the root; the plans of two children
 //! that it commits, as the board gets them; and the lower tables
@@ -212,6 +212,28 @@ fn a_frame_of_a_plan_lies_whole_in_the_page_pool() {
         (u64::MAX, false),
     ] {
         assert_eq!(holds(pool, page), inside, "{page:#x}");
+    }
+}
+
+/// The frames of the page pool are the pages of the range that the boot carved: a
+/// first frame one page below or above its start, and one frame less or more, stop the
+/// boot.
+#[test]
+fn a_page_pool_off_its_range_stops_the_boot() {
+    let range = PhysRange::new(FRAMES, 9 * PAGE_SIZE).unwrap();
+    for (first, frames, same) in [
+        (FRAMES, 9, true),
+        (FRAMES - PAGE_SIZE, 9, false),
+        (FRAMES + PAGE_SIZE, 9, false),
+        (FRAMES, 8, false),
+        (FRAMES, 10, false),
+    ] {
+        let mut metadata = [0; 4 * 10 + 2];
+        let pool = Pool::new(first, frames, &mut metadata, 1);
+        let checked = catch_unwind(AssertUnwindSafe(|| check_frames(&pool, range)));
+        let stop = checked.err().and_then(|stop| stop.downcast::<&str>().ok());
+        let expected = (!same).then_some("page pool off its range");
+        assert_eq!(stop.as_deref().copied(), expected, "{first:#x} {frames}");
     }
 }
 
@@ -426,6 +448,9 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
     let mut slots = Box::new(SlotTables::empty());
     let mut calls = Box::new(CallTables::empty());
     let mut metadata = [0; 4 * 9 + 2 * 4];
+    // SAFETY: the core documents of the rows of a region table that zeroed storage
+    // holds them.
+    let rows = unsafe { zeroed(4 * record.vm_regions as usize) };
     let mut root = KernelRoot::new(
         ObjectTable::new(capacities, 1, storage(entries)).unwrap(),
         capacities,
@@ -435,6 +460,9 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
         table_pool(PhysRange::new(POOL, 4 * 0x2_1000).unwrap()),
         object_table::loading_limits(&record.encode()),
         Pool::new(FRAMES, 9, &mut metadata, 4),
+        rows,
+        record.vm_regions,
+        config.vm_page_cap(),
         &mut slots,
         &mut calls,
     )
@@ -528,7 +556,7 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
                 Planned::Table(plan, child, pending) => {
                     let (copy, steps) = match plan {
                         TablePlan::Clone(plan) => (true, steps(plan)),
-                        TablePlan::Map(plan) => (false, steps(WriteSteps::new(plan))),
+                        TablePlan::Page(plan) => (false, steps(WriteSteps::new(plan))),
                     };
                     execute(words(set(&mut segments[child as usize])), &steps);
                     plans.push((child, copy));
