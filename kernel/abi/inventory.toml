@@ -16,11 +16,11 @@ version = 1
 # The values that no status takes: 12 was a status of the prototype.
 reserved_statuses = [12]
 
-# `OVERFLOW` is for the quota of the caller, for a class, a ceiling or an amount
-# above that of the caller, and for the exhausted generations of
-# a capability slot, a wait or a reply. It is not for those of the ASIDs, a
-# capacity that the processes share, nor for the error `Overflow` of `loader`,
-# an end beyond 64 bits.
+# `OVERFLOW` is for the quota of the caller, for the cap of its committed pages,
+# its page tables and its region rows, for a class, a ceiling or an amount above
+# that of the caller, and for the exhausted generations of a capability slot, a
+# wait or a reply. It is not for those of the ASIDs, a capacity that the processes
+# share, nor for the error `Overflow` of `loader`, an end beyond 64 bits.
 status = [
     { name = "OK", value = 0 },
     { name = "PERMISSION_DENIED", value = 1 },
@@ -120,9 +120,15 @@ error = [
     { component = "loader", errors = ["Capacity"], operation = "spawn_commit", status = "INVALID_STATE" },
     { component = "loader", errors = ["PrivatePages"], status = "OVERFLOW" },
     { component = "loader", errors = ["InvalidConfiguration", "WindowTables", "RootPrivatePages", "BundleLimits"], status = "INVALID_STATE", internal = true },
+    { component = "vm", errors = ["Alignment", "Length", "Window", "Protection"], status = "INVALID_ARGUMENT" },
+    { component = "vm", errors = ["NoRegion", "RegionBounds"], status = "INVALID_ARGUMENT" },
+    { component = "vm", errors = ["ExecuteDenied"], status = "PERMISSION_DENIED" },
+    { component = "vm", errors = ["Overlap", "WindowFull", "AlreadyCommitted", "NotCommitted"], status = "INVALID_STATE" },
+    { component = "vm", errors = ["QuotaExceeded", "CommitLimit", "OutOfTables", "RegionTableFull"], status = "OVERFLOW" },
     { component = "vm", errors = ["OutOfPages"], status = "NO_CAPACITY" },
-    { component = "vm", errors = ["InvalidConfiguration", "WrongPool"], status = "INVALID_STATE", internal = true },
+    { component = "vm", errors = ["InvalidConfiguration", "WrongPool", "Pending", "InvalidState"], status = "INVALID_STATE", internal = true },
     { component = "vm", errors = ["StaleReference"], status = "OBJECT_GONE", internal = true },
+    { component = "vm", errors = ["InjectedFault"], status = "NO_CAPACITY", internal = true },
     { component = "creation", errors = ["ReservedBits", "SameSlot", "NoImage"], status = "INVALID_ARGUMENT" },
     { component = "creation", errors = ["NotOwnProcess"], status = "PERMISSION_DENIED" },
     { component = "creation", errors = ["Staged", "NotStaged", "SlotTaken"], status = "INVALID_STATE" },
