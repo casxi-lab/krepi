@@ -155,7 +155,8 @@ pub struct Wired {
 /// GIC-400 and of `direct_map` with the boot memory map on the two kernel
 /// table sets; invalidates the whole image in the caches, from
 /// `__text_start` to `__image_end`, within [`IMAGE_WINDOW`]; and turns the
-/// MMU on with the caches on.
+/// MMU on with the caches on. It is a call of its own, so that its frame
+/// leaves the stack before the boot goes on.
 ///
 /// # Panics
 ///
@@ -180,6 +181,7 @@ pub struct Wired {
 /// line of them in a cache. When `devices` returns, no device writes memory:
 /// the invalidation of the image would lose or keep such a write.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+#[inline(never)]
 pub unsafe fn wire(dtb: u64, devices: impl FnOnce(&mut Resources, Fdt<'_>)) -> Wired {
     // The link script defines these symbols; only their addresses are read.
     unsafe extern "C" {
