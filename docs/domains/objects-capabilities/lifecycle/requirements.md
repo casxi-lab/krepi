@@ -192,11 +192,13 @@ bound of work and writes, and between two steps is a preemption point, at
 which the progress stays in the process and a later kill continues from
 it. The calls and waits on the objects of the process end with
 `PeerClosed` in these steps. The criterion: a property test of trees of
-processes, killed with preemption at random steps, finds the steps in the
-order of the contract, every write set within its bound, no frame back
+processes, killed by calls that end with `Again` and are executed again at
+once or, at random steps, after other threads have run, finds the steps in
+the order of the contract, every write set within its bound, no frame back
 before the reset and the invalidation of its process, and the same final
-state with and without preemption; and the frozen vectors of destruction
-hold.
+state of the tree in both cases, when the threads that run in between
+change neither the tree, nor the capability of the kill, nor the process of
+its caller; and the frozen vectors of destruction hold.
 
 - **Examples.** None: no feature document covers the component.
 - **Entry points.** `lifecycle::destroy_step`, `lifecycle::acknowledge`

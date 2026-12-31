@@ -1419,8 +1419,12 @@ return that chooses its thread refuses it too ([Results](#results)).
   at once and which thread runs next, is the arrival of interrupts of
   [ND-01](../../../security.md#nd-01), for the timer, and of
   [ND-02](../../../security.md#nd-02), for devices; for each, the rules of
-  this page fix the result, and the result of a call does not depend on
-  it.
+  this page fix the result, and the result of a call does not depend on it,
+  unless a thread that runs between two executions of the call of a long
+  operation ends the caller's process or changes what the next execution
+  finds at its checks, as the contract of the operation states
+  ([kill](../../objects-capabilities/lifecycle/contract.md#kill),
+  [revocation](../../objects-capabilities/capabilities/contract.md#revocation)).
 - **Several CPUs.** With more than one CPU, the order in which CPUs enter
   the kernel and take their tokens is the multicore interleaving of
   [ND-03](../../../security.md#nd-03); for each such order, the rules of

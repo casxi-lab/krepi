@@ -374,15 +374,23 @@ CONTROL, and then, by the state of the target:
    succeeds and changes nothing.
 
 - **Execution again.** A call that ends with `Again` stops at a preemption
-  point and writes no result. The dispatch of the core executes it again
-  from the saved user registers, at once or, when an interrupt is pending,
-  once the thread runs again
-  ([execution again](../../memory/address-space/contract.md#kernel-stacks-and-blocking)).
-  The call repeats its checks and continues from the progress of the
-  target, so a kill runs from its first call until the target is dead,
-  one step for each execution. A kill whose target another caller has made
-  dead and its owner has reaped in between fails its lookup with
-  `StaleReference`, as every later call does.
+  point, whether an interrupt is pending or not, and writes no result. The
+  thread executes the call again from the saved user registers, as the
+  [dispatch of the core](../../runtime-sdk/dispatch/contract.md#execution-again)
+  states
+  ([execution again](../../memory/address-space/contract.md#kernel-stacks-and-blocking)):
+  at once, unless the deadline of its scheduler dispatch has passed, the
+  reschedule flag is set or an interrupt is pending, and once it runs again
+  if one of these holds. The call repeats its checks and continues from the
+  progress of the target, so a kill runs from its first call until the
+  target is dead, one step for each execution. An execution can fail at
+  these checks after earlier ones have made the target dying: with
+  `StaleReference` when another caller has made the target dead and its
+  owner has reaped it in between, as every later call does; and with the
+  error of its lookup when the capability of the caller is under a pending
+  revocation, `RevocationPending`, or has been removed, `NoCapability`. A
+  target that still exists stays as the earlier executions and the other
+  callers left it.
 - **The thread of the target.** Phase 0 takes the thread of the target out
   of its wait and out of scheduling, by its state; the five states of a
   target that another process kills, and the end of the current thread:
@@ -883,9 +891,12 @@ of [Testing obligations](#testing-obligations):
   its write set included, gives no plan, signals nothing and writes no
   counter; a composing operation that meets an error discards its buffer,
   so the kernel state after any failed operation equals the state before
-  it. There is no exception. The settlements before the operation in its
-  transition are transactions of their own and stay. The result registers
-  of a failed system call follow the
+  it. There is no exception. For a kill, which is executed again after each
+  `Again`, the operation here is one execution of its call: an execution
+  that fails changes nothing, and the steps of the earlier executions stay
+  ([Kill](#kill)). The settlements before the operation in its transition
+  are transactions of their own and stay. The result registers of a failed
+  system call follow the
   [observable outputs](../../../security.md#observable-outputs) of the
   security model.
 - **Outcomes and states are not errors.** The states, the exit reasons and
@@ -1113,13 +1124,20 @@ alive writes nothing and has none either.
   of its notification, as the waits component chooses, and the death
   notifications of one transition complete their waiters in the order of
   the slots; the composer calls `scheduler::enqueue` in that order.
-- **Preemption.** Where a destruction stops at a preemption point depends
-  on when an interrupt is pending, which the arrival of the timer
+- **Preemption.** Phase 0 of the target and every step that does not make
+  it dead end the call of the kill with `Again`, but for a phase 0 of the
+  caller's own process, which ends the call without a result; so where a
+  destruction stops follows from the rules of this page. Whether the thread
+  of the call executes it again at once, and which thread runs in between,
+  depends on the time of the transition and the arrival of the timer
   interrupt, [ND-01](../../../security.md#nd-01), and of device interrupts,
   [ND-02](../../../security.md#nd-02), of the register of
-  [permitted nondeterminism](../../../security.md#permitted-nondeterminism)
-  decide; for each, the rules of this page fix the result, and the result
-  of a kill does not depend on it.
+  [permitted nondeterminism](../../../security.md#permitted-nondeterminism);
+  for each, the rules of this page fix the result. The result of a kill
+  depends on them only when a thread that runs in between ends the caller's
+  process, reaps the target or withdraws the capability that the call
+  names; after a reap or a withdrawal the next execution fails its lookup
+  ([Kill](#kill)).
 - **Time.** The CPU time that `query` gives is the time that ND-01 allows,
   and the time of each transition is read once on entry.
 - **Several CPUs.** With more than one CPU, the order in which CPUs take
@@ -1164,14 +1182,15 @@ component.
 - Destruction: a property test with fixed seeds builds trees of processes
   that own endpoints, notifications, capabilities, committed and loaded
   frames and children, with calls queued on their endpoints and waits on
-  their notifications, kills them in random orders with preemption points
-  at random steps, and checks after every step, against an independent
+  their notifications, kills them in random orders, each call that ends
+  with `Again` executed again at once or, at random steps, after other
+  threads have run, and checks after every step, against an independent
   model of the phases: that the phases come in their order; that every
   write set is within $W$, with the counts of [Destruction](#destruction);
   that no frame returns before the reset and the invalidation, and no ASID
-  before the revocation; that the working process is never the caller's
-  own process; and that, at Dead, the gate of [Reaping](#reaping) holds,
-  among them the usages of 0.
+  before the revocation; that the working process is never the caller's own
+  process; and that, at Dead, the gate of [Reaping](#reaping) holds, among
+  them the usages of 0.
 - Children: a tree of depth 3, killed from its root and from a middle
   process, destroys children before parents and siblings in the order of
   their creation, with slots out of that order; a child that exited before
