@@ -26,6 +26,7 @@ mod limits;
 mod model;
 mod plans;
 mod pool;
+mod random;
 mod refusals;
 mod release;
 mod revocation;
