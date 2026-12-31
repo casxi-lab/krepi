@@ -35,8 +35,8 @@ A step is at least as wide as what its component does. Its premises are those th
 that step, such as a page that is writable where EL0 writes, and those that the rules of
 this component rely on; the other checks of its component, such as the free frames that a
 creation finds for its private pages or the state Dead of a process that is reaped, only
-leave fewer steps. That the transactions of the components that take these steps are
-steps of this one is for the composition of the kernel to show.
+leave fewer steps. The specifications of the lifecycle component and of the composition of
+the kernel are to align their transactions with these steps.
 -/
 
 @[expose] public section
