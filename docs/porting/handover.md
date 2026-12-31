@@ -94,6 +94,10 @@ classifies it.
   the error that the step returned or the refused `x0` or `totalsize`. A
   static panic message does not name the error, and the legacy steps
   wrote none.
+- **Devices before the MMU.** `wire` calls a closure of its caller between
+  the resources and the kernel tables, for a device that the image brings up
+  with the MMU off: the [PCIe link](pcie.md) of the default image. The
+  prototype brought it up after the MMU was on.
 - **Checks.** `wire` asserts that the MMU is off (`MMU must be off`) and
   returns `Wired`, with the span of the tree, the link symbols, the
   physical address size, the range that it invalidated and the resources,

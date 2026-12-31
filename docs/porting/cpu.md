@@ -55,6 +55,8 @@ classifies them.
   The documentation of `main_id` states that EL1 reads `VPIDR_EL2`, which
   the cold entry sets to the value of the CPU, as the comments of the Pi 5
   reads did.
+- `system_error_pending` is new: it reads the bit `A` of `ISR_EL1`, with
+  the read that `irq_pending` uses for the bit `I`.
 - The lines `//! Feature: krepi.platform.qemu-virt-boot` and
   `//! Feature: krepi.platform.pi5-boot` name the features.
 
@@ -66,7 +68,7 @@ bare-metal target.
 ## Behaviour changes
 
 None: the instructions and their options are those of the legacy functions,
-and `revision_id` and the two constants are new.
+and `revision_id`, `system_error_pending` and the two constants are new.
 
 ## Hardware evidence to re-obtain
 

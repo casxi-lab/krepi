@@ -41,6 +41,7 @@ theorems: none
 related:
   - krepi.platform.qemu-virt-boot
   - krepi.platform.device-tree
+  - krepi.platform.pi5-pcie
   - krepi.kernel.kernel-memory
 ---
 
@@ -70,9 +71,11 @@ device tree and the kernel tables are those of the features
 [`krepi.platform.device-tree`](device-tree.md) and
 [`krepi.kernel.kernel-memory`](../kernel/kernel-memory.md); the exception
 vectors, the console and the exception record are shared with
-[`krepi.platform.qemu-virt-boot`](qemu-virt-boot.md). The feature does not
-start the secondary CPUs, bring up the PCIe link to RP1, take more than one
-interrupt, write the EEPROM or the SD card, or run on QEMU.
+[`krepi.platform.qemu-virt-boot`](qemu-virt-boot.md). The PCIe link to RP1,
+which comes up in the hand-over, is the feature
+[`krepi.platform.pi5-pcie`](pi5-pcie.md). The feature does not start the
+secondary CPUs, take more than one interrupt, write the EEPROM or the SD
+card, or run on QEMU.
 
 ## Interface
 
@@ -114,8 +117,9 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
 - **Serial console.** UART10 of the BCM2712 at `0x10_7d00_1000`, the PL011
   on the three-pin debug connector, at the 115200 baud, 8 data bits, no
   parity and 1 stop bit that the firmware set. The image writes, in this
-  order, the records `CASXI_BOOT`, `CASXI_ENTRY`, `CASXI_DTB`, `CASXI_CPU`,
-  three `CASXI_CHECK`, `CASXI_IRQ`, `CASXI_UART` and `CASXI_READY`, each
+  order, the records `CASXI_BOOT`, `CASXI_ENTRY`, those of the
+  [PCIe link](pi5-pcie.md#interface), `CASXI_DTB`, `CASXI_CPU`, three
+  `CASXI_CHECK`, `CASXI_IRQ`, `CASXI_UART` and `CASXI_READY`, each
   ending in CR LF, and then echoes each received byte as the QEMU virt
   image does. A failure writes the panic, exception or console failure
   records of the
@@ -124,7 +128,8 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   `CASXI_HANDOVER_FAIL step=<step> error=<error>`.
 - **Kernel functions.** `krepi_pi5::uart10` takes UART10 over and writes
   the records; `krepi_pi5::handover::wire` takes over from the firmware
-  with the tree at `x0`, and `handover::find_available` searches the boot
+  with the tree at `x0` and calls the closure of the image for the devices
+  that come up before the MMU is on, and `handover::find_available` searches the boot
   memory for free memory; `krepi_pi5::resources::Resources::discover`
   gives the resources of the tree, with the bindings of the GIC-400 and
   the timer in `resources::controller`, the device windows in
@@ -179,7 +184,8 @@ interrupt, write the EEPROM or the SD card, or run on QEMU.
   another `compatible` or at another window with `Uart`, and the errors of
   the boot memory, the boot memory map, the bindings and the device
   windows; `wire` writes `CASXI_HANDOVER_FAIL` with the step and its
-  error and panics on each. A search of the boot memory for free memory,
+  error and panics on each. After the resources are known the default image
+  brings up the PCIe link to RP1; the test builds bring up no device. A search of the boot memory for free memory,
   `find_available`, starts at `0x1020_0000` at the lowest, above the
   window of the image, `[0x8_0000, 0x1000_0000)`, and that of the tree. The
   page ownership table that the boot wiring of the object table builds
@@ -315,8 +321,8 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
   writable and executable and keep the image out of the direct map. The
   faults of the test build are instructions of named functions of the
   build, so that their addresses resolve to its lines.
-- Excluded: secondary CPUs, RP1 and its PCIe link, another device tree or
-  an overlay, a probe image, a command on the serial input, and any write
+- Excluded: secondary CPUs, the devices of RP1, another device tree or an
+  overlay, a probe image, a command on the serial input, and any write
   of the EEPROM or the SD card.
 
 ## References
@@ -471,4 +477,4 @@ Non-cacheable attribute of QEMU virt, gives the failure bit 4.
   exception record may show `ISV` set for an external abort on a
   translation table walk, as the
   [board note](../../boards/pi5.md#errata) says.
-- RP1, the PCIe link, the SD card and the other devices are not used.
+- The devices of RP1, the SD card and the other devices are not used.

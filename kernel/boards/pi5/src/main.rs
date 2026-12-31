@@ -2,6 +2,7 @@
 //!
 //! Feature: krepi.platform.pi5-boot
 //! Feature: krepi.kernel.object-table
+//! Feature: krepi.platform.pi5-pcie
 //!
 //! The firmware loads the flat image at `0x8_0000` and the device tree at
 //! the address that `config.txt` gives, and enters `_start` of `krepi-arch`
@@ -16,7 +17,8 @@
 //! The image takes UART10 over with the settings of the firmware and checks
 //! the state that the cold entry left and the CPU, then writes, in this
 //! order: its boot record with its build-id; the entry record of the cold
-//! entry; after the hand-over, which builds the kernel tables from the tree
+//! entry; in the hand-over, the records of the PCIe link to RP1, which comes
+//! up before the MMU is on; after the hand-over, which builds the kernel tables from the tree
 //! at `x0`, invalidates the image in the caches and turns the MMU on with
 //! the caches on, the record of the tree; the CPU identity record; the
 //! three check records of the memory attributes of the control registers,
@@ -28,7 +30,8 @@
 //! other exception and halts. It holds no diagnostic operation, fault probe
 //! or command that a received byte triggers. A failed check before the
 //! hand-over panics at once, and a failed step of the hand-over after its
-//! failure record. The three checks with the caches on and the interrupt
+//! failure record; when the link fails and RP1 is held in reset, the image
+//! writes its failure record and goes on. The three checks with the caches on and the interrupt
 //! write their records and let the image go on; when one of them failed,
 //! the image panics after the record of UART10, in place of its ready
 //! record, so that one board run shows the readings of every step. When

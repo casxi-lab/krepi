@@ -261,6 +261,21 @@ fn every_rp1_profile_fits_the_complete_device_mapping_plan() {
     check_windows(resources(), Fdt::parse(&bytes).unwrap());
 }
 
+/// The windows of the link join the three of the boot, and a tree that the
+/// bring-up does not serve leaves them.
+#[test]
+fn ex5_the_windows_of_the_link_join_the_device_windows() {
+    let mut resources = resources();
+    let mut fixture = Fixture::new();
+    fixture.set("pcie", "brcm,tperst-clk-ms", &cells(&[100]));
+    let refused = resources.add_rp1(Fdt::parse(&fixture.finish()).unwrap());
+    assert_eq!(refused, Err(Error::Rp1(FdtError::BadProperty)));
+    assert_eq!(resources.devices.regions(), &LINK_WINDOWS[..3]);
+    let accepted = resources.add_rp1(Fdt::parse(&Fixture::new().finish()).unwrap());
+    assert_eq!(accepted, Ok(EXPECTED));
+    assert_eq!(resources.devices.regions(), LINK_WINDOWS);
+}
+
 /// The vector `fdt-pi5-rp1-resources-2`, with the last rule of the binding
 /// broken and with room for all windows of the link but the last, and a
 /// tree without RP1.

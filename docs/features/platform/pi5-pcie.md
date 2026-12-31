@@ -1,0 +1,186 @@
+---
+id: krepi.platform.pi5-pcie
+title: PCIe link to RP1
+status: partial
+modules:
+  - kernel/boards/pi5/src/main.rs
+  - kernel/boards/pi5/src/pcie.rs
+  - kernel/boards/pi5/src/pcie/baseline.rs
+  - kernel/boards/pi5/src/pcie/device.rs
+  - kernel/boards/pi5/src/pcie/endpoint.rs
+  - kernel/boards/pi5/src/pcie/host.rs
+  - kernel/boards/pi5/src/pcie/phy.rs
+  - kernel/boards/pi5/src/pcie/records.rs
+  - kernel/boards/pi5/src/pcie/registers.rs
+  - kernel/boards/pi5/src/pcie/sysinfo.rs
+  - kernel/boards/pi5/src/resources.rs
+  - kernel/boards/pi5/src/resources/pci.rs
+  - kernel/boards/pi5/src/resources/rp1.rs
+tests:
+  - kernel/boards/pi5/src/pcie/tests.rs
+  - kernel/boards/pi5/src/pcie/tests/model.rs
+  - kernel/boards/pi5/src/resources/tests/pci.rs
+  - kernel/boards/pi5/src/resources/tests/rp1.rs
+  - kernel/boards/pi5/src/resources/tests/rp1/fixture.rs
+suites:
+  - pi5-default
+theorems: none
+related:
+  - krepi.platform.pi5-boot
+  - krepi.platform.device-tree
+---
+
+# PCIe link to RP1
+
+## Summary
+
+The Raspberry Pi 5 default image brings up the PCIe link to RP1, the chip
+that holds the Ethernet, USB, GPIO and display interfaces of the board. It
+finds the link in the device tree, records what the firmware left in it,
+resets the root complex, trains the link to four lanes at 5 GT/s,
+identifies RP1 and leaves the hand-over baseline: every address of the
+firmware cleared and every window closed. The feature belongs to the kernel
+at EL1 and is the ground for the drivers of RP1 devices. It drives no
+device of RP1, takes none of its interrupts and gives RP1 no way to memory.
+
+## Interface
+
+- **Serial console.** Between `CASXI_ENTRY` and `CASXI_DTB` the image
+  writes `CASXI_PCIE_STAGE name=<step>` before each step and these records,
+  whose forms the
+  [boot contract](../../domains/boot-platform/boot/contract.md#records)
+  gives: `CASXI_PCIE_FIRMWARE`, `CASXI_PCIE_LINK`, `CASXI_RP1_BARS`,
+  `CASXI_CHECK name=pcie-baseline`, `CASXI_RP1_SYSINFO` and the check again.
+  A bring-up that fails writes `CASXI_PCIE_FAIL`.
+- **Kernel functions.** `krepi_pi5::pcie::device::start`, which the default
+  image gives `handover::wire`; `pcie::bring_up`, the steps over any
+  `pcie::Io`; and `resources::Resources::add_rp1`, the binding with its
+  windows. The
+  [entry points of the contract](../../domains/boot-platform/pcie-rp1/contract.md#entry-points)
+  list them.
+- **Board run.** The entry `pi5-default` of the
+  [regression list](../../../hil/regression.toml).
+
+## Semantics
+
+The [contract](../../domains/boot-platform/pcie-rp1/contract.md) of the
+component states the rules; in short:
+
+- **Order.** The link comes up before the kernel tables are built, with the
+  MMU and the caches off, so the tables map none of its windows.
+- **Admission.** One device tree, that of the board, and one state of the
+  firmware are accepted: the bridge out of reset, the link down, RP1 in
+  reset, no bus access enabled. Anything else is refused before a write.
+- **Failure.** After a failure RP1 is held in reset with its windows closed
+  and the boot goes on without it. When that cannot be shown, or when the
+  firmware left another state, the image panics.
+- **Bounds.** Every wait is bounded, at most 210 ms in all on a running
+  counter. A bus transaction that never completes stops the CPU; the last
+  `CASXI_PCIE_STAGE` names the step.
+- **Undefined.** A driver finds the baseline only after `start` returned
+  without a failure record.
+
+## Examples
+
+### ex1: The link comes up and leaves the baseline
+
+From a firmware state with the stale addresses `0x12_0000` and `0x42` in
+outbound window 0, `0xabf1_cef2` in the memory window of the bridge and
+`0x41_0000` and `0x40_0000` in two BARs of RP1, the ten steps run, record
+these values, and end with the six BARs and the two window addresses 0 and
+the memory window closed.
+
+### ex2: An address that the firmware left is refused
+
+When the third BAR of RP1 keeps the address `0x40_0000` although 0 was
+written, the step `Baseline` fails, the failure names offset `0x8018` with
+that value, and RP1 is held in reset.
+
+### ex3: Another state of the firmware is refused without a write
+
+With the bridge in reset, another device or revision, a link that is up or
+in L23, RP1 out of reset, a command bit set or a calibration under way, the
+step `Firmware` fails with `Handoff` and no register is written; with the
+bridge in reset, no register of the root complex is even read.
+
+### ex4: A link that does not train leaves RP1 in reset
+
+When the link never comes up, the step `Training` ends after 20 polls with
+`LinkDown`; RP1 is in reset, every window is closed, and its configuration
+space was not accessed.
+
+### ex5: The windows of the link join the device windows
+
+On the tree of the board, `add_rp1` adds the root complex, the calibration,
+the bridge reset and the first page of RP1 to the three device windows of
+the boot; a tree whose root complex asks for a reset delay is refused, and
+the three windows stay as they were.
+
+## Design
+
+- **Before the MMU.** The link needs four device windows for a fraction of a
+  second. Bringing it up before the tables exist keeps five tables out of
+  the lower kernel set, whose number bounds the size of the image. The
+  accesses are Device-nGnRnE either way.
+- **Steps over an interface.** The steps are plain code over the trait
+  `Io`. The host tests run them on a model that panics on an access that
+  could hang the CPU or open a way to memory.
+- **Zero instead of restoring.** The prototype restored the addresses that
+  it found. Here the baseline has one form, so a driver never depends on a
+  firmware version.
+- **Check apart from the writes.** The baseline is read again as a whole,
+  so that a register that a later write disturbs shows.
+- **One reset path.** The bridge is reset through the reset controller of
+  the SoC, as Linux does on the BCM2712.
+- **Several CPUs.** Only the boot CPU runs; the state has no lock.
+- Excluded: ASPM and the L1 substates, inbound windows, bus mastering,
+  hot-plug, and any root complex but that of RP1.
+
+## References
+
+The [contract](../../domains/boot-platform/pcie-rp1/contract.md#references)
+cites the Linux drivers, the RP1 manual, the PCI Express specification and
+the Arm architecture manual.
+
+## Implementation
+
+- `pcie.rs`: `bring_up`, the steps in their order, the check of the
+  firmware state and the types of the results; `pcie/records.rs` their text.
+- `pcie/registers.rs`: the offsets. `pcie/host.rs`: the calibration, the
+  bridge reset, the configuration of the root complex, its windows and the
+  containment. `pcie/phy.rs`: the PHY and the training.
+  `pcie/endpoint.rs`: the configuration space of RP1. `pcie/baseline.rs`:
+  the baseline and its check. `pcie/sysinfo.rs`: the BAR sizes, the open
+  window and the two registers of RP1.
+- `pcie/device.rs`: the register accesses, the waits on the counter and
+  `start`, for the bare-metal target only.
+- `resources/rp1.rs`: the binding and `add_rp1`; `resources/pci.rs`: the
+  windows of a PCI host bridge.
+
+## Verification
+
+- **Host.** The tests of `kernel/boards/pi5/src/pcie/` and of
+  `resources/tests/{pci,rp1}.rs` run in the `test` and `test-release` steps
+  of `cargo xtask check`. They establish the order and values of the writes,
+  the refusals, the containment, each part of the baseline check and the
+  binding, on a model and on built trees; not the behaviour of the hardware.
+  The model answers as the steps expect of the hardware, and is no evidence
+  of it. The test `discovers_rp1_in_all_merged_firmware_profiles` reads the
+  trees of the firmware and is ignored in CI.
+- **QEMU.** None: QEMU virt has no RP1.
+- **Board.** The entry `pi5-default` requires the records of the link, the
+  baseline and RP1 in each of its ten cold boots and records their values.
+  No run of it with the link is recorded yet, which is why the status is
+  `partial`.
+- **Proofs.** None: the
+  [open obligations](../../domains/boot-platform/pcie-rp1/contract.md#open-obligations)
+  list the code.
+- **Unverified.** The behaviour on the board, until a run is recorded; every
+  failure path on the board; the C1 stepping of the BCM2712.
+
+## Limitations
+
+- No interrupt of RP1 is delivered, and no driver uses the link.
+- The registers are not mapped after the MMU is on.
+- The low-power states of the link are off.
+- An SError that the firmware routes to EL3 is not seen.

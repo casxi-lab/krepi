@@ -66,7 +66,7 @@ fn assert_contained(model: &Model, failure: &Failure) {
 }
 
 #[test]
-fn the_link_comes_up_and_leaves_the_baseline() {
+fn ex1_the_link_comes_up_and_leaves_the_baseline() {
     let mut model = Model::new();
     bring_up(&mut model).unwrap();
     let stages: Vec<Stage> = model
@@ -152,7 +152,7 @@ fn the_writes_follow_the_sequence() {
 }
 
 #[test]
-fn another_state_of_the_firmware_is_refused_without_a_write() {
+fn ex3_another_state_of_the_firmware_is_refused_without_a_write() {
     for (block, offset, value) in [
         (Block::BridgeReset, 0x20, 0x1000),
         (Block::Root, 0x0, u32::MAX),
@@ -182,21 +182,46 @@ fn another_state_of_the_firmware_is_refused_without_a_write() {
     }
 }
 
+/// One of the base address registers of RP1 keeps the address of the
+/// firmware although 0 was written.
+#[test]
+fn ex2_an_address_that_the_firmware_left_is_refused() {
+    let mut model = Model::new();
+    model.stuck = Some((None, Block::Root, 0x8018));
+    let failure = fail(&mut model);
+    assert_eq!(
+        failure.to_string(),
+        "CASXI_PCIE_FAIL stage=Baseline error=Readback recovery=HeldInReset block=Root \
+         offset=0x8018 value=0x00400000\n"
+    );
+    assert_contained(&model, &failure);
+    assert_eq!(model.records.len(), 3);
+}
+
+#[test]
+fn ex4_a_link_that_does_not_train_leaves_rp1_in_reset() {
+    let mut model = Model::new();
+    model.trains = false;
+    let failure = fail(&mut model);
+    assert_eq!(
+        failure.to_string(),
+        "CASXI_PCIE_FAIL stage=Training error=LinkDown recovery=HeldInReset block=Root \
+         offset=0x4068 value=0x0001e080\n"
+    );
+    assert_contained(&model, &failure);
+    assert_eq!((model.delays(5_000), model.config_reads), (20, 0));
+}
+
 #[test]
 fn each_wait_is_bounded_and_ends_before_rp1_is_accessed() {
-    for (fault, error, wait, times) in [
-        (0, Error::Calibration, 100, 10),
-        (1, Error::Mdio, 10, 10),
-        (2, Error::LinkDown, 5_000, 20),
-    ] {
+    for (calibrates, error, wait) in [(false, Error::Calibration, 100), (true, Error::Mdio, 10)] {
         let mut model = Model::new();
-        model.calibrates = fault != 0;
-        model.answers = fault != 1;
-        model.trains = fault != 2;
+        model.calibrates = calibrates;
+        model.answers = false;
         let failure = fail(&mut model);
         assert_eq!(failure.error, error);
         assert_contained(&model, &failure);
-        assert_eq!((model.delays(wait), model.config_reads), (times, 0));
+        assert_eq!((model.delays(wait), model.config_reads), (10, 0));
     }
 }
 
@@ -347,7 +372,7 @@ fn a_lost_link_ends_the_accesses_to_rp1() {
 #[test]
 fn a_dropped_write_never_passes_for_the_baseline() {
     use Stage::*;
-    let baseline = [0x8010, 0x8018, 0x400c, 0x4010, 0x20];
+    let baseline = [0x8010, 0x400c, 0x4010, 0x20];
     let window = [0x4080, 0x4084, 0x4070, 0x20, 0x4, 0x8004, 0x8010, 0x8018];
     let close = [0x4, 0x4080, 0x4084, 0x4070, 0x20, 0x8004, 0x8010, 0x8018];
     let cases = (baseline.map(|offset| (Baseline, offset)).into_iter())
@@ -470,12 +495,5 @@ fn the_records_have_their_forms() {
              masks=0xffffc000,0xffc00000,0xffff0000,0x00000000,0x00000000,0x00000000\n",
             baseline,
         ]
-    );
-    let mut model = Model::new();
-    model.trains = false;
-    assert_eq!(
-        fail(&mut model).to_string(),
-        "CASXI_PCIE_FAIL stage=Training error=LinkDown recovery=HeldInReset block=Root \
-         offset=0x4068 value=0x0001e080\n"
     );
 }

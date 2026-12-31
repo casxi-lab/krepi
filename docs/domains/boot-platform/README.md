@@ -71,7 +71,7 @@ registers of EL0 at every entry from EL0 and return to it.
 | [Physical memory ranges](#physical-memory-ranges) | The banks of RAM and the reserved ranges, from the device tree and the image | [Device tree](../../features/platform/device-tree.md) | [fdt](fdt/requirements.md) |
 | [QEMU virt and Pi 5 board support](#qemu-virt-and-pi-5-board-support) | The constants and bring-up of each board, its serial console and its image | [QEMU virt boot](../../features/platform/qemu-virt-boot.md), [Raspberry Pi 5 boot](../../features/platform/pi5-boot.md) | [boot](boot/requirements.md) |
 | [Interrupt controllers](#interrupt-controllers) | The GICv2 of QEMU virt and the GIC-400 of the Pi 5: configuration, acknowledgement and end of interrupt | [QEMU virt boot](../../features/platform/qemu-virt-boot.md), [Raspberry Pi 5 boot](../../features/platform/pi5-boot.md) | [boot](boot/requirements.md) |
-| [PCIe and RP1 links](#pcie-and-rp1-links) | The bring-up of the PCIe link to RP1 and the baseline that EL0 drivers receive | - | The PCIe and RP1 bring-up |
+| [PCIe and RP1 links](#pcie-and-rp1-links) | The bring-up of the PCIe link to RP1 and the baseline that EL0 drivers receive | [PCIe link to RP1](../../features/platform/pi5-pcie.md) | [pcie-rp1](pcie-rp1/requirements.md) |
 | [CPU errata](#cpu-errata) | The errata of the Cortex-A76 that affect kernel code, and their workarounds | - | The errata register of each CPU model |
 | [Fault symbolization](#fault-symbolization) | Resolving the addresses of a fault record to functions and source lines of the image | - | The symbolization of the host tools |
 

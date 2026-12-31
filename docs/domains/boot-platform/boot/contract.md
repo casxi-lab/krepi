@@ -88,7 +88,7 @@ component.
 | The panic handler of the Raspberry Pi 5 default image | Rust panic | A failed check or any other panic | [Records](#records), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support), [Raspberry Pi 5 board note](../../../boards/pi5.md) |
 | `krepi_pi5::uart10::init`, `try_put`, `get`, `print`, `write_echo`, `report_panic` and `report_fatal` | Functions | `kernel_main`, the echo loop, the panic handler and the dispatch of the Raspberry Pi 5 default image; `init`, `try_put`, `print` and `report_panic` also the Raspberry Pi 5 test builds | [Records](#records), [Echo](#echo), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support), [Raspberry Pi 5 board note](../../../boards/pi5.md) |
 | `krepi_pi5::interrupts::init`, `wait` and `handle` | Functions | `kernel_main` of the Raspberry Pi 5 default image, and its dispatch for `handle` | [Interrupts](#interrupts), [Interrupt controllers](../README.md#interrupt-controllers), [Raspberry Pi 5 board note](../../../boards/pi5.md) |
-| `krepi_pi5::handover::wire` | `unsafe` function | `kernel_main` of the Raspberry Pi 5 default image and of its test build of the object table, once, on the boot CPU with the MMU and the caches off | [Cache and TLB maintenance](#cache-and-tlb-maintenance), [Firmware handoff](../README.md#firmware-handoff), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support) for its failure record, [Raspberry Pi 5 board note](../../../boards/pi5.md) |
+| `krepi_pi5::handover::wire` | `unsafe` function | `kernel_main` of the Raspberry Pi 5 default image and of its test build of the object table, once, on the boot CPU with the MMU and the caches off; it calls the closure of its caller for the devices that come up before the MMU is on, for the default image the [PCIe link to RP1](../pcie-rp1/contract.md#place-in-the-boot) | [Cache and TLB maintenance](#cache-and-tlb-maintenance), [Firmware handoff](../README.md#firmware-handoff), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support) for its failure record, [Raspberry Pi 5 board note](../../../boards/pi5.md) |
 | `krepi_pi5::handover::find_available` | Function, host-testable | The boot code of the Raspberry Pi 5 that searches the boot memory for free memory | [Firmware handoff](../README.md#firmware-handoff), [Raspberry Pi 5 board note](../../../boards/pi5.md) |
 | `krepi_pi5::resources::Resources::discover` | Function, host-testable | `handover::wire` | [Firmware handoff](../README.md#firmware-handoff), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support), [Interrupt controllers](../README.md#interrupt-controllers), [Raspberry Pi 5 board note](../../../boards/pi5.md) |
 | `krepi_pi5::self_check::entry_bits`, `control_failures`, `translation_failures`, `image_failures`, `pattern` and `BuildId::from_note`, and `cpu_identity`, `memory_attributes`, `translation_control` and `translate` | Functions, the first six host-testable | `kernel_main` of the Raspberry Pi 5 default image; `BuildId::from_note` also the Raspberry Pi 5 test builds, `translate` also the test build `pi5-test` | [Processor registers](#processor-registers), [QEMU virt and Pi 5 board support](../README.md#qemu-virt-and-pi-5-board-support), [Raspberry Pi 5 board note](../../../boards/pi5.md) |
@@ -97,7 +97,7 @@ component.
 | `krepi_arch::gic::Gic::new` | `unsafe` function | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
 | `krepi_arch::gic::Gic::init`, which returns a `View` or an `Active`, `enable_ppi`, `ppi_state`, which returns a `PpiState`, `acknowledge`, `end` and `disable`, `krepi_arch::gic::barrier` and `interrupt_id` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
 | `krepi_arch::timer::stop_virtual`, `arm_virtual`, `stop_physical` and `arm_physical` | Functions | The interrupt wiring of a board and the test images | [Interrupts](#interrupts) |
-| `krepi_arch::cpu::exception_level`, `main_id`, `revision_id`, `system_control`, `counter_frequency`, `virtual_counter`, `physical_counter`, `cpacr`, `irq_pending` and `wait_for_interrupt`, and the constants `MIDR_PART_MASK` and `MIDR_CORTEX_A76` | Functions and constants | Kernel code at EL1 | [Processor registers](#processor-registers) |
+| `krepi_arch::cpu::exception_level`, `main_id`, `revision_id`, `system_control`, `counter_frequency`, `virtual_counter`, `physical_counter`, `cpacr`, `irq_pending`, `system_error_pending` and `wait_for_interrupt`, and the constants `MIDR_PART_MASK` and `MIDR_CORTEX_A76` | Functions and constants | Kernel code at EL1 | [Processor registers](#processor-registers) |
 | `krepi_arch::cpu::halt` | Function | Fatal paths | [Processor registers](#processor-registers) |
 | `krepi_arch::cache::clean_code_to_pou` and `invalidate_code_to_pou` | Functions | Kernel code that publishes code that it wrote, on the executing CPU; the test images and the Raspberry Pi 5 test build | [Cache and TLB maintenance](#cache-and-tlb-maintenance) |
 | `krepi_arch::cache::invalidate_to_poc` | `unsafe` function | Kernel code that owns the blocks of a range whose cached data it discards; the test images and the Raspberry Pi 5 test build | [Cache and TLB maintenance](#cache-and-tlb-maintenance) |
@@ -359,7 +359,8 @@ test image of `boot-memory`, the allocation records of the test image of
 cold boot of their image, and in the page and entry records of the test image of
 `el0-processes` and the rounds record of the test image of `asid-reuse`,
 which run once, the return address of the timer interrupt differing
-between runs; the `midr` field is the value that the CPU reports, and the
+between runs, and in the records of the PCIe link of the Raspberry Pi 5,
+which hold the values of its registers; the `midr` field is the value that the CPU reports, and the
 fields of the exception record are the registers of the exception.
 
 | Record | Form | Written | Then |
@@ -383,6 +384,12 @@ fields of the exception record are the registers of the exception.
 | `CASXI_ENTRY` | `CASXI_ENTRY vector=<n> ESR=0x<16> ELR=0x<16> FAR=0x<16> class=<class>`: the vector number in decimal, the three registers of the entry in 16 lowercase hexadecimal digits and the class of the [exception classes](../../memory/address-space/contract.md#exception-classes) of the address-space contract in lowercase with hyphens, such as `data-abort`; for a user fault followed by ` cause=<n> ec=0x<2>` and ` address=0x<16>` or ` address=none`: the cause value of the [user faults](../../memory/address-space/contract.md#user-faults), the exception class in 2 lowercase hexadecimal digits and the address of the fault record | For each entry from EL0 that the case judges, in the test image of `el0-processes` only | The next entry record or a self-check |
 | `CASXI_ROUNDS` | `CASXI_ROUNDS rounds=<n> asid=<n>`: in decimal, the rounds of the creation and the end of a process and the ASID of the first | Once, after the last round, in the test image of `asid-reuse` only | The self-checks of the image |
 | `CASXI_CHECK` | `CASXI_CHECK name=<check> failures=0x<16>`: the name of a self-check and the mask of its failed checks in 16 lowercase hexadecimal digits, 0 when every check held | In a test image only, once for each self-check | The next self-check, `CASXI_RESUMED`, an entry record in the test image of `el0-processes`, `CASXI_DISPATCH_HALT` in the test image of `dispatch`, the exception record of the trap that ends the test image of `context-switch`, or nothing when the vectors halt after the dispatch that wrote it |
+| `CASXI_PCIE_STAGE` | `CASXI_PCIE_STAGE name=<step>`, a name of the [steps](../pcie-rp1/contract.md#steps) of the PCIe link or `Contain` | In the default image of the Raspberry Pi 5, before each step and before a [containment](../pcie-rp1/contract.md#failure) | The records of the step |
+| `CASXI_PCIE_FIRMWARE` | `CASXI_PCIE_FIRMWARE reset=0x<8>`, then `<offset>=0x<8>` for each of 12 registers of the root complex, the offset in 4 hexadecimal digits, then `outbound=` with 5 words for each of the 4 outbound windows, the bus address low and high, the base and limit and their high words, and `inbound=` with 2 for each of the 10 inbound windows, the BAR and its remap register, separated by commas | Once, in the step `Firmware`, before any register is written | `CASXI_PCIE_STAGE` |
+| `CASXI_PCIE_LINK` | `CASXI_PCIE_LINK reset=0x<8> calibration=0x<8> status=0x<8> link=0x<4> control=0x<8> speed=<n> width=<n>`: the reset lines, the status of the calibration, `PCIE_STATUS`, the PCIe link status and `PCIE_CTRL`, and the speed and width of the link status in decimal | Once, at the end of the step `Endpoint` | `CASXI_RP1_BARS` |
+| `CASXI_RP1_BARS` | `CASXI_RP1_BARS id=0x<8> class=0x<8> header=0x<8> command=0x<4> bars=` and the six base address registers of RP1, separated by commas, as read before any write to them | Once, after `CASXI_PCIE_LINK` | `CASXI_PCIE_STAGE` |
+| `CASXI_RP1_SYSINFO` | `CASXI_RP1_SYSINFO chip=0x<8> platform=0x<8> masks=` and the six size masks of the base address registers, separated by commas | Once, at the end of the step `Sysinfo` | `CASXI_PCIE_STAGE` |
+| `CASXI_PCIE_FAIL` | `CASXI_PCIE_FAIL stage=<step> error=<error> recovery=<outcome>` and, when a register was read, `block=<window> offset=0x<4> value=0x<8>` of the last one | Once, when a step of the link fails, after its containment | `CASXI_DTB` after the outcome `HeldInReset`, `CASXI_PANIC` after another |
 | `CASXI_RESUMED` | `CASXI_RESUMED` | Last, in a test image only, when its code resumes after the exceptions | The CPU masks every exception and waits forever |
 
 The class of an exception follows from its vector and, at vector 4, from
@@ -457,8 +464,8 @@ the bounds allow, and `format` for a formatter that failed.
 
 - The functions of `krepi_arch::cpu` read `CurrentEL`, `MIDR_EL1`,
   `REVIDR_EL1`, `SCTLR_EL1`, `CNTFRQ_EL0`, `CNTVCT_EL0`, `CNTPCT_EL0`,
-  `CPACR_EL1` and, for `irq_pending`, `ISR_EL1` of the CPU that executes them,
-  at EL1. They touch no memory. `MIDR_PART_MASK` selects the implementer and the
+  `CPACR_EL1` and, for `irq_pending` and `system_error_pending`, `ISR_EL1` of
+  the CPU that executes them, at EL1. They touch no memory. `MIDR_PART_MASK` selects the implementer and the
   part number of a value of `MIDR_EL1`, which are `MIDR_CORTEX_A76` on a
   Cortex-A76.
 - `virtual_counter` and `physical_counter` execute `ISB` before they read
@@ -511,7 +518,10 @@ not provided. No function reports a result.
   exception masked and no other CPU running, before it turns the caches
   on. Its range is the whole linked image, with its BSS, stacks and
   tables, which starts at the start of `window`, the reserved window of the
-  image of the platform, and the kernel owns alone. It discards the stale
+  image of the platform, and the kernel owns alone. No device writes memory
+  between the load of the image and the call: on the Raspberry Pi 5 the
+  [PCIe link](../pcie-rp1/contract.md#place-in-the-boot) comes up before it
+  with every inbound window closed. It discards the stale
   lines of the image and no other line, and invalidates no cache by set
   and way: it relies on the firmware, which wrote the image, the device
   tree and the other files that it loaded to the point of coherency and
@@ -740,7 +750,7 @@ counter as well.
 | `kernel/arch/src/cpu.rs#virtual_counter` | `unsafe` | Neither (reads `CNTVCT_EL0`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#physical_counter` | `unsafe` | Neither (reads `CNTPCT_EL0`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#cpacr` | `unsafe` | Neither (reads `CPACR_EL1`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
-| `kernel/arch/src/cpu.rs#irq_pending` | `unsafe` | Neither (reads `ISR_EL1`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
+| `kernel/arch/src/cpu.rs#interrupt_status` | `unsafe` | Neither (reads `ISR_EL1`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#wait_for_interrupt` | `unsafe` | Neither (waits with `WFI`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cpu.rs#halt` | `unsafe` | Neither (writes `DAIF`, waits with `WFE`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/cache.rs` | `code` | Neither | The proof of the cache and TLB maintenance primitives and of the cache maintenance ranges | `0.2` | - | - |
@@ -755,7 +765,7 @@ counter as well.
 | `kernel/arch/src/console` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/arch/src/fault.rs` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/boards/pi5/src` | `code` | Neither | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
-| `kernel/boards/pi5/src/handover.rs#wire` | `unsafe` | Writes the translation tables that the page-table logic describes: forms the only references to the two kernel table sets of the image and the handles of their pools, once, before the MMU is on, executes the plans of both sets, invalidates the image in the caches and turns the MMU on with the caches on | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
+| `kernel/boards/pi5/src/handover.rs#wire` | `unsafe` | Writes the translation tables that the page-table logic describes: forms the only references to the two kernel table sets of the image and the handles of their pools, once, before the MMU is on, executes the plans of both sets, calls the closure of its caller for the devices of the image, invalidates the image in the caches and turns the MMU on with the caches on | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/boards/pi5/src/handover.rs#device_tree` | `unsafe` | Neither (forms the byte slice of the tree at the address that the firmware passes in `x0`, first of its 40-byte header and then of `totalsize` bytes) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/boards/pi5/src/interrupts.rs#GIC` | `unsafe` | Neither (names the GIC-400 of the Raspberry Pi 5 through `Gic::new`) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
 | `kernel/boards/pi5/src/interrupts.rs#wait` | `unsafe` | Neither (writes `DAIF`, unmasking IRQs and masking them again) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` | - | - |
