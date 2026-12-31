@@ -67,15 +67,16 @@ observable behaviour that these rules serve, with its evidence, is in the
   owner reaching it. It is phase 0 of the destruction.
 - **Destruction.** What a process undergoes from leaving Alive until it is
   dead: phase 0, and then phases 1 to 8 of [Destruction](#destruction).
-- **Step.** One transaction of a destruction after phase 0, with the plans
-  that it gives and their acknowledgement; between two steps is a
-  preemption point. `lifecycle::Step` (planned) is also the value that an
-  entry of this page gives the dispatch of the core, one of five: a plan,
-  which is the release plan of an ASID, the write plan of a reset or the
-  zero plan of a frame; `Again`, the end of a step of a long operation
-  whose progress is stored and which has no result yet; the end of the
-  operation, whose result carries no value; that the calling thread does
-  not return, so that there is no result; and `Halt`, the halt of the
+- **Step.** What one execution of a call of `kill` does for a destruction
+  whose target is dying: one transaction or several, with the plans that
+  they give and their acknowledgement, all in one transition; between two
+  steps is a preemption point. `lifecycle::Step` (planned) is also the
+  value that an entry of this page gives the dispatch of the core, one of
+  five: a plan, which is the release plan of an ASID, the write plan of a
+  reset or the zero plan of a frame; `Again`, the end of a step of a long
+  operation whose progress is stored and which has no result yet; the end
+  of the operation, whose result carries no value; that the calling thread
+  does not return, so that there is no result; and `Halt`, the halt of the
   system ([The root](#the-root)). A `kill` gives each of the five: a plan,
   `Again`, the end once the target is dead, no return after a phase 0 of
   the caller's own process, and the halt for the root. `destroy_step` gives
@@ -454,7 +455,7 @@ no work in the background.
 | 2 | The endpoints that the process owns. From the cursor, the step examines at most `SCAN_BATCH` slots of the endpoint pool in ascending order. At the first endpoint that the process owns, it makes one `ipc::drain_step`; when that gives `drained`, the step calls `waits::drain` with the endpoint and its bound thread until it gives none and then releases the endpoint, in the same transition and without a preemption point between them. A step that finds no such endpoint moves the cursor | At most 18 for a drain step: the settlement, at most 17, and the process slot with the cursor; at most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release: the endpoint slot, the counts of its pool and the process slot, with the credit of one endpoint, of the ordinary class, and the cursor | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, $e$ being the capacity of the endpoint pool, and, for each endpoint that it owns, at most the thread capacity drain steps and one step of its release |
 | 3 | The endpoints that other processes own and whose bound thread is the thread of the process: the same scan, and for each, `ipc::drain_step` until it gives `drained`, one for each step, without `waits::drain` and without a release, since the bound thread is the removed thread and the endpoint stays its owner's | At most 18: the settlement and the process slot | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, and, for each such endpoint, at most the thread capacity drain steps and one step whose `drain_step` gives `drained` |
 | 4 | The notifications that the process owns: the same scan of the notification pool. At the first that the process owns, the step calls `waits::drain` until it gives none and releases the notification, in the same transition and without a preemption point between them | At most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release, with the credit of one notification, of the ordinary class, and the cursor; 1 for a step that only moves the cursor | $\lceil n / \mathtt{SCAN\_BATCH} \rceil$, $n$ being the capacity of the notification pool, and one for each notification that it owns |
-| 5 | The capability table: one `Tables::teardown_step` from the progress `next`, with `ipc::reply_deleted` for the live reply capability that it deletes; or, when the step meets the target of a pending revocation, one step of that revocation with `waits::unpause` and `scheduler::enqueue` for the pauses that it ends ([teardown](../capabilities/contract.md#teardown-of-a-table)) | At most 54: 37 of the teardown, with the process slot and its progress, and 17 of one `reply_deleted`; or at most 46: 37 of a step of a revocation and 9 for the end of its pauses | $\lceil \mathtt{capability\_slots} / 4 \rceil$, and one more for each step of a pending revocation that the teardown meets |
+| 5 | The capability table: one `Tables::teardown_step` from the progress `next`, with `ipc::reply_deleted` for the live reply capability that it deletes; or, when the step meets the target of a pending revocation, one step of that revocation with `waits::unpause` and `scheduler::enqueue` for the pauses that it ends ([teardown](../capabilities/contract.md#teardown-of-a-table)) | At most 54: 37 of the teardown, with the process slot and its progress, and 17 of one `reply_deleted`; or at most 46: the 37 of `teardown_step`, of which a step of a revocation takes at most 32, and 9 for the end of its pauses | $\lceil \mathtt{capability\_slots} / 4 \rceil$, and one more for each step of a pending revocation that the teardown meets |
 | 6a | The ASID: the step finds the address space of the process loaded on no CPU, takes the release plan with `Asids::release_plan` and gives it; at its `acknowledge`, the step ends | 1: the process slot, with the sub-step and the plan given | 1 |
 | 6b | The lower tables: `Tables::reset` of the table set of the segment of the process, whose plan holds one `Zero` for each table in use, at most 32; at its `acknowledge`, the step ends | 1: the process slot | 1 |
 | 6c | The frames: one `vm::revoke_step` of the process, which gives at most `RELEASE_BATCH` zero plans of frames of its committed chain, each acknowledged by `vm::acknowledge` | 1 for the step, the VM head of the process; 2 for each `acknowledge` of a zero plan, the process slot and the VM head; 2 for the step that completes the revocation, the VM head and the process slot with the next sub-step | $\lceil m / 64 \rceil + 1$, $m$ being the frames that the process holds, committed and loaded |
@@ -547,21 +548,29 @@ no work in the background.
   None is in flight between two transitions, since a step runs with its
   plans in one.
 - **Within W.** Every transaction of a destruction stays within $W$ = 64
-  items of the objects contract; the largest, 54, is a step of the teardown
-  that deletes the live reply capability.
+  items of the objects contract; the largest, 54, is the bound of a step of
+  the teardown that deletes a live reply capability. The drains of phases 2
+  and 3 have by then ended the call that the thread served, so no reply
+  capability of the table is live in phase 5, and no step reaches that
+  bound.
 
 **While a process is dying.** Phases 1 to 7 advance only by kills, so until
 its owner or another holder of CONTROL kills a process that exited or
-faulted:
+faulted, or goes on with a kill that stopped before the process was dead:
 
 - a new call to an endpoint that it owns, or whose bound thread is its
   thread, ends at once with `PeerClosed`, since the endpoint is not served
   ([bound thread](../../ipc-waits/ipc/contract.md#bound-thread)); but the
   calls queued on those endpoints and the call that its thread served stay
-  until phases 2, 3 and 5, with the contexts that their callers lent, and
-  a caller without a deadline waits until then;
+  until phases 2 and 3, with the contexts that their callers lent, and a
+  caller without a deadline waits until then;
 - the waits of threads of other processes on its notifications end, with
   `PeerClosed` or a removed source, only at phase 4;
+- a revocation that it began and did not complete goes on only at phase 5,
+  when the teardown of its table meets the target of the revocation, unless
+  a revocation of an ancestor of that target takes it over; until then the
+  threads of other processes that it paused stay paused, and a capability
+  of its subtree is refused with `RevocationPending`;
 - the device grants that it uses, its MMIO windows, interrupts and DMA,
   are drained only at phase 1;
 - its pages, objects, capability slots and limits return only through its
@@ -741,7 +750,10 @@ results are values of `lifecycle::Status` (planned):
   ([CPU time](../../scheduling/budget-ledger/contract.md#cpu-time)). It
   stops growing when the thread is removed. Scheduling decides it, and the
   security model leaves it out of the output sources
-  ([observable outputs](../../../security.md#observable-outputs)).
+  ([observable outputs](../../../security.md#observable-outputs)). A
+  process that queries itself gets what has been charged so far: the
+  interval of its current dispatch, since its start or its last charge, is
+  not in the result, as the budget-ledger contract states.
 - **Until the reap.** The state, the reason, the code and the fault record
   stay readable from the transaction that leaves Alive until the reap;
   after it, the query fails its lookup with `StaleReference`. The record
@@ -1026,7 +1038,7 @@ alive writes nothing and has none either.
   the state from before it.
 - **Within W.** Every write set of this page, with those of the entries
   that it composes, is within $W$ = 64 of the objects contract; the largest
-  is the 54 items of a step of phase 5.
+  bound is the 54 items of a step of phase 5.
 
 ## Work bounds
 

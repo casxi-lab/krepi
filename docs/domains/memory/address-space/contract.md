@@ -1093,11 +1093,14 @@ thread runs at EL0; the others belong to other components, as
   `invalidate_asid` run fixed sequences of instructions without a loop.
 - The component has no long operation: every entry runs to its end, and no
   progress is stored between two calls. The reclamation of an address space
-  is one step of the destruction of a process, a long operation of the
+  is four sub-steps of the destruction of a process, a long operation of
+  the
   [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction)
-  component: `release_plan`, the execution of the plan
-  on at most the CPUs of the record, `release` and the plan of `reset` of
-  at most $N$ tables.
+  component: `release_plan`, with the execution of the plan on at most the
+  CPUs of the record; the plan of `reset` of at most $N$ tables; the return
+  of the frames of the process, in steps of the
+  [VM](../vm/contract.md#revocation-at-process-destruction) component; and
+  `release`.
 
 ## Determinism
 
