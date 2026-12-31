@@ -420,9 +420,9 @@ it against the statements, which are written from the contract.
 | `query-any-selector` | 158 | `query` gives the fault record for every selector but 0 | Refinement of `query` | `ErrorsAsListed` |
 | `query-by-controller` | 158 | `query` looks its target up with CONTROL in place of OBSERVE | Refinement of `query` | `ErrorsAsListed` |
 | `query-time-of-caller` | 158 | `query` gives the CPU time of the current thread | Refinement of `query` | `ErrorsAsListed` |
-| `watch-owner-position-taken` | 159 | An observer that is not the owner may take position 0 | Refinement of `watch` | `WritesWithin`, `FirstCauseDecides` |
+| `watch-owner-position-taken` | 159 | An observer that is not the owner may take position 0 | Refinement of `watch` | `WritesWithin`, `ErrorsAsListed` |
 | `watch-refusal-hidden` | 159 | `watch` succeeds without a registration when no position is free | Refinement of `watch` | `ErrorsAsListed` |
-| `watch-after-death-unsignalled` | 159 | `watch` of a process that is not alive does nothing | Refinement of `watch` | `DeathSignalledOnce`, `FirstCauseDecides` |
+| `watch-after-death-unsignalled` | 159 | `watch` of a process that is not alive does nothing | Refinement of `watch` | `DeathSignalledOnce` |
 
 ### Specification mutations
 
