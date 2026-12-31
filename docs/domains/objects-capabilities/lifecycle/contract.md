@@ -275,11 +275,14 @@ and `init` writes them for the new process.
   ([removal](../../scheduling/scheduler/contract.md#blocking-and-readiness)).
 - **Initialization.** `init(process, owner)` writes the fields of the table
   above for a new process: the state Alive, no reason, the code 0, an empty
-  fault record, no registration, an empty progress and no children; and,
-  when `owner` is a process, links the process at the end of the chain of
-  its owner ([Children](#children)). The boot of the root passes the kernel
-  domain as the owner, so the root is in no chain. It checks nothing, since
-  its caller has just occupied the slot, and does not fail.
+  fault record, no registration, an empty progress, no children and no
+  neighbour in a chain; and, when `owner` is a process, links the process
+  at the end of the chain of its owner ([Children](#children)): its
+  `previous_sibling` is then the former last child of the owner, or none,
+  and its `next_sibling` stays none. The boot of the root passes the kernel
+  domain as the owner, so the root is in no chain and both its neighbours
+  stay none. It checks nothing, since its caller has just occupied the
+  slot, and does not fail.
 
 ## Exit
 
