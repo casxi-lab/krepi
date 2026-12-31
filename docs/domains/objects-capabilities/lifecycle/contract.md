@@ -441,7 +441,7 @@ no work in the background.
 | 0 | Leaves Alive: writes the state Dying, the reason, the code or the fault record, clears the registrations and sets the progress to phase 1; takes the thread out of its wait and out of scheduling as [Kill](#kill) states. Then, in the same transition, the death notifications ([Death notifications](#death-notifications)) | At most 16: the process slot, and at most 15 for the thread, the most being `ipc::settle` of a delivered call, without `scheduler::enqueue`, with `scheduler::remove`, whose thread slot is among them; at most 4 for the current thread. Each death notification at most 13 | One transaction, and at most `WATCH_SLOTS` death notifications |
 | 1 | The device grants: the steps that the device-authority rules of the devices and DMA domain give for the device grants that the process uses, its MMIO windows, the interrupts bound to its notifications and the DMA that it may start, which those rules drain (planned). A process that uses no device grant passes the phase in one step | At most $W$, as those rules count; 1, the process slot, for the step that ends the phase | As those rules give, at least 1 |
 | 2 | The endpoints that the process owns. From the cursor, the step examines at most `SCAN_BATCH` slots of the endpoint pool in ascending order. At the first endpoint that the process owns, it makes one `ipc::drain_step`; when that gives `drained`, the step calls `waits::drain` with the endpoint and its bound thread until it gives none and then releases the endpoint, in the same transition and without a preemption point between them. A step that finds no such endpoint moves the cursor | At most 18 for a drain step: the settlement, at most 17, and the process slot with the cursor; at most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release: the endpoint slot, the counts of its pool and the process slot, with the credit of one endpoint and the cursor | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, $e$ being the capacity of the endpoint pool, and, for each endpoint that it owns, at most the thread capacity drain steps and one step of its release |
-| 3 | The endpoints that other processes own and whose bound thread is the thread of the process: the same scan, and for each, `ipc::drain_step` until it gives `drained`, one for each step, without `waits::drain` and without a release, since the bound thread is the removed thread and the endpoint stays its owner's | At most 18: the settlement and the process slot | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$, and at most the thread capacity drain steps for each such endpoint |
+| 3 | The endpoints that other processes own and whose bound thread is the thread of the process: the same scan, and for each, `ipc::drain_step` until it gives `drained`, one for each step, without `waits::drain` and without a release, since the bound thread is the removed thread and the endpoint stays its owner's | At most 18: the settlement and the process slot | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, and, for each such endpoint, at most the thread capacity drain steps and one step whose `drain_step` gives `drained` |
 | 4 | The notifications that the process owns: the same scan of the notification pool. At the first that the process owns, the step calls `waits::drain` until it gives none and releases the notification, in the same transition and without a preemption point between them | At most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release; 1 for a step that only moves the cursor | $\lceil n / \mathtt{SCAN\_BATCH} \rceil$, $n$ being the capacity of the notification pool, and one for each notification that it owns |
 | 5 | The capability table: one `Tables::teardown_step` from the progress `next`, with `ipc::reply_deleted` for the live reply capability that it deletes; or, when the step meets the target of a pending revocation, one step of that revocation with `waits::unpause` and `scheduler::enqueue` for the pauses that it ends ([teardown](../capabilities/contract.md#teardown-of-a-table)) | At most 54: 37 of the teardown, with the process slot and its progress, and 17 of one `reply_deleted`; or at most 46: 37 of a step of a revocation and 9 for the end of its pauses | $\lceil \mathtt{capability\_slots} / 4 \rceil$, and one more for each step of a pending revocation that the teardown meets |
 | 6a | The ASID: the step finds the address space of the process loaded on no CPU, takes the release plan with `Asids::release_plan` and gives it; at its `acknowledge`, the step ends | 1: the process slot, with the sub-step and the plan given | 1 |
@@ -483,6 +483,22 @@ no work in the background.
   6, the sub-step, 6a to 6d, with whether its plan has been given. Phase 7
   needs no field of its own: the child that it works on is the first child
   of the chain.
+- **The scan.** A step of phase 2, 3 or 4 examines the slots of its pool
+  from the cursor on, in ascending order and at most `SCAN_BATCH` of them,
+  passes a slot without an object of the phase, and stops at the first
+  object of the phase. When it finds none, it moves the cursor past the
+  slots that it has examined; when these reach the end of the pool, it
+  writes the start of the next phase instead, in the same write set, with
+  the cursor or, for phase 5, `next` at 0. When it finds one, the step ends
+  with what it does to that object: after a `drain_step` that gives `more`,
+  the cursor stays at the object; after one that gives `drained`, with the
+  release that follows it in phase 2, and after the release of a
+  notification, the cursor moves to the next slot. A step that finds an
+  object examines no slot after it, and when the object was in the last
+  slot, the next step examines none and begins the next phase. A step that
+  only moves the cursor or begins the next phase writes the process slot
+  alone, and so does, in phase 3, the step whose `drain_step` gives
+  `drained`.
 - **Loaded on no CPU.** The step of 6a finds the address space of the
   working process loaded on no CPU: its thread was removed at phase 0, a
   CPU holds the address space of the process of its current thread, and
@@ -748,7 +764,10 @@ released.
   signal and 2 more of the enqueue. They have no fault-injection point and
   no failure that a contract allows, like the settlements of the IPC
   component, so none is lost after the transaction that cleared the
-  registrations.
+  registrations. The signal of a `watch` whose target has left Alive is the
+  exception: it is the one transaction of its call and has the
+  fault-injection point of the entry
+  ([Check and execute](#check-and-execute)).
 
 The death notification follows five rules, one for each case of the tests
 of [Testing obligations](#testing-obligations):
@@ -917,7 +936,14 @@ committed phase 0; the transactions of `waits::drain` are settlements of
 a release, which have none in the
 [waits](../../ipc-waits/waits/contract.md#check-and-execute) contract;
 the release follows the drains of its step, which have committed; and
-`acknowledge` follows a plan that has been executed.
+`acknowledge` follows a plan that has been executed. The signal of a
+`watch` whose target has left Alive follows no phase 0 and is the first
+transaction of its call, so it has the fault-injection point of the entry,
+as the write of a registration has. The step of 6c has none, as the
+[VM](../../memory/vm/contract.md#check-and-execute) contract states of
+`revoke_step`: it follows the release plan of 6a and the reset plan of 6b,
+which have been executed. An `exit` or a `fault` of a process that is not
+alive writes nothing and has none either.
 
 | Entry | Checks before the first write | Write set | Writes after the write-back |
 | --- | --- | --- | --- |
@@ -965,10 +991,11 @@ the release follows the drains of its step, which have committed; and
   makes one `destroy_step`.
 - `destroy_step` descends at most the depth of the process tree, at most
   the process capacity, and then makes one step: in phases 2 to 4, the
-  examination of at most `SCAN_BATCH` slots and one drain step, or at most
-  the thread capacity calls of `waits::drain` and one release; in phase 5,
-  one step of the teardown, of at most `REVOKE_BATCH` = 4 slots, or of a
-  revocation, within the bounds of the
+  examination of at most `SCAN_BATCH` slots and, at an object of the phase,
+  in phase 2 or 3 one `ipc::drain_step`, and in a step that releases the
+  object at most the thread capacity calls of `waits::drain` and one
+  release; in phase 5, one step of the teardown, of at most `REVOKE_BATCH`
+  = 4 slots, or of a revocation, within the bounds of the
   [capabilities](../capabilities/contract.md#work-bounds) component; in 6a,
   one `release_plan`; in 6b, one `reset`, whose plan zeroes at most 32
   tables; in 6c, one `revoke_step` of at most `RELEASE_BATCH` = 64 frames;
