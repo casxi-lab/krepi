@@ -440,9 +440,9 @@ no work in the background.
 | ---: | --- | --- | --- |
 | 0 | Leaves Alive: writes the state Dying, the reason, the code or the fault record, clears the registrations and sets the progress to phase 1; takes the thread out of its wait and out of scheduling as [Kill](#kill) states. Then, in the same transition, the death notifications ([Death notifications](#death-notifications)) | At most 16: the process slot, and at most 15 for the thread, the most being `ipc::settle` of a delivered call, without `scheduler::enqueue`, with `scheduler::remove`, whose thread slot is among them; at most 4 for the current thread. Each death notification at most 13 | One transaction, and at most `WATCH_SLOTS` death notifications |
 | 1 | The device grants: the steps that the device-authority rules of the devices and DMA domain give for the device grants that the process uses, its MMIO windows, the interrupts bound to its notifications and the DMA that it may start, which those rules drain (planned). A process that uses no device grant passes the phase in one step | At most $W$, as those rules count; 1, the process slot, for the step that ends the phase | As those rules give, at least 1 |
-| 2 | The endpoints that the process owns. From the cursor, the step examines at most `SCAN_BATCH` slots of the endpoint pool in ascending order. At the first endpoint that the process owns, it makes one `ipc::drain_step`; when that gives `drained`, the step calls `waits::drain` with the endpoint and its bound thread until it gives none and then releases the endpoint, in the same transition and without a preemption point between them. A step that finds no such endpoint moves the cursor | At most 18 for a drain step: the settlement, at most 17, and the process slot with the cursor; at most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release: the endpoint slot, the counts of its pool and the process slot, with the credit of one endpoint and the cursor | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, $e$ being the capacity of the endpoint pool, and, for each endpoint that it owns, at most the thread capacity drain steps and one step of its release |
+| 2 | The endpoints that the process owns. From the cursor, the step examines at most `SCAN_BATCH` slots of the endpoint pool in ascending order. At the first endpoint that the process owns, it makes one `ipc::drain_step`; when that gives `drained`, the step calls `waits::drain` with the endpoint and its bound thread until it gives none and then releases the endpoint, in the same transition and without a preemption point between them. A step that finds no such endpoint moves the cursor | At most 18 for a drain step: the settlement, at most 17, and the process slot with the cursor; at most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release: the endpoint slot, the counts of its pool and the process slot, with the credit of one endpoint, of the ordinary class, and the cursor | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, $e$ being the capacity of the endpoint pool, and, for each endpoint that it owns, at most the thread capacity drain steps and one step of its release |
 | 3 | The endpoints that other processes own and whose bound thread is the thread of the process: the same scan, and for each, `ipc::drain_step` until it gives `drained`, one for each step, without `waits::drain` and without a release, since the bound thread is the removed thread and the endpoint stays its owner's | At most 18: the settlement and the process slot | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, and, for each such endpoint, at most the thread capacity drain steps and one step whose `drain_step` gives `drained` |
-| 4 | The notifications that the process owns: the same scan of the notification pool. At the first that the process owns, the step calls `waits::drain` until it gives none and releases the notification, in the same transition and without a preemption point between them | At most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release; 1 for a step that only moves the cursor | $\lceil n / \mathtt{SCAN\_BATCH} \rceil$, $n$ being the capacity of the notification pool, and one for each notification that it owns |
+| 4 | The notifications that the process owns: the same scan of the notification pool. At the first that the process owns, the step calls `waits::drain` until it gives none and releases the notification, in the same transition and without a preemption point between them | At most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release, with the credit of one notification, of the ordinary class, and the cursor; 1 for a step that only moves the cursor | $\lceil n / \mathtt{SCAN\_BATCH} \rceil$, $n$ being the capacity of the notification pool, and one for each notification that it owns |
 | 5 | The capability table: one `Tables::teardown_step` from the progress `next`, with `ipc::reply_deleted` for the live reply capability that it deletes; or, when the step meets the target of a pending revocation, one step of that revocation with `waits::unpause` and `scheduler::enqueue` for the pauses that it ends ([teardown](../capabilities/contract.md#teardown-of-a-table)) | At most 54: 37 of the teardown, with the process slot and its progress, and 17 of one `reply_deleted`; or at most 46: 37 of a step of a revocation and 9 for the end of its pauses | $\lceil \mathtt{capability\_slots} / 4 \rceil$, and one more for each step of a pending revocation that the teardown meets |
 | 6a | The ASID: the step finds the address space of the process loaded on no CPU, takes the release plan with `Asids::release_plan` and gives it; at its `acknowledge`, the step ends | 1: the process slot, with the sub-step and the plan given | 1 |
 | 6b | The lower tables: `Tables::reset` of the table set of the segment of the process, whose plan holds one `Zero` for each table in use, at most 32; at its `acknowledge`, the step ends | 1: the process slot | 1 |
@@ -642,25 +642,28 @@ process that it does not own.
   binding holds back the reap
   ([capability counts](../capabilities/contract.md#capability-counts),
   [binding](../../ipc-waits/ipc/contract.md#release-and-peer-closure)).
-- **The effect.** In one write set: `ObjectTable::release` of the process
-  slot and of the thread slot; `QuotaRecord::merge` of the limits of the
-  five split items into the owner and `credit` of one child process to the
-  owner; `ledger::release` of the holdings of the thread to the thread of
-  the owner, after `scheduler::requeue` of the current thread when the
-  record of the owner is the owner of the context of the current dispatch
+- **The effect.** In one write set: `scheduler::requeue` of the current
+  thread, when the record of the owner is the owner of the context of the
+  current dispatch, and then `ledger::release` of the holdings of the
+  thread to the thread of the owner
   ([admission and release](../../scheduling/budget-ledger/contract.md#admission-and-release));
-  and the unlinking from the chain of the owner. The same write set clears
-  the rows of the two slots in the tables that the kernel root keeps by
-  slot number: of the process slot, the fields of this page and the staging
-  record of the creation component; of the thread slot, its process. The
-  saved context of the thread, which no copy of a write set holds
-  ([check and execute](../creation/contract.md#check-and-execute)), is
-  cleared after the write-back, in the same transition. So the next process
-  of the slot finds nothing staged, whatever the reaped process had staged.
-  The record `Space` was cleared in 6d and the VM head in 6c, and a record
-  of the waits, IPC or scheduler component that names an earlier generation
-  of its slot reads as that of a new thread, so the reap writes none of
-  these. The rows count as the items of the two slots
+  `QuotaRecord::merge` of the limits of the five split items into the owner
+  and `credit` of one child process, of the ordinary class, to the owner;
+  the unlinking from the chain of the owner; and `ObjectTable::release` of
+  the thread slot and of the process slot, the two releases of the slots
+  after `ledger::release` and `merge`, since a release clears the quota
+  record of its slot and makes the references to it stale. The same write
+  set clears the rows of the two slots in the tables that the kernel root
+  keeps by slot number: of the process slot, the fields of this page and
+  the staging record of the creation component; of the thread slot, its
+  process. The saved context of the thread, which no copy of a write set
+  holds ([check and execute](../creation/contract.md#check-and-execute)),
+  is cleared after the write-back, in the same transition. So the next
+  process of the slot finds nothing staged, whatever the reaped process had
+  staged. The record `Space` was cleared in 6d and the VM head in 6c, and a
+  record of the waits, IPC or scheduler component that names an earlier
+  generation of its slot reads as that of a new thread, so the reap writes
+  none of these. The rows count as the items of the two slots
   ([records of a slot](../objects/contract.md#object-kinds-and-pools)), so
   they add none.
 - **Write set.** At most 10 items: the process slot and the thread slot of
@@ -669,8 +672,9 @@ process that it does not own.
   of the owner; the scheduler record and the class ledger of the requeue;
   and the process slots of the previous and the next sibling. The reap of a
   dead child by its dying owner in phase 7 has no requeue, since the thread
-  of the owner has been removed, and the child is the first of the chain:
-  at most 7.
+  of the owner has been removed and the loans of its context have been
+  withdrawn, so that no dispatch runs on that context, and the child is the
+  first of the chain: at most 7.
 - **The owner's thread.** The owner of a process is its creator and never
   changes, and a process has one thread, so the thread of the owner is the
   thread that created the process, as `ledger::release` requires; the
