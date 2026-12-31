@@ -609,13 +609,19 @@ those of `State.drain`, `State.drainStep` and the `drain_step` of the IPC
 component; `ReclaimInOrder` and `stepWithin` the step of the teardown of the
 capabilities component; and `stepHasPoint` that of `destroy_step`.
 `FirstCauseDecides` compares the kill of a dying process with `destroy_step`,
-and `DeathSignalledOnce` a call with the same one without a registration. A
-defect of one of these shows on both sides of a clause that uses it, and other
-statements cover it, but for one case: the report of a wait on a wait set that
-`State.drain` ends, and the registration that goes with it. The witness
-`armedInjects` has such a report, and both are what the `drain` of the waits
-component writes, which its
-[specification](../../ipc-waits/waits/specification.md) covers.
+and `DeathSignalledOnce` a call with the same one without a registration.
+A defect of one of these shows on both sides of a clause that uses it. Other
+statements cover it, but for four things that a defect of
+`State.afterCompletion`, which the signals of a death and `State.drain` share,
+could change: the word of a notification that a death signals; the results of a
+wait that this signal ends; the report of a wait on a wait set that
+`State.drain` ends, with the registration that goes with it; and the rest of
+the reply record of a thread whose wait one of the two ends. The test
+`WatchesAccepted` and the witnesses `watchOk` and `armedInjects` have values of
+the first three, and the
+[specification](../../ipc-waits/waits/specification.md) of the waits component
+covers what its `signal` and its `drain` write. Neither writes the reply
+record.
 
 | Statement | Content |
 | --- | --- |
