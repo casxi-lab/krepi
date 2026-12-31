@@ -498,7 +498,8 @@ write sets):
   slots are cleared (`slotsReaped`);
 - the object table, the quota records and the capability tables change only by the steps of the
   phases: not at all while it was alive nor in the phases 1, 3, 6 and 8; and by the release of one
-  object, which leaves the tables, in the phases 2 and 4. The ASIDs change in 6d alone;
+  object, which leaves the tables, in the phases 2 and 4. The slot of an endpoint that a step
+  releases reads as cleared (the IPC contract, `Extractability`). The ASIDs change in 6d alone;
 - every thread but its own is within `threadWithin`. -/
 def stepWithin (s s' : State) (w : Nat) : Prop :=
   let g := (s.recordAt w).stage
@@ -509,6 +510,8 @@ def stepWithin (s s' : State) (w : Nat) : Prop :=
       (g ≠ 8 → s'.spaceAt w = s.spaceAt w) ∧ (g ≠ 9 → s'.asids = s.asids) ∧
       (g ≠ 5 → s'.caps.tables = s.caps.tables) ∧
       (g ∉ [2, 4, 5] → s'.caps = s.caps) ∧
+      (∀ k < s.table.capacity .endpoint, s.occupied .endpoint k = true →
+        s'.occupied .endpoint k = false → s'.ipc.endpointAt k = .cleared) ∧
       ∀ u < s.table.capacity .thread, s.homeAt u ≠ some (s.processRef w) → threadWithin s s' u)
 
 /-- The registrations of a record after a `watch` with the notification `n` and `bits` by the owner

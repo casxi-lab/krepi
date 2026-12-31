@@ -15,7 +15,8 @@ ASID allocator and the address spaces. Two statements relate them to the state o
 
 - `InitMatchesCreation`: a commit of this component, which calls `init`, and the boot of the root
   write what `Core.start` and `Core.linkChild` write there: the child alive, the process of its
-  thread, its ASID and its address space, and the child at the end of the chain of its creator;
+  thread, its ASID and its address space, and the child at the end of the chain of its creator; and
+  leave no private page to take;
 - `IsAliveMatchesCreation`: `is_alive` is the predicate that the creation reads, `Core.isAlive`, and
   so is what it reads of the process of a thread.
 
@@ -45,27 +46,31 @@ def Abstracts (c : Creation.Core) (s : State) : Prop :=
     c.processOf = s.homes ∧ c.asids = s.asids.map (fun a => ⟨a.held, a.generation⟩) ∧
     c.spaces = s.addressSpaces.map (·.map fun x => ⟨x.asid, x.generation⟩)
 
-/-- **A creation writes what the creation component writes** (`Interfaces`, `init`; `Children`, The
-chain). Let a core state abstract the state before.
+/-- **A creation writes what the creation component writes** (`Entry points`; `States and exit
+reasons`, Initialization; `Children`, The chain). Let a core state abstract the state before.
 
 - After a commit by `creator` that gives the child and its thread, the core state of `Core.start`
   for the two, with an ASID that was free, and then of `Core.linkChild` for the creator and the
-  child, abstracts the state after.
-- After the boot of the root, which has no creator, that of `Core.start` alone does. -/
+  child, abstracts the state after. That the ASID is the lowest free one is not said here.
+- After the boot of the root, which has no creator, that of `Core.start` alone does.
+- After either, every private page that a creation has charged is taken, in the space of every slot
+  (the creation contract, `Child processes`, After the write-backs). -/
 def InitMatchesCreation : Prop :=
   (∀ (s s' : State) (creator : Ipc.Party) (a : Commit) (now : UInt64)
       (new : Creation.FirstCaps.Spawned) (c : Creation.Core), s.Holds →
     s.Permits (.init creator a now) → s.commit creator a now = .ok (s', new) → Abstracts c s →
-      ∃ asid, (s.asids[asid]?).any (!·.held) = true ∧
-        Abstracts ((c.start new.child new.thread asid).linkChild creator.process.slot.toNat
-          new.child.slot.toNat) s') ∧
+      (∀ x ∈ s'.spaces, x.untaken = 0) ∧
+        ∃ asid, (s.asids[asid]?).any (!·.held) = true ∧
+          Abstracts ((c.start new.child new.thread asid).linkChild creator.process.slot.toNat
+            new.child.slot.toNat) s') ∧
   ∀ (s : State) (t : Objects.ObjectTable) (tables : List (List Capabilities.Entry))
     (l : BudgetLedger.Ledger) (config : Vm.Config) (base : UInt64) (bounds : Context.Bounds)
     (a : Root) (now : UInt64) (c : Creation.Core),
     let before := State.before t tables l config base bounds
     before.boot a now = .ok s → Abstracts c before →
-      ∃ root thread, s.live root = true ∧ s.ownerAt .process root.slot.toNat = some .kernel ∧
-        s.homeAt thread.slot.toNat = some root ∧ Abstracts (c.start root thread 0) s
+      (∀ x ∈ s.spaces, x.untaken = 0) ∧
+        ∃ root thread, s.live root = true ∧ s.ownerAt .process root.slot.toNat = some .kernel ∧
+          s.homeAt thread.slot.toNat = some root ∧ Abstracts (c.start root thread 0) s
 
 /-- **`is_alive` is the predicate of the creation** (`States and exit reasons`, Alive). For a core
 state that abstracts the state and has its object table, `is_alive` gives for every reference what
