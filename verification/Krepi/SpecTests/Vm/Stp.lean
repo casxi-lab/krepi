@@ -66,7 +66,8 @@ def GAPS : State :=
 regions: 3 pages fit into the gap and start at page 2, while 4 pages, one too many for it, start
 after the last region, at page 9; and "a region table filled to its last row", here the fourth. Each
 adds the region asked for, live and without a committed page, in address order, and changes nothing
-else. -/
+else.
+Feature: `krepi.kernel.private-memory`. -/
 def RegionsAccepted : Prop :=
   GAPS.spaceAt 0 =
       ⟨⟨[⟨0x4040000000, 2, 0, .live⟩, ⟨0x4040005000, 4, 0, .live⟩], [], none⟩, [], 1, false, 0, 0⟩ ∧
@@ -90,7 +91,8 @@ def SWEPT : State :=
 /-- **VM-R01, rejected.** Criterion: reserves "one page beyond" the edges of the window, here of 2
 pages from its last page and of the page before its start; "overlapping reserves", here one that
 meets a region in one page, whose release is pending; and a region table filled "one beyond" its
-last row, here with 2 rows. -/
+last row, here with 2 rows.
+Feature: `krepi.kernel.private-memory`. -/
 def RegionsRejected : Prop :=
   (start 9 2 9 9).reserve P 0x407FFFF000 2 false = .error .window ∧
     (start 9 2 9 9).reserve P 0x403FFFF000 1 false = .error .window ∧
@@ -112,7 +114,8 @@ executable, to the two lowest frames of a new pool, and then `ok`; the frames re
 records the slots 0 and 1; and 3 tables more are in use, the level 2 table of the window and the
 level 3 table of each slot. A store to the second page then writes its frame alone. And "a commit of
 512 pages succeeds": it gives the map of its first page to the lowest frame, takes 512 of 513 frames
-and charges 512 pages. -/
+and charges 512 pages.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitsAccepted : Prop :=
   left ACROSS =
       .ok ⟨[.map 0x40401FF000 0 .userReadWrite, .map 0x4040200000 1 .userReadWrite], .done,
@@ -129,7 +132,8 @@ def CommitsAccepted : Prop :=
 /-- **VM-R02, rejected.** Criterion: "one of 513 is refused", here in a region of 1024 pages, with
 `Length`. And the rule of the requirement that a commit "refuses and changes nothing" when it does
 not map "every page of its range", here of 3 pages of which the last alone is committed: it is
-`AlreadyCommitted`, and no plan maps the first two. -/
+`AlreadyCommitted`, and no plan maps the first two.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitsRejected : Prop :=
   (reserved (start 9 2 9 9) 0x4040000000 1024).commit P 0x4040000000 513 false = .error .length ∧
     (committed (reserved (start 9 2 9 9) 0x4040000000 3) 0x4040002000 1).commit P 0x4040000000 3
@@ -151,7 +155,8 @@ tables, which are the two that it needs, and with 3 free frames, each of the fou
 other three; and then of one page more, `QuotaExceeded`, `CommitLimit`, `OutOfTables` and
 `OutOfPages`. And the rule of the requirement on where the limits come from, here with a capacity
 record of 8 pages for the root and a cap of 7: the `Config` has both; P, created with a share of 3,
-has the limit 3; and the root has the 2 that the shares of P and Q leave it. -/
+has the limit 3; and the root has the 2 that the shares of P and Q leave it.
+Feature: `krepi.kernel.private-memory`. -/
 def LimitsAccepted : Prop :=
   [start 9 2 9 3, start 9 2 3 9, stepped (start 9 2 9 9) (.tables P 29), start 3 2 9 9].map
       toBound =
@@ -164,7 +169,8 @@ def LimitsAccepted : Prop :=
 /-- **VM-R03, rejected.** Criterion: "a commit that breaks two limits gets the error of the
 earlier", here of 3 pages: beyond a limit and a cap of 2, `QuotaExceeded`; beyond a cap of 2 with
 one free table where it needs two, `CommitLimit`; and with one free table and 2 free frames,
-`OutOfTables`. -/
+`OutOfTables`.
+Feature: `krepi.kernel.private-memory`. -/
 def LimitsRejected : Prop :=
   (reserved (start 9 2 2 2) 0x4040000000 3).commit P 0x4040000000 3 false =
       .error .quotaExceeded ∧
@@ -189,7 +195,8 @@ the usage is lower by the pages, the range can be committed again, and the plans
 unmap, zero, return for each page", here of the middle one of 3 pages, whose frame held bytes. The
 frame is on top of the free stack; the region stays, with the count 2 and its other two pages; a
 store to the page is not possible; and the next commit of the page takes the same frame, which
-reads 0. -/
+reads 0.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitsAccepted : Prop :=
   THREE_FULL.contents = [0, 0xa5, 0, 0, 0, 0, 0, 0, 0] ∧
     left MIDDLE_OUT =
@@ -207,7 +214,8 @@ def DecommitsAccepted : Prop :=
 /-- **VM-R04, rejected.** The rule of the requirement that `decommit` returns the frames "of
 committed pages of one region": of 3 pages of which the last alone is not committed it is
 `NotCommitted`, so that no plan unmaps the first two, and so is a second decommit of a page; and of
-one page more than the region has it is `RegionBounds`. -/
+one page more than the region has it is `RegionBounds`.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitsRejected : Prop :=
   (committed (reserved (start 9 2 9 9) 0x4040000000 3) 0x4040000000 2).decommit P 0x4040000000 3
       false = .error .notCommitted ∧
@@ -231,7 +239,8 @@ a write after it is made read-write again succeeds", here as whether a store is 
 state. An `mprotect` of a read-write page and a read-only one to read-only gives two plans, both for
 the first page, the unmap and the map of the same frame; both pages keep their frames, and the
 usage, the count and the pool stay. A store to the first page is then not possible, and it is once
-an `mprotect` has made the page read-write again. -/
+an `mprotect` has made the page read-write again.
+Feature: `krepi.kernel.private-memory`. -/
 def ProtectionsAccepted : Prop :=
   (MIXED.spaceAt 0).leaves = [⟨0x4040001, 1, .userReadOnly⟩, ⟨0x4040000, 0, .userReadWrite⟩] ∧
     left ALL_READ_ONLY =
@@ -248,7 +257,8 @@ def ProtectionsAccepted : Prop :=
 /-- **VM-R05, rejected.** Criterion: "the execute bit is refused", here with `ExecuteDenied` also in
 a region whose release is pending, where an `mprotect` to read-only is `Pending`: the place of
 rights is before that of the object state. A protection of a bit above the three is `Protection`,
-and so is one that writes and executes without the read bit. -/
+and so is one that writes and executes without the read bit.
+Feature: `krepi.kernel.private-memory`. -/
 def ProtectionsRejected : Prop :=
   SWEPT.mprotect P 0x4040040000 1 5 false = .error .executeDenied ∧
     SWEPT.mprotect P 0x4040040000 1 7 false = .error .executeDenied ∧
@@ -275,7 +285,8 @@ at each step and executed again completes", here of 65 committed pages by two ca
 the unmap and the zero plan of each of the first 64 pages in address order and then `Again`, with
 the region pending at the progress 64 and one page in its count and in the usage; the second those
 of the last page and then `ok`, with no region and no page charged. Each frame goes on top of the
-free stack, and all read 0. The slot and the tables of the window stay. -/
+free stack, and all read 0. The slot and the tables of the window stay.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleasesAccepted : Prop :=
   left FIRST_CALL =
       .ok ⟨(List.range 64).flatMap
@@ -298,7 +309,8 @@ between the steps are `Pending`, and a `reserve` that meets it is `Overlap`"; "a
 holds a plan without its acknowledgement, the frame of the page is off the pool and its page in the
 usage of the caller", here the zero plan, when no page maps the frame any more; and, by the rule of
 the requirement, that `reserve` and a further `release` are then `InvalidState`. The acknowledgement
-returns the frame and the page together and completes the release. -/
+returns the frame and the page together and completes the release.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleasesRejected : Prop :=
   SWEPT.commit P 0x4040000000 1 false = .error .pending ∧
     SWEPT.decommit P 0x4040040000 1 false = .error .pending ∧
@@ -356,7 +368,8 @@ taken last first, and then `Again`, the second that of the loaded frame and then
 chain is then empty, and the third the result at once. No page is unmapped, and each usage falls
 with the frames of its kind; at the end the region table is that of a new process, and every frame
 of P is free and reads 0. A commit of Q that takes the first frame returned, in the middle of the
-first step, leaves to the step the 63 frames that it still had to return, and no other. -/
+first step, leaves to the step the 63 frames that it still had to return, and no other.
+Feature: `krepi.kernel.private-memory`. -/
 def RevocationsAccepted : Prop :=
   DOOMED.spaceAt 0 =
       ⟨⟨[⟨0x4040000000, 128, 64, .pending 64⟩], [0], none⟩, [], 1, true, 0, 0⟩ ∧
@@ -380,7 +393,8 @@ def RevocationsAccepted : Prop :=
 /-- **VM-R07, rejected.** A `revoke_step` while a zero plan of an earlier step is in flight is
 `InvalidState`. Criterion: "while another process keeps its bytes": the region table, the mapped
 page, the usage, the chain and the bytes of Q are the same before the revocation of P, after its
-first step and at its end. -/
+first step and at its end.
+Feature: `krepi.kernel.private-memory`. -/
 def RevocationsRejected : Prop :=
   (post (DOOMED.revokeStep P)).revokeStep P = .error .invalidState ∧
     ∀ s ∈ [DOOMED, ended REVOKED_1, ended REVOKED_3],
@@ -396,7 +410,8 @@ def RevocationsRejected : Prop :=
 of its VM part, whose three counts are the least, 1, for one process, which gives them and one page
 for each of the two allocations; and one with the largest `pool_pages`, 4,194,304, whose metadata,
 16 bytes for each frame and 8 for the process, take one page more than 16,384. The frames of a new
-pool are all free and zero. -/
+pool are all free and zero.
+Feature: `krepi.kernel.kernel-memory`. -/
 def ConfigurationsAccepted : Prop :=
   checkConfig (record [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]) 1 = .ok ⟨1, 1, 1, 1, 1⟩ ∧
     checkConfig (record [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0x40, 0, 0, 0, 0, 0]) 1 =
@@ -406,7 +421,8 @@ def ConfigurationsAccepted : Prop :=
 
 /-- **VM-R08, rejected.** Criterion: "one beyond fails": a record of 63 bytes; one with
 `root_vm_pages`, `vm_page_cap` or `pool_pages` 0; one with `pool_pages` 4,194,305; and one with
-`vm_reserved` 1, each with the other fields as in a record that passes. -/
+`vm_reserved` 1, each with the other fields as in a record that passes.
+Feature: `krepi.kernel.kernel-memory`. -/
 def ConfigurationsRejected : Prop :=
   ∀ part ∈ ([[1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
       [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
@@ -437,7 +453,8 @@ def TAKEN_AGAIN : Except Error (List Plan × Step × State) :=
 free frame zero, and the bytes of a process unchanged by the operations of another", here on two
 processes that commit a page at the same address and get the frames 0 and 1. P fills its page and
 releases it: frame 0 is free and zero, and the page of Q keeps its bytes. The next commit of Q takes
-frame 0, which reads 0 and which no page of P maps. -/
+frame 0, which reads 0 and which no page of P maps.
+Feature: `krepi.kernel.private-memory`. -/
 def FramesAccepted : Prop :=
   (BOTH.spaceAt 0).leaves = [⟨0x4040000, 0, .userReadWrite⟩] ∧
     (BOTH.spaceAt 1).leaves = [⟨0x4040000, 1, .userReadWrite⟩] ∧
@@ -454,7 +471,8 @@ def FramesAccepted : Prop :=
 /-- **VM-R09, rejected.** The rule of the requirement: "No operation of one process reads or changes
 the pages or the frames of another". A `decommit`, an `mprotect`, a `release` and a `commit` of P at
 an address where Q alone has a region, with a committed page, are `NoRegion`; and the `decommit` of
-Q there gives the plans of its page. -/
+Q there gives the plans of its page.
+Feature: `krepi.kernel.private-memory`. -/
 def FramesRejected : Prop :=
   ONE_LEFT.decommit P 0x4040000000 1 false = .error .noRegion ∧
     ONE_LEFT.mprotect P 0x4040000000 1 1 false = .error .noRegion ∧
@@ -472,7 +490,8 @@ def QUARTER : State := committed (reserved (start 9 2 9 3) 0x4040000000 4) 0x404
 commit that breaks the rules of five errors together and is then put right one rule at a time: 513
 pages from an address within a page; the same from the start of the page; 5 pages, one beyond the
 end of the region; 4, of which the first is committed; the 3 others, one beyond the limit of the
-quota; and the first 2 of them, which succeeds. The errors come in the order of the contract. -/
+quota; and the first 2 of them, which succeeds. The errors come in the order of the contract.
+Feature: `krepi.kernel.private-memory`. -/
 def RefusalsAccepted : Prop :=
   ([(0x4040000001, 513), (0x4040000000, 513), (0x4040000000, 5), (0x4040000000, 4),
       (0x4040001000, 3), (0x4040001000, 2)] : List (UInt64 × UInt64)).map
@@ -486,7 +505,8 @@ after unchanged", which the type of the entries states, since an error comes wit
 commit of 3 pages with 2 free frames is `OutOfPages`, armed or not. At an armed fault-injection
 point each of the five operations fails that would succeed, and a commit that is not armed then
 succeeds in the same state with the frames that it would have had; an `mprotect` that has nothing to
-write meets no such point. -/
+write meets no such point.
+Feature: `krepi.kernel.private-memory`. -/
 def RefusalsRejected : Prop :=
   (∀ armed ∈ [false, true], (reserved (start 2 2 9 9) 0x4040000000 3).commit P 0x4040000000 3
       armed = .error .outOfPages) ∧

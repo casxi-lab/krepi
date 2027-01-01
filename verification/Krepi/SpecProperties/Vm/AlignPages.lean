@@ -106,7 +106,8 @@ reclamation`; `Tables and extents`). Let `T` stand for the space of a process, a
   its write plan, stands for the space after the `acknowledge`.
 - When it is an unmap, `Tables::unmap_page` of its page succeeds on `T` and gives the physical
   address of the frame that the next plan zeroes or maps again; and `T` after its write plan stands
-  for the space after the `acknowledge`. -/
+  for the space after the `acknowledge`.
+Feature: `krepi.kernel.private-memory`. -/
 def PlansApply : Prop :=
   ∀ (s s' : State) (process : ObjectRef) (step : Step) (T : Tables .lower 32) (base : UInt64)
     (bits : UInt8), s.Holds → Represents T base bits s process.slot.toNat →
@@ -155,7 +156,8 @@ count).
   with a space for which the table set of `Tables::new` on a segment of zero tables stands, wherever
   the segment and the page pool lie within the physical addresses. A creation calls no
   `Tables::new`: the segment that the carving leaves has the same tables with the record 0 of those
-  in use, and `clone_kernel_from`, its first plan, takes either set and writes the record. -/
+  in use, and `clone_kernel_from`, its first plan, takes either set and writes the record.
+Feature: `krepi.kernel.private-memory`. -/
 def OthersKeepTables : Prop :=
   ∀ (s s' : State) (i : Nat) (base : UInt64) (bits : UInt8), s.Holds →
     (∀ T : Tables .lower 32, Represents T base bits s i →
@@ -174,7 +176,8 @@ def OthersKeepTables : Prop :=
 the pages). Let `T` stand for the space of the process of slot `i`. For every page of the VM window,
 `Tables::lookup_page` gives a descriptor exactly when the state has a leaf for the page, and
 `NotMapped` otherwise; and the descriptor is that of the leaf, whose kind and whose frame it
-determines. -/
+determines.
+Feature: `krepi.kernel.private-memory`. -/
 def LookupMatchesLeaves : Prop :=
   ∀ (s : State) (i : Nat) (T : Tables .lower 32) (base : UInt64) (bits : UInt8), s.Holds →
     Represents T base bits s i → ∀ page : Nat, WINDOW.contains (addressOf page) = true →

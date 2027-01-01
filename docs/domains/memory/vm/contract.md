@@ -995,7 +995,8 @@ follow plans that have been executed: the plans of an operation, and for
   [contract](../../objects-capabilities/lifecycle/contract.md#destruction)
   counts its write set.
 - An entry writes back or discards what its composer has staged before
-  together with its own items; the dispatch stages nothing before an operation.
+  together with its own items; the dispatch stages nothing before an operation
+  or an `acknowledge`.
   `revoke_step` gives its result only after the write-back, so the lifecycle
   component first reads the usages of the committed VM pages and of the private
   pages of loaded images, and stages the next sub-step when both are 0. Between
@@ -1202,35 +1203,36 @@ of a process, are fields of the
 
 ## Open obligations
 
-The module `vm` has no `unsafe` code, no assembly and no MMIO, and its
-entries are those that the [specification](specification.md) of the
-component covers and the planned target `vm` of its
-[proof path](proof.md) is to prove. The rows of the two paths of the module
-cover every function of the module until the refinement proof of the target
-proves them. No root reaches the four readers of `Config`, `root_vm_pages`,
-`vm_page_cap`, `pool_pages` and `allocations`, nor `Pool::processes` and
-`Pool::range`, the first frame and the number of the frames of a pool, which
-serve the boot wiring and `KernelRoot::new`; a commit takes the cap as a value,
-which the kernel root holds. The rows cover these six until the registration of
-the target decides which of them it proves. The composition of its entries into
-a transition by the dispatch of the core, with the round trip of plans, into the
-creation of a process by the creation component, and into the destruction of a
-process by the lifecycle component are effects across components, open
-obligations of the
+The module `vm` has no `unsafe` code, no assembly and no MMIO, and its entries
+are those that the [specification](specification.md) of the component covers and
+the planned target `vm` of its [proof path](proof.md) is to prove. The rows of
+the two paths of the module cover every function of the module until the
+refinement proof of the target proves them. No root reaches the four readers of
+`Config`, `root_vm_pages`, `vm_page_cap`, `pool_pages` and `allocations`, nor
+`Pool::processes` and `Pool::range`, the first frame and the number of the
+frames of a pool, which serve the boot wiring and `KernelRoot::new`, nor
+`vm::head_key`, the key of a VM head, which serves the creation component, nor
+`vm::borrows_nothing`, by which the compiler checks that a step borrows nothing;
+a commit takes the cap as a value, which the kernel root holds. The rows cover
+these eight until the registration of the target decides which of them it
+proves. The composition of its entries into a transition by the dispatch of the
+core, with the round trip of plans, into the creation of a process by the
+creation component, and into the destruction of a process by the lifecycle
+component are effects across components, open obligations of the
 [dispatch](../../runtime-sdk/dispatch/contract.md#open-obligations),
-[creation](../../objects-capabilities/creation/contract.md#open-obligations)
-and [lifecycle](../../objects-capabilities/lifecycle/contract.md#open-obligations)
+[creation](../../objects-capabilities/creation/contract.md#open-obligations) and
+[lifecycle](../../objects-capabilities/lifecycle/contract.md#open-obligations)
 contracts, carried by the proof of object lifetimes, waits and sequential
-composition, by release 0.2. The write plans that the entries
-give are executed by `krepi_arch::mmu::apply` and the zeroing of a frame
-by `krepi_arch::mmu::zero_frames`, rows of the
-[page-tables obligations](../page-tables/contract.md#open-obligations); the
-entries use the write-set buffer that the first composer of a write entry
-lends ([objects](../../objects-capabilities/objects/contract.md#extractability)).
-The other rows below are the adapter that executes the frame plans of this
-page and, in the board crate, the carving of the page pool with its metadata
-and the forming of two slices, of that metadata and of the region rows; those
-of the Raspberry Pi 5 are added with its boot wiring (planned).
+composition, by release 0.2. The write plans that the entries give are executed
+by `krepi_arch::mmu::apply` and the zeroing of a frame by
+`krepi_arch::mmu::zero_frames`, rows of the [page-tables
+obligations](../page-tables/contract.md#open-obligations); the entries use the
+write-set buffer that the first composer of a write entry lends
+([objects](../../objects-capabilities/objects/contract.md#extractability)). The
+other rows below are the adapter that executes the frame plans of this page and,
+in the board crate, the carving of the page pool with its metadata and the
+forming of two slices, of that metadata and of the region rows; those of the
+Raspberry Pi 5 are added with its boot wiring (planned).
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |

@@ -644,7 +644,8 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   proofs reject. The results that the host tests write are compared line
   by line with the replay of the specification by
   `cargo xtask formal vectors`.
-  The code of the module `vm` has no proof: its target `vm` is planned
+  The code of the module `vm` has no proof: that it refines its specification is
+  stated, one statement for each root, and its target `vm` is planned
   ([proof path](../../domains/memory/vm/proof.md)).
 - **Unverified.** The page pool in a running kernel, which `page_pool` of the
   module `root` carves in the images that boot a root: the boot checks the owner

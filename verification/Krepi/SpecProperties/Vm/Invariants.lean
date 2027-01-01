@@ -409,37 +409,48 @@ The states before the boot of the root (`State.Initial`): the object table of `O
 the `Config` of `check_config` for its process capacity, and the pool of `Pool::new` for a carved
 and zeroed range. -/
 
-/-- The states before the boot of the root are well-formed. -/
+/-- The states before the boot of the root are well-formed.
+Feature: `krepi.kernel.private-memory`. -/
 def InitWellFormed : Prop := ∀ s : State, s.Initial → s.WellFormed
 
-/-- The states before the boot of the root have no region. -/
+/-- The states before the boot of the root have no region.
+Feature: `krepi.kernel.private-memory`. -/
 def InitRegionsDisjoint : Prop := ∀ s : State, s.Initial → s.RegionsDisjoint
 
-/-- The states before the boot of the root have every frame on the free stack, once. -/
+/-- The states before the boot of the root have every frame on the free stack, once.
+Feature: `krepi.kernel.private-memory`. -/
 def InitOneHolder : Prop := ∀ s : State, s.Initial → s.OneHolder
 
-/-- The states before the boot of the root have every frame at 0. -/
+/-- The states before the boot of the root have every frame at 0.
+Feature: `krepi.kernel.private-memory`. -/
 def InitFreeFramesZero : Prop := ∀ s : State, s.Initial → s.FreeFramesZero
 
-/-- The states before the boot of the root map no page. -/
+/-- The states before the boot of the root map no page.
+Feature: `krepi.kernel.private-memory`. -/
 def InitLeavesHeld : Prop := ∀ s : State, s.Initial → s.LeavesHeld
 
-/-- The states before the boot of the root have no committed frame. -/
+/-- The states before the boot of the root have no committed frame.
+Feature: `krepi.kernel.private-memory`. -/
 def InitCommittedMapped : Prop := ∀ s : State, s.Initial → s.CommittedMapped
 
-/-- The states before the boot of the root have no region to count. -/
+/-- The states before the boot of the root have no region to count.
+Feature: `krepi.kernel.private-memory`. -/
 def InitCountsExact : Prop := ∀ s : State, s.Initial → s.CountsExact
 
-/-- The states before the boot of the root have no usage and no frame held. -/
+/-- The states before the boot of the root have no usage and no frame held.
+Feature: `krepi.kernel.private-memory`. -/
 def InitUsageCounted : Prop := ∀ s : State, s.Initial → s.UsageCounted
 
-/-- The states before the boot of the root have no process with a table. -/
+/-- The states before the boot of the root have no process with a table.
+Feature: `krepi.kernel.private-memory`. -/
 def InitTablesCounted : Prop := ∀ s : State, s.Initial → s.TablesCounted
 
-/-- The states before the boot of the root have no release in progress. -/
+/-- The states before the boot of the root have no release in progress.
+Feature: `krepi.kernel.private-memory`. -/
 def InitPendingSwept : Prop := ∀ s : State, s.Initial → s.PendingSwept
 
-/-- The states before the boot of the root have no cursor. -/
+/-- The states before the boot of the root have no cursor.
+Feature: `krepi.kernel.private-memory`. -/
 def InitCursorSettled : Prop := ∀ s : State, s.Initial → s.CursorSettled
 
 /-! ## Preservation
@@ -452,40 +463,51 @@ keeps each of them. A call that fails changes nothing. -/
 
 It moves the top frame of the free stack to the chain of a process whose creation has charged it. -/
 
-/-- `Pool::take` keeps the state well-formed. -/
+/-- `Pool::take` keeps the state well-formed.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeWellFormed : Prop := ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.WellFormed
 
-/-- `Pool::take` keeps the regions of every process apart. -/
+/-- `Pool::take` keeps the regions of every process apart.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeRegionsDisjoint : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.RegionsDisjoint
 
-/-- `Pool::take` keeps one holder for every frame. -/
+/-- `Pool::take` keeps one holder for every frame.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeOneHolder : Prop := ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.OneHolder
 
-/-- `Pool::take` keeps every free frame at 0. -/
+/-- `Pool::take` keeps every free frame at 0.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeFreeFramesZero : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.FreeFramesZero
 
-/-- `Pool::take` keeps every mapped frame held by its process. -/
+/-- `Pool::take` keeps every mapped frame held by its process.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeLeavesHeld : Prop := ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.LeavesHeld
 
-/-- `Pool::take` keeps every committed frame mapped or in transit. -/
+/-- `Pool::take` keeps every committed frame mapped or in transit.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeCommittedMapped : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.CommittedMapped
 
-/-- `Pool::take` keeps the count of every region exact. -/
+/-- `Pool::take` keeps the count of every region exact.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeCountsExact : Prop := ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.CountsExact
 
-/-- `Pool::take` keeps the usages of every process the pages that it holds. -/
+/-- `Pool::take` keeps the usages of every process the pages that it holds.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeUsageCounted : Prop := ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.UsageCounted
 
-/-- `Pool::take` keeps the tables of every process counted. -/
+/-- `Pool::take` keeps the tables of every process counted.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeTablesCounted : Prop := ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.TablesCounted
 
-/-- `Pool::take` keeps the pages that a release has passed without a mapping. -/
+/-- `Pool::take` keeps the pages that a release has passed without a mapping.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakePendingSwept : Prop := ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.PendingSwept
 
-/-- `Pool::take` keeps the cursors settled. -/
+/-- `Pool::take` keeps the cursors settled.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakeCursorSettled : Prop := ∀ s s' : State, s.Holds → State.StepBy .take s s' → s'.CursorSettled
 
 /-! ### The five operations
@@ -494,211 +516,266 @@ def TakeCursorSettled : Prop := ∀ s s' : State, s.Holds → State.StepBy .take
 and takes its frames; the others write the cursor and a release its row. Each writes for one process
 alone, and maps and unmaps nothing itself. -/
 
-/-- `reserve` keeps the state well-formed. -/
+/-- `reserve` keeps the state well-formed.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveWellFormed : Prop := ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.WellFormed
 
-/-- `reserve` keeps the regions of every process apart. -/
+/-- `reserve` keeps the regions of every process apart.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveRegionsDisjoint : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.RegionsDisjoint
 
-/-- `reserve` keeps one holder for every frame. -/
+/-- `reserve` keeps one holder for every frame.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveOneHolder : Prop := ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.OneHolder
 
-/-- `reserve` keeps every free frame at 0. -/
+/-- `reserve` keeps every free frame at 0.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveFreeFramesZero : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.FreeFramesZero
 
-/-- `reserve` keeps every mapped frame held by its process. -/
+/-- `reserve` keeps every mapped frame held by its process.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveLeavesHeld : Prop := ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.LeavesHeld
 
-/-- `reserve` keeps every committed frame mapped or in transit. -/
+/-- `reserve` keeps every committed frame mapped or in transit.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveCommittedMapped : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.CommittedMapped
 
-/-- `reserve` keeps the count of every region exact. -/
+/-- `reserve` keeps the count of every region exact.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveCountsExact : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.CountsExact
 
-/-- `reserve` keeps the usages of every process the pages that it holds. -/
+/-- `reserve` keeps the usages of every process the pages that it holds.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveUsageCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.UsageCounted
 
-/-- `reserve` keeps the tables of every process counted. -/
+/-- `reserve` keeps the tables of every process counted.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveTablesCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.TablesCounted
 
-/-- `reserve` keeps the pages that a release has passed without a mapping. -/
+/-- `reserve` keeps the pages that a release has passed without a mapping.
+Feature: `krepi.kernel.private-memory`. -/
 def ReservePendingSwept : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.PendingSwept
 
-/-- `reserve` keeps the cursors settled. -/
+/-- `reserve` keeps the cursors settled.
+Feature: `krepi.kernel.private-memory`. -/
 def ReserveCursorSettled : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .reserve s s' → s'.CursorSettled
 
-/-- `commit` keeps the state well-formed. -/
+/-- `commit` keeps the state well-formed.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitWellFormed : Prop := ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.WellFormed
 
-/-- `commit` keeps the regions of every process apart. -/
+/-- `commit` keeps the regions of every process apart.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitRegionsDisjoint : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.RegionsDisjoint
 
-/-- `commit` keeps one holder for every frame. -/
+/-- `commit` keeps one holder for every frame.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitOneHolder : Prop := ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.OneHolder
 
-/-- `commit` keeps every free frame at 0. -/
+/-- `commit` keeps every free frame at 0.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitFreeFramesZero : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.FreeFramesZero
 
-/-- `commit` keeps every mapped frame held by its process. -/
+/-- `commit` keeps every mapped frame held by its process.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitLeavesHeld : Prop := ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.LeavesHeld
 
-/-- `commit` keeps every committed frame mapped or in transit. -/
+/-- `commit` keeps every committed frame mapped or in transit.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitCommittedMapped : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.CommittedMapped
 
-/-- `commit` keeps the count of every region exact. -/
+/-- `commit` keeps the count of every region exact.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitCountsExact : Prop := ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.CountsExact
 
-/-- `commit` keeps the usages of every process the pages that it holds. -/
+/-- `commit` keeps the usages of every process the pages that it holds.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitUsageCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.UsageCounted
 
-/-- `commit` keeps the tables of every process counted. -/
+/-- `commit` keeps the tables of every process counted.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitTablesCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.TablesCounted
 
-/-- `commit` keeps the pages that a release has passed without a mapping. -/
+/-- `commit` keeps the pages that a release has passed without a mapping.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitPendingSwept : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.PendingSwept
 
-/-- `commit` keeps the cursors settled. -/
+/-- `commit` keeps the cursors settled.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitCursorSettled : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .commit s s' → s'.CursorSettled
 
-/-- `decommit` keeps the state well-formed. -/
+/-- `decommit` keeps the state well-formed.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitWellFormed : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.WellFormed
 
-/-- `decommit` keeps the regions of every process apart. -/
+/-- `decommit` keeps the regions of every process apart.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitRegionsDisjoint : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.RegionsDisjoint
 
-/-- `decommit` keeps one holder for every frame. -/
+/-- `decommit` keeps one holder for every frame.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitOneHolder : Prop := ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.OneHolder
 
-/-- `decommit` keeps every free frame at 0. -/
+/-- `decommit` keeps every free frame at 0.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitFreeFramesZero : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.FreeFramesZero
 
-/-- `decommit` keeps every mapped frame held by its process. -/
+/-- `decommit` keeps every mapped frame held by its process.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitLeavesHeld : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.LeavesHeld
 
-/-- `decommit` keeps every committed frame mapped or in transit. -/
+/-- `decommit` keeps every committed frame mapped or in transit.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitCommittedMapped : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.CommittedMapped
 
-/-- `decommit` keeps the count of every region exact. -/
+/-- `decommit` keeps the count of every region exact.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitCountsExact : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.CountsExact
 
-/-- `decommit` keeps the usages of every process the pages that it holds. -/
+/-- `decommit` keeps the usages of every process the pages that it holds.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitUsageCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.UsageCounted
 
-/-- `decommit` keeps the tables of every process counted. -/
+/-- `decommit` keeps the tables of every process counted.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitTablesCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.TablesCounted
 
-/-- `decommit` keeps the pages that a release has passed without a mapping. -/
+/-- `decommit` keeps the pages that a release has passed without a mapping.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitPendingSwept : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.PendingSwept
 
-/-- `decommit` keeps the cursors settled. -/
+/-- `decommit` keeps the cursors settled.
+Feature: `krepi.kernel.private-memory`. -/
 def DecommitCursorSettled : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .decommit s s' → s'.CursorSettled
 
-/-- `mprotect` keeps the state well-formed. -/
+/-- `mprotect` keeps the state well-formed.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectWellFormed : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.WellFormed
 
-/-- `mprotect` keeps the regions of every process apart. -/
+/-- `mprotect` keeps the regions of every process apart.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectRegionsDisjoint : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.RegionsDisjoint
 
-/-- `mprotect` keeps one holder for every frame. -/
+/-- `mprotect` keeps one holder for every frame.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectOneHolder : Prop := ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.OneHolder
 
-/-- `mprotect` keeps every free frame at 0. -/
+/-- `mprotect` keeps every free frame at 0.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectFreeFramesZero : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.FreeFramesZero
 
-/-- `mprotect` keeps every mapped frame held by its process. -/
+/-- `mprotect` keeps every mapped frame held by its process.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectLeavesHeld : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.LeavesHeld
 
-/-- `mprotect` keeps every committed frame mapped or in transit. -/
+/-- `mprotect` keeps every committed frame mapped or in transit.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectCommittedMapped : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.CommittedMapped
 
-/-- `mprotect` keeps the count of every region exact. -/
+/-- `mprotect` keeps the count of every region exact.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectCountsExact : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.CountsExact
 
-/-- `mprotect` keeps the usages of every process the pages that it holds. -/
+/-- `mprotect` keeps the usages of every process the pages that it holds.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectUsageCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.UsageCounted
 
-/-- `mprotect` keeps the tables of every process counted. -/
+/-- `mprotect` keeps the tables of every process counted.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectTablesCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.TablesCounted
 
-/-- `mprotect` keeps the pages that a release has passed without a mapping. -/
+/-- `mprotect` keeps the pages that a release has passed without a mapping.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectPendingSwept : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.PendingSwept
 
-/-- `mprotect` keeps the cursors settled. -/
+/-- `mprotect` keeps the cursors settled.
+Feature: `krepi.kernel.private-memory`. -/
 def MprotectCursorSettled : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .mprotect s s' → s'.CursorSettled
 
-/-- `release` keeps the state well-formed. -/
+/-- `release` keeps the state well-formed.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseWellFormed : Prop := ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.WellFormed
 
-/-- `release` keeps the regions of every process apart. -/
+/-- `release` keeps the regions of every process apart.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseRegionsDisjoint : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.RegionsDisjoint
 
-/-- `release` keeps one holder for every frame. -/
+/-- `release` keeps one holder for every frame.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseOneHolder : Prop := ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.OneHolder
 
-/-- `release` keeps every free frame at 0. -/
+/-- `release` keeps every free frame at 0.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseFreeFramesZero : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.FreeFramesZero
 
-/-- `release` keeps every mapped frame held by its process. -/
+/-- `release` keeps every mapped frame held by its process.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseLeavesHeld : Prop := ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.LeavesHeld
 
-/-- `release` keeps every committed frame mapped or in transit. -/
+/-- `release` keeps every committed frame mapped or in transit.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseCommittedMapped : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.CommittedMapped
 
-/-- `release` keeps the count of every region exact. -/
+/-- `release` keeps the count of every region exact.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseCountsExact : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.CountsExact
 
-/-- `release` keeps the usages of every process the pages that it holds. -/
+/-- `release` keeps the usages of every process the pages that it holds.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseUsageCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.UsageCounted
 
-/-- `release` keeps the tables of every process counted. -/
+/-- `release` keeps the tables of every process counted.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseTablesCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.TablesCounted
 
-/-- `release` keeps the pages that a release has passed without a mapping. -/
+/-- `release` keeps the pages that a release has passed without a mapping.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleasePendingSwept : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.PendingSwept
 
-/-- `release` keeps the cursors settled. -/
+/-- `release` keeps the cursors settled.
+Feature: `krepi.kernel.private-memory`. -/
 def ReleaseCursorSettled : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .release s s' → s'.CursorSettled
 
@@ -707,91 +784,113 @@ def ReleaseCursorSettled : Prop :=
 `acknowledge` writes the effect of the plan in flight, the return of a frame and the next cursor;
 `revoke_step` writes a cursor, or `Regions::new()` at the end of the revocation. -/
 
-/-- `acknowledge` keeps the state well-formed. -/
+/-- `acknowledge` keeps the state well-formed.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeWellFormed : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.WellFormed
 
-/-- `acknowledge` keeps the regions of every process apart. -/
+/-- `acknowledge` keeps the regions of every process apart.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeRegionsDisjoint : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.RegionsDisjoint
 
-/-- `acknowledge` keeps one holder for every frame. -/
+/-- `acknowledge` keeps one holder for every frame.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeOneHolder : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.OneHolder
 
-/-- `acknowledge` keeps every free frame at 0. -/
+/-- `acknowledge` keeps every free frame at 0.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeFreeFramesZero : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.FreeFramesZero
 
-/-- `acknowledge` keeps every mapped frame held by its process. -/
+/-- `acknowledge` keeps every mapped frame held by its process.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeLeavesHeld : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.LeavesHeld
 
-/-- `acknowledge` keeps every committed frame mapped or in transit. -/
+/-- `acknowledge` keeps every committed frame mapped or in transit.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeCommittedMapped : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.CommittedMapped
 
-/-- `acknowledge` keeps the count of every region exact. -/
+/-- `acknowledge` keeps the count of every region exact.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeCountsExact : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.CountsExact
 
-/-- `acknowledge` keeps the usages of every process the pages that it holds. -/
+/-- `acknowledge` keeps the usages of every process the pages that it holds.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeUsageCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.UsageCounted
 
-/-- `acknowledge` keeps the tables of every process counted. -/
+/-- `acknowledge` keeps the tables of every process counted.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeTablesCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.TablesCounted
 
-/-- `acknowledge` keeps the pages that a release has passed without a mapping. -/
+/-- `acknowledge` keeps the pages that a release has passed without a mapping.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgePendingSwept : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.PendingSwept
 
-/-- `acknowledge` keeps the cursors settled. -/
+/-- `acknowledge` keeps the cursors settled.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeCursorSettled : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .acknowledge s s' → s'.CursorSettled
 
-/-- `revoke_step` keeps the state well-formed. -/
+/-- `revoke_step` keeps the state well-formed.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepWellFormed : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.WellFormed
 
-/-- `revoke_step` keeps the regions of every process apart. -/
+/-- `revoke_step` keeps the regions of every process apart.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepRegionsDisjoint : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.RegionsDisjoint
 
-/-- `revoke_step` keeps one holder for every frame. -/
+/-- `revoke_step` keeps one holder for every frame.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepOneHolder : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.OneHolder
 
-/-- `revoke_step` keeps every free frame at 0. -/
+/-- `revoke_step` keeps every free frame at 0.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepFreeFramesZero : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.FreeFramesZero
 
-/-- `revoke_step` keeps every mapped frame held by its process. -/
+/-- `revoke_step` keeps every mapped frame held by its process.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepLeavesHeld : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.LeavesHeld
 
-/-- `revoke_step` keeps every committed frame mapped or in transit. -/
+/-- `revoke_step` keeps every committed frame mapped or in transit.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepCommittedMapped : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.CommittedMapped
 
-/-- `revoke_step` keeps the count of every region exact. -/
+/-- `revoke_step` keeps the count of every region exact.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepCountsExact : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.CountsExact
 
-/-- `revoke_step` keeps the usages of every process the pages that it holds. -/
+/-- `revoke_step` keeps the usages of every process the pages that it holds.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepUsageCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.UsageCounted
 
-/-- `revoke_step` keeps the tables of every process counted. -/
+/-- `revoke_step` keeps the tables of every process counted.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepTablesCounted : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.TablesCounted
 
-/-- `revoke_step` keeps the pages that a release has passed without a mapping. -/
+/-- `revoke_step` keeps the pages that a release has passed without a mapping.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepPendingSwept : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.PendingSwept
 
-/-- `revoke_step` keeps the cursors settled. -/
+/-- `revoke_step` keeps the cursors settled.
+Feature: `krepi.kernel.private-memory`. -/
 def RevokeStepCursorSettled : Prop :=
   ∀ s s' : State, s.Holds → State.StepBy .revokeStep s s' → s'.CursorSettled
 
@@ -802,44 +901,56 @@ of the root, the creation and the reap of a process and the other steps of the o
 the counts of the two items of this one; the tables, the copies and the maps of a creation; a store
 of EL0 to a page of its own; and the reset of the tables of a process. -/
 
-/-- A step of another component keeps the state well-formed. -/
+/-- A step of another component keeps the state well-formed.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherWellFormed : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.WellFormed
 
-/-- A step of another component keeps the regions of every process apart. -/
+/-- A step of another component keeps the regions of every process apart.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherRegionsDisjoint : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.RegionsDisjoint
 
-/-- A step of another component keeps one holder for every frame. -/
+/-- A step of another component keeps one holder for every frame.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherOneHolder : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.OneHolder
 
-/-- A step of another component keeps every free frame at 0. -/
+/-- A step of another component keeps every free frame at 0.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherFreeFramesZero : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.FreeFramesZero
 
-/-- A step of another component keeps every mapped frame held by its process. -/
+/-- A step of another component keeps every mapped frame held by its process.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherLeavesHeld : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.LeavesHeld
 
-/-- A step of another component keeps every committed frame mapped or in transit. -/
+/-- A step of another component keeps every committed frame mapped or in transit.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherCommittedMapped : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.CommittedMapped
 
-/-- A step of another component keeps the count of every region exact. -/
+/-- A step of another component keeps the count of every region exact.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherCountsExact : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.CountsExact
 
-/-- A step of another component keeps the usages of every process the pages that it holds. -/
+/-- A step of another component keeps the usages of every process the pages that it holds.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherUsageCounted : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.UsageCounted
 
-/-- A step of another component keeps the tables of every process counted. -/
+/-- A step of another component keeps the tables of every process counted.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherTablesCounted : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.TablesCounted
 
-/-- A step of another component keeps the pages that a release has passed without a mapping. -/
+/-- A step of another component keeps the pages that a release has passed without a mapping.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherPendingSwept : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.PendingSwept
 
-/-- A step of another component keeps the cursors settled. -/
+/-- A step of another component keeps the cursors settled.
+Feature: `krepi.kernel.private-memory`. -/
 def OtherCursorSettled : Prop := ∀ s s' : State, s.Holds → s.OtherStep s' → s'.CursorSettled
 
 /-! ## Reachable states -/
 
 /-- **The invariants on every reachable state.** The state of the objects component is reachable in
 its composed layer, so the statements of that component about its reachable states hold of it,
-Conservation among them; and the eleven invariants hold. -/
+Conservation among them; and the eleven invariants hold.
+Feature: `krepi.kernel.private-memory`. -/
 def ReachableHolds : Prop := ∀ s : State, s.Reachable → s.kernel.Reachable ∧ s.Holds
 
 end Krepi.SpecProperties.Vm
