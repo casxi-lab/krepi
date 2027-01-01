@@ -7,9 +7,9 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # VM: the outcome of a step
 
-What becomes of the region once a step has nothing more to do at the page in flight, for `release`
-and for `acknowledge`: `outcome_of_eq`, and what follows from the outcome, the set of the rows in
-use (`used_after_spec`) and the links of the rows that are written (`links_of_eq`).
+How a step of `release` or of `acknowledge` goes on: `outcome_of_eq`, with a plan in flight, with
+the end of the region or with a further call; and what follows from the outcome, the set of the rows
+in use (`used_after_spec`) and the links of the items that are written (`links_of_eq`).
 -/
 
 @[expose] public section
@@ -22,7 +22,7 @@ open Krepi.Proofs.Vm.Refinement.TryLemmas
 
 namespace Krepi.Proofs.Vm.Refinement.RowsLemmas
 
-/-- `outcome_of`: another plan is in flight, or the region is released, or the call stops. -/
+/-- `outcome_of`: a plan is in flight, or the region is released, or the call stops. -/
 theorem outcome_of_eq (c : vm.Cursor) (row : vm.Row) : vm.checks.outcome_of c row =
     ok (match c with
       | .None => if row.pages.val ≤ row.progress.val ∨ row.count.val = 0 then .Released

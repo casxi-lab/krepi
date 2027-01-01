@@ -7,9 +7,10 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # VM: the lookup, the map and the unmap of a page
 
-`Tables::lookup_page`, `Tables::map_page` and `Tables::unmap_page` with the write plans that they
-build, each against its function of `Krepi.Spec.PageTables`. They are the theorems that the
-target `page-tables` has for the same code, over the types of `KrepiGen.Vm`.
+`Tables::lookup_page`, `Tables::map_page` and `Tables::unmap_page`, each against its function of
+`Krepi.Spec.PageTables`, with the functions below them: the walk to a page leaf, the rest of a map
+below the level 2 entry (`mapBelow`) and the write plans. They are the theorems that the target
+`page-tables` has for the same code, over the types of `KrepiGen.Vm`.
 -/
 
 @[expose] public section
@@ -337,7 +338,7 @@ unchanged. -/
 
 /-! ## The set of a process
 
-The type of `t` comes from `lowerOf`: written here, its literal would hide in a private constant. -/
+`t` takes its type from `lowerOf`: it is a `LowerTables`. -/
 
 /-- `Tables::lookup_page` of the 32 lower tables of a process. -/
 theorem lower_lookup_page (t) (va base : U64) (bits : U8) :

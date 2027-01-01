@@ -12,10 +12,10 @@ import Mathlib.Util.CountHeartbeats
 
 The functions of `vm/checks.rs` that read the table set, for a set that stands for the space of a
 process: the leaf of a page (`leaf_of_spec`), whether an operation has work at it
-(`has_work_eq`), and the two walks over the pages of a range, upwards to the next page with work
-(`find_spec`) and downwards over all of them (`all_committed_spec`), against `Space.next`. Then
-the slot of a page and the count of the tables that a commit needs (`slot_of_spec`,
-`missing_tables_spec`).
+(`has_work_eq`), the pages with the plan of one in flight (`planned_spec`), and the two walks over
+the pages of a range, upwards to the next page with work (`find_spec`) and downwards over all of
+them (`all_committed_spec`), against `Space.next`. Then the slot of a page and the count of the
+tables that a commit needs (`slot_of_spec`, `missing_tables_spec`).
 -/
 
 @[expose] public section

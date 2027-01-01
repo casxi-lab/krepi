@@ -14,7 +14,8 @@ import Mathlib.Util.CountHeartbeats
 
 - `write_settled_cases` and `acknowledge_acknowledge_cases`: the two functions on every path, by the
   results of the functions that they call, with any buffer and any record of `check`; the refusals
-  of these paths as equations are `write_settled_unstaged` to `acknowledge_acknowledge_refused`;
+  of these paths as equations are `write_settled_unstaged` to `acknowledge_acknowledge_refused`, and
+  `stage_full` shows that a full buffer leads to the first of them;
 - `write_settled_ready`, `return_frame_ready`: what the write-back, the next plan and the return of
   the frame give for a record of `check` that is `Ready`;
 - `acknowledge_acknowledge_spec`: the step of `State.acknowledge`, or its refusal;
@@ -111,9 +112,9 @@ theorem write_settled_cases {slot : U32} {links : Std.Array U32 4#usize}
             bind_ok, uncurry_apply_pair, branch_ok]
           exact spec_of_eq rfl ⟨inPlace_seq i1 (inPlace_then i2 i4), h⟩
 
-/-- `acknowledge.acknowledge`, for a fact `R` of its results: a refusal of the checks or of the
-write-back empties the buffer and keeps the rows and the pool, which else are those of `write_row`
-and of `return_frame`. -/
+/-- `acknowledge.acknowledge`, for a fact `R` of its results: a refusal of `check` or of
+`write_settled` empties the buffer and keeps the rows and the pool, which else are those of
+`write_row` and of `return_frame`. -/
 theorem acknowledge_acknowledge_cases
     {R : core.result.Result vm.Step vm.Error → objects.ObjectTable → vm.Regions → Slice vm.Row →
       LowerTables → vm.Pool → objects.WriteSet → objects.Audit → Prop}
@@ -216,7 +217,8 @@ theorem write_settled_unplanned {links : Std.Array U32 4#usize}
     (branch_ok ()) (bind_of_eq h3 (bind_of_eq (branch_err e) (bind_of_eq (from_residual_err e)
       rfl)))))))⟩
 
-/-- `write_settled` when the write-back is refused: that error, behind the next plan. -/
+/-- `write_settled` for an error of the commit, behind the next plan: that error. No call takes this
+arm, since `commit` refuses at an armed point alone, and this is `FaultPoint::NONE`. -/
 theorem write_settled_uncommitted {links : Std.Array U32 4#usize} {x : objects.ObjectError}
     (h0 : vm.operations.links_of d.link d.region d.outcome = ok links)
     (h1 : vm.operations.stage t buffer slot links = ok (.Ok (), t₁, b₁, ws₁))

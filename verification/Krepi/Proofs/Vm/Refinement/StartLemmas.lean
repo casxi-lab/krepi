@@ -10,9 +10,9 @@ import Mathlib.Util.CountHeartbeats
 # VM: the start of an operation
 
 `operations.start` writes the VM head with the cursor of an operation and gives its first plan:
-`start_cases` for any cursor whose plan is given, and `start_spec` for the cursor of an operation
-that the specification starts, the whole success of a `decommit` and of an `mprotect`.
-`operations_start_refused` has the write-back that is refused, with any buffer.
+`start_cases` for any cursor, by the result of `operations.plan`, and `start_spec` for the cursor of
+an operation that the specification starts, the whole success of a `decommit` and of an `mprotect`
+that changes a page. `operations_start_refused` has the write-back that is refused, with any buffer.
 -/
 
 @[expose] public section
@@ -87,8 +87,8 @@ theorem start_cases (hU : Usize64) (audit : objects.Audit) (point : objects.Faul
     exact ⟨⟨⟨k.emptied, inPlace_handed k.in_place, k.counts_eq, k.entries_eq, k.audit_eq⟩,
       hs⟩, nofun, fun _ => ⟨rfl, ht, rfl, rfl⟩⟩
 
-/-- `start` of the operation that gives the process the cursor `cu`, in a state where no commit is
-in progress: at a point that is not armed it has the step and the state of the specification. -/
+/-- `start` of the operation that gives the process the cursor `cu`, when no commit is in progress
+in its slot: at a point that is not armed it has the step and the state of the specification. -/
 theorem start_spec (hU : Usize64) {s : State} {i : Nat} {cu : Cursor} (audit : objects.Audit)
     (point : objects.FaultPoint) (hH : HeadRepr regions rows s i)
     (h0 : WriteSetRepr buffer .empty) (hi : process.slot.val = i) (hl : i < s.spaces.length)

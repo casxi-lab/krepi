@@ -12,11 +12,11 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # VM: the checks of an acknowledgement
 
-`acknowledge_check_spec` fixes what `check` gives on every path (`CheckGives`). The rest is about a
-state that keeps the invariants, with a plan in flight: for each of the cursors `check` succeeds
-with a record from which the later parts of the entry lead to the state and to the step of the
-specification (`Settles`, by `Ready`). The cases are those of `State.acknowledge`; those that
-return no frame share `settles_moved`, and a page less in a row is `settles_less`, or
+`acknowledge_check_spec` fixes what `check` gives on every path on which it returns (`CheckGives`).
+The rest is about a state that keeps the invariants, with a plan in flight: for each of the cursors
+`check` succeeds with a record from which the later parts of the entry lead to the state and to the
+step of the specification (`Settles`, by `Ready`). The cases are those of `State.acknowledge`; those
+that return no frame share `settles_moved`, and a page less in a row is `settles_less`, or
 `settles_released` when its region leaves the table. `acknowledge_settles` puts them together.
 -/
 
@@ -160,7 +160,8 @@ def FrameGiven (pool : vm.Pool) (executed : vm.Cursor) (b : Option vm.acknowledg
   ∃ w, (∀ a, zeroedFrame executed = some a → vm.pool.Pool.kind pool a = ok w) ∧
     returnedOf w (zeroedFrame executed) = .Ok b
 
-/-- The end of an operation that keeps the region, or of a step of one. -/
+/-- The end of an operation that keeps the region, or of a step of a release or of a revocation,
+after which the same call is made again. -/
 abbrev Ends (outcome : vm.checks.Outcome) (last : Step) : Prop :=
   (outcome = .Done ∧ last = .done) ∨ (outcome = .Stopped ∧ last = .again)
 

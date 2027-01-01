@@ -14,8 +14,9 @@ functions:
   takes a body past a check;
 - `eq_ok_of_spec`, the equation that a triple gives, the accesses of an array and of a slice as
   equations, and the offset of an address in its page (`and_4095`);
-- the constants of the module `vm`, with `TABLES_PER_SPACE` of `address_space` and
-  `WRITE_SET_CAPACITY` of `objects`, as literals;
+- the constants of the module `vm` but `Row::EMPTY`, with `TABLES_PER_SPACE` of `address_space` and
+  `WRITE_SET_CAPACITY` of `objects`, as literals, and that the point `FaultPoint::NONE` of `objects`
+  is not armed;
 - the backward functions that the translation gives an entry for the object table and the page
   pool that it borrows: `InPlace` and `PoolInPlace` of a function that does not hand its borrow on,
   of one that does, and of two functions in a row; and `PoolInPlace` of a function that is given

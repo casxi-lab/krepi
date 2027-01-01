@@ -13,7 +13,8 @@ import Mathlib.Util.CountHeartbeats
 # VM: `decommit`
 
 - `checks_decommit_spec`: the checks of a `decommit` refuse what `State.decommit` refuses, in its
-  order, and otherwise give the cursor that it starts with (`Begun`);
+  order, and otherwise give the cursor that it starts with (`Begun`); `checks_decommit_none`, for
+  the result without a page, which `all_committed` never gives there;
 - `operations_decommit_spec`: the operation at any fault-injection point (`Written`), and
   `operations_decommit_refused`, with any buffer, when its write-back is refused;
 - `decommit_refines`: the statement `Decommit`.
@@ -193,8 +194,8 @@ theorem Located.bounds {w : vm.Work} {x : Region}
 
 /-! ## The tables of the process -/
 
-/-- The table set of a call whose reference resolves and that finds no plan in flight, and that
-the process has its tables. -/
+/-- The table set of a call whose reference resolves and that finds no plan in flight stands for the
+space of the process, whose tables have not been reset. -/
 theorem given_at (hi : (refOf process).slot.toNat = i) (c : s.resolve (refOf process) = .ok i)
     (hc : (s.spaceAt i).head.cursor = none)
     (hG : TablesGiven tables base bits s (refOf process)) :
@@ -246,8 +247,8 @@ theorem work_of_found {P : Pool} {x : Space} {q : Leaf → Bool} {region a b : N
 
 /-! ## The start of an operation -/
 
-/-- The end of a call whose first page is `o`: without one the result `e`, otherwise the cursor
-`cu` of the page with its plan, which an armed fault-injection point refuses. -/
+/-- The end of a call by its first page: without one the result `e`, otherwise the cursor `cu` of
+the page with its plan, which an armed fault-injection point refuses. -/
 def startAt (s : State) (i : Nat) (armed : Bool) (e : Except Krepi.Spec.Vm.Error (State × Step))
     (cu : Work → Cursor) : Option Work → Except Krepi.Spec.Vm.Error (State × Step)
   | none => e

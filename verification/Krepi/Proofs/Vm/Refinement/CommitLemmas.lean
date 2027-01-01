@@ -282,8 +282,9 @@ theorem free_read (hP : PoolRepr pool s.pool) (c : 1 ≤ pages.val) :
 
 /-! ## What the checks give -/
 
-/-- What the checks give last, in the row of the region `x`: its count, the slots of the range and
-the cursor of the first page with the frame `top`. -/
+/-- What the checks give last, for the region `x` of the row: its count with the pages of the call,
+the slots that have a table with those of the range, and the pages of the cursor, with the first in
+flight and the frame `top`. -/
 theorem commit_row {w : vm.Work} {x : Region} {row : vm.Row} {first last : Usize} {top : Nat}
     (h : s.Holds) (ho : s.occupied i = true) (hl : i < s.spaces.length)
     (hH : HeadRepr regions rows s i) (hP : PoolRepr pool s.pool)

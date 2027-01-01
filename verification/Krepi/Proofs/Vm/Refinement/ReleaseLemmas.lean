@@ -14,7 +14,8 @@ import Mathlib.Util.CountHeartbeats
 # VM: `release`
 
 - `checks_release_spec`: the checks of a step of a release refuse what the specification refuses,
-  and otherwise give the row, the cursor and the outcome of the step (`Begins`);
+  and otherwise give the row and the outcome of the step, with the cursor of a plan and the set of
+  the rows in use after a release that is complete (`Begins`);
 - `operations_release_spec`: the operation at any fault point; `operations_release_refused`, with
   any buffer, when its write-back is refused, and `operations_release_done`, for the outcome that
   its checks never give;
@@ -87,7 +88,9 @@ theorem checkStarting_eq {h : Regions} (hl : Rows h.regions) (a : UInt64) :
       have hx := ((regionAt_eq_some hl).1 (show h.regionAt a.toNat = some x from e)).1
       exact nomatch k.symm.trans ((startingAt_eq_some hl).2 ⟨hx, hs⟩)
 
-/-- What the checks of a release give for the region `x` of the process, whose row is `found`. -/
+/-- What the checks of a release give for the region `x` of the process, whose row is `found`.
+Nothing is said of the cursor without a plan in flight, nor of the set of the rows in use when the
+region is not released: the operation does not read them then. -/
 structure Begins (regions : vm.Regions) (rows : Slice vm.Row) (s : State) (i : Nat) (address : U64)
     (c : vm.checks.ReleaseStep) (x : Region) (found : vm.Row) : Prop where
   mem : x ∈ (s.spaceAt i).head.regions
@@ -416,7 +419,7 @@ def Released (regions regions' : vm.Regions) (rows rows' : Slice vm.Row)
       Staged buffer buffer' 0 keys ∧
         RowsKept i regions regions' rows rows' (s'.spaceAt i).head keys
 
-/-- The links whose rows `operations.release` stages for the result `c` of its checks. -/
+/-- The links whose items `operations.release` stages for the result `c` of its checks. -/
 def ReleaseLinks (c : vm.checks.ReleaseStep) (v : Std.Array U32 4#usize) : Prop :=
   match c.outcome with
   | .Stopped => v = Array.make 4#usize [c.link, c.link, c.link, c.link]
@@ -517,7 +520,7 @@ theorem operations_release_spec (hU : Usize64) {buffer : objects.WriteSet} (audi
       s.release (refOf process) (word64 address) point.armed = .error .injectedFault := by
     simp only [hp, State.release, h1, h2, h3, h4, Bind.bind, Except.bind]
     rfl
-  -- what a step whose write-back is `s.changeSpace i f` leaves of the tables
+  -- the object table after a step that changes the space of the process alone
   have table {f : Space → Space} {t' : objects.ObjectTable} (k : tableOf t' = tableOf t₁) :
       tableOf t' = (s.changeSpace i f).kernel.table := k.trans hT
   have idle : ∀ w, (s.spaceAt i).head.cursor ≠ some (.commit w) := fun w o =>

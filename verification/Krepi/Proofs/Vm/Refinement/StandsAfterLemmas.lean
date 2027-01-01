@@ -20,6 +20,9 @@ of the code need it, and in `represents_acknowledged` the same of the table set 
 - `represents_changeSpace`, `represents_commit`, `represents_acknowledged`: the set stands for the
   space after each entry; for an acknowledgement it is the set with the plan executed;
 - `plan_given`, `plan_applied`: a plan in flight is one that the table set gives.
+
+`plan_applied` says for the entries of the code what `plansApply` of `Krepi.Proofs.Vm.AlignPages`
+says. No proof module imports that one, so the lemmas that both need are proved here again.
 -/
 
 @[expose] public section
@@ -141,7 +144,7 @@ theorem represents_changeSpace {f : Space → Space} (H : Represents T base bits
   exact ⟨ho, reset.trans hx, stands_congr S rfl rfl leaves slots tables fun k q =>
     absurd q (not_mapping hc k)⟩
 
-/-- A charge or a credit does not change whether a slot holds a process. -/
+/-- A slot that holds a process still holds one after a charge or a credit. -/
 private theorem occupied_counted (h : s.Holds) {c : CountedItem} {n : UInt64} {d : Direction}
     (e : s.kernel.count p c n d false = .ok kernel) (ho : s.occupied i = true)
     (hk : s'.kernel = kernel) : s'.occupied i = true := by
@@ -228,7 +231,8 @@ private theorem commit_page (h : s.Holds) (ho : s.occupied i = true)
   rw [show w.stop - w.page = w.stop - w.page - 1 + 1 by omega]
   exact List.mem_cons_self
 
-/-- The table set gives the plan of the cursor, before the acknowledgement. -/
+/-- The table set gives the plan of the cursor, before the acknowledgement. A zero plan concerns no
+table. -/
 theorem plan_given (h : s.Holds) (H : Represents T base bits s i) {cu : Cursor}
     (hc : (s.spaceAt i).head.cursor = some cu) : match cu.plan with
       | .map a f k => a < 2 ^ 64 ∧ ∃ T' plan,

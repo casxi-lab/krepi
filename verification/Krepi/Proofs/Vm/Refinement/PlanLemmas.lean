@@ -10,10 +10,12 @@ import Mathlib.Util.CountHeartbeats
 # VM: the plan in flight
 
 The functions of `vm/operations.rs` that build the plan of a cursor. `map_spec` and `unmap_spec` say
-what they give for any table set, by the operation of the page tables that they call, and
-`unmap_or_zero_eq` that it is the zero plan of the frame or the plan of `operations.unmap`.
-`plan_zero` and `plan_ready` are about `operations.plan`: the plan of a cursor of a state that keeps
-the invariants is there, and the step is that of the specification.
+what `operations.map` and `operations.unmap` give for any table set, by the operation of the page
+tables that they call, and `unmap_or_zero_eq` that `operations.unmap_or_zero` gives the zero plan of
+the frame or what `operations.unmap` gives. The others are about `operations.plan`: without a cursor
+there is no plan (`plan_none`), a zero plan concerns no table (`plan_zero`), and for the cursor of a
+state that keeps the invariants, with a table set that stands for the space, the plan is there and
+the step is that of the specification (`plan_ready`).
 -/
 
 @[expose] public section

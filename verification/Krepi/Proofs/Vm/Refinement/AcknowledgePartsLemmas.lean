@@ -9,11 +9,12 @@ import Mathlib.Util.CountHeartbeats
 # VM: the parts of an acknowledgement
 
 The functions of `vm/acknowledge.rs` below `check`, `write_settled` and `acknowledge`, each on every
-path, but for `credit`, whose theorems are in `StageLemmas`. What the code decides without a write
-is a function of its values: `zeroedRow`, `zeroedFrame`, `endingOf`, `returnedOf`. The next cursor
-is `Follows`, by the results of the functions that read the table set and the chain. The functions
-that write (`write_row`, `return_frame`) are related to the function of the rows or of the pool
-that they call.
+path on which it returns, but for `credit`, whose theorems are in `StageLemmas`. What the code
+decides without a write is a function of its values: `zeroedRow`, `zeroedFrame`, `endingOf`,
+`returnedOf`. The next cursor is `Follows`, by the results of the functions that read the table set
+and the chain. Of the functions that write, `write_row` does nothing for the link of no row, writes
+the row of a region that stays, and is `leave` for one that is released; `return_frame` is
+`give_back`, or nothing without a frame.
 -/
 
 @[expose] public section

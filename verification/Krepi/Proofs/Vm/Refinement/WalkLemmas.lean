@@ -7,10 +7,11 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # VM: the encodings and the walk of a table set
 
-The functions of `page_tables` that the entries of `vm` reach, each against its function of
-`Krepi.Spec.PageTables`: the descriptors, the indices of an address, the walk to the level 2
-entry, the checks of an entry and the record of the tables in use. They are the theorems that
-the target `page-tables` has for the same code, over the types of `KrepiGen.Vm`.
+The functions of `page_tables` that the entries of `vm` reach, but for those of `WriteLemmas`: the
+descriptors, the indices of an address, the walk to the level 2 entry, the checks of an entry and
+the record of the tables in use. Each is stated against its function of `Krepi.Spec.PageTables`, or
+by its value where that has none (`in_use_spec`, `child_index_spec`, `free_tables_spec`). They are
+the theorems that the target `page-tables` has for the same code, over the types of `KrepiGen.Vm`.
 -/
 
 @[expose] public section
