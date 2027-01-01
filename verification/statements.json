@@ -9708,7 +9708,7 @@
       "name": "Krepi.SpecProperties.Lifecycle.DestructionCompletes",
       "theorem": "Krepi.Proofs.Lifecycle.Properties.destructionCompletes",
       "module": "Krepi.Proofs.Lifecycle.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.ChildrenInOrder",
@@ -9720,7 +9720,7 @@
       "name": "Krepi.SpecProperties.Lifecycle.ReclaimInOrder",
       "theorem": "Krepi.Proofs.Lifecycle.Properties.reclaimInOrder",
       "module": "Krepi.Proofs.Lifecycle.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.WritesWithin",
