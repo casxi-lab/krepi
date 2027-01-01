@@ -20,39 +20,38 @@ properties of single calls, `RunLemmas` and `ClearLemmas`, for the runs, and
 `CompleteLemmas`, for the long operations, hold the proofs. No proof module
 imports this one; lemmas that several proof modules share are in modules of
 their own that hold no registered theorem. Mathlib is imported so that the gate
-counts the heartbeats of each theorem. No feature document covers the component,
-so the theorems name no feature ID.
+counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Vm.Properties
 
 open Krepi.SpecProperties.Vm
 
-/-- Proves `ReservePlaces`. -/
+/-- Proves `ReservePlaces`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reservePlaces : ReservePlaces :=
   CallLemmas.reserve_places
 
-/-- Proves `CommitMapsZeroPages`. -/
+/-- Proves `CommitMapsZeroPages`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitMapsZeroPages : CommitMapsZeroPages :=
   RunLemmas.commit_maps_zero_pages
 
-/-- Proves `RangesChangeAsAsked`. -/
+/-- Proves `RangesChangeAsAsked`. Feature: `krepi.kernel.private-memory`. -/
 public theorem rangesChangeAsAsked : RangesChangeAsAsked :=
   ClearLemmas.ranges_change_as_asked
 
-/-- Proves `FramesReturnZeroed`. -/
+/-- Proves `FramesReturnZeroed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem framesReturnZeroed : FramesReturnZeroed :=
   CallLemmas.frames_return_zeroed
 
-/-- Proves `NeverExecutable`. -/
+/-- Proves `NeverExecutable`. Feature: `krepi.kernel.private-memory`. -/
 public theorem neverExecutable : NeverExecutable :=
   CallLemmas.never_executable
 
-/-- Proves `LongOperationsComplete`. -/
+/-- Proves `LongOperationsComplete`. Feature: `krepi.kernel.private-memory`. -/
 public theorem longOperationsComplete : LongOperationsComplete :=
   CompleteLemmas.long_operations_complete
 
-/-- Proves `WritesWithin`. -/
+/-- Proves `WritesWithin`. Feature: `krepi.kernel.private-memory`. -/
 public theorem writesWithin : WritesWithin :=
   CallLemmas.writes_within
 

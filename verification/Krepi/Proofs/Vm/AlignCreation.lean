@@ -16,8 +16,7 @@ of its plans.
 Every theorem here is proved, from `CreationLemmas`. No proof module imports
 this one; lemmas that several proof modules share are in modules of their own
 that hold no registered theorem. Mathlib is imported so that the gate counts
-the heartbeats of each theorem. No feature document covers the component, so
-the theorems name no feature ID.
+the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Vm.AlignCreation
@@ -25,7 +24,7 @@ namespace Krepi.Proofs.Vm.AlignCreation
 open Krepi.SpecProperties.Vm
 open Krepi.Proofs.Vm.CreationLemmas
 
-/-- Proves `TakesMatchCreation`. -/
+/-- Proves `TakesMatchCreation`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takesMatchCreation : TakesMatchCreation := by
   refine ⟨fun _ _ _ _ _ _ h e => spawn_awaits h e, fun c c' _ _ _ _ _ _ e => ?_⟩
   obtain ⟨staged, hs, hn, hc⟩ := commit_counts e
@@ -37,7 +36,7 @@ public theorem takesMatchCreation : TakesMatchCreation := by
   rw [hc, ← hf]
   exact (congrArg List.length e3).trans List.length_drop
 
-/-- Proves `PrivatePagesInOrder`. -/
+/-- Proves `PrivatePagesInOrder`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem privatePagesInOrder : PrivatePagesInOrder := by
   refine fun s h => ⟨fun _ _ _ _ hq => next_of_chain h hq, fun _ hn => next_eq_none hn,
     fun i plan limits hl => commitPlans_named (fun k => ?_) plan limits hl⟩

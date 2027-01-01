@@ -24,8 +24,7 @@ process do to a table set that stands for a space
 (`Krepi.Proofs.Vm.StandsLemmas`) and from what each step writes. No proof
 module imports this one; lemmas that several proof modules share go into
 modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+that the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Vm.AlignPages
@@ -94,7 +93,7 @@ private theorem unmap_plan (h : s.Holds) (e : s.resolve p = .ok i)
   rw [spaceAt_self hl]
   exact ⟨ho, hx, hk _ rfl rfl rfl fun j hj => absurd hj (not_mapping hc j)⟩
 
-/-- Proves `PlansApply`. -/
+/-- Proves `PlansApply`. Feature: `krepi.kernel.private-memory`. -/
 public theorem plansApply : PlansApply := by
   intro s s' p step T base bits h H e
   obtain ⟨i, cu, hi, hc⟩ := acknowledge_cursor e
@@ -271,7 +270,7 @@ private theorem call_keeps {c : Call} (h : s.Holds) (H : Represents T base bits 
   · rw [represents_iff, (others i li hi).1]
     exact ⟨ho', hx, stands_congr S hb hf rfl rfl rfl fun _ => id⟩
 
-/-- Proves `OthersKeepTables`. -/
+/-- Proves `OthersKeepTables`. Feature: `krepi.kernel.private-memory`. -/
 public theorem othersKeepTables : OthersKeepTables := by
   intro s s' i base bits h
   refine ⟨fun T H => ⟨fun c hp e hn => call_keeps h H hp e hn, fun o e hw => ?_⟩,
@@ -286,7 +285,7 @@ public theorem othersKeepTables : OthersKeepTables := by
 
 /-! ## The lookup -/
 
-/-- Proves `LookupMatchesLeaves`. -/
+/-- Proves `LookupMatchesLeaves`. Feature: `krepi.kernel.private-memory`. -/
 public theorem lookupMatchesLeaves : LookupMatchesLeaves := by
   intro s i T base bits h H q hq
   obtain ⟨ho, -, S⟩ := represents_iff.1 H
