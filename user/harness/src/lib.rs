@@ -535,8 +535,9 @@ mod bare {
     /// the class `class`, with the capabilities to it in `slot` and the one after it, the
     /// `budgets` of the three classes, and `grants`, the arguments of each `spawn_grant`.
     pub fn spawn(role: u64, slot: u64, class: u64, budgets: [u64; 3], grants: &[[u64; 5]]) {
-        // SAFETY: the kernel maps the bundle, from its directory, for reads at EL0, with
-        // the bytes that its header gives, and nothing writes it.
+        // SAFETY: the window is not at 0. The kernel maps the bundle there, from its
+        // directory, for reads at EL0, with the bytes that its header gives, which are then
+        // at most `isize::MAX`, and nothing writes it.
         let bundle = unsafe {
             let header = mapped(BUNDLE_WINDOW, HEADER_BYTES);
             mapped(BUNDLE_WINDOW, le64(header, 24))

@@ -474,7 +474,8 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
         periods.enter(number, interrupt, cpu::virtual_counter(), deadline)
     });
     let entries = ENTRIES[thread].fetch_add(svc, Ordering::Relaxed) + svc;
-    // `state` adds the CPU to the root's address space, so it runs only when asked.
+    // At an entry of a child this `state` adds the CPU to the root's address space, so it
+    // runs only when asked.
     let failed = u64::from(svc == 1 && asks && !state(kernel, process, ttbr0));
     if exception == Some(Exception::Breakpoint) && esr & 0xffff == LAST_FAULT {
         check_stack();

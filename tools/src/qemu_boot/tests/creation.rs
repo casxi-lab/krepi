@@ -71,8 +71,8 @@ fn judged(name: &str, records: &[String]) -> Vec<String> {
 }
 
 /// A good run of the case `image`, which has one, with the self-checks `names`
-/// passes; without any one record it fails; and a self-check that reports a failure in
-/// one of the bits `bits` fails its own check alone.
+/// passes; without any one record, or with one more at any place, it fails; and a
+/// self-check that reports a failure in one of the bits `bits` fails its own check alone.
 pub(super) fn each_is_required(image: &str, names: &[&str], bits: [u32; 2]) {
     let good = records(names, 0, 0);
     assert_eq!(judged(image, &good), Vec::<String>::new());
@@ -80,6 +80,11 @@ pub(super) fn each_is_required(image: &str, names: &[&str], bits: [u32; 2]) {
         let mut missing = good.clone();
         missing.remove(at);
         assert!(!judged(image, &missing).is_empty(), "without {at}");
+    }
+    for at in 0..=good.len() {
+        let mut more = good.clone();
+        more.insert(at, good[2].clone());
+        assert!(!judged(image, &more).is_empty(), "with one more at {at}");
     }
     for (at, name) in names.iter().enumerate() {
         for bit in bits {
