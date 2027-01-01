@@ -162,7 +162,7 @@ theorem region_read (h : s.Holds) (ho : s.occupied i = true) (hl : i < s.spaces.
     cases o with
     | Err e => exact False.elim k
     | Ok w =>
-      obtain ⟨k1, k2, k3⟩ := k
+      obtain ⟨k1, k2, k3, -⟩ := k
       have hx := ((checkRegion_ok hW (checkRange_ok.1 c).1).1 hx).1
       obtain ⟨h0, -, row, hr, hf⟩ := inRow_row hH.2.rows_eq hW hx k1
       obtain ⟨n, e1, v⟩ := spec_iff.1 (index_spec w.row h0)

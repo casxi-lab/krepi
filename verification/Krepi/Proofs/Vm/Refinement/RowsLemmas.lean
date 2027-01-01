@@ -644,8 +644,7 @@ theorem join_spec {link : U32} {g : vm.Row} {x : Region} {r₁ : vm.Regions}
 /-! ## A region leaves the table -/
 
 /-- `leave`: the region of the row of `link` leaves the table. The caller has taken the row out of
-the set of the rows in use, and `g` has the links of the row. Nothing is said of what the row then
-holds. -/
+the set of the rows in use, and `g` has the links of the row, which is then the empty row. -/
 theorem leave_spec {link : U32} {row g : vm.Row} {r₁ : vm.Regions} (hR : RowsRepr r rows l)
     (hl : Rows l) (hrow : rowAt rows link.val = some row)
     (hb : bitAt r.used (link.val - 1) = true) (hp : g.previous = row.previous)
@@ -654,7 +653,7 @@ theorem leave_spec {link : U32} {row g : vm.Row} {r₁ : vm.Regions} (hR : RowsR
     vm.regions.leave r₁ rows link g ⦃ r' rows' =>
       r' = { r₁ with first := r'.first } ∧
       RowsRepr r' rows' (l.filter (·.start != row.start.val)) ∧
-      rows'.val.length = rows.val.length ∧
+      rows'.val.length = rows.val.length ∧ rowAt rows' link.val = some vm.regions.Row.EMPTY ∧
       (∀ i k, itemKey i (k + 1) ∉ borderKeys i rows link.val →
         rows'.val[k]? = rows.val[k]?) ∧
       (∀ y ∈ l, y.start ≠ row.start.val → ∀ m, InRow r rows y.start m →
@@ -691,7 +690,7 @@ theorem leave_spec {link : U32} {row g : vm.Row} {r₁ : vm.Regions} (hR : RowsR
     ⟨(hw.row (hin e he)).2.1, hne e he⟩
   rw [← hp0] at hp'
   rw [← hn0] at hn'
-  obtain ⟨⟨r', rows'⟩, e, a1, a2, -, a4⟩ :=
+  obtain ⟨⟨r', rows'⟩, e, a1, a2, a3, a4⟩ :=
     spec_iff.1 (splice_spec (r := r₁) hk hp' hn' vm.regions.Row.EMPTY g.next g.previous)
   have hu' : r'.used = r₁.used := by rw [a1]
   have hw' : Walked r' rows' (a ++ [] ++ b) := by
@@ -739,7 +738,7 @@ theorem leave_spec {link : U32} {row g : vm.Row} {r₁ : vm.Regions} (hR : RowsR
       · exact absurd hs hy
       · exact List.mem_append_right _ he
   refine spec_iff.2 ⟨(r', rows'), by rw [vm.regions.leave]; exact e, by rw [a1],
-    rowsRepr_iff.2 ⟨_, hf.symm, hw'⟩, a2, others, fun y _ => place y, fun i h hh =>
+    rowsRepr_iff.2 ⟨_, hf.symm, hw'⟩, a2, a3, others, fun y _ => place y, fun i h hh =>
     ⟨a2, others i, fun o => absurd (head_mem i _) o, fun y hy => place y ?_⟩⟩
   rw [hh] at hy
   exact bne_iff_ne.1 (List.mem_filter.1 hy).2

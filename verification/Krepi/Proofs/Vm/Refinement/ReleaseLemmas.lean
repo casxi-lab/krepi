@@ -651,7 +651,7 @@ theorem operations_release_spec (hU : Usize64) {buffer : objects.WriteSet} (audi
       obtain ⟨d1, d2, d3, d4, d5, -, -, d8⟩ := ended_eq (begun x) (marked x (s.spaceAt i))
       have H' := represents_changeSpace (f := fun y => ended (begun x) (marked x y)) H hl idle
         d5 d3 d2 d4
-      obtain ⟨⟨regions', rows'⟩, e5, l1, l2, l3, -, -, l6⟩ := spec_iff.1
+      obtain ⟨⟨regions', rows'⟩, e5, l1, l2, l3, -, -, -, l6⟩ := spec_iff.1
         (leave_spec (r₁ := { regions with used }) (g := region) hH.2.rows_eq hl' B.row B.used
           B.links.2.1 B.links.2.2 rfl hu)
       have same : ((marked x (s.spaceAt i)).head.regions.filter (·.start != (begun x).start)) =

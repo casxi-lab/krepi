@@ -471,7 +471,7 @@ theorem settles_released {b : vm.acknowledge.Returned} {link : U32} {row g : vm.
   have out : endingOf regions.cursor .None g = .Released := hd
   obtain ⟨used, hu, bits'⟩ := spec_iff.1 (used_after_spec regions.used hk.1
     (Nat.le_trans hk.2 (Nat.le_trans (Nat.le_of_eq hH.1) (rows_le h))) .Released)
-  obtain ⟨⟨regions', rows'⟩, hw, b1, b2, b3, -, -, b4⟩ := spec_iff.1 (leave_spec
+  obtain ⟨⟨regions', rows'⟩, hw, b1, b2, b3, -, -, -, b4⟩ := spec_iff.1 (leave_spec
     (r₁ := { regions with used := used, cursor := .None }) hH.2.rows_eq hl L.found L.used
     L.links.2.1 L.links.2.2 rfl bits')
   rw [hv] at b2 b4
