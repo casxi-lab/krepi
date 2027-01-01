@@ -1,5 +1,6 @@
 //! The calls between processes: the two registers that encode the transfer of a
-//! `call`, whether an endpoint is served, and the `close` of a reply capability.
+//! `call`, whether an endpoint is served, an endpoint in a wait set, and the `close` of a
+//! reply capability.
 //!
 //! Feature: krepi.kernel.dispatch
 //!
@@ -14,9 +15,10 @@ use crate::lifecycle::states;
 use crate::objects::Pool;
 use std::vec::Vec;
 
-/// The rights to send and to grant, each by the value of its bit, and the bit of a
-/// move in `rights_and_mode`.
+/// The rights to send, to receive and to grant, each by the value of its bit, and the bit
+/// of a move in `rights_and_mode`.
 const SEND: u64 = 1;
+const RECEIVES: u64 = 2;
 const GRANT: u64 = 4;
 const MOVE: u64 = 1 << 32;
 
@@ -159,6 +161,40 @@ fn a_stale_binding_is_not_served_by_the_next_thread_of_its_slot() {
     bench.refuses(client.slot, CALL, &[handle(1), 1, 2, 300, 0, 0], 13);
     bench.makes(client.slot, CALL, &[handle(2), 1, 2, 300, 0, 0], 7);
     assert!(!bench.fixture.root.calls.ipc.is_quiet(live));
+}
+
+/// An endpoint joins the wait set of its bound thread, and of no other, which is refused
+/// though its capability has the right to receive. While a call is queued on the endpoint,
+/// a wait on the wait set ends at once with its position, as often as it is made: it takes
+/// no call, and the receive after it does. Without one the wait blocks, and the next call
+/// ends it with the same position.
+#[test]
+fn a_wait_set_reports_the_queued_call_of_an_endpoint_to_its_bound_thread() {
+    let (mut bench, [server, client]) = Bench::parties();
+    bench.endpoint(4, server);
+    bench.grant(4, RECEIVES, server.slot, 1);
+    bench.grant(4, SEND, client.slot, 1);
+    bench.makes(7, YIELD, &[], 0);
+    assert_eq!(bench.makes(0, WAIT_SET_ADD, &[1, handle(1)], 0), [0; 6]);
+    bench.makes(0, YIELD, &[], 1);
+    bench.makes(1, CALL, &[handle(1), 21, 22, 300, 0, 0], 7);
+    bench.refuses(7, WAIT_SET_ADD, &[1, handle(4)], 1);
+    bench.makes(7, YIELD, &[], 0);
+    let reported = [0, 1 << 1, 0, 0, 0, 0];
+    for _ in 0..2 {
+        assert_eq!(bench.makes(0, WAIT_SET_WAIT, &[300], 0), reported);
+    }
+    let got = bench.makes(0, RECEIVE, &[handle(1), 0, 2, 3], 0);
+    assert_eq!(got, [0, handle(2), 0, 21, 22, 0]);
+    assert_eq!(bench.makes(0, REPLY, &[handle(2), 31, 32], 0), [0; 6]);
+    bench.makes(0, WAIT_SET_WAIT, &[300], 7);
+    bench.makes(7, YIELD, &[], 1);
+    assert_eq!(bench.ready(), [7]);
+    bench.makes(1, CALL, &[handle(1), 23, 24, 300, 0, 0], 7);
+    assert_eq!(
+        (bench.results(0), bench.ready()),
+        (reported, Vec::from([0]))
+    );
 }
 
 /// The `close` of a live reply capability ends its call with `PEER_CLOSED`: in the same

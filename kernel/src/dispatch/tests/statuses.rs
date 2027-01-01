@@ -455,6 +455,7 @@ fn a_capability_under_revocation_is_revoked_for_every_operation() {
         bench.refuses(7, SIGNAL, &[notification, 1], 15);
         bench.refuses(7, WAIT, &[notification, 0], 15);
         bench.refuses(7, WAIT_SET_ADD, &[0, notification], 15);
+        bench.refuses(7, WAIT_SET_ADD, &[0, endpoint], 15);
         bench.refuses(7, CALL, &[endpoint, 1, 2, 0, 0, 0], 15);
         bench.refuses(7, RECEIVE, &[endpoint, 0, 8, 9], 15);
     }
