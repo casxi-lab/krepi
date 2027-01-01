@@ -18,11 +18,12 @@ import Mathlib.Util.CountHeartbeats
 - `Acts.trans`, `acts_of_sheds` and `fades_of_sheds` give the two relations for a step of several
   writes and for one that writes no thread, no wait, no ledger and no dispatch;
 - `Acts.nine` gives the nine invariants that read no wait, each from what the step does to slot `i`;
-- `Acts.wellFormed`, `Fades.threadsRemoved` and `Acts.swept` give the other three. `Fades.sweptAt`
+- `Acts.wellFormed`, `Acts.threadsRemoved` and `Acts.swept` give the other three. `Fades.sweptAt`
   is the last for one process: what a scan newly passes is `scanGone`, and everything else fades.
 
 **A step from sub-step 6a on.** `holds_of_late` gives the twelve together for a step of a dying
 process whose scans are over and that writes its progress, its address space and its pages alone.
+`holds_of_progress` and `holds_of_space` are two cases of it.
 
 **The acknowledgement.** `acknowledge_ok` lists its successes, `frame_ok` is the state after the
 return of a frame, and `acknowledge_holds` gives the twelve invariants.
@@ -232,18 +233,13 @@ theorem Acts.wellFormed (h : Acts s s' i) (hf : Fades s s') (hw : s.WellFormed)
   obtain ⟨hc, -, -, -, -, -, -, -, -, -, hv, -⟩ := SameRoles.reads h.roles
   have c : ∀ q, s'.table.capacity q = s.table.capacity q := congrFun hc
   obtain ⟨⟨l1, l2, l3, l4, l5, l6, l7, l8, l9, l10⟩, w2, w3, -, w5⟩ := hw
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun r hr => ?_, fun j hj ho => ?_,
-    fun k hk ho => ?_, fun k hk ho => ?_⟩
-  · exact (h.length.trans l1).trans (c _).symm
-  · exact (lengths.1.trans l2).trans (c _).symm
-  · exact (lengths.2.1.trans l3).trans (c _).symm
-  · exact (lengths.2.2.trans l4).trans (c _).symm
-  · exact ((congrArg List.length h.staged).trans l5).trans (c _).symm
-  · exact ((congrArg List.length h.roles.homes).trans l6).trans (c _).symm
-  · exact (hf.lengths.1.trans l7).trans (c _).symm
-  · exact (hf.lengths.2.1.trans l8).trans (c _).symm
-  · exact (hf.lengths.2.2.1.trans l9).trans (c _).symm
-  · exact (hf.lengths.2.2.2.trans l10).trans (c _).symm
+  refine ⟨⟨(h.length.trans l1).trans (c _).symm, (lengths.1.trans l2).trans (c _).symm,
+    (lengths.2.1.trans l3).trans (c _).symm, (lengths.2.2.trans l4).trans (c _).symm,
+    ((congrArg List.length h.staged).trans l5).trans (c _).symm,
+    ((congrArg List.length h.roles.homes).trans l6).trans (c _).symm,
+    (hf.lengths.1.trans l7).trans (c _).symm, (hf.lengths.2.1.trans l8).trans (c _).symm,
+    (hf.lengths.2.2.1.trans l9).trans (c _).symm, (hf.lengths.2.2.2.trans l10).trans (c _).symm⟩,
+    fun r hr => ?_, fun j hj ho => ?_, fun k hk ho => ?_, fun k hk ho => ?_⟩
   · obtain ⟨j, hj, rfl⟩ := mem_records.1 hr
     have hj' := w2 _ (mem_records.2 ⟨j, Nat.lt_of_lt_of_eq hj h.length, rfl⟩)
     rw [SameRoles.recordShaped h.roles]
@@ -303,19 +299,27 @@ theorem Fades.removed (h : Fades s s') (hl : s.endpoints.length = s.table.capaci
     have hm := List.contains_iff_mem.2 (h.queue k t (List.contains_iff_mem.1 e))
     exact absurd ((h8 k hk).2.symm.trans hm) (by simp)
 
-/-- **The threads of the processes that are not alive are still removed**, when those of the
-processes that the step ends are. -/
-theorem Fades.threadsRemoved (h : Fades s s') (hw : s.WellFormed) (hr : s.ThreadsRemoved)
-    (ended : ∀ t p, s.homeAt t = some p → s.alive p = true → s'.alive p = false →
-      s'.removed t = true) : s'.ThreadsRemoved := by
-  obtain ⟨hc, hh, -⟩ := SameRoles.reads h.roles
+/-- **The threads of the processes that are not alive are still removed**, when that of the process
+of slot `i` is, if the step ends the process. -/
+theorem Acts.threadsRemoved (h : Acts s s' i) (hf : Fades s s') (hw : s.WellFormed)
+    (hr : s.ThreadsRemoved)
+    (ended : (s.recordAt i).state = .alive → (s'.recordAt i).state ≠ .alive →
+      ∀ t, s.homeAt t = some (s.processRef i) → s'.removed t = true) : s'.ThreadsRemoved := by
+  obtain ⟨hc, hh, -, hv, -⟩ := SameRoles.reads h.roles
   intro t ht p hp ha
   rw [hc] at ht
   rw [hh] at hp
   cases hq : s.alive p with
-  | true => exact ended t p (Option.mem_def.1 hp) hq ha
+  | true =>
+    simp only [State.alive, Bool.and_eq_true, beq_iff_eq] at hq
+    simp only [State.alive, hv, hq.1, Bool.true_and, beq_eq_false_iff_ne] at ha
+    by_cases e : p.slot.toNat = i
+    · subst e
+      exact ended hq.2 ha t (by rw [(processRef_of_live hq.1).1]; exact hp)
+    · rw [h.records _ e] at ha
+      exact absurd hq.2 ha
   | false =>
-    exact Fades.removed h hw.1.2.2.2.2.2.2.2.2.1
+    exact Fades.removed hf hw.1.2.2.2.2.2.2.2.2.1
       (by simp only [State.schedulable, Option.mem_def.1 hp, Option.any_some, hq])
       (hr t ht p hp hq)
 
@@ -374,42 +378,33 @@ theorem Fades.gone (h : Fades s s')
       (s'.caps.state.view p k).filled = false) {n k : Nat} (hg : scanGone s i n k) :
     scanGone s' i n k := by
   obtain ⟨hc, -, ht, -, hp, hr, -⟩ := SameRoles.reads h.roles
+  have e : s'.processRef i = s.processRef i := congrFun hp i
   have owns : ∀ p q, s.owns p q k = false → s'.owns p q k = false := fun p q e => by
     refine Bool.eq_false_iff.2 fun e' => ?_
     simp only [State.owns, beq_iff_eq] at e'
     simp only [State.owns, h.owners q k _ e', beq_self_eq_true, Bool.true_eq_false] at e
   match n, hg with
   | 0, _ | 1, _ | _ + 6, _ => exact trivial
-  | 2, hg =>
-    intro hk
-    rw [hc] at hk
-    rw [hp]
-    exact owns _ _ (hg hk)
+  | 2, hg | 4, hg => exact fun hk => by rw [e]; exact owns _ _ (hg (by rwa [hc] at hk))
   | 3, hg =>
     intro hk ho t hm hb
     rw [hc] at hk
-    rw [hp, ht] at hm
+    rw [e, ht] at hm
     obtain ⟨h1, -, h2⟩ := h.bound k ho
     rw [h2, hr] at hb
     exact Fades.drained h ho (hg hk h1 t hm hb)
-  | 4, hg =>
-    intro hk
-    rw [hc] at hk
-    rw [hp]
-    exact owns _ _ (hg hk)
   | 5, hg =>
     intro hk
-    have hs : s'.caps.state.slots = s.caps.state.slots :=
-      congrArg (fun c : Objects.Capacities => c.record.capabilitySlots.toNat) h.roles.caps
-    rw [hs] at hk
-    rw [hp]
-    exact views _ _ (hg hk)
+    rw [e]
+    exact views _ _ (hg (Nat.lt_of_lt_of_eq hk
+      (congrArg (fun c : Objects.Capacities => c.record.capabilitySlots.toNat) h.roles.caps)))
 
 /-- A phase that is over has passed every slot. -/
 theorem passed_of_lt {r : Record} {n k : Nat} (h : n < r.stage) : r.passed n k = true := by
   simp only [Record.passed, h, decide_true, Bool.true_or]
 
-private theorem childless (hl : s.ChildrenLinked) (ho : s.occupied .process i = true)
+/-- A process without a first child owns no process. -/
+theorem childless (hl : s.ChildrenLinked) (ho : s.occupied .process i = true)
     (hf : (s.recordAt i).firstChild = none) :
     ∀ k < s.table.capacity .process, s.owns (s.processRef i) .process k = false := by
   intro k hk
@@ -573,15 +568,10 @@ theorem holds_of_late {u : State} {q p : Progress} (hs : s.Holds)
       ((u.setProgress i p).caps.state.view r k).filled = false := fun r k e =>
     (congrArg (fun x : State => (x.caps.state.view r k).filled) hu :).trans e
   refine ⟨Acts.wellFormed h hf k1 lengths (.inr ⟨ho, shaped⟩) fun k hk e => ?_, n2, n3, n4, n5,
-    Fades.threadsRemoved hf k1 k6 fun t r _ ha hna => ?_,
+    Acts.threadsRemoved h hf k1 k6 fun e => absurd (hd.symm.trans e) (by simp),
     Acts.swept h hf k7 n8 n4 n10 n12 views others fun _ => ?_, n8, n9, n10, n11, n12⟩
   · exact (congrArg (fun x : State => x.waits.notificationAt k) hu :).trans (k1.2.2.2.1 k hk
       ((congrArg Option.isSome (Sheds.same ht (hr .notification k)).1).symm.trans e))
-  · refine absurd (alive_of (s := u.setProgress i p) (s' := s)
-      (SameRoles.reads h.roles).2.2.2.1.symm (fun j => ?_) ha) (by simp [hna])
-    by_cases e : j = i
-    · subst e; exact fun e => absurd (hd.symm.trans e) (by simp)
-    · rw [h.records j e]; exact id
   · obtain ⟨g1, g6, -⟩ := k7 i hi ho
     have h6 : 6 ≤ (s.recordAt i).stage := by rw [g]; exact hq6
     refine Fades.sweptAt hf g1 ho n8 n4 n10 n12 views
@@ -590,6 +580,49 @@ theorem holds_of_late {u : State} {q p : Progress} (hs : s.Holds)
       (fun h9 => nine (by rw [← g']; exact h9)) fun h11 => ?_
     rw [g'] at h11
     cases p <;> simp [Progress.stage] at h11
+
+/-- `holds_of_late` for the progress alone, in a sub-step without a plan of the VM component. -/
+theorem holds_of_progress {q p : Progress} (hs : s.Holds) (ho : s.occupied .process i = true)
+    (hq : (s.recordAt i).progress = some q) (hq6 : 6 ≤ q.stage ∧ q.stage < 9)
+    (hp6 : 6 ≤ p.stage ∧ p.stage < 9) (hf : q ≠ .frames)
+    (same : decide (8 ≤ q.stage) = decide (8 ≤ p.stage)) : (s.setProgress i p).Holds := by
+  obtain ⟨-, k2, -, -, -, -, -, -, -, k10, -, k12⟩ := id hs
+  obtain ⟨p1, p2, p3⟩ := plansAt k10 ho (dying_of_progress k2 ho hq) hq
+  exact holds_of_late hs ho hq hq6.1 hp6.1 rfl (Sheds.refl _) (released_of_marks fun _ _ => rfl)
+    ⟨rfl, rfl, rfl⟩ (fun _ _ => ⟨rfl, rfl⟩) (.inl ⟨by omega, by omega, rfl, rfl⟩)
+    ⟨p1.trans same, p2, fun e => absurd (p3 e) hf⟩ (fun e => by omega) k12
+
+/-- `holds_of_late` for a change `f` of the space of slot `i`, before the progress. -/
+theorem holds_of_space {f : Vm.Space → Vm.Space} {q p : Progress} (hs : s.Holds)
+    (ho : s.occupied .process i = true) (hq : (s.recordAt i).progress = some q)
+    (hq6 : 6 ≤ q.stage ∧ q.stage < 10) (hp6 : 6 ≤ p.stage ∧ p.stage < 10)
+    (plans : (f (s.spaceAt i)).reset = decide (8 ≤ p.stage) ∧ (f (s.spaceAt i)).untaken = 0 ∧
+      ((f (s.spaceAt i)).head.inFlight = true → p = .frames))
+    (nine : 9 ≤ p.stage → s.pool.chainAt i = [] ∧ (f (s.spaceAt i)).head = .new)
+    (layers : (s.putVm (s.vm.changeSpace i f)).LayersHold) :
+    ((s.putVm (s.vm.changeSpace i f)).setProgress i p).Holds := by
+  have sp : (s.putVm (s.vm.changeSpace i f)).spaceAt i = f (s.spaceAt i) :=
+    Vm.OperationLemmas.spaceAt_self (s := s.vm)
+      (Nat.lt_of_lt_of_eq (occupied_lt ho) hs.1.1.2.1.symm) _
+  exact holds_of_late (u := s.putVm _) hs ho hq hq6.1 hp6.1 rfl (Sheds.refl _)
+    (released_of_marks fun _ _ => rfl) ⟨List.length_modify .., rfl, rfl⟩
+    (fun j hj => ⟨(Vm.SlotLemmas.spaceAt_changeSpace s.vm i _ j).trans
+      (ite_eq_right fun e => hj e.1), rfl⟩)
+    (.inl ⟨hq6.2, hp6.2, rfl, rfl⟩) (by rw [sp]; exact plans) (by rw [sp]; exact nine) layers
+
+/-- The write of the progress that a record holds changes nothing. -/
+theorem setProgress_self {p : Progress} (hi : i < s.processes.length)
+    (hp : (s.recordAt i).progress = some p) : s.setProgress i p = s := by
+  have e : s.processes.modify i ({ · with progress := some p }) = s.processes := by
+    refine List.ext_getElem? fun j => ?_
+    rw [List.getElem?_modify]
+    by_cases ej : i = j
+    · subst ej
+      simp only [State.recordAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+        Option.getD_some] at hp
+      simp [List.getElem?_eq_getElem hi, ← hp]
+    · simp [ej]
+  exact congrArg (fun l => { s with processes := l }) e
 
 /-! ## The acknowledgement -/
 
@@ -687,48 +720,23 @@ theorem Acknowledged.holds (hs : s.Holds) (ho : s.occupied .process i = true) {x
     (h : Acknowledged s i s' x) : s'.Holds := by
   have hi := occupied_lt ho
   have hn : (s.processRef i).slot.toNat = i := refAt_slot hi
-  have hl : i < s.vm.spaces.length := Nat.lt_of_lt_of_eq hi hs.1.1.2.1.symm
-  obtain ⟨-, k2, -, -, -, -, -, -, -, k10, -, k12⟩ := id hs
+  obtain ⟨k1, k2, -, -, -, -, -, -, -, k10, -, k12⟩ := id hs
   cases h with
   | asid hp =>
-    obtain ⟨p1, p2, p3⟩ := plansAt k10 ho (dying_of_progress k2 ho hp) hp
-    exact holds_of_late hs ho hp (by simp [Progress.stage]) (by decide) rfl (Sheds.refl _)
-      (released_of_marks fun _ _ => rfl) ⟨rfl, rfl, rfl⟩ (fun _ _ => ⟨rfl, rfl⟩)
-      (.inl ⟨by simp [Progress.stage], by decide, rfl, rfl⟩)
-      ⟨p1, p2, fun e => absurd (p3 e) (by simp)⟩ (fun e => absurd e (by decide)) k12
-  | @tables b v hp e =>
+    exact holds_of_progress hs ho hp (by simp [Progress.stage]) (by decide) (by simp) rfl
+  | tables hp e =>
     obtain ⟨-, p2, -⟩ := plansAt k10 ho (dying_of_progress k2 ho hp) hp
     obtain ⟨hy, -⟩ := layers_reset k12 e
-    obtain ⟨-, hv⟩ := Vm.OtherLemmas.other_reset e
-    rw [hn] at hv
-    have sp : v.spaceAt i = { s.spaceAt i with leaves := [], tables := 1, reset := true } := by
-      rw [hv]; exact Vm.OperationLemmas.spaceAt_self hl _
-    subst hv
-    exact holds_of_late (u := s.putVm _) hs ho hp (by simp [Progress.stage]) (by decide) rfl
-      (Sheds.refl _) (released_of_marks fun _ _ => rfl) ⟨List.length_modify .., rfl, rfl⟩
-      (fun j hj => ⟨(Vm.SlotLemmas.spaceAt_changeSpace s.vm i _ j).trans
-        (ite_eq_right fun e => hj e.1), rfl⟩)
-      (.inl ⟨by simp [Progress.stage], by decide, rfl, rfl⟩)
-      ⟨congrArg Vm.Space.reset sp, (congrArg Vm.Space.untaken sp).trans p2, fun _ => rfl⟩
-      (fun e => absurd e (by decide)) hy
-  | @frame v y x hp e _ =>
+    obtain ⟨-, rfl⟩ := Vm.OtherLemmas.other_reset e
+    rw [hn] at hy ⊢
+    exact holds_of_space hs ho hp (by simp [Progress.stage]) (by decide)
+      ⟨rfl, p2, fun _ => rfl⟩ (fun e => absurd e (by decide)) hy
+  | @frame v _ _ hp e _ =>
     obtain ⟨p1, p2, -⟩ := plansAt k10 ho (dying_of_progress k2 ho hp) hp
     obtain ⟨_, _, hr, -⟩ := Vm.AcknowledgeLemmas.acknowledge_cursor e
     obtain ⟨hy, -⟩ := layers_acknowledge k12 ⟨by rw [hr]; rfl, by rw [hn]; exact p1⟩ e
     obtain ⟨_, _, _, _, -, -, hk, -, hv, -, sp, others⟩ := frame_ok hs ho hp e
-    have same : (s.putVm v).setProgress i .frames = s.putVm v := by
-      have e : s.processes.modify i ({ · with progress := some .frames }) = s.processes := by
-        refine List.ext_getElem? fun j => ?_
-        rw [List.getElem?_modify]
-        by_cases ej : i = j
-        · subst ej
-          have hi' : i < s.processes.length := Nat.lt_of_lt_of_eq hi hs.1.1.1.symm
-          simp only [State.recordAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi',
-            Option.getD_some] at hp
-          simp [List.getElem?_eq_getElem hi', ← hp]
-        · simp [ej]
-      exact congrArg (fun l => { s.putVm v with processes := l }) e
-    rw [← same]
+    rw [← setProgress_self (s := s.putVm v) (Nat.lt_of_lt_of_eq hi k1.1.1.symm) hp]
     exact holds_of_late hs ho hp (by decide) (by decide) rfl (count_sheds hk)
       (released_of_marks (count_slots hk).2.2.1)
       ⟨(congrArg (fun w : Vm.State => w.spaces.length) hv).trans (List.length_modify ..), rfl, rfl⟩
