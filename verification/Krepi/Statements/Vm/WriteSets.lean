@@ -82,6 +82,10 @@ def Staged (ws ws' : objects.WriteSet) (n : Nat) (keys : List Key) : Prop :=
   (((ws'.keys.val.drop n).take keys.length).map keyOf).Perm keys ∧
     ∀ j, j < n ∨ n + keys.length ≤ j → ws'.keys.val[j]? = ws.keys.val[j]?
 
+/-- No item of the buffer `ws` is an entry of a capability table. -/
+def NoEntry (ws : objects.WriteSet) : Prop :=
+  ∀ key ∈ ws.keys.val.take ws.len.val, match key with | .Entry _ _ => False | _ => True
+
 /-! ## What stays -/
 
 /-- What an entry whose buffer came empty leaves in both of its outcomes: the buffer

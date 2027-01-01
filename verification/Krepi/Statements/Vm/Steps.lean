@@ -74,8 +74,9 @@ The buffer comes with the write set `B` of the composer, which the entry writes 
 its own item, the VM head, or discards. So on a success the object table and the audit
 counters are those of the commit of `B`, and not those of the state after the call, which
 knows nothing of `B`; the counts of capabilities follow it (`CapsFrame`). On a refusal both
-are unchanged. The statement does not say what the capability entries of `B` leave in the
-capability tables, which are outside the representation.
+are unchanged. The capability tables, which are outside the representation, stay as they
+were when the buffer comes without a capability entry; the statement does not say what an
+entry in it leaves in them.
 Feature: `krepi.kernel.private-memory`. -/
 def RevokeStep : Prop :=
   Usize64 →
@@ -92,7 +93,8 @@ def RevokeStep : Prop :=
         | .Ok o, .ok (s', step) =>
           FrameStep s'.pool o step ∧
             (B.commit (tableOf t) (auditOf audit) false = .ok (tableOf t', auditOf audit') ∧
-              CapsFrame t B t') ∧
+              CapsFrame t B t' ∧
+              (NoEntry buffer → t'.capability_tables = t.capability_tables)) ∧
             HeadRepr regions' rows s' i ∧ PoolRepr pool' s'.pool ∧
             Staged buffer buffer' B.entries.length [itemKey i 0]
         | .Err e, .error y =>
