@@ -5,11 +5,13 @@ public import Krepi.Spec.Ipc.Receive
 public import Krepi.Spec.Ipc.Settle
 public import Krepi.Spec.Waits.State
 public import Krepi.SpecTests.Creation.Builder
+public import Krepi.SpecTests.Lifecycle.Builder
 public meta import Krepi.Spec.Ipc.Call
 public meta import Krepi.Spec.Ipc.Receive
 public meta import Krepi.Spec.Ipc.Settle
 public meta import Krepi.Spec.Waits.State
 public meta import Krepi.SpecTests.Creation.Builder
+public meta import Krepi.SpecTests.Lifecycle.Builder
 
 /-!
 # Creation: the replay of the vectors
@@ -36,6 +38,8 @@ and the step of the case. A step is `<name>(<arguments>)`:
   `lookup`; and those of the IPC component, `call`, by the thread of R, with
   the words 0, no deadline and `served` from the state of the process of the
   bound thread, and `drain`, the steps of `drain_step` until `drained`;
+- the entries of the lifecycle component by R: `kill(<handle>)`, with its
+  calls and those of `acknowledge` up to the result, and `reap(<handle>)`;
 - what a test writes: `leave_alive`, `set_generations` and `set_free`;
 - the reads: `object`, `endpoint`, `notification`, `slot`, `count`, `usage`,
   `counts`, `context` and `unchanged`.
@@ -43,11 +47,19 @@ and the step of the case. A step is `<name>(<arguments>)`:
 The state of this component holds the bound thread of an endpoint and no
 other field of an endpoint or of a notification. The state of the IPC
 component that `call`, `drain` and `endpoint` read is built from it by
-`init_endpoint` for each endpoint that has a bound thread. The word and the
+`init_endpoint` for each endpoint that has a bound thread; where that refuses
+a bound thread, one whose slot has a new thread since, it is that of the state
+of the lifecycle component. The word and the
 queues that `notification` reads are those of a new notification, the value
 `cleared` of the specification of the waits component, whatever the slot held
 before; no vector of the file makes a step after which they would hold
 anything else.
+
+The two entries of the lifecycle component run on the state of that component
+that `Lifecycle.compose` builds from this one, and `Lifecycle.project` takes
+the fields of this one back. What they step from and to is checked as in the
+tests of that component (`Machine.sound`), and `unsound` is the output of a
+step for which that fails.
 
 `unchanged()` compares the state with that before the last of the earlier
 steps, and `unchanged(<thread>)` the slot of a thread with that of the
@@ -256,14 +268,39 @@ def capsStep (s : State) : String × List String → Option (State × String)
     | .error e => pure (s, s!"err={e.name}")
   | _ => none
 
+/-- The state of the lifecycle component that `s` stands for. -/
+def composed (s : State) : Spec.Lifecycle.State :=
+  SpecTests.Lifecycle.compose s.core (s.records.map (· != .empty))
+
 /-- The state of the IPC component: that of its boot on the tables and the
 ledger of `s`, with each endpoint that has a bound thread initialized by
-`init_endpoint`. -/
+`init_endpoint`, or that of `composed` where it refuses one. -/
 def ipcOf (s : State) : Option Ipc.State :=
   s.core.bound.zipIdx.foldlM (fun i (b, n) =>
     match b with
     | some t => (i.initEndpoint ⟨3, UInt32.ofNat n, 1⟩ t).toOption
-    | none => some i) (Ipc.State.init s.core.caps.state s.core.ledger)
+    | none => some i) (Ipc.State.init s.core.caps.state s.core.ledger) <|>
+  some (composed s).ipc
+
+/-- The entries of the lifecycle component, by R at the time 1000. A creation
+that they abandon leaves its record empty. -/
+def lifecycleStep (s : State) : String × List String → Option (State × String)
+  | (name, [h]) => do
+    let h ← handle h
+    let entry ← match name with
+      | "kill" => some SpecTests.Lifecycle.kill
+      | "reap" => some SpecTests.Lifecycle.reap
+      | _ => none
+    let (m, o) := entry ⟨RT, R⟩ h 1000 (.of (composed s))
+    let s' : State :=
+      { s with
+          core := SpecTests.Lifecycle.project s.core m.state
+          records := s.records.zipWith (fun x b => if b then x else .empty) m.state.staged }
+    match m.sound, o with
+    | false, _ => pure (s, "unsound")
+    | true, .refused e => pure (s, s!"err={e.name}")
+    | true, _ => pure (s', "ok")
+  | _ => none
 
 /-- The entries of the IPC component: `call` by the thread of R, and the steps
 of `drain_step` until `drained`, one for each thread and one more. Neither
@@ -368,7 +405,7 @@ def readStep (first last s : State) : String × List String → Option String
 /-- A step on the state `s`, with the states that the reads compare. -/
 def step (first last s : State) (text : String) : Option (State × String) := do
   let c ← call text
-  creationStep s c <|> capsStep s c <|> ipcStep s c <|> writeStep s c <|>
+  creationStep s c <|> capsStep s c <|> ipcStep s c <|> lifecycleStep s c <|> writeStep s c <|>
     (readStep first last s c).map (s, ·)
 
 /-- The states before and after the last of the earlier steps, from the state
@@ -428,6 +465,17 @@ def replay (input : String) : String :=
 #guard replay "fixture=child do=create_endpoint(0@1,3@1,4);leave_alive(P) call=call(R,4@1)" ==
   "PeerClosed"
 
+-- `endpoints-lifetime-2.6`, `.7` and `.10`: the reap, a second child in the slots of the first, and
+-- an endpoint whose bound thread is gone.
+#guard replay "fixture=child do=create_endpoint(0@1,3@1,4);kill(2@1);call(R,4@1) call=reap(2@1)" ==
+  "ok"
+#guard ["spawn_commit(0@1,0x4020000000,0x101,0,10,5)", "endpoint(0)"].map (fun c =>
+    replay ("fixture=child do=create_endpoint(0@1,3@1,4);kill(2@1);call(R,4@1);reap(2@1);\
+      spawn_begin(0@1,0x1ff00060005,0x200000010,0x0,1);\
+      spawn_segment(0,4096,0x4020000000,4096,5);\
+      spawn_segment(4096,100,0x4020001000,4096,6) call=" ++ c)) ==
+  ["ok 5@1 6@1", "bound=S queue=empty receiver=none"]
+
 -- `notifications-admission-1.3`: the fields of a new notification.
 #guard replay "fixture=child do=create_notification(0@1,4) call=notification(0)" ==
   "word=0 waiters=empty direct=empty"
@@ -457,6 +505,15 @@ def replay (input : String) : String :=
 -- `notifications-lifetime-2.2`: a notification when its creator's child is not alive.
 #guard replay "fixture=child do=create_notification(0@1,4);leave_alive(P) \
   call=object(notification,0)" == "state=allocated generation=1 owner=R"
+
+-- `notifications-lifetime-2.6`: its count after the reap of the child.
+#guard replay "fixture=child do=create_notification(0@1,4);kill(2@1);reap(2@1) call=count(N)" ==
+  "count=1"
+
+-- A process that is alive is not reaped, and P owns no notification.
+#guard ["reap(2@1)", "kill(3@1)", "reap(5@1)"].map (fun c =>
+    replay ("fixture=child do=- call=" ++ c)) ==
+  ["err=InvalidState", "err=WrongType", "err=NoCapability"]
 
 -- `as-12.3`: one free frame for an image of two private pages.
 #guard replay "fixture=child do=spawn_begin(0@1,0x1ff00050004,0x200000010,0x0,1);\

@@ -1,0 +1,56 @@
+module
+
+public import Krepi.SpecProperties.Lifecycle.Properties
+import Mathlib.Util.CountHeartbeats
+
+/-!
+# Lifecycle: proofs of the properties
+
+One theorem for each property of `Krepi.SpecProperties.Lifecycle.Properties`,
+whose type is exactly that property, in the order of that module: the first
+cause of a death, its signals, the reap, the end of a destruction, the order
+of the children, the order of what a destruction gives back, and what each
+entry may write.
+
+Every theorem here is planned: its proof is `sorry` until a proof pull
+request proves it, and `verification/statements.json` registers it as
+`planned`. No proof module imports this one, so that a proved module never
+imports a planned theorem; lemmas that several proof modules share go into
+modules of their own that hold no registered theorem. Mathlib is imported so
+that the gate counts the heartbeats of each theorem. No feature document
+covers the component, so the theorems name no feature ID.
+-/
+
+namespace Krepi.Proofs.Lifecycle.Properties
+
+open Krepi.SpecProperties.Lifecycle
+
+/-- Proves `FirstCauseDecides`. -/
+public theorem firstCauseDecides : FirstCauseDecides := by
+  sorry
+
+/-- Proves `DeathSignalledOnce`. -/
+public theorem deathSignalledOnce : DeathSignalledOnce := by
+  sorry
+
+/-- Proves `ReapAtDead`. -/
+public theorem reapAtDead : ReapAtDead := by
+  sorry
+
+/-- Proves `DestructionCompletes`. -/
+public theorem destructionCompletes : DestructionCompletes := by
+  sorry
+
+/-- Proves `ChildrenInOrder`. -/
+public theorem childrenInOrder : ChildrenInOrder := by
+  sorry
+
+/-- Proves `ReclaimInOrder`. -/
+public theorem reclaimInOrder : ReclaimInOrder := by
+  sorry
+
+/-- Proves `WritesWithin`. -/
+public theorem writesWithin : WritesWithin := by
+  sorry
+
+end Krepi.Proofs.Lifecycle.Properties

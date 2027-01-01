@@ -515,12 +515,13 @@ beside other fields of the same record.
   holdings by class are statements of the composed layer, and that the
   composing components compose the entries as its transitions do is the
   proof of sequential composition
-  ([unclosed dependencies](#unclosed-dependencies)). Until the
-  specifications of the creation, lifecycle, IPC and dispatch components
-  align with it, that the kernel admits only a new thread with no record,
-  releases a thread only to its creator after its children, delivers only
-  from a lender that has lent nothing and withdraws every loan downstream
-  of a thread before its reap rests on that alignment.
+  ([unclosed dependencies](#unclosed-dependencies)). The specifications of
+  the creation, lifecycle, IPC and dispatch components align with it, that
+  of the lifecycle component by planned statements; until that proof, that
+  the kernel admits only a new thread with no record, releases a thread
+  only to its creator after its children, delivers only from a lender that
+  has lent nothing and withdraws every loan downstream of a thread before
+  its reap rests on the composition of the code.
 - **The scheduler.** Its selection, readiness, deadlines and time slices,
   the check of its admission and its `requeue` are its own; the
   specification takes the times and the owner of a charge as arguments, and

@@ -437,10 +437,11 @@ of its own before the code that has it merges.
   to its specification; Conservation is a statement of the composed layer
   of the specification, and that the composing components compose the
   entries as its transitions do is the proof of sequential composition
-  ([unclosed dependencies](#unclosed-dependencies)). Until the
-  specifications of the capabilities, creation, VM and lifecycle
-  components align with it, the abstract counts of the three counted items
-  stand for what the capabilities and VM components count.
+  ([unclosed dependencies](#unclosed-dependencies)). The specifications of
+  the capabilities, creation, VM and lifecycle components align with it,
+  that of the lifecycle component by planned statements; until that proof,
+  the abstract counts of the three counted items stand for what the code of
+  the capabilities and VM components counts.
 - **The boot.** The order of the checks of the capacity record, the
   report of each of their errors with the component whose check gives it,
   the pages for other holders that check 5 takes, the carving of the eight

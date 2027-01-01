@@ -237,7 +237,8 @@ al. 2022).
 the scheduling domain.
 
 **Interface.** No ABI operation: an ASID is taken when a process is created
-and returned when it is reaped; the capacity record bounds their number.
+and returned in the destruction of the process, after its frames have
+returned; the capacity record bounds their number.
 
 **Prerequisites.** [Page tables and the kernel direct map](#page-tables-and-the-kernel-direct-map),
 [Reclamation barriers](#reclamation-barriers).

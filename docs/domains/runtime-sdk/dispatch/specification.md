@@ -472,7 +472,7 @@ The other 12 witness the forms of the specification:
   and the vectors reach the rights of `query`, `kill`, `revoke`, `derive` and
   `close`; those of the other 26 operations are stated by this witness alone.
   The lookups of each operation are for the specification of its component to
-  state; the scheduler and lifecycle components have none yet;
+  state; the scheduler component has none yet;
 - `preemptCharges`, `yieldCharges`, `blockCharges`, `continueChargesNothing`
   and `stopsRefused`: the values that each stop of the model charges, that a
   dispatch that continues is not charged, and the refusals;
@@ -496,7 +496,7 @@ below. None changes what the contract requires.
 | The statements write the version as 1 and not as `VERSION` | [Operation numbers and versions](contract.md#operation-numbers-and-versions) | "`VERSION` is 1, the only version that release 0.1 accepts" |
 | `EveryRowReached` is of the rows of the version 1. A row of another version is refused by check 2 | [Operation numbers and versions](contract.md#operation-numbers-and-versions) | "once a version 2 exists, the table holds the rows of both" |
 | Checks that give one error in a row have an order that shows in no result: `x6` and the unused registers of `syscall`, checks 5 and 6 of a segment step, and checks 1 to 3 of the step `Limits`. The definitions follow the order of the contract, and no statement can tell it from another. Checks 4 and 5, and 7 and 8, of a segment step and the two parts of check 2 of a commit cannot both fail | [Rejection](contract.md#rejection), [segments](contract.md#segments), [loading configuration](contract.md#loading-configuration) | The order of the lists |
-| The rights of an operation are the checks of the resolution of its handles in the capabilities specification. That `create` names the process of the caller, that `receive` is called by the bound thread of its endpoint and that `reap` is called by the owner are rules of the components after the lookup, for their specifications to state; the creation and lifecycle components have none yet | [Rights](contract.md#rights) | "The dispatch makes no check of rights" |
+| The rights of an operation are the checks of the resolution of its handles in the capabilities specification. That `create` names the process of the caller, that `receive` is called by the bound thread of its endpoint and that `reap` is called by the owner are rules of the components after the lookup, which the [creation specification](../../objects-capabilities/creation/specification.md), the [IPC specification](../../ipc-waits/ipc/specification.md) and the [lifecycle specification](../../objects-capabilities/lifecycle/specification.md) state | [Rights](contract.md#rights) | "The dispatch makes no check of rights" |
 | The results of a call are a list in the order of the inventory: a register after the last result is 0, and a result after the fifth has no register. `ResultsKeepOthers` states both, for a list of any length | [Results](contract.md#results), success | "its results in `x1` to `x5`, in the order of the ABI inventory" |
 | A success and a failure write with `set_return_registers`, so they leave a saved context that `validate` refuses as it was | [Results](contract.md#results), a refused context | "When `set_return_registers` finds that the saved context fails `validate`, it writes nothing" |
 | `Again` takes 4 from `elr` without a check. The `elr` of an `SVC` is the address after it, at least 4, so nothing wraps | [Execution again](contract.md#execution-again) | "from the address after the `SVC` to the `SVC`" |
@@ -568,8 +568,8 @@ which the count of 20 leaves out: 8,380 cases in all.
 | Disposition | Vectors | Cases | Reason |
 | --- | --- | ---: | --- |
 | Replayed, 13 | `loader-1` to `loader-7`, `loader-9`; `abi-validation-1` to `-3`; `abi-authority-3` and `-5` | 8,293 | Every case is a line; `loader-1` has 8,192, one for each length of the entry |
-| Replayed in part, 5 | `abi-authority-1`, `-2` and `-4`; `abi-lifecycle-2` and `-3` | 25 | The 8 cases whose results are lifecycle state keep their numbers and have no line ([legacy test vectors](contract.md#legacy-test-vectors)) |
-| No case, 2 | `loader-8`; `abi-lifecycle-1` | 0 | There is one image window; every result is lifecycle state but the last, which is that of `abi-authority-5.1` |
+| Replayed in part, 5 | `abi-authority-1`, `-2` and `-4`; `abi-lifecycle-2` and `-3` | 25 | The 8 cases whose results are lifecycle state keep their numbers and have no line in this file; the vector file of the [lifecycle](../../objects-capabilities/lifecycle/specification.md) component holds them ([legacy test vectors](contract.md#legacy-test-vectors)) |
+| No case, 2 | `loader-8`; `abi-lifecycle-1` | 0 | There is one image window; every result is lifecycle state but the last, which is that of `abi-authority-5.1`, and the vector file of the lifecycle component holds its cases |
 | Of other pages, 5 | `abi-ipc-validation-1` and `-2`; `waits-transfers-5`; `abi-notification-3`; `abi-waits-3` | 62 | Their cases of the dispatch. A `call` uses all six argument registers here, so it has no case of an unused one |
 
 A comment of the vector file gives the source of each vector, its number of
@@ -760,8 +760,9 @@ model of the stops, for `yield_now` and `block` too. The rest of the criterion,
 the expiry before the operation, a user fault, a refused context, a pending
 interrupt, an idle CPU and the end of the root, is the composition, the rows
 `kernel/src/dispatch.rs#entry` and `kernel/src/dispatch.rs#compose_return`.
-`abi-lifecycle-1`, the vector of the requirement, has no line, since its
-results are lifecycle state.
+`abi-lifecycle-1`, the vector of the requirement, has no line in this file,
+since its results are lifecycle state; the vector file of the lifecycle
+component holds its cases.
 
 ### DISP-R08
 

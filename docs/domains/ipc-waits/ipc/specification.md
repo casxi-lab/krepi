@@ -561,16 +561,22 @@ the capabilities component, the creation and reap of threads by the
 budget-ledger layer and the choice of the thread that runs, are their
 composers' to state, with the premises that they give: the creation
 component establishes `State.EndpointUnused` for a new endpoint slot, the
-lifecycle component is to keep `State.OwnersDistinct` as it reaps a thread
-before its process slot is reused, and the dispatch is to give
-`State.PartyRuns`, under the reading of the owner of a thread below. The
+dispatch is to give `State.PartyRuns` and the composers are to keep
+`State.OwnersDistinct`, under the reading of the owner of a thread below.
+The
+[lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
+states instead, in the planned statement `HomesMatchPools`, that the
+processes that it records for the live threads differ, after a reap as
+well: the premise `State.HomesDistinct` of [Composition](#composition). The
 agreement of the object table of the capabilities state with that of the
 budget-ledger layer on the thread pool is an invariant of the composition:
 `State.ThreadPoolsAgree`, a part of `State.Sound`
 ([Composition](#composition)). The specification of the creation component
 states of its own state that its steps keep the like, and it is proved
 (`SpawnCommitPoolsAgree`, `BootRootPoolsAgree`); that of the lifecycle
-component is to state it of a release ([Dependencies](#dependencies)).
+component states it, in the planned statement `HomesMatchPools`, of every
+state of which its invariants hold, after a release as well
+([Dependencies](#dependencies)).
 
 `State.ownerOf` reads the owner of a thread slot as the process of the
 thread itself, and `State.OwnersDistinct`, `State.PartyRuns`,
@@ -600,10 +606,11 @@ each thread its own process as owner and so builds states of this
 reading. The statements of [Composition](#composition) take the process of
 each thread as a parameter and so speak of these states too.
 Aligning the reading with those contracts, by a process of a
-thread in the objects specification or in this one, is left to the
-specifications of the creation and lifecycle components with the
-agreement of the thread pool; it changes `State.ownerOf` and the
-invariants that read it.
+thread in the objects specification or in this one, is left to the proof of
+object lifetimes, waits and sequential composition, by release 0.2; it
+changes `State.ownerOf` and the invariants that read it. The
+[lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
+already holds the process of each thread beside its owner.
 
 ### Properties
 
@@ -841,7 +848,7 @@ below.
 | The errors of the checks of the capabilities component map to the errors of this page; an error of an entry of another component in the write phase is carried as it is in `object`, `capability` or `ledger`, which the invariants exclude | [Check and execute](contract.md#check-and-execute), Reads that decide the effect | "decide what an entry does, not whether it fails after its checks, and cannot fail" |
 | The check before a settlement that no revocation through the wait has become pending is not modelled: with one CPU it always passes. `source_ready` writes the completion and the readiness of the bound thread, not the report of the wait set; without a dispatch, `block` only blocks its thread | [Determinism](contract.md#determinism), Several CPUs; the [waits contract](../waits/contract.md#wait-records) | One CPU; the local abstraction holds no report of a wait set |
 | The read entries give no state, so that they change nothing holds by their types and needs no statement | [Entry points](contract.md#entry-points) | "Read entry" |
-| A process has one thread, and the threads are told apart by the process slot of their owners (`State.OwnersDistinct`), since a lookup reads the table of a process slot. The owner of a thread slot is read as the process of the thread itself, which departs from the objects and creation contracts, whose owner of a thread is the creator of its process; the alignment is left to the creation and lifecycle specifications ([invariants](#invariants)) | [Replies](contract.md#replies) | The requirements' [scope](requirements.md#scope): "A process has one thread" |
+| A process has one thread, and the threads are told apart by the process slot of their owners (`State.OwnersDistinct`), since a lookup reads the table of a process slot. The owner of a thread slot is read as the process of the thread itself, which departs from the objects and creation contracts, whose owner of a thread is the creator of its process; the alignment is left to the proof of object lifetimes, waits and sequential composition, by release 0.2 ([invariants](#invariants)) | [Replies](contract.md#replies) | The requirements' [scope](requirements.md#scope): "A process has one thread" |
 | The per-thread fields of a reply record are covered, while the thread waits, by the token of the endpoint of its wait, and `serving` by the token of the thread slot of the server | [State fields](contract.md#state-fields) | The rows of the reply record and of the endpoint fields |
 | The feature document `krepi.kernel.ipc` covers the component, and the statements name it | [Requirements](requirements.md) | The key `features` of the page |
 
@@ -1218,9 +1225,12 @@ show that refused calls leave the later results as they are.
   budget-ledger layer on the thread pool (`State.ThreadPoolsAgree`) after an
   occupation of a thread slot is stated and proved by the creation component
   on its own state (`SpawnCommitPoolsAgree`, `BootRootPoolsAgree`); after a
-  release it is to be stated by the specification of the lifecycle component,
-  which composes these on both. No theorem carries either to the state of
-  this component; until then it rests on that composition.
+  release the
+  [lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
+  states it, in the planned statement `HomesMatchPools`, of the state of
+  this component that its own state gives. No theorem carries the
+  statements of the creation component to that state; for an occupation it
+  rests on the composition.
 - The waits and scheduler components, whose states the local abstraction
   projects ([Local abstraction](#local-abstraction)). The specification of
   the waits component aligns its wait records with these fields by a
@@ -1239,17 +1249,16 @@ show that refused calls leave the later results as they are.
   `init_endpoint` in the write set that occupies the slot, with the premise
   `State.EndpointUnused`; and the lifecycle component, which calls
   `settle` for a forced kill, `reply_deleted` with a step of a teardown and
-  `drain_step` in the steps of a destruction, passes whether an endpoint
-  is served and keeps `State.OwnersDistinct`
-  ([open obligations](contract.md#open-obligations)). The dispatch gives
-  `State.PartyRuns`, the creation and lifecycle components keep
-  `State.OwnersDistinct`, and the wait of a receive names an entry of the
-  table of the receiver's owner and a delivery installs the reply
-  capability in that of the server's owner, as `State.ReceiversWait` and
-  `State.RepliesHeld` read them, only under the reading of the owner of a
-  thread slot as the process of the thread itself, which departs from the
-  objects and creation contracts ([invariants](#invariants)); the
-  specifications of the creation and lifecycle components are to align
-  it.
+  `drain_step` in the steps of a destruction, and passes whether an
+  endpoint is served ([open obligations](contract.md#open-obligations)).
+  That the dispatch gives `State.PartyRuns`, that the creation and
+  lifecycle components keep `State.OwnersDistinct`, and that the wait of a
+  receive names an entry of the table of the receiver's owner and a
+  delivery installs the reply capability in that of the server's owner, as
+  `State.ReceiversWait` and `State.RepliesHeld` read them, hold only under
+  the reading of the owner of a thread slot as the process of the thread
+  itself, which departs from the objects and creation contracts
+  ([invariants](#invariants)); aligning it is left to the proof of object
+  lifetimes, waits and sequential composition, by release 0.2.
 - The objects component for the object table and the write sets in which
   the composers stage the items of these entries.

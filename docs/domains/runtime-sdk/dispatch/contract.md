@@ -1453,8 +1453,12 @@ return that chooses its thread refuses it too ([Results](#results)).
   at once and which thread runs next, is the arrival of interrupts of
   [ND-01](../../../security.md#nd-01), for the timer, and of
   [ND-02](../../../security.md#nd-02), for devices; for each, the rules of
-  this page fix the result, and the result of a call does not depend on
-  it.
+  this page fix the result, and the result of a call does not depend on it,
+  unless a thread that runs between two executions of the call of a long
+  operation ends the caller's process or changes what the next execution
+  finds at its checks, as the contract of the operation states
+  ([kill](../../objects-capabilities/lifecycle/contract.md#kill),
+  [revocation](../../objects-capabilities/capabilities/contract.md#revocation)).
 - **Several CPUs.** With more than one CPU, the order in which CPUs enter
   the kernel and take their tokens is the multicore interleaving of
   [ND-03](../../../security.md#nd-03); for each such order, the rules of
@@ -1677,11 +1681,10 @@ those cases from 1 in the order of the test; a case that its row marks not
 applicable has no line, and a vector whose Entry column names no entry of
 this page has none. A case whose expected result is lifecycle state, the
 state of a process that a `query` gives or the effect of a `kill`, has no
-line either, since the specification of this component holds no such state;
-it keeps its number, so a line added for it moves no other. These cases are
-to be replayed with the
+line here either, since the specification of this component holds no such
+state: it keeps its number and is a line of the vector file of the
 [lifecycle](../../objects-capabilities/lifecycle/contract.md#vectors-of-other-pages)
-component:
+component, whose specification gives its result. These cases are:
 
 - every case of `abi-lifecycle-1`, which that contract lists too; the last,
   the `query` after the reap, has the same result as `abi-authority-5.1`,
@@ -1708,7 +1711,8 @@ with every right. Here R is the root; C, O and P are children of R, with
 P's thread T; C's table holds in slot 2 a capability to P with every right
 of a process and in slot 3 one to T with every right of a thread, grants
 of R at C's creation, and the other slots of C's table and every slot of
-O's table are empty; the tables have `capability_slots=8`.
+O's table are empty; P's table holds in slot 0 a capability to P with
+OBSERVE alone, from its creation; the tables have `capability_slots=8`.
 
 **Notation.** B is `IMAGE_BASE`, and M is $2^{64} - 4096$.
 `seg(o, f, a, m, x)` is the segment of offset o, file bytes f, address a,
@@ -1790,7 +1794,7 @@ of the kernel state is as before, the result registers aside.
 
 | Vector | Line | Test | Expected output | Entry |
 | --- | ---: | --- | --- | --- |
-| `abi-lifecycle-1` | 5 | `query_reports_actual_object_states_and_preserves_a_retained_exit` | C's `query` of `2@1` with the selector 0 reaches `query` of the lifecycle component through the dispatch: `ok state=Alive` while T is ready, blocked or running; after P exits with 31, `ok state=Dying reason=Exited code=31`; after R kills P, `ok state=Dead reason=Exited code=31`; after R reaps P, `err=StaleReference`. The states of a thread and the take of the result of a wait have no counterpart, as the lifecycle contract states for this vector | `syscall`; `query`, `exit`, `kill` and `reap` of the lifecycle component |
+| `abi-lifecycle-1` | 5 | `query_reports_actual_object_states_and_preserves_a_retained_exit` | C's `query` of `2@1` with the selector 0 reaches `query` of the lifecycle component through the dispatch: `ok state=Alive` while T is ready or blocked, as P's `query` of itself through its own capability gives while T runs; after P exits with 31, `ok state=Dying reason=Exited code=31`; after R kills P, `ok state=Dead reason=Exited code=31`; after R reaps P, `err=StaleReference`. The states of a thread and the take of the result of a wait have no counterpart, as the lifecycle contract states for this vector | `syscall`; `query`, `exit`, `kill` and `reap` of the lifecycle component |
 | `abi-lifecycle-2` | 57 | `close_preserves_descendants_and_revoke_counts_closed_ancestry` | C's `derive` from `2@1` with every right into slot 4: `ok 4@1`; from `4@1` with OBSERVE into slot 5: `ok 5@1`. C's `close` of `4@1`: `ok`; C's `query` of `4@1`: `err=NoCapability`; of `5@1`: `ok state=Alive`, since the descendant stays. C's `revoke` of `2@1`: `ok`, once complete; C's `query` of `5@1`: `err=NoCapability`; of `2@1`: `ok state=Alive`. C's `derive` from `2@1` with OBSERVE into slot 4: `ok 4@2`, the next generation of the slot; C's `close` of `5@1`: `err=NoCapability`; C's `query` of `4@2`: `ok state=Alive`. The prototype's count of closed entries and of removed nodes has no counterpart | `syscall`; `derive`, `close` and `revoke` of the capabilities component; `query` of the lifecycle component |
 | `abi-lifecycle-3` | 99 | `control_without_observation_can_stop_but_not_inspect_a_peer` | C's `derive` from `2@1` with CONTROL into slot 4: `ok 4@1`; C's `query` of `4@1`: `err=PermissionDenied`; C kills P through `4@1`: `ok`; C's `query` of `2@1`: `ok state=Dead reason=Killed code=0`; C's `close` of `4@1` and of `2@1`: each `ok`. These are the cases of the lifecycle contract for this vector, through the dispatch, with C as its Q and C's query of `2@1` in place of R's query of P, which gives the same result | `syscall`; `derive` and `close` of the capabilities component; `query` and `kill` of the lifecycle component |
 

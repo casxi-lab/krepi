@@ -30,7 +30,9 @@ release of the ASID and the reset of the lower tables of a process to the
 return of its frames to the [VM](../../memory/vm/contract.md) component.
 This page orders their entries into the destruction of a process. The
 observable behaviour that these rules serve, with its evidence, is in the
-[requirements](requirements.md), the other document of the component.
+[requirements](requirements.md). The [specification](specification.md)
+states these rules in Lean, and the [proof path](proof.md) plans the proof
+of the code against it.
 
 ## Terms
 
@@ -38,7 +40,12 @@ observable behaviour that these rules serve, with its evidence, is in the
   [objects](../objects/contract.md#object-kinds-and-pools) component and
   its one thread, an object of the thread pool, which the creation
   component creates together. A process has one thread in release 0.1, so
-  "the thread of P" names one thread.
+  "the thread of P" names one thread. The process slot does not name the
+  thread. An entry finds the thread of a process by the process that each
+  thread slot records
+  ([state fields](../creation/contract.md#state-fields)), which for a
+  process that is not reaped exactly one thread slot does; it does not go
+  by the owner of the thread slot, which the children of one process share.
 - **Owner.** The owner of a process, a field of its slot that the objects
   component keeps: the process that created it, or the kernel domain for
   the root; it never changes
@@ -62,19 +69,29 @@ observable behaviour that these rules serve, with its evidence, is in the
   owner reaching it. It is phase 0 of the destruction.
 - **Destruction.** What a process undergoes from leaving Alive until it is
   dead: phase 0, and then phases 1 to 8 of [Destruction](#destruction).
-- **Step.** One transaction of a destruction after phase 0, with the plans
-  that it gives and their acknowledgement; between two steps is a
-  preemption point. `lifecycle::Step` (planned) is also the value that an
-  entry of this page gives the dispatch of the core: a plan; `Again`, the
-  end of a step of a long operation whose progress is stored and which has
-  no result yet; `Halt`, the halt of the system ([The root](#the-root)); or
-  the result of the operation, which for an `exit` and for a kill of the
-  caller's own process is that its thread does not return.
+- **Step.** What one execution of a call of `kill` does for a destruction
+  whose target is dying: one transaction or several, with the plans that
+  they give and their acknowledgement, all in one transition; between two
+  steps is a preemption point. `lifecycle::Step` (planned) is also the
+  value that an entry of this page gives the dispatch of the core, one of
+  five: a plan, which is the release plan of an ASID, the write plan of a
+  reset or the zero plan of a frame; `Again`, the end of a step of a long
+  operation whose progress is stored and which has no result yet; the end
+  of the operation, whose result carries no value; that the calling thread
+  does not return, so that there is no result; and `Halt`, the halt of the
+  system ([The root](#the-root)). A `kill` gives each of the five: a plan,
+  `Again`, the end once the target is dead, no return after a phase 0 of
+  the caller's own process, and the halt for the root. `destroy_step` gives
+  each but the halt, `acknowledge` a plan or `Again`, and `exit` and
+  `fault` no return or the halt. `reap` and `watch` give a result without a
+  value, `query` its `Status`, and none of the three a step.
 - **Progress.** The field of a process slot that holds where its
   destruction stands: the phase, the cursor in a pool, the progress of the
   teardown of its table, and the sub-step of the reclamation of its address
   space with whether its plan has been given
-  ([Destruction](#destruction)).
+  ([Destruction](#destruction)). A process has a progress only while it is
+  Dying: phase 0 writes the start of phase 1, and the step of phase 8
+  empties it. Phase 8 is the name of that step, which no progress holds.
 - **Working process.** The process whose destruction a step of a kill
   advances: the target of the kill, or, while the target destroys its
   children, one of its descendants ([Children](#children)).
@@ -114,16 +131,29 @@ names the arguments and the results and fixes the values of the results.
 The other entries are called by the composers. The first row holds
 constants.
 
+The five operations take, beside the arguments of the call, `caller`, the
+calling thread with its process, and `now`, the time that the dispatch read
+on entry; no register of the call carries either. They are `exit(caller,
+code, now)`, `kill(caller, process, now)`, `query(caller, process,
+selector, now)`, `reap(caller, process, now)` and `watch(caller, process,
+notification, bits, now)`, where `process` and `notification` are handles;
+the rules below leave `caller` and `now` out, and `query` does not use the
+time. The other entries are `init(process, owner)`, `is_alive(process)`,
+`fault(process, record, now)`, `destroy_step(target, now)` and
+`acknowledge(target)`, where `process` and `target` are references, and
+`owner` is the reference of a process or the kernel domain. `acknowledge`
+takes no time, since it ends no wait and stops no dispatch.
+
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `lifecycle::WATCH_SLOTS` and `SCAN_BATCH` (planned) | Constants, host-testable | The entries of this page | None | [Death notifications](#death-notifications), [Destruction](#destruction), [Work bounds](#work-bounds) |
-| `lifecycle::init` (planned) | Write entry on the copies of a write set, host-testable | `creation::spawn_commit` (planned), in the write set of the commit of a child process, after `ObjectTable::occupy` of its process slot; `creation::boot_root`, in the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
-| `lifecycle::is_alive` (planned) | Read entry, host-testable | `creation::create_endpoint` (planned), for the process of the thread that a new endpoint binds; `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it is to pass to `ipc` as a value (planned) | None | [States and exit reasons](#states-and-exit-reasons) |
+| `lifecycle::init` (planned) | Write entry on the copies of a write set, host-testable | `creation::spawn_commit`, whose call is planned, in the write set of the commit of a child process, after `ObjectTable::occupy` of its process slot; `creation::boot_root`, whose call is planned, in the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
+| `lifecycle::is_alive` (planned) | Read entry, host-testable | `creation::create_endpoint`, whose call is planned, for the process of the thread that a new endpoint binds; `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it is to pass to `ipc` as a value (planned) | None | [States and exit reasons](#states-and-exit-reasons) |
 | `lifecycle::exit` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `exit` (planned) | `exit` | [Exit](#exit), [The root](#the-root) |
 | `lifecycle::fault` (planned), with the value type `lifecycle::FaultRecord` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a user fault that `address_space::classify` gives (planned); `dispatch::compose_return`, at a saved context that `validate` refuses at a return to EL0 (planned) | None | [Faults](#faults), [The root](#the-root) |
 | `lifecycle::kill` (planned), with the value type `lifecycle::Step` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `kill` (planned), also when the call is executed again | `kill` | [Kill](#kill), [Destruction](#destruction), [The root](#the-root) |
 | `lifecycle::destroy_step` (planned) | Write entry on the copies of a write set, host-testable; one step of the destruction of a process, which gives plans | `kill` of this page, for a target that is dying | None | [Destruction](#destruction), [Children](#children) |
-| `lifecycle::acknowledge` (planned) | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` (planned) of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that a step of a destruction gave, with the target of the kill | None | [Destruction](#destruction) |
+| `lifecycle::acknowledge` (planned) | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, whose call is planned, after the architecture crate has executed a plan that a step of a destruction gave, with the target of the kill | None | [Destruction](#destruction) |
 | `lifecycle::reap` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reap` (planned) | `reap` | [Reaping](#reaping) |
 | `lifecycle::query` (planned), with the value type `lifecycle::Status` | Read entry, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `query` (planned) | `query` | [Queries and CPU time](#queries-and-cpu-time) |
 | `lifecycle::watch` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `watch` (planned) | `watch` | [Death notifications](#death-notifications) |
@@ -198,17 +228,17 @@ The slot of every process holds these fields of this page,
 
 | Field | Content | Written by |
 | --- | --- | --- |
-| `state` | Alive, Dying or Dead | `init`, the transaction that leaves Alive, the last step of the destruction |
-| `reason`, `code` | The exit reason, none while alive, and the exit code, 0 unless the reason is Exited | The transaction that leaves Alive |
-| `fault` | The fault record, empty unless the reason is Faulted | The transaction that leaves Alive by a fault |
-| `watches` | `WATCH_SLOTS` registrations, each none or a notification reference with nonzero bits | `watch`; cleared by the transaction that leaves Alive |
-| `progress` | The progress of the destruction | The steps of the destruction |
-| `first_child`, `last_child` | The ends of the chain of its children, or none | `init` of a child, the reap of a child |
+| `state` | Alive, Dying or Dead | `init`, the transaction that leaves Alive, the last step of the destruction, the reap |
+| `reason`, `code` | The exit reason, none while alive, and the exit code, 0 unless the reason is Exited | `init`, the transaction that leaves Alive, the reap |
+| `fault` | The fault record, empty unless the reason is Faulted | `init`, the transaction that leaves Alive by a fault, the reap |
+| `watches` | `WATCH_SLOTS` registrations, each none or a notification reference with nonzero bits | `init`; `watch`; cleared by the transaction that leaves Alive; the reap |
+| `progress` | The progress of the destruction | `init`; the transaction that leaves Alive, which sets it to phase 1; the steps of the destruction and each `acknowledge` of a plan of 6a or 6b; the reap |
+| `first_child`, `last_child` | The ends of the chain of its children, or none | `init` of the process or of a child, the reap of a child or of the process |
 | `previous_sibling`, `next_sibling` | Its neighbours in the chain of the children of its owner, or none | `init` of the process or of the next child of its owner, the reap of the process or of a neighbour |
 
-`ObjectTable::occupy` and `release` of the objects component leave these
-fields as the release of the earlier occupant cleared them, and `init`
-writes them for the new process.
+`ObjectTable::occupy` and `release` of the objects component do not write
+these fields: the reap clears them in its write set ([Reaping](#reaping)),
+and `init` writes them for the new process.
 
 | From | Entry or event | To | Write set |
 | --- | --- | --- | --- |
@@ -220,7 +250,7 @@ writes them for the new process.
 | Alive, the root | Its `exit`, a user fault of its thread, or a `kill` of it | The halt of the system, without a change | None |
 | Dying | A step of its destruction, which a kill makes | Dying, its progress advanced | The write set of the step, at most 54 items |
 | Dying, phases 1 to 7 done | The last step of its destruction | Dead | 1: the process slot |
-| Dying or Dead | A user fault, which only a host test reports for it; the destruction of its owner reaching it | No change of its reason, code or record | None |
+| Dying or Dead | An exit or a user fault, which only a host test reports for it; the destruction of its owner reaching it | No change of its reason, code or record | None |
 | Dead | `kill` | No change: the kill gives its result | None |
 | Dead | `reap` by its owner, or a step of the destruction of its owner | Reaped: its process slot and its thread slot are released | At most 10 items ([Reaping](#reaping)) |
 
@@ -248,11 +278,14 @@ writes them for the new process.
   ([removal](../../scheduling/scheduler/contract.md#blocking-and-readiness)).
 - **Initialization.** `init(process, owner)` writes the fields of the table
   above for a new process: the state Alive, no reason, the code 0, an empty
-  fault record, no registration, an empty progress and no children; and,
-  when `owner` is a process, links the process at the end of the chain of
-  its owner ([Children](#children)). The boot of the root passes the kernel
-  domain as the owner, so the root is in no chain. It checks nothing, since
-  its caller has just occupied the slot, and does not fail.
+  fault record, no registration, an empty progress, no children and no
+  neighbour in a chain; and, when `owner` is a process, links the process
+  at the end of the chain of its owner ([Children](#children)): its
+  `previous_sibling` is then the former last child of the owner, or none,
+  and its `next_sibling` stays none. The boot of the root passes the kernel
+  domain as the owner, so the root is in no chain and both its neighbours
+  stay none. It checks nothing, since its caller has just occupied the
+  slot, and does not fail.
 
 ## Exit
 
@@ -297,8 +330,11 @@ writes them for the new process.
   most a part of the serial diagnostics, which are not an output
   ([observable outputs](../../../security.md#observable-outputs)).
 - **A late fault.** A user fault of a process that has left Alive does not
-  arise, since its thread no longer runs; `fault` of such a process, which
-  only a host test makes, changes nothing.
+  arise, since its thread no longer runs. `fault` of such a process, or
+  with a reference that is not live, which only a host test makes, changes
+  nothing and gives that the thread does not return. An `exit` by the
+  thread of such a process, which only a host test makes as well, does the
+  same after the check of its code.
 - **No handler.** Release 0.1 has no fault handler of a thread, so every
   user fault ends its process, and a user fault never ends another process.
 - **An abort.** An aborted program ends by a user fault of the cause
@@ -341,15 +377,23 @@ CONTROL, and then, by the state of the target:
    succeeds and changes nothing.
 
 - **Execution again.** A call that ends with `Again` stops at a preemption
-  point and writes no result. The dispatch of the core executes it again
-  from the saved user registers, at once or, when an interrupt is pending,
-  once the thread runs again
-  ([execution again](../../memory/address-space/contract.md#kernel-stacks-and-blocking)).
-  The call repeats its checks and continues from the progress of the
-  target, so a kill runs from its first call until the target is dead,
-  one step for each execution. A kill whose target another caller has made
-  dead and its owner has reaped in between fails its lookup with
-  `StaleReference`, as every later call does.
+  point, whether an interrupt is pending or not, and writes no result. The
+  thread executes the call again from the saved user registers, as the
+  [dispatch of the core](../../runtime-sdk/dispatch/contract.md#execution-again)
+  states
+  ([execution again](../../memory/address-space/contract.md#kernel-stacks-and-blocking)):
+  at once, unless the deadline of its scheduler dispatch has passed, the
+  reschedule flag is set or an interrupt is pending, and once it runs again
+  if one of these holds. The call repeats its checks and continues from the
+  progress of the target, so a kill runs from its first call until the
+  target is dead, one step for each execution. An execution can fail at
+  these checks after earlier ones have made the target dying: with
+  `StaleReference` when another caller has made the target dead and its
+  owner has reaped it in between, as every later call does; and with the
+  error of its lookup when the capability of the caller is under a pending
+  revocation, `RevocationPending`, or has been removed, `NoCapability`. A
+  target that still exists stays as the earlier executions and the other
+  callers left it.
 - **The thread of the target.** Phase 0 takes the thread of the target out
   of its wait and out of scheduling, by its state; the five states of a
   target that another process kills, and the end of the current thread:
@@ -410,15 +454,15 @@ no work in the background.
 | ---: | --- | --- | --- |
 | 0 | Leaves Alive: writes the state Dying, the reason, the code or the fault record, clears the registrations and sets the progress to phase 1; takes the thread out of its wait and out of scheduling as [Kill](#kill) states. Then, in the same transition, the death notifications ([Death notifications](#death-notifications)) | At most 16: the process slot, and at most 15 for the thread, the most being `ipc::settle` of a delivered call, without `scheduler::enqueue`, with `scheduler::remove`, whose thread slot is among them; at most 4 for the current thread. Each death notification at most 13 | One transaction, and at most `WATCH_SLOTS` death notifications |
 | 1 | The device grants: the steps that the device-authority rules of the devices and DMA domain give for the device grants that the process uses, its MMIO windows, the interrupts bound to its notifications and the DMA that it may start, which those rules drain (planned). A process that uses no device grant passes the phase in one step | At most $W$, as those rules count; 1, the process slot, for the step that ends the phase | As those rules give, at least 1 |
-| 2 | The endpoints that the process owns. From the cursor, the step examines at most `SCAN_BATCH` slots of the endpoint pool in ascending order. At the first endpoint that the process owns, it makes one `ipc::drain_step`; when that gives `drained`, the step calls `waits::drain` with the endpoint and its bound thread until it gives none and then releases the endpoint, in the same transition and without a preemption point between them. A step that finds no such endpoint moves the cursor | At most 18 for a drain step: the settlement, at most 17, and the process slot with the cursor; at most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release: the endpoint slot, the counts of its pool and the process slot, with the credit of one endpoint and the cursor | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, $e$ being the capacity of the endpoint pool, and, for each endpoint that it owns, at most the thread capacity drain steps and one step of its release |
-| 3 | The endpoints that other processes own and whose bound thread is the thread of the process: the same scan, and for each, `ipc::drain_step` until it gives `drained`, one for each step, without `waits::drain` and without a release, since the bound thread is the removed thread and the endpoint stays its owner's | At most 18: the settlement and the process slot | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$, and at most the thread capacity drain steps for each such endpoint |
-| 4 | The notifications that the process owns: the same scan of the notification pool. At the first that the process owns, the step calls `waits::drain` until it gives none and releases the notification, in the same transition and without a preemption point between them | At most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release; 1 for a step that only moves the cursor | $\lceil n / \mathtt{SCAN\_BATCH} \rceil$, $n$ being the capacity of the notification pool, and one for each notification that it owns |
-| 5 | The capability table: one `Tables::teardown_step` from the progress `next`, with `ipc::reply_deleted` for the live reply capability that it deletes; or, when the step meets the target of a pending revocation, one step of that revocation with `waits::unpause` and `scheduler::enqueue` for the pauses that it ends ([teardown](../capabilities/contract.md#teardown-of-a-table)) | At most 54: 37 of the teardown, with the process slot and its progress, and 17 of one `reply_deleted`; or at most 46: 37 of a step of a revocation and 9 for the end of its pauses | $\lceil \mathtt{capability\_slots} / 4 \rceil$, and one more for each step of a pending revocation that the teardown meets |
+| 2 | The endpoints that the process owns. From the cursor, the step examines at most `SCAN_BATCH` slots of the endpoint pool in ascending order. At the first endpoint that the process owns, it makes one `ipc::drain_step`; when that gives `drained`, the step calls `waits::drain` with the endpoint and its bound thread until it gives none and then releases the endpoint, in the same transition and without a preemption point between them. A step that finds no such endpoint moves the cursor | At most 18 for a drain step: the settlement, at most 17, and the process slot with the cursor; at most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release: the endpoint slot, the counts of its pool and the process slot, with the credit of one endpoint, of the ordinary class, and the cursor | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, $e$ being the capacity of the endpoint pool, and, for each endpoint that it owns, at most the thread capacity drain steps and one step of its release |
+| 3 | The endpoints that other processes own and whose bound thread is the thread of the process: the same scan, and for each, `ipc::drain_step` until it gives `drained`, one for each step, without `waits::drain` and without a release, since the bound thread is the removed thread and the endpoint stays its owner's | At most 18: the settlement and the process slot | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, and, for each such endpoint, at most the thread capacity drain steps and one step whose `drain_step` gives `drained` |
+| 4 | The notifications that the process owns: the same scan of the notification pool. At the first that the process owns, the step calls `waits::drain` until it gives none and releases the notification, in the same transition and without a preemption point between them | At most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release, with the credit of one notification, of the ordinary class, and the cursor; 1 for a step that only moves the cursor | $\lceil n / \mathtt{SCAN\_BATCH} \rceil$, $n$ being the capacity of the notification pool, and one for each notification that it owns |
+| 5 | The capability table: one `Tables::teardown_step` from the progress `next`, with `ipc::reply_deleted` for the live reply capability that it deletes; or, when the step meets the target of a pending revocation, one step of that revocation with `waits::unpause` and `scheduler::enqueue` for the pauses that it ends ([teardown](../capabilities/contract.md#teardown-of-a-table)) | At most 54: 37 of the teardown, with the process slot and its progress, and 17 of one `reply_deleted`; or at most 46: the 37 of `teardown_step`, of which a step of a revocation takes at most 32, and 9 for the end of its pauses | $\lceil \mathtt{capability\_slots} / 4 \rceil$, and one more for each step of a pending revocation that the teardown meets |
 | 6a | The ASID: the step finds the address space of the process loaded on no CPU, takes the release plan with `Asids::release_plan` and gives it; at its `acknowledge`, the step ends | 1: the process slot, with the sub-step and the plan given | 1 |
 | 6b | The lower tables: `Tables::reset` of the table set of the segment of the process, whose plan holds one `Zero` for each table in use, at most 32; at its `acknowledge`, the step ends | 1: the process slot | 1 |
 | 6c | The frames: one `vm::revoke_step` of the process, which gives at most `RELEASE_BATCH` zero plans of frames of its committed chain, each acknowledged by `vm::acknowledge` | 1 for the step, the VM head of the process; 2 for each `acknowledge` of a zero plan, the process slot and the VM head; 2 for the step that completes the revocation, the VM head and the process slot with the next sub-step | $\lceil m / 64 \rceil + 1$, $m$ being the frames that the process holds, committed and loaded |
 | 6d | The release: `Asids::release` with the release plan, which `release_plan` gives again, and the record `Space` of the process cleared; the segment of the table pool then serves the next process of the slot | 1: the process slot | 1 |
-| 7 | The children: one step of the destruction of the working process below the process, or the reap of a dead child ([Children](#children)) | That of the step of the working process; at most 7 for the reap of a dead child by its dying owner | The steps of the destructions of all descendants, and one reap for each of them |
+| 7 | The children: one step of the destruction of the working process below the process, or the reap of a dead child ([Children](#children)) | That of the step of the working process; at most 7 for the reap of a dead child by its dying owner | For each descendant, its phase 0 when it is alive, the steps of its destruction and its reap |
 | 8 | Dead: the step that finds the chain of children empty writes the state Dead | 1: the process slot | 1 |
 
 - **Order.** The objects of the process other than processes go first, by
@@ -453,6 +497,22 @@ no work in the background.
   6, the sub-step, 6a to 6d, with whether its plan has been given. Phase 7
   needs no field of its own: the child that it works on is the first child
   of the chain.
+- **The scan.** A step of phase 2, 3 or 4 examines the slots of its pool
+  from the cursor on, in ascending order and at most `SCAN_BATCH` of them,
+  passes a slot without an object of the phase, and stops at the first
+  object of the phase. When it finds none, it moves the cursor past the
+  slots that it has examined; when these reach the end of the pool, it
+  writes the start of the next phase instead, in the same write set, with
+  the cursor or, for phase 5, `next` at 0. When it finds one, the step ends
+  with what it does to that object: after a `drain_step` that gives `more`,
+  the cursor stays at the object; after one that gives `drained`, with the
+  release that follows it in phase 2, and after the release of a
+  notification, the cursor moves to the next slot. A step that finds an
+  object examines no slot after it, and when the object was in the last
+  slot, the next step examines none and begins the next phase. A step that
+  only moves the cursor or begins the next phase writes the process slot
+  alone, and so does, in phase 3, the step whose `drain_step` gives
+  `drained`.
 - **Loaded on no CPU.** The step of 6a finds the address space of the
   working process loaded on no CPU: its thread was removed at phase 0, a
   CPU holds the address space of the process of its current thread, and
@@ -482,30 +542,63 @@ no work in the background.
   after a zero plan of 6c, what `vm::acknowledge` of the working process
   gives, its next zero plan or the end of the step. The step of 6c that
   finds the committed chain empty completes the revocation, and the
-  progress becomes 6d in its write set. With no plan in flight,
+  progress becomes 6d in its write set; how the chain is found empty before
+  that write set is written is in the
+  [VM](../../memory/vm/contract.md#check-and-execute) contract. With no plan
+  in flight,
   `acknowledge` is `InvalidState`, a call that no composer makes, which
-  changes nothing.
+  changes nothing. A plan of 6a or 6b is in flight while the progress holds
+  that it has been given, and a zero plan of 6c while the VM head of the
+  working process holds its cursor; this page calls both a plan in flight.
+  None is in flight between two transitions, since a step runs with its
+  plans in one.
 - **Within W.** Every transaction of a destruction stays within $W$ = 64
-  items of the objects contract; the largest, 54, is a step of the teardown
-  that deletes the live reply capability.
+  items of the objects contract; the largest, 54, is the bound of a step of
+  the teardown that deletes a live reply capability. The drains of phases 2
+  and 3 have by then ended the call that the thread served, so no reply
+  capability of the table is live in phase 5, and no step reaches that
+  bound.
 
 **While a process is dying.** Phases 1 to 7 advance only by kills, so until
 its owner or another holder of CONTROL kills a process that exited or
-faulted:
+faulted, or goes on with a kill that stopped before the process was dead:
 
 - a new call to an endpoint that it owns, or whose bound thread is its
   thread, ends at once with `PeerClosed`, since the endpoint is not served
   ([bound thread](../../ipc-waits/ipc/contract.md#bound-thread)); but the
   calls queued on those endpoints and the call that its thread served stay
-  until phases 2, 3 and 5, with the contexts that their callers lent, and
-  a caller without a deadline waits until then;
+  until phases 2 and 3, with the contexts that their callers lent, and a
+  caller without a deadline waits until then;
 - the waits of threads of other processes on its notifications end, with
   `PeerClosed` or a removed source, only at phase 4;
+- a revocation that it began and did not complete goes on only at phase 5,
+  when the teardown of its table meets the target of the revocation, unless
+  a revocation of an ancestor of that target takes it over; until then the
+  threads of other processes that it paused stay paused, and a capability
+  of its subtree is refused with `RevocationPending`;
 - the device grants that it uses, its MMIO windows, interrupts and DMA,
   are drained only at phase 1;
 - its pages, objects, capability slots and limits return only through its
   phases and its reap;
 - its children keep running until phase 7 reaches them.
+
+**Nothing new.** From phase 0 on, a process gets no new object, capability,
+page, child or registration, and no new endpoint is bound to its thread;
+the reaps of its children only return limits and holdings to it. Its thread
+makes no call and waits for nothing, so the process creates no endpoint,
+notification or child and gets no page, and no message brings it a
+capability; a derivation, a copy and a creation put a capability only into
+the table of their caller or of the new child; a `watch` of it registers
+nothing ([Death notifications](#death-notifications)); a new endpoint binds
+only a thread whose process is alive, which `create_endpoint` is to check
+(planned) ([endpoints](../creation/contract.md#endpoints)); and no call and
+no receive joins an endpoint that it owns or that is bound to its thread,
+since neither is served
+([bound thread](../../ipc-waits/ipc/contract.md#bound-thread)). So what a
+phase has ended does not come back, and each scan passes its pool once. At
+Dead the usages of the five split items and of the capability slots are
+therefore 0, and the thread has no wait, no borrowed context and no loan of
+its own.
 
 ## Children
 
@@ -574,22 +667,39 @@ process that it does not own.
   binding holds back the reap
   ([capability counts](../capabilities/contract.md#capability-counts),
   [binding](../../ipc-waits/ipc/contract.md#release-and-peer-closure)).
-- **The effect.** In one write set: `ObjectTable::release` of the process
-  slot and of the thread slot; `QuotaRecord::merge` of the limits of the
-  five split items into the owner and `credit` of one child process to the
-  owner; `ledger::release` of the holdings of the thread to the thread of
-  the owner, after `scheduler::requeue` of the current thread when the
-  record of the owner is the owner of the context of the current dispatch
+- **The effect.** In one write set: `scheduler::requeue` of the current
+  thread, when the record of the owner is the owner of the context of the
+  current dispatch, and then `ledger::release` of the holdings of the
+  thread to the thread of the owner
   ([admission and release](../../scheduling/budget-ledger/contract.md#admission-and-release));
-  and the unlinking from the chain of the owner.
+  `QuotaRecord::merge` of the limits of the five split items into the owner
+  and `credit` of one child process, of the ordinary class, to the owner;
+  the unlinking from the chain of the owner; and `ObjectTable::release` of
+  the thread slot and of the process slot, the two releases of the slots
+  after `ledger::release` and `merge`, since a release clears the quota
+  record of its slot and makes the references to it stale. The same write
+  set clears the rows of the two slots in the tables that the kernel root
+  keeps by slot number: of the process slot, the fields of this page and
+  the staging record of the creation component; of the thread slot, its
+  process. The saved context of the thread, which no copy of a write set
+  holds ([check and execute](../creation/contract.md#check-and-execute)),
+  is cleared after the write-back, in the same transition. So the next
+  process of the slot finds nothing staged, whatever the reaped process had
+  staged. The record `Space` was cleared in 6d and the VM head in 6c, and a
+  record of the waits, IPC or scheduler component that names an earlier
+  generation of its slot reads as that of a new thread, so the reap writes
+  none of these. The rows count as the items of the two slots
+  ([records of a slot](../objects/contract.md#object-kinds-and-pools)), so
+  they add none.
 - **Write set.** At most 10 items: the process slot and the thread slot of
   the target and the counts of their two pools; the process slot of the
   owner, with its quota record and the ends of its chain; the thread slot
   of the owner; the scheduler record and the class ledger of the requeue;
   and the process slots of the previous and the next sibling. The reap of a
   dead child by its dying owner in phase 7 has no requeue, since the thread
-  of the owner has been removed, and the child is the first of the chain:
-  at most 7.
+  of the owner has been removed and the loans of its context have been
+  withdrawn, so that no dispatch runs on that context, and the child is the
+  first of the chain: at most 7.
 - **The owner's thread.** The owner of a process is its creator and never
   changes, and a process has one thread, so the thread of the owner is the
   thread that created the process, as `ledger::release` requires; the
@@ -645,7 +755,10 @@ results are values of `lifecycle::Status` (planned):
   ([CPU time](../../scheduling/budget-ledger/contract.md#cpu-time)). It
   stops growing when the thread is removed. Scheduling decides it, and the
   security model leaves it out of the output sources
-  ([observable outputs](../../../security.md#observable-outputs)).
+  ([observable outputs](../../../security.md#observable-outputs)). A
+  process that queries itself gets what has been charged so far: the
+  interval of its current dispatch, since its start or its last charge, is
+  not in the result, as the budget-ledger contract states.
 - **Until the reap.** The state, the reason, the code and the fault record
   stay readable from the transaction that leaves Alive until the reap;
   after it, the query fails its lookup with `StaleReference`. The record
@@ -663,7 +776,13 @@ results are values of `lifecycle::Status` (planned):
 then looks up `process` for the kind process with OBSERVE and
 `notification` for the kind notification with SIGNAL; when both lookups
 fail, the error of the earlier place in the order of errors decides, and
-at the same place that of `process`. Then:
+at the same place that of `process`. A place is here one of the places of
+the order of errors of the
+[security model](../../../security.md#internal-choices); the finer order
+that [Errors](#errors) gives within a place orders the checks of one
+lookup, and does not order the errors of the two lookups against each
+other. So a `process` that has been reaped, with a `notification` whose
+slot number is out of range, gives `StaleReference`. Then:
 
 - when the target has left Alive, the call signals the notification with
   `bits` at once, as a death notification, and registers nothing;
@@ -687,7 +806,16 @@ released.
   signal a notification, as no holder of WAIT alone can signal it
   ([notifications](../../ipc-waits/waits/contract.md#notifications)). It
   needs OBSERVE on the process, which authorizes the subscription to the
-  death notification ([rights](../capabilities/contract.md#rights)).
+  death notification ([rights](../capabilities/contract.md#rights)). Both
+  rights are checked once, by the `watch` that makes the registration. A
+  later revocation of either capability does not end the registration, and
+  neither does a close, unless it deletes the last capability of the
+  notification, which releases it, so that the registration lapses
+  ([rule 3](#death-notifications)). While the notification is live, the
+  kernel signals it with the bits of the registration when the target
+  leaves Alive. So the authority of a registration is that with which it
+  was made, until the death notification is given or the registration
+  lapses.
 - **The signals.** The death notifications of a process are signals of the
   waits component with the reference of the notification
   (`waits::signal`), each followed by `scheduler::enqueue` for the thread
@@ -695,7 +823,10 @@ released.
   signal and 2 more of the enqueue. They have no fault-injection point and
   no failure that a contract allows, like the settlements of the IPC
   component, so none is lost after the transaction that cleared the
-  registrations.
+  registrations. The signal of a `watch` whose target has left Alive is the
+  exception: it is the one transaction of its call and has the
+  fault-injection point of the entry
+  ([Check and execute](#check-and-execute)).
 
 The death notification follows five rules, one for each case of the tests
 of [Testing obligations](#testing-obligations):
@@ -770,21 +901,28 @@ of [Testing obligations](#testing-obligations):
 
 - **Order.** Each entry checks in the order of its rule section and returns
   the first error. The places of the last column are those of the order of
-  errors of the [security model](../../../security.md#internal-choices),
-  after the operation number and version and the reserved and unused
-  registers, which the dispatch of the ABI checks: the form of the register
-  arguments; handle resolution; rights; object state; shared capacity. The
-  operations take all their arguments in registers, so the form of the exit
-  code, of the selector and of the bits precedes handle resolution. No error
-  of this page is one of the caller's quota.
+  errors of the [security model](../../../security.md#internal-choices):
+  the operation number and version, which the dispatch of the ABI checks;
+  the form of the register arguments, among which the dispatch checks the
+  reserved and the unused registers first; handle resolution; rights; the
+  range of user buffers and the form of argument structures, which no
+  operation of this page has; object state; the caller's quota, to which no
+  error of this page belongs; shared capacity. Every argument of the
+  operations of this page is in a register, so its form, that of the exit
+  code, of the selector and of the bits, is checked in place 2, before
+  handle resolution, by the rule of the place of an argument of the
+  [dispatch contract](../../runtime-sdk/dispatch/contract.md#order-of-errors).
 - **No change on failure.** No error changes state: an entry that returns
   an error leaves every field of the kernel state as it was, the copies in
   its write set included, gives no plan, signals nothing and writes no
   counter; a composing operation that meets an error discards its buffer,
   so the kernel state after any failed operation equals the state before
-  it. There is no exception. The settlements before the operation in its
-  transition are transactions of their own and stay. The result registers
-  of a failed system call follow the
+  it. There is no exception. For a kill, which is executed again after each
+  `Again`, the operation here is one execution of its call: an execution
+  that fails changes nothing, and the steps of the earlier executions stay
+  ([Kill](#kill)). The settlements before the operation in its transition
+  are transactions of their own and stay. The result registers of a failed
+  system call follow the
   [observable outputs](../../../security.md#observable-outputs) of the
   security model.
 - **Outcomes and states are not errors.** The states, the exit reasons and
@@ -795,9 +933,17 @@ of [Testing obligations](#testing-obligations):
   Alive succeed.
 - **Totality.** `init`, `is_alive` and `fault` have no error: `is_alive`
   gives false for every reference that does not name an alive process,
-  and `fault` of a process that is not alive changes nothing. The errors of
-  references of `destroy_step` and `acknowledge`, and their `InvalidState`,
-  answer calls that no composer makes; the answer changes nothing.
+  and `fault` of a process that is not alive, or with a reference that is
+  not live, changes nothing and gives that the thread does not return, as
+  `exit` by the thread of such a process does once its code has passed. The
+  errors of references of `destroy_step` and `acknowledge`, and their
+  `InvalidState`, answer calls that no composer makes; the answer changes
+  nothing. A reap that has passed its three checks has no error, and
+  neither has a release or a reap in a step: what `QuotaRecord::merge` and
+  `credit`, `ObjectTable::release` and `ledger::release` check then holds,
+  since what they count only falls after phase 0
+  ([Destruction](#destruction)) and a reap moves limits without a change of
+  their sum ([returning limits](../objects/contract.md#metadata-quotas)).
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory. `NotOwner` is the
   refusal of an owner, not of a right: the entry holds CONTROL, so it is
@@ -861,7 +1007,14 @@ committed phase 0; the transactions of `waits::drain` are settlements of
 a release, which have none in the
 [waits](../../ipc-waits/waits/contract.md#check-and-execute) contract;
 the release follows the drains of its step, which have committed; and
-`acknowledge` follows a plan that has been executed.
+`acknowledge` follows a plan that has been executed. The signal of a
+`watch` whose target has left Alive follows no phase 0 and is the first
+transaction of its call, so it has the fault-injection point of the entry,
+as the write of a registration has. The step of 6c has none, as the
+[VM](../../memory/vm/contract.md#check-and-execute) contract states of
+`revoke_step`: it follows the release plan of 6a and the reset plan of 6b,
+which have been executed. An `exit` or a `fault` of a process that is not
+alive writes nothing and has none either.
 
 | Entry | Checks before the first write | Write set | Writes after the write-back |
 | --- | --- | --- | --- |
@@ -871,10 +1024,10 @@ the release follows the drains of its step, which have committed; and
 | `fault` | The root; the state | At most 5, as `exit` | As `exit` |
 | `kill`, phase 0 | The lookup; the root; the state; the state of the thread of the target | At most 16: the process slot, and at most 15 for the thread | As `exit` |
 | `kill`, a later call | The lookup; the state | That of `destroy_step`, or nothing for a dead target | Those of `destroy_step` |
-| `destroy_step` | The state and the progress of the target; the descent to the working process; the checks of the entries of the phase | That of the phase, at most 54 ([Destruction](#destruction)) | The plan of the step, if there is one; the transactions of `waits::drain` and the release of phase 2 or 4; the death notifications of a phase 0 in phase 7 |
+| `destroy_step` | The state and the progress of the target; the descent to the working process; the checks of the entries of the phase | That of the phase, at most 54 ([Destruction](#destruction)) | The plan of the step, if there is one; the transactions of `waits::drain` and the release of phase 2 or 4; the death notifications of a phase 0 in phase 7; the clear of the saved context of a child that phase 7 reaps |
 | `acknowledge` | The descent; a plan in flight | At most 2: the process slot, and for a zero plan the VM head of the working process, the write set of `vm::acknowledge` | The next plan, if there is one |
-| `reap` | The lookup; the owner; the state | At most 10 ([Reaping](#reaping)) | Nothing |
-| `watch` | The bits; the two lookups; the state of the target; a free slot or the registration of the notification | 1: the process slot of the target; for a target that has left Alive, at most 13: the signal and its enqueue | Nothing |
+| `reap` | The lookup; the owner; the state | At most 10 ([Reaping](#reaping)) | The clear of the saved context of the thread |
+| `watch` | The bits; the two lookups; the state of the target; the registration of the notification or, without one, a free slot | 1: the process slot of the target; for a target that has left Alive, at most 13: the signal and its enqueue | Nothing |
 
 - **Reads that decide the effect.** The state of the target, the state of
   its thread, the progress and the descent decide what an entry does, not
@@ -890,7 +1043,7 @@ the release follows the drains of its step, which have committed; and
   the state from before it.
 - **Within W.** Every write set of this page, with those of the entries
   that it composes, is within $W$ = 64 of the objects contract; the largest
-  is the 54 items of a step of phase 5.
+  bound is the 54 items of a step of phase 5.
 
 ## Work bounds
 
@@ -909,10 +1062,11 @@ the release follows the drains of its step, which have committed; and
   makes one `destroy_step`.
 - `destroy_step` descends at most the depth of the process tree, at most
   the process capacity, and then makes one step: in phases 2 to 4, the
-  examination of at most `SCAN_BATCH` slots and one drain step, or at most
-  the thread capacity calls of `waits::drain` and one release; in phase 5,
-  one step of the teardown, of at most `REVOKE_BATCH` = 4 slots, or of a
-  revocation, within the bounds of the
+  examination of at most `SCAN_BATCH` slots and, at an object of the phase,
+  in phase 2 or 3 one `ipc::drain_step`, and in a step that releases the
+  object at most the thread capacity calls of `waits::drain` and one
+  release; in phase 5, one step of the teardown, of at most `REVOKE_BATCH`
+  = 4 slots, or of a revocation, within the bounds of the
   [capabilities](../capabilities/contract.md#work-bounds) component; in 6a,
   one `release_plan`; in 6b, one `reset`, whose plan zeroes at most 32
   tables; in 6c, one `revoke_step` of at most `RELEASE_BATCH` = 64 frames;
@@ -927,6 +1081,13 @@ the release follows the drains of its step, which have committed; and
   `ledger::cpu_time`.
 - `watch` makes two lookups, compares the notification with at most
   `WATCH_SLOTS` registrations and writes one, or makes one signal.
+- Finding the thread of a process reads at most the thread capacity slots
+  of the thread pool each time, beside the bounds above: the thread of the
+  process for a phase 0, a step of phase 3, a `query` or a reap, for the
+  reap of a dead child in phase 7 also the thread of its dying owner, and,
+  for each capability that a step of a pending revocation removes in phase
+  5, at most `REVOKE_BATCH` of them, the thread of the process whose table
+  held it.
 - **The long operation.** The destruction of a process is the only long
   operation of this page, and `kill` the only entry that advances it after
   phase 0. Its preemption points are between two steps, and its progress
@@ -947,9 +1108,11 @@ the release follows the drains of its step, which have committed; and
   thread capacity, $c$ = `capability_slots`, $r$ the steps of pending
   revocations that its teardown meets and $m$ the frames that it holds;
   the 5 are the steps of 6a, 6b and 6d, the last of 6c and that of phase
-  8. Phase 7 adds the destructions of its descendants and one reap for
-  each. The number of steps grows with what the process holds, while every
-  step stays within its bound.
+  8. Phase 7 adds, for each descendant, its phase 0 when it is alive, the
+  steps of its own destruction, at most the same sum over what the
+  descendant holds, and its reap, so at most two steps more for each
+  descendant than that sum. The number of steps grows with what the process
+  holds, while every step stays within its bound.
 - **Without a preemption point.** Phase 0 with its death notifications,
   the release of one endpoint with at most the thread capacity calls of
   `waits::drain`, and the release of one notification in the same way, run
@@ -981,18 +1144,26 @@ the release follows the drains of its step, which have committed; and
   Alive; a second watch with the same notification ORs its bits into the
   same registration. A new registration takes slot 0 for the owner when it
   is free, and otherwise the lowest free of slots 1 to 3; the slot of a
-  registration is an internal identifier that no output carries.
+  registration is an internal identifier that no result carries, and it
+  decides the order of the signals of one transition.
 - **Order of wake-ups.** A death notification completes the first waiter
   of its notification, as the waits component chooses, and the death
   notifications of one transition complete their waiters in the order of
   the slots; the composer calls `scheduler::enqueue` in that order.
-- **Preemption.** Where a destruction stops at a preemption point depends
-  on when an interrupt is pending, which the arrival of the timer
+- **Preemption.** Phase 0 of the target and every step that does not make
+  it dead end the call of the kill with `Again`, but for a phase 0 of the
+  caller's own process, which ends the call without a result; so where a
+  destruction stops follows from the rules of this page. Whether the thread
+  of the call executes it again at once, and which thread runs in between,
+  depends on the time of the transition and the arrival of the timer
   interrupt, [ND-01](../../../security.md#nd-01), and of device interrupts,
   [ND-02](../../../security.md#nd-02), of the register of
-  [permitted nondeterminism](../../../security.md#permitted-nondeterminism)
-  decide; for each, the rules of this page fix the result, and the result
-  of a kill does not depend on it.
+  [permitted nondeterminism](../../../security.md#permitted-nondeterminism);
+  for each, the rules of this page fix the result. The result of a kill
+  depends on them only when a thread that runs in between ends the caller's
+  process, reaps the target or withdraws the capability that the call
+  names; after a reap or a withdrawal the next execution fails its lookup
+  ([Kill](#kill)).
 - **Time.** The CPU time that `query` gives is the time that ND-01 allows,
   and the time of each transition is read once on entry.
 - **Several CPUs.** With more than one CPU, the order in which CPUs take
@@ -1006,16 +1177,17 @@ The component leaves no other choice open.
 
 | Field | Class | Lock or owner | Linearization point | Publication |
 | --- | --- | --- | --- | --- |
-| The `state`, `reason`, `code` and `fault` of each process, in its process slot | Shared | The token of the process slot; with one CPU, the executing CPU | The write-back of the transaction that leaves Alive, of the step that makes the process dead, and of the reap that releases the slot | Under the token, by the release of the lock that provides it once CPUs share it |
-| The `watches` of each process | Shared | The token of the process slot | The write-back of the `watch` that writes a registration, and of the transaction that leaves Alive, which clears them | Under the token |
-| The `progress` of each process: its phase, cursor, `next` and sub-step with whether its plan has been given | Shared | The token of the process slot; a kill of the process or of an ancestor takes it for its step | The write-back of each step of the destruction | Under the token |
+| The `state`, `reason`, `code` and `fault` of each process, in its process slot | Shared | The token of the process slot; with one CPU, the executing CPU | The write-back of the creation or of the boot that calls `init`, of the transaction that leaves Alive, of the step that makes the process dead, and of the reap that releases the slot | Under the token, by the release of the lock that provides it once CPUs share it |
+| The `watches` of each process | Shared | The token of the process slot | The write-back of the creation or of the boot that calls `init`, of the `watch` that writes a registration, of the transaction that leaves Alive, which clears them, and of the reap that releases the slot | Under the token |
+| The `progress` of each process: its phase, cursor, `next` and sub-step with whether its plan has been given | Shared | The token of the process slot; a kill of the process or of an ancestor takes it for its step | The write-back of the creation or of the boot that calls `init`, of the transaction that leaves Alive, which sets it to phase 1, of each step of the destruction, of each `acknowledge` of a plan of 6a or 6b, and of the reap that releases the slot | Under the token |
 
 The chain of children, `first_child`, `last_child`, `previous_sibling`
 and `next_sibling`, which `init` links in the write set of a creation and
 the reap of this page unlinks, is classified with the staging record of a
 creation in the [State fields](../creation/contract.md#state-fields) of the
-creation contract; this page does not read the staging record. The process
-slot, its owner and its quota record are fields of the
+creation contract; this page does not read the staging record, which its
+reap clears with the process slot ([Reaping](#reaping)). The process slot,
+its owner and its quota record are fields of the
 [objects](../objects/contract.md#state-fields) component; and the record
 `Space`, the ASID allocator and the lower tables of a process those of the
 [address-space](../../memory/address-space/contract.md#state-fields)
@@ -1023,12 +1195,12 @@ component.
 
 ## Testing obligations
 
-- The host tests of the module `lifecycle` (planned) replay every vector of
-  [Legacy test vectors](#legacy-test-vectors) whose entry is on this page,
-  with its expected output, and the cases of the vectors of other pages
-  that this page names, and write their results for the comparison with
-  the specification
-  ([host results](../../../formal-verification.md#host-results)).
+- The host tests of the module `lifecycle` (planned) replay every line of
+  the vector file that [Legacy test vectors](#legacy-test-vectors) names,
+  with its expected output, the cases of the vectors of other pages that
+  this page names among them, and write their results for the comparison
+  with the specification ([host
+  results](../../../formal-verification.md#host-results)).
 - States and reasons: for each pair of causes among an exit, a fault, a
   kill and the destruction of the owner, in both orders, the first decides
   the reason, the code and the record, and the second changes nothing; a
@@ -1036,14 +1208,15 @@ component.
 - Destruction: a property test with fixed seeds builds trees of processes
   that own endpoints, notifications, capabilities, committed and loaded
   frames and children, with calls queued on their endpoints and waits on
-  their notifications, kills them in random orders with preemption points
-  at random steps, and checks after every step, against an independent
+  their notifications, kills them in random orders, each call that ends
+  with `Again` executed again at once or, at random steps, after other
+  threads have run, and checks after every step, against an independent
   model of the phases: that the phases come in their order; that every
   write set is within $W$, with the counts of [Destruction](#destruction);
   that no frame returns before the reset and the invalidation, and no ASID
-  before the revocation; that the working process is never the caller's
-  own process; and that, at Dead, the gate of [Reaping](#reaping) holds,
-  among them the usages of 0.
+  before the revocation; that the working process is never the caller's own
+  process; and that, at Dead, the gate of [Reaping](#reaping) holds, among
+  them the usages of 0.
 - Children: a tree of depth 3, killed from its root and from a middle
   process, destroys children before parents and siblings in the order of
   their creation, with slots out of that order; a child that exited before
@@ -1079,17 +1252,20 @@ component.
   with `PeerClosed` once its owner kills it, and a new call ends at once
   with `PeerClosed` before that.
 - Baseline: three rounds of creation, watch, exit, kill and reap, and of
-  creation, kill and reap, return the counts of pages, endpoints,
-  notifications, capabilities and ASIDs to their values before each round.
+  creation, kill and reap, each round ended by the closes of the owner's
+  two stale capabilities to the process and to its thread, return the
+  counts of pages, endpoints, notifications, capabilities and ASIDs to
+  their values before each round.
 - The root: a QEMU test whose root exits, and one in which another process
   kills the root through a derived capability with CONTROL, each ending in
   the fatal path of the boot component with `CASXI_HALTED`.
 - Each error of [Errors](#errors) through a call that gives it, compared
   field by field before and after; for each pair of consecutive checks of
-  an operation whose errors differ, a call that breaks both and gets the
-  error of the earlier; for each fault-injection point of the
-  implementation, an operation that fails there leaves every field as
-  before.
+  an operation whose errors differ and that one call can break together, in
+  a state that the kernel reaches or that the test builds, a call that
+  breaks both and gets the error of the earlier; for each fault-injection
+  point of the implementation, an operation that fails there leaves every
+  field as before.
 - The tests take their expected values from this page, from the vectors
   and from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).
@@ -1097,21 +1273,23 @@ component.
 ## Open obligations
 
 The module `lifecycle` has no `unsafe` code, no assembly and no MMIO, and
-its entries are to be covered by its targets. What each of the entries
-below changes in the state of other components, through the entries of
-those components that it composes, is an effect across components: the
-forced kill of a process across its objects and its reclamation, with the
-revocation of the frames of the VM component, the release of the ASID and
-the reset of the tables. Each composed entry is covered by the targets of
-its own component, and the composition by none; the rows below record it,
-carried by the proof of object lifetimes, waits and sequential
-composition, by release 0.2. The plans that the steps give are executed by
+its entries are those that the [specification](specification.md) of the
+component covers and the planned target `lifecycle` of its
+[proof path](proof.md) is to prove. What each of the entries below changes
+in the state of other components, through the entries of those components
+that it composes, is an effect across components: the forced kill of a
+process across its objects and its reclamation, with the revocation of the
+frames of the VM component, the release of the ASID and the reset of the
+tables. Each composed entry is covered by the targets of its own component,
+and the composition by none; the rows below record it, carried by the proof
+of object lifetimes, waits and sequential composition, by release 0.2. The
+plans that the steps give are executed by
 `krepi_arch::el0::invalidate_asid`, `krepi_arch::mmu::apply` and
 `krepi_arch::frames::apply`, rows of the open obligations of the
 [address-space](../../memory/address-space/contract.md#open-obligations),
 [page-tables](../../memory/page-tables/contract.md#open-obligations) and
-[VM](../../memory/vm/contract.md#open-obligations) contracts, and the
-halt by the fatal path of the boot contract.
+[VM](../../memory/vm/contract.md#open-obligations) contracts, and the halt
+by the fatal path of the boot contract.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
@@ -1131,8 +1309,12 @@ expected outputs are those that the test bodies assert, written in the
 rules of this page. In the table of each file, the column Prototype gives
 what the test body asserts of the prototype, and the column Expected output
 gives the cases here, through the entries that its calls name in the
-notation below. The vectors are not yet in a file of the repository, so
-the section holds no `vectors` block.
+notation below. The vector file is the one that the block below names; the
+replay is named once the host tests write their results.
+
+```vectors
+vectors = "verification/vectors/objects-capabilities/lifecycle.vectors"
+```
 
 | File | Vectors |
 | --- | ---: |
@@ -1156,11 +1338,21 @@ the section holds no `vectors` block.
   `src/objects/tests.rs`; the seven of this page are `objects-lifecycle-1`
   to `objects-lifecycle-7`, in the order of the file.
 
-A vector of this page is one test function. The vector file is to hold one
-line for each case of a vector through an entry of this page, with the id
-`<vector>.<n>`, `n` counting those cases from 1 in the order of the test; a
-case that its row marks not applicable has no line, and a vector whose
+A vector of this page is one test function. The vector file holds one line
+for each case of a vector through an entry of this page, or through an
+entry of the creation, capabilities, IPC, waits or VM component that its
+row names, a step of the test or a value that its row asserts, with the id
+`<vector>.<n>`, `n` counting the cases from 1 in the order of the test.
+What a test itself writes into the state is no case: a capability that a
+process holds before the test, the bytes that a process writes into its
+pages, and the execution of a plan that the test holds. A case that its row
+marks not applicable has neither a number nor a line, and a vector whose
 Expected output has no case through an entry of this page has no line.
+`joins-14`, a test of 64 rounds, has three lines, for the rounds 1, 2 and
+64, numbered 1 to 3: the output of a line is the value that the row asserts
+when it holds after that round and after each round before it, and
+otherwise the value after the first round after which it does not hold, so
+the three lines assert the 64 rounds.
 
 **The prototype.** The execution manager of
 `src/execution/tests/lifecycle.rs` keeps one to three domains over a page
@@ -1196,6 +1388,40 @@ otherwise, and R's `wait` on N, an operation of the
 [waits](../../ipc-waits/waits/contract.md#notifications) component; the
 publication of an exit is the death notification of P.
 
+**The fixtures.** Each test starts from one of seven states, at the time 0,
+after the boot of the root R and the creations that the state names. Unless
+its item says otherwise, a fixture is a table of
+`processes=4 threads=8 endpoints=8 notifications=8` with
+`capability_slots=16 reserved_processes=1 reserved_threads=1`, as the
+fixture of the [creation](../creation/contract.md#legacy-test-vectors)
+contract; P, Q and Q1 to Q4 have the image, the segments and the shares of
+its P, but for a share of notifications of 1 where they create one. The
+masks of their two fixed slots hold every right of the kind. Their classes,
+ceilings and amounts are those that the vector notation of the
+[specification](specification.md) fixes; no expected output depends on
+them.
+
+- `root`: R, and the notification N that R created into R[4], `4@1`.
+- `child`: R and its child P, in R[2], `2@1`, with its thread in R[3],
+  `3@1`.
+- `notified`: `child`, with N in R[4], `4@1`.
+- `peer`: `notified`, with Q, a second child of R, in R[5], `5@1`, its
+  thread in R[6], `6@1`, and a notification M that Q created into Q[2],
+  `2@1`.
+- `single`: `child` with `processes=2`, so that P takes the whole limit of
+  child processes of R.
+- `crowd`: `notified` with `processes=8`, and four more children of R, Q1
+  to Q4, each with a notification of its own in its slot 2, `2@1`, and a
+  capability to P with OBSERVE in its slot 3, `3@1`.
+- `abi`: the fixture of the tests of `src/abi/tests/` of the
+  [dispatch](../../runtime-sdk/dispatch/contract.md#legacy-test-vectors)
+  contract, with `capability_slots=8`.
+
+A further capability that a row gives to a process is written into its
+table by the test. P2, a child that a test lets R create after P, takes
+R[5] and R[6], `5@1` and `6@1`, since R[2] and R[3] still hold the
+capabilities to P and its thread.
+
 **Notation.** Times are decimal ticks of the virtual counter. "P exits with
 c" is `exit(c)` by the thread of P; "R kills P" is `kill` by R through its
 capability to P, called again until it gives its result; "R reaps P" is
@@ -1204,8 +1430,20 @@ capability to P, called again until it gives its result; "R reaps P" is
 entries the row names. "The query" of a process is `query` with the
 selector 0 through R's capability to it, and its results are written
 `state=<s> reason=<r> code=<c>` with the names of
-[Queries and CPU time](#queries-and-cpu-time), its CPU time left out.
-"Changes nothing" means that every field of the kernel state is as before.
+[Queries and CPU time](#queries-and-cpu-time) and the code in decimal, its
+CPU time left out. "Changes nothing" means that every field of the kernel
+state is as before. A handle is written `<slot>@<generation>`, and `R[s]`
+is slot $s$ of the table of R. An execution that gives no result has
+another output: `ends` for an `exit` and a `fault`, also when the process
+had left Alive before and nothing changes; `again` for a single execution
+of the call of a kill that ends with `Again`, and for an `acknowledge` that
+ends its step; `plan=<plan>` for an execution of a kill, or an
+`acknowledge`, that gives a plan which the test holds; and `blocks` for a
+wait that blocks. A query leaves out the reason and the code when the
+reason is none and the code is 0, so that of an alive process gives
+`state=Alive`. The names of the plans, of the values that a line reads and
+of the writes of a test are those of the vector notation of the
+[specification](specification.md).
 
 **Behaviour changes.** The rules of
 [Current deviations](#current-deviations) change these vectors:
@@ -1234,7 +1472,7 @@ selector 0 through R's capability to it, and its results are written
 
 | Vector | Line | Test | Prototype | Expected output |
 | --- | ---: | --- | --- | --- |
-| `execution-lifecycle-1` | 4 | `exit_and_fault_are_terminal_and_reclaim_owned_resources` | For an exit with 17 and for a fault: after `begin`, 1 domain is active, the thread is Running and the process holds 1 CPU obligation; after `finish`, 0 domains are active, the process is Dead with 0 CPU obligations and the reason `Exited(17)` or `Fault`, and the thread is Dead; a further `begin` and `finish` are each `err=InvalidState`; after `destroy`, the usage of the manager is that of the start, with 0 processes and 0 threads | For P exits with 17 and for a user fault of P: query of P with the selector 0 gives `ok state=Dying reason=Exited code=17`, or `ok state=Dying reason=Faulted code=0`, and P's thread is removed and runs no more; R kills P, `ok`, after which the query gives `state=Dead` with the same reason and code; R reaps P, `ok`; the usages of R's quota record, the counts of the pools, the free frames of the page pool and the free ASIDs are then those before the creation of P. The further `begin` and `finish` have no case: a removed thread makes no call |
+| `execution-lifecycle-1` | 4 | `exit_and_fault_are_terminal_and_reclaim_owned_resources` | For an exit with 17 and for a fault: after `begin`, 1 domain is active, the thread is Running and the process holds 1 CPU obligation; after `finish`, 0 domains are active, the process is Dead with 0 CPU obligations and the reason `Exited(17)` or `Fault`, and the thread is Dead; a further `begin` and `finish` are each `err=InvalidState`; after `destroy`, the usage of the manager is that of the start, with 0 processes and 0 threads | For P exits with 17 and for a user fault of P: query of P with the selector 0 gives `ok state=Dying reason=Exited code=17`, or `ok state=Dying reason=Faulted code=0`, and P's thread is removed and runs no more; R kills P, `ok`, after which the query gives `state=Dead` with the same reason and code; R reaps P, `ok`; the usages of R's quota record but that of capability slots, which still counts R's two stale capabilities to P and to its thread, the counts of the pools, the free frames of the page pool and the free ASIDs are then those before the creation of P. The further `begin` and `finish` have no case: a removed thread makes no call |
 | `execution-lifecycle-2` | 55 | `active_domain_and_external_references_block_retirement_without_side_effects` | While the domain runs, `destroy` is `err=Busy`, with no change and no backend event; after `finish` with 0, `destroy` succeeds. With an external reference to the thread of a new domain, `destroy` is `err=ReferencesOutstanding`, with no change, the process Alive and no event; after the release of the reference, `destroy` succeeds | With a capability to P's thread in the table of Q, derived from R's: R kills P, `ok`, and R reaps P, `ok`; Q's capability then fails its lookups with `StaleReference`. The refusal of a running domain has no case: on one CPU the kill caller runs, so the thread of another process does not run during the kill, and a reference holds back no reap |
 | `execution-lifecycle-3` | 90 | `every_external_resource_obligation_blocks_destroy_before_termination` | For each of a mapping, a CPU and a DMA obligation that an alive process retains, `destroy` is `err=ReferencesOutstanding`, with no change, the process Alive and no event; after the release of the obligation, `destroy` succeeds | P with 2 committed VM pages and its loaded private pages: R kills P, `ok`, its steps returning the frames in phase 6, and at Dead P's usages of committed VM pages and of private pages of loaded images are 0; R reaps P, `ok`. The obligation of a CPU is the thread, which phase 0 removes; that of DMA is a use of a device grant, drained in phase 1 by the device-authority rules, and has no case |
 | `execution-lifecycle-4` | 113 | `failed_tlbi_retains_every_charge_and_retry_does_not_repeat_retirement` | With a failing invalidation, `destroy` is `err=Asid(InvalidationFailed)`, with no change of the snapshot, and the events are `retire` and `invalidate(1)`; the process is Dead with 1 mapping obligation; `begin` and the information of the domain are `err=InvalidState`, and a creation is `err=Capacity`; with a working invalidation, `destroy` succeeds, with the events `invalidate(1)` and four `scrub`; 0 allocations, 0 ASIDs and 0 processes remain | R kills P, and the release plan of P's ASID in 6a is held by the host test before its execution: P stays dying in 6a, its ASID held, its frames off the pool and its usages unchanged; after the execution of the plan and its `acknowledge`, the kill continues through the reset, the zero plans of P's frames and the release of the ASID, `ok`; R reaps P, `ok`, and the ASID is free. The failed invalidation has no case: the invalidation is a plan that does not fail, and the ASID is released only after it ([release of an ASID](../../memory/address-space/contract.md#address-spaces-and-asids)) |
@@ -1251,11 +1489,11 @@ selector 0 through R's capability to it, and its results are written
 | Vector | Line | Test | Prototype | Expected output |
 | --- | ---: | --- | --- | --- |
 | `joins-1` | 14 | `publication_reads_the_actual_first_exit_after_quiescence` | With a record of the target and a wait of the waiter: the observation is none; `publish` at 1 is `err=InvalidState`; after the target is activated, exits with 37 and is terminated, `publish` at 1 is `err=InvalidState` and the time of the registry is 0; after its quiescence, `publish` at 1 gives `Exited(37)`, a second `publish` at 2 is `err=AlreadyPublished`, and the take of the wait gives `Exited(Exited(37))` | R watches P with N, `ok`, and waits on N, which blocks; P exits with 37: R's wait ends with the bits 1; R kills P, `ok`, and the query gives `state=Dead reason=Exited code=37`; R's next wait on N, with a deadline later than the kill, times out at that deadline, since the death notification is made once |
-| `joins-2` | 42 | `exit_observation_and_late_join_survive_target_reap` | After the target exits with -9, the record is published at 2 and the target reaped: its handle is `err=StaleHandle`, the observation gives `Exited(-9)`, and a wait begun at 3 with the deadline 0 takes `Exited(Exited(-9))` at once; after the release of the record at 4, 0 records and 0 waits remain | P exits with `0xfffffff7`, the 32 bits of -9: the query gives `state=Dying reason=Exited code=0xfffffff7`; R kills and reaps P; then R's query and watch of P are each `err=StaleReference`. The record of an exit does not outlive the reap: the service that reaps a process reads it before |
-| `joins-3` | 65 | `terminated_target_reports_its_stored_reason` | With a wait on the record of the target, a termination and then an exit with 8: `publish` gives `Terminated`, and the take of the wait `Exited(Terminated)` | R watches P with N and waits on N; R kills P: R's wait ends with the bits 1, and the query gives `reason=Killed code=0`. The later exit has no case: P's thread was removed at the kill |
+| `joins-2` | 42 | `exit_observation_and_late_join_survive_target_reap` | After the target exits with -9, the record is published at 2 and the target reaped: its handle is `err=StaleHandle`, the observation gives `Exited(-9)`, and a wait begun at 3 with the deadline 0 takes `Exited(Exited(-9))` at once; after the release of the record at 4, 0 records and 0 waits remain | P exits with 4294967287, `0xfffffff7`, the 32 bits of -9: the query gives `state=Dying reason=Exited code=4294967287`; R kills and reaps P; then R's query and watch of P are each `err=StaleReference`. The record of an exit does not outlive the reap: the service that reaps a process reads it before |
+| `joins-3` | 65 | `terminated_target_reports_its_stored_reason` | With a wait on the record of the target, a termination and then an exit with 8: `publish` gives `Terminated`, and the take of the wait `Exited(Terminated)` | R watches P with N and waits on N; Q, holding a capability to P with CONTROL that R derived, kills P: R's wait ends with the bits 1, and the query gives `reason=Killed code=0`. The later exit has no case: P's thread was removed at the kill |
 | `joins-4` | 83 | `pending_wait_does_not_change_execution_metadata` | A wait with the deadline 10 begun at 0: its result is none, its take is `err=WaitInProgress`, the waiter is Ready, and the snapshot of the object pool is unchanged | R's watch of P, alive, writes only the registration in P's process slot: the query of P and the states of P's and R's threads are as before. The join wait and its take have no case |
 | `joins-5` | 99 | `timeout_at_equality_wins_pending_exit_publication` | A wait with the deadline 10; the target exits with 3; `publish` at 10 gives `Exited(3)`; the take gives `TimedOut`; the observation gives `Exited(3)` | R watches P with N and waits on N with the deadline 10; P exits with 3 in a transition at 10: the expiry settles R's wait with `Timeout` first, and the bit of the death notification stays in N's word for R's next wait; the query gives `reason=Exited code=3` |
-| `joins-6` | 114 | `publication_before_deadline_survives_later_timeout_and_close` | A wait with the deadline 10; the target exits with 3 and is published at 9; the advance to 10 completes 0 waits; the cancellation at 11 is `err=AlreadyCompleted`; the release at 11; the take gives `Exited(Exited(3))` | R watches P with N and waits on N with the deadline 10; P exits with 3 at 9: R's wait ends with the bits 1 at 9; the expiry at 10 and R's kill and reap of P at 11 leave that result as it is |
+| `joins-6` | 114 | `publication_before_deadline_survives_later_timeout_and_close` | A wait with the deadline 10; the target exits with 3 and is published at 9; the advance to 10 completes 0 waits; the cancellation at 11 is `err=AlreadyCompleted`; the release at 11; the take gives `Exited(Exited(3))` | R watches P with N and waits on N with the deadline 10; P exits with 3 at 9: R's wait ends with the bits 1 at 9; the expiry at 10 and the kill of P at 11 by Q, holding a capability to P with CONTROL that R derived, leave that result as it is; R's reap of P is then `ok`, and whether it leaves that result has no case, since its own result replaces it in R's registers |
 | `joins-7` | 131 | `cancellation_wins_before_exit_and_timeout` | A wait cancelled at 2 gives `Cancelled`; a later exit with 3 and a publication at 10 leave the take at `Cancelled` | No case: no operation cancels the wait of another thread in release 0.1 |
 | `joins-8` | 143 | `timeout_wins_cancellation_and_release_at_equality` | Two waits with the deadline 10: the cancellation of the first at 10 gives `TimedOut`, the release of the record at 10 follows, and both takes give `TimedOut` | No case: no operation cancels the wait of another thread, and no operation releases a record |
 | `joins-9` | 156 | `target_release_completes_all_waiters_without_losing_receipts` | Two waits, one with the deadline 10; the release of the record at 2: its observation is `err=StaleRecord`, 0 records and 2 completed waits remain, the cancellation of the first is `err=AlreadyCompleted`, and both takes give `PeerClosed` | No case: there is no record to release; the release of a notification is the waits component's |
@@ -1263,7 +1501,7 @@ selector 0 through R's capability to it, and its results are written
 | `joins-11` | 186 | `stale_wait_ticket_cannot_cancel_or_consume_a_later_join` | A wait with the deadline 1, expired and taken; a new wait differs from the old; the cancellation and the take of the old are each `err=StaleWait`; the result of the new is none | No case: there is no join ticket |
 | `joins-12` | 201 | `waiter_death_abandonment_releases_completed_or_pending_receipts` | For a pending and for a cancelled wait, after the termination and the reap of the waiter: `abandon` gives true and then false; the result is `err=StaleWait`; 0 waits remain; the observation is none | Q, holding a capability to P with OBSERVE that R derived, watches P with its own notification M, `ok`; R kills and reaps Q, which releases M in phase 4 of Q; P then exits, and its death signals nothing, since the registration has lapsed, and leaves no record; the slot of that registration is free for a later watch |
 | `joins-13` | 221 | `waiter_object_reuse_never_abandons_an_older_identity` | The waiter is terminated and reaped, and a replacement takes its thread slot; a wait of the replacement; the abandon of the old waiter; the result of the old wait is `err=StaleWait`, that of the new none | Q watches P with M; Q closes its last capability to M, which releases M, and a new notification M2 takes M's slot at the next generation; P exits, and its death signals nothing to M2 |
-| `joins-14` | 238 | `bounded_cleanup_reuses_slots_without_retaining_any_waits` | 64 rounds, each a registration, a wait, a release and a take that gives `PeerClosed`; after each, 0 records and 0 waits | 64 rounds, each: R creates P, watches P with N, P exits, R's wait on N ends with the bits 1, R kills and reaps P; after each round the usages of R, the counts of the pools, the free frames and the free ASIDs are those before the first |
+| `joins-14` | 238 | `bounded_cleanup_reuses_slots_without_retaining_any_waits` | 64 rounds, each a registration, a wait, a release and a take that gives `PeerClosed`; after each, 0 records and 0 waits | 64 rounds, each: R creates P, watches P with N, P exits, R's wait on N ends with the bits 1, R kills and reaps P, and closes its two stale capabilities to P and to P's thread; after each round the usages of R, the counts of the pools, the free frames and the free ASIDs are those before the first |
 | `joins-15` | 252 | `earliest_deadline_tracks_only_pending_waits` | Two waits with the deadlines 20 and 10: the earliest deadline is 10; the advance to 10 completes 1; then 20; the second wait is `TimedOut`; after the cancellation of the first, there is no deadline | No case: the deadline table is the waits component's |
 | `joins-16` | 267 | `immediate_deadline_does_not_install_a_dependency_edge` | A join with an expired deadline is `TimedOut` at once; a join in the other direction then stays pending | No case: joins and their edges come in release 0.2 |
 
@@ -1272,7 +1510,7 @@ selector 0 through R's capability to it, and its results are written
 | Vector | Line | Test | Prototype | Expected output |
 | --- | ---: | --- | --- | --- |
 | `joins-failures-1` | 4 | `configuration_rejects_zero_identity_or_capacity` | A registry with the identity 0, with no record and with no wait is each `err=InvalidConfiguration` | No case: there is no registry to configure |
-| `joins-failures-2` | 20 | `registration_validates_actual_object_authority_and_liveness` | The registration of the target restricted to observation and to control is each `err=Object(PermissionDenied)`; through another pool `err=Object(WrongPool)`; after the termination of the target `err=InvalidState`; after its reap `err=Object(StaleHandle)`; 0 records | Q, holding capabilities to P derived from R's: Q's watch of P with CONTROL alone is `err=PermissionDenied`, and with OBSERVE alone `ok`, where the prototype required every right; Q's watch with a capability to N with WAIT alone is `err=PermissionDenied`; after the phase 0 of R's kill of P, Q's watch signals N at once, `ok`, where the prototype refused it; after R reaps P, `err=StaleReference`. The refusals change nothing. Another pool has no case |
+| `joins-failures-2` | 20 | `registration_validates_actual_object_authority_and_liveness` | The registration of the target restricted to observation and to control is each `err=Object(PermissionDenied)`; through another pool `err=Object(WrongPool)`; after the termination of the target `err=InvalidState`; after its reap `err=Object(StaleHandle)`; 0 records | Q, holding capabilities to P derived from R's, one with CONTROL alone and one with OBSERVE alone, a notification M of its own, and two capabilities to N, one with SIGNAL alone and one with WAIT alone: Q's watch of P with M, through the capability with CONTROL alone, is `err=PermissionDenied`, and through that with OBSERVE alone `ok`, where the prototype required every right; through the capability to P with OBSERVE alone, Q's watch with the capability to N with WAIT alone is `err=PermissionDenied`, and after the phase 0 of R's kill of P, that with the capability to N with SIGNAL alone signals N at once, `ok`, where the prototype refused it; after R reaps P, `err=StaleReference`. The refusals change nothing. Another pool has no case |
 | `joins-failures-3` | 45 | `observer_rights_allow_join_and_read_but_never_publication_or_release` | An observer record widened to every right is `err=PermissionDenied`; its `publish` and `release` are `err=PermissionDenied`; the observation of a controller record is `err=PermissionDenied`, and so is a wait on it; a wait on the observer record by a waiter with control succeeds | Q, holding a capability to P with OBSERVE alone and another with CONTROL alone, derived from R's: with OBSERVE, `query` and `watch` are `ok`, and `kill` and `reap` `err=PermissionDenied`; with CONTROL, `query` and `watch` are `err=PermissionDenied`, `reap` is `err=NotOwner`, and `kill` is `ok`; a derivation of every right from the capability with OBSERVE is `err=PermissionDenied` of the capabilities component |
 | `joins-failures-4` | 75 | `waiter_registration_and_abandon_require_control` | A wait of a waiter restricted to observation is `err=Object(PermissionDenied)`, and its `abandon` `err=PermissionDenied`; a wait of an active, a waiting or a terminated waiter is `err=InvalidState` | No case: the waiter of a wait is the calling thread itself |
 | `joins-failures-5` | 108 | `records_and_waits_reject_different_registry_identifiers` | On a second registry, the observation, release, cancellation and take of a record and wait of the first are each `err=WrongRegistry`; on the first, the result is none | No case: there is one table of processes |
@@ -1290,7 +1528,7 @@ selector 0 through R's capability to it, and its results are written
 | Vector | Line | Test | Prototype | Expected output |
 | --- | ---: | --- | --- | --- |
 | `objects-lifecycle-1` | 175 | `retained_dead_threads_still_count_against_process_quota` | In a process with a limit of 2 threads and two threads, after the first exits with 0, the process is Alive, a new thread is `err=QuotaExceeded`; after the reap of the first, a replacement takes its slot at a larger generation, the first's handle is `err=StaleHandle`, 2 threads are live, and the second is Ready | For processes: R, with a limit of 1 child process, creates P; P exits; R's creation of another child is `err=QuotaExceeded` of the objects component while P is dying or dead; R kills and reaps P; R's next child P2 takes P's process slot at a larger generation, and R's capability to P gives `err=StaleReference` for `query` |
-| `objects-lifecycle-2` | 195 | `last_active_thread_exit_closes_admission_before_stack_is_quiescent` | After the active thread exits with 23, it is Dying and the process Dying; a new thread, a resource and a thread reference are each `err=InvalidState`; the reaps of the thread and of the process are `err=Busy`; after the quiescence the thread is Dead and the reason `Exited(23)`, which a termination keeps; both are reaped and the usage is empty | P exits with 23: the query gives `state=Dying reason=Exited code=23`; R's reap of P is `err=InvalidState`; R kills P, `ok`, and the query gives `state=Dead reason=Exited code=23`; R reaps P, `ok`, and R's usages are those before the creation of P. The quiescence of a stack has no case: an entry runs to its end on the stack of its CPU |
+| `objects-lifecycle-2` | 195 | `last_active_thread_exit_closes_admission_before_stack_is_quiescent` | After the active thread exits with 23, it is Dying and the process Dying; a new thread, a resource and a thread reference are each `err=InvalidState`; the reaps of the thread and of the process are `err=Busy`; after the quiescence the thread is Dead and the reason `Exited(23)`, which a termination keeps; both are reaped and the usage is empty | P exits with 23: the query gives `state=Dying reason=Exited code=23`; R's reap of P is `err=InvalidState`; R kills P, `ok`, and the query gives `state=Dead reason=Exited code=23`; R reaps P, `ok`, and R's usages are those before the creation of P, but that of capability slots, which still counts R's two stale capabilities to P and to its thread. The quiescence of a stack has no case: an entry runs to its end on the stack of its CPU |
 | `objects-lifecycle-3` | 230 | `terminating_a_process_stops_all_threads_but_defers_active_stack` | In a process of three threads, one waiting and one active: after the termination, the active one is Dying and the others Dead; a completion of the wait is `err=AlreadyCompleted`, and its result `Terminated`; 1 thread is live; after a second termination and the quiescence, all are reaped and the usage is empty | P's thread blocked on N with the deadline 100: R kills P at 10, `ok`; P's wait ends with `Cancelled`, which no result records; a signal of N at 20 finds no waiter and leaves its bits in N's word; R reaps P. Several threads have no case |
 | `objects-lifecycle-4` | 292 | `termination_does_not_overwrite_an_already_completed_wait` | A wait completed with `PeerClosed`; after the termination, its result is still `PeerClosed`, the thread is Dead and 1 completion is counted | P's wait on a notification M of Q ends with `PeerClosed` when Q is destroyed, and P is ready; R kills P, `ok`: the result written in P's saved context is not changed, and no second completion takes place |
 | `objects-lifecycle-5` | 304 | `resource_and_thread_references_independently_gate_reclaim` | With a mapping, a CPU, a DMA and a wait obligation and a thread reference, after the termination: the reap of the thread is `err=ReferencesOutstanding`; a second release of the reference is `err=CounterUnderflow`; for each obligation the reap of the process is `err=ReferencesOutstanding` until it is released, and a second release is `err=CounterUnderflow`; then the reap succeeds and the usage is empty | P with committed VM pages, with a capability to P in Q's table and one to P's thread in R's: R kills P, `ok`, and R reaps P, `ok`, at once, since no count gates the reap. The counts and their underflow have no case |
@@ -1299,18 +1537,29 @@ selector 0 through R's capability to it, and its results are written
 
 ### Vectors of other pages
 
-These vectors are frozen on other pages, or are not frozen, and are
-replayed here; the count of 47 leaves them out.
+These vectors are frozen on other pages, or are not frozen. Their cases
+that this table names are replayed here and are lines of the vector file of
+this page; the count of 47 leaves them out. The cases of a vector of the
+[dispatch](../../runtime-sdk/dispatch/contract.md#legacy-test-vectors)
+contract keep the numbers that they have there, and those of the others
+count from 1. The cases of `dying_owner` and `dead_owner`, which no page
+freezes, have the ids `activations-dying-owner.<n>` and
+`activations-dead-owner.<n>`; `terminal_owner_precedes_exhaustion` has the
+same cases and no line of its own.
 
 | Vector | Page and file | Line | Test | Here | Entry |
 | --- | --- | ---: | --- | --- | --- |
-| `cx-18` | The [context contract](../../boot-platform/context/contract.md#legacy-test-vectors), `src/execution/tests/context.rs` | 267 | `terminal_thread_cannot_resume_reconfigure_or_accept_saved_state` | After an exit and after a fault of P, its thread is removed and never chosen again, so it does not run, and no entry writes its saved context; the prototype's reads, runs, suspensions and configurations of a domain have no counterpart | `exit`, `fault` |
+| `cx-18` | The [context contract](../../boot-platform/context/contract.md#legacy-test-vectors), `src/execution/tests/context.rs` | 267 | `terminal_thread_cannot_resume_reconfigure_or_accept_saved_state` | After an exit and after a fault of P, its thread is removed and never chosen again, so it does not run, and no entry writes its saved context until its reap clears it; the prototype's reads, runs, suspensions and configurations of a domain have no counterpart | `exit`, `fault` |
 | `cx-29` | The context contract, `src/execution/tests/returns.rs` | 250 | `six_register_publication_cannot_modify_terminal_retired_or_reused_domains` | A wait of P that R's kill ends has the outcome `Cancelled`, which writes no result into P's saved context; after R reaps P and creates P2 in its slot, R's capability to P gives `err=StaleReference`, and P2's thread starts from its initial context | `kill`, `reap` |
 | `dying_owner`, in the modules `legacy` and `parallel` | The prototype's `src/objects/tests/activations.rs`, not frozen | 341 | `dying_owner` | The thread of a process that has left Alive was removed in its phase 0 and is in no run queue, so it is never chosen and no entry activates it ([removal](../../scheduling/scheduler/contract.md#blocking-and-readiness)) | `kill`, `exit`, `fault` |
 | `dead_owner`, in the modules `legacy` and `parallel` | The prototype's `src/objects/tests/activations.rs`, not frozen | 345 | `dead_owner` | As `dying_owner`, for a dead process | `kill` |
 | `terminal_owner_precedes_exhaustion`, in the modules `legacy` and `parallel` | The prototype's `src/objects/tests/activations.rs`, not frozen | 424 | `terminal_owner_precedes_exhaustion` | As `dying_owner` and `dead_owner`; the serial of an activation that the test exhausts has no counterpart | `kill` |
-| `abi-lifecycle-1` | The [dispatch contract](../../runtime-sdk/dispatch/contract.md#legacy-test-vectors), `src/abi/tests/lifecycle.rs` | 5 | `query_reports_actual_object_states_and_preserves_a_retained_exit` | The query of P with the selector 0 gives `state=Alive` while its thread is ready, blocked or running, and after P exits with 31, `state=Dying reason=Exited code=31` and then, after R's kill, `state=Dead` with the same reason and code, until R reaps P, after which it is `err=StaleReference`; the states of a thread and the take of the result of a wait have no counterpart | `query`, `exit`, `kill`, `reap` |
-| `abi-lifecycle-3` | The dispatch contract, `src/abi/tests/lifecycle.rs` | 99 | `control_without_observation_can_stop_but_not_inspect_a_peer` | Q, holding a capability to P with CONTROL alone: Q's query of P is `err=PermissionDenied`, and Q's kill of P is `ok`; R's query then gives `state=Dead reason=Killed code=0` | `query`, `kill` |
+| `abi-lifecycle-1` | The [dispatch contract](../../runtime-sdk/dispatch/contract.md#legacy-test-vectors), `src/abi/tests/lifecycle.rs` | 5 | `query_reports_actual_object_states_and_preserves_a_retained_exit` | The query of P with the selector 0 gives `state=Alive` while its thread is ready or blocked and, made by P itself through its own capability, while it runs, and after P exits with 31, `state=Dying reason=Exited code=31` and then, after R's kill, `state=Dead` with the same reason and code, until R reaps P, after which it is `err=StaleReference`; the states of a thread and the take of the result of a wait have no counterpart. Every case of the vector is a line here | `query`, `exit`, `kill`, `reap` |
+| `abi-lifecycle-3` | The dispatch contract, `src/abi/tests/lifecycle.rs` | 99 | `control_without_observation_can_stop_but_not_inspect_a_peer` | Q, holding a capability to P with CONTROL alone: Q's query of P is `err=PermissionDenied`, and Q's kill of P is `ok`; R's query then gives `state=Dead reason=Killed code=0`. The lines here are the cases 3 and 4, the kill and the query after it; the other cases of the vector are lines of the vector file of the dispatch component | `query`, `kill` |
+| `abi-authority-1` | The dispatch contract, `src/abi/tests/authority.rs` | 4 | `scalar_tokens_never_select_another_callers_namespace` | The case 6. The `query` of P, which lives, with the selector 0: `ok state=Alive`; the other cases of the vector are lines of the vector file of the dispatch component | `query` |
+| `abi-authority-2` | The dispatch contract, `src/abi/tests/authority.rs` | 46 | `derived_observation_cannot_control_revoke_or_amplify_authority` | The case 2, through a derived capability with OBSERVE alone. The `query` of P, which lives, with the selector 0: `ok state=Alive`; the other cases of the vector are lines of the vector file of the dispatch component | `query` |
+| `abi-authority-4` | The dispatch contract, `src/abi/tests/authority.rs` | 108 | `capacity_failure_is_explicit_and_preserves_the_original_authority` | The case 3, after the two refused derivations. The `query` of P, which lives, with the selector 0: `ok state=Alive`; the other cases of the vector are lines of the vector file of the dispatch component | `query` |
+| `abi-lifecycle-2` | The dispatch contract, `src/abi/tests/lifecycle.rs` | 57 | `close_preserves_descendants_and_revoke_counts_closed_ancestry` | The cases 5, 8 and 11. The `query` of P, which lives, with the selector 0: `ok state=Alive`; the other cases of the vector are lines of the vector file of the dispatch component | `query` |
 
 Not replayed here, with their reasons:
 

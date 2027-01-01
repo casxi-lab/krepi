@@ -1664,6 +1664,142 @@
         "Krepi.Spec.Vm.Witnesses.configPublishedOnce",
         "Krepi.Spec.Vm.Witnesses.fixtureReached"
       ]
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Basic",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.State",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Sync",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Checks",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Leave",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Destroy",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Acknowledge",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Reap",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Observe",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Tokens",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Composed",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Witnesses.Fixture",
+      "feature": null,
+      "theorems": []
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Witnesses.Operations",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Lifecycle.Witnesses.initOk",
+        "Krepi.Spec.Lifecycle.Witnesses.isAliveOk",
+        "Krepi.Spec.Lifecycle.Witnesses.exitOk",
+        "Krepi.Spec.Lifecycle.Witnesses.faultOk",
+        "Krepi.Spec.Lifecycle.Witnesses.queryOk",
+        "Krepi.Spec.Lifecycle.Witnesses.watchOk",
+        "Krepi.Spec.Lifecycle.Witnesses.exitInvalidExitCode",
+        "Krepi.Spec.Lifecycle.Witnesses.killBadHandle",
+        "Krepi.Spec.Lifecycle.Witnesses.killStaleReference",
+        "Krepi.Spec.Lifecycle.Witnesses.killPermissionDenied",
+        "Krepi.Spec.Lifecycle.Witnesses.killPending",
+        "Krepi.Spec.Lifecycle.Witnesses.queryInvalidSelector",
+        "Krepi.Spec.Lifecycle.Witnesses.queryBadHandle",
+        "Krepi.Spec.Lifecycle.Witnesses.queryStaleReference",
+        "Krepi.Spec.Lifecycle.Witnesses.queryPermissionDenied",
+        "Krepi.Spec.Lifecycle.Witnesses.queryPending",
+        "Krepi.Spec.Lifecycle.Witnesses.reapBadHandle",
+        "Krepi.Spec.Lifecycle.Witnesses.reapStaleReference",
+        "Krepi.Spec.Lifecycle.Witnesses.reapPermissionDenied",
+        "Krepi.Spec.Lifecycle.Witnesses.reapPending",
+        "Krepi.Spec.Lifecycle.Witnesses.reapNotOwner",
+        "Krepi.Spec.Lifecycle.Witnesses.reapInvalidState",
+        "Krepi.Spec.Lifecycle.Witnesses.watchInvalidBits",
+        "Krepi.Spec.Lifecycle.Witnesses.watchBadHandle",
+        "Krepi.Spec.Lifecycle.Witnesses.watchStaleReference",
+        "Krepi.Spec.Lifecycle.Witnesses.watchPermissionDenied",
+        "Krepi.Spec.Lifecycle.Witnesses.watchPending",
+        "Krepi.Spec.Lifecycle.Witnesses.watchWatchCapacity",
+        "Krepi.Spec.Lifecycle.Witnesses.exitErrorOrder",
+        "Krepi.Spec.Lifecycle.Witnesses.killErrorOrder",
+        "Krepi.Spec.Lifecycle.Witnesses.queryErrorOrder",
+        "Krepi.Spec.Lifecycle.Witnesses.reapErrorOrder",
+        "Krepi.Spec.Lifecycle.Witnesses.watchErrorOrder",
+        "Krepi.Spec.Lifecycle.Witnesses.watchSlots"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Witnesses.Destroy",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Lifecycle.Witnesses.killOk",
+        "Krepi.Spec.Lifecycle.Witnesses.destroyStepOk",
+        "Krepi.Spec.Lifecycle.Witnesses.acknowledgeOk",
+        "Krepi.Spec.Lifecycle.Witnesses.reapOk",
+        "Krepi.Spec.Lifecycle.Witnesses.destroyStepWrongPool",
+        "Krepi.Spec.Lifecycle.Witnesses.destroyStepStaleReference",
+        "Krepi.Spec.Lifecycle.Witnesses.destroyStepInvalidState",
+        "Krepi.Spec.Lifecycle.Witnesses.acknowledgeWrongPool",
+        "Krepi.Spec.Lifecycle.Witnesses.acknowledgeStaleReference",
+        "Krepi.Spec.Lifecycle.Witnesses.acknowledgeInvalidState"
+      ]
+    },
+    {
+      "module": "Krepi.Spec.Lifecycle.Witnesses.Steps",
+      "feature": null,
+      "theorems": [
+        "Krepi.Spec.Lifecycle.Witnesses.notAlwaysRejecting",
+        "Krepi.Spec.Lifecycle.Witnesses.notAlwaysSucceeding",
+        "Krepi.Spec.Lifecycle.Witnesses.recordTakesToken",
+        "Krepi.Spec.Lifecycle.Witnesses.watchesTakeToken",
+        "Krepi.Spec.Lifecycle.Witnesses.progressTakesToken",
+        "Krepi.Spec.Lifecycle.Witnesses.armedInjects",
+        "Krepi.Spec.Lifecycle.Witnesses.otherStepsDistinguish",
+        "Krepi.Spec.Lifecycle.Witnesses.premisesDistinguish",
+        "Krepi.Spec.Lifecycle.Witnesses.pendingMoveBuilt",
+        "Krepi.Spec.Lifecycle.Witnesses.leaveLedgerForms",
+        "Krepi.Spec.Lifecycle.Witnesses.reapLedgerForms",
+        "Krepi.Spec.Lifecycle.Witnesses.teardownKernelForms",
+        "Krepi.Spec.Lifecycle.Witnesses.replyBranch",
+        "Krepi.Spec.Lifecycle.Witnesses.fixtureReached"
+      ]
     }
   ],
   "targets": [
@@ -9280,6 +9416,25 @@
         "krepi_kernel::vm::release",
         "krepi_kernel::vm::acknowledge",
         "krepi_kernel::vm::revoke_step"
+      ]
+    },
+    {
+      "name": "lifecycle",
+      "state": "planned",
+      "module": "Lifecycle",
+      "feature": null,
+      "description": "The module lifecycle of the provable core: the states and the exit reasons of a process, of which the first cause to arrive decides; the end of a process by its exit, by a user fault and by a kill; the destruction of a dying process and of its children in bounded steps, each with the plans that it gives and their acknowledgement; the reap of a dead process by its owner; the queries of a process with its CPU time and its fault record; and the registrations for its death. The roots are the ten functions of the ten rows of functions in the entry table of the component's contract; the value types and the constants are reached through them. Each root refines its specification below Krepi.Spec.Lifecycle under the premises that the proof path states: it returns the value that the specification gives, or the error that it gives in the same order, for every input of its machine widths, and an entry that fails writes nothing, signals nothing and gives no plan. The execution of the plans, the drains of device grants, the steps of the other components and the tokens of the fields are not refined by the target. Planned: the functions do not exist yet, and the target names the roots that the contract of the component fixes.",
+      "start_from": [
+        "krepi_kernel::lifecycle::init",
+        "krepi_kernel::lifecycle::is_alive",
+        "krepi_kernel::lifecycle::exit",
+        "krepi_kernel::lifecycle::fault",
+        "krepi_kernel::lifecycle::kill",
+        "krepi_kernel::lifecycle::destroy_step",
+        "krepi_kernel::lifecycle::acknowledge",
+        "krepi_kernel::lifecycle::reap",
+        "krepi_kernel::lifecycle::query",
+        "krepi_kernel::lifecycle::watch"
       ]
     }
   ]

@@ -483,8 +483,9 @@ domain, whose mappings a revocation drains; the
 **Engineering notes.** A step of revocation removes at most four
 capabilities, each with a walk of the tree of at most 16 entries; the
 progress stays in the capability that started the revocation and in the
-subtree that remains, so an interrupt that is pending at a preemption point
-ends the call, which is dispatched again and continues from it. A
+subtree that remains. The transition that makes the revocation pending and
+every step that does not complete it end the call, whether an interrupt is
+pending or not, and the call is dispatched again and continues from it. A
 capability has at most 16 live ancestors when it is made. The derivation
 links and the revocation mark are per-process state, classified in the
 [State fields](capabilities/contract.md#state-fields) of the capabilities

@@ -21,13 +21,15 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/statements.json`, the registry of library axioms
 `verification/axioms.json`, the registry of the trusted base
 `verification/tcb.json` and the waiver record `verification/waivers.json`
-([waivers](#waivers)). Eleven specifications are registered: those of the
-device-tree, page-tables, objects, context, budget-ledger, capabilities, ipc,
-waits, dispatch, creation and vm components. All their statements are proved.
+([waivers](#waivers)). Twelve specifications are registered: those of the
+device-tree, page-tables, objects, context, budget-ledger, capabilities,
+ipc, waits, dispatch, creation and vm components, with their statements,
+all proved, and that of the lifecycle component, with its planned
+statements.
 The dispatch component has two planned targets, `dispatch` and `loader`,
-whose three roots exist; the creation component
-one, `creation`, whose nine roots exist; and the vm component one, `vm`, whose
-thirteen roots exist
+whose three roots exist; the creation component one, `creation`, whose nine
+roots exist; the vm component one, `vm`, whose thirteen roots exist; and the
+lifecycle component one, `lifecycle`, whose ten roots do not exist yet
 ([specifications](#specifications)). The planned target `address-space`
 extracts the code of the address-space component, which has no specification
 yet. Eight formal targets, `fdt`, `page-tables`, `objects`, `context`,
@@ -51,10 +53,12 @@ qualification proofs and the definitions that they use, the specifications of
 the device tree, of the page tables, of the object table, of the context, of
 the budget ledger, of the capability tables, of the IPC component and of the
 waits component with their properties, their tests, the theorems that witness
-them and the refinement proofs of the eight targets, and the specifications
-of the dispatch component, of the creation component and of the vm component
+them and the refinement proofs of the eight targets, the specifications of
+the dispatch component, of the creation component and of the vm component
 with their properties, their tests, their witnesses and the proofs of their
-statements; and the targets, which build and
+statements, and the specification of the lifecycle component with its
+properties, its tests and its witnesses, whose planned theorems are built
+but not audited; and the targets, which build and
 audit the proofs of each target in a stage of its own and then build each of
 its registered [mutants](#mutants) in a stage of its own, which its proofs must
 reject. On a pull request, a first phase records the [guard](#guard), which
@@ -1262,9 +1266,10 @@ the component `PageTables`, the lane `objects`, with the component
 `budget-ledger`, with the component `BudgetLedger`, the lane
 `capabilities`, with the component `Capabilities`, the lane `ipc`,
 with the component `Ipc`, the lane `waits`, with the component `Waits`,
-the lane `dispatch`, with the components `Dispatch` and `Loader`, the
-lane `creation`, with the component `Creation`, and the lane `vm`, with
-the component `Vm`. The Lake project of the calibration target has
+the lane `dispatch`, with the components `Dispatch` and `Loader`, the lane
+`creation`, with the component `Creation`, the lane `vm`, with the
+component `Vm`, and the lane `lifecycle`, with the component `Lifecycle`.
+The Lake project of the calibration target has
 the lane `calibration`, with
 the component `Calibration` of its formal target and the shared modules
 `Krepi.Calibration.Statements` and `Krepi.Proofs.Calibration`, and the lane
@@ -4540,8 +4545,8 @@ the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables, objects, context, budget-ledger,
 capabilities, ipc, waits and vm components name their vector files and their
-replay modules, and those of the address-space, dispatch and creation
-components name their vector files and no replay yet.
+replay modules, and those of the address-space, dispatch, creation and
+lifecycle components name their vector files and no replay yet.
 
 ### Contract block
 

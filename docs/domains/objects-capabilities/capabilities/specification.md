@@ -936,10 +936,13 @@ calls leave the later results as they are.
   specification](../creation/specification.md#firstcaps), which composes
   the occupation of the slots with `install`, `reserve` and `commit` in
   place of those three steps; that specification aligns each entry that
-  creates an object with one of them. The reap of a process is to be
-  aligned by the specification of the lifecycle component, which tears down
-  its table first; until then, that the last step of a teardown leaves an
-  empty table rests on that alignment.
+  creates an object with one of them. The reap of a process is aligned by
+  the [lifecycle specification](../lifecycle/specification.md), in the
+  planned statement `ReapProjects`. A destruction tears down the table of
+  the process before its reap, and by the invariant `Swept` of that
+  specification (its statements are planned too), a process past the
+  teardown holds no filled entry; that the last step of a teardown leaves
+  an empty table rests on these statements.
 - The composing operations: the dispatch, which composes `derive`, `copy`,
   `close` and `revoke` with the settlement of waits and the drains of a
   revocation; the IPC component, which composes `install` of a reply,
