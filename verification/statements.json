@@ -9696,7 +9696,7 @@
       "name": "Krepi.SpecProperties.Lifecycle.DeathSignalledOnce",
       "theorem": "Krepi.Proofs.Lifecycle.Properties.deathSignalledOnce",
       "module": "Krepi.Proofs.Lifecycle.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.ReapAtDead",

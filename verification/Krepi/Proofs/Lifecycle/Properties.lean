@@ -7,6 +7,7 @@ import Krepi.Proofs.Lifecycle.OrderLemmas
 import Krepi.Proofs.Lifecycle.ReapStatementLemmas
 import Krepi.Proofs.Lifecycle.ReclaimLemmas
 import Krepi.Proofs.Lifecycle.RowLemmas
+import Krepi.Proofs.Lifecycle.SignalLemmas
 import Krepi.Proofs.Lifecycle.WithinLemmas
 import Mathlib.Util.CountHeartbeats
 
@@ -37,8 +38,8 @@ public theorem firstCauseDecides : FirstCauseDecides :=
   FirstCauseLemmas.first_cause
 
 /-- Proves `DeathSignalledOnce`. -/
-public theorem deathSignalledOnce : DeathSignalledOnce := by
-  sorry
+public theorem deathSignalledOnce : DeathSignalledOnce :=
+  SignalLemmas.death_signalled
 
 /-- Proves `ReapAtDead`. -/
 public theorem reapAtDead : ReapAtDead :=
