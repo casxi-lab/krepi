@@ -202,45 +202,28 @@ theorem ends_quiet (hl : s.threads.length = s.table.capacity .thread)
       notifications := s.notifications, waiting := s.waiting, deadlines := s.deadlines } = s)
     (he : s'.endpoints = s.endpoints) (ht : s'.threads = s.threads)
     (hw : s'.waiting = s.waiting) (hq : s'.waits.queue = s.waits.queue) : Ends s s' [] := by
-  have e1 : ∀ x, s'.ipc.threadAt x = s.ipc.threadAt x := fun x =>
-    congrArg (fun l : List Ipc.ThreadSlot => l.getD x .fresh) ht
-  have e2 : ∀ x, s'.waits.threadAt x = s.waits.threadAt x := fun x =>
-    congrArg (fun l : List Waits.ThreadSlot => l.getD x .fresh) hw
-  have e3 : ∀ k, s'.ipc.endpointAt k = s.ipc.endpointAt k := fun k =>
-    congrArg (fun l : List Ipc.Endpoint => l.getD k .cleared) he
-  have e4 : ∀ x, s'.ipc.replyAt x = s.ipc.replyAt x := fun x =>
-    congrArg Ipc.ThreadSlot.reply (e1 x)
-  have e5 : ∀ k, s'.ipc.queue k = s.ipc.queue k := fun k => by
-    have hc : s'.ipc.threadCapacity = s.ipc.threadCapacity :=
-      (congrArg (fun x : State => x.ipc.threadCapacity) hf :)
-    rw [Ipc.State.queue, Ipc.State.queue, hc, e3 k]
-    exact Ipc.IpcStateLemmas.queueFrom_congr
-      (fun c => congrArg Ipc.ThreadSlot.wait (e1 c)) _ _
-  have hz : ∀ x : Nat, (!(([] : List Ending).map (·.thread)).contains x) = true := fun _ => rfl
-  refine
+  obtain ⟨g, d, n, x, rfl⟩ : ∃ g d n x, s' = { s with
+      ledger := g, dispatch := d, notifications := n, deadlines := x } := by
+    have h := congrArg (fun x : State => { x with
+      ledger := s'.ledger, endpoints := s'.endpoints, threads := s'.threads
+      dispatch := s'.dispatch, notifications := s'.notifications, waiting := s'.waiting
+      deadlines := s'.deadlines }) hf
+    rw [he, ht, hw] at h
+    exact ⟨_, _, _, _, .trans (by rw [← he, ← ht, ← hw]) h⟩
+  have hz : ∀ l : List Nat, l = l.filter fun x => !(([] : List Ending).map (·.thread)).contains x :=
+    fun l => (List.filter_eq_self.2 fun _ _ => rfl).symm
+  exact
     { frame := hf
-      bound := fun k => by rw [e3 k]
+      bound := fun _ => rfl
       once := List.nodup_nil
-      kept := fun x _ =>
-        { record := congrArg (fun y : Waits.ThreadSlot => bare y.wait) (e2 x)
-          context := congrArg Waits.ThreadSlot.context (e2 x)
-          results := congrArg Waits.ThreadSlot.results (e2 x)
-          sources := fun i => congrArg (fun y : Waits.ThreadSlot =>
-            (y.registrations.getD i none).map (·.source)) (e2 x)
-          run := congrArg Ipc.ThreadSlot.run (e1 x)
-          reply := congrArg (fun y : Ipc.ReplyRecord =>
-            { y with serving := (s.ipc.replyAt x).serving }) (e4 x) }
+      kept := fun _ _ => ⟨rfl, rfl, rfl, fun _ => rfl, rfl, rfl⟩
       ended := fun e he => absurd he List.not_mem_nil
-      serving := fun x => ?_
-      queues := fun q => by rw [hq]; exact (List.filter_eq_self.2 fun x _ => hz x).symm
-      calls := fun k => by rw [e5 k]; exact (List.filter_eq_self.2 fun x _ => hz x).symm
-      receivers := fun k => ?_ }
-  · simp only [e4]
-    exact serving_eq hl hm x
-  · rw [e3 k]
-    cases (s.ipc.endpointAt k).receiver with
-    | none => rfl
-    | some r => rfl
+      serving := serving_eq hl hm
+      queues := fun q => (congrFun hq q).trans (hz _)
+      calls := fun k => (Ipc.IpcStateLemmas.queueFrom_congr (s := s.ipc)
+        (s' := { s.ipc with ledger := g, dispatch := d }) (fun _ => rfl) _ _).trans (hz _)
+      receivers := fun k => show (s.ipc.endpointAt k).receiver = _ by
+        cases (s.ipc.endpointAt k).receiver <;> rfl }
 
 /-- No wait ends when nothing happens. A call that a thread serves is delivered, so the calls
 served are those that the relation keeps. -/
@@ -329,14 +312,10 @@ theorem Ends.threadWithin (h : Ends s s' l) (ht : s0.threads = s.threads)
       (s0.homeAt u).any (fun p => p.slot == e.process && p.generation == e.epoch) = true →
         s0.caps.state.live e = true → s'.caps.state.live e = true) :
     SpecProperties.Lifecycle.threadWithin s0 s' u := by
-  have e1 : s0.waits.threadAt u = s.waits.threadAt u :=
+  have e1 : s0.waits.threadAt = s.waits.threadAt := funext fun u =>
     congrArg (fun l : List Waits.ThreadSlot => l.getD u .fresh) hw
-  have e2 : s0.ipc.threadAt u = s.ipc.threadAt u :=
+  have e2 : s0.ipc.threadAt = s.ipc.threadAt := funext fun u =>
     congrArg (fun l : List Ipc.ThreadSlot => l.getD u .fresh) ht
-  have e3 : s0.waits.waitAt u = s.waits.waitAt u := congrArg Waits.ThreadSlot.wait e1
-  have e4 : s0.ipc.replyAt u = s.ipc.replyAt u := congrArg Ipc.ThreadSlot.reply e2
-  have e5 : ∀ i, s0.waits.registrationAt u i = s.waits.registrationAt u i := fun i =>
-    congrArg (fun y : Waits.ThreadSlot => y.registrations.getD i none) e1
   have hf : ∀ k : Waits.WaitKind,
       bare (s'.waits.waitAt u) = { bare (s.waits.waitAt u) with kind := k } →
         { s'.waits.waitAt u with
@@ -348,27 +327,29 @@ theorem Ends.threadWithin (h : Ends s s' l) (ht : s0.threads = s.threads)
       queue := (s.waits.waitAt u).queue, direct := (s.waits.waitAt u).direct
       deadlines := (s.waits.waitAt u).deadlines }) hb
   unfold SpecProperties.Lifecycle.threadWithin
-  simp only [e1, e2, e3, e4, e5]
+  simp only [show s0.waits.waitAt = s.waits.waitAt from funext fun _ => by
+      rw [Waits.State.waitAt, e1]; rfl,
+    show s0.waits.registrationAt = s.waits.registrationAt from funext fun _ => funext fun _ => by
+      rw [Waits.State.registrationAt, e1]; rfl,
+    show s0.ipc.replyAt = s.ipc.replyAt from funext fun _ => by rw [Ipc.State.replyAt, e2]; rfl,
+    e1, e2]
   rcases Ends.slot h u with K | ⟨e, he, rfl, E⟩
   · obtain ⟨k1, k2⟩ := SlotKept.kind K
-    refine ⟨⟨.inr k1, k2.trans, hf _ K.record⟩, aligned_all ha u, ?_, K.context,
-      fun i _ => .inl (K.sources i), ?_, h.serving u, fun e he hh => ?_⟩
-    · rw [ite_eq_left (And.intro k1 k2)]; exact K.run
-    · rw [ite_eq_left k1]; exact ⟨K.results, K.reply⟩
-    · rw [ite_eq_right fun hx => Bool.false_ne_true (hx.2.symm.trans (hp e he hh hx.1))]
-      exact k2.trans he
+    refine ⟨⟨.inr k1, k2.trans, hf _ K.record⟩, aligned_all ha u,
+      K.run.trans (ite_eq_left ⟨k1, k2⟩).symm, K.context, fun i _ => .inl (K.sources i),
+      Eq.mpr (ite_eq_left k1) ⟨K.results, K.reply⟩, h.serving u, fun e he hh => ?_⟩
+    rw [ite_eq_right fun hx => Bool.false_ne_true (hx.2.symm.trans (hp e he hh hx.1))]
+    exact k2.trans he
   · obtain ⟨k1, k2⟩ := SlotEnded.kind E
     have k3 : (s'.waits.waitAt e.thread).kind ≠ (s.waits.waitAt e.thread).kind := fun hx =>
       E.pending.1 (hx.symm.trans k1)
-    refine ⟨⟨.inl k1, fun _ => k2, hf _ E.record⟩, aligned_all ha _, ?_, E.context,
-      fun i _ => ?_, ?_, h.serving _, fun a ha' => ?_⟩
-    · rw [ite_eq_right fun hx => k3 hx.1]
-      exact E.run.trans (ite_eq_left (hr e he rfl))
+    refine ⟨⟨.inl k1, fun _ => k2, hf _ E.record⟩, aligned_all ha _,
+      (E.run.trans (ite_eq_left (hr e he rfl))).trans (ite_eq_right fun hx => k3 hx.1).symm,
+      E.context, fun i _ => ?_, Eq.mpr (ite_eq_right k3) E.call, h.serving _, fun a ha' => ?_⟩
     · by_cases hg : i ∈ e.gone
       · exact .inr ⟨E.onSet (List.ne_nil_of_mem hg), k1,
           Option.map_eq_none_iff.1 ((E.sources i).trans (ite_eq_left hg))⟩
       · exact .inl ((E.sources i).trans (ite_eq_right hg))
-    · rw [ite_eq_right k3]; exact E.call
     · rw [E.pending.2] at ha'; exact absurd ha' (Option.not_mem_none a)
 
 /-- The end of the wait of a thread is one that the step on process slot `w` may make, with
