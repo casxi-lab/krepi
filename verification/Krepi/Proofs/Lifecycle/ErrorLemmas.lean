@@ -3,6 +3,11 @@ module
 public import Krepi.Proofs.Lifecycle.LeaveLemmas
 public import Krepi.Proofs.Lifecycle.ReleaseLemmas
 public import Krepi.Proofs.Lifecycle.RowLemmas
+import Krepi.Proofs.Creation.OccupyStepLemmas
+import Krepi.Proofs.Lifecycle.TeardownLemmas
+import Krepi.Proofs.Objects.QuotaLemmas
+import Krepi.Proofs.Objects.Refinement.BufferSpecLemmas
+import Krepi.Proofs.Objects.TableLemmas
 import Krepi.Proofs.Vm.AcknowledgeLemmas
 import Krepi.Proofs.Vm.OperationLemmas
 import Krepi.Proofs.Vm.ReturnLemmas
@@ -18,6 +23,8 @@ entry (`exit_errors`, `fault_errors`, `kill_errors`, `destroyStep_follows`, `wat
 
 - `PhasesSucceed`: the steps of the phases 2 to 5 of a destruction succeed. `destroyStep_follows`,
   `kill_errors` and `errorsAsListed_of` take it as a premise, and nothing else is left open.
+- `drains_total`: the steps of the phases 2 to 4 succeed, from the invariants and
+  `State.PartsHold`; so `phasesSucceed_of` gives `PhasesSucceed` from phase 5 alone.
 - `destroyStep_eq`: a step of a destruction with no plan in flight succeeds under that premise, and
   its fault-injection point is where the statements see it, by what the step releases.
 
@@ -685,6 +692,143 @@ theorem watch_follows (hs : s.Holds) (hp : s.PartsHold) (c : Ipc.Party)
     obtain ⟨s', _, e, -⟩ := signal_synced (synced_of_holds hs hp)
       ((liveNotification_eq_named _).trans hl) hb
     exact .skip (by simp [full, ha]) (follows_injected ⟨s', e, trivial⟩ armed)
+
+/-! ## The phases 2 to 4 -/
+
+section Release
+
+open Krepi.Proofs.Creation.OccupyStepLemmas (ok_bind stage_eq commitWith_eq)
+open Krepi.Spec.Objects (Key WriteSet)
+
+private theorem ok_of_isOk {ε : Type} : ∀ {x : Except ε α}, Waits.isOk x = true → ∃ a, x = .ok a
+  | .ok a, _ => ⟨a, rfl⟩
+
+/-- **The release of an object that a live process owns succeeds**, from every state with the same
+layers of the objects and capabilities. -/
+private theorem released_total (h : s.LayersHold) (sk : Objects.SimpleKind) {k : Nat}
+    {q : ObjectRef} (ho : s.ownerAt sk.pool k = some (.process q)) (hv : s.live q = true)
+    {u : State} (hu : u.caps = s.caps) : ∃ v,
+      u.objectStep (.releaseObject (s.refAt sk.pool k) sk .ordinary none false) = .ok v := by
+  have hw : s.table.WellFormed := h.2.1.1.1
+  have hoc : s.occupied sk.pool k = true := occupied_iff.2 ⟨_, ho⟩
+  have hk : sk.kind.pool? = some sk.pool := by cases sk <;> rfl
+  have hpr : sk.pool ≠ .process := by cases sk <;> decide
+  have hj : (s.refAt sk.pool k).slot.toNat = k := refAt_slot (occupied_lt hoc)
+  obtain ⟨x, hx, hxo, hlt⟩ := ownerAt_some ho
+  obtain ⟨y, hr⟩ := ok_of_isOk ((named_eq hk _).symm.trans (named_refAt hw hoc))
+  obtain ⟨_, hP, hn, hy, hl⟩ := Objects.resolve_ok hr
+  obtain rfl := Option.some.inj (hk.symm.trans hP)
+  rw [hj] at hy
+  obtain rfl := Option.some.inj (hx.symm.trans hy)
+  obtain ⟨z, hz⟩ := ok_of_isOk hv
+  obtain ⟨_, hP', -, hsz, -⟩ := Objects.resolve_ok hz
+  obtain rfl := Option.some.inj hP'
+  have hc : (1 : UInt64).toNat ≤ (z.record.get sk.item).ordinary.toNat :=
+    Nat.le_trans (Objects.ownedIn_le_of_slot? hx hxo)
+      (((TeardownLemmas.closable_of_layers h).covers sk.pool sk.item
+        (by cases sk <;> rfl)).2 q z hz)
+  have hcr := Objects.credit_ordinary_ok.2 ⟨hc, rfl⟩
+  have hrel := ReapLemmas.releaseCopy_eq (p := sk.pool) (c := s.caps.kernel.table.counts sk.pool) hl
+    (by cases sk <;> decide) fun e => absurd e hpr
+  obtain ⟨k', hk'⟩ : ∃ k', s.caps.kernel.releaseObject (s.refAt sk.pool k) sk .ordinary none
+      false = .ok k' := by
+    have hnd : [Key.slot sk.pool k, .counts sk.pool, .slot .process q.slot.toNat].Nodup := by
+      simp [hpr]
+    change s.caps.kernel.table.resolve _ _ = _ at hr hz
+    change s.caps.kernel.table.slot? _ _ = _ at hx hsz
+    simp only [Objects.Kernel.releaseObject, hr, hxo, ok_bind, ObjectTable.recordKey, hz, pure,
+      Except.pure, Option.toList, List.append_nil, hj, stage_eq s.caps.kernel.table hnd
+      (by simp [Objects.W])]
+    rw [Objects.Refinement.buffer_release_copy (T := s.caps.kernel.table) (s := x)
+      (c := s.caps.kernel.table.counts sk.pool) hk hn
+      (by rw [hj]; exact hlt)
+      (by rw [hj]; simp [WriteSet.slot?, WriteSet.find?, ObjectTable.item, hx])
+      (by simp [WriteSet.counts?, WriteSet.find?, ObjectTable.item]), hrel, hj]
+    simp [WriteSet.withRecord, WriteSet.record?, WriteSet.find?, WriteSet.setRecord,
+      WriteSet.update, ok_bind, hcr, commitWith_eq, Except.map, ObjectTable.item, hsz, hpr,
+      Ne.symm hpr]
+  have hca : ∃ d, s.caps.apply (.kernel (.releaseObject (s.refAt sk.pool k) sk .ordinary none
+      false)) = some (.ok d) := by
+    simp only [Capabilities.Composed.apply, Capabilities.Composed.admits, Objects.Kernel.apply,
+      h.2.2.2.2.1, hk', Bool.not_true, Bool.false_eq_true, ↓reduceIte, Option.map_some]
+    exact ⟨_, rfl⟩
+  obtain ⟨d, hd⟩ := hca
+  exact ⟨_, by rw [State.objectStep, hu, hd]⟩
+
+end Release
+
+/-- **The phases 2 to 4 succeed**: a step of a process that drains its endpoints, the endpoints that
+its thread is bound to, or its notifications. -/
+theorem drains_total (hs : s.Holds) (hp : s.PartsHold) (target : Nat)
+    (ho : s.occupied .process i = true) {q : Progress} (hq : (s.recordAt i).progress = some q)
+    (h2 : 2 ≤ q.stage) (h4 : q.stage ≤ 4) (now : UInt64) :
+    ∃ x, s.advance target i now false = .ok x := by
+  have hS := synced_of_holds hs hp
+  have hL := hs.2.2.2.2.2.2.2.2.2.2.2
+  have hb := booked_of_layers hL
+  have hw : s.table.WellFormed := hL.2.1.1.1
+  have hv := live_processRef hw ho
+  have waits : ∀ {u : State} {d}, s.drain d = .ok u → u.caps = s.caps := fun e =>
+    (congrArg State.caps (inner_waits hb (.inr (.inr (.inl ⟨_, _, e⟩)))).frame :)
+  cases q with
+  | endpoints n =>
+    simp only [State.advance, hq, State.stepEndpoints]
+    cases hc : scan (s.table.capacity .endpoint) n (s.ownedBy (s.processRef i) .endpoint) with
+    | none => exact ⟨_, rfl⟩
+    | some e =>
+      have hk : s.ownerAt .endpoint e = some (.process (s.processRef i)) :=
+        eq_of_beq (scan_some.1 hc).2.2.2.1
+      have he : s.occupied .endpoint e = true := occupied_iff.2 ⟨_, hk⟩
+      obtain ⟨s1, r, h1, ⟨_, rfl, -⟩ | ⟨rfl, rfl, -⟩⟩ := CallLemmas.drainStep_synced hS he now
+      · simp only [State.drainEndpoint, h1, bind, Except.bind]
+        exact ⟨_, rfl⟩
+      · obtain ⟨_, _, h3, -⟩ := drain_endpoint (ep := s1.refAt .endpoint e) hS
+          (hs.1.2.2.2.2 e (occupied_lt he) he)
+        obtain ⟨_, h5⟩ := released_total hL .endpoint hk hv (waits h3)
+        simp only [Objects.SimpleKind.pool] at h5
+        simp only [State.drainEndpoint, h1, h3, h5, bind, Except.bind]
+        exact ⟨_, rfl⟩
+  | bindings n =>
+    obtain ⟨t, -, ht, -⟩ := thread_of_process hs.1 hs.2.2.2.2.2.2.2.2.2.2.1 ho
+    simp only [State.advance, hq, State.stepBindings, injected_false, ht, bind, Except.bind]
+    cases hc : scan (s.table.capacity .endpoint) n
+        (s.boundElsewhere (s.processRef i) (s.threadRef t)) with
+    | none => exact ⟨_, rfl⟩
+    | some e =>
+      have hk := (scan_some.1 hc).2.2.2.1
+      simp only [State.boundElsewhere, Bool.and_eq_true] at hk
+      obtain ⟨_, r, h1, ⟨_, rfl, -⟩ | ⟨rfl, -⟩⟩ := CallLemmas.drainStep_synced hS hk.1.1 now <;>
+        simp only [h1] <;> exact ⟨_, rfl⟩
+  | notifications n =>
+    simp only [State.advance, hq, State.stepNotifications]
+    cases hc : scan (s.table.capacity .notification) n
+        (s.ownedBy (s.processRef i) .notification) with
+    | none => exact ⟨_, rfl⟩
+    | some k =>
+      have hk : s.ownerAt .notification k = some (.process (s.processRef i)) :=
+        eq_of_beq (scan_some.1 hc).2.2.2.1
+      obtain ⟨_, _, h1, -⟩ := drain_notification hS ((liveNotification_eq_named _).trans
+        (named_refAt (q := .notification) hw (occupied_iff.2 ⟨_, hk⟩)))
+      obtain ⟨_, h3⟩ := released_total hL .notification hk hv (waits h1)
+      simp only [Objects.SimpleKind.pool] at h3
+      simp only [h1, h3, bind, Except.bind]
+      exact ⟨_, rfl⟩
+  | devices => exact absurd h2 (by decide)
+  | _ => exact absurd h4 (by simp [Progress.stage])
+
+/-- `PhasesSucceed` from phase 5 alone: the step of the table of a process succeeds. -/
+theorem phasesSucceed_of (hs : s.Holds) (hp : s.PartsHold)
+    (table : ∀ i n, s.occupied .process i = true →
+      (s.recordAt i).progress = some (.table n) → ∃ s', s.stepTable i n now = .ok s') :
+    PhasesSucceed s now := fun target i q ho hq h2 h5 => by
+  by_cases h4 : q.stage ≤ 4
+  · exact drains_total hs hp target ho hq h2 h4 now
+  · cases q with
+    | table n =>
+      obtain ⟨_, e⟩ := table i n ho hq
+      simp only [State.advance, hq, injected_false, e]
+      exact ⟨_, rfl⟩
+    | _ => simp only [Progress.stage] at h4 h5; omega
 
 /-! ## Together -/
 
