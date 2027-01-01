@@ -565,7 +565,7 @@ dispatch is to give `State.PartyRuns` and the composers are to keep
 `State.OwnersDistinct`, under the reading of the owner of a thread below.
 The
 [lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
-states instead, in the planned statement `HomesMatchPools`, that the
+states instead, in the statement `HomesMatchPools`, that the
 processes that it records for the live threads differ, after a reap as
 well: the premise `State.HomesDistinct` of [Composition](#composition). The
 agreement of the object table of the capabilities state with that of the
@@ -574,8 +574,8 @@ budget-ledger layer on the thread pool is an invariant of the composition:
 ([Composition](#composition)). The specification of the creation component
 states of its own state that its steps keep the like, and it is proved
 (`SpawnCommitPoolsAgree`, `BootRootPoolsAgree`); that of the lifecycle
-component states it, in the planned statement `HomesMatchPools`, of every
-state of which its invariants hold, after a release as well
+component states it of every state of which its invariants hold, after a
+release as well, and it is proved (`HomesMatchPools`)
 ([Dependencies](#dependencies)).
 
 `State.ownerOf` reads the owner of a thread slot as the process of the
@@ -1227,7 +1227,7 @@ show that refused calls leave the later results as they are.
   on its own state (`SpawnCommitPoolsAgree`, `BootRootPoolsAgree`); after a
   release the
   [lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
-  states it, in the planned statement `HomesMatchPools`, of the state of
+  states it, in the statement `HomesMatchPools`, of the state of
   this component that its own state gives. No theorem carries the
   statements of the creation component to that state; for an occupation it
   rests on the composition.

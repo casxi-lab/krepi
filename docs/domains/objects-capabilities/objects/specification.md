@@ -756,8 +756,8 @@ successes alone.
   [creation specification](../creation/specification.md); the destruction
   and the reap of processes with `releaseObject`, `count` and `reap`, whose
   `merge` comes before the release that clears the record of the target, by
-  the [lifecycle specification](../lifecycle/specification.md), whose
-  statements are planned; the capability tables with `releaseObject` at the
+  the [lifecycle specification](../lifecycle/specification.md); the
+  capability tables with `releaseObject` at the
   last capability and `count` of capability slots by the
   [capabilities specification](../capabilities/specification.md); and
   `count` of committed VM pages and private pages of loaded images by the

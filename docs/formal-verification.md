@@ -23,9 +23,9 @@ The registries `verification/targets.json`, `verification/models.json` and
 `verification/tcb.json` and the waiver record `verification/waivers.json`
 ([waivers](#waivers)). Twelve specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities,
-ipc, waits, dispatch, creation and vm components, with their statements,
-all proved, and that of the lifecycle component, with its planned
-statements. Planned statements state the refinement of the vm component.
+ipc, waits, dispatch, creation, vm and lifecycle components, with their
+statements, all proved. Planned statements state the refinement of the vm
+component.
 The dispatch component has two planned targets, `dispatch` and `loader`,
 whose three roots exist; the creation component one, `creation`, whose nine
 roots exist; the vm component one, `vm`, whose thirteen roots exist; and the
@@ -54,12 +54,11 @@ the device tree, of the page tables, of the object table, of the context, of
 the budget ledger, of the capability tables, of the IPC component and of the
 waits component with their properties, their tests, the theorems that witness
 them and the refinement proofs of the eight targets, the specifications of
-the dispatch component, of the creation component and of the vm component
-with their properties, their tests, their witnesses and the proofs of their
-statements, the specification of the lifecycle component with its
-properties, its tests and its witnesses, and the refinement statements of the
-vm component, whose planned theorems, as those of the lifecycle component, are
-built but not audited; and the targets, which build and
+the dispatch component, of the creation component, of the vm component and
+of the lifecycle component with their properties, their tests, their
+witnesses and the proofs of their statements, and the refinement statements
+of the vm component, whose planned theorems are built but not audited; and
+the targets, which build and
 audit the proofs of each target in a stage of its own and then build each of
 its registered [mutants](#mutants) in a stage of its own, which its proofs must
 reject. On a pull request, a first phase records the [guard](#guard), which

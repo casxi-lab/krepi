@@ -48,8 +48,8 @@ The invariants, the properties and the alignment are stated in
 `Parts`, `Invariants`, `Errors`, `Properties`, `Align`, `AlignParts` and
 `AlignCreation`, and the specification tests in `Stp` below
 [`verification/Krepi/SpecTests/Lifecycle/`](../../../../verification/Krepi/SpecTests/Lifecycle/),
-all on the statement side. Each proposition that a theorem is to prove is a
-definition there, registered as planned in
+all on the statement side. Each proposition that a theorem proves is a
+definition there, registered as proved in
 [`verification/statements.json`](../../../../verification/statements.json), 162
 in all: 121 of the invariants, 8 properties, 11 of the alignment and 22
 specification tests. Its theorem below
@@ -668,7 +668,7 @@ proves of its steps then holds along the entries. None takes `State.PartsHold`.
 states, for each of the eleven requirements LIFE-R01 to LIFE-R11, what the
 specification must accept, with the result, and what it must reject, with the
 errors: twenty-two propositions on concrete values, each of which a theorem of
-`Krepi.Proofs.Lifecycle.Stp` is to prove. Each instantiates the criterion of
+`Krepi.Proofs.Lifecycle.Stp` proves. Each instantiates the criterion of
 its requirement or a rule of its text, which its docstring names. The states
 are those of the witnesses and those of
 [`Builder.lean`](../../../../verification/Krepi/SpecTests/Lifecycle/Builder.lean),
