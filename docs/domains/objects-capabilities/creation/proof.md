@@ -238,7 +238,7 @@ theorem, is settled when its proofs are written.
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::clone_kernel_from` and `Tables::map_page` | The formal target `page-tables` |
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
 | [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate`; `Plan::offset` and `Plan::segment`, which only read a plan | None: the planned target `loader` is to prove the first two, and this target the reads |
-| [VM](../../memory/vm/proof.md#vm) | `Pool::free`, `Pool::take` and `Pool::next`, and `Regions::new` | None: the planned target `vm` is to prove them |
+| [VM](../../memory/vm/proof.md#vm) | `Pool::free`, `Pool::take` and `Pool::next`, and `Regions::new` | The formal target `vm` |
 | [Lifecycle](../lifecycle/proof.md#lifecycle) | `lifecycle::is_alive` and `lifecycle::init` (planned) | None: the planned target `lifecycle` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 

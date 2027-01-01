@@ -24,18 +24,17 @@ The registries `verification/targets.json`, `verification/models.json` and
 ([waivers](#waivers)). Twelve specifications are registered: those of the
 device-tree, page-tables, objects, context, budget-ledger, capabilities,
 ipc, waits, dispatch, creation, vm and lifecycle components, with their
-statements, all proved. Planned statements state the refinement of the vm
-component.
+statements, all proved.
 The dispatch component has two planned targets, `dispatch` and `loader`,
 whose three roots exist; the creation component one, `creation`, whose nine
-roots exist; the vm component one, `vm`, whose thirteen roots exist; and the
-lifecycle component one, `lifecycle`, whose ten roots do not exist yet
-([specifications](#specifications)). The planned target `address-space`
-extracts the code of the address-space component, which has no specification
-yet. Eight formal targets, `fdt`, `page-tables`, `objects`, `context`,
-`budget-ledger`, `capabilities`, `ipc` and `waits`, refine the code of the
-first eight components against theirs ([proof targets](#proof-targets)); no
-model, library axiom, trusted item or waiver is registered. The pinned tools
+roots exist; and the lifecycle component one, `lifecycle`, whose ten roots do
+not exist yet ([specifications](#specifications)). The planned target
+`address-space` extracts the code of the address-space component, which has no
+specification yet. Nine formal targets, `fdt`, `page-tables`, `objects`,
+`context`, `budget-ledger`, `capabilities`, `ipc`, `waits` and `vm`, refine the
+code of the first eight components and of the vm component against theirs
+([proof targets](#proof-targets)); no model, library axiom, trusted item or
+waiver is registered. The pinned tools
 exist: the tool manifest `verification/toolchain.json`, the reviewed Aeneas
 patch, the recipe of the image that holds the tools, the workflows that build
 and publish it, the pin of the published image,
@@ -46,19 +45,17 @@ run](#gate-run)): it takes a snapshot of the gate inputs, exports them,
 applies their rules, runs its phases and writes a receipt. Its phases are the
 [qualification](#qualification) of the tools on the code shapes of the
 qualification crate, with the three proofs about them; the extraction of the
-[proof targets](#proof-targets), the eight formal targets of the kernel; the
+[proof targets](#proof-targets), the nine formal targets of the kernel; the
 [base round](#base-round), which builds, audits and replays krepi's own Lean,
 divided between the qualification job and the [lanes](#lanes): the
 qualification proofs and the definitions that they use, the specifications of
 the device tree, of the page tables, of the object table, of the context, of
-the budget ledger, of the capability tables, of the IPC component and of the
-waits component with their properties, their tests, the theorems that witness
-them and the refinement proofs of the eight targets, the specifications of
-the dispatch component, of the creation component, of the vm component and
-of the lifecycle component with their properties, their tests, their
-witnesses and the proofs of their statements, and the refinement statements
-of the vm component, whose planned theorems are built but not audited; and
-the targets, which build and
+the budget ledger, of the capability tables, of the IPC component, of the
+waits component and of the vm component with their properties, their tests, the
+theorems that witness them and the refinement proofs of the nine targets, and
+the specifications of the dispatch component, of the creation component and of
+the lifecycle component with their properties, their tests, their witnesses and
+the proofs of their statements; and the targets, which build and
 audit the proofs of each target in a stage of its own and then build each of
 its registered [mutants](#mutants) in a stage of its own, which its proofs must
 reject. On a pull request, a first phase records the [guard](#guard), which
@@ -90,10 +87,10 @@ both, the second in the pinned image ([vectors in CI](#vectors-in-ci)).
 ([commands](#commands)). A weekly toolchain canary runs the gate with the
 tools of Aeneas main through the steps of `cargo xtask formal canary` and
 records what they would break ([toolchain canary](#toolchain-canary)). The
-eight targets prove that the code of the device-tree, page-tables, objects,
-context, budget-ledger, capabilities, ipc and waits components refines their
-specifications, under the premises of their proof paths. For seven of the ten
-roots of ipc that is also under
+nine targets prove that the code of the device-tree, page-tables, objects,
+context, budget-ledger, capabilities, ipc, waits and vm components refines
+their specifications, under the premises of their proof paths. For seven of
+the ten roots of ipc that is also under
 [assumptions](domains/ipc-waits/ipc/proof.md#assumptions) on the functions
 of the waits and scheduler components that they call: five that the target
 takes as [premises](#premises) from the target `waits`, and three that no
@@ -112,7 +109,7 @@ job](#ci-job)). Everything else on this page is planned: further
 specifications and targets, the concurrent proofs and release declarations.
 The specifications and targets are set up by porting the tooling of the CAS
 project and the prototype tree, and this page changes with them. Of the
-kernel, only the code of those eight components is proved; the rest is open
+kernel, only the code of those nine components is proved; the rest is open
 obligations ([legacy inventory and
 admission](#legacy-inventory-and-admission)).
 
@@ -5494,10 +5491,14 @@ initializer calls a `const fn`, written whole into an element of an array
 (`constant-from-const-fn`), and that of the dispatch table: a `match` on two
 integers with one arm for each row (`match-on-two-integers`). One
 records a form to avoid: a field with the name of a module before a
-field whose type comes from that module (`field-named-as-module`). Two are of
+field whose type comes from that module (`field-named-as-module`). Five are of
 the vm component: a set of numbers in an array of words, whose bit for a number
-is read and written with a shift by that number (`shift-by-element`), and a
-write whose place, a head or a row, a number chooses (`write-by-link`). One more
+is read and written with a shift by that number (`shift-by-element`), a write
+whose place, a head or a row, a number chooses (`write-by-link`), a loop that
+goes back over a range and carries the last element with work that it found
+(`last-kept-option`), a generic function that empties a write set for an error
+alone (`kept-on-error`) and an arm that overwrites a whole structure behind a
+`&mut` (`overwrite-in-arm`). One more
 case records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do
@@ -5642,8 +5643,8 @@ in a checkout are not evidence; only a run of the gate produces receipts.
 
 ## Limitations
 
-- Eight formal targets are registered, those of the device-tree,
-  page-tables, objects, context, budget-ledger, capabilities, ipc and waits
+- Nine formal targets are registered, those of the device-tree,
+  page-tables, objects, context, budget-ledger, capabilities, ipc, waits and vm
   components; the rest of the kernel, its boot and board code, its assembly
   and its `unsafe` sites among it, is unverified and listed as open
   obligations. The theorems of seven of the ten roots of ipc, and the three
@@ -5729,7 +5730,7 @@ in a checkout are not evidence; only a run of the gate produces receipts.
   neither that the obligations list every theorem that they should nor that a
   theorem is in the obligation of the right root. The proof pages use two
   rules: the first root that reaches the generated definitions that the
-  theorem names, for capabilities, ipc and waits, and the first root whose
+  theorem names, for capabilities, ipc, waits and vm, and the first root whose
   proof uses the theorem, for the other targets. The counts on these pages
   rest on their review.
 - Sequential refinement does not cover concurrency, weak memory, `unsafe`

@@ -6,28 +6,26 @@ planned: []
 
 # VM proof path
 
-The proof path of the `vm` component: the target that is to refine the
+The proof path of the `vm` component: the target that refines the
 [specification](specification.md) of the [contract](contract.md), the premises
-of its theorems with the guards that keep them, the plan of the proofs of the
-statements, the code shapes that the implementation adopts so that the tools
-translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `vm` holds the thirteen roots. Their
-refinement is stated, and no theorem of it is proved, so the target is
-registered in `verification/targets.json` in the state `planned`, with its
-name, module, description and roots alone ([proof
-targets](../../../formal-verification.md#proof-targets)). Its obligations, its
-mutants and the lists of the functions that it proves and reaches are
-registered with its proofs, as this page plans them; until then a run of the
-gate extracts it for the statements, which import its generated definitions,
-and has a unit for it only when the run names it.
+of its theorems with the guards that keep them, the code shapes that the
+implementation adopts so that the tools translate it into code a proof can rely
+on, its trusted boundary, its mutants and what no theorem states. The module
+`vm` holds the thirteen roots. The target is registered in
+`verification/targets.json` as a formal target, with its roots, the functions
+that it proves, its obligations, its proof modules and its mutants in two
+parts ([proof targets](../../../formal-verification.md#proof-targets)), and the
+gate verifies it.
 
 The refinement is stated in 13 statements below
 [`verification/Krepi/Statements/Vm/`](../../../../verification/Krepi/Statements/Vm/),
-one for each root. `verification/statements.json` registers them as planned:
-their theorems, in the four modules below
-[`verification/Krepi/Proofs/Vm/Refinement/`](../../../../verification/Krepi/Proofs/Vm/Refinement/),
-have no proof, and no proof module imports them. Where this page says what a
-refinement theorem gives, it is what its statement says.
+one for each root. `verification/statements.json` registers each with the
+theorem that proves it, in the modules `Config`, `Pool`, `Operations` and
+`Steps` below
+[`verification/Krepi/Proofs/Vm/Refinement/`](../../../../verification/Krepi/Proofs/Vm/Refinement/).
+The theorem of a root is the first of its obligation. Each holds under the
+[premises](#premises) that its statement takes, and none takes an assumption on
+a function of the code, since the target proves every function that it reaches.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it meets and its specification tests, 150 in
@@ -48,12 +46,12 @@ theorems take the invariants that they need as hypotheses
 
 | Field | Value |
 | --- | --- |
-| Name | `vm`, in the state `planned` |
+| Name | `vm`, formal |
 | Module | `Vm`, the namespace of the generated definitions |
-| Feature | `krepi.kernel.private-memory`, [private memory](../../../features/kernel/private-memory.md); [`krepi.kernel.kernel-memory`](../../../features/kernel/kernel-memory.md) describes the page pool |
+| Feature | `krepi.kernel.private-memory`, [private memory](../../../features/kernel/private-memory.md), whose `theorems` hold the eight refinement theorems of `Regions::new`, the five operations, `acknowledge` and `revoke_step`; [`krepi.kernel.kernel-memory`](../../../features/kernel/kernel-memory.md), which describes the capacity record and the page pool, lists the other five |
 | Entries | The 12 rows of functions of the [entry table](contract.md#entry-points), lines 138 to 149 of the contract, with the constants of line 137: one target, not split, since the rows are at most 12; the row of the adapter, line 150, is excluded, since it is `unsafe` code of the architecture crate ([unclosed dependencies](#unclosed-dependencies)) |
 | Roots | The 13 functions that the rows name, below |
-| Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
+| Budget | Two parts, each with a budget of its own ([cluster and budget](#cluster-and-budget)) |
 
 The roots are the full paths of the functions that the rows of the entry table
 name, in the crate `krepi_kernel` of the root package and its module `vm`
@@ -97,8 +95,8 @@ no frame and after a `revoke_step`. A step of the code stands for that of the
 specification (`TableStep`, `FrameStep`), of which `Failed` is none. Every loop
 of a function is bounded by the [work bounds](contract.md#work-bounds) of its
 entry, so each refinement theorem shows that the function returns. The mutants
-below name the theorem that each must fail as the refinement theorem of a
-function, that of its statement in the table. The parts of the relation that
+below name the refinement theorems of which one must fail, each as that of its
+statement in the table. The parts of the relation that
 this component settles:
 
 - **The rows.** In the code a region table is the rows with their neighbours,
@@ -166,7 +164,40 @@ this component settles:
 - **The injected fault.** The theorems are of the image without fault-injection
   points, so of the entries of the specification with none armed. A fault is an
   error of the specification like the others (`ErrorsAsListed`), which leaves
-  no state, and is tested of the code at each point.
+  no state, and is tested of the code at each point. For the five operations a
+  theorem of the obligations also states the outcome at an armed point:
+  `InjectedFault`, with nothing changed.
+
+The obligations hold the public theorems of the proof modules, those declared
+as theorems and not the projections of a structure, whose statements name a
+definition that Aeneas generated for a function or a constant, directly or
+through a definition of the statements or of the proof modules, 382 in all,
+each in the first obligation, in the order of the roots, whose root reaches
+every generated definition that its statement names; what a proof alone names
+does not count. The target lists 176 functions in `proves`, 109 of the module,
+39 of the objects and 28 of the page-tables component. Each has a theorem of
+its own among them; for `reserve`, `commit`, `decommit`, `mprotect`, `release`,
+`acknowledge` and `revoke_step`, which call a function of a file below `vm.rs`
+with their arguments, it is the refinement theorem. Together the theorems of a
+function state its result on every path of its body on which it returns, as far
+as the representation or the function that calls it reads it, under the
+premises that each takes, but for one path of three functions ([not
+proved](#not-proved)).
+
+Some cover paths that no entry takes under its premises, a refusal after the
+checks with any buffer, as by a full one: `operations_start_refused`,
+`operations_reserve_refused`, `operations_commit_refused`,
+`operations_decommit_refused`, `operations_mprotect_refused`,
+`operations_release_refused`, `write_settled_unstaged`,
+`write_settled_uncredited`, `write_settled_unplanned` and
+`acknowledge_acknowledge_refused`. Three say nothing of any call, since no call
+meets their premises: `operations_release_done` and `checks_decommit_none` take
+a result that the checks never give, and `write_settled_uncommitted` an error
+of a commit at a point that is not armed. Of the ten loops of these functions
+six have a theorem of their own, `position` and `write_back` of a write set,
+`free_row`, `holding`, `place` and `take_committed`; the theorems of `find`,
+`all_committed`, `empty_chains` and `free_frames` prove the loop of each within
+them.
 
 ### Premises
 
@@ -176,23 +207,29 @@ is an invariant of the specification
 component that the target reaches, a rule that a caller keeps, or a
 representation of a value of the code; the rules are named as in
 `Krepi.Statements.Vm`. "No theorem" says that no registered theorem gives the
-premise, and what follows it names who is to keep it. What an entry preserves of
-the representation is in its own refinement statement, which is not proved
-either. The module `Krepi.Statements.Vm.Witnesses` proves states and values of
-the code on which the premises of the entries hold together, and for each write
-entry a state of the specification on which it succeeds. It has no witness of a
-table set that stands for a space with a mapped page: there is one, which
-`PlansApply` gives from the witness of a map in flight, but a statement module
-does not import its proof. The translation does not show which module may build
-a value, so the [compile-time guards](#compile-time-guards) make each premise of
-a value true of every value that another module holds. In the first column an
-invariant stands for the statements of its establishment and of its
-preservation, which the [specification](specification.md#invariants) names by
-it.
+premise, and what follows it names who is to keep it. What an entry preserves
+of the representation is in its own refinement theorem. The module
+`Krepi.Statements.Vm.Witnesses` proves states and values of the code on which
+the premises of the entries hold together, and for each write entry a state of
+the specification on which it succeeds. It has no witness of a table set that
+stands for a space with a mapped page, since a statement module does not import
+the proof of `PlansApply`, from which one follows; the proof module
+`WitnessLemmas` has one, and one on which the unmap of that page has been
+executed. With the one of `mapped_operations` every premise of `decommit`,
+`mprotect` and `release` holds on a state whose process has a mapped page; with
+that of `unmapped_steps`, on which the unmap of this page has been executed,
+every premise of `acknowledge` holds after the first step of each of the three,
+and the entry of the specification succeeds. The translation does not show
+which module may build a value, so the [compile-time
+guards](#compile-time-guards) make each premise of a value true of every value
+that another module holds. In the first column an invariant stands for the
+statements of its establishment and of its preservation, which the
+[specification](specification.md#invariants) names by it.
 
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
 | `State.WellFormed`: the object table is well-formed, each array of the state has one element for each process slot or each frame, the pool has the frames of the `Config`, from a multiple of 4096 on and within the physical addresses | `ObjectTable::new`, `check_config`, the carving of the boot wiring and `Pool::new` (`InitWellFormed`) | Every entry (`<Entry>WellFormed`); guards 1 and 2 | Every entry: a slot, a row and a frame lie within their arrays, and the physical address of a frame does not overflow |
+| The object table, the page pool and the VM head with its rows that an entry takes stand for the state (`tableOf`, `PoolRepr`, `HeadRepr`) | `Pool::new` for the pool of the boot and `Regions::new` for the head of a new process, by their refinement theorems; the object table, `ObjectTable::new`, by the target `objects` on its own generated types; no theorem that the kernel root holds them for one state | The refinement theorem of each entry | Every entry that takes them |
 | `State.RegionsDisjoint`: the regions lie in the window in address order, apart, each count and each progress within its pages | `Regions::new` (`InitRegionsDisjoint`, `OtherRegionsDisjoint`) | `<Entry>RegionsDisjoint` | The walk of the rows, which finds at most one region for an address; the sums of a start and an offset, which stay within the window; the difference of the pages and the progress in a step of a release |
 | `State.OneHolder`: each frame is on the free stack or on one chain, once | `Pool::new` (`InitOneHolder`) | `<Entry>OneHolder` | `Pool::take`, `commit` and `acknowledge`, whose writes of links are of different frames; `Pool::next`, whose frame has one chain |
 | `State.LeavesHeld`, `State.CommittedMapped` and `State.CountsExact`: what the mapped pages, the chains and the counts say of each other | The creation of a process and `reserve` (`InitLeavesHeld`, `OtherLeavesHeld`, `ReserveCountsExact`) | `<Entry>LeavesHeld`, `<Entry>CommittedMapped`, `<Entry>CountsExact` | `acknowledge`, whose frame is on the chain of its process and whose count is above 0 when it falls; `release`, whose completion leaves no page mapped |
@@ -200,12 +237,12 @@ it.
 | `State.TablesCounted`: the slots and the tables of a process are counted, at most 32 | The creation of a process (`OtherTablesCounted`) | `<Entry>TablesCounted` | `commit`, whose count of tables is exact; the map plans, for which `map_page` finds its tables |
 | `State.PendingSwept`: a release has left no page behind it | `release` (`ReleasePendingSwept`) | `<Entry>PendingSwept` | `release` and `acknowledge`, which look only at the pages after the progress |
 | `State.CursorSettled`: a cursor names a plan that the state admits | Each operation and `revoke_step` (`<Entry>CursorSettled`) | `acknowledge` (`AcknowledgeCursorSettled`); the steps of other components (`OtherCursorSettled`) | `acknowledge`, which finds the row, the frame and the page of the cursor and refuses only a VM head without a plan |
-| `Represents`: the table set of the process stands for its space, and is well-formed at the `base` and `bits` of its segment | The creation of the process, whose empty tables `OthersKeepTables` starts from; that its own plans, the copy of the lower kernel set and the maps of the image, lead to such a set is a rule of that component | `PlansApply` and `OthersKeepTables`, with the premises of the [page-tables proof path](../page-tables/proof.md#premises) | `commit`, `decommit`, `mprotect`, `release` and `acknowledge`, which read the pages with `lookup_page` and form their plans with `map_page` and `unmap_page` |
-| The table set that the composer lends, with its `base` and `bits`, is that of the process and stands for its space, when the reference resolves and no plan is in flight (`TablesGiven`); it does so only of a process whose tables have not been reset. The VM head and the rows are those of the process as well, as many as the image gives (`HeadRepr`) | No theorem: the [composers](specification.md#composed), which are the dispatch for the operations, the creation component and the lifecycle component | - | `commit`, `decommit`, `mprotect` and `release`, which refuse a plan in flight before they read a table; the head and the rows, every entry that takes them. No statement takes `State.Running` of `reserve`, `State.Loading` of `Pool::take` or `State.Reset` of `revoke_step`: neither the code nor the specification reads what they say, and the [composed steps](specification.md#composed) keep them |
+| `Represents`: the table set of the process stands for its space, and is well-formed at the `base` and `bits` of its segment | The creation of the process, whose empty tables `OthersKeepTables` starts from; no theorem that its own plans, the copy of the lower kernel set and the maps of the image, lead to such a set, a rule of that component | `PlansApply` and `OthersKeepTables`, with the premises of the [page-tables proof path](../page-tables/proof.md#premises) | `commit`, `decommit`, `mprotect`, `release` and `acknowledge`, which read the pages with `lookup_page` and form their plans with `map_page` and `unmap_page` |
+| The table set that the composer lends, with its `base` and `bits`, is that of the process and stands for its space, when the reference resolves and no plan is in flight (`TablesGiven`); it does so only of a process whose tables have not been reset. The VM head and the rows that it lends are those of the process as well, as many as the image gives | No theorem: the [composers](specification.md#composed), which are the dispatch for the operations, the creation component and the lifecycle component | - | `commit`, `decommit`, `mprotect` and `release`, which refuse a plan in flight before they read a table; the head and the rows, every entry that takes them. No statement takes `State.Running` of `reserve`, `State.Loading` of `Pool::take` or `State.Reset` of `revoke_step`: neither the code nor the specification reads what they say, and the [composed steps](specification.md#composed) keep them |
 | The cap that `commit` takes is that of the `Config` of the state (`CapGiven`) | `check_config` gives it; no theorem that the dispatch passes it from the kernel root | - | `commit` |
-| The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables or the VM head of the process since it was given, when its tables have not been reset; nothing is asked when the reference does not resolve or no plan is in flight (`TablesExecuted`) | `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, [open obligations](contract.md#open-obligations); the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan reads the tables as the last one has left them |
-| The storage of the metadata has room for the frames and for the heads of the process slots (`MetadataRoom`), and no other holder | The boot wiring, which carves the pages that `Config` gives and forms the slice, an [open obligation](contract.md#open-obligations) | Guard 2 | `Pool::new`, which writes each entry once |
-| Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: that of the process, and that of the page pool for a take, a commit and the return of a frame; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Vm.Tokens` |
+| The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables or the VM head of the process since it was given, when its tables have not been reset; nothing is asked when the reference does not resolve or no plan is in flight (`TablesExecuted`) | No theorem: `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, [open obligations](contract.md#open-obligations); the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan reads the tables as the last one has left them |
+| The storage of the metadata has room for the frames and for the heads of the process slots (`MetadataRoom`), and no other holder | No theorem: the boot wiring, which carves the pages that `Config` gives and forms the slice, an [open obligation](contract.md#open-obligations) | Guard 2 | `Pool::new`, which writes each entry once |
+| Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: that of the process, and that of the page pool for a take, a commit and the return of a frame; with one CPU, the executing CPU | No theorem: the caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Vm.Tokens` |
 | The write-set buffer is empty | No theorem: the dispatch stages nothing before an operation or an `acknowledge` ([check and execute](contract.md#check-and-execute)), and the lifecycle component nothing before an `acknowledge`, whose write set is that of this entry ([lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction), 6c) | The write-back and the discard, which empty it | The five operations and `acknowledge`, which write back whatever the buffer holds: with an item of the composer, the object table after the call would not be that of the specification. Their items, at most 5, then have room within $W$ = 64 |
 | The write-set buffer holds a well-formed write set of the composer that fits the object table, without the VM head of the process and with room for one item (`StagedBefore`) | No theorem: the lifecycle component, which stages the next sub-step before the call that completes a revocation | - | `revoke_step`, whose statement says that the object table after the call is that of the write-back of this write set |
 | A `usize` has 64 bits | The extraction triple `aarch64-unknown-none` | - | Every refinement theorem, for the platform that it is about; it restricts no input |
@@ -231,6 +268,14 @@ and for every address of `Pool::next`. Of the rows above, the refinement
 theorems of `check_config` and `Regions::new` take only the width of a `usize`,
 that of `Pool::new` the room of the metadata as well, and that of `Pool::free`
 the numbers of the pool.
+
+A premise that is false of a state of the kernel leaves the theorems that take
+it without a word on that state, and the gate does not show it: a proof can use
+the premise without meeting its falsehood, and the mutants are then killed all
+the same. The witnesses show that the premises do not contradict each other,
+not that the kernel keeps them. What finds a false one is the review of each
+premise against the code that is to keep it; for those without a theorem, a
+proof of that code is still to come, as the table says.
 
 ### Compile-time guards
 
@@ -288,9 +333,10 @@ allowlist ([rules 7 and
 The target reaches functions of two other modules. It proves them again, on its
 own generated types and for every input under the premises of their proof paths,
 and lists them in its `proves` with the functions that they reach in turn, so it
-depends on no theorem of another target. Which lemmas of their proof sides its
-proof modules may import, the `*Lemmas` modules that hold no registered
-theorem, is settled when its proofs are written.
+depends on no theorem of another target. Its proof modules import directly, of
+the proof sides of the two components, 14 `*Lemmas` modules alone, eight of the
+objects and six of the page-tables component; neither these nor the modules
+that they import hold generated definitions or a registered theorem.
 
 | Component | Functions | Proved by |
 | --- | --- | --- |
@@ -306,31 +352,44 @@ reaches `Regions::new`, `Pool::free`, `Pool::take` and `Pool::next` and proves
 them again; the entries of the dispatch and lifecycle components are to rely on
 the refinement of the others.
 
-**External items.** With the code shapes below the target is to reach no
-external item without a model, so its `unconstrained` is to be empty and no
-function is `opaque`: the module reads no hardware and no global state, handles
-no string and takes no time.
+**External items.** With the code shapes below the target reaches no external
+item without a model, so its `unconstrained` is empty and no function is
+`opaque`: the module reads no hardware and no global state, handles no string
+and takes no time.
 
-Estimates for the budget:
+Its proofs and its budget:
 
-- The gate: the target keeps the default budget of 1,800 s for its extraction,
-  the type check of its generated definitions, the build of its proofs and its
-  mutants, one part, measured against that budget when its obligations are
-  registered, and split into parts if it exceeds it. It reaches the walk of the
-  page tables and the object table, fewer functions than the `creation` target;
-  if a split is needed, `commit`, `release` and `acknowledge`, which reach the
-  most, are a part of their own.
+- The refinement: the 382 theorems of the [obligations](#vm) in the 39 proof
+  modules of the target. The four with the names of the modules of the
+  statements only restate theorems that the `*Lemmas` modules beside them
+  prove. The functions of the objects and page-tables components have modules
+  of their own. What the entries share is proved once: the write sets that they
+  stage (`StageLemmas`), the walks over the pages of a range (`FindLemmas`),
+  the plan of a cursor (`PlanLemmas`), and that the table set stands for the
+  space after each step (`StandsAfterLemmas`).
+- The gate runs the 30 registered mutants of the target in two parts, each a
+  job with its own budget ([shards and
+  merge](../../../formal-verification.md#shards-and-merge)). The parts take the
+  [mutants](#mutants) in turn, in the order of the registry, the first into
+  part 1, the second into part 2, the third into part 1 and so on, so that each
+  takes fifteen. Each part extracts the target, builds its proofs and then runs
+  its mutants. The budget of a part is 1.5 times the most seconds that the part
+  took in three runs on the standard runner, rounded up to a minute, at most
+  1,800 s and at least 1.25 times those seconds, and the parts of a target have
+  at most 7,200 s in all. The number of parts is the least for which no part
+  takes more than 1,440 s. No run has measured the parts yet, so each has
+  1,800 s.
 - The lane `vm` holds the modules of the component, 32 modules of the statement
-  side, of about 8,300 lines, its 28 proof modules and the four modules of the
-  planned refinement theorems, with the budget of
-  2,400 s. Its refinement statements import the generated definitions of the
-  target. Its proof modules import lemma modules of the objects, page-tables and
-  loading proofs. Its modules import the specifications of the objects and
-  page-tables components and, for the alignment, those of the loading and
-  creation components, with the statement modules of the objects, page-tables
-  and loading components, and the builder of the tests of the first. The replay
-  of the 107 cases of the vector file, which the contract names beside the file,
-  is a separate run of `cargo xtask formal vectors`.
+  side, of about 8,300 lines, and its 67 proof modules, those of the refinement
+  among them, with the budget of 2,400 s. Its refinement statements and proofs
+  import the generated definitions of the target. Its proof modules import
+  lemma modules of the objects, page-tables and loading proofs. Its modules
+  import the specifications of the objects and page-tables components and, for
+  the alignment, those of the loading and creation components, with the
+  statement modules of the objects, page-tables and loading components, and the
+  builder of the tests of the first. The replay of the 107 cases of the vector
+  file, which the contract names beside the file, is a separate run of
+  `cargo xtask formal vectors`.
 
 ### Statements of the specification
 
@@ -362,19 +421,26 @@ no assembly, `unsafe` code, atomics, IRQ path or hardware: the module has none
 that it gives is outside it, in `krepi_arch::mmu::apply` and
 `krepi_arch::frames::apply`.
 
-The target is to add no item to the boundary:
+The target adds no trusted item to the boundary:
 
 - **Cut points.** None, and no `opaque` entry.
 - **Models and trusted axioms.** None: no item of `models.json` or `tcb.json`,
   and no `trusted_axioms`. The witnesses use `decide +kernel` and, for the
   tokens, simplification, which the kernel checks, and no native decision.
+  The proofs use none either, and no axiom of the Aeneas library that
+  `tcb.json` would have to admit.
 - **Derived methods.** The module calls no method that a `#[derive(..)]`
   defines, such as a derived `eq` of kinds, phases or steps, which would stay
   unverified: it compares references field by field, and kinds, phases and
-  cursors with `match`.
-- **Unconstrained items.** None when the module keeps the [code
-  shapes](#code-shapes). Each library item below would otherwise be reached as
-  an external declaration without a model
+  cursors with `match`. The extraction translates three `clone` that
+  `#[derive(Clone)]` defines and that no function calls: that of `ItemQuota`,
+  which the repeat of the empty quota record reaches through its `Clone` bound,
+  and those of `Returned` and `Settled` of `acknowledge.rs`, whose module has
+  the path of the root `acknowledge`. The target lists them in `derived`, and
+  they stay unverified.
+- **Unconstrained items.** None while the module keeps the [code
+  shapes](#code-shapes), and the target lists none. Each library item below
+  would otherwise be reached as an external declaration without a model
   ([R2](../../../conventions/provable-subset.md#r2-iteratorany)).
 
 | Library item | Where the module would reach it | Shape that avoids it |
@@ -386,24 +452,29 @@ The target is to add no item to the boundary:
 
 ## Unclosed dependencies
 
-The entries of the module have no row of their own in the contract's [open
-obligations](contract.md#open-obligations): beside the two paths of the module,
-which the target closes, its rows are the adapter `krepi_arch::frames::apply`,
-with its file, and what each board makes: the carving of the page pool and the
-slices of the frame metadata and of the region rows. They stay open beside the
-target: the adapter is carried by the proof of contexts, user copies and the
-private VM, the rest by the proof of the boot and board assembly, the kernel boot
-and initialization code and the unsafe sites, each by release 0.2. The composition
-of the entries into a transition of the dispatch, into the creation of a
-process and into its destruction is an open obligation of those contracts,
-carried by the proof of object lifetimes, waits and sequential composition, by
-release 0.2.
+The target leaves open what the contract lists in [open
+obligations](contract.md#open-obligations). Eight functions of the module no
+root reaches, so no theorem covers them: the reads of a `Config`,
+`root_vm_pages`, `vm_page_cap`, `pool_pages` and `allocations`, and
+`Pool::range`, which the boot wiring calls; `Pool::processes`, which the
+kernel root compares with the slots of its tables; `head_key`, the key with
+which the creation component stages a VM head; and `borrows_nothing`, which
+runs nowhere and only has the compiler check that a `Step` borrows nothing.
+The other rows are the adapter `krepi_arch::frames::apply`, with its file,
+carried by the proof of contexts, user copies and the private VM, and what
+each board makes, the carving of the page pool and the slices of the frame
+metadata and of the region rows, carried by the proof of the boot and board
+assembly, the kernel boot and initialization code and the unsafe sites. The
+composition of the entries into a transition of the dispatch, into the
+creation of a process and into its destruction is an open obligation of those
+contracts, carried by the proof of object lifetimes, waits and sequential
+composition. Each is to be closed by release 0.2.
 
-The `unclosed` of the target is to be empty, since it proves again every
-function of another module that it reaches ([cluster and
-budget](#cluster-and-budget)). No entry takes the segment of a process from the
-table pool: its composer lends the table set with its `base` and `bits`, those
-of the process, which is a rule of the composer ([premises](#premises)).
+The `unclosed` of the target is empty, since it proves again every function of
+another module that it reaches ([cluster and budget](#cluster-and-budget)). No
+entry takes the segment of a process from the table pool: its composer lends
+the table set with its `base` and `bits`, those of the process, which is a rule
+of the composer ([premises](#premises)).
 
 The adapter that finds the per-CPU record of the executing CPU and masks its
 interrupts, and lends the write-set buffer, is a row of the open obligations of
@@ -412,72 +483,87 @@ contract; the buffer comes to the entries as an argument.
 
 ## Mutants
 
-The target is to register 30 source mutants, 1 to 3 for each row of the entry
-table, among them the defects that the rules exclude: a frame that returns to
-the pool with its bytes (`acknowledge-return-unzeroed`), a page that a process
-may execute (`mprotect-executable`), a region that stays open while its release
+The target registers 30 source mutants, 1 to 3 for each row of the entry table,
+among them the defects that the rules exclude: a frame that returns to the pool
+with its bytes (`acknowledge-return-unzeroed`), a page that a process may
+execute (`mprotect-executable`), a region that stays open while its release
 runs (`release-live-between`), and a range of which only the ends are checked
-(`commit-ends-checked`). Once the target is registered as formal, each mutant is
-to be registered with its file, the text that it finds and replaces and the
-theorems that must fail; the table describes the edit, and the final list
-follows the classes that the implementation finds applicable.
+(`commit-ends-checked`). Each mutant is registered with its file, the text that
+it finds and replaces, the part that runs it ([cluster and
+budget](#cluster-and-budget)) and the theorems of which one must fail: the
+refinement theorems of the functions that the table names and the theorem of
+the constant or the function, or of its loop, whose definition the edit
+changes ([obligations](#vm)). The text that each finds occurs once in its file.
+
+Each edit changes what a function that it names does on an input that the
+premises admit, so none is equivalent to the source. Some show on few states
+alone: `reserve-other-row` only on a table with two free rows or more, and only
+by the clause on the lowest free row; `release-restarts` only in a further step
+of the release of a region, so of one with more than 64 pages; and
+`acknowledge-one-item` only in the revocation of a process with a frame of its
+loaded image.
 
 The last column names statements of the
-[specification](specification.md#invariants) that exclude the same change
+[specification](specification.md#invariants) that exclude the same defect
 there: with the specification so changed, they are false. So the code cannot
 make the change against the specification, and the specification cannot follow
 it against the statements, which are written from the contract.
 
 | Name | Line | Source change | Must fail | Excluded by |
 | --- | ---: | --- | --- | --- |
-| `batch-65` | 137 | `RELEASE_BATCH` is 65 | Refinement of `release` and `revoke_step` | `LongOperationsComplete` |
-| `call-pages-513` | 137 | `MAX_CALL_PAGES` is 513 | Refinement of `commit`, `decommit` and `mprotect` | `ErrorsAsListed` |
+| `batch-65` | 137 | `RELEASE_BATCH` is 65 | Refinement of `release` or `revoke_step` | `LongOperationsComplete` |
+| `call-pages-513` | 137 | `MAX_CALL_PAGES` is 513 | Refinement of `commit`, `decommit` or `mprotect` | `ErrorsAsListed` |
 | `config-short-record` | 138 | `check_config` accepts a record of 63 bytes and reads the missing one as 0 | Refinement of `check_config` | `ErrorsAsListed` |
 | `config-metadata-down` | 138 | The pages of the metadata are rounded down | Refinement of `check_config` | `ErrorsAsListed` |
-| `new-highest-first` | 139 | `Pool::new` links the free stack with the highest frame on top | Refinement of `Pool::new` | `FramesReturnZeroed` |
-| `new-frame-missing` | 139 | `Pool::new` leaves the last frame off the free stack | Refinement of `Pool::new` | `InitOneHolder` |
-| `free-counts-every` | 140 | `Pool::free` gives the number of the frames of the pool | Refinement of `Pool::free` | `TakesMatchCreation`, `CommitMapsZeroPages` |
-| `take-not-linked` | 140 | `Pool::take` takes the frame off the stack and links it on no chain | Refinement of `Pool::take` | `FramesReturnZeroed`, `TakeOneHolder` |
+| `new-highest-first` | 139 | `Pool::new` makes the last frame the top of the free stack and leaves the links, which lead to the next higher frame, as they are | Refinement of `Pool::new` | `FramesReturnZeroed` |
+| `new-frame-missing` | 139 | `Pool::new` counts one free frame fewer than it links | Refinement of `Pool::new` | `InitOneHolder` |
+| `free-counts-every` | 140 | `Pool::free` gives the number of the frames of the pool | Refinement of `Pool::free` or `commit` | `TakesMatchCreation`, `CommitMapsZeroPages` |
+| `take-not-linked` | 140 | `Pool::take` and `commit` take a frame off the stack and do not make it the head of the chain | Refinement of `Pool::take` or `commit` | `FramesReturnZeroed`, `TakeOneHolder` |
 | `take-committed-kind` | 140 | `Pool::take` records the frame as a committed one | Refinement of `Pool::take` | `FramesReturnZeroed`, `TakeUsageCounted` |
-| `next-towards-head` | 141 | `Pool::next` follows the link towards the head | Refinement of `Pool::next` | `PrivatePagesInOrder` |
+| `next-towards-head` | 141 | `Pool::next` follows the link towards the head | Refinement of `Pool::next` or `acknowledge` | `PrivatePagesInOrder` |
 | `next-address-rounded` | 141 | `Pool::next` takes an address within a frame for that of the frame | Refinement of `Pool::next` | `PrivatePagesInOrder` |
-| `new-slot-recorded` | 142 | `Regions::new` records the first 2 MiB slot | Refinement of `Regions::new` | `OtherTablesCounted`, `LongOperationsComplete` |
+| `new-slot-recorded` | 142 | `Regions::new` records the first 2 MiB slot | Refinement of `Regions::new` or `revoke_step` | `OtherTablesCounted`, `LongOperationsComplete` |
 | `reserve-pending-free` | 143 | `reserve` passes over the pending regions when it looks for an overlap and for a place | Refinement of `reserve` | `ReservePlaces`, `ErrorsAsListed` |
 | `reserve-after-last` | 143 | With the address 0, `reserve` places the region after the last one | Refinement of `reserve` | `ReservePlaces` |
 | `reserve-other-row` | 143 | `reserve` takes the highest free row | Refinement of `reserve` | None: the row number is not in the state |
 | `commit-slot-lost` | 144 | Of two new 2 MiB slots, `commit` records only the second | Refinement of `commit` | `CommitCursorSettled`, `CommitMapsZeroPages` |
 | `commit-level-2-free` | 144 | `commit` does not count the level 2 table of the window | Refinement of `commit` | `CommitMapsZeroPages`, `ErrorsAsListed`, `CommitTablesCounted` |
 | `commit-ends-checked` | 144 | `commit` looks for a committed page only at the first and at the last page of its range | Refinement of `commit` | `ErrorsAsListed` |
-| `decommit-count-early` | 145 | The count of the row falls by the pages at the call and not with each frame | Refinement of `decommit` | `DecommitCountsExact` |
-| `decommit-skips-read-only` | 145 | `decommit` starts at the first page that is mapped read-write | Refinement of `decommit` | `RangesChangeAsAsked` |
+| `decommit-count-early` | 145 | The count of the row falls by the pages at the call, and by one with each frame as well | Refinement of `decommit` | `DecommitCountsExact` |
+| `decommit-skips-read-only` | 145 | `decommit` starts at the first page that is not mapped read-only | Refinement of `decommit` | `RangesChangeAsAsked` |
 | `mprotect-map-first` | 146 | `mprotect` gives the map of a page before its unmap | Refinement of `mprotect` | `RangesChangeAsAsked`, `MprotectCursorSettled` |
 | `mprotect-executable` | 146 | `mprotect` asks for an executable kind | Refinement of `mprotect` | `RangesChangeAsAsked`, `MprotectCursorSettled` |
 | `mprotect-rights-late` | 146 | `mprotect` checks the execute bit after the phase of the region | Refinement of `mprotect` | `ErrorsAsListed` |
-| `release-live-between` | 147 | The first step of a release leaves the region live | Refinement of `release` | `LongOperationsComplete`, `ReleaseCursorSettled` |
-| `release-restarts` | 147 | A further `release` starts again from the first page of the region | Refinement of `release` | `LongOperationsComplete` |
-| `acknowledge-return-unzeroed` | 148 | A decommit returns the frame with the acknowledgement of its unmap, without a zero plan | Refinement of `acknowledge` | `FramesReturnZeroed`, `RangesChangeAsAsked` |
+| `release-live-between` | 147 | A step of a release leaves the phase of the region as it was, so that a live region stays live | Refinement of `release` | `LongOperationsComplete`, `ReleaseCursorSettled` |
+| `release-restarts` | 147 | A further step of a release stores the progress of a first one | Refinement of `release` | `LongOperationsComplete` |
+| `acknowledge-return-unzeroed` | 148 | The acknowledgement of the unmap of a decommit is taken for that of its zero plan, so the frame returns without one | Refinement of `acknowledge` | `FramesReturnZeroed`, `RangesChangeAsAsked` |
 | `acknowledge-one-item` | 148 | The page of a loaded frame is credited to the item of committed VM pages | Refinement of `acknowledge` | `AcknowledgeProjects`, `LongOperationsComplete` |
-| `acknowledge-chain-kept` | 148 | A returned frame stays linked on the chain of the process | Refinement of `acknowledge` | `FramesReturnZeroed`, `AcknowledgeOneHolder` |
-| `revoke-from-end` | 149 | A step of a revocation starts from the end of the chain | Refinement of `revoke_step` | `LongOperationsComplete`, `RevokeStepCursorSettled` |
-| `revoke-rows-kept` | 149 | The completion empties the cursor and leaves the rows | Refinement of `revoke_step` | `LongOperationsComplete` |
+| `acknowledge-chain-kept` | 148 | The link to a returned frame, that of the frame before it on the chain or the head of the chain, stays | Refinement of `acknowledge` | `FramesReturnZeroed`, `AcknowledgeOneHolder` |
+| `revoke-from-end` | 149 | A step of a revocation first walks the chain to its end and starts with the last frame | Refinement of `revoke_step` | `LongOperationsComplete`, `RevokeStepCursorSettled` |
+| `revoke-rows-kept` | 149 | The completion of a revocation writes the cursor alone and leaves the rows and the slots | Refinement of `revoke_step` | `LongOperationsComplete` |
 
 The choice of the row is a rule that no statement of the specification covers,
-since a region has no row number there: `reserve-other-row` is rejected by the
-refinement theorem of `reserve` alone, which states the rule itself
-([vm](#vm)).
+since a region has no row number there: no statement of the specification
+excludes `reserve-other-row`, and the refinement theorem of `reserve`, which
+states the rule itself, rejects it ([vm](#vm)).
+
+The source mutants that `cargo xtask formal mutants` generates from the
+functions of the target with all nine operators ([source mutants and
+survivors](../../../formal-verification.md#source-mutants-and-survivors)) have
+not run yet.
 
 ### Specification mutations
 
 Two changes of the specification check that the refinement theorems bind it, by
 hand, until a tool makes such changes. Each breaks a rule that the contract
-writes, and is expected to make the refinement theorem of its function fail;
-when that theorem still holds, the specification is weaker than the
-implementation where the change lies, and that is recorded as a finding.
+writes, and must make the refinement theorem of its function fail; if that
+theorem still held, the specification would be weaker than the implementation
+where the change lies. Neither has run yet.
 
-| Change | Expected outcome |
+| Change | Outcome |
 | --- | --- |
-| `State.returnFrame` credits the item of committed VM pages for a loaded frame too | The refinement theorem of `acknowledge` fails for the zero plan of a loaded frame, whose own item the implementation credits ([quotas](contract.md#quotas)); so do the statements `AcknowledgeProjects` and `LongOperationsComplete` and the specification test `RevocationsAccepted` |
-| `State.release` moves the progress only past the last committed page of its step | The refinement theorem of `release` fails for a step that ends with a page that is not committed, whose progress the implementation stores past every page examined ([two-phase release](contract.md#two-phase-release)); so does the statement `LongOperationsComplete` |
+| `State.returnFrame` credits the item of committed VM pages for a loaded frame too | Not run yet |
+| `State.release` moves the progress only past the last committed page of its step | Not run yet |
 
 ## Qualification
 
@@ -521,7 +607,9 @@ that record the outcome of the shape in
    the write-back no write set is in progress, and an operation gives such an
    error as the step `Failed`, apart from a refusal. The theorem shows that no
    `Failed` comes: the step of the specification is a plan, `again` or `done`,
-   and none of them stands for it.
+   and none of them stands for it. One generic function passes the result of a
+   part of an entry on and empties the write set for an error alone
+   (`kept-on-error`).
 4. **Exact arithmetic.** The end of a range is `pages` compared with the pages
    from the address to the end of the window, after the check that the address
    is not above it, or a `checked_add` taken apart with `match` (`arithmetic`,
@@ -542,7 +630,9 @@ that record the outcome of the shape in
    4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)). The
    walk of the rows carries the number of the next row and a count of the rows
    walked, so that it ends without the premise that the links do not turn back
-   (`link-walk-through-tables`).
+   (`link-walk-through-tables`). The check that every page of a range is
+   committed walks it from its end and carries the last page with work that it
+   found (`last-kept-option`).
 6. **Sets as words.** The set of rows in use is an array of four words of 64
    bits and that of the 2 MiB slots one of eight, read and written with a shift
    and a mask, as the packed words of a record are (`record-in-words`). The
@@ -572,7 +662,8 @@ that record the outcome of the shape in
    function that matches on the cursor by value and gives the next cursor with
    the plan (`element-enum-by-value`). It stages the VM head before it calls
    `map_page`, which records the tables that it takes in the set itself, and
-   writes back after it.
+   writes back after it. The arm in which a revocation completes writes the
+   whole VM head (`overwrite-in-arm`).
 10. **One shape for every board.** The rows, the cap and the frames of the pool
     are values, not a `cfg` ([rule
     7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
@@ -585,11 +676,48 @@ that record the outcome of the shape in
     crate, as [extractability](contract.md#extractability) states.
 
 The qualification cases cover these shapes one by one. A shape of the
-implementation that no case records gets a case of its own before the target is
-registered as formal.
+implementation that no case records gets a case of its own before the code that
+has it merges.
 
 ## Not proved
 
+- **Functions outside the premises of their theorems.** No theorem says what
+  these do on other arguments: an entry, and its operation at a fault-injection
+  point, without the premises of its statement; the functions of `checks.rs`
+  that read the tables, on a table set that stands for no space of the shape
+  that the invariants give, on a frame outside the pool or on a page outside
+  the window, `all_committed` on an end before the first page, and `has_work`
+  on a descriptor that is no leaf; the functions of `regions.rs` and
+  `checks.rs` that read or link the rows, on rows that stand for no region
+  table (`RowsRepr`); `plan` and `idle` on a cursor that stands for none of the
+  specification; `start` with items in the buffer; and the functions of the
+  pool on metadata that stand for no pool (`PoolRepr`) or for a slot beyond it,
+  `hold` on an empty stack and `give_back` on a frame that is not on the chain.
+  The functions that compute or index ask for an alignment that is not 0, a
+  width below 64, a pool of at least one table, an address or a sum that fits
+  64 bits, a count or a next page that is not 0, a page of the window, slots
+  below 512, a link within the rows and metadata that are long enough. The
+  theorems on the parts of `acknowledge`, and on refusals, take the results of
+  the functions that are called as equations, and that of `return_frame` takes
+  what `give_back` leaves as a triple.
+- **A refused plan.** What `plan` gives when `map_page` or `unmap_page` refuses
+  the plan of its cursor, and so what `commit` and `release` of `operations.rs`
+  give, which have written back by then: the theorems of these three have no
+  such case. Those of the functions below, `map`, `unmap` and `given`, say what
+  becomes of the error. The case does not arise on a state that keeps the
+  invariants with its own cursor and a table set that stands for the space of
+  the process (`plan_ready`).
+- **Words that the code does not read.** A row has five unused words. The
+  theorems of the entries, and those of `join` and `leave`, do not state them
+  for a row of the write set, but that the row which a region leaves is then
+  the empty row (`leave_spec`); a row outside the write set keeps every word
+  (`RowsKept`).
+- **The functions that no root reaches.** The eight of [unclosed
+  dependencies](#unclosed-dependencies), carried by the proof of object
+  lifetimes, waits and sequential composition, by release 0.2.
+- **The vectors.** The replay of the frozen vectors compares, for their 107
+  cases alone, the answers of the specification with those that the host tests
+  record of the code. It says nothing of another input nor of a composer.
 - **The execution of the plans.** That a write plan changes the tables as the
   page-tables component states and completes the invalidation, that a zero plan
   writes 0 into the frame, and so that a committed page reads 0 at EL0, that an
@@ -641,8 +769,9 @@ registered as formal.
 - **Results at EL0.** The numbers of the operations and of the errors and the
   registers of the results belong to the ABI inventory, which holds these
   operations, and their write to the dispatch.
-- **Faults.** The outcome of each fault-injection point of a test build is a
-  host test; the specification states one armed point for each operation.
+- **Faults.** That a test build arms the point that the entry table names, and
+  that the image has none, is a host test and a rule of the build; the
+  specification states one armed point for each operation.
 - **Steps.** The [work bounds](contract.md#work-bounds) bound the steps of each
   entry; the refinement theorems show that each function returns, and no
   theorem states the number of its steps or the time of a decommit of 2 MiB,

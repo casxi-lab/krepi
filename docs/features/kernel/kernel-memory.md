@@ -76,6 +76,11 @@ theorems:
   - Krepi.Proofs.PageTables.Refinement.Ownership.ownershipOwner
   - Krepi.Proofs.PageTables.Refinement.Ownership.ownershipValidate
   - Krepi.Proofs.PageTables.Refinement.Ownership.ownershipStats
+  - Krepi.Proofs.Vm.Refinement.Config.checkConfig
+  - Krepi.Proofs.Vm.Refinement.Pool.poolNew
+  - Krepi.Proofs.Vm.Refinement.Pool.poolFree
+  - Krepi.Proofs.Vm.Refinement.Pool.poolTake
+  - Krepi.Proofs.Vm.Refinement.Pool.poolNext
 related:
   - krepi.kernel.private-memory
   - krepi.kernel.root
@@ -644,9 +649,12 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   proofs reject. The results that the host tests write are compared line
   by line with the replay of the specification by
   `cargo xtask formal vectors`.
-  The code of the module `vm` has no proof: that it refines its specification is
-  stated, one statement for each root, and its target `vm` is planned
-  ([proof path](../../domains/memory/vm/proof.md)).
+  The target `vm` has `check_config`, `Pool::new`, `Pool::free`, `Pool::take`
+  and `Pool::next` among its roots, and the other five theorems listed state the
+  same of them, under the premises of its
+  [proof path](../../domains/memory/vm/proof.md#premises). No theorem covers the
+  four readers of `Config`, `Pool::processes` and `Pool::range`, which are
+  [open](../../domains/memory/vm/contract.md#unclosed-dependencies).
 - **Unverified.** The page pool in a running kernel, which `page_pool` of the
   module `root` carves in the images that boot a root: the boot checks the owner
   and the size of its range and that the pool begins with its first page and has

@@ -32,7 +32,15 @@ tests:
   - kernel/arch/src/frames.rs
 suites:
   - qemu-boot
-theorems: none
+theorems:
+  - Krepi.Proofs.Vm.Refinement.Operations.regionsNew
+  - Krepi.Proofs.Vm.Refinement.Operations.reserve
+  - Krepi.Proofs.Vm.Refinement.Operations.commit
+  - Krepi.Proofs.Vm.Refinement.Operations.decommit
+  - Krepi.Proofs.Vm.Refinement.Operations.mprotect
+  - Krepi.Proofs.Vm.Refinement.Operations.release
+  - Krepi.Proofs.Vm.Refinement.Steps.acknowledge
+  - Krepi.Proofs.Vm.Refinement.Steps.revokeStep
 related:
   - krepi.kernel.creation
   - krepi.kernel.dispatch
@@ -257,14 +265,23 @@ executes the plans.
   sites are [open
   obligations](../../domains/memory/address-space/contract.md#open-obligations).
 - **Board.** None: the boot of the Raspberry Pi 5 starts no root (planned).
-- **Proofs.** The [specification](../../domains/memory/vm/specification.md) and
-  its statements are proved. That the code refines it is stated, one statement
-  for each root, and not proved: the target `vm` of
-  `verification/targets.json` is planned
-  ([proof path](../../domains/memory/vm/proof.md)).
+- **Proofs.** The proof target `vm` of `verification/targets.json` has 13 roots:
+  `Regions::new`, the five operations, `acknowledge` and `revoke_step`, whose
+  theorems are those of `theorems`, and five functions of the capacity record
+  and the page pool, whose theorems [kernel memory](kernel-memory.md) lists. Each
+  theorem states that its function returns what the
+  [specification](../../domains/memory/vm/specification.md) gives, with its next
+  plan, or its error in the same order, and that a refusal writes nothing, for
+  every input of its machine widths, under the premises of the [proof
+  path](../../domains/memory/vm/proof.md#premises); one of `acknowledge` is that
+  the last plan has been executed. The gate builds and audits the theorems and
+  runs the registered mutants of the target, which the proofs reject. No theorem
+  covers `head_key` and `borrows_nothing`, which are
+  [open](../../domains/memory/vm/contract.md#unclosed-dependencies).
 - **Unverified.** The `unsafe` zeroing of a frame, an [open
   obligation](../../domains/memory/vm/contract.md#open-obligations), beyond the
-  zeros that the case `vm` reads, and the revocation in a running kernel, which
+  zeros that the case `vm` reads; that the kernel calls the entries under the
+  premises of their theorems; and the revocation in a running kernel, which
   nothing calls yet (planned).
 
 ## Limitations
