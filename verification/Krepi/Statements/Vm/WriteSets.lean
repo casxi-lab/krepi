@@ -23,7 +23,7 @@ The specification has neither keys nor the links of rows, so the lists below tak
 link of the row of the region. The keys of this component are numbers, one for the VM
 head of each process slot and one for each link of its rows.
 
-**What stays.** `ObjectsKept` is what every entry leaves as it was whose buffer came
+**What stays.** `ObjectsKept` states what an entry leaves as it was when its buffer came
 empty. The contents of the buffer beyond its length, the copies among them, are of no
 entry, so the statements say nothing of them but the keys.
 -/

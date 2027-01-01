@@ -84,11 +84,13 @@ below that its inputs need, the function returns the value that its
 specification gives, with the state after it related to that of the
 specification by the representation of the value types, or fails with the error
 that its specification gives in the same order, and that a failure writes
-nothing and gives no plan. In both outcomes the write-set buffer is empty, the
-storage that the entry borrows is given back in place, and the counts of
-capabilities and the audit counters are those of the write set that the buffer
-came with, unchanged when it came empty. On a success the statement names the
-items that the entry has staged, by their keys (`Staged`), and a step of the code
+nothing and gives no plan. In both outcomes the write-set buffer is empty and
+the storage that the entry borrows is given back in place. On a success the
+counts of capabilities and the audit counters are those after the write-back of
+the write set that the buffer came with, unchanged when it came empty; on a
+failure they are unchanged. The capability tables stay as they were when that
+write set has no entry of one. On a success the statement also names the items
+that the entry has staged, by their keys (`Staged`), and a step of the code
 stands for that of the specification (`TableStep`, `FrameStep`), of which
 `Failed` is none. Every loop of a function is bounded by the [work
 bounds](contract.md#work-bounds) of its entry, so each refinement theorem shows
@@ -110,12 +112,13 @@ table. The parts of the relation that this component settles:
   well: a `reserve` and the end of a release stage the neighbours of their row,
   at most the numbers of [check and execute](contract.md#check-and-execute).
 - **The chains and the free stack.** The metadata of the frames links the free
-  stack in one direction and each committed chain in both, with the kind of
-  each frame that a process holds; the relation is that the walks from the top
-  and from the heads give the lists of the `Pool` of the specification
-  (`PoolRepr`). The link below the last free frame, the other link of a free
-  frame and the top of an empty stack are open. A
-  return changes a neighbour on each side and never walks.
+  stack in one direction and each committed chain in both, with the kind of each
+  frame that a process holds; the relation is that the walks from the top and
+  from the heads give the lists of the `Pool` of the specification (`PoolRepr`).
+  The link below the last free frame, the other link of a free frame and the top
+  of an empty stack are open, as are the word of each frame and that of each
+  chain that the code never reads. A return changes a neighbour on each side and
+  never walks.
 - **The tables.** The code holds the lower tables of a process as the set
   `Tables` of the page-tables component in its segment, and reads the mapped
   pages with `lookup_page`. The relation is `Represents` of the
@@ -194,27 +197,31 @@ names by it.
 | The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables or the VM head of the process since it was given, when its tables have not been reset (`TablesExecuted`) | `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, [open obligations](contract.md#open-obligations); the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan reads the tables as the last one has left them |
 | The storage of the metadata has room for the frames and for the heads of the process slots (`MetadataRoom`), and no other holder | The boot wiring, which carves the pages that `Config` gives and forms the slice, an [open obligation](contract.md#open-obligations) | Guard 2 | `Pool::new`, which writes each entry once |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: that of the process, and that of the page pool for a take, a commit and the return of a frame; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Vm.Tokens` |
-| The write-set buffer is empty | No theorem: the dispatch stages nothing before an operation, and the lifecycle component nothing before an `acknowledge` ([check and execute](contract.md#check-and-execute)) | The write-back and the discard, which empty it | The five operations and `acknowledge`, which write back whatever the buffer holds: with an item of the composer, the object table after the call would not be that of the specification. Their items, at most 5, then have room within $W$ = 64 |
+| The write-set buffer is empty | No theorem: the dispatch stages nothing before an operation or an `acknowledge` ([check and execute](contract.md#check-and-execute)), and the lifecycle component nothing before an `acknowledge`, whose write set is that of this entry ([lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction), 6c) | The write-back and the discard, which empty it | The five operations and `acknowledge`, which write back whatever the buffer holds: with an item of the composer, the object table after the call would not be that of the specification. Their items, at most 5, then have room within $W$ = 64 |
 | The write-set buffer holds a well-formed write set of the composer that fits the object table, without the VM head of the process and with room for one item (`StagedBefore`) | No theorem: the lifecycle component, which stages the next sub-step before the call that completes a revocation | - | `revoke_step`, whose statement says that the object table after the call is that of the write-back of this write set |
 | A `usize` has 64 bits | The extraction triple `aarch64-unknown-none` | - | Every refinement theorem, for the platform that it is about; it restricts no input |
 
-The statements take the whole of `State.Holds`, and no refinement needs
-`State.FreeFramesZero` of it: no function of the module reads a byte of
-a frame. The statement that a committed
-page reads 0 is of the specification alone, with the execution of the plans
-([not proved](#not-proved)). No premise takes a functional invariant of the
-objects component, such as that a usage is within its limit:
-`QuotaRecord::check` compares a sum, and the statements of this component admit
-a usage above its limit. These invariants hold of every state that the entries
-reach, since each entry is one step `count` of the composed layer of that
-component, or none, by `CommitProjects`, `AcknowledgeProjects` and
-`OthersProject`.
+Every statement but those of `check_config`, `Pool::new`, `Pool::free` and
+`Regions::new` takes the whole of `State.Holds`. No refinement needs
+`State.FreeFramesZero` of it: no function of the module reads a byte of a frame.
+An evaluation has found no state on which `State.LeavesHeld`,
+`State.CommittedMapped`, `State.UsageCounted` or `State.PendingSwept` alone is
+false and a refinement is as well; their rows name the step of the code that
+rests on them. The statement that a committed page reads 0 is of the
+specification alone, with the execution of the plans ([not
+proved](#not-proved)). No premise takes a functional invariant of the objects
+component, such as that a usage is within its limit: `QuotaRecord::check`
+compares a sum, and the statements of this component admit a usage above its
+limit. These invariants hold of every state that the entries reach, since each
+entry is one step `count` of the composed layer of that component, or none, by
+`CommitProjects`, `AcknowledgeProjects` and `OthersProject`.
 
 The arguments of a call are no premises. The theorems hold for every address,
 count of pages, protection and reference, for every record of `check_config`,
-and for every address of `Pool::next`; the refinement theorems of
-`check_config`, `Pool::free`, `Pool::next` and `Regions::new` take of the rows
-above only those of the values that they read.
+and for every address of `Pool::next`. Of the rows above, the refinement
+theorems of `check_config` and `Regions::new` take only the width of a `usize`,
+that of `Pool::new` the room of the metadata as well, and that of `Pool::free`
+the numbers of the pool.
 
 ### Compile-time guards
 

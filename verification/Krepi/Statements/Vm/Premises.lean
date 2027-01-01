@@ -19,8 +19,8 @@ frame, so none needs `State.FreeFramesZero`, which comes with the others.
 **The arguments of the composer.** The VM head, the rows, the table set, its `base` and
 its `bits` are those of the process of the reference: each relation is stated for the
 process slot of the reference, and it is for the composer to lend the values of that
-slot. The rows, the metadata and the table set are storage that the boot carves, as long
-as the relations say.
+slot. The rows, the metadata and the table set are storage that the boot carves, of the
+length that the relations say.
 
 - `CapGiven`, of `commit`: the cap is that of the `Config` of the state, which the kernel
   root holds and the dispatch passes by value.
@@ -30,8 +30,9 @@ as the relations say.
   it reads a table, and that refusal is a part of the statement: so an operation that comes
   after the execution of a plan and before its acknowledgement is covered.
 - `TablesExecuted`, of `acknowledge`: the plan in flight has been executed, once, and no
-  other entry has written the tables since it was given. It asks nothing for a process
-  whose tables have been reset: a step of a revocation reads none.
+  other entry has written the tables since it was given. It asks nothing without a plan in
+  flight, which the entry refuses before it reads a table, nor for a process whose tables
+  have been reset: a step of a revocation reads none.
 - `MetadataRoom`, of `Pool::new`: the storage has the words of every frame and of every
   process slot.
 - `StagedBefore`, of `revoke_step`: what the composer has staged before.
@@ -43,12 +44,12 @@ plans. `take`, `reserve` and `revoke_step` take no premise on the process itself
 say.
 
 **The buffer.** The five operations and `acknowledge` take an empty buffer, as
-`WriteSetRepr` with `WriteSet.empty`: the dispatch stages nothing before an operation. An
-item that were there would be written back with those of the entry, and the object table
-would differ from that of the specification. `revoke_step` takes the buffer of any write
-set, since the lifecycle component stages its next step of the destruction before the call
-that completes the revocation.
--/
+`WriteSetRepr` with `WriteSet.empty`: the dispatch stages nothing before either, and the
+lifecycle component nothing before an `acknowledge`. An item that were there would be
+written back with those of the entry, and the object table would differ from that of the
+specification. `revoke_step` takes the buffer of any write set, since the lifecycle
+component stages its next step of the destruction before the call that completes the
+revocation. -/
 
 @[expose] public section
 
@@ -79,12 +80,13 @@ def TablesGiven (t : page_tables.Tables 32#usize false) (base : U64) (bits : U8)
     (s.spaceAt process.slot.toNat).head.cursor = none →
       Represents (lowerOf t) (word64 base) (byte bits) s process.slot.toNat
 
-/-- When the reference resolves and the tables of its process have not been reset, the
-table set of the code stands for the space of the process after the execution of the plan
-in flight. -/
+/-- When the reference resolves, the tables of its process have not been reset and a plan
+is in flight, the table set of the code stands for the space of the process after the
+execution of that plan. -/
 def TablesExecuted (t : page_tables.Tables 32#usize false) (base : U64) (bits : U8) (s : State)
     (process : ObjectRef) : Prop :=
-  s.Running process → TablesConfirmed t base bits s process.slot.toNat
+  s.Running process → (s.spaceAt process.slot.toNat).head.cursor ≠ none →
+    TablesConfirmed t base bits s process.slot.toNat
 
 /-- The buffer `ws` holds the write set `B` of the composer: the buffer is well-formed and
 its copies fit the object table `t`, as its own write-back asks, it does not hold the VM

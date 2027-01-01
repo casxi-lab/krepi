@@ -15,9 +15,10 @@ rows and the lower tables of one process, which its composer lends. So the
 relation of the state is one relation for each of these arguments, and a
 statement takes those of the arguments of its entry: for the object table, that
 `Objects.tableOf` of it is the table of the state; `PoolRepr`; `HeadRepr`, of the
-VM head with the rows, for the process slot `i`; and for the table set
-`TablesBetween` or `TablesConfirmed`. What a call does to the other processes is
-in the state of the specification after it.
+VM head with the rows, for the process slot `i`; and for the table set `Represents`
+before an operation, `TablesConfirmed` before an `acknowledge` and `TablesBetween`
+after a call. What a call does to the other processes is in the state of the
+specification after it.
 
 - **The rows.** In the code a region table is rows that are linked in both
   directions; in the specification it is a list. The walk from the first row

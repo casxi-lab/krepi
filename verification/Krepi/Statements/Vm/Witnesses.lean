@@ -11,7 +11,8 @@ public import Krepi.Spec.Vm.Witnesses.Steps
 A statement whose premises cannot hold together says nothing. The theorems here give, for
 each entry that takes a premise, values of the code and a state of the specification on
 which its premises hold together, and arguments on which the entry of the specification
-succeeds there. None proves a statement. `check_config` and `Regions::new` take no premise.
+succeeds there, but for what the last paragraph names. None proves a statement.
+`check_config` and `Regions::new` take no premise.
 
 **The states** start from `F` of `Krepi.Spec.Vm.Witnesses`, with the processes P, Q and R.
 The process R, whose table set is the root table alone, has in `ROOT` a live region without
@@ -426,7 +427,7 @@ theorem mapping : MAPPING.Holds ∧
   have cursor : (MAPPING.spaceAt 2).head.cursor = MAPPING_HEAD.cursor := by decide +kernel
   obtain ⟨T, plan, used, e⟩ := newTables_map
   refine ⟨holds _ (by simp), tables_eq.2.2.1 _ (by simp), ?_, pools_eq.2.1, buffers.1,
-    codeOf (T.apply plan) 3#usize, fun _ => ?_⟩
+    codeOf (T.apply plan) 3#usize, fun _ _ => ?_⟩
   · rw [number]
     exact heads.2.1
   · rw [number]
