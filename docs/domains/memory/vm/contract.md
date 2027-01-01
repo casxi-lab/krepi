@@ -1204,22 +1204,23 @@ of a process, are fields of the
 ## Open obligations
 
 The module `vm` has no `unsafe` code, no assembly and no MMIO, and its entries
-are those that the [specification](specification.md) of the component covers and
-the formal target `vm` of its [proof path](proof.md) proves. It proves every
-function of the module but eight, which no root reaches, and no theorem covers
-these: the four readers of `Config`, `root_vm_pages`, `vm_page_cap`,
+are those that the [specification](specification.md) of the component covers
+and the formal target `vm` of its [proof path](proof.md) proves. It proves
+every function of the module but eight, which no root reaches, and no theorem
+covers these: the four readers of `Config`, `root_vm_pages`, `vm_page_cap`,
 `pool_pages` and `allocations`, and `Pool::processes` and `Pool::range`, the
-first frame and the number of the frames of a pool, which serve the boot wiring
-and `KernelRoot::new`; `vm::head_key`, the key of a VM head, which serves the
-creation component; and `vm::borrows_nothing`, by which the compiler checks that
-a step borrows nothing. A commit takes the cap as a value, which the kernel root
-holds. Each of the eight has a row below.
-The composition of the entries into a transition by the dispatch of the
-core, with the round trip of plans, into the creation of a process by the
-creation component, and into the destruction of a process by the lifecycle
-component are effects across components, open obligations of the
+number of the process slots of a pool and its first frame with the number of
+its frames, which serve the boot wiring and `KernelRoot::new`; `vm::head_key`,
+the key of a VM head, which serves the creation component; and
+`vm::borrows_nothing`, by which the compiler checks that a step borrows
+nothing. A commit takes the cap as a value, which the kernel root holds. Each
+of the eight has a row below. The composition of the entries into a transition
+by the dispatch of the core, with the round trip of plans, into the creation of
+a process by the creation component, and into the destruction of a process by
+the lifecycle component are effects across components, open obligations of the
 [dispatch](../../runtime-sdk/dispatch/contract.md#open-obligations),
-[creation](../../objects-capabilities/creation/contract.md#open-obligations) and
+[creation](../../objects-capabilities/creation/contract.md#open-obligations)
+and
 [lifecycle](../../objects-capabilities/lifecycle/contract.md#open-obligations)
 contracts, carried by the proof of object lifetimes, waits and sequential
 composition, by release 0.2. The write plans that the entries give are executed
@@ -1228,8 +1229,8 @@ by `krepi_arch::mmu::apply` and the zeroing of a frame by
 obligations](../page-tables/contract.md#open-obligations); the entries use the
 write-set buffer that the first composer of a write entry lends
 ([objects](../../objects-capabilities/objects/contract.md#extractability)). The
-other rows below are the adapter that executes the frame plans of this page and,
-in the board crate, the carving of the page pool with its metadata and the
+other rows below are the adapter that executes the frame plans of this page
+and, in the board crate, the carving of the page pool with its metadata and the
 forming of two slices, of that metadata and of the region rows; those of the
 Raspberry Pi 5 are added with its boot wiring (planned).
 

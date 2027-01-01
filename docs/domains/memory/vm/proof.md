@@ -25,7 +25,8 @@ theorem that proves it, in the modules `Config`, `Pool`, `Operations` and
 [`verification/Krepi/Proofs/Vm/Refinement/`](../../../../verification/Krepi/Proofs/Vm/Refinement/).
 The theorem of a root is the first of its obligation. Each holds under the
 [premises](#premises) that its statement takes, and none takes an assumption on
-a function of the code, since the target proves every function that it reaches.
+a function of the code, since the target proves every function that it reaches
+but three derived `clone`s, which no function calls.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it meets and its specification tests, 150 in
@@ -181,7 +182,7 @@ its own among them; for `reserve`, `commit`, `decommit`, `mprotect`, `release`,
 with their arguments, it is the refinement theorem. Together the theorems of a
 function state its result on every path of its body on which it returns, as far
 as the representation or the function that calls it reads it, under the
-premises that each takes, but for one path of three functions ([not
+premises that each takes, but for one path of five functions ([not
 proved](#not-proved)).
 
 Some cover paths that no entry takes under its premises, a refusal after the
@@ -224,12 +225,14 @@ which module may build a value, so the [compile-time
 guards](#compile-time-guards) make each premise of a value true of every value
 that another module holds. In the first column an invariant stands for the
 statements of its establishment and of its preservation, which the
-[specification](specification.md#invariants) names by it.
+[specification](specification.md#invariants) names by it; each is also
+preserved by the steps of the other components that the specification admits
+(`Other<Invariant>`).
 
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
-| `State.WellFormed`: the object table is well-formed, each array of the state has one element for each process slot or each frame, the pool has the frames of the `Config`, from a multiple of 4096 on and within the physical addresses | `ObjectTable::new`, `check_config`, the carving of the boot wiring and `Pool::new` (`InitWellFormed`) | Every entry (`<Entry>WellFormed`); guards 1 and 2 | Every entry: a slot, a row and a frame lie within their arrays, and the physical address of a frame does not overflow |
-| The object table, the page pool and the VM head with its rows that an entry takes stand for the state (`tableOf`, `PoolRepr`, `HeadRepr`) | `Pool::new` for the pool of the boot and `Regions::new` for the head of a new process, by their refinement theorems; the object table, `ObjectTable::new`, by the target `objects` on its own generated types; no theorem that the kernel root holds them for one state | The refinement theorem of each entry | Every entry that takes them |
+| `State.WellFormed`: the object table is well-formed, each array of the state has one element for each process slot or each frame, the pool has the frames of the `Config`, from a multiple of 4096 on and within the physical addresses | `ObjectTable::new`, `check_config` and `Pool::new` (`InitWellFormed`); no theorem for the carving of the boot wiring, between the last two | Every entry (`<Entry>WellFormed`); guards 1 and 2 | The nine entries that take a state: a slot, a row and a frame lie within their arrays, and the physical address of a frame does not overflow |
+| The object table, the page pool and the VM head with its rows that an entry takes stand for the state (`tableOf`, `PoolRepr`, `HeadRepr`) | `Pool::new` for the pool of the boot and `Regions::new` for the head of a new process, by their refinement theorems; the object table, `ObjectTable::new`, by the target `objects` on its own generated types; no theorem that the kernel root holds them for one state | The refinement theorem of each entry; that of `revoke_step` gives for the object table the one after the write-back of the write set of its caller, which no theorem relates to the state after the whole step; no theorem that the code of the other components keeps the pool, the head and the rows, and their number, or that its object table stands for the state after its step | Every entry that takes them |
 | `State.RegionsDisjoint`: the regions lie in the window in address order, apart, each count and each progress within its pages | `Regions::new` (`InitRegionsDisjoint`, `OtherRegionsDisjoint`) | `<Entry>RegionsDisjoint` | The walk of the rows, which finds at most one region for an address; the sums of a start and an offset, which stay within the window; the difference of the pages and the progress in a step of a release |
 | `State.OneHolder`: each frame is on the free stack or on one chain, once | `Pool::new` (`InitOneHolder`) | `<Entry>OneHolder` | `Pool::take`, `commit` and `acknowledge`, whose writes of links are of different frames; `Pool::next`, whose frame has one chain |
 | `State.LeavesHeld`, `State.CommittedMapped` and `State.CountsExact`: what the mapped pages, the chains and the counts say of each other | The creation of a process and `reserve` (`InitLeavesHeld`, `OtherLeavesHeld`, `ReserveCountsExact`) | `<Entry>LeavesHeld`, `<Entry>CommittedMapped`, `<Entry>CountsExact` | `acknowledge`, whose frame is on the chain of its process and whose count is above 0 when it falls; `release`, whose completion leaves no page mapped |
@@ -237,9 +240,9 @@ statements of its establishment and of its preservation, which the
 | `State.TablesCounted`: the slots and the tables of a process are counted, at most 32 | The creation of a process (`OtherTablesCounted`) | `<Entry>TablesCounted` | `commit`, whose count of tables is exact; the map plans, for which `map_page` finds its tables |
 | `State.PendingSwept`: a release has left no page behind it | `release` (`ReleasePendingSwept`) | `<Entry>PendingSwept` | `release` and `acknowledge`, which look only at the pages after the progress |
 | `State.CursorSettled`: a cursor names a plan that the state admits | Each operation and `revoke_step` (`<Entry>CursorSettled`) | `acknowledge` (`AcknowledgeCursorSettled`); the steps of other components (`OtherCursorSettled`) | `acknowledge`, which finds the row, the frame and the page of the cursor and refuses only a VM head without a plan |
-| `Represents`: the table set of the process stands for its space, and is well-formed at the `base` and `bits` of its segment | The creation of the process, whose empty tables `OthersKeepTables` starts from; no theorem that its own plans, the copy of the lower kernel set and the maps of the image, lead to such a set, a rule of that component | `PlansApply` and `OthersKeepTables`, with the premises of the [page-tables proof path](../page-tables/proof.md#premises) | `commit`, `decommit`, `mprotect`, `release` and `acknowledge`, which read the pages with `lookup_page` and form their plans with `map_page` and `unmap_page` |
+| `Represents`: the table set of the process stands for its space, and is well-formed at the `base` and `bits` of its segment | The creation of the process, whose empty tables `OthersKeepTables` starts from; no theorem that its own plans, the copy of the lower kernel set and the maps of the image, lead to such a set, a rule of that component | `PlansApply` and `OthersKeepTables`, of the specification, with the premises of the [page-tables proof path](../page-tables/proof.md#premises); no theorem that the code that executes a plan writes what it says, or that other code leaves these tables | `commit`, `decommit`, `mprotect`, `release` and `acknowledge`, which read the pages with `lookup_page` and form their plans with `map_page` and `unmap_page` |
 | The table set that the composer lends, with its `base` and `bits`, is that of the process and stands for its space, when the reference resolves and no plan is in flight (`TablesGiven`); it does so only of a process whose tables have not been reset. The VM head and the rows that it lends are those of the process as well, as many as the image gives | No theorem: the [composers](specification.md#composed), which are the dispatch for the operations, the creation component and the lifecycle component | - | `commit`, `decommit`, `mprotect` and `release`, which refuse a plan in flight before they read a table; the head and the rows, every entry that takes them. No statement takes `State.Running` of `reserve`, `State.Loading` of `Pool::take` or `State.Reset` of `revoke_step`: neither the code nor the specification reads what they say, and the [composed steps](specification.md#composed) keep them |
-| The cap that `commit` takes is that of the `Config` of the state (`CapGiven`) | `check_config` gives it; no theorem that the dispatch passes it from the kernel root | - | `commit` |
+| The cap that `commit` takes is that of the `Config` of the state (`CapGiven`) | `check_config` gives it; no theorem that the boot wiring reads it with `Config::vm_page_cap`, which no root reaches, or that the dispatch passes it from the kernel root | - | `commit` |
 | The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables or the VM head of the process since it was given, when its tables have not been reset; nothing is asked when the reference does not resolve or no plan is in flight (`TablesExecuted`) | No theorem: `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, [open obligations](contract.md#open-obligations); the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan reads the tables as the last one has left them |
 | The storage of the metadata has room for the frames and for the heads of the process slots (`MetadataRoom`), and no other holder | No theorem: the boot wiring, which carves the pages that `Config` gives and forms the slice, an [open obligation](contract.md#open-obligations) | Guard 2 | `Pool::new`, which writes each entry once |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: that of the process, and that of the page pool for a take, a commit and the return of a frame; with one CPU, the executing CPU | No theorem: the caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Vm.Tokens` |
@@ -692,37 +695,46 @@ has it merges.
 
 ## Not proved
 
-- **Functions outside the premises of their theorems.** No theorem says what
-  these do on other arguments: an entry, and its operation at a fault-injection
-  point, without the premises of its statement; the functions of `checks.rs`
-  that read the tables, on a table set that stands for no space of the shape
-  that the invariants give, on a frame outside the pool or on a page outside
-  the window, `all_committed` on an end before the first page, and `has_work`
-  on a descriptor that is no leaf; the functions of `regions.rs` and
-  `checks.rs` that read or link the rows, on rows that stand for no region
-  table (`RowsRepr`); `plan` and `idle` on a cursor that stands for none of the
-  specification; `start` with items in the buffer; and the functions of the
-  pool on metadata that stand for no pool (`PoolRepr`) or for a slot beyond it,
-  `hold` on an empty stack and `give_back` on a frame that is not on the chain.
-  The functions that compute or index ask for an alignment that is not 0, a
-  width below 64, a pool of at least one table, an address or a sum that fits
-  64 bits, a count or a next page that is not 0, a page of the window, slots
-  below 512, a link within the rows and metadata that are long enough. The
-  theorems on the parts of `acknowledge`, and on refusals, take the results of
-  the functions that are called as equations, and that of `return_frame` takes
-  what `give_back` leaves as a triple.
+- **Functions outside the premises of their theorems.** Each theorem states its
+  premises, and none says what its function does on other arguments. They
+  exclude: an entry, and its operation at a fault-injection point, without the
+  premises of its statement; the functions of `checks.rs` that read the tables,
+  on a table set that stands for no space of the shape that the invariants
+  give, on a frame outside the pool or on a page outside the window,
+  `all_committed` on an end before the first page, `has_work` on a descriptor
+  that is no leaf, and `live` on a row that is no region; the functions of
+  `regions.rs` and `checks.rs` that read or link the rows, on rows that stand
+  for no region table (`RowsRepr`) or for one whose regions are not apart in
+  address order (`Rows`); `place`, for an address that is given, on a range
+  that passes the end of the window and meets a region, where the theorem of
+  its loop admits either error; `plan` and `idle` on a cursor that stands for
+  none of the specification; `start` with items in the buffer; and the
+  functions of the pool on metadata that stand for no pool (`PoolRepr`), for
+  one that breaks the invariants (`Sound`) or for a slot beyond it, `hold` and
+  `top_frame` on an empty stack, `take_committed` for more pages than frames
+  are free and `give_back` on a frame that is not on the chain; some theorems
+  say which words these write there, and none relates them to a pool. The
+  functions that compute or index ask for an alignment that is not 0, a width
+  below 64, a pool of at least one table, an address or a sum that fits 64
+  bits, a count or a next page that is not 0, a page of the window, slots below
+  512, a bit within its set, a word within the four of a frame, a link within
+  the rows, and metadata and bytes that are long enough. The theorems on the
+  parts of `acknowledge`, and on refusals, take the results of the functions
+  that are called as equations, and that of `return_frame` takes what
+  `give_back` leaves as a triple.
 - **A refused plan.** What `plan` gives when `map_page` or `unmap_page` refuses
-  the plan of its cursor, and so what `commit` and `release` of `operations.rs`
-  give, which have written back by then: the theorems of these three have no
-  such case. Those of the functions below, `map`, `unmap` and `given`, say what
-  becomes of the error. The case does not arise on a state that keeps the
-  invariants with its own cursor and a table set that stands for the space of
-  the process (`plan_ready`).
+  the plan of its cursor, and so what `commit`, `decommit`, `mprotect` and
+  `release` of `operations.rs` give, which have written back by then: the
+  theorems of these five have no such case. Those of the functions between,
+  `map`, `unmap`, `given` and `start`, say what becomes of the error. The case
+  does not arise on a state that keeps the invariants with its own cursor and a
+  table set that stands for the space of the process (`plan_ready`).
 - **Words that the code does not read.** A row has five unused words. The
   theorems of the entries, and those of `join` and `leave`, do not state them
   for a row of the write set, but that the row which a region leaves is then
   the empty row (`leave_spec`); a row outside the write set keeps every word
-  (`RowsKept`).
+  (`RowsKept`). No theorem states the words and links of the metadata that the
+  relation leaves open ([the chains and the free stack](#vm)).
 - **The functions that no root reaches.** The eight of [unclosed
   dependencies](#unclosed-dependencies), carried by the proof of object
   lifetimes, waits and sequential composition, by release 0.2.

@@ -361,9 +361,7 @@ They are functions of the crate, not external items, so they are never
 the roots take as a hypothesis that each acts on the projection of its state as
 the local abstraction does. When one of these components has a specification
 before this target is registered, the target proves its functions again instead
-and the row goes. The functions of the VM component have a specification;
-should their target not be formal when this one is registered, they are proved
-here as those of the others are.
+and the row goes.
 
 The adapter that finds the per-CPU record of the executing CPU and masks its
 interrupts is a row of the open obligations of the
