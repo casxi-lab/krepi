@@ -1,6 +1,8 @@
 module
 
 public import Krepi.SpecProperties.Lifecycle.Align
+import Krepi.Proofs.Lifecycle.ReapStatementLemmas
+import Krepi.Proofs.Lifecycle.ResetLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -25,24 +27,29 @@ namespace Krepi.Proofs.Lifecycle.Align
 open Krepi.SpecProperties.Lifecycle
 
 /-- Proves `ReapProjects`. -/
-public theorem reapProjects : ReapProjects := by
-  sorry
+public theorem reapProjects : ReapProjects := fun _ _ _ _ _ hs hp h =>
+  have ⟨p, _, _, _, _, hr⟩ := ReleaseLemmas.ran_of_reap hs hp.1 h
+  ⟨p, hr.lookup, ReapStatementLemmas.reap_projects hr⟩
 
 /-- Proves `DestroyStepProjects`. -/
 public theorem destroyStepProjects : DestroyStepProjects := by
   sorry
 
 /-- Proves `AcknowledgeProjects`. -/
-public theorem acknowledgeProjects : AcknowledgeProjects := by
-  sorry
+public theorem acknowledgeProjects : AcknowledgeProjects := fun _ _ _ _ hs h =>
+  have ⟨ho, ha⟩ := AcknowledgeLemmas.acknowledge_ok hs h
+  ResetLemmas.acknowledge_kernel hs ho ha
 
 /-- Proves `OthersProject`. -/
 public theorem othersProject : OthersProject := by
   sorry
 
 /-- Proves `ReapProjectsLedger`. -/
-public theorem reapProjectsLedger : ReapProjectsLedger := by
-  sorry
+public theorem reapProjectsLedger : ReapProjectsLedger := fun _ _ _ _ _ hs hp h =>
+  have ⟨p, t, _, _, _, hr⟩ := ReleaseLemmas.ran_of_reap hs hp.1 h
+  have ht := hr.release.found.thread
+  ⟨p, hr.lookup, t, by rw [← hr.ref]; exact ht,
+    ReapStatementLemmas.reap_projectsLedger hs hp.1 hr⟩
 
 /-- Proves `LeaveProjectsLedger`. -/
 public theorem leaveProjectsLedger : LeaveProjectsLedger := by
