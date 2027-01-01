@@ -1496,7 +1496,7 @@ The component leaves no other choice open.
 | --- | --- | --- | --- | --- |
 | The staging record of each process: the two slots of the creator's table, the masks, the shares, the image, its plan and the grants, and, from the first write-back of a commit or of the boot of the root to its result, the cursor | Per-process | The token of the process of the slot; with one CPU, the executing CPU | The write-back of the write set that changes it | Under the token of the process |
 | The chain of the children of each process: the first and the last child of each process, and the previous and the next sibling of each child, in their process slots | Shared | The tokens of the process slots that a change of a link joins: a creation holds those of the creator, the child and the former last child, and a reap those of the owner, the child and its siblings | The write-back of the first write set of the creation that links a child, and of the reap that unlinks it | Under the tokens, by the release of the locks that provide them once CPUs share them |
-| The process of each thread: the reference of the process, in its thread slot | Shared, read-only after the creation of the thread | The token of the thread pool, which the creation holds in the write set that occupies the slot; with one CPU, the executing CPU | The write-back of that write set | Under the token, by the release of the lock that provides it once CPUs share it |
+| The process of each thread: the reference of the process, in its thread slot | Shared, read-only from the creation of the thread to its reap | The token of the thread pool, which the creation holds in the write set that occupies the slot; with one CPU, the executing CPU | The write-back of that write set, and that of the reap that releases the slot, which holds the same token and clears the reference | Under the token, by the release of the lock that provides it once CPUs share it |
 
 `lifecycle::init` (planned) links a child into the chain in the first write set
 of its creation, and the reap of the lifecycle component unlinks it; the other
@@ -1522,8 +1522,10 @@ the child.
 
 - The host tests of the module `creation` replay the lines of the vector file
   that [Legacy test vectors](#legacy-test-vectors) names, with their expected
-  outputs, all but two of its 155, which need a process that is not alive,
-  `endpoints-admission-2.6` and `.7` (planned). Once every line is replayed,
+  outputs, all but 17 of its 170 (planned): `endpoints-admission-2.6` and
+  `.7`, which need a process that is not alive, and
+  `endpoints-lifetime-2.6` to `.12` and `notifications-lifetime-2.4` to
+  `.11`, which need the reaping of P. Once every line is replayed,
   their results are compared with the specification (planned)
   ([host results](../../../formal-verification.md#host-results)).
 - Errors: each error of [Errors](#errors) through a call that gives it,
@@ -1707,19 +1709,21 @@ vectors = "verification/vectors/objects-capabilities/creation.vectors"
   the test among the tests of its file, from 1.
 
 A vector of this page is one test function. The vector file holds one line
-for each case of a vector through an entry of this page, or through an entry
-of the capabilities or IPC component that its row names, a step of the test
-or a value that its row asserts, with the id `<vector>.<n>`, `n` counting
-the cases from 1 in the order of the test. What the test itself writes into
-the state, that P is not alive or the generations of the slots of a pool, is
-no case. Two kinds of case keep their number and have no line: one that
-needs the reaping of the lifecycle component, until the specification of
-that component states the reaping, and one that the vector file of the IPC
-component holds. A case that its row marks not applicable has neither a
-number nor a line, and a vector whose Entry column names no entry of this
-page has no line. The file holds in the same way the cases of `as-12`,
-`as-16` and `cx-12` whose rules are on this page, which the count of 21
-leaves out.
+for each case of a vector through an entry of this page, or through an
+entry of the capabilities, IPC or lifecycle component that its row names, a
+step of the test or a value that its row asserts, with the id
+`<vector>.<n>`, `n` counting the cases from 1 in the order of the test.
+What the test itself writes into the state, that P is not alive or the
+generations of the slots of a pool, is no case. One kind of case keeps its
+number and has no line: one that the vector file of the IPC component
+holds. The cases from the reap of P on, `endpoints-lifetime-2.6` to `.12`
+and `notifications-lifetime-2.4` to `.11`, are lines of this file, and
+their replay takes the kill and the reap of P from the specification of the
+[lifecycle](../lifecycle/contract.md#reaping) component. A case that its
+row marks not applicable has neither a number nor a line, and a vector
+whose Entry column names no entry of this page has no line. The file holds
+in the same way the cases of `as-12`, `as-16` and `cx-12` whose rules are
+on this page, which the count of 21 leaves out.
 
 **The fixture.** The prototype's fixture keeps an object pool of 4
 processes and 8 threads, with a control reserve of one of each, and 8
@@ -1742,13 +1746,19 @@ vectors depends on them.
 **Notation.** `R[s]` is slot $s$ of the table of R, and a handle is written
 `<slot>@<generation>`. R[0] holds R's process with every right, `0@1`, and
 R[1] its thread, `1@1`, from the boot; R[2] holds P, `2@1`, and R[3] holds
-S, `3@1`, each with every right, from the commit. `count(O)` is the count
-of capabilities of object O. The output of a call is `ok`, followed by its
-result, or `err=<error>`, with the error by its name on this page or on the
-objects and capabilities contracts. "After P has left Alive" is after the
-kill of P by R through `2@1`, an operation of the
-[lifecycle](../lifecycle/contract.md#kill) component.
-In the vector file the test writes that P is not alive.
+S, `3@1`, each with every right, from the commit. The second child of R
+that `endpoints-lifetime-2` and `notifications-lifetime-2` create after the
+reap of P goes with its thread into R[5] and R[6], `5@1` and `6@1`: R[2]
+and R[3] still hold the capabilities to P and S, whose references have gone
+stale, and R[4] holds the endpoint or the notification of the test.
+`count(O)` is the count of capabilities of object O. The output of a call
+is `ok`, followed by its result, or `err=<error>`, with the error by its
+name on this page or on the objects and capabilities contracts. "After P
+has left Alive" is after the kill of P by R through `2@1`, an operation of
+the [lifecycle](../lifecycle/contract.md#kill) component. In the vector
+file the test writes that P is not alive; only the lines from the reap of P
+on have the kill itself, by the entries of the lifecycle component, among
+their steps; the kill is no case.
 
 **Behaviour changes.** These rules differ from the prototype:
 

@@ -751,7 +751,8 @@ the same write-back.
   - the loans downstream of a thread are withdrawn before the reap of its
     process: the destruction ends the call of its thread by the kill, which
     withdraws the chain of that call, and the call that its thread serves
-    by the deletion of its reply capability in the teardown of its table,
+    by the drain of the endpoint of that call or by the deletion of its
+    reply capability in the teardown of its table, whichever comes first,
     which withdraws the thread and its downstream, both before the reap.
 - **No refused loan.** The other checks of `lend` do not fail at a
   delivery: the receiver serves no call, since `receive` refuses a thread
@@ -844,8 +845,9 @@ does not wait in a receive.
   caller: the lifecycle component, in the destruction of its process,
   calls `settle` with `Cancelled`, and the composition removes the thread
   instead of making it ready. The kill of a receiver ends its receive the
-  same way. The kill of a server ends the call that it serves when the
-  teardown of its table deletes the reply capability, with `PeerClosed`,
+  same way. The kill of a server ends the call that it serves by the drain
+  of the endpoint of that call or by the deletion of the reply capability
+  in the teardown of its table, whichever comes first, with `PeerClosed`,
   and the calls queued on the endpoints that it is bound to by drains.
 - **Revocation.** In the pending transition of a revocation, after the mark
   is written, the composer `dispatch` calls `settle` with `Revoked` for

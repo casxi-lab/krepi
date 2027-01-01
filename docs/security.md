@@ -77,12 +77,13 @@ The properties are stated over the abstract state machine of the kernel. A
 transition is the change of state from an entry into the kernel to the
 return to EL0 or a switch to another thread; a subject is an EL0 thread with
 its process; the authority of a subject is the capabilities and mappings
-that it holds and the wait, loan and derivation relations between kernel
-objects. Authorized changes and confinement are stated for the whole system,
-and each component's specification gives its part. The kernel specification
-states the properties within the limits given here, and the requirements of
-the security and lifecycle [domain](domains/README.md#domains) derive from
-them.
+that it holds and the wait, loan, derivation and registration relations
+between kernel objects, a registration being that of a notification for the
+death of a process. Authorized changes and confinement are stated for the
+whole system, and each component's specification gives its part. The kernel
+specification states the properties within the limits given here, and the
+requirements of the security and lifecycle
+[domain](domains/README.md#domains) derive from them.
 
 ### Isolation
 
@@ -284,7 +285,11 @@ the specification of each operation lists its outputs. They are:
 - readings of `CNTVCT_EL0` and `CNTFRQ_EL0`;
 - for a process that it may observe: the state, exit cause, exit code and
   CPU time used, the death notification, delivered once, and fault records,
-  which name processes and threads by the observer's handles;
+  which name processes and threads by the observer's handles; the authority
+  for the death notification is that of its registration, and while the
+  registration stands the subject may observe the process for that
+  notification, also after a revocation of a capability that it registered
+  with;
 - quota and capacity errors.
 
 Output sources cover all of them except the order of wake-ups and the CPU

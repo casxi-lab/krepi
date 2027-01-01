@@ -1094,7 +1094,8 @@ follow plans that have been executed: the plans of an operation, and for
   [ND-02](../../../security.md#nd-02), of the register of
   [permitted nondeterminism](../../../security.md#permitted-nondeterminism);
   for each, the rules of this page fix the result, and the result of the
-  operation does not depend on it.
+  operation does not depend on it, unless a thread that runs in between
+  ends the process of the caller, whose call then has no result.
 - **Several CPUs.** With more than one CPU, the order in which CPUs take
   the tokens of the same process or of the page pool is the multicore
   interleaving of [ND-03](../../../security.md#nd-03); for each such order,

@@ -229,9 +229,9 @@ here is to align it with its own state:
 
 | Field | Abstracts | Written here by | Aligned by |
 | --- | --- | --- | --- |
-| `links` | The chain of the children of each process (`Links`) | The commit, `Core.linkChild`; the boot | The specification of the [lifecycle](../lifecycle/contract.md#children) component, which is to state the reap that unlinks a child |
-| `alive` | Whether the state of a process is Alive (`Core.isAlive`) | The commit and the boot | The specification of the lifecycle component, whose `is_alive` it is |
-| `processOf` | The process of each thread (`Core.threadOf`) | The commit and the boot | The specification of the lifecycle component, which reads it to end the thread of a process |
+| `links` | The chain of the children of each process (`Links`) | The commit, `Core.linkChild`; the boot | The [lifecycle specification](../lifecycle/specification.md), which aligns its `init` with this link (`InitMatchesCreation`) and states the reap that unlinks a child |
+| `alive` | Whether the state of a process is Alive (`Core.isAlive`) | The commit and the boot | The lifecycle specification, whose `init` writes it (`InitMatchesCreation`) and whose `is_alive` it is (`IsAliveMatchesCreation`) |
+| `processOf` | The process of each thread (`Core.threadOf`) | The commit and the boot | The lifecycle specification, whose commit of a creation writes it as here (`InitMatchesCreation`) and which reads it to end the thread of a process |
 | `bound` | The thread that each endpoint binds | `create_endpoint` | The statement `EndpointAligned` of this component, with `init_endpoint` of the [IPC specification](../../ipc-waits/ipc/specification.md) |
 | `ready` | Whether a thread is in a run queue, without the order of the queues | The commit and the boot | The proof of object lifetimes, waits and sequential composition, by release 0.2: release 0.1 has no specification of the [scheduler](../../scheduling/scheduler/contract.md) component |
 | `dispatch` | The current thread, the owner of its context and the start of its dispatch (`Dispatch`) | The commit, when it charges the dispatch | As `ready` |
@@ -405,7 +405,7 @@ others:
 | --- | --- | --- |
 | The limits of the loading part, with the limit of the root's private pages | An input of the state, `State.limits`: any value that the step `Limits` of `loader::validate` accepts | The boot wiring, which makes that step once |
 | `root_vm_pages` of the VM part, the root's limit of committed pages | The argument `committed`, any value | The specification of the [VM](../../memory/vm/contract.md#configuration-and-the-page-pool) component, whose configuration gives it |
-| `lifecycle::init` of the root | Its effect on two fields, alive and without links; the other fields of a process are not in the state | The specification of the [lifecycle](../lifecycle/contract.md#the-root) component |
+| `lifecycle::init` of the root | Its effect on two fields, alive and without links; the other fields of a process are not in the state | The [lifecycle specification](../lifecycle/specification.md), whose `init` writes every field of the state of a process |
 | The root's capability to the device directory (planned) | Not stated: the root has 2 capabilities | The device-authority rules. They add 1 to the bound of `RootSlots`, to the number of capabilities that `BootRootProjects` gives and to the table of the root in `CreationCharged` and `RootBootsAccepted` |
 
 `EntryPoint` names the nine entries and `Call` a call with its arguments;
@@ -784,7 +784,7 @@ specification takes the reading below. None changes what the contract requires.
 | A private page is a number, in the order of the plans, and the cursor holds a step and no frame | [Child processes](contract.md#child-processes), The frame of a private page | The chain of frames belongs to the VM component, and the number names the frame in it |
 | One armed fault-injection point for each entry, at the end of its write phase | [Check and execute](contract.md#check-and-execute) | A fault at any item discards the same buffer, so every point gives the same outcome; a test for each point belongs to the implementation |
 | A cursor is a state that any call can meet, and at most one cursor at a time is not stated | [Child processes](contract.md#child-processes), The staging record | The contract gives the answers of every entry for such a record, and says that no call from EL0 meets one; that the kernel ends a commit in its transition is a matter of the dispatch |
-| The reachable states of the upper layer are those of the nine entries alone. The steps of the other components on the fields that this layer adds to the lower one, the links, the states of the processes, the processes of the threads, the bound threads, the run queues, the dispatch, the ASIDs, the address spaces, the frames, the contexts and the staging records, are no transitions of it. That they preserve the eight invariants belongs to the proof of object lifetimes, waits and sequential composition, by release 0.2; the statements of preservation, which take no reachability, compose with it. A step between two plans that closes one of the two capabilities of the creator to the child and to its thread, or that saves the context of that thread, breaks `State.CursorSettled`; that none runs there is a matter of the dispatch | [Open obligations](contract.md#open-obligations) | Those steps are the entries of components without a specification, or act on fields that their own specifications hold. The four invariants of the lower layer are stated under the steps of the objects and capabilities components as well (`Other<Invariant>`) |
+| The reachable states of the upper layer are those of the nine entries alone. The steps of the other components on the fields that this layer adds to the lower one, the links, the states of the processes, the processes of the threads, the bound threads, the run queues, the dispatch, the ASIDs, the address spaces, the frames, the contexts and the staging records, are no transitions of it. That they preserve the eight invariants belongs to the proof of object lifetimes, waits and sequential composition, by release 0.2; the statements of preservation, which take no reachability, compose with it. One of the eight is not kept throughout: the destruction of a process releases its ASID in phase 6d, while its slot stays occupied until its reap, so in between `State.PoolsAgree` does not hold, and the statements that take it do not apply ([destruction](../lifecycle/contract.md#destruction)). A step between two plans that closes one of the two capabilities of the creator to the child and to its thread, or that saves the context of that thread, breaks `State.CursorSettled`; that none runs there is a matter of the dispatch | [Open obligations](contract.md#open-obligations) | Those steps are the entries of components without a specification, or act on fields that their own specifications hold. The four invariants of the lower layer are stated under the steps of the objects and capabilities components as well (`Other<Invariant>`) |
 | The four staging entries and `acknowledge` give the state after them whole. The creations of one object and the commit give the items that may change and, for the fields that this component adds to its two layers, the state before the call with what they write; the boot gives the items that may change | [Check and execute](contract.md#check-and-execute) | The record is the only field that a staging changes. An item holds more fields than a call writes in it: a commit names the slot of the former last child for its links, and that slot holds also what this process has staged. The boot starts from a state without a process, and the other statements give the fields of the slots that it names |
 | The charge of the dispatch in a commit is made only when the thread of the creator owns the context of the dispatch; when another thread lends its context, the commit charges nothing and the dispatch goes on | [Quotas and admission](contract.md#quotas-and-admission), Admission | The rule names the owner of the context; `spawnCommitOk` has both cases |
 
@@ -853,6 +853,7 @@ hexadecimal after `0x`. Every entry is called by R with its thread:
 | `derive(<handle>,<rights>,<slot>)`, `close(<handle>)`, `lookup(<handle>,<kind>,<rights>)` | The entries of the capabilities component, `derive` without a badge |
 | `call(R,<handle>)` | `ipc::call` with the words 0, no deadline and no transfer, `served` when the process of the bound thread is alive |
 | `drain(<endpoint>)` | `ipc::drain_step` until it gives `drained` |
+| `kill(<handle>)`, `reap(<handle>)` | `kill` of the lifecycle component, executed again until it gives its result, with the `acknowledge` of each plan, and its `reap`, on the state that the builder of the tests of that component composes from this one; what they write goes back into this one. A step whose states do not keep the premises there gives `unsound`, and none of the file does |
 | `leave_alive(<process>)`, `set_generations(<kind>,<generation>)`, `set_free(<n>)` | What a test writes: that a process is not alive, the generation of every slot of one pool and the number of the free frames |
 
 The reads of a test are `object(<kind>,<slot>)`, the state of a slot of the
@@ -884,27 +885,32 @@ the endpoints, and each gives the error of its function.
 The state of the specification holds the bound thread of an endpoint and no
 other field of an endpoint or of a notification. The replay builds the state
 of the IPC component from it by `init_endpoint`, for `endpoint`, `call` and
-`drain`, and takes the word and the queues of a notification from the value
+`drain`, or takes that of the composed state of `kill` and `reap` where
+`init_endpoint` refuses a bound thread whose slot has a new thread since. It
+takes the word and the queues of a notification from the value
 `cleared` of the [waits specification](../../ipc-waits/waits/specification.md),
 the fields of a new notification whatever its slot held before, since no step
 of the file signals or waits.
 
-Three readings of the rows. The kill of P is a write of the test, with no
-case. A refused step gives no state, so an `unchanged()` after it compares
+Three readings of the rows. The kill of P is no case: in the cases before
+the reap of P it is the write `leave_alive` of the test, and in those from
+the reap on the step `kill`. A refused step gives no state, so an
+`unchanged()` after it compares
 the state that the caller keeps. And `cx-12` boots the root before it
 creates the child, since no child exists before the boot.
 
 ### Vector disposition
 
 Of the 21 vectors of [legacy test vectors](contract.md#legacy-test-vectors),
-the vector file holds 14, in 139 cases, and names the 7 that have no case
-with their reasons; it also holds the part of this page of 3 vectors of other
-pages, in 16 cases, which the count of 21 leaves out: 155 cases in all.
+the vector file holds 14, in 154 cases, and names the 7 that have no case
+with their reasons; it also holds the part of this page of 3 vectors of
+other pages, in 16 cases, which the count of 21 leaves out: 170 cases in
+all.
 
 | Disposition | Vectors | Reason |
 | --- | --- | --- |
-| Replayed, 11 | `endpoints-admission-1` to `-4`; `endpoints-lifetime-1`; `notifications-admission-1` to `-4` and `-6`; `notifications-lifetime-1` | Every case is a line |
-| Replayed in part, 3 | `endpoints-admission-6`; `endpoints-lifetime-2`; `notifications-lifetime-2` | Of the first, 2 cases, `init_endpoint` with the thread of another table, are lines of the vector file of the IPC component, as `ipc-admission-7`. Of the two others, 7 and 8 cases need the reaping of P, which the specification of the [lifecycle](../lifecycle/contract.md#reaping) component is to state. These cases keep their numbers |
+| Replayed, 13 | `endpoints-admission-1` to `-4`; `endpoints-lifetime-1` and `-2`; `notifications-admission-1` to `-4` and `-6`; `notifications-lifetime-1` and `-2` | Every case is a line. Of `endpoints-lifetime-2` 7 cases and of `notifications-lifetime-2` 8 need the reaping of P: the replay answers them through the [lifecycle specification](../lifecycle/specification.md) |
+| Replayed in part, 1 | `endpoints-admission-6` | 2 cases, `init_endpoint` with the thread of another table, are lines of the vector file of the IPC component, as `ipc-admission-7`. These cases keep their numbers |
 | No case, 7 | `endpoints-admission-5`; `endpoints-lifetime-3` and `-4`; `notifications-admission-5` and `-7`; `notifications-lifetime-3` and `-4` | No count of references and no recipient of a notification exists, and the notification of an interrupt belongs to the device-authority rules |
 | Of other pages, 3 | `as-12`, 4 cases; `as-16`, 8 cases; `cx-12`, 4 cases | Their rules of a creation are on this page. `as-14` has no case, and the cases of `ipc-admission-7` are in the vector file of the IPC component |
 
@@ -1099,8 +1105,8 @@ column names. The carriers are these:
   obligations](contract.md#open-obligations) of the component.
 - **The refinement**: the proof of the code of the module `creation` against
   this specification (planned).
-- **The lifecycle specification** (planned) and **the VM specification**:
-  those of the [lifecycle](../lifecycle/contract.md) and
+- **The lifecycle specification** and **the VM specification**: those of
+  the [lifecycle](../lifecycle/specification.md) and
   [VM](../../memory/vm/specification.md) components.
 - **The host tests** and **the QEMU tests**: those of the [testing
   obligations](contract.md#testing-obligations): the host tests of the boot
@@ -1255,15 +1261,20 @@ names, and "the orders" their witnesses `<entry>Order`.
 - The properties import the invariants of the objects, capabilities,
   budget-ledger and loading components and the rules of the last. `AlignIpc`
   alone imports the specification of the IPC component,
-  `Krepi.Spec.Ipc.Receive`, and the replay that and one module of the waits
-  specification. The specification tests take the builders of the tests of the
+  `Krepi.Spec.Ipc.Receive`, and the replay that, one module of the waits
+  specification and the builder of the tests of the lifecycle component,
+  which composes the state on which the kill and the reap of P run. The
+  specification tests take the builders of the tests of the
   objects and capabilities components.
 - The capabilities specification states an inequality, that a process uses at
   least as many capability slots as its table has filled entries, since a
   creation there charges the first capabilities without filling an entry. The
   lower layer here states the equality, on its own reachable states.
-- The specification of the lifecycle component is to state the reap, the state
-  of a process and the chain of its children on this state. The [VM
+- The [lifecycle specification](../lifecycle/specification.md) states the
+  reap, the state of a process and the chain of its children on a state of
+  its own, and aligns its `init` and `is_alive` with the fields of this
+  one; that its reap makes the same change on this state is to be stated
+  with the composition, by release 0.2. The [VM
   specification](../../memory/vm/specification.md) states the page pool, with
   the frames that the commit takes, and the configuration that gives the limit
   of committed pages of the root. The composition of the entries with the

@@ -135,7 +135,7 @@ names by it.
 | `State.CursorSettled`: the step of a cursor is that of a plan of its creation, whose child or root is live, whose thread has no context yet and whose two new capabilities are in the slots that were staged | `spawn_commit` and `boot_root`, which write a cursor at step 0 | `acknowledge`; the dispatch and the boot wiring, which run no other entry on this state between two plans of a creation | `acknowledge`, which finds the plan that follows, or the thread and the handles of its result |
 | `State.ChildrenLinked`: the children of a process are linked in both directions, each once | The boot (`InitChildrenLinked`) | `spawn_commit` (`SpawnCommitChildrenLinked`); the reap of the lifecycle component, which unlinks a child | `spawn_commit`, whose creator, child and former last child are three slots, so that the three writes of links are of three items |
 | `State.ThreadsPaired`: every live thread names its live process, of the same owner | The boot | The entries that occupy a pair (`<Entry>ThreadsPaired`); the reap, which releases both slots in one write set | `create_endpoint`, which reads the process of a thread; `spawn_commit`, for the charge of the current dispatch; the last `acknowledge` |
-| `State.PoolsAgree`: the ledger sees the thread pool of the object table, and each live process has an address space with an ASID of its own | The boot, which builds both from one object table | The entries that occupy a thread slot and take an ASID (`<Entry>PoolsAgree`); the end of a process, which releases its thread in both components and its ASID | `spawn_commit` and `boot_root`: the thread slot that `ObjectTable::choose` gives is free in the ledger, and the ASID that `Asids::choose` gives is that of no process |
+| `State.PoolsAgree`: the ledger sees the thread pool of the object table, and each live process has an address space with an ASID of its own | The boot, which builds both from one object table | The entries that occupy a thread slot and take an ASID (`<Entry>PoolsAgree`); the end of a process, which releases its ASID in phase 6d of its destruction and its thread in both components at its reap; from 6d to the reap its slot is occupied and holds no ASID, so the invariant does not hold and the statements that take it do not apply | `spawn_commit` and `boot_root`: the thread slot that `ObjectTable::choose` gives is free in the ledger, and the ASID that `Asids::choose` gives is that of no process |
 | The caller of a commit runs, `Core.CreatorRuns`: its thread is live, its process owns the staging record, and it is the current thread when there is a dispatch | The dispatch, which passes the running thread of the system call with the one process of that thread | - | `spawn_commit`, whose admission reads the class and the holdings of that thread and whose charge is that of its dispatch |
 | The private pages of the plan of the root are within `root_private_pages` of the loading part | The check of `boot_root` before its first write, which refuses a plan with more pages with `QuotaExceeded` ([the boot of the root](contract.md#the-boot-of-the-root)); the step `Limits` of `loader::validate` keeps the same bound for the capacity record on QEMU virt, and is to keep it on the Raspberry Pi 5 (planned) | - | `boot_root`, whose charge of these pages then lies within the limit that it has written |
 | The limits of loading are those that the step `Limits` accepted, one value for every entry, and a staged plan keeps the premise `Plan.WellFormed` of the [loader target](../../runtime-sdk/dispatch/proof.md#premises) | The boot wiring; `Plan::new` | No entry writes the limits; a segment step that accepts, and the private fields of a plan in the module `loader` | `spawn_segment` and `spawn_commit`, which call `validate`; the plans, whose number the limits bound |
@@ -239,6 +239,7 @@ theorem, is settled when its proofs are written.
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
 | [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate`; `Plan::offset` and `Plan::segment`, which only read a plan | None: the planned target `loader` is to prove the first two, and this target the reads |
 | [VM](../../memory/vm/proof.md#vm) | `Pool::free`, `Pool::take` and `Pool::next`, and `Regions::new` | None: the planned target `vm` is to prove them |
+| [Lifecycle](../lifecycle/proof.md#lifecycle) | `lifecycle::is_alive` and `lifecycle::init` (planned) | None: the planned target `lifecycle` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
 The target is registered without any premise of another one
@@ -250,9 +251,9 @@ one. In the other direction this target gives no premise to a registered one:
 the entries of the dispatch component, which have no target, and the boot
 wiring are to rely on its refinement.
 
-The functions of the address-space, scheduler and lifecycle components have
-no specification yet, and the target leaves them open ([unclosed
-dependencies](#unclosed-dependencies)).
+The functions of the address-space and scheduler components have no
+specification yet, and the target leaves them open
+([unclosed dependencies](#unclosed-dependencies)).
 
 **External items.** With the code shapes below the target is to reach no
 external item without a model, so its `unconstrained` is to be empty and no
@@ -271,13 +272,15 @@ Estimates for the budget:
   of more components than any registered target, so a split may be needed, with
   `spawn_commit` and `boot_root` in a part of their own.
 - The lane `creation` holds the modules of the statement side of the component,
-  24 modules of 7,833 lines, and its 36 proof modules, with the budget of
+  24 modules of 7,890 lines, and its 36 proof modules, with the budget of
   2,400 s. Its proof modules import lemma modules of the objects, capabilities,
-  budget-ledger and loading proofs. Its modules import the specifications of
-  the objects, capabilities, budget-ledger, loading and context components, for
-  the alignment with the IPC component and the replay also those of the IPC and
-  waits components, and the builders of the tests of the first two. The replay
-  of the 155 cases of the vector file is a separate run of
+  budget-ledger and loading proofs. Its modules import the specifications
+  of the objects, capabilities, budget-ledger, loading and context
+  components, for the alignment with the IPC component and the replay also
+  those of the IPC and waits components, for the replay the builder of the
+  tests of the lifecycle component too, and the builders of the tests of
+  the first two. The replay of the 170 cases of the vector file is a
+  separate run of
   `cargo xtask formal vectors`, once the contract names it beside the file.
 
 ### Statements of the specification
@@ -358,7 +361,6 @@ not prove, those of components without a specification:
 | --- | --- | --- |
 | `scheduler::check_class`, `scheduler::running`, `scheduler::requeue`, `scheduler::admit` and `RunQueues::commit` | [Scheduler](../../scheduling/scheduler/contract.md#open-obligations); no specification in release 0.1 | `Core.ready` and `Core.dispatch`; the charge and the admission are steps of the budget-ledger layer |
 | `Directory::entry`, `TablePool::segment`, `Asids::choose`, `Asids::take` and `Space::new` | [Address space](../../memory/address-space/contract.md#open-obligations); its target is planned, without a specification | `State.directory`, `Core.asids` and `Core.spaces` |
-| `lifecycle::is_alive` and `lifecycle::init` (planned) | [Lifecycle](../lifecycle/contract.md); its specification is to state the state of a process and its children | `Core.alive` and `Core.links` |
 
 They are functions of the crate, not external items, so they are never
 `unconstrained`: the extraction translates them, and the refinement theorems of
@@ -611,7 +613,8 @@ slice taken by `&mut` (`plan-from-slice-element`).
   release 0.2, with the specifications of the lifecycle and VM components. The
   statements of preservation take no reachability, so they compose with it;
   that of `State.CursorSettled` with the steps that run while no cursor is
-  held.
+  held. `State.PoolsAgree` is the exception: from phase 6d of the
+  destruction of a process to its reap it does not hold.
 - **No entry between two plans.** That a commit runs to its result in one
   transition, that each plan is executed once and before the next
   `acknowledge`, and that no other entry touches the tables or the chain of the
@@ -640,11 +643,13 @@ slice taken by `&mut` (`plan-from-slice-element`).
   class with a whole time slice, and when it first runs: the scheduler, which
   has no specification in release 0.1. The specification records that the
   thread is ready.
-- **The state and the end of a process.** The other fields of the state that
-  `lifecycle::init` writes, the reap that returns the shares and the slots of a
-  child to its creator ([CREA-R09](requirements.md#crea-r09)), and the walk of
-  its children by the destruction of a process: the specification of the
-  lifecycle component and the same proof by release 0.2.
+- **The state and the end of a process.** The
+  [lifecycle specification](../lifecycle/specification.md) states the other
+  fields of the state that `lifecycle::init` writes, the reap that returns
+  the shares and the slots of a child to its creator
+  ([CREA-R09](requirements.md#crea-r09)), and the walk of its children by
+  the destruction of a process. That the code composes the entries of this
+  component with it so is carried by the same proof, by release 0.2.
 - **The boot.** That the boot wiring calls `boot_root` once, writes the private
   pages of the root and the boot information between the plans, publishes the
   code of the root and composes its first return

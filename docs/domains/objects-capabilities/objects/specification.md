@@ -262,7 +262,7 @@ the item. On these items the first two statements of Conservation hold for
 the abstract counts by construction; that the counts are what the
 capabilities and VM components count, the creation component charging the
 private pages of loaded images, is what the specifications of the composing
-components, written later, are to align with these transitions: the
+components align with these transitions: the
 projection of each of their transactions on the state of this component is
 a finite sequence of steps of the layer ([Dependencies](#dependencies)).
 This divides the statement between the
@@ -749,24 +749,34 @@ successes alone.
   `Basic.lean`, `Table.lean` both, `WriteSet.lean` `Table.lean`,
   `Tokens.lean` `WriteSet.lean`, and `Kernel.lean` and `Witnesses.lean`
   `Tokens.lean`.
-- The composed layer is to be aligned with the specifications of the
-  components that compose these entries, when they are written: the
-  creation of objects and the boot of the root with `create`, `spawn` and
-  `bootRoot`, with the counts of capability slots and private pages; the
-  destruction and the reap of processes with `releaseObject`, `count` and
-  `reap`, whose `merge` comes before the release that clears the record of
-  the target, although the effect of a reap in the lifecycle contract lists
-  the release first; the capability tables with `releaseObject` at the last
-  capability and `count` of capability slots; and the VM component with
-  `count` of committed VM pages and private pages of loaded images. Each is
-  to show that the projection of each of its transactions on the state of
-  this component is a finite sequence of steps of the composed layer, none
-  for a transaction that changes no item of this component, from the
-  projection of the state before the transaction to that of the state
-  after its write-back, such as one `releaseObject` for each object whose
-  last capability a step of a revocation deletes; and that its counts are
-  the abstract counts of `Held`. Until then, Conservation of the three
-  counted items rests on that alignment.
+- The composed layer is aligned with the specifications of the components
+  that compose these entries: the creation of objects and the boot of the
+  root with `create`, `spawn` and `bootRoot`, with the counts of capability
+  slots and private pages, by the
+  [creation specification](../creation/specification.md); the destruction
+  and the reap of processes with `releaseObject`, `count` and `reap`, whose
+  `merge` comes before the release that clears the record of the target, by
+  the [lifecycle specification](../lifecycle/specification.md), whose
+  statements are planned; the capability tables with `releaseObject` at the
+  last capability and `count` of capability slots by the
+  [capabilities specification](../capabilities/specification.md); and
+  `count` of committed VM pages and private pages of loaded images by the
+  [VM specification](../../memory/vm/specification.md). Each shows that the
+  projection of each of its transactions on the state of this component is
+  a finite sequence of steps of the composed layer, none for a transaction
+  that changes no item of this component, from the projection of the state
+  before the transaction to that of the state after its write-back, such as
+  one `releaseObject` for each object whose last capability a step of a
+  revocation deletes. The VM specification states that the abstract counts
+  of `Held` of committed VM pages and of private pages are those of its
+  state; for the capability slots, the capabilities specification states
+  that the abstract count of `Held` is at least the filled entries of the
+  table, and the creation and lifecycle specifications state that the usage
+  of capability slots is exactly the number of these entries
+  (`SlotsExact`). That the code composes the entries so is the proof of
+  object lifetimes, waits and sequential composition, by release 0.2; until
+  then, Conservation of the three counted items in the kernel rests on that
+  composition.
 - The device-authority rules of the devices and DMA domain, which are to
   create device grants, each owned by the root, and to release them. No
   transition of the layer occupies a grant, so `Kernel.GrantsFree` holds

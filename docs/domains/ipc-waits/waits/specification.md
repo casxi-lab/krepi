@@ -1090,10 +1090,12 @@ the checks.
   completion. The lifecycle component calls `drain` before a release,
   `cancel` for a kill and `unpause` in a teardown, and the release of a slot
   ends its fields, which read as cleared for its next object; the creation
-  component gives a new thread its saved context. The specifications of the
-  creation and lifecycle components are to state that these keep the
-  invariants of this one, and the sequential composition is the proof of
-  object lifetimes, waits and sequential composition
+  component gives a new thread its saved context. The
+  [lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
+  states the order of its calls and takes the invariants of this one as a
+  premise. That its steps and those of the creation component keep them,
+  and the sequential composition, are the proof of object lifetimes, waits
+  and sequential composition, by release 0.2
   ([not proved](proof.md#not-proved)).
 - The scheduler, which has no specification in this release: the readiness
   and the block of the threads that the entries give are its own.

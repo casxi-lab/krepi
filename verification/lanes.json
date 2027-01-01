@@ -91,6 +91,14 @@
       ],
       "modules": [],
       "budget": 2400
+    },
+    {
+      "name": "lifecycle",
+      "components": [
+        "Lifecycle"
+      ],
+      "modules": [],
+      "budget": 2400
     }
   ]
 }
