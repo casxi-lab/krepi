@@ -6,13 +6,11 @@
 //! Feature: krepi.kernel.dispatch
 
 use super::bench::{Bench, Given, IRQ, NOW, PENDING, WAKE, handle, svc};
+use super::results::{CALL, RECEIVE, SLEEP, WAIT, WAIT_SET_ADD, WAIT_SET_WAIT};
 use super::*;
-use crate::capabilities::Rights;
 use crate::creation::tests::{Fixture, ROOT, THREAD};
-use crate::ipc::{self, Returned};
 use crate::ledger::Class;
-use crate::objects::{ObjectKind, ObjectRef, Pool};
-use crate::waits::{self, Party, WaitReturn};
+use crate::objects::ObjectRef;
 use std::vec::Vec;
 
 /// The first dispatch is that of the root, with the deadline of its time slice,
@@ -139,144 +137,62 @@ fn a_thread_that_an_expiry_makes_ready_stops_a_lower_class() {
     assert_eq!(bench.results(7), [0; 6]);
 }
 
-/// The state in which four threads of the class interactive wait until 270 and
-/// the CPU is idle: in a receive, in a queued call, on a notification and in a
-/// sleep, in this order. It gives the threads, and the endpoints of the first two.
-pub(super) fn waiting() -> (Bench, [ObjectRef; 4], [ObjectRef; 2]) {
+/// The state in which five threads of the class interactive wait until 270 and the
+/// CPU is idle, after the calls of their programs: in a receive, in a queued call, on
+/// a notification, on a wait set and in a sleep, in this order. It gives the threads,
+/// and the endpoints of the first two.
+pub(super) fn waiting() -> (Bench, [ObjectRef; 5], [ObjectRef; 2]) {
     let mut bench = Bench::booted();
-    let threads = [(); 4].map(|()| bench.thread(Class::Interactive, 10));
-    let [receiver, caller, waiter, sleeper] = threads;
-    let ends = [Pool::Endpoint, Pool::Endpoint, Pool::Notification];
-    let [served, unserved, signal] = ends.map(|pool| bench.object(pool));
-    bench.write(|root, cpu| {
-        let (copies, buffer) = (&mut cpu.working.ipc, &mut cpu.buffers.buffer);
-        for (endpoint, bound) in [(served, receiver), (unserved, THREAD)] {
-            let created = ipc::init_endpoint(copies, &mut root.objects, buffer, endpoint, bound);
-            assert_eq!(created, Ok(()));
-        }
-        let capabilities = [
-            (2, ObjectKind::Endpoint, served, Rights::RECEIVE),
-            (3, ObjectKind::Endpoint, unserved, Rights::SEND),
-            (4, ObjectKind::Notification, signal, Rights::WAIT),
-        ];
-        for (slot, kind, object, rights) in capabilities {
-            let (tables, rights) = (&mut root.capabilities, rights.0 as u64);
-            let made = tables.install(&root.objects, buffer, ROOT, slot, kind, object, rights, 0);
-            assert_eq!(made.map(|handle| handle.0), Ok(handle(slot)));
-        }
-    });
+    let threads = [(); 5].map(|()| bench.thread(Class::Interactive, 10));
+    let [receiver, caller, waiter, setter, sleeper] = threads.map(|thread| thread.slot);
+    let ends = [(2, threads[0]), (3, THREAD)].map(|(slot, bound)| bench.endpoint(slot, bound));
     assert_eq!(bench.start(NOW), Ok(260));
-    let slept = bench.call(7, 2, &[290], NOW);
-    assert_eq!(slept, Given::Returns(receiver.slot, 260));
-    let ipc_party = |thread| ipc::Party {
-        thread,
-        process: ROOT,
-    };
-    bench.write(|root, cpu| {
-        let (calls, copies) = (&mut *root.calls, &mut *cpu.working);
-        let (buffers, bounds) = (&mut *cpu.buffers, window().expect("the window"));
-        let blocked = ipc::receive(
-            &mut calls.ipc,
-            &mut copies.ipc,
-            &mut calls.waits,
-            &mut copies.waits,
-            &mut root.capabilities,
-            cpu.queues,
-            cpu.ledger,
-            &mut root.objects,
-            &mut buffers.buffer,
-            &mut buffers.audit,
-            &mut root.slots.contexts,
-            &bounds,
-            &CODES,
-            ipc_party(receiver),
-            handle(2),
-            270,
-            8,
-            9,
-            true,
-            NOW,
-        );
-        assert_eq!(blocked, Ok(Returned::Blocked));
-    });
-    let next = bench.enter(PENDING, NOW);
-    assert_eq!(next, Given::Returns(caller.slot, 260));
-    bench.write(|root, cpu| {
-        let (calls, copies) = (&*root.calls, &mut *cpu.working);
-        let blocked = ipc::call(
-            &calls.ipc,
-            &mut copies.ipc,
-            &calls.waits,
-            &mut copies.waits,
-            &mut root.capabilities,
-            cpu.queues,
-            cpu.ledger,
-            &mut root.objects,
-            &mut cpu.buffers.buffer,
-            ipc_party(caller),
-            handle(3),
-            [1, 2],
-            270,
-            None,
-            true,
-            NOW,
-        );
-        assert_eq!(blocked, Ok(Returned::Blocked));
-    });
-    let next = bench.enter(PENDING, NOW);
-    assert_eq!(next, Given::Returns(waiter.slot, 260));
-    bench.write(|root, cpu| {
-        let (waits, copies) = (&root.calls.waits, &mut cpu.working.waits);
-        let (tables, objects) = (&root.capabilities, &mut root.objects);
-        let buffer = &mut cpu.buffers.buffer;
-        let caller = Party {
-            thread: waiter,
-            process: ROOT,
-        };
-        let blocked = waits::wait(
-            waits,
-            copies,
-            tables,
-            objects,
-            buffer,
-            caller,
-            handle(4),
-            270,
-            NOW,
-        );
-        assert_eq!(blocked, Ok(WaitReturn::Blocked));
-        let stopped = scheduler::block(cpu.queues, cpu.ledger, objects, buffer, NOW);
-        assert_eq!(stopped, Ok(()));
-    });
-    let next = bench.enter(PENDING, NOW);
-    assert_eq!(next, Given::Returns(sleeper.slot, 260));
-    let slept = bench.call(sleeper.slot, 2, &[270], NOW);
+    bench.notification(4);
+    bench.all(&[
+        (7, SLEEP, &[290][..], receiver),
+        (receiver, RECEIVE, &[handle(2), 270, 8, 9], caller),
+        (caller, CALL, &[handle(3), 1, 2, 270], waiter),
+        (waiter, WAIT, &[handle(4), 270], setter),
+        (setter, WAIT_SET_ADD, &[0, handle(4)], setter),
+        (setter, WAIT_SET_WAIT, &[270], sleeper),
+    ]);
+    let slept = bench.call(sleeper, SLEEP, &[270], NOW);
     assert_eq!(slept, Given::Waits(Some(270)));
-    (bench, threads, [served, unserved])
+    (bench, threads, ends)
 }
 
 /// Every wait of each kind whose deadline has passed ends in one transition, in
 /// the order in which the waits began: a receive, a call and a wait on a
-/// notification with `TIMED_OUT`, a sleep with `OK`. Each thread is ready once,
-/// and no other field of its saved context changes; no thread is left on the
-/// endpoints; a wait with a later deadline goes on.
+/// notification or on a wait set with `TIMED_OUT`, a sleep with `OK`. Each thread is
+/// ready once, and no other field of its saved context changes; no thread is left on
+/// the endpoints; a wait with a later deadline goes on. A call, a receive or a wait
+/// that is made when its deadline has passed gets the same status at once and changes
+/// nothing.
 #[test]
 fn every_expired_wait_ends_with_the_result_of_its_kind() {
     let (mut bench, threads, endpoints) = waiting();
     let quiet = |bench: &Bench| endpoints.map(|end| bench.fixture.root.calls.ipc.is_quiet(end));
     assert_eq!(quiet(&bench), [false, false]);
     let mut expected = bench.fixture.state().contexts;
-    for (thread, code) in threads.iter().zip([11, 11, 11, 0]) {
+    for (thread, code) in threads.iter().zip([11, 11, 11, 11, 0]) {
         let results = &mut expected[thread.slot as usize].0[..6];
         results.copy_from_slice(&[code, 0, 0, 0, 0, 0]);
     }
-    let [receiver, caller, waiter, sleeper] = threads.map(|thread| thread.slot);
+    let [receiver, caller, waiter, setter, sleeper] = threads.map(|thread| thread.slot);
     assert_eq!(bench.enter(WAKE, 270), Given::Returns(receiver, 280));
     let state = bench.fixture.state();
     assert_eq!(state.contexts, expected);
     assert_eq!(quiet(&bench), [true, true]);
-    let ready = Vec::from([caller, waiter, sleeper]);
+    let ready = Vec::from([caller, waiter, setter, sleeper]);
     assert_eq!(state.ready[1], (ready, false));
+
+    bench.now = 270;
+    let added = bench.makes(receiver, WAIT_SET_ADD, &[0, handle(4)], receiver);
+    assert_eq!(added, [0; 6]);
+    bench.refuses(receiver, CALL, &[handle(3), 1, 2, 270], 11);
+    bench.refuses(receiver, RECEIVE, &[handle(2), 270, 8, 9], 11);
+    bench.refuses(receiver, WAIT, &[handle(4), 270], 11);
+    bench.refuses(receiver, WAIT_SET_WAIT, &[270], 11);
     // The root is in a sleep until 290, in the class above.
     let given = bench.call(receiver, 1, &[], 290);
     assert_eq!(given, Given::Returns(7, 300));

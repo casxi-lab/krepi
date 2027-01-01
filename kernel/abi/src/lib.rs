@@ -6,9 +6,10 @@
 //! depend on. It holds constants alone. A call is `svc #0` with [`VERSION`] in
 //! `x7`, an [`operation`] in `x8`, its arguments from `x0` on and 0 in the rest
 //! of `x0` to `x6`. It gives a [`status`] in `x0` and its results from `x1` on.
-//! The version, the operations, the statuses, the classes and what is fixed in a
-//! new process are those of the inventory, `kernel/abi/inventory.toml`; the other
-//! constants are those of the core.
+//! The version, the operations, the statuses, the classes, what is fixed in a new
+//! process and the public constants of arguments and results, [`TRANSFER_MOVE`]
+//! and [`WAIT_SET_SOURCES`], are those of the inventory,
+//! `kernel/abi/inventory.toml`; the other constants are those of the core.
 
 #![no_std]
 
@@ -32,6 +33,13 @@ pub const SPAWN_GRANTS: u64 = 4;
 /// The most pages of one `COMMIT`, `DECOMMIT` or `MPROTECT`.
 pub const MAX_CALL_PAGES: u64 = 512;
 
+/// The bit of `rights_and_mode` of a `CALL` that moves the capability `source`, of
+/// which the receiver gets a copy without it. The other bits are the mask of the rights.
+pub const TRANSFER_MOVE: u64 = 1 << 32;
+
+/// The positions of the wait set of a thread, from 0.
+pub const WAIT_SET_SOURCES: u64 = 4;
+
 /// The numbers of the operations, with their arguments in order.
 pub mod operation {
     /// Lets another thread run.
@@ -44,9 +52,10 @@ pub mod operation {
     /// Derives a capability from `source` with the rights of the mask `rights`
     /// into `slot`, with `badge`, or 0 to keep the badge; gives the handle.
     pub const DERIVE: u64 = 0x0011;
-    /// Deletes the capability `handle`.
+    /// Deletes the capability `handle`. The close of a reply capability ends its call.
     pub const CLOSE: u64 = 0x0012;
-    /// Withdraws every capability derived from `handle`.
+    /// Withdraws every capability derived from `handle`, and ends the calls and waits
+    /// that go through one of them with `REVOKED`.
     pub const REVOKE: u64 = 0x0013;
     /// Creates an endpoint bound to the thread of the capability `thread`, by the
     /// right `create` of the caller to its own process, with its first capability
@@ -78,6 +87,34 @@ pub mod operation {
     pub const SPAWN_COMMIT: u64 = 0x0025;
     /// Discards the staged creation.
     pub const SPAWN_ABORT: u64 = 0x0026;
+    /// Calls the endpoint `endpoint` with the words `word0` and `word1` and waits for
+    /// the reply until the time `deadline`, 0 for no limit; gives its two words. The
+    /// receiver gets the capability `source` with the rights of `rights_and_mode`, a
+    /// mask with [`TRANSFER_MOVE`](super::TRANSFER_MOVE) or without it, or none when both
+    /// are 0. After `TIMED_OUT`, `PEER_CLOSED` or `REVOKED` it may have got the call.
+    pub const CALL: u64 = 0x0030;
+    /// Receives a call from the endpoint `endpoint`, which is bound to the calling
+    /// thread, until `deadline`, 0 for no limit, with its capabilities in the empty
+    /// slots `reply_slot` and `transfer_slot`. Gives the handle of the reply, the badge,
+    /// the two words, and the handle of the transferred capability, or 0.
+    pub const RECEIVE: u64 = 0x0031;
+    /// Replies to the call of the capability `reply`, which goes, with `word0` and
+    /// `word1`.
+    pub const REPLY: u64 = 0x0032;
+    /// Adds the bits `bits`, not 0, to those of the notification `notification`.
+    pub const SIGNAL: u64 = 0x0040;
+    /// Waits until the notification `notification` has bits, until `deadline`, 0 for no
+    /// limit; takes and gives all of them.
+    pub const WAIT: u64 = 0x0041;
+    /// Registers the notification or the endpoint `source` at `position` of the wait
+    /// set of the caller, one of [`WAIT_SET_SOURCES`](super::WAIT_SET_SOURCES).
+    pub const WAIT_SET_ADD: u64 = 0x0042;
+    /// Ends the registration at `position`.
+    pub const WAIT_SET_REMOVE: u64 = 0x0043;
+    /// Waits until a source of the wait set has bits or a call, or is gone, until
+    /// `deadline`, 0 for no limit. Gives the ready positions, whose bits and calls stay,
+    /// and the removed ones, whose registrations have ended: bit `i` is the position `i`.
+    pub const WAIT_SET_WAIT: u64 = 0x0044;
     /// Reserves a region of `pages` pages of 4 KiB at `address`, or where the kernel
     /// chooses for the address 0; gives its start. No page of it can be used before it
     /// is committed.
@@ -114,9 +151,9 @@ pub mod status {
     /// A capacity that the callers share is used up, or a chain of derivations
     /// or of loans would be too long.
     pub const NO_CAPACITY: u64 = 6;
-    /// The state of an object, a capability, a slot, a staged image or a page does
-    /// not allow the operation, or no room for a region is free where the caller
-    /// asks for it.
+    /// The state of an object, a capability, a slot, a reply, a wait set, a staged
+    /// image or a page does not allow the operation, or no room for a region is free
+    /// where the caller asks for it.
     pub const INVALID_STATE: u64 = 7;
     /// The object of a capability no longer exists.
     pub const OBJECT_GONE: u64 = 8;
@@ -129,11 +166,11 @@ pub mod status {
     pub const WRONG_TYPE: u64 = 10;
     /// The deadline of a wait has passed.
     pub const TIMED_OUT: u64 = 11;
-    /// The other side of a call is gone.
+    /// The other side of a call, or the owner of what a wait is on, is gone.
     pub const PEER_CLOSED: u64 = 13;
-    /// The call would close a cycle of calls.
+    /// The call is to the calling thread itself or would close a cycle of calls.
     pub const DEADLOCK: u64 = 14;
-    /// A capability on which a wait rests was revoked.
+    /// A capability that the operation names, or on which its wait rests, was revoked.
     pub const REVOKED: u64 = 15;
 }
 

@@ -2,10 +2,11 @@
 //! system call ABI agree with its source.
 //!
 //! The inventory, `kernel/abi/inventory.toml`, is the source of the version, the
-//! operations, the statuses, the status of each error, the classes and what is
-//! fixed in a new process; the step checks it by itself as well. The core is the
-//! source of the other constants of `krepi-abi`, and the test images are that of
-//! the numbers that their programs pass.
+//! operations, the statuses, the status of each error and of each outcome of an
+//! operation that waits, the classes, what is fixed in a new process and the public
+//! constants of arguments and results; the step checks it by itself as well. The core
+//! is the source of the other constants of `krepi-abi`, and the test images are that
+//! of the numbers that their programs pass.
 //!
 //! The step writes what each place must have, in the form of the committed code
 //! and in the order of the source, and reports the first token that differs. So
@@ -31,9 +32,11 @@ use crate::check::Facts;
 use crate::common::repo::Tree;
 
 const INVENTORY: &str = "kernel/abi/inventory.toml";
-/// The file of `syscall`, whose `match` is the dispatch table.
+/// The file of `syscall`, whose `match` is the dispatch table, and of the codes of the
+/// outcomes.
 const TABLE: &str = "kernel/src/dispatch.rs";
-/// The file of `Status::code` and of `of_<component>` for each component.
+/// The file of `Status::code`, of `of_<component>` for each component and of
+/// `of_outcome`.
 const STATUSES: &str = "kernel/src/dispatch/status.rs";
 /// The file of `krepi-abi`, which has nothing but constants.
 const ABI: &str = "kernel/abi/src/lib.rs";
@@ -41,6 +44,10 @@ const RIGHTS: &str = "kernel/src/capabilities.rs";
 const SEGMENTS: &str = "kernel/src/loader.rs";
 /// The file of the most pages of one call on private memory.
 const MEMORY: &str = "kernel/src/vm.rs";
+/// The files of the public values: that of the positions of a wait set, and that of
+/// the bit of a move.
+const WAITS: &str = "kernel/src/waits.rs";
+const MESSAGES: &str = "kernel/src/dispatch/messages.rs";
 /// The file of the bits of a protection.
 const PROTECTIONS: &str = "kernel/src/vm/checks.rs";
 /// The file of the fixed slots of a new process and of the number of its grants.
@@ -55,7 +62,7 @@ const PROGRAMS: &str = "user/harness/src/lib.rs";
 /// The published operations: the number, the version that added it and the
 /// name. The inventory keeps each as it is and may have more. The change that
 /// publishes an operation adds its row here; no change edits or removes one.
-const PUBLISHED: [(u64, u64, &str); 18] = [
+const PUBLISHED: [(u64, u64, &str); 26] = [
     (0x0001, 1, "yield"),
     (0x0002, 1, "sleep"),
     (0x0010, 1, "copy"),
@@ -69,6 +76,14 @@ const PUBLISHED: [(u64, u64, &str); 18] = [
     (0x0024, 1, "spawn_grant"),
     (0x0025, 1, "spawn_commit"),
     (0x0026, 1, "spawn_abort"),
+    (0x0030, 1, "call"),
+    (0x0031, 1, "receive"),
+    (0x0032, 1, "reply"),
+    (0x0040, 1, "signal"),
+    (0x0041, 1, "wait"),
+    (0x0042, 1, "wait_set_add"),
+    (0x0043, 1, "wait_set_remove"),
+    (0x0044, 1, "wait_set_wait"),
     (0x0050, 1, "reserve"),
     (0x0051, 1, "commit"),
     (0x0052, 1, "decommit"),
@@ -89,7 +104,9 @@ struct Inventory {
     status: Vec<Named>,
     class: Vec<Named>,
     process: Vec<Named>,
+    value: Vec<Named>,
     error: Vec<Errors>,
+    outcome: Vec<Outcome>,
     operation: Vec<Operation>,
 }
 
@@ -112,6 +129,15 @@ struct Errors {
     wraps: BTreeMap<String, String>,
 }
 
+/// The status of an outcome of an operation.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Outcome {
+    operation: String,
+    outcome: String,
+    status: String,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Operation {
@@ -129,6 +155,24 @@ fn variant(name: &str) -> String {
     let part = |part: Option<&str>| part.unwrap_or_default().to_lowercase();
     let word = |word: &str| part(word.get(..1)).to_uppercase() + &part(word.get(1..));
     name.split('_').map(word).collect()
+}
+
+/// The outcome of the name `name` in a pattern of the core.
+fn pattern(name: &str) -> String {
+    match name {
+        "Success" => "Success ( _ )".into(),
+        "Revoked" => "Revoked ( _ , _ )".into(),
+        "StaleReference" | "LoanDepth" => format!("Refused ( DeliveryError :: {name} )"),
+        _ => name.into(),
+    }
+}
+
+/// A public value as the code writes it: one bit above the low 32 as a shift.
+fn literal(value: u64) -> String {
+    match value.is_power_of_two() && value >> 32 != 0 {
+        true => format!("1 << {}", value.trailing_zeros()),
+        false => value.to_string(),
+    }
 }
 
 /// A token with its place, a file and a line, and the number of the groups in
@@ -259,7 +303,24 @@ fn table(code: &[Token], inventory: &Inventory) -> Result<(), String> {
     follow(one(code, TABLE, "fn syscall")?, &asked).map(drop)
 }
 
-/// Checks the values of the statuses and the status of each error.
+/// Checks the codes of the outcomes: each field has that of the status which
+/// `of_outcome` gives the outcome of its name.
+fn codes(code: &[Token]) -> Result<(), String> {
+    let fields = [
+        ("success", "Success ( [ 0 ; VALUES ] )"),
+        ("timeout", "Timeout"),
+        ("peer_closed", "PeerClosed"),
+        ("revoked", "Revoked ( EntryRef :: NONE , NO_POSITION )"),
+        ("stale_reference", &pattern("StaleReference")),
+        ("loan_depth", &pattern("LoanDepth")),
+    ];
+    let field =
+        |(name, outcome)| format!("{name} : of_outcome ( Outcome :: {outcome} ) . code ( ) ,");
+    let asked = format!(": Codes = Codes {{ {} }} ;", fields.map(field).join(" "));
+    follow(one(code, TABLE, "const CODES")?, &asked).map(drop)
+}
+
+/// Checks the values of the statuses and the status of each error and outcome.
 fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
     let arm = |row: &Named| format!("Status :: {} => {} , ", variant(&row.name), row.value);
     let arms = String::from_iter(inventory.status.iter().map(arm));
@@ -282,6 +343,15 @@ fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
         for error in &row.errors {
             *bodies.entry(error.clone()).or_default() += &body;
         }
+    }
+    // The end of a wait by a kill has a status, which no thread gets, and no row.
+    let killed = ("Cancelled".into(), "Status :: InvalidState".into());
+    let body = |row: &Outcome| format!("Status :: {}", variant(&row.status));
+    let outcomes = inventory.outcome.iter();
+    let outcomes = outcomes.map(|row| (pattern(&row.outcome), body(row)));
+    let outcomes = outcomes.chain([killed]).collect();
+    if components.insert("outcome", outcomes).is_some() {
+        return Err(format!("{INVENTORY}: an error in the place of an outcome"));
     }
     for (_, function) in after(code, "fn") {
         let name = &function[0].0;
@@ -318,14 +388,30 @@ fn processes(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
     Ok(())
 }
 
-/// Checks that `function`, that of a component from its name on, is one `match` on
-/// its error and nothing else, with the arms of `bodies`, in any order and with
-/// any errors together. A pattern names the type of the parameter.
+/// Checks the public values of the core, where the number of the positions of a wait
+/// set is a `usize`.
+fn values(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
+    for Named { name, value } in &inventory.value {
+        let (file, kind) = match &**name {
+            "WAIT_SET_SOURCES" => (WAITS, "usize"),
+            _ => (MESSAGES, "u64"),
+        };
+        let asked = format!(": {kind} = {} ;", literal(*value));
+        let code = source(tree, file)?;
+        follow(one(&code, file, &format!("const {name}"))?, &asked)?;
+    }
+    Ok(())
+}
+
+/// Checks that `function`, that of a component or of the outcomes from its name on, is
+/// one `match` on its parameter and nothing else, with the arms of `bodies`, in any
+/// order and with any patterns together. A pattern names the type of the parameter.
 fn errors(function: &[Token], mut bodies: BTreeMap<String, String>) -> Result<(), String> {
-    let code = follow(&function[1..], "( error :")?;
+    let value = &function[2].0;
+    let code = follow(&function[1..], &format!("( {value} :"))?;
     let (kind, code) = code.split_at(code.iter().take_while(|t| t.0 != ")").count());
     let kind = words(kind) + " :: ";
-    let mut code = follow(code, ") -> Status { match error {")?;
+    let mut code = follow(code, &format!(") -> Status {{ match {value} {{"))?;
     while code[0].0 != "}" {
         let (patterns, body) = code.split_at(code.iter().take_while(|t| t.0 != "=>").count());
         let body = follow(body, "=>")?;
@@ -386,7 +472,9 @@ fn constants(tree: &Tree, code: &[Token], inventory: &Inventory) -> Result<(), S
     let bits = bits.collect::<Result<String, String>>()?;
     let pages = constant(&source(tree, MEMORY)?, MEMORY, "MAX_CALL_PAGES")?.0;
     let first = of("VERSION", &inventory.version.to_string()) + &segment("IMAGE_BASE")? + &slots;
-    let first = first + &of("MAX_CALL_PAGES", &pages);
+    let public = inventory.value.iter();
+    let public = public.map(|row| of(&row.name, &literal(row.value)));
+    let first = first + &of("MAX_CALL_PAGES", &pages) + &String::from_iter(public);
     let asked = format!(
         "#! [ no_std ] {first} pub mod operation {{ {operations} }} pub mod status {{ {statuses} }}
         pub mod class {{ {classes} }}
@@ -405,7 +493,9 @@ fn versions(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
     for name in ["CHECK", "FINISH"] {
         follow(&[value(PROGRAMS, name)?], &value(IMAGES, name)?.0)?;
     }
-    for name in ["STATE", "COUNTS", "ARM", "FAULT", "HOLD", "HELD"] {
+    for name in [
+        "STATE", "COUNTS", "ARM", "FAULT", "HOLD", "HELD", "LAST", "WATCH",
+    ] {
         follow(&[value(PROGRAMS, name)?], &value(KERNEL_IMAGES, name)?.0)?;
     }
     Ok(())
@@ -425,6 +515,8 @@ fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
     let rights = rights.flat_map(|(_, rest)| after(rest, "const"));
     let rights = BTreeSet::from_iter(rights.map(|(_, right)| right[0].0.clone()));
     let mut given = BTreeSet::new();
+    let values = inventory.value.iter();
+    names.extend(values.map(|row| format!("the value {}", row.name)));
     for (kind, rows) in [("status", &inventory.status), ("class", &inventory.class)] {
         for Named { name, value } in rows {
             names.extend([format!("the {kind} {name}"), format!("the {kind} {value}")]);
@@ -445,6 +537,20 @@ fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
         let bare = row.status.is_empty() && of.is_empty() && !row.internal;
         let holds = row.errors.is_empty() != row.wraps.is_empty() && (bare || row.wraps.is_empty());
         check(holds, format!("{}: a row of neither kind", row.component));
+    }
+    let mut ends = BTreeMap::new();
+    for row in &inventory.outcome {
+        let (name, status) = (format!("{} of {}", row.outcome, row.operation), &row.status);
+        let defined = names.contains(&format!("the status {status}"));
+        check(defined, format!("{name} has no defined status"));
+        let mut operations = inventory.operation.iter();
+        let used = operations.any(|other| other.name == row.operation);
+        check(used, format!("{name}: no such operation"));
+        let gets = row.outcome != "Cancelled";
+        check(gets, format!("{name}: no thread gets this outcome"));
+        let same = *ends.entry(&row.outcome).or_insert(status) == status;
+        check(same, format!("{name} has another status than before"));
+        names.push(format!("the outcome {name}"));
     }
     for row in &inventory.operation {
         let (name, number) = (&row.name, format!("{:#06x}", row.number));
@@ -498,10 +604,13 @@ fn check(tree: &Tree) -> Result<usize, String> {
     let inventory = inventory.map_err(|error| format!("{INVENTORY}: {error}"))?;
     let abi = source(tree, ABI)?;
     let mut problems = problems(&inventory, &abi);
+    let core = source(tree, TABLE)?;
     let places = [
-        table(&source(tree, TABLE)?, &inventory),
+        table(&core, &inventory),
+        codes(&core),
         statuses(&source(tree, STATUSES)?, &inventory),
         processes(tree, &inventory),
+        values(tree, &inventory),
         constants(tree, &abi, &inventory),
         versions(tree, &inventory),
     ];

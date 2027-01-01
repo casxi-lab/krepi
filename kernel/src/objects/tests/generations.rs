@@ -151,6 +151,43 @@ fn a_released_device_grant_is_stale() {
     }
 }
 
+/// The occupant of a slot of each pool is the whole reference and the owner of its
+/// object, at the generation of the slot, and none before the occupation, after the
+/// release, in a retired slot and beyond the pool. The slot before it is occupied
+/// too. The table stays as it is.
+#[test]
+fn the_occupant_of_a_slot_is_its_object_and_its_owner() {
+    use ObjectKind as K;
+    let owner = ObjectOwner::Process(reference(13, 0, 1));
+    for (pool, number, kind) in [
+        (Pool::Thread, 14, K::Thread),
+        (Pool::Endpoint, 15, K::Endpoint),
+        (Pool::Notification, 16, K::Notification),
+    ] {
+        let mut store = Store::of(&pools());
+        let mut table = store.table(pools(), 13);
+        let (mut set, mut audit, class) = (buffer(), audit(), AllocClass::Ordinary);
+        let first = occupy(&mut table, &mut set, &mut audit, pool, class, owner);
+        assert_eq!(first, Ok(reference(number, 0, 1)));
+        let found = |table: &ObjectTable<'_>| [1, 2, u32::MAX].map(|at| table.occupant(pool, at));
+        for generation in [1, 2, u64::MAX] {
+            if generation == u64::MAX {
+                table.set_generations(pool, generation);
+            }
+            assert_eq!(found(&table), [None; 3]);
+            let made = occupy(&mut table, &mut set, &mut audit, pool, class, owner);
+            let reference = reference(number, 1, generation);
+            assert_eq!(made, Ok(reference));
+            let before = snapshot(&table);
+            let occupant = Occupant { reference, owner };
+            assert_eq!(found(&table), [Some(occupant), None, None]);
+            assert_eq!(snapshot(&table), before);
+            release(&mut table, &mut set, &mut audit, reference, pool, kind).expect("a release");
+        }
+        assert_eq!((table.counts(pool).retired, found(&table)), (1, [None; 3]));
+    }
+}
+
 #[test]
 fn a_slot_released_n_times_has_generation_n_plus_one() {
     let mut store = Store::of(&pools());

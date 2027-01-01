@@ -70,6 +70,13 @@ path = "src/bin/creation-child.rs"
 test = false
 bench = false
 
+# The program of the children of the other roots.
+[[bin]]
+name = "roles"
+path = "src/bin/roles.rs"
+test = false
+bench = false
+
 [dependencies]
 krepi-abi.workspace = true
 

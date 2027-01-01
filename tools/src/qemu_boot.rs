@@ -130,6 +130,10 @@
 //! self-checks of its own program: the operations on private memory, their
 //! refusals and limits, and the user faults that the image takes for the
 //! program.
+//! The case `budget-schedule` boots the test image that boots the program
+//! `budget-schedule` of the harness in the same way once, and is judged as `root-boot`
+//! is, with the self-checks of its own program and two of the image: calls with deadlines
+//! and transfers, waits, and the schedule of three classes by their budgets.
 //!
 //! The case `el0-processes` boots the test image that runs processes of the
 //! program of its name at EL0 once. Its transcript must hold the start
@@ -161,11 +165,6 @@
 //! that of a control, once; its transcript must hold the start record, the
 //! self-check of the supervisor and the four of the image with no failure
 //! and `CASXI_RESUMED`.
-//! The case `budget-schedule` boots the test image that schedules three
-//! spinning threads of the three classes by their budgets for several
-//! periods and then makes a call between two of them and three waits of them
-//! once; its transcript must hold the start record, the ten self-checks of the
-//! image with no failure and `CASXI_RESUMED`.
 //!
 //! The suite exits with 0 for `PASS`, 1 for `FAIL`, 2 for `ERROR`, such as
 //! a failed build or a run that could not start, and for a usage error, 130
@@ -211,8 +210,8 @@ pub const RUNS: usize = 3;
 /// least whole number of seconds that keeps two lower bounds. One is 1.5
 /// times the longest time from the start of QEMU to the last byte of a
 /// transcript. The other is for an image that ends its work at a limit of
-/// its own: the sum of that limit, the longest time to its start record and
-/// 2 s. On the runner of CI these times are 1.1 s and 0.03 s, rounded up, so
+/// its own or its program's: the sum of that limit, the longest time to its start record
+/// and 2 s. On the runner of CI these times are 1.1 s and 0.03 s, rounded up, so
 /// `budget-schedule`, with its limit of 10 s, decides the value. A case or
 /// an image that raises a bound above the window needs a longer one.
 pub const RUN_WINDOW: f64 = 13.0;
@@ -1056,25 +1055,25 @@ pub const CASES: [Case; 25] = [
     },
     Case {
         name: "budget-schedule",
-        criterion: "The test image that runs three threads at EL0, of the classes control, interactive and background, each with the cap of its class as its budget, all spinning, schedules them by the budget ledger and the scheduler of the per-CPU record until it has judged four whole periods: a thread whose budget is exhausted is not chosen and does not run before the boundary that replenishes it and runs after it; the control thread, replenished at the end of a period, runs at the timer interrupt that then stops a thread of a lower class; under that full load the control thread runs first in each judged period, on its whole credit; the nested lend of the record is refused, and the boot stack stays within 48 KiB; a call at EL1 from the interactive to the control thread, which waits in a receive, reaches it at once with its badge and its two words, the reply gives the caller its two words, and a second reply is refused; the server runs on the budget of the caller from the call to the reply, one loan deep, and on its own after it; a signal of the caller ends a wait of the server with its bits, a wait of the server ends at its deadline and not before it with a timeout, and a signal of the server ends a wait of the caller on its wait set with the position of the notification",
+        criterion: "One cold boot of the test image that boots a root which creates two children, a thread in each of the three classes with the cap of its class as its budget: a call and a receive with deadlines carry a copy and a move of a capability, the reply gives the caller its two words, and a second reply is refused; the server runs beyond its own budget in a period until its reply; a signal ends a wait with its bits, a wait and a sleep end at the timer interrupt at their deadlines and not before, a wait set reports a notification after a signal and an endpoint after a call, each alone, and the withdrawal of its capability ends a wait; each of the eight operations refuses a bad argument with the status of the ABI and 0 in x1 to x5 and changes nothing; a thread of a higher class that a deadline or a signal wakes runs first; while the three threads spin, in each of at least four periods within 10 s the control thread runs first and uses its budget up before the two others run, and each thread stops before the end of a period and goes on in a later one; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
         image: Image::Test("budget-schedule"),
         machine: Machine::Virt,
         runs: 1,
-        judgment: Judgment::Records(
-            &[],
-            End::Resumed(&[
-                "per-cpu",
-                "exhausted",
-                "preemption",
-                "control-reserve",
-                "stack-depth",
-                "ipc-round-trip",
-                "ipc-loan",
-                "wait-signal",
-                "wait-timeout",
-                "wait-set",
-            ]),
-        ),
+        judgment: Judgment::RootBoot(End::Resumed(&[
+            "ipc-round-trip",
+            "ipc-transfer",
+            "ipc-loan",
+            "wait-sources",
+            "revoked",
+            "refused",
+            "wait-timeout",
+            "wait-set",
+            "wait-signal",
+            "preemption",
+            "exhausted",
+            "control-reserve",
+            "stack-depth",
+        ])),
     },
 ];
 

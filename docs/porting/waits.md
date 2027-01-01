@@ -319,12 +319,17 @@ where no other directory is named:
 The prototype ran the QEMU suites of `tools/src/suites/kernel/notifications.rs`,
 signals, waits, deadlines, cancellation, closure and capacity from EL0, and of
 `tools/src/suites/kernel/waits.rs`, waits of notifications, calls, receives and
-joins together. krepi has none of it from EL0 yet: it needs the operations of
-the ABI on waits, and the QEMU tests that the contract's
-[testing obligations](../domains/ipc-waits/waits/contract.md#testing-obligations)
-name. The case `budget-schedule` of `cargo xtask qemu-boot` makes three waits at
-EL1, through the test composition `ipc_rig`: one that a signal ends, one that
-times out, and one on a wait set.
+joins together.
+
+- The QEMU tests from EL0 that the contract's
+  [testing obligations](../domains/ipc-waits/waits/contract.md#testing-obligations)
+  name: the cases `dispatch`, a sleep, and `budget-schedule`, a sleep, a wait that
+  times out, one that a signal ends and one on a wait set, of
+  `cargo xtask qemu-boot`, in CI.
+- Still to be shown from EL0: the cancellation of a wait, by a forced kill, the
+  closure of a notification, by the end of its owner, and the join, a wait for
+  the end of a process (planned); and the capacity beyond the limit of
+  notifications, which the case `creation` shows.
 
 ## Not carried over
 
@@ -332,6 +337,5 @@ times out, and one on a wait set.
   and records of completed waits: the module is written from the contract, whose
   error table states what each of their errors became.
 - The operation numbers, the registers and the statuses of `src/abi`: the ABI
-  inventory gives the statuses of krepi ([dispatch](dispatch.md)) and, but for
-  `sleep`, is to give the rest (planned).
+  inventory gives those of krepi ([dispatch](dispatch.md)).
 - The waits and loans while other CPUs run, and joins, as above.

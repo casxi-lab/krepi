@@ -11,19 +11,15 @@ modules:
   - kernel/src/dispatch.rs
   - kernel/src/dispatch/call.rs
   - kernel/src/dispatch/entry.rs
+  - kernel/src/dispatch/messages.rs
   - kernel/src/dispatch/operations.rs
   - kernel/src/dispatch/returns.rs
+  - kernel/src/dispatch/revocation.rs
   - kernel/src/dispatch/status.rs
   - kernel/boards/qemu-virt/src/transition.rs
   - kernel/abi/inventory.toml
   - kernel/abi/src/lib.rs
 operations:
-  - yield
-  - sleep
-  - copy
-  - derive
-  - close
-  - revoke
   - spawn_segment
 tests:
   - kernel/boards/pi5/src/object_wiring/tests.rs
@@ -37,9 +33,11 @@ tests:
   - kernel/src/dispatch/tests/creations.rs
   - kernel/src/dispatch/tests/halts.rs
   - kernel/src/dispatch/tests/memory.rs
+  - kernel/src/dispatch/tests/messages.rs
   - kernel/src/dispatch/tests/model.rs
   - kernel/src/dispatch/tests/reads.rs
   - kernel/src/dispatch/tests/results.rs
+  - kernel/src/dispatch/tests/revocations.rs
   - kernel/src/dispatch/tests/round_trip.rs
   - kernel/src/dispatch/tests/statuses.rs
   - kernel/src/dispatch/tests/vectors.rs
@@ -54,8 +52,10 @@ related:
   - krepi.kernel.capabilities
   - krepi.kernel.context
   - krepi.kernel.creation
+  - krepi.kernel.ipc
   - krepi.kernel.object-table
   - krepi.kernel.private-memory
+  - krepi.kernel.process-lifecycle
   - krepi.kernel.root
   - krepi.kernel.scheduling
   - krepi.kernel.waits
@@ -74,8 +74,7 @@ Every entry from EL0 is one transition of the core. The waits whose deadlines
 have passed end first; then the call or the interrupt is handled; and then the
 thread that the scheduler chooses returns to EL0, or the CPU waits when no
 thread can run. On QEMU virt a module of the board crate enters the core and
-executes what it gives, for the four test images whose root the core
-dispatches.
+executes what it gives, for the test images that boot a root.
 
 A process creates a child by naming an image of the boot bundle and the
 segments at which the child is to map it. The kernel parses no ELF file, but it
@@ -98,17 +97,20 @@ keeps no state from one transition to the next.
 
 ## Interface
 
-The ABI has eighteen operations: `yield`, `sleep`, `copy`, `derive`, `close`,
-`revoke`, `spawn_segment`, the six of the [creation](creation.md) and the five
-of [private memory](private-memory.md). The inventory
+The ABI has twenty-six operations: `spawn_segment`, which belongs to this page,
+and those of [scheduling](scheduling.md), [capabilities](capabilities.md),
+[waits](waits.md), [messages](ipc.md), the [creation](creation.md) and [private
+memory](private-memory.md). The inventory
 `kernel/abi/inventory.toml` gives each its number, its arguments from `x0` on,
-its results from `x1` on, the rights that it needs and its errors, and holds the
+its results from `x1` on, the rights that it needs, its errors and the status of
+each of its outcomes, and holds the
 statuses, which a call gets in `x0`: 15 values from 0 to 15, of which 12 stays
 unused. The crate `krepi-abi` gives a program these numbers and values as
 constants, with the version, the rights, the flags of a segment, the bits of a
 protection, the most pages of one call on private memory, the start of
-the image window, the priority classes, the two fixed slots of a child and the
-number of its grants.
+the image window, the priority classes, the two fixed slots of a child, the
+number of its grants, the bit that moves a capability with a call and the most
+sources of a wait set.
 
 The entries of the core crate `krepi-kernel` are rows of the [entry
 table](../../domains/runtime-sdk/dispatch/contract.md#entry-points). Those of
@@ -182,13 +184,17 @@ the boot with the text `loader: ` and the name of the error.
   ends before the event is handled: a sleep with `OK`, every other wait with
   `TIMED_OUT`. A thread runs on after its call or an interrupt, unless its call
   blocks or is `yield`, the deadline of its scheduler dispatch has passed or a
-  thread of a higher class is ready. An operation that gives plans ends within
+  thread of a higher class is ready. A `revoke` first ends each wait that goes
+  through a capability that it withdraws, with `REVOKED`, or on a wait set with
+  the position as removed; such a thread runs again once its capability is gone.
+  An operation that gives plans ends within
   the same transition: the board executes each plan and enters the core with
   `resume`, without a read of the time, a timer or an interrupt between two.
 - **The results.** A call that completes gets `OK` in `x0` and its results in
   `x1` to `x5`; a refused one gets its status. The registers of `x0` to `x5`
-  without a value are 0, and every other register is kept. A `sleep` that blocks
-  gets its result when it ends. A `revoke` or a `release` that has not finished
+  without a value are 0, and every other register is kept. A call that blocks
+  gets its result when its wait ends. A `revoke` or a `release` that has not
+  finished
   gets none: the thread executes the `SVC` again, so the program sees one call.
 - **Interrupts.** The board acknowledges and ends an interrupt before it enters
   the core with it, and arms the timer for the deadline that the core gives
@@ -208,8 +214,9 @@ the boot with the text `loader: ` and the name of the error.
   multiple of 4 is an `INVALID_ARGUMENT`, and one in no RX segment an
   `INVALID_STATE`. An end beyond 64 bits, the
   error `Overflow`, is an `INVALID_ARGUMENT`. The errors that no program can
-  cause have a status too. Errors of one operation can share a status; for
-  `copy`, `derive`, the operations that create and those on private memory the
+  cause have a status too. A handle whose capability a revocation is withdrawing
+  gives `REVOKED`, as does a call, a receive or a wait on a notification that
+  the revocation ends. Errors of one operation can share a status; the
   [contract](../../domains/runtime-sdk/dispatch/contract.md#errors) says how a
   program tells them apart.
 - **The image window.** A child maps its segments and its initial stack from
@@ -378,8 +385,11 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
 - `kernel/src/dispatch.rs`: `VERSION`, `syscall` with the dispatch table, and
   the checks of the registers that must be 0. `call.rs` beside it has the
   operations with their arguments, and `status.rs` the statuses and a function
-  from the errors of each component to them; `entry.rs` has the settlement of
+  from the errors of each component to them and from the outcomes of a wait;
+  `entry.rs` has the settlement of
   expired waits, the event and the steps of the operations that give plans,
+  `messages.rs` what the operations on messages and wait sets take beside their
+  entries, `revocation.rs` the steps of `revoke` with the waits that they end,
   `operations.rs` the end and the results of a call, and `returns.rs` the steps
   of the return.
 - `kernel/boards/qemu-virt/src/transition.rs`: the interrupts, the timer, the
@@ -407,8 +417,8 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   both. 64 fixed seeds of 1,024 random calls each are compared with a model
   written from the inventory. Every error of the eleven components gets the
   status of the inventory. Of the 158 lines of the prototype's vectors for
-  calls the 20 that need no operation on messages, notifications or
-  processes are replayed; the others follow with their operations (planned).
+  calls 78 are replayed; the other 80 follow with the operations on
+  processes (planned).
 - **Host, a transition.** Other tests enter the core with a kernel after the
   boot of its root and further threads. They compare the whole state after a
   refused call, the saved context after each end of a call, the order of waits,
@@ -416,6 +426,9 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   run its order against a double of the CPU. The commit of a child and the
   operations on private memory run through `entry` and `resume` against a double
   that executes their plans, and a `Pending` that does not fit gives the halt.
+  Messages, notifications and wait sets run through `entry` between threads of
+  several processes, and a revocation ends their waits and makes the threads
+  ready in the order of its steps.
 - **The step `abi`.** It compares the text of the inventory, of the core and of
   `krepi-abi`; it runs none of the code.
 - **Host, a request to load.** The tests of the module `loader` try each check
@@ -443,10 +456,13 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   and that its `TTBR0_EL1` is the same. The root then sleeps, uses up its budget
   and goes on, and ends with a user fault, which halts the system. The case
   `creation` makes those that create ([creation](creation.md)), the case `vm`
-  those on private memory ([private memory](private-memory.md)), and the root
+  those on private memory ([private memory](private-memory.md)), the case
+  `budget-schedule` those on messages, notifications and wait sets, by its root
+  and its children ([messages](ipc.md), [waits](waits.md)), and the root
   of `root-boot` a few. Those of `dispatch`, `vm` and `root-boot` have one
-  process on one CPU, so they show no switch to another thread; the case
-  `creation` shows one, to the child of its root. An image of `cargo xtask
+  process on one CPU, so they show no switch to another thread; the cases
+  `creation` and `budget-schedule` show it, to the children of their roots. An
+  image of `cargo xtask
   qemu-boot` that builds the object table boots only when the step accepts the
   limits of its record. The transcript has no line for the step, and no image
   has a limit that it refuses.
@@ -460,15 +476,20 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
 
 ## Limitations
 
-- Only the test images `root-boot`, `dispatch`, `creation` and `vm` of QEMU virt
+- Only the test images of QEMU virt that boot a root
   enter and leave EL0 through the feature. The default images run no program,
   the other test images compose their returns themselves, and the Raspberry Pi 5
   has no such wiring (planned).
 - A user fault or a refused context of any process halts the system (planned:
   the end of that process).
-- The other operations of the contracts, on messages and notifications and for
-  the end of a process, have no number yet (planned). No plan is the release of
-  an ASID (planned), and a revocation ends no wait (planned).
+- The operations for the end of a process have no number yet (planned), and no
+  plan is the release of an ASID (planned).
+- A thread whose wait a revocation has ended is paused until a step removes its
+  capability, and the steps take CPU time of the thread that calls `revoke`. So the
+  pause can go on beyond the deadline of the wait: while threads of a higher class
+  run, and without end when the revoker has no budget of its own, as one that has
+  given all of it to a child during a call that it serves. A `revoke` of a
+  capability above the one under revocation, by another holder, ends the pause too.
 - One CPU runs.
 - Only the boot of QEMU virt checks the limits of loading. That of the Raspberry
   Pi 5, which has no boot bundle yet, does not (planned); a host test checks the

@@ -95,6 +95,10 @@ Its entries are those of the component's
 - `resolve`, `choose`, `occupy`, `release` and `counts` of the table, the
   seven entries of `QuotaRecord`, and `stage`, `commit` and `discard` of the
   write-set buffer.
+- `occupant(pool, slot)` of the table: the reference and the owner of the object
+  in a slot, or none. The dispatch finds with it whether an endpoint is served
+  and which threads wait through a capability that is revoked; the destruction
+  of a process is to find the objects of that process with it (planned).
 
 The boot wiring may call the first three, which are `pub` with the value
 types that they take and return; the others are `pub(crate)`, for the
@@ -348,8 +352,7 @@ a second gives `QuotaExceeded` before any write.
   each CPU. The operations that create an object occupy its slot, and the close
   or the revocation of the last capability of an endpoint or a notification
   releases it. A process and a thread are never released yet (planned). Beside
-  them the boot of the root ([kernel root](root.md)) and the test compositions
-  `scheduling_rig` and `ipc_rig` of the core occupy slots.
+  them the boot of the root ([kernel root](root.md)) occupies slots.
 - A VM region row takes the 64 bytes of `vm::Row`, which that module asserts,
   and a capability entry the 736 bytes of the fields of the capabilities
   contract.

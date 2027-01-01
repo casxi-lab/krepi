@@ -4,9 +4,9 @@
 //! that must be 0 is checked for each operation, and of two checks that follow
 //! one another the first gives the status. The model of the table with random
 //! calls, the statuses, the results, the calls that create, those on private memory,
-//! the plans of the operations that give them, the composition and the halts of a
-//! transition, what a test image reads, and the frozen vectors have modules of their
-//! own.
+//! the plans of the operations that give them, the calls between processes, the
+//! revocations, the composition and the halts of a transition, what a test image
+//! reads, and the frozen vectors have modules of their own.
 //!
 //! Feature: krepi.kernel.dispatch
 //!
@@ -25,9 +25,11 @@ mod composition;
 mod creations;
 mod halts;
 mod memory;
+mod messages;
 mod model;
 mod reads;
 mod results;
+mod revocations;
 mod round_trip;
 mod statuses;
 mod vectors;
@@ -102,6 +104,39 @@ fn ex4_each_row_gives_its_operation_with_its_arguments() {
                 amount_background: f,
             },
             Call::SpawnAbort,
+            Call::Call {
+                endpoint: a,
+                word0: b,
+                word1: c,
+                deadline: d,
+                source: e,
+                rights_and_mode: f,
+            },
+            Call::Receive {
+                endpoint: a,
+                deadline: b,
+                reply_slot: c,
+                transfer_slot: d,
+            },
+            Call::Reply {
+                reply: a,
+                word0: b,
+                word1: c,
+            },
+            Call::Signal {
+                notification: a,
+                bits: b,
+            },
+            Call::Wait {
+                notification: a,
+                deadline: b,
+            },
+            Call::WaitSetAdd {
+                position: a,
+                source: b,
+            },
+            Call::WaitSetRemove { position: a },
+            Call::WaitSetWait { deadline: a },
             Call::Reserve {
                 address: a,
                 pages: b,
@@ -172,7 +207,7 @@ fn every_number_of_16_bits_has_its_result() {
             assert_eq!(given, Some(Status::UnsupportedOperation), "{number:#x}");
         }
     }
-    assert_eq!(served, 18);
+    assert_eq!(served, 26);
     assert!(ROWS.iter().all(|row| (1..0x8000).contains(&row.number)));
 }
 
@@ -193,7 +228,7 @@ fn ex6_a_register_that_must_be_zero_is_checked_for_every_operation() {
             unused += usize::from(register < 6);
         }
     }
-    assert_eq!(unused, 65);
+    assert_eq!(unused, 92);
 }
 
 /// A call that breaks two checks that follow one another gets the status of the
@@ -213,7 +248,7 @@ fn ex7_of_two_checks_that_follow_one_another_the_first_gives_the_status() {
             (0, with(6, 1, call(1, 1 << 16 | number)), [2, 3]),
             (0, with(6, 1, with(5, 1, call(1, number))), [3, 4]),
         ];
-        // The operation with six arguments has no unused register for the last pair.
+        // An operation with six arguments has no unused register for the last pair.
         let pairs = if row.uses < 6 { 4 } else { 3 };
         for (immediate, registers, checks) in calls.into_iter().take(pairs) {
             let expected = core::array::from_fn(|check| checks.contains(&check));

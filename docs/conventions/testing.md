@@ -193,8 +193,9 @@ The steps are:
    workspaces, from which the kernel and user-space images are to be built,
    in the release profile, which keeps `overflow-checks = true`, judged in
    the same way;
-7. `docs`: relative links and anchors in Markdown and the `cargo xtask`
-   commands that documents mention;
+7. `docs`: relative links and anchors in Markdown, the `cargo xtask`
+   commands that documents mention, and that each feature document has readable
+   metadata and no two list the same operation in `operations`;
 8. `lean`: the source rules of the tracked `.lean` files below
    `verification/`, each a UTF-8 regular file, with the items of the
    `tcb.json` of its Lake project, which must be readable:
@@ -231,14 +232,16 @@ The steps are:
 10. `abi`: the places that repeat a part of the
     [system call ABI](../architecture.md#system-calls-and-the-abi) agree
     with its source. The inventory, `kernel/abi/inventory.toml`, is that of
-    the function `syscall`, of the statuses, the status of each error, the
-    classes and what is fixed in a new process in the core, of the version, the
-    numbers, the statuses, the classes and what is fixed in a new process of
-    `krepi-abi`,
+    the function `syscall`, of the statuses, the status of each error and of
+    each outcome of an operation that waits, the classes, what is fixed in a new
+    process and the public constants of arguments and results in the core, of the
+    version, the numbers, the statuses, the classes, what is fixed in a new
+    process and the same constants of `krepi-abi`,
     and of the version in the test images and in the EL0 test harness; the
     core is that of the other constants of `krepi-abi`; and the test images
-    are that of eight diagnostic numbers of the harness. The inventory by
-    itself defines each thing once, gives every error a status, has at most
+    are that of ten diagnostic numbers of the harness. The inventory by
+    itself defines each thing once, gives every error a status and every outcome
+    of its rows one, has at most
     40 operations, numbered from `0x0001` to `0x7FFF`, each since a version
     that the ABI has, and keeps those of the list `PUBLISHED` in
     `xtask/src/abi.rs`, to which the change that publishes an operation adds
@@ -864,7 +867,7 @@ machine of its case and with its input, each run ending at its window, and
 is judged by the records of that suite, described below, with the symbols
 of its image, for `boot-memory`, `object-table` and
 `object-table-too-large` the device tree that QEMU dumps into `<suite>/`,
-and for `root-boot`, `dispatch`, `creation` and `vm` the disassembly
+and for the cases whose root the core dispatches the disassembly
 of the return to EL0 of its image, all taken before its runs, so that a failure
 there ends the case as `ERROR` without a run. Each run writes the directory
 `<suite>/<case>-<n>` of `cargo xtask qemu`. The command writes the report
@@ -1469,126 +1472,84 @@ run holds the start record, the self-checks `fault-records`, `refused-pc`,
 `CASXI_RESUMED`, 344 bytes.
 
 The case `budget-schedule` runs its test image once and tests the
-[budget ledger](../domains/scheduling/budget-ledger/contract.md) and the
-[scheduler](../domains/scheduling/scheduler/contract.md) of the per-CPU
-record on QEMU virt, through the test composition `scheduling_rig` of the
-core. The image runs three processes of the program `budget-schedule` of
-the harness, each with lower tables, a private allocation and a saved
-context of the image and one thread, of the class control, interactive
-or background, whose budget is the cap of its class; each thread spins at
-EL0 and makes no call. The image writes the per-CPU record with
-`percpu::install`, the platform parameters of the board, the counter
-frequency and the virtual count as the epoch, spawns the three threads with
-`scheduling_rig::spawn` in one lend of the record, and schedules them until
-it has judged four whole periods of replenishment: it arms the virtual
-timer at the deadline that `scheduling_rig::choose` gives and enters the
-thread chosen, calls `scheduling_rig::preempt` and then `choose` at a timer
-interrupt at or after that deadline, and, while the CPU is idle, waits for
-the interrupt at its wake time. It starts at the point of a period at which
-the control thread has run on its budget and the interactive thread runs at
-the end of the period, so that the end of a period stops a dispatch of
-a lower class, and starts again in a later period while the run lacks the
-interrupt or the deadline that `preemption` requires. The image keeps a
-model of the budget records by the rules of the budget-ledger contract,
-with the parameters converted to ticks as `Ledger::new` converts them, and
-judges each check by the period boundaries and the parameters of the board,
-with no time threshold. An interrupt that the host delivers late extends
-the dispatch that it stops, and the contract charges it in full, so a
-thread may lack credit in the next period and a period may leave no idle
-CPU: the image judges a whole period when the model gives each thread
-credit at its first `choose` and the CPU is idle in it, and it ends at the
-latest 100 whole periods after the period of its first start.
+[budget ledger](../domains/scheduling/budget-ledger/contract.md), the
+[scheduler](../domains/scheduling/scheduler/contract.md),
+[calls](../domains/ipc-waits/ipc/contract.md) and
+[waits](../domains/ipc-waits/waits/contract.md) from EL0. The image boots the root
+program `budget-schedule` as `root-boot` does, with the same records and check of
+`__el0_return`. The root, of the class control, creates a child of the class
+interactive and one of the class background, each with the cap of its class as its
+budget. They run the program `roles`, which starts with a table of branches: the
+first registers of a child are all 0, so its role is its entry, one place of the
+table.
 
-After the periods and before its self-checks, the image makes one call of the
-[ipc](../domains/ipc-waits/ipc/contract.md) component at EL1, through the test
-composition `ipc_rig` of the core; no thread returns to EL0 for it.
-`ipc_rig::create` gives the control thread, the server, and the interactive
-thread, the client, a process each, which are not those of the program, and an
-endpoint. `scheduling_rig::choose` makes each of them the running thread before
-its operation, and the results stay in saved contexts of the composition. The
-server receives and waits; the client calls, and the server gets the call at
-once; the server replies, and replies again. The image reads no counter for
-these times: it takes the first start of a period after the last transition at
-which the model gives each of the three threads its whole budget, and the
-receive, the call and the two replies follow by 1, 2 and 4 hundredths of a
-period.
+The function `serve` of the module `examples/el0/kernel.rs` gets each entry from
+EL0 before the core does, an interrupt too, and records it by the replenishment
+period in which its dispatch began, which the epoch of the ledger, the parameters
+of the board and the deadline of the dispatch give. From this record the module
+`examples/el0/periods.rs`, which has host tests, judges the schedule while the
+three threads spin, never by how far two times lie apart: a stop of the host
+makes an interrupt late, which only takes a period from the count. The judgement
+ends at 100 periods, 10 s, and then fails for what it has not seen:
 
-Three waits of the [waits](../domains/ipc-waits/waits/contract.md) component
-follow in the same way, on a notification to which
-`ipc_rig::create_notification` gives both threads a capability; 5 to 10
-hundredths of a period after the first time, in this order:
+- `exhausted`: a timer interrupt before the end of a period is the last entry of
+  each thread in it, each enters again in a later one, and no dispatch of a thread
+  ends later than its budget after its first entry in the period, which comes at
+  the end of a slice: a budget that is too large by less than a slice passes, and
+  one of a child that is too small;
+- `control-reserve`: no thread enters a period after one of a lower class, and
+  in at least four periods the root uses its budget up and both children run.
 
-1. the server waits on the notification, without a deadline;
-2. the client signals bits, which ends that wait;
-3. the client waits on its wait set, with the notification at position 2;
-4. the server waits on the notification, with the next time as its deadline;
-5. `ipc_rig::expire`, which gave none at the time before, ends that wait;
-6. the server signals the bits, which ends the wait of the client.
+The header of the program lists the bits of its own self-checks. Since a stop of
+the host may use the budget of the root up, three checks of the order of two
+threads need to hold at one of their places alone. Of two processes, the server,
+which is the root, and the client:
 
-Such a deadline is an argument, for which the image does not wait. The ten
-self-checks of the image:
+- `ipc-round-trip`: a receive that blocks gets the reply capability, the badge and
+  the two words of the client and no capability; the client gets the words of the
+  reply; and a second reply gives `INVALID_HANDLE`;
+- `ipc-transfer`: calls and receives with deadlines carry a copy and a move of a
+  capability to a notification, which the server signals by the handle that it
+  got; the client keeps its handle at the copy and loses it at the move;
+- `ipc-loan`: the server runs beyond its own budget in a period, on a loan;
+- `wait-sources`: a wait set with a notification and an endpoint reports the one
+  after a signal, whose bits stay, and the other after a call, each alone; and a
+  second `wait_set_remove` of the same position gives `INVALID_STATE`;
+- `revoked`: the root revokes the capability that the other child waits through:
+  the wait ends with `REVOKED`, and the handle then gives `INVALID_HANDLE`;
+- `refused`: each of the eight operations gives `INVALID_ARGUMENT` once, with 0 in
+  `x1` to `x5`, and the steps after it pass as if it had not been made;
+- `wait-timeout`: a wait without bits ends with `TIMED_OUT` at the interrupt of its
+  deadline, not before, while a thread that waits without one stays blocked;
+- `wait-set` and `wait-signal`: a wait on a wait set and one on a notification
+  block, and a signal of the other process ends each;
+- `preemption`: the root runs first at the interrupt that ends its sleep, and after
+  a signal of the client that ends its wait, before the client returns.
 
-- `per-cpu`: a call of `enter_masked` within a lend of the record gives
-  none, and every other lend gives the record;
-- `exhausted`: no thread is chosen while the model gives it no credit; the
-  CPU is idle only while no thread has credit, with the end of the period
-  as its wake time; each entry from EL0 finds the `TTBR0_EL1` of the thread
-  of the dispatch; and each of the three threads is passed over without
-  credit and chosen again in a later period;
-- `preemption`: after a timer interrupt that stops the interactive or the
-  background thread in a later period than that of the start of its
-  dispatch, the control thread, which had no credit at that start, is
-  chosen when the model gives it credit, and the run has such an interrupt
-  (bit 0); every interrupt is the timer's (bit 1); every call of `preempt`
-  and `choose` passes (bit 2); and no dispatch has a deadline later than
-  the end of the period of its start, and one has that end as its deadline
-  (bit 3);
-- `control-reserve`: no other thread is chosen and the CPU is not idle
-  while the model gives the control thread credit (bit 0); in each judged
-  period the control thread is chosen first and runs until its credit ends,
-  and the interactive and the background thread each run after it (bit 1);
-  and the image judged at least four periods (bit 2);
-- `stack-depth`: the boot stack held at most 48 KiB. The cold entry clears
-  the whole stack, so after the call and the waits the lowest word of it that
-  is not zero marks the deepest point that a frame wrote since the boot,
-  on the path from `kernel_main` through the boot wiring or on the paths
-  from the exception vectors through the compositions. The record of the
-  CPU is written on an init stack of its own, and the state of the call and
-  of the waits is in statics of the image; the check measures neither;
-- `ipc-round-trip`: `choose` gives the server, the client and the server
-  (bit 0); the receive waits (bit 1); the server gets success, the handle of
-  the reply capability in its slot, the badge of the client, the two words of
-  the call and no transferred capability (bit 2); the client gets success and
-  the two words of the reply (bit 3); and the second reply is refused with
-  `NoCapability` (bit 4);
-- `ipc-loan`: after the call the server runs on the context of the client, one
-  loan deep, with the budget of the client less the time to its call (bit 0);
-  after the reply it is back on its own, whose budget has paid for the time to
-  the receive alone, while that of the client has paid for the time from the
-  receive to the reply (bit 1);
-- `wait-signal`: the first wait of the server blocks (bit 0); `choose` gives
-  the client then, and the server once the client waits (bit 1); and the signal
-  ends the wait of the server with success and its bits (bit 2);
-- `wait-timeout`: the second wait of the server blocks, since the first took
-  the bits (bit 0); nothing expires one hundredth before the deadline (bit 1);
-  and at the deadline that wait ends with the code of a timeout and no other
-  wait expires (bit 2);
-- `wait-set`: the wait of the client on its wait set blocks (bit 0); `choose`
-  gives the server after its timeout (bit 1); and the signal ends the wait of
-  the client with success and position 2 alone as ready (bit 2).
+In every image whose root the core dispatches, `serve` checks at each entry that a
+nested lend of the record of the CPU gives none and that `TTBR0_EL1` is that of
+the current thread, and panics otherwise. Three facts need no check: a
+transition without the record panics, the image enables the timer interrupt alone,
+and a refused stop or choice is the halt of the core. No image sees a credit or a
+wake time. That no thread without credit is chosen, nor one of a lower class while
+a control thread has credit, and that a dispatch and an idle CPU end at the latest
+with the period, is shown by the host test
+`a_schedule_gives_the_cpu_by_class_and_credit` of
+`kernel/src/scheduler/tests/rules.rs`; the amounts of a loan and its depth by
+`the_time_of_a_server_is_charged_to_its_caller` of `kernel/src/ipc/tests/calls.rs`
+and `a_chain_holds_eight_loans_and_withdraws_in_the_middle` of
+`kernel/src/ledger/tests/lending.rs`.
 
-Every bit of the last five checks fails when an operation of the call that is
-to pass is refused, and every bit of the last three also when an operation of
-the waits is refused. The preemption of a running thread by one of
-a higher class that a call or a signal makes ready is left to the host tests of
-the scheduler: the spinning threads make no call, the caller of the image's one
-call blocks, and the image lets the client run on after its signal. The case
-passes when the run holds the start record, the ten self-checks with no failure
-and `CASXI_RESUMED`, 624 bytes.
+The root ends the case, and the image then writes `stack-depth`: the boot stack
+held at most 48 KiB. The cold entry clears the whole stack, so the lowest word of
+it that is not zero marks the deepest point that a frame wrote since the boot; the
+init stack, on which the record of the CPU is written, is another. The run ends
+with `CASXI_RESUMED`.
 
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
-binaries are the root programs of the test images and the program
-`creation-child` of a child. Each is built for
+binaries are the root programs of the test images and the programs of their
+children, `creation-child` and `roles`, the second for every image but
+`creation` that has children. Each is built for
 `aarch64-unknown-none-softfloat`, so its Rust code holds no FP or SIMD
 instruction, and only the assembly of `context-switch`, which enables the
 extensions `fp` and `simd`, loads and stores the FP/SIMD registers; each is
@@ -1605,9 +1566,9 @@ file of each root program into its boot bundle,
 `user/target/bundles/<program>.bundle`, which they leave as it is when its
 bytes do not change: the directory of the contract with a root's segment
 entry for each load segment, its access by the flags of the segment, and
-the segments from page boundaries in their order, for `creation` followed by
-the two images of its child, each an entry too, with no capacity record,
-so that the image takes the record that it gives itself. The build script
+the segments from page boundaries in their order, for a root program with
+children followed by the two images of their program, each an entry too, with no
+capacity record, so that the image takes its own. The build script
 of the board crate writes an empty `<image>.bundle` into the build for
 each test image and copies over them the bundles of the directory that
 `KREPI_BUNDLES` names, so that a test image finds the bundle of the
@@ -1628,21 +1589,24 @@ instruction after the `SVC` with the same context; and `0x8002`, the end of
 the case, which the kernel writes as `CASXI_RESUMED` before it halts. Any
 other operation, exception class or vector from EL0 the kernel reports as
 an exception record from the saved context, with `CASXI_HALTED`; but the images
-`root-boot`, `dispatch`, `creation` and `vm`
+whose root the core dispatches, those of the module `examples/el0/kernel.rs`,
 hand it to the dispatch of the core, which answers an
 unknown number with `UNSUPPORTED_OPERATION` and halts at a user fault; the image
 `vm` takes a fault for which its program has armed it before the core does. A
 panic of the program executes `BRK #0`. The program `root-boot` makes every
-check before it reports the first. The programs `dispatch`, `creation`, `vm` and
-`creation-child` also call `0x800e`, `STATE`, which gives the failed checks of
+check before it reports the first. The images whose root the core dispatches also
+serve `0x800e`, `STATE`, which gives the failed checks of
 the kernel root in `x0` and the number of the entries of the calling thread by
-an `SVC` in `x1`; and the program `creation` `0x800f`, `COUNTS`, which gives in
+an `SVC` in `x1`, and `0x800f`, `COUNTS`, which gives in
 `x1` the numbers of the allocated
 slots of the pools of processes, threads, endpoints and notifications,
 16 bits each from bit 0 on. The program `vm` calls `0x8010`, `ARM`, for the next
 user fault that the image takes, `0x8011`, `FAULT`, which gives its cause and
 address, `0x8012`, `HOLD`, for the next release that the image holds up, and
-`0x8013`, `HELD`, which gives the interrupts in it. The test image
+`0x8013`, `HELD`, which gives the interrupts in it. The program
+`budget-schedule` calls `0x8014`, `LAST`, for the entry from EL0 before its own or
+the number of the calls of a child, and `0x8015`, `WATCH`, which judges the
+schedule. The test image
 `el0-processes` serves
 `0x8003` to `0x800b` besides, as its program and its case above use them:
 `REGISTERS`, `YIELD`, `RECORD`, `SPIN`, `BLOCK`, `COMPLETE` of the blocked
@@ -1656,9 +1620,7 @@ creates a process of the role `x0` in its second slot and returns its
 fault record in `x0` to `x2` once the process has ended, and `0x800d`,
 `REFUSE`, after which it changes the saved context of the calling process,
 unless that is the control, and takes any later entry from that process,
-`EXIT` among them, as a trace that ends it; `budget-schedule` serves the
-check alone, not the end, since the image ends its case itself after its
-periods, and a check of its program, which makes none, fails the case.
+`EXIT` among them, as a trace that ends it.
 For an `SVC` that is not a call,
 such as `SVC #1`, `el0-processes` returns
 `0xFFFFFFFFFFFFFFFF` in `x0`, a constant of the test images and no status

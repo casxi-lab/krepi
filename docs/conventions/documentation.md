@@ -64,7 +64,7 @@ allows it.
 | `title` | yes | Short English title |
 | `status` | yes | `implemented`, `partial` or `planned` |
 | `modules` | yes | Source files or directories that implement the feature, relative to the repository root |
-| `operations` | no | ABI operation names the feature defines, as the operation inventory writes them |
+| `operations` | no | ABI operation names the feature defines, as the operation inventory writes them; an operation is in one document only, that of the component whose contract states it, and in that of the dispatch when no component has one |
 | `tests` | yes | Host test files that verify it, including unit-test files below `src/` |
 | `suites` | yes | QEMU and board suites, or `none` |
 | `theorems` | yes | Fully qualified Lean theorem names below `verification/Krepi/`, or `none` |
@@ -378,11 +378,15 @@ spans.
 
 `cargo xtask check` checks relative links and anchors in every tracked
 Markdown file ([testing](testing.md#entry-points)).
+It also refuses an operation that two feature documents list in `operations`, and
+a feature document without readable metadata.
 `cargo xtask docs check` (planned) is to validate metadata, referenced paths,
-items, operations, tests, suites and examples, section order, the generated
+items, the names of the operations against the inventory, tests, suites and
+examples, section order, the generated
 index, the reverse annotations, the domain tree, planning references and Han
 characters in every Markdown file at the root and below `docs/`, as part of
 `cargo xtask check`. `cargo xtask docs index` (planned)
 regenerates `docs/features/README.md`, and `cargo xtask docs find` (planned)
 prints the documents that list or annotate a source path, item, test, suite
-or theorem. Until these commands exist, review checks these rules.
+or theorem. Until these commands exist, review checks these rules but for the
+repeated operation above.

@@ -4,9 +4,11 @@
 //!
 //! Feature: krepi.kernel.dispatch
 
-use super::bench::{Bench, Given, IRQ, NOW, PENDING, WAKE, given, places, svc, synchronous};
+use super::bench::{
+    Bench, Given, IRQ, NOW, PENDING, WAKE, given, handle, places, svc, synchronous,
+};
 use super::composition::waiting;
-use super::results::{COMMIT, COMMIT_PAGES, DECOMMIT, MPROTECT, RELEASE, RESERVE, SPAWN_COMMIT};
+use super::results::*;
 use super::*;
 use crate::address_space::TablePool;
 use crate::creation::tests::{ROOT, SEGMENTS, THREAD};
@@ -318,6 +320,26 @@ fn a_call_without_a_process_halts_before_its_operation() {
     bench.fixture.root.slots.processes[7] = None;
     bench.load(7, 0x0001, &[]);
     halts(&mut bench, svc(0), NOW, "a call");
+}
+
+/// The settlement of a wait that a revocation ends fails after the write-back of the
+/// mark, here since the thread that serves the call, whose loan it ends, is no longer
+/// live. The call is not ended, and the `revoke` is not made again.
+#[test]
+fn a_failed_settlement_of_a_revocation_halts() {
+    let (mut bench, [server, _]) = Bench::parties();
+    bench.endpoint(4, server);
+    bench.grant(4, 2, 0, 1);
+    bench.grant(4, 1, 1, 1);
+    bench.makes(7, YIELD, &[], 0);
+    bench.makes(0, RECEIVE, &[handle(1), 0, 2, 3], 1);
+    let call = bench.makes(1, CALL, &[handle(1), 1, 2, 0, 0, 0], 7);
+    bench.release(server);
+    bench.load(7, REVOKE, &[handle(4)]);
+    let before = bench.fixture.state().contexts;
+    assert_eq!(bench.enter(svc(0), NOW), Given::Halts);
+    assert_eq!(bench.fixture.state().contexts, before);
+    assert_eq!(bench.results(1), call);
 }
 
 /// The settlement of a wait whose thread is no longer live fails: a sleep, which

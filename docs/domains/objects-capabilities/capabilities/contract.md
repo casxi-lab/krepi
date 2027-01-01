@@ -84,17 +84,18 @@ them.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `Tables::new` | Write entry, host-testable | The boot wiring, once, on the slice of the capability tables of the carved storage, before the kernel root exists | None | [Handles](#handles), [Derivation links](#derivation-links) |
-| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc`, `waits` and the operations of `creation`, and, planned, `lifecycle` and, for a served endpoint, [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations); the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
+| `Tables::lookup` | Read entry, host-testable | Every module of the core that takes a handle: `ipc`, `waits`, the operations of `creation` and, for a served endpoint and for the close of a reply capability, [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), and, planned, `lifecycle`; the write entries of this page make its checks on the copies of their write set | None | [Lookup](#lookup), [Rights](#rights) |
 | `Tables::derive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `derive` | `derive` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::copy` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `copy` | `copy` | [Derivation and badges](#derivation-and-badges) |
 | `Tables::close` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close`; `ipc`, for a reply capability, in the write set of its reply | `close` | [Close](#close), [Capability counts](#capability-counts) |
-| `Tables::revoke` | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke`, which is to compose with each step the drains of [Revocation](#revocation) (planned) | `revoke` | [Revocation](#revocation) |
+| `Tables::revoke` | Long write entry, one step for each write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `revoke`, which settles the waits through the subtree in the pending transition and resumes their threads as the steps remove the capabilities, and is to compose the drains of device grants ([Revocation](#revocation)) (planned) | `revoke` | [Revocation](#revocation) |
 | `Tables::install` | Write entry on the copies of a write set, host-testable | `ipc`, for the reply capability of a received call; `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
 | `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, in the write set of its delivery; `creation`, for the initial capabilities of a child, in the first write set of its commit | None | [Transfer](#transfer) |
 | `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` of the capability that a message carries, in the write set of its `reserve`; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`. No composer of this release calls `abort`: neither `ipc` nor `creation` keeps a reservation beyond a write set | None | [Transfer](#transfer) |
 | `Tables::teardown_step` | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
 | `Tables::count` | Read entry, host-testable | The tests; the write entries of this page read a count with the changes of their write set | None | [Capability counts](#capability-counts) |
 | `Tables::in_subtree` | Read entry, host-testable | `waits`, in `waits::revoked`, for each entry through which a thread waits | None | [Revocation](#revocation), [Derivation links](#derivation-links) |
+| `Tables::revoke_removals` and `Tables::teardown_removals`, with the value types `capabilities::Removals` and `Removal` | Read entries, host-testable; give the target of the revocation, if there is one, and the at most `REVOKE_BATCH` capabilities that the next step of `revoke` or of `teardown_step` removes, in the order of their removal | `revoke_removals`: [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), before each step of the operation `revoke`; `teardown_removals`: `lifecycle`, in the steps of the destruction of a process (planned) | None | [Revocation](#revocation), [Teardown of a table](#teardown-of-a-table) |
 
 ## Extractability
 
@@ -1044,7 +1045,10 @@ change are fields of the
 ## Open obligations
 
 The module `capabilities` has no `unsafe` code, no assembly and no MMIO,
-and its entries but `Tables::in_subtree` are those that the
+and its entries but `Tables::in_subtree` and the two reads of the capabilities
+that the next step removes, which the dispatch contract adds and registers among
+its [open obligations](../../runtime-sdk/dispatch/contract.md#open-obligations),
+are those that the
 [specification](specification.md) of the component covers. The target
 `capabilities` of its [proof path](proof.md) proves them and lists the
 functions that it proves and reaches, so no row covers them.
@@ -1104,7 +1108,8 @@ that calls it, and is open as a row of the contract of that operation:
 
 These are carried, with those rows, by the proof of object lifetimes, waits
 and sequential composition, by release 0.2. The code of this page has no row of
-its own.
+its own; a function that a later contract adds to the component has its row in
+that contract.
 
 ## Legacy test vectors
 

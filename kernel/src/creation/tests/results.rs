@@ -67,8 +67,6 @@ const SEGMENTS_OF_START: [[u64; 5]; 2] = [
 /// The state of a case.
 struct Replay {
     fixture: Fixture,
-    /// Whether P is alive, which the test writes: no entry reads it.
-    alive: bool,
 }
 
 /// The fixture `start`: the state before the boot, with the budgets, the
@@ -191,10 +189,7 @@ fn handle_name(handle: u64) -> String {
 impl Replay {
     /// The fixture of the name.
     fn of(fixture: &str) -> Option<Replay> {
-        let mut replay = Replay {
-            fixture: start(),
-            alive: true,
-        };
+        let mut replay = Replay { fixture: start() };
         if fixture == "child" {
             for step in CHILD {
                 assert!(replay.step(step)?.starts_with("ok"), "{step}");
@@ -214,7 +209,7 @@ impl Replay {
             }
             ("context", [thread]) => self.context(reference(thread)?),
             ("leave_alive", ["P"]) => {
-                self.alive = false;
+                states::set_dying(&mut self.fixture.root.slots.records, first(1).slot);
                 Some("ok".into())
             }
             ("set_generations", [named, generation]) => {
@@ -297,6 +292,7 @@ impl Replay {
             thread: THREAD,
             process: ROOT,
         };
+        let served = lifecycle::is_alive(&mut root.objects, &root.slots.records, first(1));
         let called = ipc::call(
             &calls.ipc,
             state.copies,
@@ -312,7 +308,7 @@ impl Replay {
             [0; 2],
             0,
             None,
-            self.alive,
+            served,
             state.now,
         );
         assert_eq!(state.finish(called.is_ok(), FaultPoint::NONE), Ok(()));

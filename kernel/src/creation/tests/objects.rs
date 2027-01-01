@@ -111,8 +111,8 @@ fn ex1_a_creation_makes_an_object_with_its_first_capability() {
     }
 }
 
-/// Each error of the two operations but `ProcessNotAlive`, whose check is
-/// planned, by a call that fails one check: nothing of the state changes.
+/// Each error of the two operations, by a call that fails one check: nothing of
+/// the state changes.
 #[test]
 fn ex3_each_failed_check_refuses_a_creation_and_changes_nothing() {
     let (mut fixture, _) = Fixture::furnished();
@@ -132,6 +132,11 @@ fn ex3_each_failed_check_refuses_a_creation_and_changes_nothing() {
         }
         for (error, call) in calls {
             fixture.refuses(error, |f| f.creates(pool, call).err());
+        }
+        if pool == Pool::Endpoint {
+            states::set_dying(&mut fixture.root.slots.records, 0);
+            let call = [OWN, OTHER_THREAD, FREE];
+            fixture.refuses(E::ProcessNotAlive, |f| f.creates(pool, call).err());
         }
         // The last object within the quota, and the last slot of the pool.
         fixture.charge(ROOT, item_of(pool), 7);

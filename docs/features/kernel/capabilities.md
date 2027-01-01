@@ -121,6 +121,12 @@ operations `copy`, `derive`, `close` and `revoke` of the ABI, which the
   entry reference is live and descends from that of `target`. With it the
   module [`waits`](waits.md#semantics) finds the waits that a revocation of
   `target` ends.
+- `Tables::revoke_removals(table, buffer, caller, handle)` and
+  `Tables::teardown_removals(table, buffer, process, next)`: the at most four
+  capabilities that the next step of a revocation or of a teardown removes, in
+  the order of their removal, with the target of the revocation. Both write
+  nothing. The dispatch ends with the first the pauses of the threads that
+  waited through them; the second is for the end of a process (planned).
 
 The composer of a write set also calls `Tables::write_counts(table)` right
 after the commit of its buffer, which writes the changed counts in place,
@@ -462,7 +468,7 @@ the thread, which has the count 1.
   already reads as empty tables, nor which error a refused handle met, the state
   between two steps of a revocation, the counts, the charges or the order of the
   deletions within a step: the host tests alone show these, as they do several
-  tables, transfers and teardowns.
+  tables and teardowns.
 - **Board.** None: CI builds the default image of the Raspberry Pi 5 with
   the tables, and no check of a run on the board covers them.
 
@@ -471,12 +477,11 @@ the thread, which has the count 1.
 - The dispatch composes `copy`, `derive`, `close` and `revoke`, the boot of the
   root ([kernel root](root.md)) installs the root's two capabilities, and the
   creation of an endpoint or a notification its first one, and the commit of a
-  child the initial ones of its table. The lifecycle component is not
-  implemented, and no operation sends a message, by which the
-  module `ipc` composes the entries of a transfer and of a reply capability. So
-  the tables of the default images stay empty, no message of a
-  program carries a capability, no destruction of a process runs a teardown,
-  and no revocation settles the calls that wait through a withdrawn
-  capability or drains a device grant.
+  child the initial ones of its table. The operations of IPC compose the entries
+  of a transfer and of a reply capability through the module `ipc`, and a
+  revocation settles the calls and waits that go through a withdrawn capability.
+  The destruction of a process is not implemented (planned), so no teardown of a
+  table runs, and no revocation drains a device grant (planned). The tables of
+  the default images stay empty.
 - One CPU: the order in which several CPUs take the tokens of tables is not
   covered.

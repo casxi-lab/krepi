@@ -34,6 +34,7 @@ type Staged = ([u64; 7], u64, [u64; 2], Vec<(u64, ObjectRef)>);
 
 /// The processes in the order of their creation, the endpoints and the notifications,
 /// each after its owner, and the capabilities: the holder, the handle and the object.
+/// The children of a process are those that it created, in this order.
 struct Model {
     members: Vec<Member>,
     objects: Vec<(ObjectRef, ObjectRef)>,
@@ -42,15 +43,26 @@ struct Model {
 
 impl Model {
     /// Compares the state: the record, the owner and the count of the capabilities of
-    /// each object, the handle and the object of each capability, the sums of the usages
-    /// with what is allocated, and those of the limits with `start`, the record of the
-    /// root before its first creation.
+    /// each object, the lifecycle record of each process with its links, the handle and
+    /// the object of each capability, the sums of the usages with what is allocated, and
+    /// those of the limits with `start`, the record of the root before its first
+    /// creation.
     fn check(&self, state: &State, start: &[ItemQuota; 7]) {
         let (mut used, mut limits) = ([0_u64; 7], [0_u64; 7]);
         let names = |object| self.held.iter().filter(|held| held.2 == object).count() as u64;
         for member in &self.members {
             let process = member.process;
             let children = self.members.iter().filter(|m| m.creator == Some(process));
+            let chain = |of: Option<ObjectRef>| {
+                let made = |m: &&Member| of.is_some() && m.creator == of;
+                let slots = self.members.iter().filter(made).map(|m| m.process.slot + 1);
+                [std::vec![0], slots.collect(), std::vec![0]].concat()
+            };
+            let (own, beside) = (chain(Some(process)), chain(member.creator));
+            let at = beside.iter().position(|slot| *slot == process.slot + 1);
+            let [previous, next] = at.map_or([0; 2], |at| [beside[at - 1], beside[at + 1]]);
+            let links = [own[1], own[own.len() - 2], previous, next];
+            assert_eq!(state.records[process.slot as usize], alive(links));
             let owned = |pool| {
                 let owned = self.objects.iter().filter(|(owner, _)| *owner == process);
                 owned.filter(|(_, object)| object.pool == pool).count() as u64

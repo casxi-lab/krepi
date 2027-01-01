@@ -11,14 +11,15 @@ The proof path of the `lifecycle` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `lifecycle` does not exist yet, so the
+and what no theorem states. The module `lifecycle` holds two of the ten roots,
+`init` and `is_alive`. The
 target is registered in `verification/targets.json` in the state `planned`,
 with its name, module, description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
-reaches are registered once the code exists, as this page plans them; until
+reaches are registered with its proofs, as this page plans them; until
 then the target is extracted and type-checked only when a run names it, and a
-run that names it fails, since its roots do not exist.
+run that names it fails until the other eight roots exist.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it composes and its specification tests, 162
@@ -40,7 +41,7 @@ refinement theorems take the invariants that they need as hypotheses
 | --- | --- |
 | Name | `lifecycle`, in the state `planned` |
 | Module | `Lifecycle`, the namespace of the generated definitions |
-| Feature | None yet: no feature document covers the component |
+| Feature | `krepi.kernel.process-lifecycle`, [process lifecycle](../../../features/kernel/process-lifecycle.md) |
 | Entries | The 10 rows of functions of the [entry table](contract.md#entry-points), lines 150 to 159 of the contract, with the constants of line 149: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO |
 | Roots | The 10 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
@@ -159,7 +160,7 @@ the first column an invariant stands for the statements of its establishment,
 | The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables, the VM head or the ASID of the working process since it was given | `krepi_arch::el0::invalidate_asid`, `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`; the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan and whose return of a frame rest on it |
 | The table set of the process stands for its space at the base of its segment, as the relation of the [VM proof path](../../memory/vm/proof.md#vm) says | The creation of the process, with the plans of its image | The entries of the VM component; the plan of 6b, after which the set is that of a new process | `destroy_step` in 6b, whose plan holds one `Zero` for each table in use |
 | The representations of the states of the objects, capabilities, budget-ledger, IPC, waits and VM components, with the premises of their proof paths | The boot, as those pages state | The entries of those components; for the fields of this one, the entries here | Every entry, through the functions that it calls |
-| The slot of a new process has just been occupied by the caller of `init`, and its owner is the process that creates it or the kernel domain | `creation::spawn_commit` and `creation::boot_root`, after `ObjectTable::occupy` in the same write set | - | `init`, which checks nothing |
+| The slot of a new process has just been occupied by the caller of `init`, and its owner is the process that creates it or the kernel domain | `creation::spawn_commit` and `creation::boot_root`, after the write-back of the write set that holds `ObjectTable::occupy`, in the same transition | - | `init`, which checks nothing |
 | The time `now` does not decrease and stays below $2^{63}$, with the premises of the [budget-ledger proof path](../../scheduling/budget-ledger/proof.md#premises) | The architecture crate, which reads the counter once on entry; that proof path | The entries of that component | `exit`, `fault`, `kill`, `destroy_step` and `reap`, whose removals, withdrawals and requeue charge up to `now` |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: that of the process slot, those of the slots on the path of the descent for a step of a destruction, and those of the components that it composes; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Lifecycle.Tokens` |
 | The write-set buffer has room for the items of each transaction, at most 54, within $W$ = 64 | The caller, which lends an empty buffer ([check and execute](contract.md#check-and-execute)) | Each transaction, which ends with its commit or its discard | Every `stage`, whose `WriteSetFull` the entries then never meet |
@@ -191,9 +192,10 @@ runs
 1. **Private fields of the lifecycle part of a process slot.** The state, the
    reason, the code, the fault record, the registrations and the progress are
    private to the module, so that a process is alive, dying or dead only as the
-   entries wrote it: the creation component receives a new part from `init`.
-   The links are fields that the creation component stages with the slot, and
-   they are written by `init` and the reap of this module. The case writes a
+   entries wrote it: `init` writes the part of a new process. The links are
+   private as well, and `init` and the reap of this module write them; the
+   creation component stages the slots of `init` and no value of theirs. The
+   case writes a
    struct literal of the type in another module and expects `E0451`.
 2. **Private fields of the progress.** A progress is one that phase 0, a step
    or `acknowledge` wrote, so a cursor is within its pool and a sub-step
@@ -254,8 +256,9 @@ the `*Lemmas` modules that hold no registered theorem.
 
 In the other direction the planned target
 [`creation`](../creation/proof.md#cluster-and-budget) reaches `init` and
-`is_alive` and is to prove them again. The entries of the dispatch component,
-which have no target, are to rely on the refinement of the others.
+`is_alive`, which it is to prove again, and `chain_end`, which no root of this
+target reaches. The entries of the dispatch component, which have no target, are
+to rely on the refinement of the others.
 
 **External items.** With the code shapes below the target is to reach no
 external item without a model, so its `unconstrained` is to be empty and no
@@ -451,6 +454,8 @@ qualification cases that record the outcome of the shape in
    and beside it the ledger, the run queues and the write-set buffer of the
    executing CPU by `&mut`
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+   `init` and `is_alive`, which are called below an entry that has lent the root
+   in parts, take the parts that they use.
    An entry lends the parts of the kernel root apart, once and in one call, to
    the function that holds its body (`root-lent-in-parts`). A function that
    branches takes the object table by `&mut`, also where it only reads it
@@ -488,10 +493,14 @@ qualification cases that record the outcome of the shape in
    (`link-walk-through-tables`).
 6. **Fields of fixed size.** The four positions of a registration are an array
    of a structure of integers, a reference with the pool number 0 for a free
-   position, and not an array of `Option`. The links are numbers with one value
-   for none. The state, the reason, the class of a fault and the progress are
-   enumerations that a function takes by value after it has read the slot
+   position, and not an array of `Option`. The links are numbers, the slot plus
+   1, with 0 for none. The state and the reason are enumerations, the progress
+   is a structure with one private field that holds its enumeration, and the
+   fault record of a slot is held in integers, which a `match` makes from the
+   value type `FaultRecord`, without a cast with `as`; a function takes each by
+   value after it has read the slot
    (`element-enum-match`, `element-enum-by-value`, `nested-enum-payload`). The
+   record of a slot without a process has every byte 0. The
    module allocates nothing
    ([rule 2](../../../conventions/provable-subset.md#2-no-allocation-at-run-time)).
 7. **One function for each phase.** `destroy_step` finds the working process,
@@ -504,10 +513,10 @@ qualification cases that record the outcome of the shape in
    The death notifications, the calls of `waits::drain` and the release are
    such functions, and none of them has an error that its caller could meet.
 9. **Neighbours of a chain.** `init` and the reap change the links of the owner
-   and of the siblings in the copies of the write set, each read through the
-   copy that an earlier step staged (`queue-neighbours-in-copies`), since the
+   and of the siblings after the write-back, one after another
+   (`write-by-link`), each read again from the table, since the
    owner, the previous and the next sibling may be the same slots as those of
-   another item.
+   another item; the write set holds the keys of their slots.
 10. **Plans as values.** The release plan and the zero plan of a frame are
     values. The write plan of a reset borrows the table set until its last step
     (`plan-iterator-from-mut`), so a `Step` has a lifetime, which ends before

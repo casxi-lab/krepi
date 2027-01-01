@@ -46,9 +46,10 @@ are stated and each transaction is aligned with the steps of that layer.
 The 12 functions of the 11 rows of lines 86 to 96 of the
 [entry table](contract.md#entry-points) are stated in the eight modules
 from `Table` to `Teardown`; its other rows, which this specification does
-not cover, are the functions of a test composition and `Tables::in_subtree`,
-whose rule the
-[waits specification](../../ipc-waits/waits/specification.md#release) states.
+not cover, are `Tables::in_subtree`, whose rule the
+[waits specification](../../ipc-waits/waits/specification.md#release) states,
+and the two reads of the capabilities that the next step removes, an open
+obligation of the dispatch contract.
 The invariants and the properties are stated in
 [`verification/Krepi/SpecProperties/Capabilities/`](../../../../verification/Krepi/SpecProperties/Capabilities/),
 `Invariants` and `Properties`, and the specification tests in `Stp` below

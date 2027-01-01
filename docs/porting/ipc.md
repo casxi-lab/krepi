@@ -180,11 +180,16 @@ of the vectors:
 The prototype ran the QEMU suite of `tools/src/suites/kernel/ipc.rs`,
 messages, replies, deadlines, cancellation, closure and isolation from EL0,
 and that of `tools/src/suites/kernel/transfers.rs`, the copy and the move of
-capabilities in messages. krepi has none of it from EL0 yet: it needs the
-operations of the ABI on calls, and the QEMU tests that the contract's
-[testing obligations](../domains/ipc-waits/ipc/contract.md#testing-obligations)
-name. The case `budget-schedule` of `cargo xtask qemu-boot` makes one call with
-its reply at EL1, through the test composition `ipc_rig`.
+capabilities in messages.
+
+- The QEMU tests that the contract's
+  [testing obligations](../domains/ipc-waits/ipc/contract.md#testing-obligations)
+  name, two processes that call, receive and reply from EL0 with deadlines and
+  transfers, a copy and a move: the case `budget-schedule` of
+  `cargo xtask qemu-boot`, in CI.
+- Still to be shown from EL0: the end of a call or a receive at its deadline; the
+  cancellation of a call, by a forced kill, the closure of an endpoint, by the
+  end of its owner, and the isolation of other processes from both (planned).
 
 ## Not carried over
 
@@ -192,8 +197,8 @@ its reply at EL1, through the test composition `ipc_rig`.
   and its outbox of completions: the module is written from the contract,
   whose error table states what each of its errors became.
 - The register form of the operations in `src/abi/ipc.rs` and the prototype's
-  operation numbers and statuses: the ABI inventory gives the statuses of krepi
-  ([dispatch](dispatch.md)) and is to give the rest (planned).
+  operation numbers and statuses: the ABI inventory gives those of krepi, with the
+  registers ([dispatch](dispatch.md)).
 - The composition of the prototype's IPC with its waits, transfers and budgets
   outside the paths above: its tests are vectors of the waits contract, which
   the host tests of the module replay ([waits](waits.md#tests-carried-over)),

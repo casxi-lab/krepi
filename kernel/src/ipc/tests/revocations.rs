@@ -6,8 +6,8 @@
 //! Feature: krepi.kernel.ipc
 //!
 //! The capabilities that a step removes come from the derivations that the test
-//! made, read in post-order, and are compared with the copies of the step in the
-//! buffer: no entry of the capabilities component names them.
+//! made, read in post-order, and are compared with what the capability tables say
+//! before the step and with the copies of the step in the buffer.
 
 use super::sources::{at_once, report};
 use super::transitions::{NOTIFICATION, On, WAITS, bits};
@@ -114,7 +114,13 @@ impl Bench {
     fn stage_step(&mut self, tree: &mut Tree) -> Vec<Holder> {
         let (target, handle) = tree.nodes[0].0;
         let (table, buffer) = (&self.table, &mut self.buffer);
-        let revoked = (self.tables).revoke(table, buffer, target.process, Handle(handle));
+        let named = Handle(handle);
+        let told = (self.tables).revoke_removals(table, buffer, target.process, named);
+        let places = told.places.map(|place| place.map(|removal| removal.entry));
+        let left = |at: usize| Some(entry_of(tree.nodes[*tree.left.get(at)?].0));
+        assert_eq!(told.target, entry_of((target, handle)));
+        assert_eq!(places, core::array::from_fn(left));
+        let revoked = (self.tables).revoke(table, buffer, target.process, named);
         let gone = |at: &usize| {
             let entry = entry_of(tree.nodes[*at].0);
             let copy = self.buffer.entry(entry.process, entry.slot as u32);

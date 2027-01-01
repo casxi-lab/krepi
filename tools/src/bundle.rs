@@ -25,8 +25,8 @@
 //! the order of the program headers, and the bundle ends on a page
 //! boundary.
 //!
-//! The program `creation` stages the child whose program is `creation-child`.
-//! So its bundle has two images after the segments: the ELF file of that
+//! The programs of children are in the table `CHILDREN`, each after its root. The
+//! bundle of such a root has two images after the segments: the ELF file of that
 //! program, and a copy whose load segments all have the flags RWX, which the
 //! kernel refuses. The entry of an image has the kind 4, the access and the
 //! address 0, and the bytes of the file as both sizes. The program of a child
@@ -48,7 +48,7 @@ pub const VARIABLE: &str = "KREPI_BUNDLES";
 /// The directory of the bundles below the repository root.
 pub const DIRECTORY: &str = "user/target/bundles";
 /// The programs of children, each after the program whose bundle has its images.
-const CHILDREN: [(&str, &str); 1] = [("creation", "creation-child")];
+const CHILDREN: [(&str, &str); 2] = [("creation", "creation-child"), ("budget-schedule", "roles")];
 /// A page, 4 KiB.
 const PAGE: u64 = 0x1000;
 /// The bytes of the header of the directory.
@@ -437,8 +437,8 @@ mod tests {
     }
 
     /// Each program that the messages of the build name gets a bundle of
-    /// its own, named after it, that of `creation` with the images of its child,
-    /// without which it is refused; an artifact that is no binary and the program
+    /// its own, named after it, that of a root with children with the images of their
+    /// program, without which it is refused; an artifact that is no binary and the program
     /// of a child get none.
     #[test]
     fn each_program_gets_a_bundle_of_its_own() {
@@ -455,6 +455,7 @@ mod tests {
             message("bin", "root-boot", &first),
             message("bin", "two-processes", &second),
             message("bin", "creation-child", &second),
+            message("bin", "roles", &second),
             message("bin", "creation", &first),
         ]
         .map(|message| message.to_string());
@@ -472,7 +473,7 @@ mod tests {
             let written = std::fs::read(directory.join(name)).unwrap();
             assert!(written == bundle(data, images).unwrap());
         }
-        assert!(write(scratch.root(), messages[4].as_bytes()).is_err());
+        assert!(write(scratch.root(), messages[5].as_bytes()).is_err());
         assert!(write(scratch.root(), b"").is_err());
     }
 

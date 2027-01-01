@@ -422,6 +422,15 @@ pub(crate) struct Slot {
     pub(crate) record: QuotaRecord,
 }
 
+/// The object that a slot holds: its reference and its owner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Occupant {
+    /// The reference, at the generation of the slot.
+    pub(crate) reference: ObjectRef,
+    /// The owner.
+    pub(crate) owner: ObjectOwner,
+}
+
 /// The counts of a pool: its free, allocated and retired slots.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]

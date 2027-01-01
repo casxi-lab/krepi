@@ -12,7 +12,10 @@ modules:
   - kernel/src/ipc/transfers.rs
   - kernel/src/ipc/waiting.rs
   - kernel/src/ipc/walk.rs
-  - kernel/src/ipc_rig.rs
+operations:
+  - call
+  - receive
+  - reply
 tests:
   - kernel/src/ipc/tests.rs
   - kernel/src/ipc/tests/calls.rs
@@ -33,7 +36,6 @@ tests:
   - kernel/src/ipc/tests/transitions.rs
   - kernel/src/ipc/tests/winners.rs
   - kernel/src/ipc/tests/writes.rs
-  - kernel/src/ipc_rig/tests.rs
 suites:
   - qemu-boot
 theorems:
@@ -55,7 +57,9 @@ theorems:
 related:
   - krepi.kernel.capabilities
   - krepi.kernel.context
+  - krepi.kernel.dispatch
   - krepi.kernel.object-table
+  - krepi.kernel.process-lifecycle
   - krepi.kernel.scheduling
   - krepi.kernel.waits
 ---
@@ -73,31 +77,29 @@ and every other end of a call. What a call and a receive need of a blocked
 thread, its wait record, its completion and the deadline table, is in the
 module `waits` ([Waits](waits.md)).
 
-The module is kernel state in EL1, and no program can make a
-call yet: a program can create an endpoint, whose creation calls
-the module, but the operations on calls and the destruction of a
-process do not exist (planned). The [dispatch](dispatch.md) settles a call or a
-receive whose deadline has passed and ends its write sets with this module. The
-test composition `ipc_rig` of the core composes five of the nine entries of
-`ipc` for a test image of QEMU virt, which makes one call with its reply at EL1,
-and seven entries of `waits` for three waits after it. So the status is
-`implemented` for the module; its composition in production belongs to the
-features of the modules that compose it.
+The module is kernel state in EL1. A program creates an endpoint and calls,
+receives and replies through the [dispatch](dispatch.md); no process ends yet,
+so no image drains an endpoint (planned). The dispatch also settles a call or a
+receive whose deadline has passed or whose capability a revocation withdraws,
+ends the call of a reply capability that is closed, in the write set of the
+close, and ends its write sets with this module. So the status is `implemented`; how the operations compose the module
+belongs to the features of the modules that compose it.
 
 ## Interface
 
-Of the operations of the ABI only `create_endpoint`
-calls it. Every item of the module `ipc` of the core
-crate `krepi-kernel` is `pub(crate)`; those of `ipc_rig` that are listed here
-are `pub`, for the test image.
+The feature defines the operations `call`, `receive` and `reply` of the ABI,
+whose numbers, arguments and results are in the inventory
+`kernel/abi/inventory.toml`. `create_endpoint`, `close` of a reply capability,
+`revoke`, `wait_set_add` and `wait_set_wait` call the module too. Every item of
+the module `ipc` of the core crate `krepi-kernel` is `pub(crate)`.
 
 ### The module ipc
 
 The entries are the rows of the
 [IPC contract](../../domains/ipc-waits/ipc/contract.md#entry-points). The module
-`dispatch` calls `settle` and the module `creation` `init_endpoint`;
-the operations that are to call the others, of `dispatch` and `lifecycle`,
-are planned:
+`dispatch` calls all of them but two: `init_endpoint`, which the module
+`creation` calls, and `drain_step`, which the module `lifecycle` is to call
+(planned):
 
 - `ipc::init_endpoint(endpoint, thread)`: a new endpoint, bound to `thread`,
   the one thread that receives from it.
@@ -122,6 +124,9 @@ are planned:
 - `ipc::check_receiver(endpoint, thread)` and `ipc::has_call(endpoint)`:
   whether `thread` is the bound thread, and whether a call is queued.
 
+`ipc::bound_thread(endpoint)` is no entry: it gives the bound thread of an
+endpoint, from which the dispatch finds whether the endpoint is served.
+
 A `Party` is the running thread with its process, `served` whether the bound
 thread still serves the endpoint, and `now` the time of the transition. `call`,
 `receive` and `reply` give `Returned`: `Blocked`, or the results of an
@@ -137,28 +142,6 @@ modules that they change. A composer ends the write set of an entry with
 completed wait into the saved context of its thread, or discards all of it.
 `receive` alone takes `Ipc` by `&mut`, since it ends each queued call that it
 refuses in a write set of its own.
-
-### The module ipc_rig
-
-A test composition for the test image `budget-schedule` of QEMU virt, which no
-production code calls: `State::empty`, the state of the modules `ipc` and
-`waits` with three saved contexts; `create`, a process for each of two threads
-and an endpoint between them, with `init_endpoint`; `receive`; `call`, with
-`has_call` after it; and `reply`. These three have no deadline and no transfer.
-
-Five more functions compose entries of [`waits`](waits.md#interface) for the
-same two threads: `create_notification`, a notification with a capability with
-SIGNAL and WAIT for each; `wait`, with or without a deadline; `signal`, which
-gives the thread whose wait it ends with its results; `wait_set`, the
-registration of the notification at a position and the wait on the wait set, in
-one write set; and `expire`, the end of the first wait of the deadline table
-when its deadline is not later than the time given.
-
-Each function that writes ends its write sets with their write-back or their
-discard. The types are `State`, `Buffers`, `Cpu`, `Thread`, `Pair`, `Holder`,
-`Loan`, `Registers`, `Woken` and `RigError`; the constants `SUCCESS` and
-`TIMEOUT` are the codes of success and of a timeout in the first register of
-the results, and `THREADS` is the number of the saved contexts.
 
 ## Semantics
 
@@ -276,13 +259,6 @@ free slot 4 blocks.
 - **The layer.** `ipc`, in layer 6, refers to `objects`, `context`,
   `capabilities`, `waits`, `ledger` and `scheduler`, which it calls to block a
   thread or to make it ready.
-- **A test composition.** `ipc_rig` stands in for the composers of the core
-  for a test image that creates its threads itself. Its `create` and
-  `create_notification` are not the creation of an object by an operation, and
-  the thread of an operation is an argument, not the one that entered the
-  kernel; its module documentation lists what it leaves out. The module goes
-  once the operations on calls and waits exist and that image makes its calls
-  from EL0 (planned).
 - **Several CPUs.** The
   [state fields](../../domains/ipc-waits/ipc/contract.md#state-fields) name
   the owner or the token of each field; with one CPU the executing CPU holds
@@ -302,7 +278,8 @@ free slot 4 blocks.
 ## Implementation
 
 - `kernel/src/ipc.rs`: the types, the guards and the nine entries, each of
-  which makes its checks and lets the submodules write.
+  which makes its checks and lets the submodules write, and the read of the
+  bound thread of an endpoint.
 - `kernel/src/ipc/checks.rs`: the checks of the entries and the errors of the
   other modules as those of this one.
 - `kernel/src/ipc/walk.rs`: the walk of the call graph.
@@ -318,9 +295,6 @@ free slot 4 blocks.
   the copies, their write-back and their drop.
 - `kernel/src/ipc/transaction.rs`: the write-back and the discard of a write
   set across all modules, and `IpcCopies::finish`.
-- `kernel/src/ipc_rig.rs`: the test composition, with its value types,
-  `State::empty`, `create`, `receive`, `call` and `reply`, and the functions of
-  the waits.
 
 ## Verification
 
@@ -372,9 +346,10 @@ free slot 4 blocks.
     capability of the wait, with a step that fails at the fault-injection
     point; an expiry before a release and before a revocation; a signal and a
     call during a pause; a kill before and after the end of a pause; and one
-    step that ends four pauses. The test itself names the thread of each
-    capability that a step removes, since no entry of the capability tables
-    gives it.
+    step that ends four pauses. As the dispatch does, the composition asks the
+    capability tables which capabilities a step removes and then ends the pause
+    of each; the test finds the same capabilities from the derivations that it
+    made, and compares.
   - `compositions.rs`: the items of the write sets that end a wait on a wait
     set or begin one, with the parts of the scheduler and of the ledger,
     against the numbers of the contracts. Three bounds are not reached, here
@@ -431,11 +406,6 @@ free slot 4 blocks.
   Threads run across the end of a period on their own and on a borrowed budget.
   The test samples sequences and does not prove the rules for all of them, and
   it does not compare the reschedule flag of the scheduler.
-- **Host, composition.** The tests of `ipc_rig` make the round trip with a
-  server that waits and with a queued call, and a chain of two loans, and see a
-  refused operation leave the wait records, the ledger, the run queues, the
-  results and the capability tables as they were. Four more cover the functions
-  of the waits ([Waits](waits.md#verification)).
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   four compile-fail cases below `kernel/compile-fail/`: struct literals of
   `ReplyRecord` and `EndpointRecord` outside the module, which their private
@@ -478,37 +448,30 @@ free slot 4 blocks.
   `Completion::write`. The gate builds and audits the
   theorems and runs the registered mutants of the target, which the proofs
   reject. The statements of the component are proved. No theorem on the code
-  covers the constructors of the state and of the copies; the functions of
-  `ipc_rig`; `init_endpoint` followed by `finish`; or how the callers compose
+  covers the constructors of the state and of the copies; the read of the bound
+  thread of an endpoint;
+  `init_endpoint` followed by `finish`; or how the callers compose
   a transaction, what they do between two of them and a write set that holds
   more than one entry or items of other components, which are open
   obligations.
-- **QEMU.** The case `budget-schedule` of `cargo xtask qemu-boot` makes one
-  call through the test composition, after its periods of scheduling: the
-  control thread waits in a receive, the call of the interactive thread reaches
-  it at once with the badge and the two words, the reply gives the caller its
-  two words, and a second reply is refused with `NoCapability`. Two self-checks
-  judge the results and the loan with the budgets of both
-  ([testing](../../conventions/testing.md#entry-points)). The case runs the
-  entries on the target at EL1, on capability tables in the storage that the
-  boot carves; no thread enters or leaves EL0 for it. The deadline of a call,
-  transfers, queued calls and the other ends of a call are left to the host
-  tests. The three waits that the case then makes are in
-  [Waits](waits.md#verification).
+- **QEMU.** In the case `budget-schedule` of `cargo xtask qemu-boot` two
+  processes call, receive and reply from EL0, through the dispatch, with
+  deadlines and with a capability once copied and once moved; the server runs
+  longer in a period than its own budget, on that of its caller, and each of the
+  three operations is refused once
+  ([testing](../../conventions/testing.md#entry-points)). The exact credits and the
+  depth of a loan, cycles, deep chains of loans, the other ends of a call, a
+  revocation during a call or a receive and the drain of an endpoint are left to
+  the host tests.
 - **Board.** None: no run on the Raspberry Pi 5 makes a call.
 
 ## Limitations
 
-- No program can call, receive or reply: of the operations of the ABI only
-  `create_endpoint` reaches an entry, and those on calls do not exist yet
-  (planned). For an image only the test composition composes the others. No
-  image drains an endpoint: no call can wait on one that a program releases.
+- No image drains an endpoint yet: a release at the last capability finds no
+  thread that waits on it, and no process ends (planned).
 - A reply carries two words and no capability.
-- No program makes a call or a receive, so host tests alone show the dispatch
-  settle one whose deadline has passed.
-- Outside the host tests no revocation pauses a thread or ends a pause: the
-  dispatch does not compose `settle` and `waits::unpause` with its steps yet
-  (planned).
+- No image lets the deadline of a call or of a receive pass, so host tests alone
+  show the dispatch settle one.
 - The records are kept for a thread pool and an endpoint pool of at most 256
   slots each; a slot beyond them reads as new or as cleared.
 - One CPU: the order in which several CPUs take the tokens is not covered.

@@ -30,10 +30,12 @@
 //! counts of the capability tables, the copies of the ledger and of the
 //! scheduler and the tables of the root, or discarded with every copy. The VM
 //! head of a new process is an item of its own, whose value is written after the
-//! write-back. What a staging record holds is no part of a write set: the four
-//! staging entries write it after the write-back. A commit has two write sets
-//! as the boot of the root does: the occupation with the charges and the
-//! capabilities, then the admission, with no refusal between them.
+//! write-back. The lifecycle record of a new process, with the links of its
+//! neighbours, belongs to the items of their slots, and its values are written
+//! after the write-back too. What a staging record holds is no part of a write
+//! set: the four staging entries write it after the write-back. A commit has two
+//! write sets as the boot of the root does: the occupation with the charges and
+//! the capabilities, then the admission, with no refusal between them.
 //!
 //! State:
 //!
@@ -146,6 +148,8 @@ pub enum CreationError {
     NoImage,
     /// A creation right to another process than the caller.
     NotOwnProcess,
+    /// An endpoint for a thread whose process is dying or dead.
+    ProcessNotAlive,
     /// A `spawn_begin` of a caller whose staging record is not empty.
     Staged,
     /// A `spawn_grant`, a `spawn_commit` or a `spawn_abort` of a caller without a
@@ -475,11 +479,12 @@ pub fn acknowledge<'s>(
 /// process with CREATE and `thread` a thread with CONTROL, where of two errors
 /// that of the earlier place decides, resolution before rights before object
 /// state, and at the same place that of `create`; the process of `create` is the
-/// caller (`NotOwnProcess`); the slot holds no capability (`SlotOccupied`) and
-/// has not retired (`GenerationExhausted`); and the quota of the caller
-/// (`QuotaExceeded`) and the ordinary range of the pool (`PoolExhausted`) have
-/// room for an endpoint. Its write set has 4 items. The dispatch ends it: the
-/// entry writes nothing back, and leaves the copies also after an error.
+/// caller (`NotOwnProcess`), and that of the thread is alive (`ProcessNotAlive`);
+/// the slot holds no capability (`SlotOccupied`) and has not retired
+/// (`GenerationExhausted`); and the quota of the caller (`QuotaExceeded`) and the
+/// ordinary range of the pool (`PoolExhausted`) have room for an endpoint. Its
+/// write set has 4 items. The dispatch ends it: the entry writes nothing back, and
+/// leaves the copies also after an error.
 pub(crate) fn create_endpoint(
     root: &mut KernelRoot<'_>,
     copies: &mut IpcCopies,
@@ -494,6 +499,7 @@ pub(crate) fn create_endpoint(
         root.capacities,
         root.first_pool,
         &mut root.capabilities,
+        root.slots,
         copies,
         buffer,
         caller,
@@ -677,13 +683,14 @@ pub(crate) fn spawn_grant(
 ///    the child (`InvalidState`).
 ///
 /// After any of these errors the state is as it was, what is staged included. The
-/// first write set, at most 26 items, occupies the pair with its shares, its
-/// charges, its capabilities and an empty VM head, and the staging record gains the
-/// cursor; the second, at most 5, admits the thread. The record of the address space
-/// and then the frame of the first private page in the cursor have one of 1 item
-/// each. An error after the first write-back, which the checks exclude, is
-/// [`Step::Failed`]. The thread is ready before the plans of its lower tables are
-/// executed, so no choice of a thread may come before the last of them.
+/// first write set, at most 27 items, occupies the pair with its shares, its
+/// charges, its capabilities and an empty VM head, and links the child to the other
+/// children of its creator; the staging record gains the cursor. The second, at most
+/// 5, admits the thread. The record of the address space and then the frame of the
+/// first private page in the cursor have one of 1 item each. An error after the first
+/// write-back, which the checks exclude, is [`Step::Failed`]. The thread is ready
+/// before the plans of its lower tables are executed, so no choice of a thread may
+/// come before the last of them.
 pub(crate) fn spawn_commit<'s>(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,

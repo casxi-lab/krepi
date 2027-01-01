@@ -308,8 +308,8 @@ fatal path with `CASXI_HALTED`.
   tests of composition of the [contract](contract.md#testing-obligations),
   and the QEMU tests of user faults and of the end of the root of the
   [lifecycle contract](../../objects-capabilities/lifecycle/contract.md#testing-obligations),
-  which run through this composition. Until that component has code (planned), a
-  user fault and a refused context halt the system, as the
+  which run through this composition. Until the dispatch composes the end of a
+  process (planned), a user fault and a refused context halt the system, as the
   [contract](contract.md#the-halt) states and the host tests and the case
   `dispatch` of the QEMU boot suite check.
 
@@ -344,8 +344,7 @@ executed.
   revocation runs in steps through the dispatch, and the host tests of
   composition and of results of the
   [contract](contract.md#testing-obligations), with a double of the
-  architecture crate that executes the plans, those of a commit of a child so
-  far.
+  architecture crate that executes the plans.
 
 ### DISP-R09
 
@@ -506,8 +505,8 @@ values of a record changes neither the checks nor the bounds of the code.
 - One CPU. The order in which several CPUs enter the kernel, the tokens
   and their locks are not covered.
 - The operation numbers, the registers of arguments and results, the codes
-  of errors and statuses, the mapping of the errors of the contracts to
-  statuses and the check that the dispatch table, the inventory and
+  of errors and statuses, the mapping of the errors and the outcomes of the
+  contracts to statuses and the check that the dispatch table, the inventory and
   `krepi-abi` agree belong to the ABI inventory.
 - The operations that the table reaches belong to their components; the
   creation of a child, with the mapping of its image and the copy of its

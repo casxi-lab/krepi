@@ -14,6 +14,7 @@ use crate::objects::{
     AllocClass, Capacities, ObjectError, ObjectKind, ObjectOwner, ObjectRef, ObjectTable, Pool,
     QuotaItem, WriteKey, WriteSet,
 };
+use crate::{SlotTables, lifecycle, process_of};
 
 /// What the creation of an object of a kind takes.
 #[derive(Clone, Copy)]
@@ -54,6 +55,7 @@ pub(super) fn endpoint(
     capacities: Capacities,
     first_pool: u64,
     capabilities: &mut capabilities::Tables,
+    slots: &SlotTables,
     copies: &mut IpcCopies,
     buffer: &mut WriteSet,
     caller: ObjectRef,
@@ -66,6 +68,7 @@ pub(super) fn endpoint(
         capacities,
         first_pool,
         capabilities,
+        slots,
         buffer,
         caller,
         create,
@@ -123,13 +126,14 @@ pub(super) fn notification(
 }
 
 /// The checks of an endpoint, which write nothing: the slot of its pool, and the
-/// thread that it is bound to. That the process of this thread is alive is a
-/// check of the module `lifecycle`, which is planned.
+/// thread that it is bound to. The process of this thread is alive, by
+/// [`lifecycle::is_alive`].
 fn check_endpoint(
     objects: &mut ObjectTable<'_>,
     capacities: Capacities,
     first_pool: u64,
     capabilities: &capabilities::Tables,
+    slots: &SlotTables,
     buffer: &WriteSet,
     caller: ObjectRef,
     create: Handle,
@@ -141,10 +145,31 @@ fn check_endpoint(
     let thread = capabilities.lookup(objects, caller, thread, ObjectKind::Thread, Rights::CONTROL);
     let (create, thread) = checks::both(checks::found(create), checks::found(thread))?;
     checks::own_process(caller, create)?;
+    let process = process_of(&slots.processes, thread.object);
+    alive(objects, slots, process)?;
     let number = first_pool + ENDPOINT.after;
     let item = ENDPOINT.item;
     let chosen = check_object(objects, number, capabilities, buffer, caller, slot, item)?;
     Ok((chosen, thread.object))
+}
+
+/// The process of the bound thread is alive (`ProcessNotAlive`). A live thread has
+/// a process.
+fn alive(
+    objects: &mut ObjectTable<'_>,
+    slots: &SlotTables,
+    process: Option<ObjectRef>,
+) -> Result<(), CreationError> {
+    match process {
+        Some(process) => {
+            if lifecycle::is_alive(objects, &slots.records, process) {
+                Ok(())
+            } else {
+                Err(CreationError::ProcessNotAlive)
+            }
+        }
+        None => Err(CreationError::ProcessNotAlive),
+    }
 }
 
 /// The checks of a notification, which write nothing: the slot of its pool.

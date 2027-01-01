@@ -353,11 +353,10 @@ priority budgets, reserved capacity and throttling, and of
   name, a thread with an exhausted budget not running before its
   replenishment, a thread of a higher class made ready by the timer
   preempting at the timer interrupt, and a control thread running on its
-  credit in every period under full load, through the test composition
-  `scheduling_rig`: the case `budget-schedule` of `cargo xtask qemu-boot`,
-  in CI.
-- The rest of those suites: they need a load of several processes from EL0,
-  which no test image has yet.
+  credit in every period under full load, through the dispatch of the core: the
+  case `budget-schedule` of `cargo xtask qemu-boot`, in CI.
+- The rest of those suites: the exits and the terminations, which need the end of
+  a process (planned), and the clock under UART load.
 
 ## Not carried over
 

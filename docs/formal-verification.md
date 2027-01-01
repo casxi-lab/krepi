@@ -27,8 +27,8 @@ ipc, waits, dispatch, creation, vm and lifecycle components, with their
 statements, all proved.
 The dispatch component has two planned targets, `dispatch` and `loader`,
 whose three roots exist; the creation component one, `creation`, whose nine
-roots exist; and the lifecycle component one, `lifecycle`, whose ten roots do
-not exist yet ([specifications](#specifications)). The planned target
+roots exist; and the lifecycle component one, `lifecycle`, of whose ten roots
+two exist ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which has no
 specification yet. Nine formal targets, `fdt`, `page-tables`, `objects`,
 `context`, `budget-ledger`, `capabilities`, `ipc`, `waits` and `vm`, refine the

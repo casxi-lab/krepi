@@ -14,8 +14,9 @@
 //! the first plan. An error after the first write-back, which the checks exclude,
 //! is a step of its own and no refusal.
 //!
-//! The first write set does not yet make the child alive or link it to the other
-//! children of its creator (planned).
+//! The first write set makes the child alive and links it to the former last child
+//! of its creator, whose process slot is one of its items; for a creator without a
+//! child that is its own slot again.
 
 use super::staging::{self, Grants, Request};
 use super::{
@@ -31,7 +32,7 @@ use crate::objects::{
     Pool, QuotaItem, SplitItem, WriteKey, WriteSet,
 };
 use crate::scheduler::{self, RunQueues, SchedulerError};
-use crate::{SlotTables, vm};
+use crate::{SlotTables, lifecycle, vm};
 
 /// The rights of the capability of the creator to the child: every right to a
 /// process.
@@ -54,8 +55,9 @@ pub(super) struct Arguments {
 
 /// What the checks of a commit have fixed: what is staged but for the plan of the
 /// image, the class, the ceiling and the amounts of the thread, the private pages,
-/// the two slots, the ASID and the physical base of the segment of the process
-/// slot.
+/// the two slots, the process slot of the former last child of the creator, or that
+/// of the creator without one, the ASID and the physical base of the segment of the
+/// process slot.
 pub(super) struct Checked {
     /// The request.
     request: Request,
@@ -73,6 +75,8 @@ pub(super) struct Checked {
     process: u32,
     /// The thread slot.
     thread: u32,
+    /// The process slot of the former last child, or of the creator without one.
+    last: u32,
     /// The choice of the ASID.
     asid: AsidChoice,
     /// The base of the segment.
@@ -146,6 +150,7 @@ pub(super) fn commit<'s>(
     staging::set_process(slots, thread.slot, process);
     staging::set_cursor(slots, caller.slot, cursor);
     plans::empty_regions(slots, process.slot);
+    lifecycle::init(&mut slots.records, process, ObjectOwner::Process(caller));
     let written = write(
         objects,
         capabilities,
@@ -247,6 +252,7 @@ pub(super) fn check(
     }
     sources.depth?;
     let base = plans::segment(tables, lent, process)?;
+    let last = lifecycle::chain_end(&slots.records, slot);
     Ok(Checked {
         request,
         grants,
@@ -256,6 +262,7 @@ pub(super) fn check(
         pages,
         process,
         thread,
+        last,
         asid,
         base,
     })
@@ -430,14 +437,15 @@ fn occupy(
     Ok(made)
 }
 
-/// The first write set of a commit on the copies, at most 26 items: the process
+/// The first write set of a commit on the copies, at most 27 items: the process
 /// and its thread in the slots that the checks chose, of the process `caller`; the
-/// shares and the charges; the capabilities of the caller to the two; and those of
-/// the child, in its fixed slots and by the grants. It gives the process, the thread
-/// and the handles of the caller to the two. The process of the thread and the
-/// cursor belong to the items of the thread slot and of the process slot of the
-/// caller, and the commit writes them after the write-back. The empty VM head of the
-/// child has an item of its own and is written then too.
+/// shares and the charges; the slot of the former last child of the caller; the
+/// capabilities of the caller to the two; and those of the child, in its fixed slots
+/// and by the grants. It gives the process, the thread and the handles of the caller
+/// to the two. The process of the thread, the cursor, and the lifecycle record of the
+/// child with the links of the caller and of its former last child belong to the
+/// items of their slots, and the commit writes them after the write-back. The empty
+/// VM head of the child has an item of its own and is written then too.
 pub(super) fn create(
     objects: &mut ObjectTable<'_>,
     first_pool: u64,
@@ -456,11 +464,13 @@ pub(super) fn create(
     let thread = root::occupy(objects, buffer, pool, number, checked.thread, owner)?;
     let creator = WriteKey::Slot(Pool::Process, caller.slot);
     let child = WriteKey::Slot(Pool::Process, process.slot);
+    let last = WriteKey::Slot(Pool::Process, checked.last);
+    // These stages are here and not at the end: after the last call that takes the
+    // table by `&mut`, one that takes it by `&` adds a step to what this function
+    // gives back, and each step multiplies the memory that the extraction takes for
+    // it (`docs/conventions/provable-subset.md`).
     plans::stage(objects, buffer, creator)?;
-    // Here and not at the end: after the last call that takes the table by `&mut`,
-    // one that takes it by `&` adds a step to what this function gives back, and
-    // each step multiplies the memory that the extraction takes for it
-    // (`docs/conventions/provable-subset.md`).
+    plans::stage(objects, buffer, last)?;
     plans::stage(objects, buffer, vm::head_key(process.slot))?;
     share(buffer, creator, child, request.shares, checked.pages)?;
     let (kind, slot) = (ObjectKind::Process, request.process_slot);

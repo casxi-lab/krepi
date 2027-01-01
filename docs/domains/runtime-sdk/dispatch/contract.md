@@ -45,13 +45,13 @@ and the [proof path](proof.md) plans the proof of the code against it.
 - **ABI inventory.** The committed inventory of the native operations,
   `kernel/abi/inventory.toml`: for each operation its number, the major version
   that added it, the registers of its arguments and results, its rights and its
-  errors, for each status its value and its errors, and the values of the
-  classes and of what is fixed in the table of a new process
-  ([system calls](../../../architecture.md#system-calls-and-the-abi)). The
-  dispatch table of the core and the ABI crate `krepi-abi` each hold the part
-  that they need. It is the
-  [operation inventory](../README.md#the-operation-inventory) of the domain
-  page. This page names the operations and fixes the rules of their dispatch.
+  errors, for each status its value, errors and outcomes, and the values of the
+  classes, of what is fixed in the table of a new process and of the public
+  constants of arguments and results ([system
+  calls](../../../architecture.md#system-calls-and-the-abi)). The dispatch table
+  of the core and the ABI crate `krepi-abi` each hold the part that they need.
+  It is the [operation inventory](../README.md#the-operation-inventory) of the
+  domain page. This page names the operations and fixes their dispatch rules.
 - **System call.** An entry from EL0 of the class `Svc` of the
   [exception classes](../../memory/address-space/contract.md#exception-classes):
   an `SVC` in AArch64 state. Its **immediate** is bits 0 to 15 of the
@@ -138,7 +138,7 @@ are listed in [Rights](#rights). The first row holds constants.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `dispatch::VERSION`, `loader::IMAGE_BASE`, `IMAGE_END`, `MAX_WINDOW_PAGES`, `MAX_SEGMENTS` and `MAX_BUNDLE_PAGES` | Constants, host-testable | The entries of this page; the operations of the module `creation` that begin and commit a child, for the image window and the segments of a plan; the ABI crate `krepi-abi`, which gives the version and `IMAGE_BASE` to EL0 | None | [Operation numbers and versions](#operation-numbers-and-versions), [The image window](#the-image-window), [Loading configuration](#loading-configuration) |
-| `dispatch::entry`, with the value types `dispatch::Cpu`, `Lent`, `Working`, `Event`, `Transition`, `TablePlan`, `ReturnPlan` and `Pending` | Write entry, host-testable; composes the entries of other components and gives plans | The module `transition` of the QEMU virt board crate, for `el0_dispatch` of the test images `root-boot`, `dispatch`, `creation` and `vm`: at each exception taken from EL0, at an interrupt that is pending before a return, that of the first return of the root among them, and at the wake of an idle CPU; `el0_dispatch` of every other image that enters EL0 (planned) | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
+| `dispatch::entry`, with the value types `dispatch::Cpu`, `Lent`, `Working`, `Event`, `Transition`, `TablePlan`, `ReturnPlan` and `Pending` | Write entry, host-testable; composes the entries of other components and gives plans | The module `transition` of the QEMU virt board crate, for `el0_dispatch` of the test images that boot a root: at each exception taken from EL0, at an interrupt that is pending before a return, that of the first return of the root among them, and at the wake of an idle CPU; `el0_dispatch` of every other image that enters EL0 (planned) | None | [Composition of a transition](#composition-of-a-transition), [Results](#results) |
 | `dispatch::syscall`, with the value types `dispatch::Call` and `dispatch::Status` | Function that writes nothing, host-testable | `dispatch::entry`, at each system call | None of its own: it decodes every operation of the table | [Operation numbers and versions](#operation-numbers-and-versions), [Rejection](#rejection), [Order of errors](#order-of-errors), [Rights](#rights) |
 | `dispatch::resume` | Write entry, host-testable; gives the next plan or the end of the transition | The module `transition` of the QEMU virt board crate, for `el0_dispatch`, after it has executed a plan that `entry` or `resume` gave, with the pending value of that plan | None | [The round trip of plans](#the-round-trip-of-plans) |
 | `dispatch::compose_return` | Write entry, host-testable; gives the return plan, the wait or the halt | `dispatch::entry` and `dispatch::resume`, at the end of every transition whose event or operation has not halted the system | None | [The return](#the-return) |
@@ -158,14 +158,16 @@ writing of results and the composition of a transition. It is in layer 9 of the
 [module order](../../../architecture.md#module-order-in-the-core), above
 every other module of the core, and refers to the modules below it whose
 entries it composes: `objects`, `context` and `address_space` of layer 1,
-for references, the saved context with its results and bounds, the
+for references and for the occupant of an endpoint slot, with its owner, and of
+a thread slot, the saved context with its results and bounds, the
 classification of an exception and the return; `page_tables` of layer 2,
 for the write plans that it hands on; the kernel root; `capabilities`
 and `ledger` of layer 4, for the operations on capabilities and the lookup of a
 served endpoint, and for the budget ledger of the CPU that the scheduler
 takes; `vm`, for its five operations, the acknowledgement of their plans and the
 frame plans that it hands on, `waits` and `scheduler` of layer 5; `ipc` of layer
-6; `lifecycle` of layer 7 (planned); and `creation` of layer 8, for the
+6; `lifecycle` of layer 7, for whether the process of an endpoint is alive;
+and `creation` of layer 8, for the
 operations of the table and their acknowledgements. Of `loader`, of layer 1, it
 refers to the error type alone, to give each error its status; it calls no entry
 of that module, which the creation component and the boot wiring call.
@@ -194,13 +196,17 @@ checked by a host test
   table, the alternative of
   [function items as values](../../../conventions/provable-subset.md#r1-function-items-as-values).
   The `match` of the core and the ABI crate `krepi-abi` each hold the
-  operation numbers and the codes of the statuses, apart from each other,
+  operation numbers, the codes of the statuses and the values of the public
+  constants of arguments and results, apart from each other,
   and the step `abi` of `cargo xtask check` keeps both equal to the
   inventory, as the
   [kernel workspace crates](../../../architecture.md#kernel-workspace-crates)
   state. The status of each error is a `match` on the error type of its
   component, without a wildcard arm, so an error that a component adds has
   no status until the inventory and the code give it one.
+  The status of each outcome is given in one place, for the completer that
+  writes it and for a call that ends at once, and the step compares it with the
+  inventory too.
 - **Visibility.** The items are `pub(crate)` except the rows that the
   board crate and the boot wiring call,
   `entry`, `start`, `running`, `counts`, `validate` and `resume`, with the
@@ -310,11 +316,14 @@ them.
   dispatch; the path of a Linux process, which dispatches by the exception
   class whatever the immediate, belongs to Linux compatibility (planned).
 - **The inventory.** The numbers, the registers of the arguments and
-  results, the codes of the statuses and the status of each error belong to
+  results, the codes of the statuses, the values of the public constants, and
+  the status of each error and of each outcome belong to
   the ABI inventory, which holds production numbers alone. It
   lists the argument registers that an operation uses, each once, in the
   order of the arguments; a register that packs several arguments is one
-  of them. The `match` of the core and the definitions of `krepi-abi` are
+  of them. The `match` of the core, the constants of the components that a
+  program uses in an argument or reads in a result, and the definitions of
+  `krepi-abi` are
   each written from it ([Extractability](#extractability)), and the step
   `abi` of `cargo xtask check` compares them with it.
 
@@ -520,9 +529,10 @@ component and the bounds of the
   results, such as `Timeout`, `Revoked` and `PeerClosed`, are results of an
   accepted call, not refusals. The dispatch gives each outcome of a wait the
   status of its name, and a refused delivery that of its error. The ABI
-  inventory is to hold the status of each outcome with the operation that has it
-  (planned). Of the operations that it holds now only `sleep` ends with one, a
-  success: `OK`.
+  inventory holds the status of each outcome with the operations that have it,
+  and the step `abi` of `cargo xtask check` compares the code with it. `call`,
+  `receive`, `wait`, `wait_set_wait` and `sleep` end with an outcome, in their
+  transition or later, and `sleep` only with success, `OK`.
 
 ## Composition of a transition
 
@@ -602,22 +612,19 @@ When `syscall` refuses a call, the dispatch writes its status
 ([Results](#results)) and composes the return. Otherwise it calls the
 entry of the operation with the values of its argument registers, `now`
 and the parts of the state that the entry takes, and composes it with the
-entries that its contract names. The dispatch table has the
-rows of `yield`, `sleep`, `copy`, `derive`, `close`, `revoke`,
-`create_endpoint`, `create_notification`, `spawn_begin`,
-`spawn_segment`, `spawn_grant`, `spawn_commit`, `spawn_abort`, `reserve`,
-`commit`, `decommit`, `mprotect` and `release`; those of the other operations
-follow with the code of their entries (planned):
+entries that its contract names. The dispatch table has a row for each
+operation of [Rights](#rights) but `exit`, `kill`, `query`, `reap` and `watch`,
+which follow (planned):
 
 | Operation | What the dispatch composes | Rule |
 | --- | --- | --- |
-| `call`, `receive` | `served`: whether the endpoint is served, which it reads, after a lookup of the endpoint that writes nothing, with `lifecycle::is_alive` of the owner of the endpoint and of the process of its bound thread, false for a bound thread that is not live, and passes as a value; when that lookup fails, the operation fails at its own lookup with the same error | [Served endpoint](../../ipc-waits/ipc/contract.md#terms), [bound thread](../../ipc-waits/ipc/contract.md#bound-thread) |
+| `call`, `receive` | `served`: whether the endpoint is served, which it reads, after a lookup of the endpoint that writes nothing, with `lifecycle::is_alive` of the owner of the endpoint and of the process of its bound thread, and passes as a value. It resolves the bound thread before it reads the process of its slot, since a binding does not hold back a reap and a later thread may have the slot: a bound thread that is not live gives false. When the lookup of the endpoint fails, the value is false and the operation is refused by its own checks, which make the same lookup | [Served endpoint](../../ipc-waits/ipc/contract.md#terms), [bound thread](../../ipc-waits/ipc/contract.md#bound-thread) |
 | `signal` | `scheduler::enqueue` of the thread that the signal completes | [Notifications](../../ipc-waits/waits/contract.md#notifications) |
 | `wait`, `sleep` | `scheduler::block` when the wait blocks | [Deadlines and sleep](../../ipc-waits/waits/contract.md#deadlines-and-sleep) |
 | `wait_set_add` | `waits::check_source`; for an endpoint, `ipc::check_receiver`; then `waits::wait_set_add` | [Wait sets](../../ipc-waits/waits/contract.md#wait-sets) |
 | `wait_set_wait` | `waits::sources`; `ipc::has_call` of each endpoint that it gives; `waits::wait_set_wait` with the answers; `scheduler::block` when the wait blocks | [Wait sets](../../ipc-waits/waits/contract.md#wait-sets) |
-| `close` | For a reply capability, `ipc::reply_deleted` with `Tables::close` (planned): no operation of the table makes a reply capability yet | [Replies](../../ipc-waits/ipc/contract.md#replies) |
-| `revoke` | Its steps, each but the last with `Again`; planned, in the transition that makes a revocation pending, the scan with `waits::revoked` and the settlement of each wait that it names, and in each step the drains of the revocation and `waits::unpause` with `scheduler::enqueue` for each capability that the step removes: no operation of the table makes a wait through a capability yet | [Revocation](../../objects-capabilities/capabilities/contract.md#revocation), [revocation and release](../../ipc-waits/waits/contract.md#revocation-and-release) |
+| `close` | For a reply capability, whose object and badge the dispatch reads before the close, `ipc::reply_deleted` in the write set of `Tables::close` | [Replies](../../ipc-waits/ipc/contract.md#replies) |
+| `revoke` | Its steps, each but the last with `Again`; in the transition that makes a revocation pending, after the write-back, the scan with `waits::revoked` and the settlement of each wait that it names, each a transaction of its own; in the write set of each step that removes capabilities, `waits::unpause` with `scheduler::enqueue` for each of them, in the order of their removal, which the capabilities component gives before the step; and the drains of device grants (planned) | [Revocation](../../objects-capabilities/capabilities/contract.md#revocation), [revocation and release](../../ipc-waits/waits/contract.md#revocation-and-release) |
 | `spawn_commit` | Its plans, with `creation::acknowledge` of the caller | [The round trip of plans](#the-round-trip-of-plans) |
 | `commit`, `decommit`, `mprotect`, `release` | Their plans, with `vm::acknowledge` of the caller; for `release`, `Again` | [The round trip of plans](#the-round-trip-of-plans) |
 | `exit` | No result: the thread is removed | [Exit](../../objects-capabilities/lifecycle/contract.md#exit) |
@@ -646,8 +653,8 @@ whose write sets the dispatch ends in the same way, and those of the VM
 component end each of their own. The largest is the 54 items of a step of the
 teardown of a table
 ([destruction](../../objects-capabilities/lifecycle/contract.md#destruction)),
-the first write set of a commit of a child has at most 27 items, one of them
-planned, and its second at most 5
+the first write set of a commit of a child has at most 27 items, and its
+second at most 5
 ([check and execute](../../objects-capabilities/creation/contract.md#check-and-execute))
 and an entry of the VM component at most 5
 ([check and execute](../../memory/vm/contract.md#check-and-execute)), all
@@ -701,7 +708,7 @@ release plan of an ASID follows with the first operation that releases one
   acknowledges it and calls `entry` with that IRQ for the root's thread. From
   then on each result of a transition is handled as the table above states; a
   refused context at the first return is the halt. On QEMU virt the test images
-  `root-boot`, `dispatch`, `creation` and `vm` do this; every other test image
+  that boot a root do this; every other test image
   that enters EL0 composes its returns itself.
 - **Resume.** `resume(root, cpu, lent, pending)` checks that the process of the
   pending value is that of the current thread, else it gives the halt, and
@@ -837,7 +844,8 @@ and no further transaction. `el0_dispatch` takes the fatal path of the
 exception at EL1: it writes the record `CASXI_DISPATCH_HALT` to the serial
 console, then `CASXI_HALTED`, and halts with `krepi_arch::cpu::halt`.
 
-Until the lifecycle component has code (planned), no operation ends the root,
+Until the dispatch composes the end of a process (planned), no operation ends
+the root,
 and the dispatch gives the halt itself: for a user fault and for a refused
 context, of whatever process, and when a premise of the core does not hold.
 These premises are that an exception has a class and arrives while a thread has
@@ -1201,7 +1209,8 @@ The dispatch refuses a call with three statuses of the ABI, which the
   meet answers a call that the architecture crate never makes
   ([The round trip of plans](#the-round-trip-of-plans)).
 - **Names.** The names are those of this contract; the numeric values of
-  the statuses and the status of each error of a composed entry are in the
+  the statuses and the status of each error and each outcome of a composed entry
+  are in the
   ABI inventory. An error that no program can cause in release 0.1 has a
   status as well: `NO_CAPACITY` for `WriteSetFull` and for a fault-injection
   point, `OBJECT_GONE` for a stale reference and `INVALID_STATE` for every
@@ -1209,28 +1218,28 @@ The dispatch refuses a call with three statuses of the ABI, which the
   that component gives as `InvalidState`.
 - **Errors with one status.** Several errors of an operation can have one
   status, and the result of the call does not tell them apart. `derive`
-  gives `INVALID_STATE` for three, each with another way out:
-  `SlotOccupied`, for which the caller names another slot; `InvalidBadge`,
-  for which it changes the badge, the rights or the source; and
-  `RevocationPending`, for which it gives the source up. `copy`, which takes
-  no badge, gives it for the first and the last. With the badge 0 and a slot
-  that the caller knows to be free only the last is left; a call that
-  succeeds instead has filled the slot. Two facts make it so in release 0.1,
-  where a process has one thread
-  ([kernel objects](../../../architecture.md#kernel-objects-and-capabilities)).
-  A source that a revocation withdraws is never usable again, and once it is
-  gone the same call gets `INVALID_HANDLE`. A free slot stays free until the
+  gives `INVALID_STATE` for two, each with another way out: `SlotOccupied`, for
+  which the caller names another slot, and `InvalidBadge`, for which it changes
+  the badge, the rights or the source; `copy`, which takes no badge, gives it
+  for the first alone. A free slot stays free until the
   caller fills it: once a process runs, only its own calls fill a slot of its
   table, each a slot that the caller has named
-  ([internal choices](../../../security.md#internal-choices)). `close` and
-  `revoke` give `INVALID_STATE` for `RevocationPending` alone. `derive` gives
+  ([internal choices](../../../security.md#internal-choices)). Every operation
+  with a handle gives `REVOKED` for `RevocationPending`, the status with which
+  the same revocation ends a call, a receive or a wait on a notification that
+  has begun: the caller gives the capability up. It is never usable again, and
+  once its entry is gone the same call gets `INVALID_HANDLE`. The capability on
+  which `revoke` was called stays, but in release 0.1, where a process has one
+  thread ([kernel
+  objects](../../../architecture.md#kernel-objects-and-capabilities)), no call
+  names it before the `revoke` has ended. `derive` gives
   `INVALID_ARGUMENT` for two, `InvalidRights` and `InvalidSlot`: the caller can
   check the mask itself, and a `copy` tells the slot, as below.
 
   The operations that create share a status in the same way. `create_endpoint`,
   `create_notification` and `spawn_begin` give `INVALID_STATE` for
-  `SlotOccupied` and `RevocationPending`, as `copy` does; `create_endpoint` also
-  for `ProcessNotAlive` (planned), for which the caller names another thread;
+  `SlotOccupied`, as `copy` does; `create_endpoint` also
+  for `ProcessNotAlive`, for which the caller names another thread;
   and `spawn_begin` also for `Staged`, for which it discards what it has staged.
   They give `OVERFLOW` for `GenerationExhausted`, for which the caller names
   another slot, and for `QuotaExceeded`, for which it asks for less or first
@@ -1239,8 +1248,8 @@ The dispatch refuses a call with three statuses of the ABI, which the
   for a handle without the right and for `NotOwnProcess`, and the way out of
   both is another handle: that of `thread`, when another creation has just
   accepted the same `create`. In the same way the caller finds the handle at
-  fault of the `INVALID_HANDLE`, `WRONG_TYPE` or `OBJECT_GONE` of a
-  `create_endpoint`, and of any of the four of a `spawn_commit`, whose other
+  fault of the `INVALID_HANDLE`, `WRONG_TYPE`, `OBJECT_GONE` or `REVOKED` of a
+  `create_endpoint`, and of any of the five of a `spawn_commit`, whose other
   handles are the sources of its staged grants. `spawn_begin` gives
   `INVALID_ARGUMENT` for
   `NoImage`, for which the caller names another image, and for the form of its
@@ -1251,12 +1260,11 @@ The dispatch refuses a call with three statuses of the ABI, which the
   gives `INVALID_ARGUMENT`, and else `INVALID_HANDLE`.
 
   What a caller has staged it knows from its own calls. `spawn_grant` gives
-  `INVALID_STATE` for `RevocationPending`, `NotStaged` and `SlotTaken`, and
-  `spawn_commit` for `RevocationPending`, `NotStaged`, `SlotOccupied`, a plan
-  without a segment and an entry in no RX segment; a caller that has kept count
-  of what it staged and of its free slots has only `RevocationPending` left. No
-  operation removes
-  one grant, so when the source of a staged one is gone the caller discards what
+  `INVALID_STATE` for `NotStaged` and `SlotTaken`, and `spawn_commit` for
+  `NotStaged`, `SlotOccupied`, a plan without a segment and an entry in no RX
+  segment; a caller that has kept count of what it staged and of its free slots
+  knows each. No operation removes one grant, so when the source of a staged one
+  is gone or withdrawn, the caller discards what
   it has staged and begins again. The other errors of `spawn_segment` that share a
   status, `NotStaged`, `Truncated` and `Overlap`, and `Capacity` and
   `PrivatePages`, follow from the segments that the caller has added, the size
@@ -1301,6 +1309,65 @@ The dispatch refuses a call with three statuses of the ABI, which the
   frames that the processes share are used up, nothing has changed, and the
   caller commits again once some have been given back.
 
+  The operations on messages and waits share a status in the same way. A `call`
+  can name two handles, and each of `INVALID_HANDLE`, `OBJECT_GONE`,
+  `PERMISSION_DENIED` and `REVOKED` is of the endpoint or of the source of its
+  transfer; `WRONG_TYPE` is of the endpoint alone, since a source can be of any
+  kind. A `derive` from that source, with the same rights and the badge 0, into
+  the slot of the source itself tells which. It makes the same checks of the
+  source and writes nothing, since the slot of a source that passes them is not
+  free: it gives `INVALID_STATE` when the source is not at fault; and the status
+  of the call, or `INVALID_ARGUMENT` for a handle beyond the table, or
+  `INVALID_HANDLE` once a revocation has removed the entry, when it is; any
+  other status is a second fault, behind that of the endpoint.
+
+  Three of these statuses also end a `call` that was accepted: `OBJECT_GONE`,
+  when the object of the source is released while the call is queued, and
+  `NO_CAPACITY`, when its loan would then be too deep, both undelivered; and
+  `REVOKED`, when a revocation withdraws the endpoint or, while the call is
+  queued, the source. So `REVOKED` does not tell the caller whether its call
+  was refused before the message left or was accepted and then ended, when the
+  receiver may have the message. No operation tells the two apart, as none does
+  for `PEER_CLOSED` and `TIMED_OUT`: after each of the three the caller takes
+  the message as possibly delivered, and after `REVOKED` it gives the
+  capability up in both cases.
+
+  `call` gives `INVALID_ARGUMENT` for `InvalidRights`, a transfer without a
+  right among them, and for `SelfTransfer`, which the caller can check itself.
+  It gives `DEADLOCK` for `SelfCall`, which every later call to the endpoint
+  gets too, since a binding does not change, and for `Cycle`, which passes once
+  the calls that wait for the caller have ended: a caller that has ended each
+  of them, and to which no new one has come, has only the first left. It gives
+  `OVERFLOW` for `ReplyExhausted` and for the last generation of its waits,
+  neither of which passes; and `NO_CAPACITY` for `DepthExceeded`, which only a
+  call with a transfer meets and which a `copy` of the source into a free slot
+  gets too, and for `LoanDepth`, which passes once the call that the caller
+  serves has ended.
+
+  `receive` gives `INVALID_STATE` for `ReplyPending`, for which the caller
+  first answers the call that it serves or closes its reply capability, and for
+  `SlotOccupied`, for which it names free slots: it knows both from its own
+  calls, and a reply capability whose `reply` got `INVALID_STATE` keeps its
+  slot until its `close`. It gives `PERMISSION_DENIED` for a handle without
+  RECEIVE and for `NotReceiver`, for which no handle of the same endpoint
+  helps; for a handle with GRANT, a `derive` with RECEIVE and the badge 0 into
+  its own slot gives `INVALID_STATE` for the second. It gives `OVERFLOW` for a
+  slot that has retired, for which the caller names another and which a `copy`
+  into the slot shows, and for the last generation of its waits, which does not
+  pass; and `INVALID_ARGUMENT` for `InvalidSlot` and `SameSlot`. After
+  `REVOKED`, `receive` has taken no call and `wait` no bits, whether the
+  operation was refused or ended.
+
+  `wait_set_add` gives `PERMISSION_DENIED` for an endpoint as `receive` does,
+  and for a notification only when the handle lacks WAIT. It gives
+  `INVALID_STATE` for `DuplicateSource` and `PositionOccupied`. Only its own
+  calls register a source, and a position is free again once the caller has
+  removed it or a report has named it removed: with a position that the caller
+  knows to be free only `DuplicateSource` is left, an object that it has
+  registered through this handle or another. `reply` gives `INVALID_STATE` for
+  `ReplyGone`, `wait_set_remove` for `PositionEmpty` and `wait_set_wait` for
+  `EmptyWaitSet`, each alone.
+
 The prototype's ABI had ten statuses besides those of IPC and waits, which
 the IPC and waits contracts map, and its loader nine errors. Here:
 
@@ -1313,7 +1380,7 @@ the IPC and waits contracts map, and its loader nine errors. Here:
 | `UNSUPPORTED_VERSION` | Kept, for an `x7` other than 1, where the prototype refused every value other than 0 |
 | `UNSUPPORTED_OPERATION` | Kept, for an immediate other than 0, the bits of `x8` above bit 15, the number 0 and a number without a row, the diagnostic numbers among them |
 | `NO_CAPACITY` | Not a status of this page: a status of the inventory for errors of shared capacity; the full capability space of the prototype is `SlotOccupied` or `InvalidSlot` of the capabilities component, since the caller names the slot |
-| `INVALID_STATE` | Not a status of this page: a status of the inventory for errors of object state |
+| `INVALID_STATE` | Not a status of this page: a status of the inventory for errors of object state, but for `RevocationPending`, whose status is `REVOKED`, as that of a wait that a revocation ends |
 | `OBJECT_GONE` | Not a status of this page: a status of the inventory for `StaleReference` of the objects component |
 | `OVERFLOW` | Not a status of this page: a status of the inventory for errors of the caller's quota, a class or a ceiling above that of the caller, an amount beyond its holding, the cap of its committed pages, its page tables and the rows of its region table among them, and of the exhausted generations of a capability slot, a wait or a reply; those of the ASIDs, a capacity that the processes share, are `NO_CAPACITY`; it is not the status of `Overflow` of the load validation, an error of the form of the arguments, which is `INVALID_ARGUMENT`; the prototype's overflow of its global token and transaction counters does not apply, since no identifier of the kernel is global |
 | `Truncated` | Rewritten: a range of the file beyond the entry of its image, rounded up to a page, not beyond the whole bundle; the truncations of an ELF file belong to the parser of the runtime of EL0 |
@@ -1372,10 +1439,12 @@ return that chooses its thread refuses it too ([Results](#results)).
   meet, as `InvalidState`, and the call gets the status of that error. A failure
   of a commit of a child or of an operation of the VM component after its first
   write-back has no status: it gives the halt ([The halt](#the-halt)).
-- **Transactions of no call.** The settlement of an expired wait, the stop by
+- **Transactions of no call.** The settlement of an expired wait and that of a
+  wait through a revocation that has become pending, which follows the
+  write-back of its mark, the stop by
   `scheduler::preempt`, the choice by `scheduler::choose` and `start` belong
   to no call, so no status could show their failure, which means that a
-  premise of the core does not hold. A failure of one of the first three gives
+  premise of the core does not hold. A failure of any of them but `start` gives
   the halt ([The halt](#the-halt)), and `start` gives its error to the boot
   wiring. A normal build does not reach these failures, and the
   fault-injection points of test builds are in the transactions of operations
@@ -1398,8 +1467,13 @@ return that chooses its thread refuses it too ([Results](#results)).
 - `entry` settles at most the thread capacity of expired waits, the loop
   that the [waits](../../ipc-waits/waits/contract.md#work-bounds) contract
   bounds; for a system call it adds `syscall` and the operation, within the
-  bounds of its contract, with, for `call` and `receive`, one lookup and two
-  calls of `is_alive`.
+  bounds of its contract, with, for `call` and `receive`, one lookup, one
+  resolution of the bound thread and two calls of `is_alive`, and, for each step
+  of a `revoke`, the read before it of the at most `REVOKE_BATCH` capabilities
+  that it removes, within the bounds of the step, and, for the `revoke` that
+  makes a revocation pending, one scan of the thread slots and the settlements
+  of the waits that it names, which the
+  [waits](../../ipc-waits/waits/contract.md#work-bounds) contract bounds.
 - `resume` makes one acknowledgement, within the bounds of its contract,
   and then ends the transition as `entry` does.
 - `start` makes one `choose`.
@@ -1496,10 +1570,9 @@ contracts.
   comparison with the specification
   ([host results](../../../formal-verification.md#host-results)). The file has
   8,222 lines of `loader`, which its own test replays too, and 158 of system
-  calls. One test of `dispatch` replays and writes those of `loader` and the 20
-  system calls that need no other operation than those of the table, as the call
-  or as a step before it. The other 138 follow with the operations that they
-  call (planned), and until then the comparison is not made.
+  calls. One test of `dispatch` replays and writes those of `loader` and 78
+  system calls. The other 80 follow with the operations of the lifecycle
+  component (planned), and until then the comparison is not made.
 - Rejection: one call for each row of the table of [Rejection](#rejection),
   with the immediates 1 and `0xFFFF`, the versions 0, 2, $2^{32}$ and
   $2^{64} - 1$, the values of `x8` 0, $2^{16}$, $2^{32}$ plus the number of
@@ -1528,7 +1601,15 @@ contracts.
   notification and a sleep each with its result; an interrupt pending before a
   return is handled before the return; a CPU with no thread to run waits and
   chooses again at its wake; a transaction of an operation that fails leaves the
-  settlements before it; and a user fault, a refused context and each broken
+  settlements before it; a `call` on an endpoint whose owner, or whose bound
+  thread, is gone, and a `receive` on one whose owner is gone, end at once with
+  `PEER_CLOSED`, the call also when a later thread has the slot of the bound
+  thread; the close of a live reply capability ends the call; a `revoke` settles
+  the waits through its subtree when it becomes pending, and each step makes the
+  threads ready whose capabilities it removes, in the order of their removal, in
+  a case where the order of the table is another; a `derive` into the slot of
+  its own source tells which handle of a `call` is at fault and changes nothing;
+  and a user fault, a refused context and each broken
   premise of [The halt](#the-halt) give the halt, but for a failure of `choose`,
   which no state gives at a return, and for the bounds of the EL0 window, which
   are constants that a test checks. A host double executes the plans: a commit
@@ -1569,7 +1650,12 @@ contracts.
   a sleep to its deadline and the end of the root's budget, after which it runs
   again. Between two segments of a child that are accepted the root stages one
   that overlaps the first, which is refused, and the child then runs as it was
-  planned. The image `vm` makes accepted and refused calls of the five
+  planned. The image `budget-schedule` makes those of the eight operations on
+  messages, notifications and wait sets, each refused once and completed once,
+  by a root and its children: calls with a deadline and a transfer, their receives
+  and replies, a signal that ends a wait, and a wait set from which a source is
+  removed; and a revocation that withdraws the capability of a wait ends the
+  wait. The image `vm` makes accepted and refused calls of the five
   operations on private memory. Its root writes and reads what it commits, and
   meets a user fault at a write to a page that it may only read, at the
   execution of a page of data and at an access to a page that it has given back;
@@ -1604,8 +1690,14 @@ the scheduler, the context and the address space, and the start of the scheduler
 dispatch of the root. Each composed entry is covered by the targets of its own
 component, and the composition by none; its rows below record it, carried by the
 proof of object lifetimes, waits and sequential composition, by release 0.2. The
-read entries `running` and `counts` write nothing and have rows
-of their own. The plans are executed by `krepi_arch::mmu::apply`,
+read entries `running` and `counts` write nothing and have rows of their own. So
+have the functions that this contract adds to the modules `capabilities`,
+`objects` and `ipc` and that write nothing: the capabilities that the next step
+of a revocation or of a teardown removes, the occupant of a slot with its owner,
+and the bound thread of an endpoint. `entry` reaches those that a `call`, a
+`receive` and a `revoke` use, and `syscall`, the root of the target `dispatch`,
+reaches none; the planned target `lifecycle` is to reach those that a
+destruction uses. The plans are executed by `krepi_arch::mmu::apply`,
 `krepi_arch::el0::invalidate_asid` and `krepi_arch::frames::apply`, rows of
 the [page-tables](../../memory/page-tables/contract.md#open-obligations),
 [address-space](../../memory/address-space/contract.md#open-obligations)
@@ -1628,8 +1720,10 @@ contract.
 | `kernel/src/dispatch.rs#Working::empty` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#window` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#succeeded` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/dispatch/entry.rs` | `code` | Reads and writes (the steps of `entry`, the expiry of waits and the event, and of `resume`, the steps of a commit of a child and of the operations of the VM component with their plans) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/dispatch/operations.rs` | `code` | Reads and writes (the end of a call, that of its write set and its results) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch/entry.rs` | `code` | Reads and writes (the steps of `entry`, the expiry of waits and the event, with the entry of each operation, and of `resume`, the steps of a commit of a child and of the operations of the VM component with their plans) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch/operations.rs` | `code` | Reads and writes (the end of a call, with the block of its thread or the readiness of another, that of its write set and its results) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch/messages.rs` | `code` | Reads and writes (the transfer of a `call`; whether an endpoint is served, by `ipc::bound_thread` and `lifecycle::is_alive`; `close` with `ipc::reply_deleted`; `wait_set_add` with `ipc::check_receiver`; and `wait_set_wait` with `ipc::has_call`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch/revocation.rs` | `code` | Reads and writes (the steps of `revoke`: `Tables::revoke` with `waits::unpause` and `scheduler::enqueue` for the capabilities that `Tables::revoke_removals` gives; and, after the write-back that makes a revocation pending, `waits::revoked` with the settlement of each wait by `ipc::settle` or `waits::complete`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch/returns.rs` | `code` | Reads and writes (the steps of `compose_return` and `start`: the stop, the choice and the return plan) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#syscall` | `code` | - | The refinement proof of the target dispatch | `0.1` |
 | `kernel/src/dispatch.rs#accept` | `code` | - | The refinement proof of the target dispatch | `0.1` |
@@ -1637,6 +1731,14 @@ contract.
 | `kernel/src/dispatch/status.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/loader.rs` | `code` | - | The refinement proof of the target loader | `0.1` |
 | `kernel/src/loader` | `code` | - | The refinement proof of the target loader | `0.1` |
+| `kernel/src/capabilities.rs#Tables::revoke_removals` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities.rs#Tables::teardown_removals` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities/revocation.rs#resumed` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities/revocation.rs#removals` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/capabilities/revocation.rs#removed` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#ObjectTable::occupant` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/objects/table.rs#occupant_in` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/ipc.rs#bound_thread` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 
@@ -1645,7 +1747,7 @@ The vectors are host tests of the prototype tree at
 expected outputs are those that the test bodies assert, written in the
 rules of this page. The vector file is the one that the block below names;
 the replay is named once the host tests write a result for every line of
-the file; they write those of `loader` and those of the 20 system calls of
+the file; they write those of `loader` and those of the 78 system calls of
 [Testing obligations](#testing-obligations).
 
 ```vectors

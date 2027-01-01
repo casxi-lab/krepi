@@ -24,6 +24,7 @@ use crate::capabilities::{Tables as CapabilityTables, TransferMode};
 use crate::context::{Bounds, Context};
 use crate::ipc::Codes;
 use crate::ledger::{Amounts, Class, Parameters};
+use crate::lifecycle::{self, states};
 use crate::loader;
 use crate::objects::{
     AllocClass, AuditCounts, CapabilityEntry, Capacities, Counts, ItemQuota, Limits, ObjectKind,
@@ -353,7 +354,7 @@ impl Fixture {
     }
 
     /// The state after the end of the boot of the root.
-    fn ended(mut self) -> Fixture {
+    pub(crate) fn ended(mut self) -> Fixture {
         assert_eq!(self.boots(), Ok(ROOT));
         self.complete();
         self
@@ -526,14 +527,15 @@ impl Fixture {
 
     /// Makes P, a process that the root owns, and its thread S: the root has the
     /// capabilities to them in the slots 2 and 3, and P copies of these with every
-    /// right in its fixed slots, and a quota of one child process. No operation
-    /// creates a child yet, so the root is not charged for the two, and they have
-    /// no budget, no address space and no context.
+    /// right in its fixed slots, and a quota of one child process. The root is not
+    /// charged for the two, and they have no budget, no address space and no context;
+    /// the lifecycle record of P is alive, and no chain has P.
     fn child(&mut self) -> (ObjectRef, ObjectRef) {
         let owner = ObjectOwner::Process(ROOT);
         let pair = [Pool::Process, Pool::Thread].map(|pool| self.object(pool, owner));
         let [process, thread] = pair;
         self.root.slots.processes[thread.slot as usize] = Some(process);
+        states::set_alive(&mut self.root.slots.records, process.slot);
         self.quota(process, |record| {
             let limits = Limits {
                 child_processes: 1,
@@ -630,6 +632,7 @@ impl Fixture {
             contexts: root.slots.contexts.iter().map(registers).collect(),
             tables: self.segments.iter().map(|s| s.tables.used()).collect(),
             regions: root.slots.regions.iter().map(head).collect(),
+            records: root.slots.records.iter().map(life).collect(),
             rows: root.rows.iter().map(|row| format!("{row:?}")).collect(),
             free: root.pool.free(),
             chained: (0..root.pool.range().1 as u64)
@@ -713,6 +716,8 @@ pub(crate) struct State {
     /// The VM head of each process, none for an empty one, and every region row.
     pub(crate) regions: Vec<Option<String>>,
     pub(crate) rows: Vec<String>,
+    /// The lifecycle record of each process slot, none for an empty one.
+    pub(crate) records: Vec<Option<String>>,
     /// The free frames of the page pool, and the frame after each on its chain.
     pub(crate) free: u64,
     pub(crate) chained: Vec<Option<u64>>,
@@ -735,6 +740,24 @@ fn quota(record: QuotaRecord) -> [ItemQuota; 7] {
 /// The fields of a VM head, or none when it is that of a new process.
 fn head(head: &vm::Regions) -> Option<String> {
     (*head != vm::Regions::new()).then(|| format!("{head:?}"))
+}
+
+/// The fields of a lifecycle record, or none when it is that of a slot without a
+/// process.
+fn life(record: &lifecycle::Record) -> Option<String> {
+    (*record != lifecycle::Record::EMPTY).then(|| format!("{record:?}"))
+}
+
+/// The same fields for an alive process that differs from the empty record in its
+/// state and its links alone: its first and its last child and its neighbours before
+/// and after it, each as its slot plus 1, or 0 for none.
+fn alive([first, last, previous, next]: [u32; 4]) -> Option<String> {
+    let empty = format!("{:?}", lifecycle::Record::EMPTY);
+    let (fields, _) = empty.split_once("first_child").expect("the links are last");
+    let fields = fields.replace("state: Dead", "state: Alive");
+    let children = format!("first_child: {first}, last_child: {last}");
+    let siblings = format!("previous_sibling: {previous}, next_sibling: {next}");
+    Some(format!("{fields}{children}, {siblings} }}"))
 }
 
 /// The VM head of a process with a region, in which the map of a page is in
@@ -814,8 +837,8 @@ fn item(limit: u64, ordinary: u64, control: u64) -> ItemQuota {
 /// The state after the first write set of the boot, from the state before it:
 /// the pair in the reserved slots, of the kernel domain, which is charged for
 /// it; the starting limits, with the private pages; the two capabilities, each
-/// the only one to its object; the process of the thread; the empty VM head; and
-/// the cursor at the first page.
+/// the only one to its object; the process of the thread; the empty VM head; the
+/// alive process, in no chain; and the cursor at the first page.
 fn with_pair(before: &State) -> State {
     let mut state = before.clone();
     let owned = SlotState::Allocated(ObjectOwner::Kernel);
@@ -843,6 +866,7 @@ fn with_pair(before: &State) -> State {
     root[1].words[..7].copy_from_slice(&[1, 1, 1, 1 | 15 << 8, 2, 7, 1]);
     state.processes[7] = Some(ROOT);
     state.regions[3] = None;
+    state.records[3] = alive([0; 4]);
     let no_child = (NO_OBJECT, [0; 2], 0, 0, false);
     state.cursors[3] = Some((plan(&IMAGE, 6), 0, 0, PRIVATE, BUNDLE, THREAD, no_child));
     state

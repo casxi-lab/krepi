@@ -144,8 +144,8 @@ reaped while the endpoint lives; and the frozen vectors of endpoints hold.
 - **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-1`,
   `endpoints-admission-2`, `endpoints-admission-6`, `endpoints-lifetime-1`
-  and `endpoints-lifetime-2` as host tests, the last, until the code of the
-  lifecycle component exists (planned), without its cases that need the
+  and `endpoints-lifetime-2` as host tests, the last, until the reap of the
+  lifecycle component has code (planned), without its cases that need the
   reaping of P, whose results the
   [lifecycle specification](../lifecycle/specification.md) gives, with the
   cases of `ipc-admission-7` of
@@ -177,7 +177,7 @@ notifications hold.
 - **Evidence.** The frozen vectors `notifications-admission-1`,
   `notifications-admission-2`, `notifications-admission-6`,
   `notifications-lifetime-1` and `notifications-lifetime-2` as host tests,
-  the last, until the code of the lifecycle component exists (planned),
+  the last, until the reap of the lifecycle component has code (planned),
   without its cases that need the reaping of P, whose results the
   [lifecycle specification](../lifecycle/specification.md) gives, and the
   QEMU test

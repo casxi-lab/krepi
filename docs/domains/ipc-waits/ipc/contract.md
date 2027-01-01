@@ -81,7 +81,7 @@ with its evidence, is in the [requirements](requirements.md). The
   The **call graph** is the set of all call edges.
 - **Served endpoint.** An endpoint whose bound thread is live, and whose
   owner and the process of whose bound thread are alive in the lifecycle
-  states of processes (planned). The composer reads these states from the
+  states of processes. The composer reads these states from the
   lifecycle component and passes the result as a value.
 - **Time.** `now`: the value of the virtual counter that the architecture
   crate reads once on entry to a transition, which the composer passes to
@@ -98,45 +98,31 @@ with its evidence, is in the [requirements](requirements.md). The
 
 ## Entry points
 
-The entries of the core are in the module `ipc` of `krepi-kernel`. Three of
-them are operations of the ABI inventory, in its production range: `call`,
-`receive` and `reply` (planned). Their operation numbers, the registers of
-their arguments and results, and the numeric values of their errors and of
-the statuses of their outcomes belong to the inventory; this page names the
-arguments and the results. The other entries are called by the composers;
-`dispatch` calls `settle`, `creation` `init_endpoint`; the others are planned.
+The entries of the core are in the module `ipc` of `krepi-kernel`. Three of them
+are operations of the ABI inventory, in its production range: `call`, `receive`
+and `reply`. Their numbers, the registers of their arguments and results, and
+the values of their errors and of the statuses of their outcomes belong to the
+inventory; this page names the arguments and the results. The composers call the
+other entries: `dispatch` `settle`, `reply_deleted`, `check_receiver` and
+`has_call`, `creation` `init_endpoint`, and `lifecycle` (planned) `drain_step`.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `ipc::init_endpoint` | Write entry on the copies of a write set, host-testable | `creation::create_endpoint`, in the write set that occupies the slot of a new endpoint, with the reference of the thread that the creator's capability to a thread with CONTROL names | None | [Endpoint queues](#endpoint-queues), [Calls and receives](#calls-and-receives) |
-| `ipc::call` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call` (planned), with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
-| `ipc::receive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive` (planned), with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
-| `ipc::reply` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` (planned) | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
-| `ipc::settle` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and, planned, in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle` (planned): for the call or the receive of a thread that a forced kill ends | None | [Settlement of a call](#settlement-of-a-call) |
-| `ipc::reply_deleted` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` of a reply capability (planned), with `Tables::close`; `lifecycle` (planned), for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
+| `ipc::call` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call`, with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
+| `ipc::receive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive`, with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
+| `ipc::reply` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
+| `ipc::settle` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle` (planned): for the call or the receive of a thread that a forced kill ends | None | [Settlement of a call](#settlement-of-a-call) |
+| `ipc::reply_deleted` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` of a reply capability, with `Tables::close`; `lifecycle` (planned), for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
 | `ipc::drain_step` | Write entry, one settlement for each write set, host-testable | `lifecycle` (planned), in the steps of the destruction of the owner of an endpoint, before the release of its slot and `waits::drain`, and in the steps of the destruction of the process of its bound thread | None | [Release and peer closure](#release-and-peer-closure) |
-| `ipc::check_receiver` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` (planned) of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |
-| `ipc::has_call` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` (planned) of the waits component, once for each endpoint that `waits::sources` gives, before `waits::wait_set_wait` | None | [Endpoint queues](#endpoint-queues) |
-| `ipc_rig::State::empty`, with the value type `ipc_rig::State` | Constant function that writes nothing, host-testable | The test image `budget-schedule` of QEMU virt, once, for the static that holds the state of this component and of the waits component with three saved contexts | None | [Extractability](#extractability) |
-| `ipc_rig::create`, with the types `ipc_rig::Cpu`, `Buffers`, `Thread`, `Pair` and `RigError` and the constant `ipc_rig::THREADS`, the number of the saved contexts | Test composition of three write sets, host-testable | The test image `budget-schedule`, once, for the two threads of its call: the occupation of a process slot for each by `ObjectTable::choose` and `ObjectTable::occupy`, each in a write set of its own; and then that of an endpoint slot with `init_endpoint`, the capability of the server with RECEIVE and that of the client with SEND and GRANT by `Tables::install`, and by `Tables::derive` its child with SEND and the badge, through which the client calls | None | [Endpoint queues](#endpoint-queues), [Extractability](#extractability) |
-| `ipc_rig::receive`, with the type `ipc_rig::Registers` and the constant `ipc_rig::SUCCESS`, the code of success in `x0` | Test composition of a write set, host-testable | The test image `budget-schedule`, once: `receive` by the server, without a deadline | None | [Calls and receives](#calls-and-receives) |
-| `ipc_rig::call`, with the value type `ipc_rig::Loan` | Test composition of a write set, host-testable | The test image `budget-schedule`, once: `call` by the client, without a deadline or a transfer; after the write-back, `has_call`, and `ledger::available` for both threads | None | [Calls and receives](#calls-and-receives), [Budget lending](#budget-lending) |
-| `ipc_rig::reply` | Test composition of a write set, host-testable | The test image `budget-schedule`, twice: `reply` by the server, and after the write-back `ledger::available` for both threads; the second reply is refused | None | [Replies](#replies), [Budget lending](#budget-lending) |
-| `ipc_rig::create_notification`, with the value type `ipc_rig::Holder` | Test composition of a write set, host-testable | The test image `budget-schedule`, once, for its waits: the occupation of a notification slot by `ObjectTable::choose` and `ObjectTable::occupy`, and for each of the two threads a capability with SIGNAL and WAIT by `Tables::install` | None | [Notifications](../waits/contract.md#notifications), [Extractability](#extractability) |
-| `ipc_rig::wait`, with the constant `ipc_rig::TIMEOUT`, the code of a timeout in `x0` | Test composition of a write set, host-testable | The test image `budget-schedule`, twice, by the server, without a deadline and then with one: `waits::wait`, and `scheduler::block` when the thread waits | None | [Notifications](../waits/contract.md#notifications), [Deadlines and sleep](../waits/contract.md#deadlines-and-sleep) |
-| `ipc_rig::signal`, with the type `ipc_rig::Woken` | Test composition of a write set, host-testable | The test image `budget-schedule`, twice, by the client and then by the server: `waits::signal`, and `scheduler::enqueue` of the thread whose wait it ends | None | [Notifications](../waits/contract.md#notifications), [Single winner](../waits/contract.md#single-winner) |
-| `ipc_rig::wait_set` | Test composition of a write set, host-testable | The test image `budget-schedule`, once, by the client, without a deadline: `waits::check_source`, `waits::wait_set_add` and `waits::wait_set_wait` with the notification, and `scheduler::block` when the thread waits | None | [Wait sets](../waits/contract.md#wait-sets) |
-| `ipc_rig::expire` | Test composition of a write set, host-testable | The test image `budget-schedule`, three times, before the deadline of a wait, at it and once more: `waits::first_deadline`, and when that deadline has passed `waits::complete` with a timeout and `scheduler::enqueue` | None | [Deadlines and sleep](../waits/contract.md#deadlines-and-sleep), [Single winner](../waits/contract.md#single-winner) |
+| `ipc::check_receiver` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |
+| `ipc::has_call` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` of the waits component, once for each endpoint that `waits::sources` gives, before `waits::wait_set_wait` | None | [Endpoint queues](#endpoint-queues) |
 
-The last ten rows, lines 120 to 129 of this page, are no entries of the
-component. They are the functions of the module `ipc_rig` of `krepi-kernel`,
-a test composition: they compose
-entries of the [objects](../../objects-capabilities/objects/contract.md#entry-points),
-[capabilities](../../objects-capabilities/capabilities/contract.md#entry-points)
-and [waits](../waits/contract.md#entry-points) components and of this page for
-a test image of QEMU virt that creates its threads itself, and they go with the
-module once the operations on calls and waits exist and that image
-makes its calls from EL0 (planned).
+`ipc::bound_thread` is no entry. It gives the bound thread of an endpoint and
+writes nothing. `dispatch` reads it for whether an endpoint is served, and
+`lifecycle` (planned) in the destruction of a process; its row is among the
+[open obligations](../../runtime-sdk/dispatch/contract.md#open-obligations) of
+the dispatch contract.
 
 ## Extractability
 
@@ -240,26 +226,11 @@ of the open obligations of the
 and [scheduler](../../scheduling/scheduler/contract.md#open-obligations)
 contracts.
 
-The module `ipc_rig` of the test composition, in `kernel/src/ipc_rig.rs` and
-the files below `kernel/src/ipc_rig`, is outside the roles of the subset's
-scope and keeps the mechanical checks of the subset. It takes layer 7, refers
-to the module `ipc` and to modules below it, and no module refers to it. Its
-functions are `pub` for the test image, with value types of its own, so that
-no `pub(crate)` type of another module becomes `pub`. They end each write set
-as this page asks of a composer. `create` and `create_notification` are not
-compositions of the
-[creation](../../objects-capabilities/creation/contract.md) contract, and
-`receive`, `call`, `reply`, `wait`, `signal`, `wait_set` and `expire` are not
-operations of the
-[dispatch](../../runtime-sdk/dispatch/contract.md#operations) contract; the
-module documentation states what they leave out. The source paths of the two
-modules:
+The source paths of the module:
 
 ```paths
 kernel/src/ipc.rs
 kernel/src/ipc
-kernel/src/ipc_rig.rs
-kernel/src/ipc_rig
 ```
 
 ## Endpoint queues
@@ -1303,7 +1274,7 @@ kernel classify them; no lock order is stated here.
   each fault-injection point, an operation that fails there leaves the
   state as before, and no settlement meets one.
 - QEMU tests: two processes call, receive and reply from EL0 with deadlines
-  and transfers, once these operations exist (planned).
+  and transfers, in the case `budget-schedule` of the QEMU boot suite.
 - Time: every test passes its times; no test reads a counter, depends on the
   speed of the host or uses a fixed instruction count
   ([testing](../../../conventions/testing.md#determinism-and-time)).
@@ -1320,9 +1291,8 @@ them and lists the functions that it proves and reaches, so no row covers
 them, nor `IpcCopies::finish`, with which a composer ends its write set, and
 the function `discard` of `transaction.rs`, which it proves as well. The two
 constructors, which no root of the target reaches, have rows, carried by the
-composition. The rows of the test composition, the functions of `ipc_rig`,
-are removed with that module; it has no `unsafe` code, no assembly and no MMIO
-either. An entry that a later contract adds to this component beyond
+composition. An entry, or another function such as the read of the bound thread
+of an endpoint, that a later contract adds to this component beyond
 the entries of this page is an open obligation of the contract that adds
 it, carried by the proof of object lifetimes, waits and sequential
 composition, by release 0.2.
@@ -1331,26 +1301,6 @@ composition, by release 0.2.
 | --- | --- | --- | --- | --- |
 | `kernel/src/ipc/copies.rs#Ipc::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/ipc/copies.rs#IpcCopies::new` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#State::empty` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#create` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#receive` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#call` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#reply` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#bounds` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#occupy` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#connect` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#finish` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#registers` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#loan` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#refusal` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#create_notification` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#wait` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#signal` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#wait_set` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#expire` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#grant` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#block` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/ipc_rig.rs#wake` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 

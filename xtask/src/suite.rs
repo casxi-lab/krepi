@@ -63,9 +63,9 @@
 //! its case and with its input, and is judged by that suite's records
 //! (`krepi_tools::qemu_boot::judge_records`), with the symbols of its image,
 //! for `boot-memory`, `object-table` and `object-table-too-large` the device
-//! tree that QEMU dumps into `<suite>/`, and for `root-boot`, `dispatch`,
-//! `creation` and `vm` the disassembly of the return to EL0 of its image, all taken
-//! before its runs, so that a failure there ends the case as `ERROR` without a run.
+//! tree that QEMU dumps into `<suite>/`, and for the cases whose root the core
+//! dispatches the disassembly of the return to EL0 of its image, all taken before
+//! its runs, so that a failure there ends the case as `ERROR` without a run.
 //!
 //! # Report and status
 //!
