@@ -41,11 +41,6 @@ theorem rows_le {s : State} (h : s.Holds) : s.rows ≤ 256 := by
 
 /-! ## Small functions -/
 
-theorem row_empty : vm.regions.Row.EMPTY.count = 0#u64 ∧ vm.regions.Row.EMPTY.progress = 0#u64 ∧
-    vm.regions.Row.EMPTY.phase = .Live := by
-  rw [vm.regions.Row.EMPTY]
-  exact ⟨rfl, rfl, rfl⟩
-
 /-- `index`: the number of the row of a link. -/
 theorem index_spec (link : U32) (h : 0 < link.val) :
     vm.regions.index link ⦃ i => i.val + 1 = link.val ⦄ := by
@@ -266,12 +261,6 @@ theorem rowsRepr_congr (hu : r'.used = r.used) (hf : r'.first = r.first)
     (h : RowsRepr r rows l) : RowsRepr r' rows l := by
   rw [RowsRepr, hu, hf]
   exact h
-
-theorem inRow_exists (hR : RowsRepr r rows l) {x : Region} (hx : x ∈ l) :
-    ∃ link, InRow r rows x.start link := by
-  obtain ⟨w, rfl, hw⟩ := rowsRepr_iff.1 hR
-  obtain ⟨e, he, rfl⟩ := List.mem_map.1 hx
-  exact ⟨e.1, hw.inRow he⟩
 
 /-- The row in use that holds the start of a region of the table holds that region. -/
 theorem inRow_row (hR : RowsRepr r rows l) (hl : Rows l) {x : Region} (hx : x ∈ l) {link : Nat}

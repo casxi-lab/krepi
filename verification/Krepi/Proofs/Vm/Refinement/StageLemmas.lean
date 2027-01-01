@@ -195,12 +195,6 @@ theorem itemsAt_keys (i : Nat) (l : List Nat) :
     (itemsAt i l).map (·.1) = l.eraseDups.map (itemKey i) := by
   unfold itemsAt; exact List.map_map
 
-theorem recordKey_notMem_items (i j : Nat) (l : List Nat) :
-    recordKey i ∉ (itemsAt j l).map (·.1) := fun h => by
-  rw [itemsAt_keys] at h
-  obtain ⟨x, -, hx⟩ := List.mem_map.1 h
-  exact nomatch (show Key.other _ = Key.slot _ _ from hx)
-
 theorem items_ne_entry {i : Nat} {l : List Nat} (hi : i < 2 ^ 32) (hl : ∀ x ∈ l, x < 2 ^ 32) :
     ∀ e ∈ itemsAt i l, ∀ p s, e.1 ≠ keyOf (.Entry p s) := by
   intro e he p s

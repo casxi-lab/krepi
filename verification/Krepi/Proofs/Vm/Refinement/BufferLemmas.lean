@@ -116,9 +116,6 @@ theorem writeSetRepr_len (h : WriteSetRepr ws B) : B.entries.length = ws.len.val
   have := h.1
   rw [writeSetRepr_entries h]; simp [itemsOf, W] at *; omega
 
-theorem writeSetRepr_le (h : WriteSetRepr ws B) : B.entries.length ≤ W :=
-  writeSetRepr_len h ▸ h.1
-
 /-- The keys of the buffer of the specification. -/
 theorem writeSetRepr_keysOf (h : WriteSetRepr ws B) : B.keys = keysOf ws := by
   rw [WriteSet.keys, writeSetRepr_entries h, List.map_map]; rfl

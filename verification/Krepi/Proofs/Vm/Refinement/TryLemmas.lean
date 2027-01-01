@@ -159,24 +159,6 @@ theorem inPlace_seq (h : InPlace t f) (k : InPlace u g) :
   simp only [handed]
   rw [h, k x]
 
-/-- That of two functions in a row whose last step gives the whole table on. -/
-theorem inPlace_then (h : InPlace t f) (k : InPlace u g) :
-    InPlace t fun x => f (handed u g x) := fun x => by
-  simp only [handed]
-  rw [h, k x]
-
-/-- That of a function that takes the six slices of the table apart. -/
-theorem inPlace_fields (h : InPlace t f) (u : objects.ObjectTable) : InPlace t fun x =>
-    let y := f { x with
-      capacities := u.capacities, first := u.first, directory := u.directory,
-      counts := u.counts, kernel := u.kernel }
-    { t with
-      processes := y.processes, threads := y.threads, endpoints := y.endpoints,
-      notifications := y.notifications, device_grants := y.device_grants,
-      capability_tables := y.capability_tables } := fun x => by
-  simp only
-  rw [h]
-
 end Borrow
 
 /-! ## The page pool that an entry borrows -/
