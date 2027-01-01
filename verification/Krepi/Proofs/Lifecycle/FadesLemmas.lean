@@ -487,23 +487,26 @@ private theorem Inner.fades (h : Inner s s') (he : s'.endpoints = s.endpoints)
       bound := fun k ho => ⟨m3 ▸ ho, by rw [m4], by rw [e]⟩
       owners := fun q k o => by rw [m5]; exact id }
 
+/-- The removal of a thread keeps the queues of the endpoints. -/
+theorem queue_removed (h : Removed s s' t now) (k : Nat) : s'.ipc.queue k = s.ipc.queue k := by
+  unfold Ipc.State.queue
+  rw [show s'.ipc.endpointAt = s.ipc.endpointAt from
+    (congrArg (fun u : State => u.ipc.endpointAt) h.frame :),
+    show s'.ipc.threadCapacity = s.ipc.threadCapacity from
+      (congrArg (fun u : State => u.table.capacity .thread) h.frame :)]
+  exact Ipc.IpcStateLemmas.queueFrom_congr (congrFun h.wait) _ _
+
 /-- The removal of a thread fades. -/
 theorem fades_removed (h : Removed s s' t now) : Fades s s' := by
   have hw : s'.waits = s.waits := (congrArg State.waits h.frame :)
   have he : s'.endpoints = s.endpoints := (congrArg State.endpoints h.frame :)
   refine Inner.fades (inner_removed h) he ⟨(congrArg (fun u : State => u.waiting.length)
-    h.frame :), (congrArg State.notifications h.frame :)⟩ (fun k => ?_) (congrFun h.reply) h.lent
-    (fun x => .inl (by rw [hw])) (fun x => .inl (congrFun h.wait x)) fun x => ?_
-  · unfold Ipc.State.queue
-    rw [show s'.ipc.endpointAt = s.ipc.endpointAt from
-      congrArg (fun l : List Ipc.Endpoint => fun k => l.getD k .cleared) he,
-      show s'.ipc.threadCapacity = s.ipc.threadCapacity from
-        (congrArg (fun u : State => u.table.capacity .thread) h.frame :)]
-    exact Ipc.IpcStateLemmas.queueFrom_congr (congrFun h.wait) _ _
-  · rw [h.run]
-    split
-    · exact .inr (.inl rfl)
-    · exact .inl rfl
+    h.frame :), (congrArg State.notifications h.frame :)⟩ (queue_removed h) (congrFun h.reply)
+    h.lent (fun x => .inl (by rw [hw])) (fun x => .inl (congrFun h.wait x)) fun x => ?_
+  rw [h.run]
+  split
+  · exact .inr (.inl rfl)
+  · exact .inl rfl
 
 /-- The ends of pauses fade, unless they make ready a thread that the scheduler has removed. The
 premises are those that `unpaused_effect` and `unpauseHolders` give. -/
@@ -530,17 +533,20 @@ theorem fades_unpaused (h : Inner s s')
 
 /-! ## What the other three invariants ask for -/
 
+/-- A thread without a wait has no call. -/
+theorem call_of_idle (h : Synced s) (hk : (s.waits.waitAt t).kind = .none) :
+    (s.ipc.replyAt t).call = .none := Decidable.byContradiction fun e => by
+  have := (h.calls.2.2.2.2.2.1 t (Ipc.IpcStateLemmas.lt_of_call h.calls.1 e)).1.1 e
+  rw [(kind_of_aligned h.aligned t).1.2 hk] at this; cases this
+
 /-- **A thread without a wait and a pause that is blocked and not the current one is removed.** -/
 theorem removed_of_idle (h : Synced s) (hk : (s.waits.waitAt t).kind = .none)
     (hp : (s.waits.waitAt t).pause = none) (hr : (s.ipc.threadAt t).run = .blocked)
     (hc : s.isCurrent t = false) : s.removed t = true := by
   have hi := (kind_of_aligned h.aligned t).1.2 hk
-  have hz : (s.ipc.replyAt t).call = .none := Decidable.byContradiction fun e => by
-    have := (h.calls.2.2.2.2.2.1 t (Ipc.IpcStateLemmas.lt_of_call h.calls.1 e)).1.1 e
-    rw [hi] at this; cases this
   simp only [State.removed, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', bne_iff_ne, ne_eq,
     Option.isNone_iff_eq_none, List.all_eq_true, List.mem_range]
-  refine ⟨⟨⟨⟨⟨⟨⟨hr, hc⟩, hk⟩, hp⟩, hi⟩, ?_⟩, hz⟩, fun k _ => ⟨fun e => ?_,
+  refine ⟨⟨⟨⟨⟨⟨⟨hr, hc⟩, hk⟩, hp⟩, hi⟩, ?_⟩, call_of_idle h hk⟩, fun k _ => ⟨fun e => ?_,
     Bool.eq_false_iff.2 fun e => ?_⟩⟩
   · rw [aligned_all h.aligned t]; exact hp
   · have := receive_of_receiver h e
