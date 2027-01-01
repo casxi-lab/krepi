@@ -528,7 +528,7 @@ fn a_wrong_row_of_the_inventory_fails() {
         number = 0x0013\nsince = 1 ~ number = 0x0013 ~ missing field `since`
         value = 15 ~ value = 15, note = 1 ~ unknown field `note`
         error = [ ~ error = [{ component = "futexes", errors = ["Full"], status = "OVERFLOW" }, ~ status.rs: no function of_futexes
-        error = [ ~ error = [{ component = "outcome", errors = ["Full"], status = "OVERFLOW" }, ~ no arm for `Full`
+        error = [ ~ error = [{ component = "outcome", errors = ["Timeout"], status = "OVERFLOW" }, ~ an error in the place of an outcome
     "#;
     for [from, to, what] in rows(table) {
         let problems = check(&edited(&[(INVENTORY, &from, &to)])).expect_err("the step fails");

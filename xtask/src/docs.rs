@@ -678,6 +678,7 @@ mod tests {
             ("---\noperations\n---\n".to_string(), fields),
             ("---\n- operations\n---\n".to_string(), fields),
             ("---\n# operations\n---\n".to_string(), fields),
+            (feature("--- # a second one\na: b\n"), fields),
         ] {
             let found = problems(&[("docs/features/kernel/a.md", &text)]);
             assert_eq!(found.len(), 1, "{found:?}");

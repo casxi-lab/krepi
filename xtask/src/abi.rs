@@ -349,8 +349,10 @@ fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
     let body = |row: &Outcome| format!("Status :: {}", variant(&row.status));
     let outcomes = inventory.outcome.iter();
     let outcomes = outcomes.map(|row| (pattern(&row.outcome), body(row)));
-    let outcomes = outcomes.chain([killed]);
-    components.entry("outcome").or_default().extend(outcomes);
+    let outcomes = outcomes.chain([killed]).collect();
+    if components.insert("outcome", outcomes).is_some() {
+        return Err(format!("{INVENTORY}: an error in the place of an outcome"));
+    }
     for (_, function) in after(code, "fn") {
         let name = &function[0].0;
         if let Some(component) = name.strip_prefix("of_") {

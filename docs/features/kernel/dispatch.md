@@ -487,9 +487,9 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
 - A thread whose wait a revocation has ended is paused until a step removes its
   capability, and the steps take CPU time of the thread that calls `revoke`. So the
   pause can go on beyond the deadline of the wait: while threads of a higher class
-  run, and without end when the revoker has no budget left, as one that has given
-  all of it to a child during a call that it serves. A `revoke` of a capability
-  above the one under revocation, by another holder, ends the pause too.
+  run, and without end when the revoker has no budget of its own, as one that has
+  given all of it to a child during a call that it serves. A `revoke` of a
+  capability above the one under revocation, by another holder, ends the pause too.
 - One CPU runs.
 - Only the boot of QEMU virt checks the limits of loading. That of the Raspberry
   Pi 5, which has no boot bundle yet, does not (planned); a host test checks the
