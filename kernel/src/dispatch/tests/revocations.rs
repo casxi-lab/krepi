@@ -213,10 +213,10 @@ fn a_receive_through_a_withdrawn_endpoint_takes_no_later_call() {
     assert_eq!([1, 2, 3].map(|slot| bench.rights(0, slot)), [None; 3]);
 }
 
-/// A step that removes four capabilities, at the last three of which a thread is paused,
-/// makes the threads ready in the order of the removals, that of the derivations, and not
-/// in that of the thread slots. When its write set fails, the capabilities and the pauses
-/// stay and no thread is ready.
+/// A step that removes four of five capabilities, at the last three of which a thread is
+/// paused, makes the threads ready in the order of the removals, that of the derivations,
+/// and not in that of the thread slots, and not only once the revocation is complete. When
+/// its write set fails, the capabilities and the pauses stay and no thread is ready.
 #[test]
 fn a_step_wakes_in_the_order_of_its_removals() {
     let (mut bench, _) = Bench::parties::<3>();
@@ -225,6 +225,7 @@ fn a_step_wakes_in_the_order_of_its_removals() {
     for process in [2, 0, 1] {
         bench.grant(4, WAITS, process, 1);
     }
+    bench.makes(7, DERIVE, &[handle(4), WAITS, 6, 0], 7);
     bench.makes(7, YIELD, &[], 0);
     for (process, next) in [(0, 1), (1, 2), (2, 7)] {
         bench.makes(process, WAIT, &[handle(1), 0], next);
@@ -234,8 +235,10 @@ fn a_step_wakes_in_the_order_of_its_removals() {
     bench.load(7, REVOKE, &[handle(4)]);
     bench.keeps(7, 6, |bench| bench.enter_at_fault(svc(0), NOW));
     assert!(bench.ready().is_empty());
-    revokes(&mut bench, 4, true);
-    assert_eq!(bench.ready(), [2, 0, 1]);
+    for complete in [false, true] {
+        revokes(&mut bench, 4, complete);
+        assert_eq!(bench.ready(), [2, 0, 1]);
+    }
 }
 
 /// The last of six capabilities is that of a wait. Its thread, in the slot 6 and of the

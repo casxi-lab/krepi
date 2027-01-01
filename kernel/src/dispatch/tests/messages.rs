@@ -175,12 +175,12 @@ fn a_wait_set_reports_the_queued_call_of_an_endpoint_to_its_bound_thread() {
     bench.grant(4, RECEIVES, server.slot, 1);
     bench.grant(4, SEND, client.slot, 1);
     bench.makes(7, YIELD, &[], 0);
-    assert_eq!(bench.makes(0, WAIT_SET_ADD, &[1, handle(1)], 0), [0; 6]);
+    assert_eq!(bench.makes(0, WAIT_SET_ADD, &[3, handle(1)], 0), [0; 6]);
     bench.makes(0, YIELD, &[], 1);
     bench.makes(1, CALL, &[handle(1), 21, 22, 300, 0, 0], 7);
-    bench.refuses(7, WAIT_SET_ADD, &[1, handle(4)], 1);
+    bench.refuses(7, WAIT_SET_ADD, &[3, handle(4)], 1);
     bench.makes(7, YIELD, &[], 0);
-    let reported = [0, 1 << 1, 0, 0, 0, 0];
+    let reported = [0, 1 << 3, 0, 0, 0, 0];
     for _ in 0..2 {
         assert_eq!(bench.makes(0, WAIT_SET_WAIT, &[300], 0), reported);
     }
