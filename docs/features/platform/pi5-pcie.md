@@ -226,8 +226,9 @@ the Arm architecture manual.
 - **Proofs.** None: the
   [open obligations](../../domains/boot-platform/pcie-rp1/contract.md#open-obligations)
   list the code.
-- **Unverified.** Every failure path on the board; the C1 stepping of the
-  BCM2712.
+- **Unverified.** Every failure path on the board; a second interrupt of a
+  source after its acknowledgement, as each cold boot takes one; the C1
+  stepping of the BCM2712.
 
 ## Limitations
 

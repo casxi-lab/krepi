@@ -215,7 +215,8 @@ RP1 binding, and `rejects_clocks_that_are_no_child_of_rp1`.
   profile.
 - From `src/platform/mod.rs`: all but the error `DeviceSize`. The memory
   plan, its errors and `range` are in the core ([fdt](fdt.md)); `mapping`
-  and `rp1`, the bring-up of the link, come with their components.
+  is in [page_tables](page_tables.md) and `rp1`, the bring-up of the link, in
+  [pcie](pcie.md).
 - From `src/platform/tests.rs`: its other 13 tests, which the core took
   ([fdt](fdt.md)), and the helper `physical`.
 - From `src/fdt/pi5.rs`: all but `check_compatible`, which the core took or

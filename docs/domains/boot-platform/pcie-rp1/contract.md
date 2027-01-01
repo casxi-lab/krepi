@@ -314,10 +314,12 @@ counter stands still. With the caches on such a read takes at least 1 ns.
 ## Check and execute
 
 `add_rp1` and `add_inta` complete every check of the tree and build the new
-list of windows before they replace the old one. `open` writes nothing before
-the baseline holds, `take` nothing before its checks have passed, and `enable`
-nothing before the source is at rest. `bring_up` writes no register before
-the checks of the `Firmware` step have passed. From then on each step checks
+list of windows before they replace the old one. `open` first checks the
+baseline, `take` the capabilities and the sources of RP1, and `enable` that
+its source is at rest. Until then the first two write only `0x9000`, which
+selects RP1 for an access to its configuration space, and `enable` nothing.
+A failure ends in the [containment](#failure). `bring_up` writes no register
+before the `Firmware` step has passed its checks. From then on each step checks
 what it reads as it goes, as the hardware gives no way to check a whole
 bring-up first; its write phase can fail with every error of the step and
 ends in the containment.
@@ -333,7 +335,8 @@ ends in the containment.
 - The containment makes a fixed number of register accesses and at most one
   wait of 100 µs.
 - `take` reads at most 49 capabilities and the registers of the 61 sources.
-  `open`, `close` and an interrupt take a fixed number of accesses.
+  `disable` reads the 61 again. `open`, `enable`, `close` and an interrupt
+  take a fixed number of accesses.
 
 ## Determinism
 

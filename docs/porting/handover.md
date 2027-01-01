@@ -140,8 +140,9 @@ document.
 ## Not carried over
 
 - From `src/board/pi5/kernel/memory.rs`: the comparison with
-  `PI5_DTB_ADDRESS`; the RP1 and SD card resources of the feature
-  profiles, which come with the PCIe link to RP1 and the SD card; the
+  `PI5_DTB_ADDRESS`; the feature profiles that chose the RP1 windows, which
+  `add_rp1` and `add_inta` of [resources](resources.md) add in their place;
+  the resources of the SD card, which come with it; the
   legacy `BootInfo`; and the record `CASXI_PI5_KERNEL_MEMORY`, whose counts
   `CASXI_DTB` partly takes.
 - From `src/board/pi5/boot_memory.rs`: the fixed address `0x20_0000`; the

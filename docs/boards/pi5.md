@@ -225,10 +225,10 @@ cold boots of the default image and the three of `pi5-rp1`:
 
 | Reading | Value | Meaning |
 | --- | --- | --- |
-| Left by the firmware | Inbound window 1 `0x15`, its remap register `0x1`; MSI target `0xfffffffd`; outbound window 0 to bus address `0x8000_0000`; memory window of the bridge `0xbff08000` | Windows that the firmware left set; the baseline closes them all |
+| Left by the firmware | Inbound window 1 `0x15`, the remap registers of inbound windows 0 and 1 `0x1`; MSI target `0xfffffffd`; outbound window 0 to bus address `0x8000_0000`; memory window of the bridge `0xbff08000` | Windows that the firmware left set; the baseline closes them all |
 | `PCIE_STATUS` | `0x0003e0b0` | Bits 7, 5 and 4: a root port, the data link active and the PHY link up |
 | Link status | `0x9042` | Four lanes at 5 GT/s |
-| BARs of RP1 before any write | `0xffffc000`, `0xffc00000`, `0xffff0000`, 0, 0, 0 | No address of the firmware: RP1 is in reset when it hands over |
+| BARs of RP1 before any write to them | `0xffffc000`, `0xffc00000`, `0xffff0000`, 0, 0, 0 | No address of the firmware: RP1 is in reset when the firmware hands over |
 | `CHIP_ID`, `PLATFORM` of RP1 | `0x20001927`, `0x00000002` | The RP1 that the image accepts, an ASIC |
 | Checks of the baseline | 0 failures | Twice in the default image, three times in `pi5-rp1` |
 

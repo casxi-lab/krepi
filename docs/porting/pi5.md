@@ -20,6 +20,7 @@ destination:
 treatment: ported
 features:
   - krepi.platform.pi5-boot
+  - krepi.platform.pi5-pcie
   - krepi.kernel.object-table
 ---
 
@@ -74,8 +75,9 @@ Pi 5 tree is not ported, as below.
 The modules of the library but `object_wiring` have records of their own:
 the UART driver [uart10](uart10.md), the interrupt wiring
 [interrupts](interrupts.md), the resources of the device tree
-[resources](resources.md), the hand-over [handover](handover.md) and the
-checks of the image [self_check](self_check.md). The legacy area
+[resources](resources.md), the hand-over [handover](handover.md), the PCIe
+link [pcie](pcie.md), the interrupts of RP1 [rp1_interrupts](rp1_interrupts.md)
+and the checks of the image [self_check](self_check.md). The legacy area
 `src/board` is ported, as
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)
 classifies it; `src/main.rs`, `src/entry.rs` and `boot/` lie outside the
@@ -238,8 +240,9 @@ of its modules, which their records list.
 ## Not carried over
 
 - From `src/board/pi5/kernel/mod.rs`: the modules `rp1`, `rp1_link` and
-  `rp1_mmio`, which are [pcie](pcie.md), the module `rp1_gpio` and their
-  feature profiles; `topology` and `CPU_PROFILE`, which come with secondary
+  `rp1_mmio`, which are [pcie](pcie.md); `rp1_gpio`, the report of the polled
+  loopback, which krepi does not run; their feature profiles, which are
+  retired; `topology` and `CPU_PROFILE`, which come with secondary
   CPUs, while the new boot wiring of the object table reads the CPU nodes
   with the profile `Pi5` of the fdt contract; the choice of the `cached` or
   `uncached` MMU configuration by feature, as the image always turns the

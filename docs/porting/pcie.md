@@ -77,17 +77,19 @@ classifies them.
   speed and width of the link and that no calibration runs.
 - **Errors.** `Handoff` stands for each refusal of the state of the
   firmware, `Identity` also for the header type, and `Baseline`,
-  `InheritedSystemError` and `SystemError` are new. The errors and blocks of
-  the GPIO and interrupt parts go with them.
+  `InheritedSystemError` and `SystemError` are new. `Block`, `Stage` and
+  `Error` also hold those of [rp1_interrupts](rp1_interrupts.md); `Gpio`, of
+  the polled loopback, is left out.
 - **SErrors.** The pending bit is read before the first step and after each
   one. The prototype did not look at it.
 - **Register accesses.** `DSB SY` with `ISB` follows each access, in place of
   a `DSB SY` before each read and after each write. An access is checked
-  against the size of its window, and RP1 is only read; the prototype also
+  against the size of its window, and `SYSINFO` is only read; the prototype also
   named the offsets of the two resets that may be read or written, which the
   model of the host tests does here. The bound of a wait is
   1,000 reads of the counter and 50 for each microsecond, in place of
-  100,000 and 1,000, since a read takes longer with the caches off. A wait
+  100,000 and 1,000, since a read takes longer with the caches off; with them
+  on, after `open`, it is 1,000 and 1,000. A wait
   is no longer checked to be 1 µs to 100 ms, as each is a constant, nor the
   difference of the counter cut to 56 bits, which it does not reach.
 - **Records** are written as each step ends, in place of one report at the
@@ -110,7 +112,7 @@ configures the PHY first and uses the L1 substates.
 | Legacy tests | Here |
 | --- | --- |
 | `src/platform/rp1/tests.rs`, 2 tests: the registers that are read, and the polarity of each status bit | `ex1_…`, `ex3_…` and `the_records_have_their_forms` of `pcie::tests`, on the longer list |
-| `link/test_io.rs`, the model of the registers | `pcie::tests::model`, without the GPIO, with the rules of an access and of a way to memory as assertions on every access |
+| `link/test_io.rs`, the model of the registers | `pcie::tests::model`, with the interrupt registers and two pads but no other GPIO, with the rules of an access and of a way to memory as assertions on every access |
 | `link/tests.rs`, 13 tests | `pcie::tests`: the sequence, the refused states, the waits, the counter, the lost link, the identities, the windows, the stepping, the bridge that stays in reset and the dropped writes; the sequence is held as one list of writes and waits |
 | `link/mmio/tests.rs`, 10 tests | `pcie::tests`: the BAR sizes and types, the window, the chip, the lost link and the dropped writes; the unrelated command bits, in `ex1_…`; `untrusted_cpu_window_causes_no_io` is a rule of the binding, and that the assigned BARs are aligned and disjoint shows in their constants alone |
 | `link/access_tests.rs`, 4 tests of the baseline: refused types, a failed clearing, inherited window addresses and a dropped write | `pcie::tests::ex2_…`, `a_dropped_write_never_passes_for_the_baseline` and `the_baseline_check_names_what_breaks_it` |
@@ -127,6 +129,7 @@ back, and the forms of the records.
 | The BARs and window addresses are 0 after the bring-up, not those of the firmware | `pcie::tests::ex1_the_link_comes_up_and_leaves_the_baseline` |
 | The root complex is not read while its bridge is in reset | `pcie::tests::ex3_another_state_of_the_firmware_is_refused_without_a_write` |
 | A pending SError ends the bring-up and the boot | `pcie::tests::a_pending_system_error_stops_the_steps` |
+| A refused state of the firmware, or a counter that does not run at 54 MHz, ends the boot, where the prototype went on without RP1 | No test takes the panics of `pcie::device::start` |
 | The failure is written before the containment, and its result after it | `pcie::tests::a_failed_containment_is_reported_and_tries_every_part` |
 | The link comes up with the MMU and the caches off | The entry `pi5-default` on the bench |
 
@@ -142,7 +145,9 @@ back, and the forms of the records.
   `src/platform/rp1/gpio/`; the one with an interrupt is in
   [rp1_interrupts](rp1_interrupts.md).
 - The access rules of a driver at EL0 and its admission,
-  `src/drivers/rp1/` but the baseline: device authority belongs to the
+  `src/drivers/rp1/` but the baseline, the order of the first check and what
+  [rp1_interrupts](rp1_interrupts.md) takes: device authority belongs to the
   devices and DMA domain.
-- The report protocol of the board files and the Python checks of their
-  output: the records and the regression list take their place.
+- The report protocol of the board files, the Python checks of their output
+  and what `docs/rp1.md` says of both and of the builds: the records and the
+  regression list take their place.
