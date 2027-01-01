@@ -92,6 +92,8 @@ fn raw_inputs_of_others_neither_block_nor_are_acknowledged() {
         writes(&model),
         [(0x808, 9), (0x808, 4), (0x808, 4), (0xc08, 9)]
     );
+    let pad = |event: &Event| matches!(event, Event::Write(Block::GpioPads, ..));
+    assert!(!model.events.iter().any(pad));
     assert_eq!(model.records, [Record::Baseline]);
     for stage in [Stage::Open, Stage::Interrupts, Stage::Close] {
         assert!(model.events.contains(&Event::Stage(stage)), "{stage:?}");

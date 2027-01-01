@@ -17,10 +17,10 @@
 //! not look, the registers as they are after the wait, such as with the count
 //! 0 when no interrupt came. The source is stopped, the pins are put back,
 //! `CASXI_CHECK name=rp1-sources` says that no source is enabled, the link
-//! goes back to its baseline and `CASXI_RESUMED` ends the run. A failure
-//! writes the failure record of the link, leaves the outputs of both pins off,
-//! holds RP1 in reset with a record of its own and panics. On the host the
-//! build is an empty program.
+//! goes back to its baseline and `CASXI_RESUMED` ends the run. Every failure
+//! panics; one while the window is open first writes the failure record of the
+//! link, leaves the outputs of both pins off and contains the link, with a
+//! record of its own. On the host the build is an empty program.
 
 #![cfg_attr(all(target_arch = "aarch64", target_os = "none"), no_std, no_main)]
 
