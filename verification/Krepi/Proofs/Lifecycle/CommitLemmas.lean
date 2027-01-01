@@ -26,8 +26,8 @@ object table and in the budget ledger, and then run `State.start`.
   invariants of the ledger with it (`spawn_booked`, `bootRoot_booked`).
 - `started` is the explicit state after `State.start`, which a success gives (`start_ok`), and
   `entered_vm` keeps the invariants of the VM component by the occupation and the takes.
-- `Entered` is the whole step. `Entered.reads` says what did not move, and `Entered.layers` keeps the
-  invariants of the layers below.
+- `Entered` is the whole step. `Entered.reads` says what did not move, and `Entered.layers` keeps
+  the invariants of the layers below.
 - `commit_ok`: a commit that succeeds has made this step after the requeue of the owner.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
