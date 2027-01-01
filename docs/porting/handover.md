@@ -92,17 +92,22 @@ classifies it.
   `address`, `size`, `parse`, `resources`, `tree-pages`, `layout`,
   `kernel-map` or `direct-map`, and what it refused, the `Debug` form of
   the error that the step returned or the refused `x0` or `totalsize`; the
-  [PCIe link](pcie.md) writes it for the step `rp1`. A
+  [PCIe link](pcie.md) writes it for the step `rp1`, and the test build
+  `pi5-rp1` for the step `inta`. A
   static panic message does not name the error, and the legacy steps
   wrote none.
 - **Devices before the MMU.** `wire` calls a closure of its caller between
   the resources and the kernel tables, for a device that the image brings up
   with the MMU off: the [PCIe link](pcie.md) of the default image. The
-  prototype brought it up after the MMU was on.
+  prototype brought it up after the MMU was on. The closure returns the
+  windows, at most `DEVICE_WINDOWS`, that the lower kernel set maps besides
+  those of UART10 and the GIC-400: none for the default image, eight for
+  `pi5-rp1`.
 - **Checks.** `wire` asserts that the MMU is off (`MMU must be off`) and
   returns `Wired`, with the span of the tree, the link symbols, the
-  physical address size, the range that it invalidated and the resources,
-  which the image writes in its records and checks.
+  physical address size, the range that it invalidated, the resources and the
+  `Counts` of the plan of the direct map, which the image writes in its
+  records and checks.
 - **Annotations.** The module documentation names the feature with
   `//! Feature: krepi.platform.pi5-boot`.
 

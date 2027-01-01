@@ -313,8 +313,10 @@ counter stands still. With the caches on such a read takes at least 1 ns.
 
 ## Check and execute
 
-`add_rp1` completes every check of the tree and builds the new list of
-windows before it replaces the old one. `bring_up` writes no register before
+`add_rp1` and `add_inta` complete every check of the tree and build the new
+list of windows before they replace the old one. `open` writes nothing before
+the baseline holds, `take` nothing before its checks have passed, and `enable`
+nothing before the source is at rest. `bring_up` writes no register before
 the checks of the `Firmware` step have passed. From then on each step checks
 what it reads as it goes, as the hardware gives no way to check a whole
 bring-up first; its write phase can fail with every error of the step and
@@ -322,8 +324,8 @@ ends in the containment.
 
 ## Work bounds
 
-- `add_rp1` walks the tree a fixed number of times and reads at most 16
-  windows of a `ranges`.
+- `add_rp1` and `add_inta` walk the tree a fixed number of times and read at
+  most 16 windows of a `ranges`.
 - `bring_up` makes a fixed number of register accesses besides the polls of
   the table of the [steps](#steps), whose waits are at most 210 ms in all on
   a running counter. A counter that stands still ends the first wait that
@@ -331,7 +333,7 @@ ends in the containment.
 - The containment makes a fixed number of register accesses and at most one
   wait of 100 µs.
 - `take` reads at most 49 capabilities and the registers of the 61 sources.
-  An interrupt takes a fixed number of accesses.
+  `open`, `close` and an interrupt take a fixed number of accesses.
 
 ## Determinism
 
@@ -362,8 +364,9 @@ which no record shows.
 - The interrupts run on the same model, with the Ethernet source raised all
   the while: what is delivered, that no write names a source of another
   owner, each source enabled or under test, message interrupts on, a list of
-  capabilities of another form, a source that does not stop, and no access
-  after the link is lost.
+  capabilities of another form, a source that does not stop, a write that
+  does not hold, no access after the link is lost, and a failure that is
+  recorded before the owner of the window quiets RP1.
 - The binding is tested on the vectors of the fdt contract and on trees
   that change one property at a time.
 - The board shows what no model can: that the hardware does what the

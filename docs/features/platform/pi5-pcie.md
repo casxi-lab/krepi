@@ -1,7 +1,7 @@
 ---
 id: krepi.platform.pi5-pcie
 title: PCIe link to RP1
-status: partial
+status: implemented
 modules:
   - kernel/arch/src/cpu.rs
   - kernel/arch/src/gic.rs
@@ -90,7 +90,8 @@ component states the rules; in short:
   reset, no bus access enabled. Anything else is refused before a write.
 - **Failure.** After a failure RP1 is held in reset with its windows closed
   and the boot goes on without it. When that cannot be shown, or when the
-  firmware left another state, the image panics.
+  firmware left another state, the image panics. The test build `pi5-rp1`,
+  which needs RP1, panics after every failure.
 - **Bounds.** Every wait is bounded, at most 210 ms in all on a running
   counter. A bus transaction that never completes stops the CPU; the last
   `CASXI_PCIE_STAGE` names the step.
@@ -210,14 +211,23 @@ the Arm architecture manual.
 - **QEMU.** None: QEMU virt has no RP1.
 - **Board.** The entry `pi5-default` requires the records of the link, the
   baseline and RP1 in each of its ten cold boots and records their values;
-  `pi5-rp1` requires one interrupt of source 0 in each of three.
-  No run of it with the link is recorded yet, which is why the status is
-  `partial`.
+  `pi5-rp1` requires one interrupt of source 0 in each of three. A run of
+  both entries on the images of the CI run 53073568175 of commit
+  `95fa897f3cddf3c0ef596c2a01902e48f72035ab`, `krepi-pi5` with the SHA-256
+  `38fe31df291162ebd7ec3b69e5dc59bebc94a359e7fafa9a8ec6b72fe6ba8b78` and
+  `pi5-rp1` with
+  `17a1501305a123e4e64368256007ab0cd20b5ec93cb0846b60458f99b79d2c7d`,
+  passed with the firmware of row 2 of the registry: `pi5-default` in ten
+  cold boots of ten and `pi5-rp1` in three of three. Its receipt is kept in
+  the private bench instance at commit
+  `483dc296e658d6139d893497dfe1c408cecf6deb`, `receipt.json` with the
+  SHA-256 `c8906c4ebd19db25377fa9edcf50528aab3be9a2b96272e002a363a875d5133d`.
+  The [board note](../../boards/pi5.md#pcie-link-and-rp1) gives the values.
 - **Proofs.** None: the
   [open obligations](../../domains/boot-platform/pcie-rp1/contract.md#open-obligations)
   list the code.
-- **Unverified.** The behaviour on the board, until a run is recorded; every
-  failure path on the board; the C1 stepping of the BCM2712.
+- **Unverified.** Every failure path on the board; the C1 stepping of the
+  BCM2712.
 
 ## Limitations
 

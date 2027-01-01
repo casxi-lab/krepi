@@ -53,8 +53,9 @@ both records with these values and reach `CASXI_READY`.
 - **Evidence.** The host tests hold the writes of the steps against their
   list on a model of the registers. The entry `pi5-default` of the
   [regression list](../../../../hil/regression.toml) requires both records in
-  each of its ten cold boots; no board run of it is recorded yet. The host
-  tests do not show that the hardware trains.
+  each of its ten cold boots, and the
+  [feature](../../../features/platform/pi5-pcie.md#verification) cites a run
+  that passed. The host tests do not show that the hardware trains.
 
 ### PCI-R02
 
@@ -80,7 +81,7 @@ each cold boot of the board writes the two check records.
 - **Evidence.** The host tests of `kernel/boards/pi5/src/pcie/tests.rs`; the
   markers of `pi5-default` for the board, as for PCI-R01. RP1 is in reset
   when the firmware hands over. Once released, its first three BARs read
-  `0xffffc000`, `0xffc00000` and `0xffff0000` on the prototype's board, not 0
+  `0xffffc000`, `0xffc00000` and `0xffff0000` on the board, not 0
   and not addresses of the firmware: the refusal of such an address is shown
   on the model only.
 
@@ -153,7 +154,8 @@ source 0 alone, then `CASXI_CHECK name=rp1-sources` with 0 failures.
 - **Proof path.** None, as for PCI-R01.
 - **Evidence.** The host tests of
   `kernel/boards/pi5/src/rp1_interrupts/tests.rs`; the entry `pi5-rp1` of the
-  regression list, of which no board run is recorded yet.
+  regression list, which passed in the run that PCI-R01 refers to. The
+  Ethernet source was raised in it and was not delivered.
 
 ## Liveness, time and performance
 

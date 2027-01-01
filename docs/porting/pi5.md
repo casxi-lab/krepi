@@ -237,9 +237,9 @@ of its modules, which their records list.
 
 ## Not carried over
 
-- From `src/board/pi5/kernel/mod.rs`: the modules `rp1`, `rp1_gpio`,
-  `rp1_link` and `rp1_mmio` and their feature profiles, which come with the
-  PCIe link to RP1; `topology` and `CPU_PROFILE`, which come with secondary
+- From `src/board/pi5/kernel/mod.rs`: the modules `rp1`, `rp1_link` and
+  `rp1_mmio`, which are [pcie](pcie.md), the module `rp1_gpio` and their
+  feature profiles; `topology` and `CPU_PROFILE`, which come with secondary
   CPUs, while the new boot wiring of the object table reads the CPU nodes
   with the profile `Pi5` of the fdt contract; the choice of the `cached` or
   `uncached` MMU configuration by feature, as the image always turns the
