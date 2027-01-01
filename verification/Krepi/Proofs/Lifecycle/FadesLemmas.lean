@@ -355,6 +355,12 @@ theorem fades_record (s : State) (i : Nat) {f : Record → Record}
   fades_of_sheds (acts_modifyRecord s i hf) (Sheds.refl _) ⟨rfl, rfl, rfl, rfl⟩ ⟨rfl, rfl⟩
     (fun _ => .inl rfl) ha
 
+/-- The same write keeps the state `Synced` when no thread that waits has lost its process. -/
+theorem synced_record (h : Synced s) {f : Record → Record}
+    (ha : ∀ x, (s.waits.waitAt x).kind ≠ .none → (s.modifyRecord i f).schedulable x = true) :
+    Synced (s.modifyRecord i f) :=
+  ⟨h.table, h.sizes, h.calls, h.live, h.waits, h.aligned, h.owned, h.pools, h.ledger, ha⟩
+
 private theorem loan (h : Synced s) {x v : Nat} (hv : s.ledger.lentAt x = some v) :
     (s.ipc.replyAt v).serving = some x := by
   obtain ⟨-, -, -, -, -, -, hS, hL, -⟩ := h.calls.2
@@ -639,8 +645,8 @@ theorem keeps_step {f : Record → Record} (hs : s.Holds) (ho : s.occupied .proc
     (congrArg (fun x : State => x.generationAt q k) hF :)
   have n := Acts.nine A hs (fun _ => hr ▸ matched)
     (by rw [hr]; simp only [hg]; exact watches) (by rw [hr]; exact root)
-    (ActsLemmas.Acts.spacesMatch A k9 (congrArg State.asids hF :) (congrArg State.addressSpaces hF :)
-      fun _ => by rw [hr]; omega) (fun j _ => by rw [sp])
+    (ActsLemmas.Acts.spacesMatch A k9 (congrArg State.asids hF :)
+      (congrArg State.addressSpaces hF :) fun _ => by rw [hr]; omega) (fun j _ => by rw [sp])
     (fun _ => by
       rw [sp, hr]
       refine ⟨(k10 i hi ho).1.trans (decide_eq_decide.2 (by omega)), fun e => ?_⟩
