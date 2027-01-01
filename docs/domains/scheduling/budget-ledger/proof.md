@@ -516,8 +516,7 @@ beside other fields of the same record.
   composing components compose the entries as its transitions do is the
   proof of sequential composition
   ([unclosed dependencies](#unclosed-dependencies)). The specifications of
-  the creation, lifecycle, IPC and dispatch components align with it, that
-  of the lifecycle component by planned statements; until that proof, that
+  the creation, lifecycle, IPC and dispatch components align with it; that
   the kernel admits only a new thread with no record, releases a thread
   only to its creator after its children, delivers only from a lender that
   has lent nothing and withdraws every loan downstream of a thread before

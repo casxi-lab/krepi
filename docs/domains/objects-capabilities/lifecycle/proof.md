@@ -24,13 +24,12 @@ The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it composes and its specification tests, 162
 in all, are registered in
 [`verification/statements.json`](../../../../verification/statements.json) as
-planned: each is stated and its proof is not written. Their theorems are to be
-in the seven modules below
+proved, with their theorems in seven modules below
 [`verification/Krepi/Proofs/Lifecycle/`](../../../../verification/Krepi/Proofs/Lifecycle/)
 ([statements and proofs](../../../formal-verification.md#statements-and-proofs)),
-and [Statements of the specification](#statements-of-the-specification) plans
-them module by module. They are not obligations of the target: its refinement
-theorems take the invariants that they need as hypotheses
+and [Statements of the specification](#statements-of-the-specification)
+describes them module by module. They are not obligations of the target: its
+refinement theorems take the invariants that they need as hypotheses
 ([premises](#premises)).
 
 ## Targets
@@ -273,31 +272,31 @@ Estimates for the budget:
   `destroy_step` and `kill`, which reach the most, in a part of their own,
   `acknowledge` with them, and the other seven in another.
 - The lane `lifecycle` holds the modules of the component, 25 modules of the
-  statement side, of about 8,850 lines, and the seven proof modules, with the
-  budget of 2,400 s. Its modules import the specifications of the capabilities,
-  budget-ledger, IPC, waits, VM and creation components, with their objects and
-  context parts, the statement modules of the creation, budget-ledger, VM and
-  waits components and the composition of the IPC component, and the builder of
-  the tests of the objects component. The replay of the 244 cases of the vector
-  file is a separate run of `cargo xtask formal vectors`, once the contract
-  names it beside the file.
+  statement side, of about 8,850 lines, and its 63 proof modules, with the
+  budget of 2,400 s. Its proof modules import lemma modules of the objects,
+  capabilities, budget-ledger, IPC, waits, VM and creation proofs. Its modules
+  import the specifications of the capabilities, budget-ledger, IPC, waits, VM
+  and creation components, with their objects and context parts, the statement
+  modules of the creation, budget-ledger, VM and waits components and the
+  composition of the IPC component, and the builder of the tests of the objects
+  component. The replay of the 244 cases of the vector file is a separate run
+  of `cargo xtask formal vectors`, once the contract names it beside the file.
 
 ### Statements of the specification
 
-The 162 statements are to be proved in the lane, apart from the target. No
-proof module is to import one that holds a registered theorem; what several of
-them share goes into `*Lemmas` modules beside them. The column says how each
-module is planned; none of it is written.
+The 162 statements are proved in the lane, apart from the target. No proof
+module imports one that holds a registered theorem; what several of them share
+is in `*Lemmas` modules beside them.
 
-| Module | Statements | Plan |
+| Module | Statements | Proof |
 | --- | ---: | --- |
-| `Invariants` | 121 | Planned: one lemma for each entry on the fields that it writes, and one for each function of the IPC and waits components that the entries call, on both copies of a wait record. The entries that write one record alone, `acknowledge` in 6a and 6b and `watch` of an alive target, then keep most of the twelve at once. What remains is phase 0 for `ThreadsRemoved`, from the premise on the queues and the records; the steps of the phases 1 to 6 for `Swept`, one phase at a time; the creation and the reap for the links and for `ThreadsPaired`; and `LayersHold`, from the preservation of the four layers, whose statements are proved. The steps of other components follow from the requirements on them, clause by clause, and `ReachableHolds` by induction |
-| `Errors` | 1 | Planned: entry by entry, the checks in their order against the rows of the table, one check at a time; and then that the rest of an entry gives no error, from the invariants, and for the five entries that end waits from `State.PartsHold` |
-| `Properties` | 7 | Planned: from the same lemmas on what an entry writes. `FirstCauseDecides` and `DeathSignalledOnce` read the record of the process through phase 0; `ReapAtDead` takes its sums from the steps of the ledger and of the quota records; `ReclaimInOrder` and `WritesWithin` go phase by phase, `WritesWithin` with a lemma for each of the parts that it names, which waits may end, with which outcome, and what stays of a queue; `ChildrenInOrder` is an induction on the descent; and `DestructionCompletes` one on the steps left, whose fall each phase shows |
-| `Align` | 7 | Planned: by unfolding each entry into the transactions of the objects and budget-ledger layers that it calls. The forms of phase 0 are a case split on the state of the thread, with the charge of the dispatch, and those of a step on its phase |
-| `AlignParts` | 2 | Planned: `HomesMatchPools` from `ThreadsPaired` and the reap; `PartsKeepCaps` function by function, each of which leaves the capabilities by its definition |
-| `AlignCreation` | 2 | Planned: `InitMatchesCreation` by unfolding the commit and the boot of both components, field by field; `IsAliveMatchesCreation` from the abstraction of the records |
-| `Stp` | 22 | Planned: closed terms, evaluated by decisions of the kernel (`decide +kernel`). The runs that make a whole destruction are to be cut at literal states between two calls, each checked by a decision of its own, where one decision exceeds the default `maxHeartbeats` |
+| `Invariants` | 121 | One relation says what a step leaves: one record, the owners, the threads and the links, while waits, calls and loans only end. The twelve follow from it at once for each entry that is such a step; nine of them need no premise on the parts. The phases of a destruction are proved one at a time and put together for `kill` and `destroy_step`. What is more than that is the release on which no thread waits, in phase 5, for `Swept`; the creation and the reap, for the links and for `ThreadsPaired`; and the preservation of the four layers, from the proofs of their components, for `LayersHold`. The steps of other components follow from the requirements on them, clause by clause, and `ReachableHolds` by induction |
+| `Errors` | 1 | Entry by entry: the checks in their order against the rows of the table, one check at a time; and that the rest of an entry gives no error, from the invariants, and for the steps of a destruction from `State.PartsHold` |
+| `Properties` | 7 | `FirstCauseDecides` reads the record of the process through phase 0, and `DeathSignalledOnce` compares an end with the end of the same process without registrations; `ReapAtDead` takes its sums from the steps of the ledger and of the quota records; `ReclaimInOrder` and `WritesWithin` go phase by phase, `WritesWithin` with a lemma for each of the parts that it names; `ChildrenInOrder` follows from the links that a step keeps and from the descent; and `DestructionCompletes` is an induction on the steps left, whose fall each phase shows |
+| `Align` | 7 | By unfolding each entry into the transactions of the objects and budget-ledger layers that it calls, with a case split on the process that a step reaches and on its phase. The deletions of a batch in phase 5 are single steps, which commute |
+| `AlignParts` | 2 | `HomesMatchPools` from `ThreadsPaired` and the release; `PartsKeepCaps` function by function, each of which leaves the capabilities by its definition |
+| `AlignCreation` | 2 | `InitMatchesCreation` by unfolding the commit and the boot of both components, field by field; `IsAliveMatchesCreation` from the abstraction of the records |
+| `Stp` | 22 | Closed terms: one decision of the kernel (`decide +kernel`) evaluates each test, without a raised heartbeat limit |
 
 The 58 witnesses of the specification are proved already, in the specification
 ([witnesses](specification.md#witnesses)).
