@@ -1,8 +1,11 @@
 module
 
 public import Krepi.SpecProperties.Lifecycle.Align
+import Krepi.Proofs.Lifecycle.DestroyProjectLemmas
+import Krepi.Proofs.Lifecycle.LedgerProjectLemmas
 import Krepi.Proofs.Lifecycle.ReapStatementLemmas
 import Krepi.Proofs.Lifecycle.ResetLemmas
+import Krepi.Proofs.Lifecycle.TableCreditLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -32,8 +35,8 @@ public theorem reapProjects : ReapProjects := fun _ _ _ _ _ hs hp h =>
   ⟨p, hr.lookup, ReapStatementLemmas.reap_projects hr⟩
 
 /-- Proves `DestroyStepProjects`. -/
-public theorem destroyStepProjects : DestroyStepProjects := by
-  sorry
+public theorem destroyStepProjects : DestroyStepProjects :=
+  DestroyProjectLemmas.destroyStep_projects TableCreditLemmas.table_credits
 
 /-- Proves `AcknowledgeProjects`. -/
 public theorem acknowledgeProjects : AcknowledgeProjects := fun _ _ _ _ hs h =>
@@ -41,8 +44,8 @@ public theorem acknowledgeProjects : AcknowledgeProjects := fun _ _ _ _ hs h =>
   ResetLemmas.acknowledge_kernel hs ho ha
 
 /-- Proves `OthersProject`. -/
-public theorem othersProject : OthersProject := by
-  sorry
+public theorem othersProject : OthersProject :=
+  LedgerProjectLemmas.others_project
 
 /-- Proves `ReapProjectsLedger`. -/
 public theorem reapProjectsLedger : ReapProjectsLedger := fun _ _ _ _ _ hs hp h =>
@@ -52,11 +55,11 @@ public theorem reapProjectsLedger : ReapProjectsLedger := fun _ _ _ _ _ hs hp h 
     ReapStatementLemmas.reap_projectsLedger hs hp.1 hr⟩
 
 /-- Proves `LeaveProjectsLedger`. -/
-public theorem leaveProjectsLedger : LeaveProjectsLedger := by
-  sorry
+public theorem leaveProjectsLedger : LeaveProjectsLedger :=
+  LedgerProjectLemmas.leave_projectsLedger
 
 /-- Proves `DestroyStepProjectsLedger`. -/
-public theorem destroyStepProjectsLedger : DestroyStepProjectsLedger := by
-  sorry
+public theorem destroyStepProjectsLedger : DestroyStepProjectsLedger :=
+  LedgerProjectLemmas.destroyStep_projectsLedger
 
 end Krepi.Proofs.Lifecycle.Align

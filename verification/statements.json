@@ -9738,7 +9738,7 @@
       "name": "Krepi.SpecProperties.Lifecycle.DestroyStepProjects",
       "theorem": "Krepi.Proofs.Lifecycle.Align.destroyStepProjects",
       "module": "Krepi.Proofs.Lifecycle.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.AcknowledgeProjects",
@@ -9750,7 +9750,7 @@
       "name": "Krepi.SpecProperties.Lifecycle.OthersProject",
       "theorem": "Krepi.Proofs.Lifecycle.Align.othersProject",
       "module": "Krepi.Proofs.Lifecycle.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.ReapProjectsLedger",
@@ -9762,13 +9762,13 @@
       "name": "Krepi.SpecProperties.Lifecycle.LeaveProjectsLedger",
       "theorem": "Krepi.Proofs.Lifecycle.Align.leaveProjectsLedger",
       "module": "Krepi.Proofs.Lifecycle.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.DestroyStepProjectsLedger",
       "theorem": "Krepi.Proofs.Lifecycle.Align.destroyStepProjectsLedger",
       "module": "Krepi.Proofs.Lifecycle.Align",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.HomesMatchPools",
