@@ -28,7 +28,7 @@ namespace Krepi.Proofs.Lifecycle.WritesDrainLemmas
 open Krepi.Spec
 open Krepi.Spec.Lifecycle
 open Krepi.SpecProperties.Lifecycle (mayEnd stepWithin threadWithin endsWithin queuesWithin
-  ownWithin sameSpace)
+  ownWithin sameSpace cursorOf)
 open Krepi.Proofs.Lifecycle.RelationLemmas Krepi.Proofs.Lifecycle.FrameLemmas
 open Krepi.Proofs.Lifecycle.EntryLemmas Krepi.Proofs.Lifecycle.KernelLemmas
 open Krepi.Proofs.Lifecycle.AcknowledgeLemmas Krepi.Proofs.Lifecycle.EndsLemmas
@@ -42,8 +42,9 @@ variable {s s' a b : State} {l : List Ending} {i : Nat} {now : UInt64} {p q : Pr
 
 /-- **Releases of endpoints and notifications on which nothing waits** keep the components in step,
 and every queue and every receiver as it was. -/
-theorem queues_released (S : Synced a) (h : Released a b) (T : b.caps.tables = a.caps.tables)
-    (hw : b.table.WellFormed)
+theorem queues_released (S : Synced a) (h : Released a b) (hw : b.table.WellFormed)
+    (T : ∀ q j e, b.caps.state.entry? q j = some e →
+      ∃ x, a.caps.state.entry? q j = some x ∧ Left x e)
     (he : ∀ k, releasedAt a.table b.table .endpoint k = true →
       ∀ x, a.ipc.InFlight x → (a.ipc.waitAt x).source.slot.toNat ≠ k)
     (hn : ∀ k, releasedAt a.table b.table .notification k = true →
@@ -56,9 +57,7 @@ theorem queues_released (S : Synced a) (h : Released a b) (T : b.caps.tables = a
     ⟨hn k hk x, fun y => hn k hk x (waiters_mem_queuesOf.2 (.inl (direct_mem_queuesOf.1 y)))⟩
   have hcap : ∀ q, (a.putCaps c).table.capacity q = a.table.capacity q := fun q =>
     congrArg (·.capacity q) h.sheds.caps
-  refine ⟨synced_putCaps S hw (h.sheds.roles rfl) (fun q j e x => ⟨e,
-      (congrArg (fun t => (t.getD q [])[j]?) T).symm.trans x,
-      .inl ⟨Capabilities.RemoveLemmas.keep_refl e, .inl rfl⟩⟩) he hn',
+  refine ⟨synced_putCaps S hw (h.sheds.roles rfl) T he hn',
     Waits.WaitQueueLemmas.queue_congr (hcap .thread) (funext fun q => ?_) rfl, fun k => ?_⟩
   · have hq := Waits.WaitQueueLemmas.chained_of_settled S.waits.1
       (Waits.WaitQueueLemmas.holds_iff.1 S.waits.2).1
@@ -111,23 +110,44 @@ def WaitsWithin (s s' : State) (i : Nat) : Prop :=
     ∀ u < s.table.capacity .thread, s.homeAt u ≠ some (s.processRef i) →
       threadWithin s s' u ∧ endsWithin s s' i u
 
-/-- **Ends of waits that the phase allows**, each with `PeerClosed`, for a process that is dying. -/
-theorem waits_of_ends (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process i = true)
-    (hd : (s.recordAt i).state = .dying) (h0 : (s.recordAt i).stage ≠ 0) (S : Synced a)
-    (E : Ends s a l) (h : ∀ e ∈ l, e.woken = true ∧ mayEnd s i e.thread = true ∧
-      ((s.waits.waitAt e.thread).kind ≠ .waitSet → e.results = some (.only .peerClosed))) :
-    WaitsWithin s a i := by
-  refine ⟨Ends.queuesWithin (synced_of_holds hs hp) S E, fun t ht => ?_, fun u _ _ =>
-    ⟨Ends.threadWithin E rfl rfl S.aligned (fun e he _ => (h e he).1) fun _ _ _ g => by
-        rw [(Ends.reads E).1]; exact g,
-      Ends.endsWithin E rfl rfl (fun e he hx => hx ▸ (h e he).2.1) fun e he hx _ _ hk =>
-        (h e he).2.2 (hx ▸ hk)⟩⟩
+/-- The thread of a process that is dying has no wait and no pause. -/
+theorem own_idle (hs : s.Holds) (ho : s.occupied .process i = true)
+    (hd : (s.recordAt i).state = .dying) {t : Nat} (ht : s.threadOf (s.processRef i) = some t) :
+    (s.waits.waitAt t).kind = .none ∧ (s.waits.waitAt t).pause = none := by
   obtain ⟨-, hh⟩ := threadOf_some ht
   have hr := hs.2.2.2.2.2.1 t (homeAt_lt hs.1 hh) _ (Option.mem_def.2 hh) (by
     simp [State.alive, State.processRef, refAt_slot (occupied_lt ho), hd])
-  simp only [State.removed, Bool.and_eq_true, beq_iff_eq] at hr
+  simp only [State.removed, Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] at hr
+  exact ⟨hr.1.1.1.1.1.2, hr.1.1.1.1.2⟩
+
+/-- **Ends of waits that the phase allows**, each with `PeerClosed`, for a process that is dying,
+after releases that keep the queues and every capability that a pause of another process names. -/
+theorem waits_of_ends (hs : s.Holds) (ho : s.occupied .process i = true)
+    (hd : (s.recordAt i).state = .dying) (h0 : (s.recordAt i).stage ≠ 0) (R : Released s b)
+    (Sb : Synced b) (hq : b.waits.queue = s.waits.queue)
+    (hc : ∀ k, b.ipc.queue k = s.ipc.queue k ∧
+      (b.ipc.endpointAt k).receiver = (s.ipc.endpointAt k).receiver)
+    (live : ∀ u, s.homeAt u ≠ some (s.processRef i) → ∀ e ∈ (s.waits.waitAt u).pause,
+      (s.homeAt u).any (fun p => p.slot == e.process && p.generation == e.epoch) = true →
+        s.caps.state.live e = true → b.caps.state.live e = true) (S : Synced a)
+    (E : Ends b a l) (h : ∀ e ∈ l, e.woken = true ∧ mayEnd s i e.thread = true ∧
+      ((s.waits.waitAt e.thread).kind ≠ .waitSet → e.results = some (.only .peerClosed))) :
+    WaitsWithin s a i := by
+  obtain ⟨c, rfl⟩ : ∃ c, b = s.putCaps c := ⟨_, R.state⟩
+  have hcap : ∀ q, (s.putCaps c).table.capacity q = s.table.capacity q := fun q =>
+    congrArg (·.capacity q) R.sheds.caps
+  obtain ⟨q1, q2, q3, q4⟩ := Ends.queuesWithin Sb S E
+  refine ⟨⟨q1.trans (by rw [hq]; rfl), fun k hk => ?_, fun k hk => ?_, q4⟩, fun t ht => ?_,
+    fun u _ hu => ⟨Ends.threadWithin E rfl rfl S.aligned (fun e he _ => (h e he).1)
+      fun e he hm g => by rw [(Ends.reads E).1]; exact live u hu e he hm g,
+      Ends.endsWithin E rfl rfl (fun e he hx => hx ▸ (h e he).2.1) fun e he hx _ _ hk =>
+        (h e he).2.2 (hx ▸ hk)⟩⟩
+  · obtain ⟨g1, g2⟩ := q2 k (by rw [hcap]; exact hk)
+    exact ⟨g1.trans (by rw [hq]; rfl), g2.trans (by rw [hq]; rfl)⟩
+  · obtain ⟨g1, g2⟩ := q3 k (by rw [hcap]; exact hk)
+    exact ⟨g1.trans (by rw [(hc k).1]; rfl), g2.trans (by rw [(hc k).2]; rfl)⟩
   have K := (Ends.slot E t).resolve_right fun ⟨_, _, hx, K⟩ =>
-    K.pending.1 (hx ▸ hr.1.1.1.1.1.2)
+    K.pending.1 (hx ▸ (own_idle hs ho hd ht).1)
   unfold ownWithin
   exact ⟨(congrArg (fun r : Waits.WaitRecord => { r with
       kind := (s.waits.waitAt t).kind, pause := (s.waits.waitAt t).pause
@@ -168,9 +188,9 @@ theorem WaitsWithin.released (h : WaitsWithin s a i) (R : Released a b)
 
 /-! ## The write sets -/
 
-/-- `stepWithin` of a step that is not the end of phase 0, a step of phase 5 or a release of the
-process, from its clauses. -/
-private theorem within_of (hg : (s.recordAt i).stage ∉ [0, 5, 11])
+/-- `stepWithin` of a step that is not the end of phase 0 or a release of the process, from its
+clauses. -/
+theorem within_of (hg : (s.recordAt i).stage ∉ [0, 11])
     (F : { s' with
       caps := s.caps, ledger := s.ledger, endpoints := s.endpoints, threads := s.threads
       dispatch := s.dispatch, notifications := s.notifications, waiting := s.waiting
@@ -184,7 +204,9 @@ private theorem within_of (hg : (s.recordAt i).stage ∉ [0, 5, 11])
           | [] => .new
           | f :: _ => { (s.spaceAt i).head with cursor := some (.revoke f.frame 64) } }))
     (asids : (s.recordAt i).stage ≠ 9 → s'.asids = s.asids)
-    (tables : s'.caps.tables = s.caps.tables)
+    (tables : (s.recordAt i).stage ≠ 5 → s'.caps.tables = s.caps.tables)
+    (five : (s.recordAt i).stage = 5 → (s.caps.state.teardownStep (s.processRef i)
+      (UInt64.ofNat (cursorOf (s.recordAt i) 5))).map (·.1.tables) = .ok s'.caps.tables)
     (caps : (s.recordAt i).stage ∉ [2, 4, 5] → s'.caps = s.caps)
     (gone : ∀ k, s.occupied .endpoint k = true → s'.occupied .endpoint k = false →
       s'.ipc.endpointAt k = .cleared)
@@ -195,13 +217,13 @@ private theorem within_of (hg : (s.recordAt i).stage ∉ [0, 5, 11])
       s'.notifications = s.notifications ∧ s'.deadlines = s.deadlines)
     (waits : WaitsWithin s s' i) : stepWithin s s' i := by
   simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hg
-  exact ⟨⟨(congrArg State.config F :), (congrArg State.bounds F :)⟩, (ite_eq_right hg.2.2).mpr
+  exact ⟨⟨(congrArg State.config F :), (congrArg State.bounds F :)⟩, (ite_eq_right hg.2).mpr
     ⟨fun j hj => ⟨(others j hj).1, (others j hj).2.1,
         (congrArg (fun x : State => x.pool.chainAt j) F :), (others j hj).2.2,
         (congrArg (fun x : State => x.staged.getD j false) F :)⟩,
       (congrArg State.homes F :), (congrArg State.staged F :), (congrArg State.contents F :),
-      (congrArg State.pool F :), space.1, space.2, asids, fun _ => tables,
-      fun e => absurd e hg.2.1, caps, fun k _ => gone k, fun k _ => bound k, waits.1, still,
+      (congrArg State.pool F :), space.1, space.2, asids, tables,
+      fun e => by rw [e]; exact five e, caps, fun k _ => gone k, fun k _ => bound k, waits.1, still,
       waits.2⟩⟩
 
 private theorem stage_bounds (p : Progress) : 1 ≤ p.stage ∧ p.stage ≤ 10 := by
@@ -218,7 +240,9 @@ theorem drain_within (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process
   obtain ⟨l, S, E, hl, he, hn, -⟩ := R.parts hp
   have hc : a.caps = s.caps := (Ends.reads E).1
   have T : b.caps.tables = a.caps.tables := R.tables.trans (congrArg (·.tables) hc).symm
-  obtain ⟨Sb, Q, C⟩ := queues_released S R.released T R.layers.2.1.1.1 he hn
+  obtain ⟨Sb, Q, C⟩ := queues_released S R.released R.layers.2.1.1.1 (fun q j e x => ⟨e,
+    (congrArg (fun t => (t.getD q [])[j]?) T).symm.trans x,
+    .inl ⟨Capabilities.RemoveLemmas.keep_refl e, .inl rfl⟩⟩) he hn
   let view : State → State := fun x => { x with
     caps := s.caps, ledger := s.ledger, endpoints := s.endpoints, threads := s.threads
     dispatch := s.dispatch, notifications := s.notifications, waiting := s.waiting
@@ -228,7 +252,8 @@ theorem drain_within (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process
   have slot := fun k => (congrArg (fun x : State => x.ipc.endpointAt k) R.released.state).trans
     (putCaps_objects a b.caps k).1
   have W : WaitsWithin s b i :=
-    (waits_of_ends hs hp ho hd (by omega) S E hl).released R.released T Sb Q C
+    (waits_of_ends hs ho hd (by omega) (.refl s) (synced_of_holds hs hp) rfl
+      (fun _ => ⟨rfl, rfl⟩) (fun _ _ _ _ _ => id) S E hl).released R.released T Sb Q C
   refine within_of (by simp only [hg, List.mem_cons, List.not_mem_nil, or_false]; omega)
     (congrArg (fun x : State => { x with
       processes := s.processes, spaces := s.spaces, asids := s.asids
@@ -237,8 +262,8 @@ theorem drain_within (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process
         (congrArg (State.spaceAt · j) F :),
         (congrArg (fun x : State => x.addressSpaces.getD j none) F :)⟩)
     ⟨fun _ => (congrArg (State.spaceAt · i) F :), fun e => by omega⟩
-    (fun _ => (congrArg State.asids F :)) R.tables (fun e => ?_) (fun k o o' => ?_)
-    (fun k o => ?_) (fun e => ?_) W
+    (fun _ => (congrArg State.asids F :)) (fun _ => R.tables) (fun e => by omega)
+    (fun e => ?_) (fun k o o' => ?_) (fun k o => ?_) (fun e => ?_) W
   · simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at e
     rcases (by omega : (s.recordAt i).stage = 1 ∨ (s.recordAt i).stage = 3) with e | e
     · exact (congrArg State.caps (R.still.1 e) :)
@@ -262,7 +287,8 @@ theorem late_within (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process 
   have hd := dying_of_progress hs.2.1 ho hq
   have hg := stage_eq hd hq
   have S := synced_of_holds hs hp
-  have W : WaitsWithin s s i := waits_of_ends hs hp ho hd (by omega) S
+  have W : WaitsWithin s s i := waits_of_ends hs ho hd (by omega) (.refl s) S rfl
+    (fun _ => ⟨rfl, rfl⟩) (fun _ _ _ _ _ => id) S
     (Ends.refl S.sizes.1 S.calls.2.2.2.2.2.2.2.1) fun _ h => absurd h List.not_mem_nil
   have hi : (s.processRef i).slot.toNat = i := refAt_slot (occupied_lt ho)
   have hl : i < s.spaces.length := Nat.lt_of_lt_of_eq (occupied_lt ho) hs.1.1.2.1.symm
@@ -274,14 +300,15 @@ theorem late_within (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process 
   have no : ∀ {k}, s.occupied .endpoint k = true → s.occupied .endpoint k = false → False :=
     fun o o' => Bool.false_ne_true (o'.symm.trans o)
   have ne : ∀ {m}, q.stage ≠ m → (s.recordAt i).stage ≠ m := fun h e => h (hg.symm.trans e)
-  have out : (s.recordAt i).stage ∉ [0, 5, 11] := by
+  have out : (s.recordAt i).stage ∉ [0, 11] := by
     have := (stage_bounds q).2
     simp only [hg, List.mem_cons, List.not_mem_nil, or_false]; omega
+  have five : ∀ {P : Prop}, (s.recordAt i).stage = 5 → P := fun e => by omega
   -- a step that writes the record of the process alone
   have alone : ∀ f : Record → Record, (s.recordAt i).stage ≠ 8 →
       stepWithin s (s.modifyRecord i f) i := fun f h8 =>
     within_of out rfl (fun j hj => ⟨recordAt_modifyRecord_ne hj f, rfl, rfl⟩)
-      ⟨fun _ => rfl, fun e => absurd e h8⟩ (fun _ => rfl) rfl (fun _ => rfl)
+      ⟨fun _ => rfl, fun e => absurd e h8⟩ (fun _ => rfl) (fun _ => rfl) five (fun _ => rfl)
       (fun _ o o' => (no o o').elim) (fun _ _ => rfl) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩) W
   cases h with
   | asid _ _ => exact alone _ (ne (by simp [Progress.stage]))
@@ -294,23 +321,25 @@ theorem late_within (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process 
     rw [hi] at hc ⊢
     exact within_of out rfl (fun j hj => ⟨rfl, same hj, rfl⟩)
       ⟨fun e => absurd hg e, fun _ => (at_ _).trans (by
-        rw [show s.pool.chainAt i = g :: r from hc]; rfl)⟩ (fun _ => rfl) rfl (fun _ => rfl)
-      (fun _ o o' => (no o o').elim) (fun _ _ => rfl) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩) W
+        rw [show s.pool.chainAt i = g :: r from hc]; rfl)⟩ (fun _ => rfl) (fun _ => rfl) five
+      (fun _ => rfl) (fun _ o o' => (no o o').elim) (fun _ _ => rfl)
+      (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩) W
   | framesDone e =>
     obtain ⟨-, -, -, ⟨hc, rfl, -⟩ | ⟨_, _, -, -, e⟩⟩ :=
       Vm.OperationLemmas.revokeStep_ok hs.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 e
     · rw [hi] at hc ⊢
       exact within_of out rfl (fun j hj => ⟨recordAt_modifyRecord_ne hj _, same hj, rfl⟩)
         ⟨fun e => absurd hg e, fun _ => (at_ _).trans (by
-          rw [show s.pool.chainAt i = [] from hc])⟩ (fun _ => rfl) rfl (fun _ => rfl)
-        (fun _ o o' => (no o o').elim) (fun _ _ => rfl) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩) W
+          rw [show s.pool.chainAt i = [] from hc])⟩ (fun _ => rfl) (fun _ => rfl) five
+        (fun _ => rfl) (fun _ o o' => (no o o').elim) (fun _ _ => rfl)
+        (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩) W
     · cases e
   | release _ =>
     exact within_of out rfl (fun j hj => ⟨recordAt_modifyRecord_ne hj _, rfl, by
         simp only [State.setProgress, State.modifyRecord, List.getD_eq_getElem?_getD,
           List.getElem?_set_ne (Ne.symm hj)]⟩)
-      ⟨fun _ => rfl, fun e => absurd e (ne (by simp [Progress.stage]))⟩ (fun e => absurd hg e) rfl
-      (fun _ => rfl) (fun _ o o' => (no o o').elim) (fun _ _ => rfl)
+      ⟨fun _ => rfl, fun e => absurd e (ne (by simp [Progress.stage]))⟩ (fun e => absurd hg e)
+      (fun _ => rfl) five (fun _ => rfl) (fun _ o o' => (no o o').elim) (fun _ _ => rfl)
       (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩) W
   | _ => exact absurd h6 (by simp [Progress.stage])
 
