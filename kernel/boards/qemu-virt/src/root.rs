@@ -186,6 +186,7 @@ pub fn stop_creation(error: CreationError) -> ! {
         CreationError::SameSlot => panic!("creation: SameSlot"),
         CreationError::NoImage => panic!("creation: NoImage"),
         CreationError::NotOwnProcess => panic!("creation: NotOwnProcess"),
+        CreationError::ProcessNotAlive => panic!("creation: ProcessNotAlive"),
         CreationError::Staged => panic!("creation: Staged"),
         CreationError::NotStaged => panic!("creation: NotStaged"),
         CreationError::SlotTaken => panic!("creation: SlotTaken"),

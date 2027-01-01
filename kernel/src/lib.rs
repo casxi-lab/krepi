@@ -4,10 +4,7 @@
 //! one module per component, in the provable Rust subset. The architecture
 //! crate and the board crates call its `pub` entries, the rows of the entry
 //! tables of the component contracts, and build the kernel root; everything
-//! else is `pub(crate)`. The modules `scheduling_rig` and `ipc_rig`, whose
-//! functions are rows of the tables of the scheduler and of ipc, compose
-//! entries for the calls that test images make at EL1, without the
-//! composers of the core. The core defines no callback for a hardware action:
+//! else is `pub(crate)`. The core defines no callback for a hardware action:
 //! an entry that changes hardware state returns a plan, which the architecture
 //! crate carries out.
 //!
@@ -36,13 +33,12 @@ pub mod creation;
 pub mod dispatch;
 pub mod fdt;
 pub mod ipc;
-pub mod ipc_rig;
 pub mod ledger;
+pub mod lifecycle;
 pub mod loader;
 pub mod objects;
 pub mod page_tables;
 pub mod scheduler;
-pub mod scheduling_rig;
 pub mod vm;
 pub mod waits;
 
@@ -118,10 +114,13 @@ pub struct SlotTables {
     /// The VM head of each process: which of its region rows are in use, and the
     /// cursor of its operation.
     pub(crate) regions: [vm::Regions; PROCESSES],
+    /// The lifecycle record of each process: its state, what has ended it and its
+    /// links in the chains of children.
+    pub(crate) records: [lifecycle::Record; PROCESSES],
 }
 
 // The bytes that the tables take in the zeroed storage of an image.
-const _: () = assert!(size_of::<SlotTables>() == 549_616);
+const _: () = assert!(size_of::<SlotTables>() == 596_528);
 
 /// The records of `ipc` and of `waits`. It is neither `Clone` nor `Copy`.
 pub struct CallTables {
@@ -189,6 +188,7 @@ impl SlotTables {
             processes: [NO_PROCESS; THREADS],
             staging: [Staging::EMPTY; PROCESSES],
             regions: [NO_REGIONS; PROCESSES],
+            records: [lifecycle::Record::EMPTY; PROCESSES],
         }
     }
 }
