@@ -380,7 +380,8 @@ theorem removed_of_ok (hb : Booked s) (h : s.remove t now = .ok s') : Removed s 
       obtain ⟨m1, m2⟩ := account_step_keeps hb.wellFormed hb.holds ha
       refine ⟨rfl, List.length_set, Ipc.IpcStateLemmas.threadAt_modifyThread
         { s.ipc with ledger := c, dispatch := none } d.thread
-        fun x => { x with run := .blocked }, ?_, ?_, ⟨m1, m2, (account_frame hc).2.2.2.trans hb.root⟩, g3, g1, g2, fun j => (g6 j).2⟩
+        fun x => { x with run := .blocked }, ?_, ?_,
+        ⟨m1, m2, (account_frame hc).2.2.2.trans hb.root⟩, g3, g1, g2, fun j => (g6 j).2⟩
       · simp [hd, State.putIpc, Ipc.State.modifyThread]
       · simp only [hd, Option.toList_some, List.filter_cons, beq_self_eq_true, ↓reduceIte,
           List.filter_nil, List.map_cons, List.map_nil, ledgerAfter, ha]
@@ -453,6 +454,19 @@ theorem live_iff (h : s.PoolsAgree) {r : ObjectRef} :
   rw [Live, e]
   cases hx : s.table.resolve r .thread <;>
     simp [BudgetLedger.State.resolve, hx, Waits.isOk]
+
+/-- After a run the owner of the dispatch is a live thread, as before it. -/
+theorem LedgerRun.owned (h : LedgerRun s s' l now) (ho : s.DispatchOwned) (hp : s'.PoolsAgree)
+    (ht : s'.table = s.table) : s'.DispatchOwned := by
+  unfold State.DispatchOwned at ho ⊢
+  rw [h.dispatch]
+  cases hd : s.dispatch with
+  | none => rfl
+  | some d =>
+    rw [hd] at ho
+    cases hc : charges l with
+    | false => rw [ht]; exact ho
+    | true => exact (live_iff hp).1 (h.own hc d hd).2
 
 /-- The thread of an occupied slot is live in the ledger. -/
 theorem live_thread (h : Synced s) (ho : s.occupied .thread t = true) :
@@ -562,7 +576,8 @@ theorem withdrawChain_succeeds (h : Synced s) (v : Nat) (now : UInt64) :
           rw [show s.dispatch = some d from hd] at ho
           have hoc := occupied_of_source h ((borrower (booked_of_synced h) hr).2 last hl).1
           obtain ⟨i', hi⟩ := charge_succeeds (i := { s.ipc with ledger := c }) (d := d)
-            (hlive _ (by rw [hj.1]; exact live_thread h hoc)) (hlive _ ((live_iff h.pools).2 ho)) now
+            (hlive _ (by rw [hj.1]; exact live_thread h hoc))
+              (hlive _ ((live_iff h.pools).2 ho)) now
           rw [hi]
           exact ⟨_, rfl⟩
         · exact ⟨_, rfl⟩
