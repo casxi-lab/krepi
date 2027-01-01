@@ -12,11 +12,14 @@ functions:
 
 - the operator `?` on a result: `branch_ok`, `branch_err`, `from_residual_err`, by which `simp`
   takes a body past a check;
-- `eq_ok_of_spec`, the equation that a triple gives, and the accesses of a slice as equations;
-- the constants of the module `vm` as literals;
+- `eq_ok_of_spec`, the equation that a triple gives, the accesses of an array and of a slice as
+  equations, and the offset of an address in its page (`and_4095`);
+- the constants of the module `vm`, and those that it uses of the modules `address_space` and
+  `objects`, as literals;
 - the backward functions that the translation gives an entry for the object table and the page
-  pool that it borrows: `InPlace` and `PoolInPlace` of a function that borrows nothing, of one
-  that hands its borrow on, and of two such functions in a row.
+  pool that it borrows: `InPlace` and `PoolInPlace` of a function that does not hand its borrow on,
+  of one that does, and of two functions in a row; and `PoolInPlace` of a function that is given
+  the words of a pool in the record of another one.
 -/
 
 @[expose] public section
@@ -144,7 +147,7 @@ abbrev handed (t : objects.ObjectTable) (f : objects.ObjectTable → objects.Obj
     capacities := t.capacities, first := t.first, directory := t.directory,
     counts := t.counts, kernel := t.kernel }
 
-/-- That of a function that writes nothing. -/
+/-- That of a function that does not hand the borrow on. -/
 theorem inPlace_refl (t : objects.ObjectTable) : InPlace t fun x =>
     { x with
       capacities := t.capacities, first := t.first, directory := t.directory,

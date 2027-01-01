@@ -9,9 +9,9 @@ import Krepi.Proofs.Objects.WriteSetLemmas
 
 `WriteSet::write_back`, `commit` and `discard`. `commit_items_spec` gives the result of a commit for
 every buffer, by `storeItems`, the items written back one after the other. `commit_spec` reads it,
-for a well-formed buffer whose copies have a record in the process pool alone, as the commit of the
-specification. The counts of capabilities are then those that `CapsFrame` gives, and when no item is
-an entry, the capability tables are as they were.
+for a well-formed buffer whose copies of slots have a record in the process pool alone, as the
+commit of the specification. The counts of capabilities are then those that `CapsFrame` gives, and
+when no item is an entry, the capability tables are as they were.
 -/
 
 @[expose] public section
@@ -67,8 +67,8 @@ theorem copyAs_eq {k : Key} {c : Copy}
       obtain rfl : r = .zero := hr
       rfl
 
-/-- The write-back of items with distinct keys whose copies fit the table, against the table
-before the first one. -/
+/-- The write-back of items with distinct keys whose copies fit the table, those of slots with a
+record in the process pool alone, against the table before the first one. -/
 theorem storeItems_facts {t : objects.ObjectTable}
     {l : List (objects.WriteKey × objects.WriteCopy)} (a : Audit)
     (hn : ((itemsAs l).map (·.1)).Nodup)

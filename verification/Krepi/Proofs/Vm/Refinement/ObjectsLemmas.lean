@@ -9,10 +9,10 @@ import Mathlib.Util.CountHeartbeats
 # VM: the reads of the object table
 
 The functions of the `objects` component that the target reaches and that read the object table or
-a key; those of the buffer are in `BufferLemmas`. A function that gives a slot or an item has an
-equation: its value is that of a definition on the values of the code (`slotIn`, `copyIn`), which a
-lemma beside it relates to `Krepi.Spec.Objects`. `resolve_spec` relates `ObjectTable::resolve` to
-its specification.
+a key; those of the buffer are in `BufferLemmas`, `RecordLemmas` and `WriteBackLemmas`. A function
+that gives a slot or an item has an equation: its value is that of a definition on the values of the
+code (`slotIn`, `copyIn`), which a lemma beside it relates to `Krepi.Spec.Objects`. `resolve_spec`
+relates `ObjectTable::resolve` to its specification.
 -/
 
 @[expose] public section

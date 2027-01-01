@@ -9,8 +9,9 @@ import Mathlib.Util.CountHeartbeats
 `holding` walks the rows to the region of an address, and `place` to the place of a new region.
 Each of the two loops counts the rows that it has passed and stops at the number of the rows, so
 its theorem is about a walk that ends at any link `last` (`Arrives`): the link 0, or one at which
-the count ends the loop. `place_spec` states the two cases of `Regions.place`, the lowest place
-for the address 0 and the given one for any other, with the place of the region in the walk.
+the count ends the loop. `in_region_spec` gives the region of a range by `holding`. `place_spec`
+states the two cases of `Regions.place`, the lowest place for the address 0 and the given one for
+any other, with the place of the region in the walk.
 -/
 
 @[expose] public section
@@ -167,7 +168,7 @@ private theorem page_of (a : U64) : ∃ q : U64, a / 4096#u64 = ok q ∧ q.val =
   exact spec_iff.1 h
 
 /-- `in_region`: the region of a range from a page to the page `stop`, by its row, or the error
-of `Regions.checkRegion`. -/
+of `Regions.checkRegion`. Nothing is said of the frame in the result. -/
 theorem in_region_spec {address pages stop : U64} {h : Regions}
     (hR : RowsRepr r rows h.regions) (hl : Rows h.regions) (ha : address.val % 4096 = 0)
     (hs : stop.val = pageOf address.val + pages.val) :

@@ -11,7 +11,8 @@ import Mathlib.Util.CountHeartbeats
 # VM: `revoke_step`
 
 - `check_revocation_spec`: the checks of a `revoke_step` refuse what `State.revokeStep` refuses,
-  in its order, and otherwise give the frame at the head of the chain of the process;
+  in its order, and otherwise give the frame at the head of the chain of the process, or none for
+  an empty chain;
 - `acknowledge_revoke_step_cases`: what the entry then does with any buffer, the refusal of the
   write-back included;
 - `acknowledge_revoke_step_spec`: with the buffer of a composer, the step of `State.revokeStep`;
@@ -47,8 +48,8 @@ theorem revokeStep_eq (s : State) (p : ObjectRef) : s.revokeStep p =
       | h :: _ => .ok (s.changeHead i ({ · with cursor := some (.revoke h.frame RELEASE_BATCH) }),
           Step.plan (.zero h.frame)) := rfl
 
-/-- `check_revocation`: the error of `State.revokeStep`, or the address of the frame at the head of
-the chain of a process that has no plan in flight. -/
+/-- `check_revocation`: the error of `State.revokeStep`; or, for a process that has no plan in
+flight, the address of the frame at the head of its chain, none when the chain is empty. -/
 theorem check_revocation_spec (h : s.Holds) (hT : tableOf t = s.kernel.table)
     (hi : (refOf process).slot.toNat = i) (hH : HeadRepr regions rows s i)
     (hP : PoolRepr pool s.pool) :

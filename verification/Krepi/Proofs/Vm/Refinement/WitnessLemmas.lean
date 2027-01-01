@@ -37,6 +37,8 @@ namespace Krepi.Proofs.Vm.Refinement.WitnessLemmas
 
 /-! ## Table sets of the code -/
 
+/-- The value that `codeOf` makes of a table set is that set: a copy of the theorem of this name in
+`Krepi.Statements.Vm.Witnesses`, which is private there. -/
 private theorem codeOf_eq (T : Tables .lower 32) (used : Std.Usize) (h : T.used = used.val) :
     lowerOf (codeOf T used) = T := by
   have pool : @Eq (Krepi.Spec.PageTables.Pool (32#usize).val)

@@ -8,11 +8,12 @@ import Krepi.Proofs.Vm.Refinement.TryLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# VM: the checks of the arguments
+# VM: the checks of the arguments, of the cursor and of the phase
 
-The checks of `vm/checks.rs` that read no table: the range of a call in the window, `range_call`
-against `checkRange` and `range_placement` against `checkPlacement`, both by way of `rangeOf`; the
-VM head without a plan in flight (`idle_spec`); and the live region (`live_spec`).
+Checks of `vm/checks.rs` that walk neither the region table nor the table set: the range of a call
+in the window, `range_call` against `checkRange` and `range_placement` against `checkPlacement`,
+both by way of `rangeOf`; that no plan is in flight (`idle_spec`); and that a region is live
+(`live_spec`).
 -/
 
 @[expose] public section

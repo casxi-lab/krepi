@@ -18,7 +18,8 @@ theorems (`stage_links_spec`, `staged_record_spec`, `write_links_spec`, `write_c
 for `credit` `credit_some_spec` with a frame and `credit_none` without one) fix the result of a
 function on every path, a full buffer and a refused change among them; the others (`stage_grown`,
 `write_grown`, `write_empty`, `write_charge_spec`, `credit_spec`, `commit_settled`) say what an
-entry needs.
+entry needs. Before them stand the equations of `refused`, `carried` and `kept`, which pass an
+error on.
 -/
 
 @[expose] public section
@@ -288,7 +289,8 @@ theorem wellFormed_items {T : ObjectTable} {B : WriteSet} {i : Nat} {l : List Na
 
 /-! ## Items staged behind those of a buffer -/
 
-/-- `ws'` is `ws`, which stands for `B`, with the items `es` staged behind those of `B`. -/
+/-- `ws'` stands for the items of `B` with the items `es` staged behind them, and its array of keys
+is that of `ws` at every place but those of `es`. That `ws` stands for `B` is not a part of it. -/
 structure Grown (ws ws' : objects.WriteSet) (B : WriteSet) (es : List (Key × Copy)) : Prop where
   repr : WriteSetRepr ws' ⟨B.entries ++ es⟩
   kept : ∀ j, j < B.entries.length ∨ B.entries.length + es.length ≤ j →
@@ -761,7 +763,8 @@ theorem write_kept (hU : Usize64) {t : objects.ObjectTable} {T T' : ObjectTable}
   · obtain ⟨rfl, h⟩ := k4 ha
     exact ⟨rfl, h⟩
 
-/-- `write` into an empty buffer changes nothing that the object table represents. -/
+/-- `write` into an empty buffer: the refusal at an armed point, and a success at any other; the
+object table stands for the same table as before. -/
 theorem write_empty (hU : Usize64) (t : objects.ObjectTable) {ws : objects.WriteSet}
     (audit : objects.Audit) (slot : U32) (links : Std.Array U32 4#usize)
     (point : objects.FaultPoint) (h0 : WriteSetRepr ws .empty) :

@@ -14,7 +14,7 @@ import Mathlib.Util.CountHeartbeats
   address fits 64 bits.
 - `hold`: `HoldWords` is what it leaves of the words, and `HoldWords.repr` says that the pool then
   stands for that of `Pool.take`.
-- `take_committed`, whose loop is that many takes.
+- `take_committed`, whose loop is as many takes as it is given pages.
 -/
 
 @[expose] public section
@@ -207,7 +207,8 @@ structure HoldWords (p : vm.Pool) (i f k : Nat) (t c : U32) (m : Slice U32) : Pr
     else if chainHead p i ≠ NO_FRAME ∧ j = 4 * chainHead p i + 1 then f
     else word p.metadata j
 
-/-- `hold` on any words with room, a free top frame and a head that is a frame or none. -/
+/-- `hold` on any words with room, for a process slot of the pool, a count that is not 0, a top that
+is a frame of the pool with an address of 64 bits, and a head that is a frame or none. -/
 theorem hold_words (p : vm.Pool) (slot kind : U32)
     (hm : 4 * p.frames.val + 2 * p.processes.val ≤ p.metadata.val.length)
     (ht : p.top.val < p.frames.val) (hs : slot.val < p.processes.val) (hc : 0 < p.count.val)

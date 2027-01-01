@@ -12,7 +12,9 @@ The walk of the rows is taken as a list of pairs of a link and its region (`Walk
 split of the regions is one of the links. On it rest the facts of the entries on the rows: the
 row of a region, the number of the rows, and the writes. `join` and `leave` are one function up
 to its arguments (`splice_spec`), and a row is written again in its place (`rewrite_rows`); each
-comes with what stays of the rows (`RowsKept`).
+comes with what stays of the rows (`RowsKept`). Before the walk stand the small functions of
+`vm/regions.rs`, such as `index` and `end_of`, and the VM head of a new process
+(`regions_new_spec`).
 -/
 
 @[expose] public section
@@ -71,7 +73,7 @@ theorem in_flight_of {P : Pool} {c : vm.Cursor} {o : Option Cursor} (h : CursorR
   rw [in_flight_eq]
   cases c <;> rcases o with _ | (_ | _ | _ | _ | _) <;> first | rfl | exact False.elim h
 
-/-- `is_released`: whether the release of a region has passed its pages or its leaves. -/
+/-- `is_released`: whether no page of the region is left to examine, or none is committed. -/
 theorem is_released_eq (row : vm.Row) : vm.regions.is_released row =
     ok (decide (row.pages.val ≤ row.progress.val ∨ row.count.val = 0)) := by
   rw [vm.regions.is_released]
@@ -642,7 +644,8 @@ theorem join_spec {link : U32} {g : vm.Row} {x : Region} {r₁ : vm.Regions}
 /-! ## A region leaves the table -/
 
 /-- `leave`: the region of the row of `link` leaves the table. The caller has taken the row out of
-the set of the rows in use, and `g` has the links of the row. -/
+the set of the rows in use, and `g` has the links of the row. Nothing is said of what the row then
+holds. -/
 theorem leave_spec {link : U32} {row g : vm.Row} {r₁ : vm.Regions} (hR : RowsRepr r rows l)
     (hl : Rows l) (hrow : rowAt rows link.val = some row)
     (hb : bitAt r.used (link.val - 1) = true) (hp : g.previous = row.previous)

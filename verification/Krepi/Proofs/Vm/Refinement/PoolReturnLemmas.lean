@@ -124,8 +124,8 @@ structure ReturnWords (p : vm.Pool) (i f : Nat) (t c : U32) (m : Slice U32) : Pr
     else if previousFrame p f ≠ NO_FRAME ∧ j = 4 * previousFrame p f then nextFrame p f
     else word p.metadata j
 
-/-- `give_back` on any words with room, for the address of a frame whose links are frames or
-none. -/
+/-- `give_back` on any words with room and a count below the largest of 32 bits, for a process slot
+of the pool and the address of a frame whose links are frames or none. -/
 theorem give_back_words (p : vm.Pool) (slot : U32) (a : U64)
     (hm : 4 * p.frames.val + 2 * p.processes.val ≤ p.metadata.val.length)
     (hf : f < p.frames.val) (hs : slot.val < p.processes.val) (hc : p.count.val < 4294967295)

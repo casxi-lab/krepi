@@ -14,6 +14,7 @@ The functions of the `objects` component that write a slot or an item of a buffe
 every key and every copy: `set_slot_eq` and `store_spec` say that they are the tables of the code.
 The lemmas on `storeItem` give what the representation reads of it (`tableOf_storeItem`), the counts
 of capabilities (`capsFrame_storeItem`) and the capability tables (`entries_storeItem`).
+`count_spec` gives the audit counters after the write-back of a slot.
 -/
 
 @[expose] public section
@@ -108,7 +109,7 @@ def writeSlot (t : objects.ObjectTable) (p : objects.Pool) (i : Nat) (new : obje
     { t with directory := { t.directory with state := new.state, generation := new.generation } }
   | .DeviceGrant => { t with device_grants := modifySlice t.device_grants i (objectWrite new) }
 
-/-- The backward function of the entries that write the table in place. -/
+/-- The backward function of `set_slot`: the slices of `t'`, and every other field of `t`. -/
 def backTo (t t' : objects.ObjectTable) : objects.ObjectTable :=
   { t' with
     capacities := t.capacities, first := t.first, directory := t.directory, counts := t.counts,
@@ -151,8 +152,8 @@ theorem tableOf_writeSlot (hi : i < (tableOf t).capacity (poolOf p)) :
   all_goals
     simp only [tableOf, writeSlot, modifySlice_val, commit_map_modify _ _ _ _ _ hf]; rfl
 
-/-- The counts of capabilities after the write of a slot: that of the slot is cleared when `new` is
-not allocated. -/
+/-- The counts of capabilities after the write of a slot: that of a slot of a carved pool is cleared
+when `new` is not allocated, and that of the device directory is kept. -/
 theorem capsFrame_writeSlot (t : objects.ObjectTable) (p : objects.Pool) (i : Nat) :
     CapsFrame t ⟨[(.slot (poolOf p) i, .slot (slotOf new))]⟩ (writeSlot t p i new) := by
   refine ⟨by cases p <;> rfl, ?_, fun q j c hc => ?_⟩

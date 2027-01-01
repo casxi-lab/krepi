@@ -70,7 +70,8 @@ theorem check_error {ε α β : Type} {x : Except ε α} {e : ε} (h : x = .erro
 variable {s : State} {t : objects.ObjectTable} {regions : vm.Regions} {rows : Slice vm.Row}
   {process : objects.ObjectRef} {i : Nat}
 
-/-- `record_of`: the process slot of a reference that resolves, or the error of its resolution. -/
+/-- `record_of` succeeds exactly when the reference resolves, which is then to the process slot `i`,
+and else gives the error of the resolution. Nothing is said here of the record that it gives. -/
 theorem record_of_cases (hT : tableOf t = s.kernel.table) (hi : (refOf process).slot.toNat = i) :
     ∃ r back, vm.checks.record_of t process = ok (r, t, back) ∧ InPlace t back ∧
       s.resolve (refOf process) = match r with

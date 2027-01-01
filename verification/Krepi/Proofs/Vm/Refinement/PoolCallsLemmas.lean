@@ -7,7 +7,9 @@ public import Krepi.Proofs.Vm.Refinement.PoolReturnLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# VM: the functions of the page pool that other files call
+# VM: the other functions of the page pool that other files call
+
+`take_committed` is in `PoolHoldLemmas` and `give_back` in `PoolReturnLemmas`. Here are:
 
 - `next`, `previous` and `kind` of any address: `address_cases` tells the address of a frame of a
   chain from every other one, and the `_held` forms are for the first.
@@ -349,7 +351,8 @@ def FreeAt (n : Nat) (m : Slice U32) (f : Nat) : Prop :=
   word m (4 * f) = (if f + 1 < n then f + 1 else NO_FRAME) ∧ word m (4 * f + 1) = NO_FRAME ∧
     word m (4 * f + 2) = 0 ∧ word m (4 * f + 3) = 0
 
-/-- `free_frames`: each frame is free and linked to the one after it. -/
+/-- `free_frames`: each frame is free and linked to the one after it, the last one to none, and the
+words past the frames stay. -/
 theorem free_frames_spec (m : Slice U32) (n : U32) (h : 4 * n.val ≤ m.val.length) :
     vm.pool.free_frames m n ⦃ m' => m'.val.length = m.val.length ∧
       (∀ f < n.val, FreeAt n.val m' f) ∧ ∀ c, 4 * n.val ≤ c → word m' c = word m c ⦄ := by
@@ -397,7 +400,8 @@ theorem free_frames_spec (m : Slice U32) (n : U32) (h : 4 * n.val ≤ m.val.leng
     show vm.pool.free_frames_loop.body n m' i = _
     simp only [vm.pool.free_frames_loop.body, hi', ↓reduceIte]
 
-/-- `empty_chains`: each head is the link of no frame, and all but the words of the heads stay. -/
+/-- `empty_chains`: each head is the link of no frame and the word after it 0, and all but the two
+words of each process slot stay. -/
 theorem empty_chains_spec (m : Slice U32) (frames n : U32)
     (h : 4 * frames.val + 2 * n.val ≤ m.val.length) :
     vm.pool.empty_chains m frames n ⦃ m' => m'.val.length = m.val.length ∧

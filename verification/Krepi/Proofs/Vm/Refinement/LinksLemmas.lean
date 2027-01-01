@@ -6,10 +6,11 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # VM: numbers that are linked in both directions
 
-`Linked` of the representation is two equations of lists. The rows of a region table and the
-frames of a chain change at one place, so the proofs of both use segments: `Seg` is a part of a
-walk between the number before it and the number after it. `linked_splice` replaces a part of a
-walk by another one, when its two ends are turned to the new part.
+`Linked` of the representation is an equation for the first number and two equations of lists. The
+rows of a region table and the frames of a chain change at one place, so the proofs of both use
+segments: `Seg` is a part of a walk between the number before it and the number after it.
+`linked_splice` replaces a part of a walk by another one, when its two ends are turned to the new
+part.
 -/
 
 @[expose] public section
