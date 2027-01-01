@@ -11,8 +11,8 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # Lifecycle: a process leaves Alive, and `watch`
 
-- `leave_synced`: from a state that is `Synced` the end of a process that is alive succeeds, and
-  `Left` names the states between its inner steps, with what each of them did.
+- `leave_synced`: from a state that satisfies the invariants and `State.PartsHold` the end of a
+  process succeeds, and `Left` says what each of its inner steps did.
 - `leave_holds`: the end of a process that is alive keeps the twelve invariants (`Keeps`), and so do
   `exit` and `fault` (`self_holds`).
 - `watch_ok`, `watch_holds`: what a successful `watch` does, and that it keeps the twelve.
@@ -398,25 +398,26 @@ theorem leave_holds (hs : s.Holds) (hq : s.Quiet) (ho : s.occupied .process i = 
           (congrArg State.processes n1.frame :)]
         exact (record_shaped hw ho).1
 
-/-- What `exit` and `fault` do: nothing, or the end of the process, alive and not the root. -/
+/-- What `exit` and `fault` do: nothing for the root and for a process that is not alive, and
+otherwise the end of the process. -/
 theorem endSelf_ok {p : ObjectRef} {x : Step} (h : s.endSelf p c now false = .ok (s', x)) :
-    s' = s ∨ s.isRoot p = false ∧ s.alive p = true ∧
+    (s.isRoot p = true ∨ s.alive p = false) ∧ s' = s ∨ s.isRoot p = false ∧ s.alive p = true ∧
       s.leave p.slot.toNat c now false = .ok s' := by
   unfold State.endSelf at h
   split at h
-  · exact .inl (Prod.mk.inj (Except.ok.inj h)).1.symm
+  · exact .inl ⟨.inl ‹_›, (Prod.mk.inj (Except.ok.inj h)).1.symm⟩
   split at h
   · obtain ⟨_, h1, h⟩ := ipc_map_ok.1 h
     cases h
     exact .inr ⟨Bool.eq_false_iff.2 ‹_›, ‹_›, h1⟩
-  · exact .inl (Prod.mk.inj (Except.ok.inj h)).1.symm
+  · exact .inl ⟨.inr (Bool.eq_false_iff.2 ‹_›), (Prod.mk.inj (Except.ok.inj h)).1.symm⟩
 
 /-- **`exit` and `fault` keep the invariants.** -/
 theorem self_holds (hs : s.Holds) (h : State.StepBy .exit s s' ∨ State.StepBy .fault s s') :
     Keeps s s' := by
   have key : ∀ {p c now x}, s.Quiet → s.endSelf p c now false = .ok (s', x) → Keeps s s' :=
     fun hq h => by
-    rcases endSelf_ok h with rfl | ⟨hr, ha, h⟩
+    rcases endSelf_ok h with ⟨-, rfl⟩ | ⟨hr, ha, h⟩
     · exact .same hs
     · simp only [State.alive, Bool.and_eq_true, beq_iff_eq] at ha
       refine leave_holds hs hq (processRef_of_live ha.1).2.2 ha.2 (fun e => ?_) h
