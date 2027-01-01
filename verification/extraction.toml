@@ -25,8 +25,8 @@ darwin-arm64 = "aarch64-apple-darwin"
 # `cfg!(debug_assertions)` differs between the extraction and the release
 # build of the images, which review alone keeps out of the code that is
 # proved. The registered kernel targets are fdt, page-tables, objects,
-# context, budget-ledger, capabilities, ipc and waits, and every run of the
-# whole gate extracts the eight. The triple is a pin of the gate, whose
+# context, budget-ledger, capabilities, ipc, waits and vm, and every run of
+# the whole gate extracts the nine. The triple is a pin of the gate, whose
 # standard library the image of the proof tools installs. It is not the
 # target of the kernel images, aarch64-unknown-none-softfloat, whose
 # soft-float ABI keeps compiled kernel code off the FP/SIMD registers at
