@@ -561,12 +561,12 @@ survives
 The two that do not build are constants that index an array beyond its end,
 which the compiler refuses. The one that survives makes `<` a `<=` in
 `Tables::in_use`, which differ only where both branches give the same number.
-Of the killed, 699 fail with an error of a proof itself; seven only because a
+Of the killed, 697 fail with an error of a proof itself; seven only because a
 proof uses up its heartbeats or its recursion depth, which does not show that
-its theorem is false; and 20, the two for each of ten conditions, only because
-a function or a constant that the condition names is then used nowhere and no
-longer generated: these 20 are no evidence that the proofs hold the function
-with the condition.
+its theorem is false; and 22, the two for each of eleven conditions, only
+because a function or a constant that the condition names is then used nowhere
+and no longer generated: these 22 are no evidence that the proofs hold the
+function with the condition.
 
 ### Specification mutations
 
