@@ -12,7 +12,8 @@
 //!
 //! The search does not see what a new function of the two modules passes on for
 //! its caller, nor production code in a file that it does not read, such as one
-//! with the name `tests`. These are left to review.
+//! with the name `tests`. These are left to review. One more test reads the same
+//! sources for the names of `lifecycle`.
 //!
 //! Feature: krepi.kernel.capabilities
 
@@ -180,6 +181,28 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
         assert!(names(&tokens_of_own, &[".", function, "("]), "{function}");
     }
     assert!(names(&tokens_of_own, &["pub", "(", "crate", ")", "words"]));
+}
+
+/// No module outside `lifecycle` names an entry that ends a process: no operation ends one
+/// yet, and a process that left Alive would keep what it holds.
+#[test]
+fn no_other_module_names_an_entry_that_ends_a_process() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut found = Vec::new();
+    sources(&root, "", &mut found);
+    let mut named = std::collections::BTreeSet::new();
+    for (path, text) in found.iter().filter(|(path, _)| module(path) != "lifecycle") {
+        let tokens = tokens_of(path, text);
+        assert!(!names(&tokens, &["lifecycle", "as"]), "{path}");
+        let paths = tokens
+            .windows(4)
+            .filter(|w| w[..3] == ["lifecycle", ":", ":"]);
+        named.extend(paths.map(|w| w[3].clone()));
+    }
+    assert_eq!(
+        Vec::from_iter(named),
+        ["Record", "chain_end", "init", "is_alive"]
+    );
 }
 
 /// `creation` and `vm` may replace the copy of a quota record by the method call, and

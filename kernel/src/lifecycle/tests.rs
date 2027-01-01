@@ -1,7 +1,9 @@
 //! The host tests of the lifecycle records: the record of a slot without a process,
 //! that of a new one with its links, and the question whether a process is alive. The
 //! processes are those of the tests of the module `creation`, which compare the chains
-//! of whole trees: the root in the slot 3 and its children in the slots from 0 on.
+//! of whole trees: the root in the slot 3 and its children in the slots from 0 on. The
+//! tests of the entries that end or observe a process are in the modules of their rules
+//! and use the processes of the module `world`.
 //!
 //! Feature: krepi.kernel.process-lifecycle
 //!
@@ -13,6 +15,14 @@ use super::states::{fill, is_new, links, set_alive, set_dead, set_dying};
 use super::*;
 use crate::creation::tests::{Fixture, ROOT};
 use std::format;
+use world::*;
+
+mod bounds;
+mod faults;
+mod leaving;
+mod notices;
+mod refusals;
+mod world;
 
 /// The state after the boot of the root and the commits of its children A and B, in
 /// slots whose records had other values, with the process and the thread of each.
@@ -80,4 +90,36 @@ fn the_empty_record_is_dead_and_zero() {
     assert_eq!((State::Dead as u8, Reason::None as u8), (0, 0));
     let phase = core::mem::discriminant(&Phase::None);
     assert_eq!(format!("{phase:?}"), "Discriminant(0)");
+}
+
+/// Beside the root one process answers the call of another, a third gets the signal of a
+/// fourth, and a fifth commits two pages in two calls. The second call finds the tables
+/// of the first, so the plans have been executed.
+#[test]
+fn six_processes_call_wait_and_commit_pages_through_the_dispatch() {
+    let (mut world, children) = World::new::<5>();
+    let slots = children.map(|child| (child.process.slot, child.thread.slot));
+    assert_eq!(slots, [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]);
+    assert_eq!((world.root.process.slot, world.root.thread.slot), (11, 12));
+    assert_eq!(world.ready(), [1, 2, 3, 4, 5]);
+    let [server, caller, waiter, signaller, pager] = children;
+    world.ok(server, CREATE_ENDPOINT, &[handle(0), handle(1), 2]);
+    let send = world.give([server, caller], handle(2), 1, 2);
+    world.starts(caller, CALL, &[send, 7, 8, u64::MAX, 0, 0]);
+    let received = world.call(server, RECEIVE, &[handle(2), u64::MAX, 3, 4]);
+    assert_eq!(received, [0, handle(3), 0, 7, 8, 0]);
+    world.ok(server, REPLY, &[handle(3), 9, 10]);
+    assert_eq!(world.registers(caller), [0, 9, 10, 0, 0, 0]);
+    let notification = world.notification(waiter, 2);
+    world.starts(waiter, WAIT, &[handle(2), u64::MAX]);
+    assert_eq!(world.notified(notification), (0, [[3].into(), [3].into()]));
+    let signal = world.give([waiter, signaller], handle(2), 1, 2);
+    world.ok(signaller, SIGNAL, &[signal, 5]);
+    assert_eq!(world.registers(waiter), [0, 5, 0, 0, 0, 0]);
+    let start = world.ok(pager, RESERVE, &[0, 2]);
+    for page in [start, start + 0x1000] {
+        world.ok(pager, COMMIT_PAGES, &[page, 1]);
+        assert_eq!(world.fixture.state().tables[4], 5);
+    }
+    assert_eq!(world.fixture.root.pool.free(), 128 - 2);
 }

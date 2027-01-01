@@ -1,0 +1,7 @@
+# The field of a progress is private to the module lifecycle: a struct literal
+# of `Progress` in another module does not compile, so only the entries of the
+# module say where the destruction of a process stands.
+file = "kernel/src/lib.rs"
+find = "pub mod lifecycle;"
+replace = "pub mod lifecycle;\n\n/// A progress that no entry of the module gave.\npub(crate) fn forged(progress: lifecycle::Progress) -> lifecycle::Progress {\n    lifecycle::Progress { ..progress }\n}"
+error = "E0451"

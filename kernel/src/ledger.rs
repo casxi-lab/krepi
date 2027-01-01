@@ -709,8 +709,6 @@ pub(crate) fn available(
 /// `cpu_time(thread)`: it resolves the thread, its only check, writes
 /// nothing and gives the `cpu` of its record, every interval that `charge`
 /// has charged for it.
-// Called by the module lifecycle, which is planned.
-#[allow(dead_code)]
 pub(crate) fn cpu_time(
     ledger: &Ledger,
     table: &ObjectTable<'_>,

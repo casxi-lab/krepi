@@ -216,9 +216,6 @@ pub(crate) enum Returned {
 }
 
 /// The outcome with which `settle` ends a call or a receive.
-// The dispatch gives `Timeout` and `Revoked`; the kill of a thread, which gives
-// `Cancelled`, is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SettleOutcome {
     /// The deadline has passed.

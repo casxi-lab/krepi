@@ -1,5 +1,6 @@
 //! The records of the process slots as the tests of the core set and read them: the
-//! state of a process, which no entry changes from Alive yet, and its links.
+//! state of a process, set without an entry and so without its other effects, and its
+//! links.
 //!
 //! Feature: krepi.kernel.process-lifecycle
 

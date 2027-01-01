@@ -5,14 +5,20 @@
 //! Feature: krepi.kernel.process-lifecycle
 //!
 //! The rules are those of
-//! `docs/domains/objects-capabilities/lifecycle/contract.md`. No entry ends a
-//! process yet: [`init`] makes the process of a new record alive and links it last
-//! among the children of its creator, [`chain_end`] gives the process slot whose
-//! link that changes, and [`is_alive`] reads the state.
+//! `docs/domains/objects-capabilities/lifecycle/contract.md`. [`init`] makes the
+//! process of a new record alive and links it last among the children of its
+//! creator, [`chain_end`] gives the process slot whose link that changes, and
+//! [`is_alive`] reads the state. [`exit`] and [`fault`] make a process dying, with the
+//! end of its thread and its death notifications; [`query`] gives what others learn
+//! of a process, and [`watch`] registers a death notification. No composer calls
+//! these four yet, so no process ends in a running kernel: one that did would stay
+//! dying and keep what it holds, since the kill, the steps of a destruction with
+//! their acknowledgement and the reap are planned.
 //!
-//! The module is in layer 7 of the core: it refers to `objects`, for the references,
-//! the owners and the resolution of a process, and to the number of the process
-//! slots of the kernel root.
+//! The module is in layer 7 of the core: it refers to `objects`, `address_space` and
+//! `context` of layer 1, to `page_tables` of layer 2, to the kernel root with the
+//! tables that it lends, to `capabilities` and `ledger` of layer 4, to `scheduler`,
+//! `vm` and `waits` of layer 5 and to `ipc` of layer 6.
 //!
 //! State: the [`Record`] of each process slot is shared. Its owner is the token of
 //! the process slot, and a link is written under the token of the process that holds
@@ -20,25 +26,53 @@
 //! after the write-back is the linearization point of a record and publishes it. A
 //! write set holds no copy of a record: the composer of `init` stages the slots of
 //! the new process, of its creator and of the former last child of the creator, and
-//! calls `init` after their write-back.
+//! calls `init` after their write-back; the other entries stage the slot of the
+//! process and write its record after the write-back.
 //!
 //! The module follows the provable Rust subset
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the component's
-//! proof path (`docs/domains/objects-capabilities/lifecycle/proof.md`). The functions
-//! here are called below the entries that take the kernel root, so they take its
-//! parts.
+//! proof path (`docs/domains/objects-capabilities/lifecycle/proof.md`). `init`,
+//! `chain_end` and `is_alive` are called below the entries that take the kernel root,
+//! so they take its parts. The four other entries take the root, and do no more with it
+//! than lend its parts, once and in one call, to their bodies in the submodules.
 
 // The code shapes write a `match` where Clippy suggests `matches!` or `is_ok`, which
-// would reach a library function without a model.
-#![allow(clippy::match_like_matches_macro, clippy::redundant_pattern_matching)]
+// would reach a library function without a model. A step holds its plan itself, since
+// the core has no heap, and a function takes the parts of the root and of the CPU and
+// the arguments of its rule one by one.
+#![allow(
+    clippy::large_enum_variant,
+    clippy::match_like_matches_macro,
+    clippy::redundant_pattern_matching,
+    clippy::too_many_arguments
+)]
 
+mod errors;
+mod faults;
+mod leaving;
+mod observing;
+mod records;
 #[cfg(test)]
 pub(crate) mod states;
 #[cfg(test)]
 mod tests;
+mod transaction;
 
-use crate::objects::{ObjectKind, ObjectOwner, ObjectRef, ObjectTable};
-use crate::{AmbiguousIfClone, PROCESSES};
+// No composer calls it yet.
+#[allow(unused_imports)]
+pub(crate) use faults::fault_record;
+
+use crate::address_space::ReleasePlan;
+use crate::capabilities::Handle;
+use crate::context::Bounds;
+use crate::ipc::{Codes, IpcCopies};
+use crate::ledger::Ledger;
+use crate::objects::{FaultPoint, ObjectKind, ObjectOwner, ObjectRef, ObjectTable};
+use crate::page_tables::WritePlan;
+use crate::scheduler::RunQueues;
+use crate::vm::FramePlan;
+use crate::waits::{Party, WaitCopies};
+use crate::{AmbiguousIfClone, Buffers, KernelRoot, PROCESSES};
 
 /// `WATCH_SLOTS`, 4: the registrations that a process takes at most.
 pub(crate) const WATCH_SLOTS: usize = 4;
@@ -49,8 +83,6 @@ const NO_PROCESS: u32 = 0;
 
 /// The state of a process. That of a slot without one is the first, so that it is
 /// 0 and never reads as alive.
-// No entry ends a process yet, so none makes one dying.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
     /// The destruction is over, or the slot holds no process.
@@ -62,7 +94,7 @@ enum State {
 }
 
 /// What has made a process leave Alive.
-// No entry ends a process yet.
+// The kill, which gives `Killed`, is planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Reason {
@@ -86,7 +118,7 @@ struct Fault {
     flags: u8,
     /// The bits of `EC` of `ESR_EL1`.
     ec: u8,
-    /// The user virtual address of `FAR_EL1`.
+    /// The address of the faulting access, from `FAR_EL1`.
     address: u64,
 }
 
@@ -111,7 +143,7 @@ pub(crate) struct Progress {
 /// The phase of a destruction with what is left of it: the next slot of a pool or of
 /// the capability table, or whether the plan of the phase is in flight. The layout is
 /// that of C and the phase of no destruction is first, so that every byte of it is 0.
-// No entry begins a destruction yet.
+// The steps that go on from the first phase are planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
@@ -138,6 +170,135 @@ enum Phase {
     Release,
     /// Its children.
     Children,
+}
+
+/// The record of a user fault as [`fault`] takes it: its cause, with the bits of `EC`
+/// where the cause does not fix them and the address of `FAR_EL1` where it has one.
+// The composer that gives `RefusedContext` is planned.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FaultRecord {
+    /// A translation fault of a data access, with its address.
+    DataTranslation(u64),
+    /// A permission fault of a data access, with its address.
+    DataPermission(u64),
+    /// A translation fault of an instruction fetch, with its address.
+    InstructionTranslation(u64),
+    /// A permission fault of an instruction fetch, with its address.
+    InstructionPermission(u64),
+    /// An alignment fault of a data access, with its address.
+    DataAlignment(u64),
+    /// An alignment fault of the program counter, with its value.
+    PcAlignment(u64),
+    /// An alignment fault of the stack pointer.
+    SpAlignment,
+    /// An undefined instruction.
+    Undefined,
+    /// A trapped access, with the bits of `EC`.
+    TrappedAccess(u8),
+    /// `BRK`.
+    Breakpoint,
+    /// Any other exception, with the bits of `EC`.
+    Other(u8),
+    /// A saved context that `validate` refuses, for which EL0 took no exception.
+    RefusedContext,
+}
+
+/// The results of [`query`], in the order of their registers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Status {
+    /// Those of the selector 0.
+    State {
+        /// 0 Alive, 1 Dying, 2 Dead.
+        state: u64,
+        /// 0 none, 1 Exited, 2 Killed, 3 Faulted.
+        reason: u64,
+        /// The exit code, 0 unless the process exited.
+        code: u64,
+        /// The CPU time of the thread, in ticks of the virtual counter.
+        cpu: u64,
+    },
+    /// Those of the selector 1, each 0 for a process that did not fault.
+    Fault {
+        /// The value of the cause class, 1 to 9.
+        cause: u64,
+        /// Bit 0: the record holds the bits of `EC`. Bit 1: it holds an address.
+        flags: u64,
+        /// The bits of `EC`.
+        ec: u64,
+        /// The address of the faulting access, or 0.
+        address: u64,
+    },
+}
+
+/// What an entry that ends a process gives its composer. It borrows nothing.
+// The kill and the steps of a destruction, which give the plans, `Again` and `Done`,
+// are planned.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    /// The release plan of an ASID.
+    Release(ReleasePlan),
+    /// The write plan of the reset of the lower tables in the segment of the process
+    /// slot.
+    Reset(WritePlan, u32),
+    /// The zero plan of a frame.
+    Zero(FramePlan),
+    /// The end of a step whose progress is stored: the call is made again.
+    Again,
+    /// The end of the operation, without a value.
+    Done,
+    /// The calling thread does not return.
+    NoReturn,
+    /// The halt of the system.
+    Halt,
+    /// An error of a transaction after the first write-back, or of any one of
+    /// [`fault`], which no contract allows: what has been written back stays, the last
+    /// write set is discarded, and the system halts.
+    Failed(LifecycleError),
+}
+
+/// An error of an entry: the rule that the call breaks, as the error table of the
+/// contract names it, in the order of that table, and last the error of a
+/// fault-injection point.
+// The steps of a destruction, which give `WrongPool`, and the reap, which gives
+// `NotOwner`, are planned.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LifecycleError {
+    /// An exit code above 32 bits.
+    InvalidExitCode,
+    /// A selector other than 0 and 1.
+    InvalidSelector,
+    /// Bits of 0.
+    InvalidBits,
+    /// A handle whose slot is beyond the table.
+    InvalidHandle,
+    /// A handle of a slot without a usable capability.
+    NoCapability,
+    /// A handle of another generation than that of its slot.
+    StaleHandle,
+    /// A capability to an object of another kind.
+    WrongType,
+    /// An object that no longer exists.
+    StaleReference,
+    /// A reference of another pool than the process pool.
+    WrongPool,
+    /// A capability without the right.
+    PermissionDenied,
+    /// A capability that a pending revocation withdraws.
+    RevocationPending,
+    /// The source of a pending move.
+    TransferPending,
+    /// A reap by a process that is not the owner.
+    NotOwner,
+    /// A state of the process that the call does not allow, or an error of a component
+    /// below that the checks exclude.
+    InvalidState,
+    /// A registration without a free position.
+    WatchCapacity,
+    /// A fault-injection point of a test build.
+    InjectedFault,
 }
 
 /// The record of a process slot: the state of its process, what has ended it, its
@@ -291,4 +452,150 @@ fn says_alive(records: &[Record; PROCESSES], slot: u32) -> bool {
         State::Alive => true,
         _ => false,
     }
+}
+
+/// `exit(caller, code, now)`: ends the process of the caller with the reason Exited and
+/// the exit code. It checks the code (`InvalidExitCode`). For the root it then gives the
+/// halt and writes nothing. Otherwise it makes phase 0 of the destruction and then the
+/// death notifications, and the thread does not return. For a process that is not alive,
+/// or a reference that is not live, it changes nothing and gives the same. An error of
+/// phase 0 leaves every state as it was.
+// No composer calls it yet.
+#[allow(dead_code)]
+pub(crate) fn exit(
+    root: &mut KernelRoot<'_>,
+    ledger: &mut Ledger,
+    queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    copies: &mut IpcCopies,
+    w_copies: &mut WaitCopies,
+    bounds: &Bounds,
+    codes: &Codes,
+    caller: Party,
+    code: u64,
+    now: u64,
+) -> Result<Step, LifecycleError> {
+    leaving::exit(
+        &mut root.objects,
+        &mut root.capabilities,
+        root.slots,
+        root.calls,
+        ledger,
+        queues,
+        buffers,
+        copies,
+        w_copies,
+        bounds,
+        codes,
+        caller.process,
+        code,
+        now,
+        FaultPoint::NONE,
+    )
+}
+
+/// `fault(process, record, now)`: ends the process of the current thread with the reason
+/// Faulted and the fault record, which [`fault_record`] makes of an exception. It makes
+/// no check but those of the state, and does what [`exit`] does after that of its code.
+/// It has no error: one of phase 0 gives [`Step::Failed`] too.
+// No composer calls it yet.
+#[allow(dead_code)]
+pub(crate) fn fault(
+    root: &mut KernelRoot<'_>,
+    ledger: &mut Ledger,
+    queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    copies: &mut IpcCopies,
+    w_copies: &mut WaitCopies,
+    bounds: &Bounds,
+    codes: &Codes,
+    process: ObjectRef,
+    record: FaultRecord,
+    now: u64,
+) -> Step {
+    leaving::fault(
+        &mut root.objects,
+        &mut root.capabilities,
+        root.slots,
+        root.calls,
+        ledger,
+        queues,
+        buffers,
+        copies,
+        w_copies,
+        bounds,
+        codes,
+        process,
+        record,
+        now,
+        FaultPoint::NONE,
+    )
+}
+
+/// `query(caller, process, selector)`: what the process of the handle is, by the
+/// selector: 0 gives its state, its exit reason and code and the CPU time of its thread,
+/// and 1 its fault record. It checks the selector (`InvalidSelector`) and then looks the
+/// process up with OBSERVE. It writes nothing.
+// No composer calls it yet.
+#[allow(dead_code)]
+pub(crate) fn query(
+    root: &mut KernelRoot<'_>,
+    ledger: &Ledger,
+    caller: Party,
+    process: Handle,
+    selector: u64,
+) -> Result<Status, LifecycleError> {
+    observing::query(
+        &mut root.objects,
+        &root.capabilities,
+        root.slots,
+        ledger,
+        caller.process,
+        process,
+        selector,
+    )
+}
+
+/// `watch(caller, process, notification, bits, now)`: registers the bits of the
+/// notification for the death notification of the process, or signals them at once when
+/// the process has left Alive. It checks the bits (`InvalidBits`), then looks the process
+/// up with OBSERVE and the notification with SIGNAL, where of two errors that of the
+/// earlier place decides, and for an alive process that a position is free or holds the
+/// notification (`WatchCapacity`). Position 0 is for the owner of the process alone.
+// No composer calls it yet.
+#[allow(dead_code)]
+pub(crate) fn watch(
+    root: &mut KernelRoot<'_>,
+    ledger: &mut Ledger,
+    queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    copies: &mut IpcCopies,
+    w_copies: &mut WaitCopies,
+    bounds: &Bounds,
+    codes: &Codes,
+    caller: Party,
+    process: Handle,
+    notification: Handle,
+    bits: u64,
+    now: u64,
+) -> Result<(), LifecycleError> {
+    observing::watch(
+        &mut root.objects,
+        &mut root.capabilities,
+        root.slots,
+        root.calls,
+        ledger,
+        queues,
+        buffers,
+        copies,
+        w_copies,
+        bounds,
+        codes,
+        caller.process,
+        process,
+        notification,
+        bits,
+        now,
+        FaultPoint::NONE,
+    )
 }
