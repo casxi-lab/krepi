@@ -2,6 +2,10 @@ module
 
 public import Krepi.Statements.Vm.Operations
 import Mathlib.Util.CountHeartbeats
+import Krepi.Proofs.Vm.Refinement.CommitLemmas
+import Krepi.Proofs.Vm.Refinement.DecommitLemmas
+import Krepi.Proofs.Vm.Refinement.MprotectLemmas
+import Krepi.Proofs.Vm.Refinement.ReleaseLemmas
 import Krepi.Proofs.Vm.Refinement.ReserveLemmas
 
 /-!
@@ -10,11 +14,9 @@ import Krepi.Proofs.Vm.Refinement.ReserveLemmas
 One theorem for each statement of `Krepi.Statements.Vm.Operations`, whose type is exactly that
 statement.
 
-`regionsNew` and `reserve` are proved, each a restatement of a lemma of the helper modules
-`RowsLemmas` and `ReserveLemmas` (below `Krepi.Proofs.Vm.Refinement`), and
-`verification/statements.json` registers them as `proved`. The other four are planned: the
-proof of each is `sorry` until a proof pull request proves it, and it is registered as
-`planned`. Mathlib is imported so that the gate counts the heartbeats of each theorem.
+Each proof restates a theorem of the helper modules (below `Krepi.Proofs.Vm.Refinement`), and
+`verification/statements.json` registers the theorems as `proved`. Mathlib is imported so that the
+gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Vm.Refinement.Operations
@@ -28,19 +30,15 @@ public theorem regionsNew : RegionsNew := fun _ => RowsLemmas.regions_new_spec
 public theorem reserve : Reserve := EntryLemmas.reserve_spec
 
 /-- Proves `Commit`. Feature: `krepi.kernel.private-memory`. -/
-public theorem commit : Commit := by
-  sorry
+public theorem commit : Commit := EntryLemmas.commit_refines
 
 /-- Proves `Decommit`. Feature: `krepi.kernel.private-memory`. -/
-public theorem decommit : Decommit := by
-  sorry
+public theorem decommit : Decommit := EntryLemmas.decommit_refines
 
 /-- Proves `Mprotect`. Feature: `krepi.kernel.private-memory`. -/
-public theorem mprotect : Mprotect := by
-  sorry
+public theorem mprotect : Mprotect := EntryLemmas.mprotect_refines
 
 /-- Proves `Release`. Feature: `krepi.kernel.private-memory`. -/
-public theorem release : Release := by
-  sorry
+public theorem release : Release := EntryLemmas.release_spec
 
 end Krepi.Proofs.Vm.Refinement.Operations

@@ -9,7 +9,8 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # VM: the other functions of the page pool that other files call
 
-`take_committed` is in `PoolHoldLemmas` and `give_back` in `PoolReturnLemmas`. Here are:
+Of those that the target reaches, `take_committed` is in `PoolHoldLemmas` and `give_back` in
+`PoolReturnLemmas`. Here are:
 
 - `next`, `previous` and `kind` of any address: `address_cases` tells the address of a frame of a
   chain from every other one, and the `_held` forms are for the first.
