@@ -400,7 +400,7 @@ The
 calls the step `reset`, `revoke_step` and `acknowledge` here for the reset
 and the revocation of a destruction, and states that its reap and its
 releases keep the invariants of this component (`ReapLayersHold` and its
-like, planned); that the transactions of the components are these steps is
+like); that the transactions of the components are these steps is
 to be stated with the composition, by release 0.2. The steps that make up a
 creation or
 a destruction are not composed here into one operation; that composition
@@ -906,7 +906,7 @@ carries it:
   [lifecycle specification](../../objects-capabilities/lifecycle/specification.md)
   calls `reset`, `revoke_step` and `acknowledge` here, and states that its
   reap and its releases keep the invariants of this component
-  (`ReapLayersHold` and its like, planned).
+  (`ReapLayersHold` and its like).
 - **Reads.** `WritesWithin` states what an operation writes. That an operation
   reads no page and no frame of another process is no statement here: the
   entries compute their results from the resolution of the reference, the
@@ -1348,7 +1348,7 @@ column names. The carriers are these:
   destruction, on a state that holds the fields of this one. It calls the
   step `reset`, `revoke_step` and `acknowledge` here, and states that its
   reap and its releases keep the invariants of this component
-  (`ReapLayersHold` and its like, planned); that the transactions of a
+  (`ReapLayersHold` and its like); that the transactions of a
   destruction are the steps `reset` and `kernel` here is to be stated with
   the composition, by release 0.2.
 - The operation numbers, their registers and the values of the errors come from
