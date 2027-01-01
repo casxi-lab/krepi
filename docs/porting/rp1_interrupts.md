@@ -38,10 +38,13 @@ reached through `pcie::Opened`, the window of the link on RP1.
   requests are left out: one kernel owner holds `Opened` and `Interrupts`.
 - **Window.** `open` starts from the baseline and `close` goes back to it,
   where the prototype kept the window of its bring-up. It is 2 MiB, as there.
-- **Pins.** The order is that of the polled loopback, which writes the low
-  level before it changes the function of the pins. The first check, the
+- **Pins.** The first check and the order are those of the polled loopback,
+  which writes the low level before it changes the function of the pins; that
+  nothing in the bank is routed to PCIe is a check of `begin_irq`. The
   one edge and the restoring are those of the interrupt test; its four round
   trips and its injected faults are left out.
+- **Failure.** The outputs of both pins go off and RP1 is held in reset; the
+  source and its route are not disabled before, where `stop_irq` did so.
 - **Drive.** GPIO17 goes high with IRQs unmasked, as in the prototype, by one
   write past `Opened`, which the dispatch uses then. The prototype read the
   level back; here the dispatch reads the levels of both pins.

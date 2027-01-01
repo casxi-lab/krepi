@@ -4,8 +4,8 @@ This note records the Raspberry Pi 5 on which krepi obtains its board
 results: the firmware that the board runs, the boot configuration of the
 image, the supply, cooling and devices of the bench, how the bootloader is
 recovered, how the bench switches the board off and serves an earlier
-image, the CPU identity read on the board, and the review of the errata of
-its CPU. The board support itself is the feature
+image, the CPU identity and the PCIe link read on the board, and the review
+of the errata of its CPU. The board support itself is the feature
 [`krepi.platform.pi5-boot`](../features/platform/pi5-boot.md), and
 [board runs](../conventions/testing.md#board-runs) describes how a run on
 the bench becomes evidence.
@@ -215,6 +215,27 @@ record `CASXI_CPU`. In every cold boot of the run that the
 Issue 34 of the errata notice gives the meaning of the bits of
 `REVIDR_EL1` for r1p0 to r3p1 only, none for r4p1, so the reading changes
 no row of the errata below.
+
+## PCIe link and RP1
+
+In the run of 1 January 2027 (UTC) that the
+[feature](../features/platform/pi5-pcie.md#verification) cites, with the
+firmware of row 2, the records of the link were the same in each of the ten
+cold boots of the default image and the three of `pi5-rp1`:
+
+| Reading | Value | Meaning |
+| --- | --- | --- |
+| Left by the firmware | Inbound window 1 `0x15`, the remap registers of inbound windows 0 and 1 `0x1`; MSI target `0xfffffffd`; outbound window 0 to bus address `0x8000_0000`; memory window of the bridge `0xbff08000` | Windows that the firmware left set; the baseline closes them all |
+| `PCIE_STATUS` | `0x0003e0b0` | Bits 7, 5 and 4: a root port, the data link active and the PHY link up |
+| Link status | `0x9042` | Four lanes at 5 GT/s |
+| BARs of RP1 before any write to them | `0xffffc000`, `0xffc00000`, `0xffff0000`, 0, 0, 0 | No address of the firmware: RP1 is in reset when the firmware hands over |
+| `CHIP_ID`, `PLATFORM` of RP1 | `0x20001927`, `0x00000002` | The RP1 that the image accepts, an ASIC |
+| Checks of the baseline | 0 failures | Twice in the default image, three times in `pi5-rp1` |
+
+In `pi5-rp1` one rising edge on GPIO17, wired to GPIO27, came as one interrupt
+261. The raw status of RP1 was `0x41`: the pins, source 0, and the Ethernet
+controller, source 6, which krepi had not enabled. Only source 0 was
+delivered.
 
 ## Errata
 

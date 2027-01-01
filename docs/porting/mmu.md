@@ -136,9 +136,12 @@ of `src/mmu.rs` are in the first, in [page_tables](page_tables.md) and in
   the order given; QEMU virt gives the PL011 and the GICv2, and the
   Raspberry Pi 5 UART10 and the GIC-400. More parts than
   `MAX_LAYOUT_RANGES` fail with `MetadataExhausted`.
+- **Counts of a plan.** `Counts` and `Counted` count the tables, the blocks
+  and the pages of a plan as its steps pass. The boot wiring of QEMU virt
+  held them first ([boot_memory](boot_memory.md#changes)).
 - **Layout of the module.** The trait, `WriteSteps`, their
-  implementations for the plan iterators of the core, `ImageSpans` and
-  `layout` are plain code,
+  implementations for the plan iterators of the core, `ImageSpans`,
+  `layout`, `Counts` and `Counted` are plain code,
   compiled on every target, so that the board's host tests drive plans
   through them; `Pool`, `apply`, `enable`, `zero_frames` and
   `physical_width` are compiled only for the bare-metal target. The module
@@ -155,7 +158,8 @@ The other tests of the module are new: the two values of `TCR_EL1` for 40
 bits written out, `MAIR_EL1`, the bits of `SCTLR_EL1`, the physical
 address size of each `PARange` and `TGran4`, and the steps of `WriteSteps`
 for a plan with zeroed tables, a reset and a plan whose `len` exceeds its
-steps.
+steps. `mmu::tests::counts_classify_the_steps` came from the QEMU virt board
+with `Counts`.
 
 ## Behaviour changes
 
