@@ -8958,43 +8958,43 @@
       "name": "Krepi.Statements.Vm.CheckConfig",
       "theorem": "Krepi.Proofs.Vm.Refinement.Config.checkConfig",
       "module": "Krepi.Proofs.Vm.Refinement.Config",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.PoolNew",
       "theorem": "Krepi.Proofs.Vm.Refinement.Pool.poolNew",
       "module": "Krepi.Proofs.Vm.Refinement.Pool",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.PoolFree",
       "theorem": "Krepi.Proofs.Vm.Refinement.Pool.poolFree",
       "module": "Krepi.Proofs.Vm.Refinement.Pool",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.PoolTake",
       "theorem": "Krepi.Proofs.Vm.Refinement.Pool.poolTake",
       "module": "Krepi.Proofs.Vm.Refinement.Pool",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.PoolNext",
       "theorem": "Krepi.Proofs.Vm.Refinement.Pool.poolNext",
       "module": "Krepi.Proofs.Vm.Refinement.Pool",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.RegionsNew",
       "theorem": "Krepi.Proofs.Vm.Refinement.Operations.regionsNew",
       "module": "Krepi.Proofs.Vm.Refinement.Operations",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.Reserve",
       "theorem": "Krepi.Proofs.Vm.Refinement.Operations.reserve",
       "module": "Krepi.Proofs.Vm.Refinement.Operations",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.Commit",
@@ -9030,7 +9030,7 @@
       "name": "Krepi.Statements.Vm.RevokeStep",
       "theorem": "Krepi.Proofs.Vm.Refinement.Steps.revokeStep",
       "module": "Krepi.Proofs.Vm.Refinement.Steps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootWellFormed",

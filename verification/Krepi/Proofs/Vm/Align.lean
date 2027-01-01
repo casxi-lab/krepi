@@ -20,8 +20,7 @@ Every theorem here is proved, from `ProjectLemmas` for the entries,
 `OtherLemmas` for the steps of the other components and `ImageLemmas` for the
 images. No proof module imports this one; lemmas that several proof modules
 share are in modules of their own that hold no registered theorem. Mathlib is
-imported so that the gate counts the heartbeats of each theorem. No feature
-document covers the component, so the theorems name no feature ID.
+imported so that the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Vm.Align
@@ -30,11 +29,11 @@ open Krepi.Spec.Vm
 open Krepi.SpecProperties.Vm
 open Krepi.Proofs.Vm.ImageLemmas Krepi.Proofs.Vm.OtherLemmas Krepi.Proofs.Vm.ProjectLemmas
 
-/-- Proves `CommitProjects`. -/
+/-- Proves `CommitProjects`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitProjects : CommitProjects :=
   fun _ _ _ _ _ _ h e => commit_projects h e
 
-/-- Proves `AcknowledgeProjects`. -/
+/-- Proves `AcknowledgeProjects`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeProjects : AcknowledgeProjects := by
   intro s s' p step h e
   have := acknowledge_projects h e
@@ -45,15 +44,15 @@ public theorem acknowledgeProjects : AcknowledgeProjects := by
     exact ⟨trivial, _, hk, rfl, by cases k <;> exact ha⟩
   all_goals simp only [*, and_self]
 
-/-- Proves `OthersProject`. -/
+/-- Proves `OthersProject`. Feature: `krepi.kernel.private-memory`. -/
 public theorem othersProject : OthersProject :=
   fun _ _ _ hc e => other_projects hc e
 
-/-- Proves `OthersWriteWithin`. -/
+/-- Proves `OthersWriteWithin`. Feature: `krepi.kernel.private-memory`. -/
 public theorem othersWriteWithin : OthersWriteWithin :=
   others_write_within
 
-/-- Proves `WindowAboveImages`. -/
+/-- Proves `WindowAboveImages`. Feature: `krepi.kernel.private-memory`. -/
 public theorem windowAboveImages : WindowAboveImages := by
   refine ⟨rfl, fun plan b l h => ?_⟩
   obtain ⟨top, below⟩ := segments_below h
@@ -62,7 +61,7 @@ public theorem windowAboveImages : WindowAboveImages := by
   simp only [WINDOW, VM_START] at this ⊢
   omega
 
-/-- Proves `ChildKeepsTables`. -/
+/-- Proves `ChildKeepsTables`. Feature: `krepi.kernel.private-memory`. -/
 public theorem childKeepsTables : ChildKeepsTables := by
   intro plan b l kernel h hk
   have two := child_tables h hk
