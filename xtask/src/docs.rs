@@ -1,14 +1,22 @@
-//! The documentation step: relative links and anchors in Markdown and the
-//! `cargo xtask` commands that documents mention.
+//! The documentation step: relative links and anchors in Markdown, the
+//! `cargo xtask` commands that documents mention, and the `operations` of the
+//! feature documents, in which no operation occurs twice.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+
+use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::COMMANDS;
 use crate::common::repo::{self, Tree};
 
 /// The marker that exempts a mention of a command that does not exist yet.
 pub const PLANNED: &str = "(planned)";
+
+/// The directory of the feature documents.
+const FEATURES: &str = "docs/features";
+/// Their index, the one file there without metadata.
+const INDEX: &str = "docs/features/README.md";
 
 /// The documentation step.
 pub fn run(root: &Path) -> Result<(), String> {
@@ -27,7 +35,50 @@ pub fn check(tree: &Tree) -> Vec<String> {
         check_links(tree, path, text, &mut problems);
         check_mentions(path, text, &mut problems);
     }
+    check_operations(tree, &mut problems);
     problems
+}
+
+/// Checks that each operation belongs to one feature document.
+fn check_operations(tree: &Tree, problems: &mut Vec<String>) {
+    let mut owners = BTreeMap::<String, &str>::new();
+    let features = tree.texts().filter(|(path, _)| {
+        repo::is_within(path, FEATURES) && path.ends_with(".md") && *path != INDEX
+    });
+    for (path, text) in features {
+        match operations(text) {
+            Ok(names) => {
+                for name in names {
+                    if let Some(owner) = owners.get(&name) {
+                        let problem = format!("the operation `{name}` is also in {owner}");
+                        problems.push(format!("{path}: {problem}"));
+                    } else {
+                        owners.insert(name, path);
+                    }
+                }
+            }
+            Err(problem) => problems.push(format!("{path}: {problem}")),
+        }
+    }
+}
+
+/// The list `operations` of the metadata of a feature document, which is empty
+/// when the document has no such field.
+fn operations(text: &str) -> Result<Vec<String>, String> {
+    let rest = text.strip_prefix("---\n");
+    let metadata = rest.and_then(|rest| rest.split_once("\n---\n"));
+    let (metadata, _) = metadata.ok_or("no metadata between two `---` lines at the start")?;
+    let documents = YamlLoader::load_from_str(metadata);
+    let documents = documents.map_err(|error| format!("the metadata: {error}"))?;
+    let names = match documents.first().map(|fields| &fields["operations"]) {
+        None | Some(Yaml::BadValue) => Some(Vec::new()),
+        Some(Yaml::Array(names)) => {
+            let name = |name: &Yaml| name.as_str().map(str::to_string);
+            names.iter().map(name).collect()
+        }
+        Some(_) => None,
+    };
+    names.ok_or("`operations` is not a list of names".to_string())
 }
 
 /// The line number of the byte at `offset`.
@@ -578,5 +629,59 @@ mod tests {
         let found = problems(&[("docs/a.md", "Run cargo xtask check first.\n")]);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].contains("as code"), "{found:?}");
+    }
+
+    /// A feature document with the metadata `fields` after its ID.
+    fn feature(fields: &str) -> String {
+        format!("---\nid: krepi.kernel.a\n{fields}---\n\n# A\n")
+    }
+
+    #[test]
+    fn rejects_an_operation_in_two_feature_documents() {
+        let first = feature("operations:\n  - copy\n  - close\ntests: none\n");
+        let second = feature("operations:\n  - wait\n  - close\n");
+        let found = problems(&[
+            ("docs/features/kernel/a.md", &first),
+            ("docs/features/kernel/b.md", &second),
+        ]);
+        let problem =
+            "docs/features/kernel/b.md: the operation `close` is also in docs/features/kernel/a.md";
+        assert_eq!(found, [problem]);
+    }
+
+    #[test]
+    fn a_feature_document_without_operations_passes() {
+        let first = feature("operations:\n  - copy\n");
+        let second = feature("tests: none\n");
+        let files = [
+            ("docs/features/README.md", "# Index\n"),
+            ("docs/features/kernel/a.md", &*first),
+            ("docs/features/kernel/b.md", &*second),
+            // Metadata of another kind of document.
+            ("docs/porting/a.md", &*first),
+        ];
+        assert_eq!(problems(&files), Vec::<String>::new());
+    }
+
+    #[test]
+    fn rejects_operations_that_it_cannot_read() {
+        let list = "`operations` is not a list of names";
+        for (text, problem) in [
+            ("# A\n".to_string(), "no metadata between two `---` lines"),
+            (feature("operations: none\n"), list),
+            (feature("operations:\n  - 1\n"), list),
+            (feature("operations: [copy\n"), "the metadata: "),
+        ] {
+            let found = problems(&[("docs/features/kernel/a.md", &text)]);
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert!(found[0].contains(problem), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn the_committed_feature_documents_share_no_operation() {
+        let mut found = Vec::new();
+        check_operations(&Tree::load(&repo::root()).expect("a tree"), &mut found);
+        assert_eq!(found, Vec::<String>::new());
     }
 }
