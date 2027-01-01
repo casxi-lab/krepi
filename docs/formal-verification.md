@@ -214,7 +214,7 @@ correspondence to the contract of the layer above.
 | `verification/open.json` | The open obligations of the production code, generated from the `Open obligations` tables of the contracts of the components ([legacy inventory and admission](#legacy-inventory-and-admission)) | Present |
 | `verification/qualification/` | A small crate of code shapes and their expected tool outcomes (`cases.json`) | Present |
 | `verification/qualification/calibration/` | The [calibration target](#calibration-target): a workspace with a root package and a member, its Lake project with its statements and proofs, its registries, shard plan and lanes, and the lists of survivors of its source mutants in `mutants/` | Present |
-| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context`, `budget-ledger`, `capabilities`, `ipc` and `waits` |
+| `verification/mutants/` | The list of survivors of the source mutants of each target that has one, `<target>.json` ([source mutants and survivors](#source-mutants-and-survivors)) | Present for `fdt`, `page-tables`, `objects`, `context`, `budget-ledger`, `capabilities`, `ipc`, `waits` and `vm` |
 | `verification/vectors/` | The frozen test vectors of the components whose contracts name them, one file for each component ([test vectors](#test-vectors)) | Present |
 | `verification/drt/` | The corpus of the differential random tests of each component that has them, `<component>/corpus.txt`: short sequences cut from seeds, each of which keeps an answer, a negative, a difference or a mutant that it shows ([corpus](#corpus)) | Present for `objects` |
 | `xtask/src/common/` | What the gate and the other commands of `xtask` share, such as the scan of the kernel sources and the handling of the stop signal and of process groups ([source layout](architecture.md#source-layout)) | Present |
@@ -1130,28 +1130,32 @@ or `target/<name>/<i>` for a part of a registered target, each named as its
 receipt names its part. It is written by hand from the receipts of runs on a
 standard `ubuntu-24.04-arm` runner, never by a run. The entries are those of
 the runs that measured the parts. In `verification/shards.json` those for
-`qualification`, its eleven lanes, the four parts of `ipc` and the two parts
-of `waits` come from four manual runs of the gate at two commits of a
-measuring branch that let the gate run by hand on a branch other than `main`,
-each from the run in which it took the most seconds: the parts of `ipc` from
-the three at the second commit, which divides their mutants as they are
-registered, and the others from all four, since the commits do not differ in
-what these parts do. The part of `capabilities` comes from the second of
-three earlier such runs, at the commit of a measuring branch that gave that
-part a budget of 3,300 s, the shard limit. The parts of `budget-ledger`,
-`context` and `objects` each come from an earlier manual run of the gate in
-three attempts, at the one commit of a measuring branch that gave that part a
-budget of 3,300 s and let the gate run by hand on a branch other than `main`,
-from the attempt in which it took the most seconds, the second for `context`
-and the third for `budget-ledger` and `objects`. The two parts of each of the
-targets `fdt` and `page-tables` come from three earlier whole runs of the
-gate by hand at the one commit of a measuring branch that gave each of those
-parts a budget of 3,300 s, each from the run in which it took the most
-seconds. The plan of the calibration target has `qualification`, the lanes
-`lane/calibration` and `lane/lease`, the three parts of `calibration`,
-`target/calibration/1` to `target/calibration/3`, and the part of `lease`,
-`target/lease/1`, all of one run; a unit test holds it to these parts and to
-one run. Each entry has these fields:
+`qualification`, the lane `vm` and the two parts of `vm` come from three manual
+runs of the gate at the one commit of a measuring branch that gave each part of
+`vm` a budget of 3,300 s and let the gate run by hand on a branch other than
+`main`, `qualification` from the second, whose source mutants read its receipt,
+and each other one from the run in which it took the most seconds. Those for
+the other ten lanes, the four parts of `ipc` and the two parts of `waits` come
+from four earlier manual runs of the gate at two commits of a measuring branch
+that let the gate run by hand on a branch other than `main`, each from the run
+in which it took the most seconds: the parts of `ipc` from the three at the
+second commit, which divides their mutants as they are registered, and the
+others from all four, since the commits do not differ in what these parts do.
+The part of `capabilities` comes from the second of three earlier such runs, at
+the commit of a measuring branch that gave that part a budget of 3,300 s, the
+shard limit. The parts of `budget-ledger`, `context` and `objects` each come
+from an earlier manual run of the gate in three attempts, at the one commit of
+a measuring branch that gave that part a budget of 3,300 s and let the gate run
+by hand on a branch other than `main`, from the attempt in which it took the
+most seconds, the second for `context` and the third for `budget-ledger` and
+`objects`. The two parts of each of the targets `fdt` and `page-tables` come
+from three earlier whole runs of the gate by hand at the one commit of a
+measuring branch that gave each of those parts a budget of 3,300 s, each from
+the run in which it took the most seconds. The plan of the calibration target
+has `qualification`, the lanes `lane/calibration` and `lane/lease`, the three
+parts of `calibration`, `target/calibration/1` to `target/calibration/3`, and
+the part of `lease`, `target/lease/1`, all of one run; a unit test holds it to
+these parts and to one run. Each entry has these fields:
 
 | Field | Content |
 | --- | --- |

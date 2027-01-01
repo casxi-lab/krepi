@@ -13,9 +13,9 @@ implementation adopts so that the tools translate it into code a proof can rely
 on, its trusted boundary, its mutants and what no theorem states. The module
 `vm` holds the thirteen roots. The target is registered in
 `verification/targets.json` as a formal target, with its roots, the functions
-that it proves, its obligations, its proof modules and its mutants in two
-parts ([proof targets](../../../formal-verification.md#proof-targets)), and the
-gate verifies it.
+that it proves, its obligations, its proof modules and its mutants in two parts
+([proof targets](../../../formal-verification.md#proof-targets)), and the gate
+verifies it.
 
 The refinement is stated in 13 statements below
 [`verification/Krepi/Statements/Vm/`](../../../../verification/Krepi/Statements/Vm/),
@@ -172,17 +172,17 @@ this component settles:
 The obligations hold the public theorems of the proof modules, those declared
 as theorems and not the projections of a structure, whose statements name a
 definition that Aeneas generated for a function or a constant, directly or
-through a definition of the statements or of the proof modules, 382 in all,
-each in the first obligation, in the order of the roots, whose root reaches
-every generated definition that its statement names; what a proof alone names
-does not count. The target lists 176 functions in `proves`, 109 of the module,
-39 of the objects and 28 of the page-tables component. Each has a theorem of
-its own among them; for `reserve`, `commit`, `decommit`, `mprotect`, `release`,
-`acknowledge` and `revoke_step`, which call a function of a file below `vm.rs`
-with their arguments, it is the refinement theorem. Together the theorems of a
-function state its result on every path of its body on which it returns, as far
-as the representation or the function that calls it reads it, under the
-premises that each takes, but for one path of five functions ([not
+through a definition of the statements or of the proof modules,
+382 in all, each in the first obligation, in the order of the roots, whose root
+reaches every generated definition that its statement names; what a proof alone
+names does not count. The target lists 176 functions in `proves`, 109 of the
+module, 39 of the objects and 28 of the page-tables component. Each has a
+theorem of its own among them; for `reserve`, `commit`, `decommit`, `mprotect`,
+`release`, `acknowledge` and `revoke_step`, which call a function of a file
+below `vm.rs` with their arguments, it is the refinement theorem. Together the
+theorems of a function state its result on every path of its body on which it
+returns, as far as the representation or the function that calls it reads it,
+under the premises that each takes, but for one path of five functions ([not
 proved](#not-proved)).
 
 Some cover paths that no entry takes under its premises, a refusal after the
@@ -373,26 +373,26 @@ Its proofs and its budget:
 - The gate runs the 30 registered mutants of the target in two parts, each a
   job with its own budget ([shards and
   merge](../../../formal-verification.md#shards-and-merge)). The parts take the
-  [mutants](#mutants) in turn, in the order of the registry, the first into
-  part 1, the second into part 2, the third into part 1 and so on, so that each
-  takes fifteen. Each part extracts the target, builds its proofs and then runs
-  its mutants. The budget of a part is 1.5 times the most seconds that the part
+  [mutants](#mutants) in turn, in the order of the registry, so that each takes
+  fifteen. Each part extracts the target, builds its proofs and then runs its
+  mutants. The budget of a part is 1.5 times the most seconds that the part
   took in three runs on the standard runner, rounded up to a minute, at most
-  1,800 s and at least 1.25 times those seconds, and the parts of a target have
-  at most 7,200 s in all. The number of parts is the least for which no part
-  takes more than 1,440 s. No run has measured the parts yet, so each has
-  1,800 s.
+  1,800 s and at least 1.25 times those seconds. The number of parts is the
+  least for which no part takes more than 1,440 s: at the pace of these runs
+  one part of all 30 would take about 1,650 s to 2,000 s. In the three runs
+  part 1 took 1,097 s, 703 s and 1,018 s and part 2 1,113 s, 1,084 s and
+  1,105 s, so the budgets are 1,680 s each.
 - The lane `vm` holds the modules of the component, 32 modules of the statement
   side, of about 8,300 lines, and its 67 proof modules, those of the refinement
-  among them, with the budget of 2,400 s. Its refinement statements and proofs
-  import the generated definitions of the target. Its proof modules import
-  lemma modules of the objects, page-tables and loading proofs. Its modules
-  import the specifications of the objects and page-tables components and, for
-  the alignment, those of the loading and creation components, with the
-  statement modules of the objects, page-tables and loading components, and the
-  builder of the tests of the first. The replay of the 107 cases of the vector
-  file, which the contract names beside the file, is a separate run of
-  `cargo xtask formal vectors`.
+  among them, with the budget of 2,400 s; it took 907 s to 1,000 s in the three
+  runs. Its refinement statements and proofs import the generated definitions
+  of the target. Its proof modules import lemma modules of the objects,
+  page-tables and loading proofs. Its modules import the specifications of the
+  objects and page-tables components and, for the alignment, those of the
+  loading and creation components, with the statement modules of the objects,
+  page-tables and loading components, and the builder of the tests of the
+  first. The replay of the 107 cases of the vector file, which the contract
+  names beside the file, is a separate run of `cargo xtask formal vectors`.
 
 ### Statements of the specification
 
@@ -497,6 +497,8 @@ budget](#cluster-and-budget)) and the theorems of which one must fail: the
 refinement theorems of the functions that the table names and the theorem of
 the constant or the function, or of its loop, whose definition the edit
 changes ([obligations](#vm)). The text that each finds occurs once in its file.
+One, `new-slot-recorded`, breaks its theorem `regions_new_spec`, which is false
+of it, only by using up the heartbeats of the proof.
 
 Each edit changes what a function that it names does on an input that the
 premises admit, so none is equivalent to the source. Some show on few states
@@ -550,10 +552,21 @@ since a region has no row number there: no statement of the specification
 excludes `reserve-other-row`, and the refinement theorem of `reserve`, which
 states the rule itself, rejects it ([vm](#vm)).
 
-The source mutants that `cargo xtask formal mutants` generates from the
+Of the source mutants that `cargo xtask formal mutants` generates from the
 functions of the target with all nine operators ([source mutants and
-survivors](../../../formal-verification.md#source-mutants-and-survivors)) have
-not run yet.
+survivors](../../../formal-verification.md#source-mutants-and-survivors)),
+729 in all, 726 are killed, none is untranslated, two do not build and one
+survives
+([`verification/mutants/vm.json`](../../../../verification/mutants/vm.json)).
+The two that do not build are constants that index an array beyond its end,
+which the compiler refuses. The one that survives makes `<` a `<=` in
+`Tables::in_use`, which differ only where both branches give the same number.
+Of the killed, 699 fail with an error of a proof itself; seven only because a
+proof uses up its heartbeats or its recursion depth, which does not show that
+its theorem is false; and 20, the two for each of ten conditions, only because
+a function or a constant that the condition names is then used nowhere and no
+longer generated: these 20 are no evidence that the proofs hold the function
+with the condition.
 
 ### Specification mutations
 

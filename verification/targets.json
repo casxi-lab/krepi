@@ -10416,7 +10416,7 @@
       ],
       "parts": [
         {
-          "budget": 1800,
+          "budget": 1680,
           "mutants": [
             "batch-65",
             "config-short-record",
@@ -10436,7 +10436,7 @@
           ]
         },
         {
-          "budget": 1800,
+          "budget": 1680,
           "mutants": [
             "call-pages-513",
             "config-metadata-down",
