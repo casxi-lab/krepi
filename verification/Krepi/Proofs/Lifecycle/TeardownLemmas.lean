@@ -28,8 +28,8 @@ import Mathlib.Util.CountHeartbeats
 What one step of the teardown of a capability table does, before any thread is woken:
 
 - it succeeds (`teardown_total`) and does one step of a pending revocation or deletes the
-  capabilities of its batch (`teardown_effect`); what is left is a part of what there was (`Pruned`),
-  and what is not live any more are the `removedEntries` (`mem_removedEntries`);
+  capabilities of its batch (`teardown_effect`); what is left is a part of what there was
+  (`Pruned`), and what is not live any more are the `removedEntries` (`mem_removedEntries`);
 - a write of such capabilities keeps the components in step when nothing waits on a released object
   (`synced_putCaps`, with the endpoints and notifications after it in `putCaps_objects`);
 - every entry of a pending wait is live and below no marked capability (`waitEntry_held`), so a step
