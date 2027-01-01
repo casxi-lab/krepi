@@ -7,6 +7,7 @@ destination:
 treatment: ported
 features:
   - krepi.platform.pi5-boot
+  - krepi.platform.pi5-pcie
 ---
 
 # Porting record: kernel/boards/pi5/src/interrupts.rs
@@ -64,8 +65,14 @@ classifies it.
   two atomics with a plain load and store, as only it writes them, with
   every exception masked, in place of the legacy statistics; it returns
   which of the three it was, `Interrupt`.
-- **Annotations.** The line `//! Feature: krepi.platform.pi5-boot` takes
-  the place of the legacy annotation `system.platform.physical-entry`.
+- **Shared line.** `handle_shared` takes the order of the INTA interrupt of
+  RP1 in the legacy `handle_local`, disabled at the distributor before its
+  end, and `wait_shared` waits for it; its count is apart from that of the
+  other interrupts. The device is served between the two steps, where the
+  legacy handler only noted the interrupt for its route.
+- **Annotations.** The lines `//! Feature:` with `krepi.platform.pi5-boot`
+  and `krepi.platform.pi5-pcie` take the place of the legacy annotation
+  `system.platform.physical-entry`.
 
 ## Tests carried over
 
@@ -79,6 +86,7 @@ bare-metal target.
 | The default image takes one timer interrupt, after which the timer is stopped | The record `CASXI_IRQ intid=30 count=1 view=non-secure enabled=1 priority=0x80` of the entry `pi5-default` on the bench |
 | IRQs stay masked after the setup and are unmasked only while `wait` waits | The same record, which follows the check records |
 | An interrupt that is active at the setup is reported and the image panics | No test: the firmware leaves no interrupt active at the hand-over; the entry `pi5-default` forbids `CASXI_GIC_ACTIVE` |
+| The shared line stays disabled after the one interrupt that is served, where the prototype enabled it again for the next | The count 1 in the record `CASXI_RP1_IRQ` of the entry `pi5-rp1` on the bench |
 
 ## Hardware evidence to re-obtain
 
@@ -86,6 +94,8 @@ bare-metal target.
   view of the GIC-400, which relies on the firmware to have put it in
   group 1, on a Raspberry Pi 5 with the firmware, EEPROM and BL31 versions
   of a registry row: the entry `pi5-default` on the bench.
+- Interrupt 261, the shared line of RP1, through the same view: the entry
+  `pi5-rp1` on the bench.
 
 ## Not carried over
 
@@ -93,10 +103,10 @@ bare-metal target.
   initialization once and its access with IRQs masked, which comes with
   CPU-local state.
 - The statistics with `snapshot`, which served the serial diagnostics.
-- The routing of a device interrupt, the INTA interrupt of RP1, with
-  `rp1_configure`, `rp1_enable`, `rp1_mask` and `rp1_drain`, which comes
-  with the PCIe link to RP1, and `device_idle` with `Idle`, which come with
-  the routing of interrupts to EL0 drivers.
+- `rp1_configure`, `rp1_enable`, `rp1_mask` and `rp1_drain`, for which the
+  functions of [gic](gic.md) on a shared peripheral interrupt stand, and the
+  route of the interrupt and `device_idle` with `Idle`, which come with the
+  routing of interrupts to EL0 drivers.
 - `set_deadline`, `set_syscall_probe_deadline` and `restore_periodic`,
   which served the scheduler and a diagnostic probe.
 - The multicore parts, `init_secondary`, `shutdown_local`,

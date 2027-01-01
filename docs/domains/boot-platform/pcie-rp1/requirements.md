@@ -15,7 +15,9 @@ follow are in the [contract](contract.md).
   ported from the prototype tree with their host tests; the porting records
   [pcie](../../../porting/pcie.md) and
   [resources](../../../porting/resources.md) name the taken paths and the
-  changes.
+  changes. The interrupts are ported in the same way, except that the
+  prototype did not demultiplex
+  ([rp1_interrupts](../../../porting/rp1_interrupts.md)).
 - The registers and their values are checked against the sources that the
   [contract](contract.md#references) cites.
 
@@ -23,7 +25,8 @@ follow are in the [contract](contract.md).
 
 - **Raspberry Pi 5.** The board of the
   [board note](../../../boards/pi5.md), one CPU, the default image
-  `krepi-pi5` at EL1 before its MMU is on. QEMU virt has no RP1.
+  `krepi-pi5` at EL1 before its MMU is on, and for the interrupts the test
+  build `pi5-rp1` after it. QEMU virt has no RP1.
 
 ## Requirements
 
@@ -50,8 +53,9 @@ both records with these values and reach `CASXI_READY`.
 - **Evidence.** The host tests hold the writes of the steps against their
   list on a model of the registers. The entry `pi5-default` of the
   [regression list](../../../../hil/regression.toml) requires both records in
-  each of its ten cold boots; no board run of it is recorded yet. The host
-  tests do not show that the hardware trains.
+  each of its ten cold boots, and the
+  [feature](../../../features/platform/pi5-pcie.md#verification) cites a run
+  that passed. The host tests do not show that the hardware trains.
 
 ### PCI-R02
 
@@ -77,7 +81,7 @@ each cold boot of the board writes the two check records.
 - **Evidence.** The host tests of `kernel/boards/pi5/src/pcie/tests.rs`; the
   markers of `pi5-default` for the board, as for PCI-R01. RP1 is in reset
   when the firmware hands over. Once released, its first three BARs read
-  `0xffffc000`, `0xffc00000` and `0xffff0000` on the prototype's board, not 0
+  `0xffffc000`, `0xffc00000` and `0xffff0000` on the board, not 0
   and not addresses of the firmware: the refusal of such an address is shown
   on the model only.
 
@@ -129,6 +133,30 @@ a tree with any one property of the binding changed is refused.
   merged with its overlays; CI does not run it. `pi5-default` runs with the
   tree of the firmware of its registry row.
 
+### PCI-R05
+
+**Only an enabled source of RP1 is delivered.** All sources of RP1 share one
+line, and one that krepi does not own may be raised on it at any time. The
+kernel delivers a source when it is raised and its enable bit is set, and
+neither delivers nor acknowledges another. The criterion: the two host
+examples, and on the board three cold boots of `pi5-rp1` that each drive one
+edge of a pin and write `CASXI_RP1_IRQ` with interrupt 261, the count 1 and
+source 0 alone, then `CASXI_CHECK name=rp1-sources` with 0 failures.
+
+- **Examples.** Accepted,
+  [ex6](../../../features/platform/pi5-pcie.md#ex6-a-source-that-krepi-does-not-own-is-not-delivered);
+  rejected,
+  [ex7](../../../features/platform/pi5-pcie.md#ex7-a-source-that-is-not-enabled-is-not-delivered).
+- **Entry points.** `krepi_pi5::rp1_interrupts::demultiplex` and
+  `krepi_pi5::rp1_interrupts::Interrupts`.
+- **Contract.** [Interrupts](contract.md#interrupts).
+- **Specification.** None: no specification covers the component.
+- **Proof path.** None, as for PCI-R01.
+- **Evidence.** The host tests of
+  `kernel/boards/pi5/src/rp1_interrupts/tests.rs`; the entry `pi5-rp1` of the
+  regression list, which passed in the run that PCI-R01 refers to. The
+  Ethernet source was raised in it and was not delivered.
+
 ## Liveness, time and performance
 
 A bring-up ends: its waits take at most 210 ms in all on a running counter,
@@ -139,7 +167,9 @@ the time that a successful bring-up takes.
 
 ## Scope
 
-- No device of RP1 is driven, and no interrupt of RP1 is taken.
+- No device of RP1 is driven, and the default image takes no interrupt of
+  RP1; `pi5-rp1` uses two pins. The choice between the shared line and
+  messages for the drivers in EL0, and their delivery to EL0, are open.
 - No inbound window is opened: DMA of a device of RP1 needs one, and the
   authority for it.
 - The low-power states of the link are off.

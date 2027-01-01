@@ -24,8 +24,9 @@
 //! plan, as the contract requires, so the module adds no lock. The trait,
 //! the cursor [`WriteSteps`] over a plan of at most seven steps, the
 //! implementations of the trait for the plan iterators of the core,
-//! [`ImageSpans`] and [`layout`] are plain code, and private functions
-//! compute the register values, which the host tests check; `Pool`, `apply`, `enable`, `zero_frames` and
+//! the counter [`Counted`] of the steps of a plan, [`ImageSpans`] and
+//! [`layout`] are plain code, and private functions compute the register
+//! values, which the host tests check; `Pool`, `apply`, `enable`, `zero_frames` and
 //! `physical_width` are compiled only for the bare-metal target.
 
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
@@ -46,6 +47,19 @@ use crate::{cache, cpu};
 
 #[cfg(test)]
 mod tests;
+
+/// Bits 1 and 0 of a descriptor.
+const TYPE_MASK: u64 = 0b11;
+
+/// Bits 1 and 0 of a block descriptor.
+const BLOCK: u64 = 0b01;
+
+/// Bits 1 and 0 of a table or page descriptor.
+const TABLE_OR_PAGE: u64 = 0b11;
+
+/// The access flag `AF`, bit 10, which every leaf holds and no table
+/// descriptor does.
+const ACCESS_FLAG: u64 = 1 << 10;
 
 /// A write plan of a set of `N` tables, as `apply` takes it: its steps in
 /// order, one at each call, and then none.
@@ -109,6 +123,69 @@ impl<const N: usize> Plan<N> for WriteSteps<N> {
             return Some(step);
         }
         None
+    }
+}
+
+/// The counts of the steps of the plans of one table set: the tables in
+/// use, the blocks and the pages that they map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counts {
+    /// The tables: the root, which `Tables::new` puts in use, and one for
+    /// each `Zero` step.
+    pub tables: usize,
+    /// The `Store` steps of a block descriptor.
+    pub blocks: usize,
+    /// The `Store` steps of a page descriptor.
+    pub pages: usize,
+}
+
+impl Counts {
+    /// The counts of a set that no plan has written: its root.
+    pub const fn new() -> Counts {
+        Counts {
+            tables: 1,
+            blocks: 0,
+            pages: 0,
+        }
+    }
+
+    /// Counts `step`: a `Zero` as a table, a `Store` of bits 1 and 0 `0b01`
+    /// as a block and one of `0b11` with the access flag as a page; a table
+    /// descriptor, which holds no attribute, and the barriers count as
+    /// nothing.
+    pub fn count(&mut self, step: Step) {
+        match step {
+            Step::Zero(_) => self.tables += 1,
+            Step::Store(_, _, descriptor) if descriptor & TYPE_MASK == BLOCK => self.blocks += 1,
+            Step::Store(_, _, descriptor)
+                if descriptor & TYPE_MASK == TABLE_OR_PAGE && descriptor & ACCESS_FLAG != 0 =>
+            {
+                self.pages += 1
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Default for Counts {
+    fn default() -> Counts {
+        Counts::new()
+    }
+}
+
+/// A plan that counts each step that it passes on into `counts`.
+pub struct Counted<'c, P> {
+    /// The plan.
+    pub plan: P,
+    /// The counts.
+    pub counts: &'c mut Counts,
+}
+
+impl<const N: usize, P: Plan<N>> Plan<N> for Counted<'_, P> {
+    fn next_step(&mut self) -> Option<Step> {
+        let step = self.plan.next_step()?;
+        self.counts.count(step);
+        Some(step)
     }
 }
 

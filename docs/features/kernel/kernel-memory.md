@@ -553,14 +553,14 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   of the [object table](object-table.md).
 - `kernel/arch/src/mmu.rs`: the adapter, with the trait `Plan` and its
   implementations, `WriteSteps`, `Pool`, `apply` with the stores, the
-  barriers and the invalidations of the steps, `enable`, `zero_frames`,
+  barriers and the invalidations of the steps, `Counts` and `Counted`, the
+  counts of the steps of a plan, `enable`, `zero_frames`,
   `physical_width`, and the values of `TCR_EL1`, `MAIR_EL1` and
   `SCTLR_EL1`.
 - `kernel/boards/qemu-virt/src/boot_memory.rs`: the boot wiring of QEMU
   virt, `wire`, with the boot memory map, the banks and exclusions of the
-  page ownership table, the layout of the image, the counts of the steps of
-  a plan, and the statics of the two kernel sets, of the map and of the
-  table.
+  page ownership table, the layout of the image, and the statics of the two
+  kernel sets, of the map and of the table.
 - `kernel/boards/qemu-virt/src/main.rs`: `image::device_tree`, the slice of
   the tree at the start of RAM, and `image::boot_memory`, which calls the
   wiring between the boot records of the default image.

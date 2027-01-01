@@ -20,6 +20,7 @@ destination:
 treatment: ported
 features:
   - krepi.platform.pi5-boot
+  - krepi.platform.pi5-pcie
   - krepi.kernel.object-table
 ---
 
@@ -53,7 +54,8 @@ hand-over, and `kernel_main` calls `Tables::new` of `capabilities` and
 `ObjectTable::new` on them. This wiring, the module `object_wiring` and the
 test build of the object table, the example `examples/pi5-object-table.rs`,
 which writes the boot memory map and the allocations, are new code, not
-taken from the prototype tree.
+taken from the prototype tree. The test build `examples/pi5-rp1.rs` is in
+[rp1_interrupts](rp1_interrupts.md).
 
 The test build, the example `examples/pi5-test.rs` with the module
 `examples/aliases/mod.rs` that only it declares, is test code, written new
@@ -73,8 +75,9 @@ Pi 5 tree is not ported, as below.
 The modules of the library but `object_wiring` have records of their own:
 the UART driver [uart10](uart10.md), the interrupt wiring
 [interrupts](interrupts.md), the resources of the device tree
-[resources](resources.md), the hand-over [handover](handover.md) and the
-checks of the image [self_check](self_check.md). The legacy area
+[resources](resources.md), the hand-over [handover](handover.md), the PCIe
+link [pcie](pcie.md), the interrupts of RP1 [rp1_interrupts](rp1_interrupts.md)
+and the checks of the image [self_check](self_check.md). The legacy area
 `src/board` is ported, as
 [porting](../conventions/porting.md#classification-of-the-legacy-areas)
 classifies it; `src/main.rs`, `src/entry.rs` and `boot/` lie outside the
@@ -236,9 +239,10 @@ of its modules, which their records list.
 
 ## Not carried over
 
-- From `src/board/pi5/kernel/mod.rs`: the modules `rp1`, `rp1_gpio`,
-  `rp1_link` and `rp1_mmio` and their feature profiles, which come with the
-  PCIe link to RP1; `topology` and `CPU_PROFILE`, which come with secondary
+- From `src/board/pi5/kernel/mod.rs`: the modules `rp1`, `rp1_link` and
+  `rp1_mmio`, which are [pcie](pcie.md); `rp1_gpio`, the report of the polled
+  loopback, which krepi does not run; their feature profiles, which are
+  retired; `topology` and `CPU_PROFILE`, which come with secondary
   CPUs, while the new boot wiring of the object table reads the CPU nodes
   with the profile `Pi5` of the fdt contract; the choice of the `cached` or
   `uncached` MMU configuration by feature, as the image always turns the
