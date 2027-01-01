@@ -20,7 +20,7 @@ note, `docs/boards/<board>.md`, such as that of the
 obtains its board results: its firmware, its boot configuration, the
 supply, cooling and devices of the bench, the recovery of its bootloader,
 the commands of the bench tool that switch it off and serve an earlier
-image, the CPU identity read on it and the review of the errata of its
+image, the CPU identity and PCIe link read on it and the errata review of its
 CPU. The formal upgrade manual is also an agent skill file: in place of
 the metadata of a feature document, it starts with a block between two
 `---` lines that holds the `name` and the one-line `description` of the

@@ -99,7 +99,8 @@ classifies them.
   error, `Readback`, for each write that does not hold, and take the CPU
   from all eight target registers of the private interrupts, as those of
   group 0 read as zero in the `NonSecure` view. The routes with their
-  generations and owners are left out.
+  generations and owners are left out. The board gives the priority, `0x80` in
+  place of `0x60`, and an ID that is no SPI panics, in place of `Range`.
 - `barrier` keeps `DSB SY` and `ISB` and their options.
 - The `SAFETY` comments are written again for a controller whose addresses
   the board gives, and name the Device memory of the MMU while it is off;
