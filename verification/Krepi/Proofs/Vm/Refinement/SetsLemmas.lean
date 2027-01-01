@@ -8,8 +8,9 @@ import Mathlib.Util.CountHeartbeats
 
 The VM head holds two sets of numbers, a bit for each: the rows in use and the 2 MiB slots with a
 table. What `holds`, `added`, `removed` and `is_empty` give is stated by `bitAt` of the
-representation, for sets of any number of words. `free_row` gives the lowest number that is not
-in the set, and its theorem says so without a premise.
+representation, for sets of any number of words but in `is_empty`, which takes the eight words of
+the slots. `free_row` gives the link of the lowest row that is not in the set, or 0 when there is
+none, and its theorem says so without a premise.
 -/
 
 @[expose] public section

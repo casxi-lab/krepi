@@ -9,8 +9,9 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # VM: the take of a frame from the page pool
 
-- `Sound`, what the invariants say of the pool alone, and what follows from it: each frame is free
-  or on one chain, once, and the address of a frame and the link of no frame are apart.
+- `Sound`, what the proofs take from the invariants on the pool alone, and what follows from it:
+  each frame is free or on one chain, once, its number is not the link of no frame, and its
+  address fits 64 bits.
 - `hold`: `HoldWords` is what it leaves of the words, and `HoldWords.repr` says that the pool then
   stands for that of `Pool.take`.
 - `take_committed`, whose loop is that many takes.
@@ -55,7 +56,8 @@ theorem flatMap_modify (g : List Holding → List Holding) : ∀ (l : List (List
       rw [List.flatMap_cons, List.getD_cons_succ]
       exact (h2.append_left _).trans (List.perm_append_comm_assoc _ _ _)
 
-/-- What the invariants say of the pool alone. -/
+/-- What the proofs take from the invariants on the pool alone: its size, its range, and each frame
+once, on the stack or on a chain. -/
 structure Sound (P : Pool) : Prop where
   small : P.frames ≤ MAX_POOL_PAGES
   within : P.base.toNat + PAGE_SIZE * P.frames ≤ 2 ^ 48

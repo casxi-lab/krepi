@@ -641,8 +641,8 @@ theorem join_spec {link : U32} {g : vm.Row} {x : Region} {r₁ : vm.Regions}
 
 /-! ## A region leaves the table -/
 
-/-- `leave`: the region of the row of `link` leaves the table, and the row is empty. The caller
-has taken the row out of the set of the rows in use, and `g` has the links of the row. -/
+/-- `leave`: the region of the row of `link` leaves the table. The caller has taken the row out of
+the set of the rows in use, and `g` has the links of the row. -/
 theorem leave_spec {link : U32} {row g : vm.Row} {r₁ : vm.Regions} (hR : RowsRepr r rows l)
     (hl : Rows l) (hrow : rowAt rows link.val = some row)
     (hb : bitAt r.used (link.val - 1) = true) (hp : g.previous = row.previous)

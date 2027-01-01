@@ -7,10 +7,11 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # VM: the write-set buffer
 
-The functions of the buffer that the target reaches, `position`, `stage_in` and `stage`, on the
-values of the code: `bufferPlace` is the place of a key and `pushItem` the buffer with an item of
-the table added. The lemmas `writeSetRepr_*` say which buffer of the specification the result stands
-for.
+The functions that find and stage a key, `position`, `stage_in` and `stage`, on the values of the
+code: `bufferPlace` is the place of a key and `pushItem` the buffer with an item of the table added.
+The other functions of the buffer that the target reaches are in `RecordLemmas` and
+`WriteBackLemmas`. The lemmas `writeSetRepr_*` say which buffer of the specification the result
+stands for.
 -/
 
 @[expose] public section

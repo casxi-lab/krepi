@@ -8,9 +8,10 @@ import Krepi.Proofs.Objects.WriteSetLemmas
 # VM: the commit of a write set
 
 `WriteSet::write_back`, `commit` and `discard`. `commit_items_spec` gives the result of a commit for
-every buffer, by `storeItems`, the items written back one after the other. `commit_spec` reads it
-for a well-formed buffer as the commit of the specification, with the counts of capabilities and,
-when no item is an entry, the capability tables as they were.
+every buffer, by `storeItems`, the items written back one after the other. `commit_spec` reads it,
+for a well-formed buffer whose copies have a record in the process pool alone, as the commit of the
+specification. The counts of capabilities are then those that `CapsFrame` gives, and when no item is
+an entry, the capability tables are as they were.
 -/
 
 @[expose] public section

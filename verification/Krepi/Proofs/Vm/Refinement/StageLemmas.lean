@@ -13,11 +13,12 @@ import Krepi.Proofs.Objects.WriteSetLemmas
 
 What the entries do with the write-set buffer: they stage the items of the VM head and of the rows,
 which the object table has no copy of, charge or credit the quota record in the copy of the process
-slot, and commit. `Grown` says that a buffer has items staged behind those it had; the general
-theorem of each function (`stage_links_spec`, `staged_record_spec`, `write_links_spec`,
-`write_charge_cases`, `credit_some_spec`) fixes its result on every path, a full buffer and a
-refused change among them, and the others (`stage_grown`, `write_grown`, `write_empty`,
-`write_charge_spec`, `credit_spec`, `commit_settled`) say what an entry needs.
+slot, and commit. `Grown` says that a buffer has items staged behind those it had. The general
+theorems (`stage_links_spec`, `staged_record_spec`, `write_links_spec`, `write_charge_cases`, and
+for `credit` `credit_some_spec` with a frame and `credit_none` without one) fix the result of a
+function on every path, a full buffer and a refused change among them; the others (`stage_grown`,
+`write_grown`, `write_empty`, `write_charge_spec`, `credit_spec`, `commit_settled`) say what an
+entry needs.
 -/
 
 @[expose] public section
@@ -797,7 +798,8 @@ theorem staged_record_spec (hU : Usize64) (t : objects.ObjectTable) (ws : object
     exact ⟨by trivial, fun _ => rfl, rfl⟩
 
 /-- The result and the buffer after the change `f` of the record in the copy of the process slot:
-the error of the staging or of the change, or the result of `set_record`. -/
+the error of `staged_record`, whose staging is refused or whose copy has no record, that of the
+change, or the result of `set_record`. -/
 inductive Changed (t : objects.ObjectTable) (ws : objects.WriteSet) (slot : U32)
     (f : objects.QuotaRecord →
       Result (core.result.Result Unit objects.ObjectError × objects.QuotaRecord)) :
@@ -952,8 +954,9 @@ theorem writes_ok {R R' : objects.QuotaRecord} {r : core.result.Result Unit obje
     exact ⟨rfl, h'.2⟩
   | Err e => exact False.elim h
 
-/-- `write_charge` of pages that the record of the live process takes, into an empty buffer: the
-table is that of `Kernel.count`, and the write set the process slot, the VM head and the row. -/
+/-- `write_charge` of pages that the record of the live process takes, into an empty buffer: at a
+point that is not armed the table is that of `Kernel.count`, and the write set the process slot,
+the VM head and the row; an armed point leaves the table. -/
 theorem write_charge_spec (hU : Usize64) {s : State} {t : objects.ObjectTable}
     {ws : objects.WriteSet} {p : objects.ObjectRef} {i : Nat} {link : U32} {pages : U64}
     {K : Kernel} (audit : objects.Audit) (point : objects.FaultPoint)

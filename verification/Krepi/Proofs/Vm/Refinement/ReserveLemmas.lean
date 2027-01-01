@@ -13,7 +13,8 @@ import Mathlib.Util.CountHeartbeats
 
 - `checks_reserve_spec`: the checks of a `reserve` refuse what `State.reserve` refuses, in its
   order, and otherwise give the row of the new region and the set with that row (`Reservation`);
-- `operations_reserve_spec`: the operation at any fault-injection point;
+- `operations_reserve_refused`: the operation with any buffer, when the write-back is refused;
+- `operations_reserve_spec`: the operation into an empty buffer, at any fault-injection point;
 - `reserve_spec`: the statement `Reserve`.
 
 Before them stand the steps that the proofs of the entries share: a step of a body under a triple
@@ -223,6 +224,22 @@ theorem checks_reserve_spec (address pages : U64) (h : s.Holds)
                   fun armed => (he armed).trans (check_ok c5 _)⟩
 
 /-! ## The operation -/
+
+/-- `operations.reserve` with any buffer, when the checks pass and the write-back is refused, as by
+a full buffer: that error, the VM head and the rows as they were, and the buffer emptied. -/
+theorem operations_reserve_refused {t₂ : objects.ObjectTable}
+    {b₁ b₂ : objects.ObjectTable → objects.ObjectTable} {buffer ws : objects.WriteSet}
+    {audit au : objects.Audit} {address pages : U64} {point : objects.FaultPoint}
+    {c : vm.checks.Reserved} {e : vm.Error}
+    (h1 : vm.checks.reserve t regions rows process address pages = ok (.Ok c, t, b₁))
+    (hb₁ : InPlace t b₁)
+    (h2 : vm.operations.write t buffer audit process.slot (Array.make 4#usize
+      [vm.regions.NO_ROW, c.link, c.region.previous, c.region.next]) point =
+        ok (.Err e, t₂, b₂, ws, au)) (hb₂ : InPlace t b₂) :
+    ∃ back, vm.operations.reserve t regions rows buffer audit process address pages point =
+      ok (.Err e, t₂, back, regions, rows, { ws with len := 0#usize }, au) ∧ InPlace t back :=
+  ⟨_, by simp only [vm.operations.reserve, h1, h2, bind_ok, uncurry_apply_pair, kept_ok, kept_err,
+    branch_ok, branch_err, from_residual_err], inPlace_seq hb₁ hb₂⟩
 
 /-- `operations.reserve` into an empty buffer, at any fault-injection point: the state and the
 start of `State.reserve`, or its error with nothing changed. -/
