@@ -558,12 +558,23 @@ Two changes of the specification check that the refinement theorems bind it, by
 hand, until a tool makes such changes. Each breaks a rule that the contract
 writes, and must make the refinement theorem of its function fail; if that
 theorem still held, the specification would be weaker than the implementation
-where the change lies. Neither has run yet.
+where the change lies.
+
+Each was made in a copy of the definitions from the changed one up to the
+registered statement. Lean modules outside the repository prove that the
+statement over this copy is false, on the assumption that the registered
+statement takes as its first premise, that `usize` has 64 bits, and that the
+same copy without the change gives the registered statement. So under that
+assumption the code, which refines the specification, does not refine the
+changed one. With the change alone in the sources, the build fails before it
+reaches the refinement theorem, in the lemma and the witnesses of the
+specification that the row names last; that shows only that the proofs as they
+are no longer pass.
 
 | Change | Outcome |
 | --- | --- |
-| `State.returnFrame` credits the item of committed VM pages for a loaded frame too | Not run yet |
-| `State.release` moves the progress only past the last committed page of its step | Not run yet |
+| `State.returnFrame` credits the item of committed VM pages for a loaded frame too | The statement of `acknowledge` is false. At the zero plan of a loaded frame, which a step of a revocation gives, the code credits a loaded page; the changed specification credits a committed page, or refuses when the process has none. Under the premises the postcondition of the statement fails at every such plan. In the sources `returnFrame_eq` fails first, with the witnesses `acknowledgeOk` and `revokeStepOk` |
+| `State.release` moves the progress only past the last committed page of its step | The statement of `release` is false. Where the last page that a step examines is not committed, the code stores the progress past that page, and the changed specification stores less. Under the premises the postcondition of the statement fails at every such step of a region with committed pages. In the sources `release_iff` fails first, with the witness `releaseOk` |
 
 ## Qualification
 
