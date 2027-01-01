@@ -159,19 +159,8 @@ theorem reaped_slot? (h : ReapFacts k p t q ps ts os r₁ r₂ r) (P : Pool) (x 
   obtain ⟨-, -, so, -⟩ := slot_of_resolve rfl h.owner
   have hne := h.ne
   simp only [reapedTable, slot?_setSlot, slot?_setCounts]
-  by_cases h1 : P = .process
-  · subst h1
-    by_cases h2 : x = p.slot.toNat
-    · subst h2
-      simp [sp, Ne.symm hne]
-    · by_cases h3 : x = q.slot.toNat
-      · subst h3
-        simp [so, hne]
-      · simp [h2, h3]
-  · by_cases h2 : P = .thread
-    · subst h2
-      simp [st]
-    · simp [h1, h2]
+  by_cases h1 : P = .process <;> by_cases h2 : P = .thread <;> by_cases h3 : x = p.slot.toNat <;>
+    by_cases h4 : x = q.slot.toNat <;> by_cases h5 : x = t.slot.toNat <;> simp_all
 
 /-- One process slot and one thread slot are allocated less after the reap. -/
 theorem reaped_allocatedIn (h : ReapFacts k p t q ps ts os r₁ r₂ r) :
@@ -221,31 +210,23 @@ theorem merge_total {p c : QuotaRecord} (hu : ∀ k : SplitItem, (c.get k.item).
   rw [h1, h2]
   exact ⟨_, _, rfl⟩
 
-private theorem add_le_sum {α : Type} (f : α → Nat) {a b : α} (hne : a ≠ b) :
-    ∀ l : List α, a ∈ l → b ∈ l → f a + f b ≤ (l.map f).sum := by
-  have one : ∀ (l : List α) (x : α), x ∈ l → f x ≤ (l.map f).sum := fun l x hx => by
-    induction l with
-    | nil => simp at hx
-    | cons c l ih =>
-      rw [List.map_cons, List.sum_cons]
-      rcases List.mem_cons.1 hx with rfl | hx
-      · omega
-      · have := ih hx
-        omega
-  intro l
-  induction l with
-  | nil => intro h; simp at h
-  | cons c l ih =>
-    intro ha hb
+private theorem le_sum {α : Type} (f : α → Nat) {a : α} :
+    ∀ l : List α, a ∈ l → f a ≤ (l.map f).sum
+  | c :: l, h => by
     rw [List.map_cons, List.sum_cons]
-    rcases List.mem_cons.1 ha with rfl | ha'
-    · have := one l b ((List.mem_cons.1 hb).resolve_left fun e => hne e.symm)
-      omega
-    · rcases List.mem_cons.1 hb with rfl | hb'
-      · have := one l a ha'
-        omega
-      · have := ih ha' hb'
-        omega
+    rcases List.mem_cons.1 h with rfl | h'
+    · exact Nat.le_add_right ..
+    · exact Nat.le_trans (le_sum f l h') (Nat.le_add_left ..)
+
+private theorem add_le_sum {α : Type} (f : α → Nat) {a b : α} (hne : a ≠ b) :
+    ∀ l : List α, a ∈ l → b ∈ l → f a + f b ≤ (l.map f).sum
+  | c :: l, ha, hb => by
+    rw [List.map_cons, List.sum_cons]
+    rcases List.mem_cons.1 ha with rfl | ha' <;> rcases List.mem_cons.1 hb with rfl | hb'
+    · exact absurd rfl hne
+    · exact Nat.add_le_add_left (le_sum f l hb') _
+    · rw [Nat.add_comm]; exact Nat.add_le_add_left (le_sum f l ha') _
+    · exact Nat.le_trans (add_le_sum f hne l ha' hb') (Nat.le_add_left ..)
 
 /-- The limits of two domains add up to less than 64 bits, as those of all domains do. -/
 theorem limits_lt {k : Kernel} (h : k.LimitsConserved) {d e : Domain} (hd : d ∈ k.table.domains)
@@ -300,10 +281,11 @@ theorem ledger_reap_eq {l : BudgetLedger.Composed} {r : ObjectRef} {u : Nat} {x 
 
 variable {s s' : State} {i t u : Nat} {q : ObjectRef} {now : UInt64}
 
-/-- The dead process of slot `i`, whose thread is that of slot `t`, and its owner `q`, another
-process, whose thread is that of slot `u`. -/
+/-- The dead process of slot `i`, without a child, whose thread is that of slot `t`, and its owner
+`q`, another process, whose thread is that of slot `u`. -/
 structure Found (s : State) (i t u : Nat) (q : ObjectRef) : Prop where
   dead : (s.recordAt i).state = .dead
+  childless : (s.recordAt i).firstChild = none
   owner : s.ownerAt .process i = some (.process q)
   process : s.occupied .process i = true
   ref : s.processRef q.slot.toNat = q
@@ -329,7 +311,14 @@ structure Reaped (s s' : State) (i t u : Nat) (q : ObjectRef) (now : UInt64) : P
   ledger : s.ledger.apply (.reap (s.threadRef t) now) = some (.ok s'.ledger)
   facts : ∃ ps ts os r₁ r₂ r,
     ReapFacts s.caps.kernel (s.processRef i) (s.threadRef t) q ps ts os r₁ r₂ r ∧
+      (s.table.slot? .process i = some ps ∧ s.table.slot? .thread t = some ts ∧
+        s.table.slot? .process q.slot.toNat = some os) ∧
       s'.table = reapedTable s.table i t q.slot.toNat ps ts os r ∧
+      (∀ P x, s'.table.slot? P x = if P = .process ∧ x = i then some (vacated ps)
+        else if P = .thread ∧ x = t then some (vacated ts)
+        else if P = .process ∧ x = q.slot.toNat then some { os with record := r }
+        else s.table.slot? P x) ∧
+      (∀ P ∈ [Pool.process, .thread], s'.table.allocatedIn P + 1 = s.table.allocatedIn P) ∧
       s'.ledger = reapedLedger s.ledger t u ts now
   state : s' = { s with
     caps := s'.caps, ledger := s'.ledger
@@ -341,29 +330,29 @@ structure Reaped (s s' : State) (i t u : Nat) (q : ObjectRef) (now : UInt64) : P
     spaces := s.spaces.set i .empty
     staged := s.staged.set i false }
 
+private theorem isOk_elim {ε α : Type} : ∀ {x : Except ε α}, Waits.isOk x = true → ∃ a, x = .ok a
+  | .ok a, _ => ⟨a, rfl⟩
+
 private theorem resolve_refAt {P : Pool} {d : Objects.Kind} (hd : d.pool? = some P)
     (hw : s.table.WellFormed) {x : Nat} {y : Slot} (hx : s.table.slot? P x = some y)
     (ho : y.owner?.isSome = true) : s.table.resolve (s.refAt P x) d = .ok y := by
   have hoc : s.occupied P x = true := by
     simpa only [State.occupied, State.ownerAt, hx, Option.bind_some] using ho
-  have hn := (named_eq hd _).symm.trans (named_refAt hw hoc)
-  cases e : s.table.resolve (s.refAt P x) d with
-  | error _ => rw [e] at hn; exact absurd hn (by simp [Waits.isOk])
-  | ok z =>
-    obtain ⟨P', hP, -, hz, -⟩ := resolve_ok e
-    obtain rfl : P = P' := Option.some.inj (hd.symm.trans hP)
-    rw [refAt_slot (occupied_lt hoc), hx] at hz
-    rw [Option.some.inj hz]
+  obtain ⟨z, e⟩ := isOk_elim ((named_eq hd _).symm.trans (named_refAt hw hoc))
+  obtain ⟨P', hP, -, hz, -⟩ := resolve_ok e
+  obtain rfl : P = P' := Option.some.inj (hd.symm.trans hP)
+  rw [refAt_slot (occupied_lt hoc), hx] at hz
+  rw [e, Option.some.inj hz]
 
-private theorem ledger_live (h : s.PoolsAgree) {r : ObjectRef}
+/-- A thread that the object table resolves is live in the ledger, as the two pools agree. -/
+theorem ledger_live (h : s.PoolsAgree) {r : ObjectRef}
     (hr : Waits.isOk (s.table.resolve r .thread) = true) : Live s.ledger r := by
   have e : s.ledger.state.resolve r =
       ({ s.ledger.state with table := s.table } : BudgetLedger.State).resolve r :=
     BudgetLedger.threadSlot_resolve_congr (by simp only [ObjectTable.numberNat, h.1])
       ((threadPoolsAgree h).2.2 _)
-  cases hx : s.table.resolve r .thread with
-  | error e => rw [hx] at hr; exact absurd hr (by simp [Waits.isOk])
-  | ok x => exact e.trans (by simp only [BudgetLedger.State.resolve, hx])
+  obtain ⟨x, hx⟩ := isOk_elim hr
+  exact e.trans (by simp only [BudgetLedger.State.resolve, hx])
 
 private theorem putCaps_kept {c : Capabilities.Composed}
     (h : ∀ P, P ≠ .process → P ≠ .thread → ∀ x,
@@ -402,14 +391,12 @@ private theorem releasedThread_eq {x : State} (h : x.ipc.replyAt t = s.ipc.reply
 private theorem dead_facts (hs : s.Holds) (hd : (s.recordAt i).state = .dead)
     (hoc : s.occupied .process i = true) (ht : s.threadOf (s.processRef i) = some t) :
     (s.ledger.state.recordAt t).source = none ∧ s.ledger.lentAt t = none ∧
-      some t ∉ s.ledger.creator ∧ (s.spaceAt i).head = .new ∧
-      ∀ x, x ≠ .pageTables → s.usageAt i x = 0 := by
+      some t ∉ s.ledger.creator ∧ ∀ x, x ≠ .pageTables → s.usageAt i x = 0 := by
   obtain ⟨-, -, -, -, -, -, k7, -, -, -, k11, k12⟩ := hs
   have hst : (s.recordAt i).stage = 11 := by simp [Record.stage, hd]
-  obtain ⟨-, g6, g9, g11⟩ := k7 i (occupied_lt hoc) hoc
+  obtain ⟨-, g6, -, g11⟩ := k7 i (occupied_lt hoc) hoc
   obtain ⟨-, hx, h11⟩ := g11 hst
-  refine ⟨(g6 (by omega) t ht).2, (h11 t ht).1, fun hm => ?_, (g9 (by omega)).2,
-    fun x => hx x (mem_item_all x)⟩
+  refine ⟨(g6 (by omega) t ht).2, (h11 t ht).1, fun hm => ?_, fun x => hx x (mem_item_all x)⟩
   obtain ⟨v, hv, e⟩ := List.mem_iff_getElem.1 hm
   have hlen : s.ledger.creator.length = s.table.capacity .thread :=
     k12.2.2.1.1.2.1.trans k11.2.2.2.1
@@ -421,21 +408,17 @@ private theorem reapFacts (hs : s.Holds) (ho : s.ownerAt .process i = some (.pro
     (hoc : s.occupied .process i = true) (hto : s.ownerAt .thread t = some (.process q))
     (hx : ∀ x, x ≠ .pageTables → s.usageAt i x = 0) : ∃ ps ts os r₁ r₂ r,
       ReapFacts s.caps.kernel (s.processRef i) (s.threadRef t) q ps ts os r₁ r₂ r ∧
-        s.table.slot? .thread t = some ts ∧ s.table.slot? .process i = some ps := by
+        s.table.slot? .process i = some ps ∧ s.table.slot? .thread t = some ts ∧
+          s.table.slot? .process q.slot.toNat = some os := by
   obtain ⟨-, -, -, -, k5, -, -, -, -, -, -, k12⟩ := hs
   have hw : s.table.WellFormed := k12.2.1.1.1
-  have hlq := OwnerLemmas.live_owner k5 ho
   have hne := OwnerLemmas.not_self_owner k5 ho
   have hi : (s.processRef i).slot.toNat = i := refAt_slot (occupied_lt hoc)
   obtain ⟨ps, hps, hpo, -⟩ := ownerAt_some ho
   obtain ⟨ts, hts, hto', -⟩ := ownerAt_some hto
   have rp := resolve_refAt (d := .process) rfl hw hps (by rw [hpo]; rfl)
   have rt := resolve_refAt (d := .thread) rfl hw hts (by rw [hto']; rfl)
-  obtain ⟨os, ro⟩ : ∃ os, s.table.resolve q .process = .ok os := by
-    unfold State.live at hlq
-    cases e : s.table.resolve q .process with
-    | error _ => rw [e] at hlq; exact absurd hlq (by simp [Waits.isOk])
-    | ok y => exact ⟨y, rfl⟩
+  obtain ⟨os, ro⟩ := isOk_elim (OwnerLemmas.live_owner k5 ho)
   obtain ⟨_, hP, -, hos, hol⟩ := resolve_ok ro
   obtain rfl := Option.some.inj hP
   have hsw : ps.record.onlyTables = true := by
@@ -469,12 +452,13 @@ private theorem reapFacts (hs : s.Holds) (ho : s.ownerAt .process i = some (.pro
       simpa [Objects.ItemQuota.used, hc] using hu
     exact h5
   exact ⟨ps, ts, os, r₁, r₂, _, ⟨rp, rt, ro, hpo, hto', by rw [hi]; exact hne, hsw, hm,
-    credit_ordinary_ok.2 ⟨h4, rfl⟩⟩, hts, hps⟩
+    credit_ordinary_ok.2 ⟨h4, rfl⟩⟩, hps, hts, hos⟩
 
 private theorem found_of_dead (hs : s.Holds) (hd : (s.recordAt i).state = .dead)
     (ho : s.ownerAt .process i = some (.process q)) : ∃ t u, Found s i t u q := by
-  obtain ⟨k1, -, -, -, k5, -, -, -, -, -, k11, -⟩ := hs
+  obtain ⟨k1, -, -, -, k5, -, k7, -, -, -, k11, -⟩ := hs
   have hoc := occupied_iff.2 ⟨_, ho⟩
+  have hc := ((k7 i (occupied_lt hoc) hoc).2.2.2 (by simp [Record.stage, hd])).1
   have hi : (s.processRef i).slot.toNat = i := refAt_slot (occupied_lt hoc)
   have hne := OwnerLemmas.not_self_owner k5 ho
   obtain ⟨hqr, -, hqo⟩ := processRef_of_live (OwnerLemmas.live_owner k5 ho)
@@ -484,7 +468,7 @@ private theorem found_of_dead (hs : s.Holds) (hd : (s.recordAt i).state = .dead)
   obtain ⟨-, -, -, -, hto, htw⟩ := home_unique k1 k11 hh
   have h := k11.1 t hl
   simp only [State.paired, hh, hi, ho, Bool.and_eq_true, beq_iff_eq, hu] at h
-  exact ⟨t, u, hd, ho, hoc, hqr, hqo, hne, ht, hh, hto, by rw [htw, hi, ho], hu, hhu,
+  exact ⟨t, u, hd, hc, ho, hoc, hqr, hqo, hne, ht, hh, hto, by rw [htw, hi, ho], hu, hhu,
     (home_unique k1 k11 hhu).2.2.2.2.1, h.2, fun e => hne (by
       rw [e, hh] at hhu
       rw [← Option.some.inj hhu, hi])⟩
@@ -496,22 +480,23 @@ theorem release_total (hs : s.Holds) (hd : (s.recordAt i).state = .dead)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, k11, k12⟩ := id hs
   have hw : s.table.WellFormed := k12.2.1.1.1
   obtain ⟨t, u, hf₀⟩ := found_of_dead hs hd ho
-  obtain ⟨-, -, hoc, -, -, -, ht, -, hto, htw, -, -, huo, hcr, -⟩ := id hf₀
+  obtain ⟨-, -, -, hoc, -, -, -, ht, -, hto, htw, -, -, huo, hcr, -⟩ := id hf₀
   have hl := occupied_lt hto
   have hul := occupied_lt huo
   have hi : (s.processRef i).slot.toNat = i := refAt_slot (occupied_lt hoc)
   have hj : (s.threadRef t).slot.toNat = t := refAt_slot (q := .thread) hl
-  obtain ⟨d1, d2, d3, -, d5⟩ := dead_facts hs hd hoc ht
-  obtain ⟨ps, ts, os, r₁, r₂, r, hf, hts, hps⟩ := reapFacts hs ho hoc htw d5
+  obtain ⟨d1, d2, d3, d5⟩ := dead_facts hs hd hoc ht
+  obtain ⟨ps, ts, os, r₁, r₂, r, hf, hsl⟩ := reapFacts hs ho hoc htw d5
   have hslot := reaped_slot? hf
+  have hall := reaped_allocatedIn hf
   obtain ⟨k, hk, hkt⟩ : ∃ k, s.caps.kernel.reap (s.processRef i) (s.threadRef t) .ordinary false =
       .ok k ∧ k.table = reapedTable s.table i t q.slot.toNat ps ts os r := by
     obtain ⟨_, hk⟩ := reap_eq hf
     rw [hi, hj] at hk
     exact ⟨_, hk, rfl⟩
-  rw [hi, hj] at hslot
+  rw [hi, hj] at hslot hall
   have hfi : s.caps.state.filledIn i = 0 := by
-    have h0 := (reap_owns_nothing k12.2.1.1 k12.2.1.2 hps
+    have h0 := (reap_owns_nothing k12.2.1.1 k12.2.1.2 hsl.1
       (by rw [hf.processOwner]; rfl) hf.swept).2
     by_cases hlt : i < s.caps.tables.length
     · have := k12.1.1.2.2 i hlt
@@ -528,7 +513,7 @@ theorem release_total (hs : s.Holds) (hd : (s.recordAt i).state = .dead)
     simp only [Capabilities.Composed.apply, Capabilities.Composed.admits, hi, hfi, Kernel.apply,
       k12.2.2.2.2.1, hk, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
       Option.map_some]
-  have hlt : s.ledger.state.table.slot? .thread t = some ts := (k11.2.2.2.2 t hl).trans hts
+  have hlt : s.ledger.state.table.slot? .thread t = some ts := (k11.2.2.2.2 t hl).trans hsl.2.1
   have hru : BudgetLedger.threadRef s.ledger.state.table u = s.threadRef u :=
     BudgetLedger.threadSlot_threadRef_congr (by simp only [ObjectTable.numberNat, k11.2.2.1])
       (k11.2.2.2.2 u hul)
@@ -560,7 +545,9 @@ theorem release_total (hs : s.Holds) (hd : (s.recordAt i).state = .dead)
       ledger := by
         simp only [BudgetLedger.Composed.apply, k12.2.2.2.2.2.1, ↓reduceIte, hle]
         rfl
-      facts := ⟨ps, ts, os, r₁, r₂, r, hf, hct, rfl⟩
+      facts := ⟨ps, ts, os, r₁, r₂, r, hf, hsl, hct, fun P x =>
+        (congrArg (·.slot? P x) hct).trans (hslot P x), fun P hP =>
+          (congrArg (·.allocatedIn P + 1) hct).trans (hall P hP), rfl⟩
       state := by
         unfold State.clearRows
         rw [releasedThread_eq (s := s) (t := t) ?_] <;> rfl }
@@ -587,7 +574,8 @@ structure Reads (s s' : State) (i t : Nat) : Prop where
   cleared : s'.recordAt i = .cleared
   records : ∀ x, x ≠ i → unchained (s'.recordAt x) = unchained (s.recordAt x)
   free : ∀ x, x ≠ i → s.occupied .process x = false → s'.recordAt x = s.recordAt x
-  childless : ∀ x, x ≠ i → (s.recordAt x).firstChild = none → (s'.recordAt x).firstChild = none
+  childless : ∀ x, x ≠ i → (s.recordAt x).firstChild = none →
+    (s'.recordAt x).firstChild = none ∧ s'.usageAt x = s.usageAt x
   shaped : ∀ x, x ≠ i → s.recordShaped (s.recordAt x) = true →
     s'.recordShaped (s'.recordAt x) = true
   children : s'.ChildrenLinked ∧ ∀ x, x ≠ i → s.occupied .process x = true →
@@ -602,7 +590,15 @@ structure Reads (s s' : State) (i t : Nat) : Prop where
   source : ∀ x, x ≠ t →
     (s'.ledger.state.recordAt x).source = (s.ledger.state.recordAt x).source
 
-private theorem getD_set {α : Type} (l : List α) {j : Nat} (hj : j < l.length) (a d : α) (x : Nat) :
+/-- Two records that differ in their links alone agree in the rest. -/
+theorem fields_of_unchained {a b : Record} (h : unchained a = unchained b) :
+    a.state = b.state ∧ a.stage = b.stage ∧ a.passed = b.passed ∧ a.matched = b.matched ∧
+      a.watches = b.watches ∧ a.progress = b.progress :=
+  have e : ∀ {α : Type} (f : Record → α), f (unchained a) = f (unchained b) := fun f => congrArg f h
+  ⟨e (·.state), e (·.stage), e (·.passed), e (·.matched), e (·.watches), e (·.progress)⟩
+
+/-- An entry of a list after a write. -/
+theorem getD_set {α : Type} (l : List α) {j : Nat} (hj : j < l.length) (a d : α) (x : Nat) :
     (l.set j a).getD x d = if x = j then a else l.getD x d := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_set]
   by_cases e : x = j
@@ -629,7 +625,8 @@ private theorem queueFrom_kept {a b : Ipc.State} (h : ∀ c, c ≠ t → b.waitA
     rw [e, List.mem_cons, not_or] at hn
     rw [e, e, h c (Ne.symm hn.1), queueFrom_kept h n _ hn.2]
 
-private theorem unlink_length (s : State) (i o : Nat) :
+/-- The unlinking keeps the number of the records. -/
+theorem unlink_length (s : State) (i o : Nat) :
     (s.unlink i o).processes.length = s.processes.length := by
   unfold State.unlink
   dsimp only
@@ -643,28 +640,17 @@ private theorem slot_cases (h : Reaped s s' i t u q now) (P : Pool) (x : Nat) :
       ¬Gone i t P x ∧ (s'.table.slot? P x = s.table.slot? P x ∨
         (P = .process ∧ x = q.slot.toNat) ∧ ∃ y r, s.table.slot? P x = some y ∧
           s'.table.slot? P x = some { y with record := r }) := by
-  obtain ⟨ps, ts, os, r₁, r₂, r, hf, htab, -⟩ := h.facts
-  have hi : (s.processRef i).slot.toNat = i := refAt_slot (occupied_lt h.found.process)
-  have hj : (s.threadRef t).slot.toNat = t := refAt_slot (q := .thread) (occupied_lt h.found.held)
-  have hs := reaped_slot? hf P x
-  rw [hi, hj] at hs
-  rw [htab]
+  obtain ⟨ps, ts, os, r₁, r₂, r, -, ⟨-, -, hos⟩, -, hs, -⟩ := h.facts
+  rw [hs]
   by_cases h1 : P = .process ∧ x = i
-  · rw [ite_eq_left h1] at hs
-    exact .inl ⟨.inl h1, _, hs⟩
-  rw [ite_eq_right h1] at hs
+  · exact .inl ⟨.inl h1, _, ite_eq_left h1⟩
   by_cases h2 : P = .thread ∧ x = t
-  · rw [ite_eq_left h2] at hs
-    exact .inl ⟨.inr h2, _, hs⟩
-  rw [ite_eq_right h2] at hs
+  · exact .inl ⟨.inr h2, _, (ite_eq_right h1).trans (ite_eq_left h2)⟩
+  rw [ite_eq_right h1, ite_eq_right h2]
   refine .inr ⟨not_or.2 ⟨h1, h2⟩, ?_⟩
   by_cases h3 : P = .process ∧ x = q.slot.toNat
-  · rw [ite_eq_left h3] at hs
-    obtain ⟨_, hP, -, hos, -⟩ := resolve_ok hf.owner
-    obtain rfl := Option.some.inj hP
-    exact .inr ⟨h3, os, r, by rw [h3.1, h3.2]; exact hos, hs⟩
-  · rw [ite_eq_right h3] at hs
-    exact .inl hs
+  · exact .inr ⟨h3, os, r, by rw [h3.1, h3.2]; exact hos, ite_eq_left h3⟩
+  · exact .inl (ite_eq_right h3)
 
 /-- The records after the release: that of `i` cleared, and in each other one at most links
 changed, to slots of the pool; those of a slot without a process, and the first child of a process
@@ -672,7 +658,8 @@ without one, not at all. -/
 private theorem reaped_records (hs : s.Holds) (h : Reaped s s' i t u q now) (x : Nat) (hx : x ≠ i) :
     unchained (s'.recordAt x) = unchained (s.recordAt x) ∧
       (s.occupied .process x = false → s'.recordAt x = s.recordAt x) ∧
-      ((s.recordAt x).firstChild = none → (s'.recordAt x).firstChild = none) ∧
+      ((s.recordAt x).firstChild = none →
+        (s'.recordAt x).firstChild = none ∧ x ≠ q.slot.toNat) ∧
       (s.recordShaped (s.recordAt x) = true → s.recordShaped (s'.recordAt x) = true) := by
   obtain ⟨k1, -, -, k4, -⟩ := hs
   have hf := h.found
@@ -696,9 +683,7 @@ private theorem reaped_records (hs : s.Holds) (h : Reaped s s' i t u q now) (x :
   have hb : ∀ y, b.head? = some y → y ∈ a ++ i :: b := fun y e =>
     List.mem_append_right a (List.mem_cons_of_mem i (List.mem_of_head? e))
   have hm : ∀ y, y ∈ a ++ b → y ∈ a ++ i :: b := fun y hy => by
-    rcases List.mem_append.1 hy with hy | hy
-    · exact List.mem_append_left _ hy
-    · exact List.mem_append_right a (List.mem_cons_of_mem i hy)
+    rcases List.mem_append.1 hy with hy | hy <;> simp [hy]
   refine ⟨rfl, fun hfree => ?_, fun hn => ?_, fun hsh => ?_⟩
   · have n1 : x ≠ q.slot.toNat := fun e => by rw [e, hf.parent] at hfree; cases hfree
     have n2 : b.head? ≠ some x := fun e => by rw [hoc x (hb x e)] at hfree; cases hfree
@@ -707,7 +692,7 @@ private theorem reaped_records (hs : s.Holds) (h : Reaped s s' i t u q now) (x :
   · have n1 : x ≠ q.slot.toNat := fun e => by
       rw [e, hch.first] at hn
       cases a <;> simp at hn
-    simp only [n1, ↓reduceIte, hn]
+    simp only [n1, ↓reduceIte, hn, ne_eq, not_false_eq_true, and_self]
   · simp only [State.recordShaped, Bool.and_eq_true, List.all_cons, List.all_nil,
       Bool.and_true] at hsh ⊢
     obtain ⟨h1, h2, h3, h4, h5⟩ := hsh
@@ -736,7 +721,7 @@ theorem Reaped.reads (hs : s.Holds) (h : Reaped s s' i t u q now) : Reads s s' i
   have hlt := occupied_lt hf.held
   have hi : (s.processRef i).slot.toNat = i := refAt_slot hli
   have hcase := slot_cases h
-  obtain ⟨ps, ts, os, r₁, r₂, r, -, htab, hled⟩ := h.facts
+  obtain ⟨ps, ts, os, r₁, r₂, r, -, -, htab, -, -, hled⟩ := h.facts
   have hcaps : s'.table.caps = s.table.caps := by rw [htab]; simp [reapedTable]
   have hfirst : s'.table.first = s.table.first := by rw [htab]; simp [reapedTable]
   have hcap : ∀ P, s'.table.capacity P = s.table.capacity P := fun P => by
@@ -796,9 +781,7 @@ theorem Reaped.reads (hs : s.Holds) (h : Reaped s s' i t u q now) : Reads s s' i
         simp only [State.alive, hlive]
         by_cases e : p.slot.toNat = i
         · simp [e, hf.dead]
-        · have e1 := congrArg Record.state (hrec _ e).1
-          simp only [unchained] at e1
-          rw [e1, bne_iff_ne.2 e, Bool.and_true]
+        · rw [(fields_of_unchained (hrec _ e).1).1, bne_iff_ne.2 e, Bool.and_true]
       homeAt := hhome
       threadOf := fun p hp => by
         rw [h.state]
@@ -811,7 +794,13 @@ theorem Reaped.reads (hs : s.Holds) (h : Reaped s s' i t u q now) : Reads s s' i
           exact hli) _ _ i).trans (ite_eq_left rfl)
       records := fun x hx => (hrec x hx).1
       free := fun x hx => (hrec x hx).2.1
-      childless := fun x hx => (hrec x hx).2.2.1
+      childless := fun x hx hn => by
+        obtain ⟨h1, h2⟩ := (hrec x hx).2.2.1 hn
+        refine ⟨h1, funext fun y => ?_⟩
+        rcases hcase .process x with ⟨hg, -⟩ | ⟨-, e | ⟨hq, -⟩⟩
+        · exact absurd hg (by simp [Gone, hx])
+        · rw [State.usageAt, e, State.usageAt]
+        · exact absurd hq.2 h2
       shaped := fun x hx hsh => by
         have e : s'.recordShaped = s.recordShaped := by
           have e1 : s'.registrationShaped = s.registrationShaped := by
