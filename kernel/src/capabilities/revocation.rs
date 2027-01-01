@@ -15,10 +15,10 @@ use super::entry::EntryLink;
 use super::lookup::{self, is_usable, reference_of};
 use super::placing::{carried, remark};
 use super::reads::{Ancestors, Stored, ancestors, linked, nearest, own_standing, path, removing};
-use super::removal::Deletion;
+use super::removal::{self, Deletion};
 use super::{
-    CapabilityError, EntryRef, Handle, MAX_DEPTH, REVOKE_BATCH, RevocationMark, RevokeResult,
-    TeardownResult, is_filled, is_none, key_or, same_reference,
+    CapabilityError, EntryRef, Handle, MAX_DEPTH, REVOKE_BATCH, Removal, Removals, RevocationMark,
+    RevokeResult, TeardownResult, is_filled, is_none, key_or, same_reference,
 };
 use crate::objects::{ObjectError, ObjectRef, Pool, WriteKey, WriteSet};
 
@@ -264,6 +264,60 @@ fn deletes(deletions: &[Deletion; REVOKE_BATCH], reference: EntryRef) -> bool {
         index += 1;
     }
     false
+}
+
+/// The target of the revocation of which a teardown makes a step at `next`, or none.
+pub(super) fn resumed(
+    stored: Stored<'_>,
+    buffer: &WriteSet,
+    process: ObjectRef,
+    next: u64,
+) -> EntryRef {
+    if next < stored.slots as u64 {
+        pending_target(stored, buffer, process, next as u32)
+    } else {
+        EntryRef::NONE
+    }
+}
+
+/// What the plan removes, each capability at its place, with `target`, or none for a
+/// plan that changes nothing and for a refused call.
+pub(super) fn removals(
+    stored: Stored<'_>,
+    buffer: &WriteSet,
+    plan: &Result<Batch, CapabilityError>,
+    target: EntryRef,
+) -> Removals {
+    let batch = match plan {
+        Ok(batch) => *batch,
+        Err(_) => NOTHING,
+    };
+    let places = [
+        removed(stored, buffer, batch.deletions[0]),
+        removed(stored, buffer, batch.deletions[1]),
+        removed(stored, buffer, batch.deletions[2]),
+        removed(stored, buffer, batch.deletions[3]),
+    ];
+    let target = if is_none(batch.target) && is_none(batch.deletions[0].reference) {
+        EntryRef::NONE
+    } else {
+        target
+    };
+    Removals { target, places }
+}
+
+/// The capability that the deletion removes, or none for no deletion.
+fn removed(stored: Stored<'_>, buffer: &WriteSet, deletion: Deletion) -> Option<Removal> {
+    if is_none(deletion.reference) {
+        return None;
+    }
+    let entry = removal::deleting(stored, buffer, &Ok(deletion));
+    Some(Removal {
+        entry: deletion.reference,
+        kind: entry.kind,
+        object: entry.object,
+        badge: entry.badge,
+    })
 }
 
 /// A key of the write set of the step, which stands for each item that a

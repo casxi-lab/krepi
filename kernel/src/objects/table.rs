@@ -15,9 +15,9 @@ use super::{
     AllocClass, Audit, CapabilityEntry, Capacities, Counts, FRESH_OBJECT, FRESH_PROCESS,
     ITEM_CAPABILITY_SLOTS, ITEM_CHILD_PROCESSES, ITEM_COMMITTED_PAGES, ITEM_ENDPOINTS,
     ITEM_LOADED_PAGES, ITEM_NOTIFICATIONS, ItemQuota, NO_ITEM_USAGE, NO_USAGE, ObjectError,
-    ObjectKind, ObjectOwner, ObjectRef, ObjectSlot, ObjectTable, POOLS, Pool, ProcessSlot,
-    QuotaRecord, Slot, SlotState, Storage, WriteCopy, WriteKey, WriteSet, is_allocated, is_free,
-    kind_pool, pool_index, same_pool,
+    ObjectKind, ObjectOwner, ObjectRef, ObjectSlot, ObjectTable, Occupant, POOLS, Pool,
+    ProcessSlot, QuotaRecord, Slot, SlotState, Storage, WriteCopy, WriteKey, WriteSet,
+    is_allocated, is_free, kind_pool, pool_index, same_pool,
 };
 
 impl<'a> ObjectTable<'a> {
@@ -107,6 +107,12 @@ impl<'a> ObjectTable<'a> {
         kind: ObjectKind,
     ) -> Result<Slot, ObjectError> {
         resolve_in(self.view(), reference, kind)
+    }
+
+    /// `occupant(pool, slot)`: the object that slot `slot` of the pool holds, or
+    /// none for a free, a retired and a missing slot. It writes nothing.
+    pub(crate) fn occupant(&self, pool: Pool, slot: u32) -> Option<Occupant> {
+        occupant_in(self.view(), pool, slot)
     }
 
     /// `choose(pool, class)`: the lowest free slot of the range of the class
@@ -423,6 +429,23 @@ fn slot_in(view: TableView<'_>, pool: Pool, slot: u32) -> Option<Slot> {
         Pool::Notification => object_slot(view.notifications, index),
         Pool::DeviceDirectory => Some(object_copy(view.directory)),
         Pool::DeviceGrant => object_slot(view.device_grants, index),
+    }
+}
+
+/// The body of `ObjectTable::occupant` on the view of the table.
+fn occupant_in(view: TableView<'_>, pool: Pool, slot: u32) -> Option<Occupant> {
+    let found = match slot_in(view, pool, slot) {
+        Some(found) => found,
+        None => return None,
+    };
+    let reference = ObjectRef {
+        pool: view.first + pool_index(pool) as u64,
+        slot,
+        generation: found.generation,
+    };
+    match found.state {
+        SlotState::Allocated(owner) => Some(Occupant { reference, owner }),
+        _ => None,
     }
 }
 

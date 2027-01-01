@@ -755,8 +755,6 @@ pub(crate) fn sleep(
 impl Source {
     /// The endpoint of the source, whose bound thread the composer checks to be
     /// the caller before it registers the source, and none for a notification.
-    // Called by the operation `wait_set_add` of the dispatch, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn endpoint(self) -> Option<ObjectRef> {
         match self.kind {
             SourceKind::Endpoint => Some(self.object),
@@ -822,8 +820,6 @@ pub(crate) fn wait_set_add(
 /// `WAIT_SET_SOURCES` (`InvalidPosition`) and holds a registration
 /// (`PositionEmpty`). The caller runs, so the registration is in no queue. It
 /// stages the slot of the caller.
-// The entry of an operation that the dispatch does not have yet.
-#[allow(dead_code)]
 pub(crate) fn wait_set_remove(
     waits: &Waits,
     copies: &mut WaitCopies,
@@ -845,8 +841,6 @@ pub(crate) fn wait_set_remove(
 /// at a position that is free or registers a notification, and at one whose
 /// endpoint has been released, which `wait_set_wait` finds removed. It writes
 /// nothing.
-// Called by the operation `wait_set_wait` of the dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn sources(
     waits: &Waits,
     copies: &WaitCopies,
@@ -1270,8 +1264,6 @@ fn drained(
 /// for a thread without one. It writes nothing. The composer calls it after the
 /// write-back of the mark of the revocation, for each thread, and completes the
 /// wait that it gives in a write set of its own.
-// Called by the settlement of a revocation in the dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn revoked(
     waits: &Waits,
     copies: &WaitCopies,
@@ -1325,9 +1317,6 @@ fn is_within(
 /// It resolves the thread, its only check. When the pause names the entry it is
 /// cleared, and the entry gives the thread to make ready; otherwise it changes
 /// and stages nothing and gives none. It stages the slot of the thread.
-// Called by the steps of a revocation in the dispatch and by the module
-// lifecycle, which are planned.
-#[allow(dead_code)]
 pub(crate) fn unpause(
     waits: &Waits,
     copies: &mut WaitCopies,

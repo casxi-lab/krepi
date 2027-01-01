@@ -32,7 +32,8 @@
 //! entry also takes the write-set buffer of the executing CPU by `&mut`, reads
 //! every item through the copies that the buffer holds, so it sees the
 //! changes of the write set in progress, stages the items that it changes
-//! and changes their copies.
+//! and changes their copies. `revoke_removals` and `teardown_removals`, which
+//! say what the next step removes, take the buffer as those checks do.
 //!
 //! What a composer of a write entry does, in this order:
 //!
@@ -397,8 +398,6 @@ pub(crate) struct Found {
 }
 
 /// How a transfer passes its capability on.
-// `Move` is given by the composers of `ipc::call`, which are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TransferMode {
     /// The source stays with the sender.
@@ -432,6 +431,28 @@ pub(crate) enum TeardownResult {
     Next(u64),
     /// Every slot of the table is empty or retired.
     Complete,
+}
+
+/// A capability that the next step of a revocation or of a teardown removes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Removal {
+    /// The entry.
+    pub(crate) entry: EntryRef,
+    /// The kind of its object.
+    pub(crate) kind: ObjectKind,
+    /// The object; for a reply, the calling thread.
+    pub(crate) object: ObjectRef,
+    /// The badge; for a reply, the generation of its reply record.
+    pub(crate) badge: u64,
+}
+
+/// What the next step of a revocation or of a teardown removes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Removals {
+    /// The target of the revocation that the step begins or goes on with, or none.
+    pub(crate) target: EntryRef,
+    /// The removed capabilities in the order of their removal, none at an unused place.
+    pub(crate) places: [Option<Removal>; REVOKE_BATCH],
 }
 
 // `Tables::step` holds no loop, so it names the places of the plan of a step
@@ -690,6 +711,22 @@ impl Tables {
         revocation::revoked(self.step(table, buffer, &plan, caller.slot))
     }
 
+    /// `revoke_removals(table, buffer, caller, handle)`: what the next call of
+    /// `revoke`, with these arguments, removes; its target is the capability of the
+    /// handle, or none when the call changes nothing or is refused. A call that
+    /// removes nothing and gives `Again` is the pending transition.
+    pub(crate) fn revoke_removals(
+        &self,
+        table: &ObjectTable<'_>,
+        buffer: &WriteSet,
+        caller: ObjectRef,
+        handle: Handle,
+    ) -> Removals {
+        let stored = reads::stored(table.entries(), self.slots);
+        let plan = revocation::revoke(stored, buffer, caller, handle);
+        revocation::removals(stored, buffer, &plan, lookup::reference_of(caller, handle))
+    }
+
     /// `reserve(table, buffer, sender, source, rights, mode, receiver,
     /// slot)`, on the copies of `buffer`: puts a reserved child of the
     /// capability that `source` names in the sender's table, with the rights
@@ -858,6 +895,24 @@ impl Tables {
         let plan = revocation::teardown(stored, buffer, process, next);
         let complete = self.step(table, buffer, &plan, process.slot);
         revocation::progress(stored.slots, next, complete)
+    }
+
+    /// `teardown_removals(table, buffer, process, next)`: what the next call of
+    /// `teardown_step`, with these arguments, removes; its target is that of the
+    /// revocation of which the call makes a step, or none.
+    // Its caller, the destruction of a process, is planned.
+    #[allow(dead_code)]
+    pub(crate) fn teardown_removals(
+        &self,
+        table: &ObjectTable<'_>,
+        buffer: &WriteSet,
+        process: ObjectRef,
+        next: u64,
+    ) -> Removals {
+        let stored = reads::stored(table.entries(), self.slots);
+        let plan = revocation::teardown(stored, buffer, process, next);
+        let target = revocation::resumed(stored, buffer, process, next);
+        revocation::removals(stored, buffer, &plan, target)
     }
 
     /// `count(table, reference)`: the count of capabilities of a live object
