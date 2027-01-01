@@ -502,8 +502,8 @@ the code that has it merges.
   the adapter's `zero_frames` writes.
 - **The measured counts of the 8 GB model.** The specification test
   `DirectMapCountsOfPi5Models` states the counts of the five Pi 5 models of
-  [table pool](contract.md#table-pool) on the specification; that the 8 GB
-  board gives those counts is checked by the board runs
+  [table pool](contract.md#table-pool) on the specification; the counts
+  that an image gives on the 8 GB board are checked by the board runs
   ([testing obligations](contract.md#testing-obligations)), not by a
   theorem.
 - **Steps.** The [work bounds](contract.md#work-bounds) bound the steps of

@@ -20,7 +20,7 @@ const BAR_SIZES: [u32; 6] = [0x4000, 0x40_0000, 0x1_0000, 0, 0, 0];
 
 /// Where the reads need them on the bus: the peripherals at 0, and the
 /// other two behind them, outside the open window.
-const BAR_ADDRESSES: [u32; 6] = [0x41_0000, 0, 0x40_0000, 0, 0, 0];
+pub(super) const BAR_ADDRESSES: [u32; 6] = [0x41_0000, 0, 0x40_0000, 0, 0, 0];
 
 impl<T: Io> Session<'_, T> {
     /// Checks the types and sizes of the base address registers, gives them
@@ -32,7 +32,7 @@ impl<T: Io> Session<'_, T> {
             *mask = self.bar_mask(index, size.wrapping_neg())?;
         }
         self.set_bars(BAR_ADDRESSES)?;
-        self.open_window()?;
+        self.open_window(0)?;
         self.check_up()?;
         let chip = self.read_in(Block::Sysinfo, 0);
         if chip != 0x2000_1927 {
@@ -51,15 +51,17 @@ impl<T: Io> Session<'_, T> {
         })
     }
 
-    /// Opens outbound window 0 for the first MiB of the peripherals, and the
-    /// memory decoding of the bridge and of RP1; bus mastering stays off, and
-    /// what stays closed is checked before the window is used.
-    fn open_window(&mut self) -> Result<(), Error> {
+    /// Opens outbound window 0 for the peripherals from their first MiB to
+    /// the MiB `last`, and the memory decoding of the bridge and of RP1; bus
+    /// mastering stays off, and what stays closed is checked before the window
+    /// is used.
+    pub(super) fn open_window(&mut self, last: u32) -> Result<(), Error> {
         let high = (PERIPHERALS >> 32) as u32;
         self.update(OUTBOUND_BASE_HIGH, 0xff, high)?;
         self.update(OUTBOUND_LIMIT_HIGH, 0xff, high)?;
-        self.update(OUTBOUND_BASE_LIMIT, BASE_LIMIT, 0)?;
-        self.update(BRIDGE_MEMORY, BASE_LIMIT, 0)?;
+        // The base, 0, in bits 15 to 4 and the limit in bits 31 to 20.
+        self.update(OUTBOUND_BASE_LIMIT, BASE_LIMIT, last << 20)?;
+        self.update(BRIDGE_MEMORY, BASE_LIMIT, last << 20)?;
         self.update_control(COMMAND, 7, 2)?;
         let command = self.config(ENDPOINT_COMMAND)? as u16;
         self.set_command(command | 2)?;

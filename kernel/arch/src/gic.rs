@@ -3,6 +3,7 @@
 //!
 //! Feature: krepi.platform.qemu-virt-boot
 //! Feature: krepi.platform.pi5-boot
+//! Feature: krepi.platform.pi5-pcie
 //!
 //! The functions configure one controller for the CPU that executes them,
 //! acknowledge its interrupts and end them. They are written for one CPU,
@@ -38,12 +39,16 @@ const GICD_IGROUPR: usize = 0x080;
 const GICD_ISENABLER: usize = 0x100;
 /// The first interrupt clear-enable register `GICD_ICENABLER0`.
 const GICD_ICENABLER: usize = 0x180;
+/// The first interrupt set-pending register `GICD_ISPENDR0`.
+const GICD_ISPENDR: usize = 0x200;
 /// The first interrupt clear-pending register `GICD_ICPENDR0`.
 const GICD_ICPENDR: usize = 0x280;
 /// The first interrupt set-active register `GICD_ISACTIVER0`.
 const GICD_ISACTIVER: usize = 0x300;
 /// The first interrupt priority register `GICD_IPRIORITYR0`.
 const GICD_IPRIORITYR: usize = 0x400;
+/// The first interrupt processor targets register `GICD_ITARGETSR0`.
+const GICD_ITARGETSR: usize = 0x800;
 /// The first interrupt configuration register `GICD_ICFGR0`.
 const GICD_ICFGR: usize = 0xc00;
 /// The CPU interface control register `GICC_CTLR`.
@@ -101,6 +106,19 @@ pub struct PpiState {
     pub enabled: bool,
     /// Its byte of `GICD_IPRIORITYRn`, as the view shows it.
     pub priority: u8,
+}
+
+/// Why a step on a shared peripheral interrupt failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpiError {
+    /// The interrupt is enabled or active.
+    Busy,
+    /// The private interrupts do not name the executing CPU as one target.
+    Target,
+    /// A register did not hold what was written: among others that of an
+    /// interrupt that the GIC does not implement, or that the
+    /// [`View::NonSecure`] view hides because it is in group 0.
+    Readback,
 }
 
 /// The interrupt ID in a value of `GICC_IAR`, bits 0 to 9.
@@ -218,6 +236,90 @@ impl Gic {
             enabled: enables & (1 << (intid % 32)) != 0,
             priority: (priorities >> ((index % 4) * 8)) as u8,
         }
+    }
+
+    /// Configures the shared peripheral interrupt `intid`, 32 to 1019, whose
+    /// source must be quiet: level-sensitive with `priority`, for the
+    /// executing CPU alone. It is left disabled and not pending.
+    ///
+    /// # Panics
+    ///
+    /// As the three functions after it, panics when `intid` is not an SPI,
+    /// before any access.
+    pub fn configure_spi(&self, intid: u32, priority: u8) -> Result<(), SpiError> {
+        if self.spi_bit(GICD_ISENABLER, intid) || self.spi_bit(GICD_ISACTIVER, intid) {
+            return Err(SpiError::Busy);
+        }
+        // Each target register of a private interrupt names the CPU that
+        // reads it, except those of group 0 in the Non-secure view.
+        let targets = (0..8).map(|word| read(self.distributor + GICD_ITARGETSR + 4 * word));
+        let target = targets.fold(0, |all, word| all | word).to_le_bytes();
+        let target = target.into_iter().fold(0, |all, byte| all | byte);
+        if target.count_ones() != 1 {
+            return Err(SpiError::Target);
+        }
+        let index = intid as usize;
+        let (word, shift) = (index & !3, (index % 4) * 8);
+        for (register, byte) in [(GICD_IPRIORITYR, priority), (GICD_ITARGETSR, target)] {
+            self.set_field(register + word, 0xff << shift, u32::from(byte) << shift)?;
+        }
+        let edge = 2 << ((index % 16) * 2);
+        self.set_field(GICD_ICFGR + (index / 16) * 4, edge, 0)?;
+        self.drain_spi(intid)
+    }
+
+    /// Enables the SPI `intid`, which must not be active.
+    pub fn enable_spi(&self, intid: u32) -> Result<(), SpiError> {
+        if self.spi_bit(GICD_ISACTIVER, intid) {
+            return Err(SpiError::Busy);
+        }
+        self.write_spi(GICD_ISENABLER, GICD_ISENABLER, intid, true)
+    }
+
+    /// Disables the SPI `intid`. One that was acknowledged still needs its
+    /// end.
+    pub fn disable_spi(&self, intid: u32) -> Result<(), SpiError> {
+        self.write_spi(GICD_ICENABLER, GICD_ISENABLER, intid, false)
+    }
+
+    /// Disables the SPI `intid`, which must not be active, and clears its
+    /// pending state, which stays clear when its source is quiet.
+    pub fn drain_spi(&self, intid: u32) -> Result<(), SpiError> {
+        self.disable_spi(intid)?;
+        if self.spi_bit(GICD_ISACTIVER, intid) {
+            return Err(SpiError::Busy);
+        }
+        self.write_spi(GICD_ICPENDR, GICD_ISPENDR, intid, false)
+    }
+
+    /// The bit of the SPI `intid` in the registers from `first` on.
+    fn spi_bit(&self, first: usize, intid: u32) -> bool {
+        assert!((32..SPECIAL).contains(&intid), "an SPI is 32 to 1019");
+        let word = read(self.distributor + first + (intid as usize / 32) * 4);
+        word & (1 << (intid % 32)) != 0
+    }
+
+    /// Writes the bit of the SPI `intid` in the registers from `first` on,
+    /// which act on the bits written as 1, and requires it to read `on` in
+    /// those from `shown` on.
+    fn write_spi(&self, first: usize, shown: usize, intid: u32, on: bool) -> Result<(), SpiError> {
+        assert!((32..SPECIAL).contains(&intid), "an SPI is 32 to 1019");
+        let word = self.distributor + first + (intid as usize / 32) * 4;
+        write(word, 1 << (intid % 32));
+        barrier();
+        let holds = self.spi_bit(shown, intid) == on;
+        holds.then_some(()).ok_or(SpiError::Readback)
+    }
+
+    /// Sets the bits `mask` of the distributor register at `offset` to
+    /// `bits`, keeps the others and reads the word back.
+    fn set_field(&self, offset: usize, mask: u32, bits: u32) -> Result<(), SpiError> {
+        let register = self.distributor + offset;
+        let value = (read(register) & !mask) | bits;
+        write(register, value);
+        barrier();
+        let holds = read(register) == value;
+        holds.then_some(()).ok_or(SpiError::Readback)
     }
 
     /// Acknowledges the highest-priority pending interrupt: the value of

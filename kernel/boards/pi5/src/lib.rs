@@ -38,6 +38,7 @@ pub mod interrupts;
 pub mod object_wiring;
 pub mod pcie;
 pub mod resources;
+pub mod rp1_interrupts;
 pub mod self_check;
 pub mod uart10;
 
@@ -87,6 +88,10 @@ pub const TIMER_INTID: u32 = 30;
 /// range that the priority mask lets through.
 pub const TIMER_PRIORITY: u8 = 0x80;
 
+/// The priority of the shared interrupt line of a device, that of the timer:
+/// neither preempts the other, as the dispatch runs with IRQs masked.
+pub const SHARED_PRIORITY: u8 = TIMER_PRIORITY;
+
 /// The ticks of the timer interrupt per second, a platform parameter of the
 /// Raspberry Pi 5: the period is the counter frequency divided by it,
 /// rounded up, so 10 ms.
@@ -104,6 +109,10 @@ pub const INTERRUPT_WAIT_MS: u64 = 1000;
 /// that runs ends every wait first, and one that stands still ends the
 /// longest wait, 100 ms, within about 5 s.
 pub const LINK_POLLS: [u32; 2] = [1_000, 50];
+
+/// As [`LINK_POLLS`], for the accesses after the caches are on, where a read
+/// with its loop takes at least 1 ns; the longest wait is then 100 µs.
+pub const LINK_POLLS_CACHED: [u32; 2] = [1_000, 1_000];
 
 /// `REPLENISH_PERIOD` of the Raspberry Pi 5 in microseconds, a platform
 /// parameter of the budget ledger and the scheduler: the period of

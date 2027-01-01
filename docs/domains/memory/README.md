@@ -197,8 +197,9 @@ of the boot and platform domain; the
 [page-tables contract](page-tables/contract.md#kernel-direct-map).
 
 **Engineering notes.** Contiguous 8 GiB of blocks need 9 tables; the direct
-map of the 8 GB Pi 5 needs 11 tables, 4,092 blocks and 581 pages, and the
-16 GB model 19 of the 80 that its pool holds. A table returns to its pool
+map of the 8 GB Pi 5 needed 11 tables, 4,092 blocks and 581 pages in the
+prototype, whose image and device tree lay elsewhere, and the 16 GB model
+needs 19 of the 80 that its pool holds. A table returns to its pool
 only on reset or on a copy into its set. The kernel tables are shared
 state, classified in the
 [State fields](page-tables/contract.md#state-fields) of the page-tables

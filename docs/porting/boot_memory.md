@@ -121,7 +121,8 @@ are left behind.
   for each `Zero`, a block for each store of a block descriptor and a page
   for each store of a page descriptor; `Counted` passes the steps of a plan
   on unchanged and counts them. The test image of `boot-memory` writes
-  them ([qemu-virt](qemu-virt.md)).
+  them ([qemu-virt](qemu-virt.md)). Both lie in `krepi_arch::mmu`, since
+  the hand-over of the Raspberry Pi 5 counts its direct map with them.
 - **Checks.** `wire` asserts that the MMU is off (`MMU must be off`); the
   initialization checks of the image have checked the caches off and the
   rest of the state before. The read of `DAIF` with the assertion of masked
@@ -149,7 +150,7 @@ written from the contract.
 | The lower kernel set maps only the image, the tree and the device frames, with the kinds of the layout and no guard page, in 32 tables | `boot_memory::tests::the_layout_maps_the_image_the_tree_and_the_devices`, `boot_memory::tests::an_empty_part_of_the_image_is_refused`, `boot_memory::tests::the_lower_kernel_set_has_the_tables_and_pages_of_the_contract`; the case `kernel-memory`, whose faults show the read-only data, the guard and the excluded pages |
 | The direct map has the tables, blocks and pages of the contract for the map | `boot_memory::tests::the_direct_map_has_the_tables_blocks_and_pages_of_the_contract`; the case `boot-memory` |
 | The page ownership table of the kernel root is built at boot with the exclusions of the image, the tree and the firmware, and no allocation is made | `boot_memory::tests::the_exclusions_name_the_image_the_tree_and_the_firmware` |
-| The tables are written by the steps of the plans, which the counts see unchanged | `boot_memory::tests::a_counted_plan_passes_its_steps_on_unchanged`, `boot_memory::tests::counts_classify_the_steps` |
+| The tables are written by the steps of the plans, which the counts see unchanged | `boot_memory::tests::a_counted_plan_passes_its_steps_on_unchanged`, `krepi_arch::mmu::tests::counts_classify_the_steps` |
 | A failure of the wiring panics with one of its static messages, without the records of the legacy checks; the default image writes no record of the wiring | The case `cold-boot-echo`, whose transcript holds only the boot records and the echo; no test takes the panics |
 
 ## Hardware evidence to re-obtain

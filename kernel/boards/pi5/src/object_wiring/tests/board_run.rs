@@ -14,16 +14,23 @@
 //! them, the tree, and the image from `__text_start` to `__image_end` of
 //! the ELF, never from an earlier run: the usable ranges are the complete
 //! pages of each bank less the pages that a reservation, the image or the
-//! tree touches; the record passes its checks on their pages with the four
-//! CPUs of the board; and each allocation, in its order, takes the first
-//! pages of the lowest usable range that holds it. The checks and the pages
+//! tree touches; the direct map maps each 2 MiB block inside a usable range
+//! as a block and the rest of the ranges as pages, with the tables that the
+//! page-tables contract gives for them; the record passes its checks on
+//! their pages with the four CPUs of the board; and each allocation, in its
+//! order, takes the first pages of the lowest usable range that holds it.
+//! The checks and the pages
 //! of the allocations are those of `validate_capacities` of the core, which
 //! the markers of the entry and the host tests pin on their own.
 
 extern crate std;
 
 use crate::object_wiring::{DEFAULT_CAPACITIES, OTHER_PAGES, TABLE_POOL};
+use krepi_arch::mmu::{Counted, Counts, Plan};
+use krepi_kernel::fdt::Span;
 use krepi_kernel::objects::validate_capacities;
+use krepi_kernel::page_tables::{DIRECT_MAP_TABLES, ENTRIES, Tables, direct_map};
+use std::collections::BTreeSet;
 use std::string::{String, ToString};
 use std::{env, format, fs, path::PathBuf, vec::Vec};
 
@@ -32,6 +39,12 @@ const CPUS: u64 = 4;
 
 /// A page, 4 KiB.
 const PAGE: u64 = 0x1000;
+
+/// A block, 2 MiB, which a level 3 table maps with pages.
+const BLOCK: u64 = 0x20_0000;
+
+/// What a level 2 table maps, 1 GiB.
+const GIGABYTE: u64 = 0x4000_0000;
 
 /// The type of a section of symbols, `SHT_SYMTAB`.
 const SYMBOLS: u32 = 2;
@@ -179,11 +192,34 @@ fn usable(banks: &[(u64, u64)], excluded: &[(u64, u64)]) -> Vec<(u64, u64)> {
     out
 }
 
-/// The records that the contract gives for the records `got` of a cold
+/// The record of the direct map of the usable ranges `free`: its tables, the
+/// root, one of level 2 for each GiB that a range touches and one of level 3
+/// for each block that a range covers in part; the blocks inside a range;
+/// and the other pages.
+fn tables(free: &[(u64, u64)]) -> String {
+    let (mut level2, mut level3) = (BTreeSet::new(), BTreeSet::new());
+    let (mut blocks, mut pages) = (0, 0);
+    for (start, end) in free {
+        level2.extend(start / GIGABYTE..end.div_ceil(GIGABYTE));
+        for block in start / BLOCK..end.div_ceil(BLOCK) {
+            let (from, to) = (block * BLOCK, (block + 1) * BLOCK);
+            if *start <= from && to <= *end {
+                blocks += 1;
+            } else {
+                level3.insert(block);
+                pages += (to.min(*end) - from.max(*start)) / PAGE;
+            }
+        }
+    }
+    let tables = 1 + level2.len() + level3.len();
+    format!("CASXI_TABLES direct={tables},{blocks},{pages}")
+}
+
+/// The records that the contracts give for the records `got` of a cold
 /// boot, the image `[image.0, image.1)` and the build-id `build`: the boot
 /// and start records, the records of the tree and of the boot memory map as
-/// the build wrote them, once they agree with each other, the eight
-/// allocations of the model, the self-check and the end record.
+/// the build wrote them, once they agree with each other, the direct map and
+/// the eight allocations of the model, the self-check and the end record.
 fn expected(got: &[String], image: (u64, u64), build: &str) -> Vec<String> {
     let tree = got.iter().find(|record| record.starts_with("CASXI_DTB "));
     let tree = tree.expect("the record of the tree");
@@ -203,6 +239,7 @@ fn expected(got: &[String], image: (u64, u64), build: &str) -> Vec<String> {
     out.push(tree.clone());
     out.extend(banks.iter().map(|bank| range("RAM", *bank)));
     out.extend(firmware.iter().map(|span| range("RESERVED", *span)));
+    out.push(tables(&free));
     for (name, allocation) in NAMES.iter().zip(capacities.allocations()) {
         let size = allocation.pages * PAGE;
         let fit = free.iter_mut().find(|(start, end)| end - *start >= size);
@@ -224,7 +261,7 @@ fn head(build: &str) -> [String; 2] {
 }
 
 /// The three cold boots of a board run wrote the same records, and those
-/// are the records that the contract gives for the board and the ELF.
+/// are the records that the contracts give for the board and the ELF.
 #[test]
 #[ignore = "reads a board run from KREPI_PI5_OBJECT_TABLE_RUN and its ELF from KREPI_PI5_OBJECT_TABLE_ELF"]
 fn a_board_run_carves_the_allocations_of_the_contract() {
@@ -241,9 +278,10 @@ fn a_board_run_carves_the_allocations_of_the_contract() {
 }
 
 /// On the 8 GB model with the image and the tree of the tests, the model
-/// gives the records that the build writes with the boot wiring.
+/// gives the records that the build writes with the direct map and the boot
+/// wiring.
 #[test]
-fn the_model_gives_the_carving_of_the_boot_wiring() {
+fn the_model_gives_the_records_of_the_boot_wiring() {
     let map = super::map();
     let mut table = super::ownership(&map).unwrap();
     let carved = super::carve_with(&mut table, &super::allocations(), |_| {}).unwrap();
@@ -263,6 +301,17 @@ fn the_model_gives_the_carving_of_the_boot_wiring() {
                 .map(|span| range(kind, (span.start, span.end().unwrap()))),
         );
     }
+    let mut set = Tables::<DIRECT_MAP_TABLES, true>::new([[0; ENTRIES]; DIRECT_MAP_TABLES]);
+    let mut direct = Counts::new();
+    let mut plan = Counted {
+        plan: direct_map(&mut set, &map, 0x1000_0000, 40).unwrap(),
+        counts: &mut direct,
+    };
+    while plan.next_step().is_some() {}
+    got.push(format!(
+        "CASXI_TABLES direct={},{},{}",
+        direct.tables, direct.blocks, direct.pages
+    ));
     for (name, carved) in NAMES.iter().zip(carved) {
         let kind = format!("ALLOCATION name={name} pages={}", carved.size() / PAGE);
         got.push(range(
@@ -273,6 +322,21 @@ fn the_model_gives_the_carving_of_the_boot_wiring() {
     got.extend([CHECK.to_string(), "CASXI_RESUMED".to_string()]);
     let image = (image.start, image.start + image.size);
     assert_eq!(expected(&got, image, build), got);
+}
+
+/// With the exclusions of the prototype on the 8 GB model, the model of the
+/// direct map gives the counts of the page-tables contract; and a block that
+/// two ranges share has one table.
+#[test]
+fn the_model_counts_the_direct_map_of_the_contract() {
+    let map = super::map();
+    let bank = |span: &Span| (span.start, span.end().unwrap());
+    let banks: Vec<(u64, u64)> = map.ram().iter().map(bank).collect();
+    let excluded = [(0, 0x8_0000), (0x8_0000, 0x1a_7000), (0x20_0000, 0x21_3ad4)];
+    let counts = tables(&usable(&banks, &excluded));
+    assert_eq!(counts, "CASXI_TABLES direct=11,4092,581");
+    let shared = [(0x1000, 0x3000), (0x5000, 0x40_0000)];
+    assert_eq!(tables(&shared), "CASXI_TABLES direct=3,1,509");
 }
 
 /// The model of the usable ranges cuts whole pages out of each bank and
