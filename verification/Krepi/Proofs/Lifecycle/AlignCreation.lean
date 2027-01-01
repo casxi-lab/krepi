@@ -1,6 +1,7 @@
 module
 
 public import Krepi.SpecProperties.Lifecycle.AlignCreation
+import Krepi.Proofs.Lifecycle.InitMatchLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -26,11 +27,12 @@ namespace Krepi.Proofs.Lifecycle.AlignCreation
 open Krepi.SpecProperties.Lifecycle
 
 /-- Proves `InitMatchesCreation`. -/
-public theorem initMatchesCreation : InitMatchesCreation := by
-  sorry
+public theorem initMatchesCreation : InitMatchesCreation :=
+  ⟨fun _ _ _ _ _ _ _ hs hp h hc => InitMatchLemmas.commit_matches hs hp h hc,
+    fun _ _ _ _ _ _ _ _ _ _ h hc => InitMatchLemmas.boot_matches h hc⟩
 
 /-- Proves `IsAliveMatchesCreation`. -/
-public theorem isAliveMatchesCreation : IsAliveMatchesCreation := by
-  sorry
+public theorem isAliveMatchesCreation : IsAliveMatchesCreation :=
+  fun _ _ _ hc ht => InitMatchLemmas.isAlive_matches hc ht
 
 end Krepi.Proofs.Lifecycle.AlignCreation

@@ -9030,7 +9030,7 @@
       "name": "Krepi.SpecProperties.Lifecycle.BootPartsHold",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootPartsHold",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitWellFormed",
@@ -9786,13 +9786,13 @@
       "name": "Krepi.SpecProperties.Lifecycle.InitMatchesCreation",
       "theorem": "Krepi.Proofs.Lifecycle.AlignCreation.initMatchesCreation",
       "module": "Krepi.Proofs.Lifecycle.AlignCreation",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.IsAliveMatchesCreation",
       "theorem": "Krepi.Proofs.Lifecycle.AlignCreation.isAliveMatchesCreation",
       "module": "Krepi.Proofs.Lifecycle.AlignCreation",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecTests.Lifecycle.CausesAccepted",

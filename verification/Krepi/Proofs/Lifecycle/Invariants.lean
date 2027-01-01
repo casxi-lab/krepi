@@ -2,6 +2,7 @@ module
 
 public import Krepi.SpecProperties.Lifecycle.Invariants
 import Krepi.Proofs.Lifecycle.BootLemmas
+import Krepi.Proofs.Lifecycle.BootPartsLemmas
 import Krepi.Proofs.Lifecycle.InitLemmas
 import Krepi.Proofs.Lifecycle.LeaveLemmas
 import Krepi.Proofs.Lifecycle.ReleaseLemmas
@@ -80,8 +81,8 @@ public theorem bootLayersHold : BootLayersHold := fun _ h =>
   (BootLemmas.boot_holds h).2.2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `BootPartsHold`. -/
-public theorem bootPartsHold : BootPartsHold := by
-  sorry
+public theorem bootPartsHold : BootPartsHold := fun _ h =>
+  BootPartsLemmas.boot_partsHold h
 
 /-- Proves `InitWellFormed`. -/
 public theorem initWellFormed : InitWellFormed := fun _ _ hs h =>
