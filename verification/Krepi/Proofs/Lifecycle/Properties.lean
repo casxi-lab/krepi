@@ -1,6 +1,7 @@
 module
 
 public import Krepi.SpecProperties.Lifecycle.Properties
+import Krepi.Proofs.Lifecycle.FirstCauseLemmas
 import Krepi.Proofs.Lifecycle.ReapStatementLemmas
 import Krepi.Proofs.Lifecycle.RowLemmas
 import Mathlib.Util.CountHeartbeats
@@ -28,8 +29,8 @@ namespace Krepi.Proofs.Lifecycle.Properties
 open Krepi.SpecProperties.Lifecycle
 
 /-- Proves `FirstCauseDecides`. -/
-public theorem firstCauseDecides : FirstCauseDecides := by
-  sorry
+public theorem firstCauseDecides : FirstCauseDecides :=
+  FirstCauseLemmas.first_cause
 
 /-- Proves `DeathSignalledOnce`. -/
 public theorem deathSignalledOnce : DeathSignalledOnce := by

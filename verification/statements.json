@@ -9690,7 +9690,7 @@
       "name": "Krepi.SpecProperties.Lifecycle.FirstCauseDecides",
       "theorem": "Krepi.Proofs.Lifecycle.Properties.firstCauseDecides",
       "module": "Krepi.Proofs.Lifecycle.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.DeathSignalledOnce",
