@@ -17,9 +17,11 @@ Each operation is related to that of the specification without an armed fault-in
 point: the entries of the kernel pass `FaultPoint::NONE`, so no statement speaks of an
 injected fault. After a success the arguments stand for the state of the specification,
 and the step for its step; `Failed`, an error after the write-back, stands for none, so it
-does not occur. A refusal has the error of the specification, in its order, and leaves the
-object table, the VM head, the rows, the tables and the pool as they were. In both outcomes
-the buffer is empty and the storage of the table is written in place (`ObjectsKept`).
+does not occur. A success writes no row and no VM head but those of its write set, and leaves
+each region in its row (`RowsKept`). A refusal has the error of the specification, in its
+order, and leaves the object table, the VM head, the rows, the tables and the pool as they
+were. In both outcomes the buffer is empty and the storage of the table is written in place
+(`ObjectsKept`).
 
 A state after an operation whose plan is in flight is one from which `acknowledge` goes on.
 That an operation completes is a statement of the specification.
@@ -63,10 +65,11 @@ def Reserve : Prop :=
         match r, s.reserve (refOf process) (word64 address) (word64 pages) false with
         | .Ok a, .ok (s', start) =>
           word64 a = start ∧ tableOf t' = s'.kernel.table ∧ HeadRepr regions' rows' s' i ∧
-            rows'.val.length = rows.val.length ∧
             ∃ n, (bitAt regions.used n = false ∧ ∀ k < n, bitAt regions.used k = true) ∧
               InRow regions' rows' a.val (n + 1) ∧
-              Staged buffer buffer' 0 (borderKeys i rows' (n + 1))
+              let keys := borderKeys i rows' (n + 1)
+              Staged buffer buffer' 0 keys ∧
+                RowsKept i regions regions' rows rows' (s'.spaceAt i).head keys
         | .Err e, .error y => errorOf e = y ∧ t' = t ∧ regions' = regions ∧ rows' = rows
         | _, _ => False ⦄
 
@@ -93,11 +96,12 @@ def Commit : Prop :=
         | .Ok o, .ok (s', step) =>
           TableStep tables tables' base bits s'.pool o step ∧
             tableOf t' = s'.kernel.table ∧ HeadRepr regions' rows' s' i ∧
-            rows'.val.length = rows.val.length ∧ PoolRepr pool' s'.pool ∧
-            TablesBetween tables' base bits s' i ∧
+            PoolRepr pool' s'.pool ∧ TablesBetween tables' base bits s' i ∧
             ∃ x link, (s.spaceAt i).head.regionAt address.val = some x ∧
               InRow regions rows x.start link ∧
-              Staged buffer buffer' 0 [recordKey i, itemKey i 0, itemKey i link]
+              let keys := [recordKey i, itemKey i 0, itemKey i link]
+              Staged buffer buffer' 0 keys ∧
+                RowsKept i regions regions' rows rows' (s'.spaceAt i).head keys
         | .Err e, .error y =>
           errorOf e = y ∧ t' = t ∧ regions' = regions ∧ rows' = rows ∧ tables' = tables ∧
             pool' = pool
@@ -123,8 +127,8 @@ def Decommit : Prop :=
         | .Ok o, .ok (s', step) =>
           TableStep tables tables' base bits s'.pool o step ∧
             tableOf t' = s'.kernel.table ∧ HeadRepr regions' rows' s' i ∧
-            rows'.val.length = rows.val.length ∧ TablesBetween tables' base bits s' i ∧
-            Staged buffer buffer' 0 [itemKey i 0]
+            TablesBetween tables' base bits s' i ∧ Staged buffer buffer' 0 [itemKey i 0] ∧
+            RowsKept i regions regions' rows rows' (s'.spaceAt i).head [itemKey i 0]
         | .Err e, .error y =>
           errorOf e = y ∧ t' = t ∧ regions' = regions ∧ rows' = rows ∧ tables' = tables
         | _, _ => False ⦄
@@ -132,7 +136,7 @@ def Decommit : Prop :=
 /-- `vm::mprotect(address, pages, protection)`: the write plan that unmaps the first page
 of another kind, or the result when every page has the kind, for the step of
 `State.mprotect`, with its state, or its error with nothing changed. The write set is the
-VM head, and empty when no page changes.
+VM head, and empty when no page changes: nothing is written then.
 Feature: `krepi.kernel.private-memory`. -/
 def Mprotect : Prop :=
   Usize64 →
@@ -151,8 +155,10 @@ def Mprotect : Prop :=
         | .Ok o, .ok (s', step) =>
           TableStep tables tables' base bits s'.pool o step ∧
             tableOf t' = s'.kernel.table ∧ HeadRepr regions' rows' s' i ∧
-            rows'.val.length = rows.val.length ∧ TablesBetween tables' base bits s' i ∧
-            Staged buffer buffer' 0 (if step = .done then [] else [itemKey i 0])
+            TablesBetween tables' base bits s' i ∧
+            let keys := if step = .done then [] else [itemKey i 0]
+            Staged buffer buffer' 0 keys ∧
+              RowsKept i regions regions' rows rows' (s'.spaceAt i).head keys
         | .Err e, .error y =>
           errorOf e = y ∧ t' = t ∧ regions' = regions ∧ rows' = rows ∧ tables' = tables
         | _, _ => False ⦄
@@ -179,9 +185,11 @@ def Release : Prop :=
         | .Ok o, .ok (s', step) =>
           TableStep tables tables' base bits s'.pool o step ∧
             tableOf t' = s'.kernel.table ∧ HeadRepr regions' rows' s' i ∧
-            rows'.val.length = rows.val.length ∧ TablesBetween tables' base bits s' i ∧
+            TablesBetween tables' base bits s' i ∧
             ∃ link, InRow regions rows address.val link ∧
-              Staged buffer buffer' 0 (releaseKeys i rows link step)
+              let keys := releaseKeys i rows link step
+              Staged buffer buffer' 0 keys ∧
+                RowsKept i regions regions' rows rows' (s'.spaceAt i).head keys
         | .Err e, .error y =>
           errorOf e = y ∧ t' = t ∧ regions' = regions ∧ rows' = rows ∧ tables' = tables
         | _, _ => False ⦄

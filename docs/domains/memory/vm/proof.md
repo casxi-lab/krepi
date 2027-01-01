@@ -90,27 +90,34 @@ counts of capabilities and the audit counters are those after the write-back of
 the write set that the buffer came with, unchanged when it came empty; on a
 failure they are unchanged. The capability tables stay as they were when that
 write set has no entry of one. On a success the statement also names the items
-that the entry has staged, by their keys (`Staged`), and a step of the code
-stands for that of the specification (`TableStep`, `FrameStep`), of which
-`Failed` is none. Every loop of a function is bounded by the [work
-bounds](contract.md#work-bounds) of its entry, so each refinement theorem shows
-that the function returns. The mutants below name the theorem that each must
-fail as the refinement theorem of a function, that of its statement in the
-table. The parts of the relation that this component settles:
+that the entry has staged, by their keys (`Staged`); it says that no other row
+and no other VM head is written and that each region stays in its row
+(`RowsKept`), and that the pool is as it was after an `acknowledge` that returns
+no frame and after a `revoke_step`. A step of the code stands for that of the
+specification (`TableStep`, `FrameStep`), of which `Failed` is none. Every loop
+of a function is bounded by the [work bounds](contract.md#work-bounds) of its
+entry, so each refinement theorem shows that the function returns. The mutants
+below name the theorem that each must fail as the refinement theorem of a
+function, that of its statement in the table. The parts of the relation that
+this component settles:
 
 - **The rows.** In the code a region table is the rows with their neighbours,
   and the VM head beside it holds the set of the rows in use and the number of
   the first; in the specification both are one list. The relation is that the
   walk from the first row along the links gives the list, each row once, that
   the links in the other direction agree, and that the rows in use are those of
-  the walk (`RowsRepr`, `HeadRepr`). It leaves the fields of a row that is not
-  in use open. A row has a number in the code alone. That a new region takes the
-  lowest free row ([VM window and regions](contract.md#vm-window-and-regions),
-  Rows) is therefore stated by the refinement theorem of `reserve` itself,
-  beside the relation, and by no statement of the specification
-  ([limits](specification.md#limits)). The items of a write set are its as
-  well: a `reserve` and the end of a release stage the neighbours of their row,
-  at most the numbers of [check and execute](contract.md#check-and-execute).
+  the walk (`RowsRepr`, `HeadRepr`). It leaves open the fields of a row that is
+  not in use and the words of a row that the code never reads. A row has a
+  number in the code alone, and the relation does not tell in which row a region
+  is. That a new region takes the lowest free row ([VM window and
+  regions](contract.md#vm-window-and-regions), Rows) is therefore stated by the
+  refinement theorem of `reserve` itself, beside the relation, and by no
+  statement of the specification ([limits](specification.md#limits)); that the
+  other regions stay in their rows, and that an entry writes no row that is not
+  in its write set, by the theorem of each entry (`RowsKept`). The items of a
+  write set are the refinement's as well: a `reserve` and the end of a release
+  stage the neighbours of their row, at most the numbers of [check and
+  execute](contract.md#check-and-execute).
 - **The chains and the free stack.** The metadata of the frames links the free
   stack in one direction and each committed chain in both, with the kind of each
   frame that a process holds; the relation is that the walks from the top and
@@ -173,13 +180,15 @@ premise, and what follows it names who is to keep it. What an entry preserves of
 the representation is in its own refinement statement, which is not proved
 either. The module `Krepi.Statements.Vm.Witnesses` proves states and values of
 the code on which the premises of the entries hold together, and for each write
-entry a state of the specification on which it succeeds; it has none for a table
-set that stands for a space with a mapped page. The translation does not show which
-module may build a value, so the [compile-time guards](#compile-time-guards)
-make each premise of a value true of every value that another module holds. In
-the first column an invariant stands for the statements of its establishment
-and of its preservation, which the [specification](specification.md#invariants)
-names by it.
+entry a state of the specification on which it succeeds. It has no witness of a
+table set that stands for a space with a mapped page: there is one, which
+`PlansApply` gives from the witness of a map in flight, but a statement module
+does not import its proof. The translation does not show which module may build
+a value, so the [compile-time guards](#compile-time-guards) make each premise of
+a value true of every value that another module holds. In the first column an
+invariant stands for the statements of its establishment and of its
+preservation, which the [specification](specification.md#invariants) names by
+it.
 
 | Premise | Established by | Preserved by | Consumed by |
 | --- | --- | --- | --- |
@@ -194,7 +203,7 @@ names by it.
 | `Represents`: the table set of the process stands for its space, and is well-formed at the `base` and `bits` of its segment | The creation of the process, whose empty tables `OthersKeepTables` starts from; that its own plans, the copy of the lower kernel set and the maps of the image, lead to such a set is a rule of that component | `PlansApply` and `OthersKeepTables`, with the premises of the [page-tables proof path](../page-tables/proof.md#premises) | `commit`, `decommit`, `mprotect`, `release` and `acknowledge`, which read the pages with `lookup_page` and form their plans with `map_page` and `unmap_page` |
 | The table set that the composer lends, with its `base` and `bits`, is that of the process and stands for its space, when the reference resolves and no plan is in flight (`TablesGiven`); it does so only of a process whose tables have not been reset. The VM head and the rows are those of the process as well, as many as the image gives (`HeadRepr`) | No theorem: the [composers](specification.md#composed), which are the dispatch for the operations, the creation component and the lifecycle component | - | `commit`, `decommit`, `mprotect` and `release`, which refuse a plan in flight before they read a table; the head and the rows, every entry that takes them. No statement takes `State.Running` of `reserve`, `State.Loading` of `Pool::take` or `State.Reset` of `revoke_step`: neither the code nor the specification reads what they say, and the [composed steps](specification.md#composed) keep them |
 | The cap that `commit` takes is that of the `Config` of the state (`CapGiven`) | `check_config` gives it; no theorem that the dispatch passes it from the kernel root | - | `commit` |
-| The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables or the VM head of the process since it was given, when its tables have not been reset (`TablesExecuted`) | `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, [open obligations](contract.md#open-obligations); the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan reads the tables as the last one has left them |
+| The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables or the VM head of the process since it was given, when its tables have not been reset; nothing is asked when the reference does not resolve or no plan is in flight (`TablesExecuted`) | `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, [open obligations](contract.md#open-obligations); the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan reads the tables as the last one has left them |
 | The storage of the metadata has room for the frames and for the heads of the process slots (`MetadataRoom`), and no other holder | The boot wiring, which carves the pages that `Config` gives and forms the slice, an [open obligation](contract.md#open-obligations) | Guard 2 | `Pool::new`, which writes each entry once |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: that of the process, and that of the page pool for a take, a commit and the return of a frame; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Vm.Tokens` |
 | The write-set buffer is empty | No theorem: the dispatch stages nothing before an operation or an `acknowledge` ([check and execute](contract.md#check-and-execute)), and the lifecycle component nothing before an `acknowledge`, whose write set is that of this entry ([lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction), 6c) | The write-back and the discard, which empty it | The five operations and `acknowledge`, which write back whatever the buffer holds: with an item of the composer, the object table after the call would not be that of the specification. Their items, at most 5, then have room within $W$ = 64 |
@@ -314,13 +323,14 @@ Estimates for the budget:
 - The lane `vm` holds the modules of the component, 32 modules of the statement
   side, of about 8,300 lines, its 28 proof modules and the four modules of the
   planned refinement theorems, with the budget of
-  2,400 s. Its proof modules import lemma modules of the objects, page-tables
-  and loading proofs. Its modules import the specifications of the objects and
+  2,400 s. Its refinement statements import the generated definitions of the
+  target. Its proof modules import lemma modules of the objects, page-tables and
+  loading proofs. Its modules import the specifications of the objects and
   page-tables components and, for the alignment, those of the loading and
   creation components, with the statement modules of the objects, page-tables
   and loading components, and the builder of the tests of the first. The replay
-  of the 107 cases of the vector file, which the contract names beside the
-  file, is a separate run of `cargo xtask formal vectors`.
+  of the 107 cases of the vector file, which the contract names beside the file,
+  is a separate run of `cargo xtask formal vectors`.
 
 ### Statements of the specification
 

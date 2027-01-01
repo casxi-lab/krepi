@@ -32,7 +32,8 @@ code finds it in the table set, which stands for the state again after the call.
 for a process whose tables have not been reset; for one in a revocation the table set is
 left as it is (`TableStep`), since no plan but a zero plan is given. The state is that
 after the return of a frame, which follows the write-back. The write set is that of
-`acknowledgeKeys`, for the row of the region of the operation.
+`acknowledgeKeys`, for the row of the region of the operation. Without the quota record in it
+no frame is returned, and the pool is as it was.
 
 The statement does not say that the plan in flight was that which the caller has
 executed: the premise says so. Nor does it say that the frame reads 0.
@@ -53,11 +54,14 @@ def Acknowledge : Prop :=
         | .Ok o, .ok (s', step) =>
           TableStep tables tables' base bits s'.pool o step ∧
             tableOf t' = s'.kernel.table ∧ HeadRepr regions' rows' s' i ∧
-            rows'.val.length = rows.val.length ∧ PoolRepr pool' s'.pool ∧
+            PoolRepr pool' s'.pool ∧
             ((s.spaceAt i).reset = false → TablesBetween tables' base bits s' i) ∧
             ∃ c link, (s.spaceAt i).head.cursor = some c ∧
               (∀ start, c.region = some start → InRow regions rows start link) ∧
-              Staged buffer buffer' 0 (acknowledgeKeys i rows link c step)
+              let keys := acknowledgeKeys i rows link c step
+              Staged buffer buffer' 0 keys ∧
+                RowsKept i regions regions' rows rows' (s'.spaceAt i).head keys ∧
+                (recordKey i ∉ keys → pool' = pool)
         | .Err e, .error y =>
           errorOf e = y ∧ t' = t ∧ regions' = regions ∧ rows' = rows ∧ tables' = tables ∧
             pool' = pool
@@ -67,8 +71,8 @@ def Acknowledge : Prop :=
 result for an empty chain, for the step of `State.revokeStep`, with its state, or its error
 with nothing changed. The entry takes the VM head without the rows. The statement takes
 rows that the VM head stands for a region table with, and says that the new VM head stands
-for that of the state after the call with the same rows: at the completion it has none in
-use.
+for that of the state after the call with the same rows, each region in its row: at the
+completion it has none in use. The entry only reads the pool, which is as it was.
 
 The buffer comes with the write set `B` of the composer, which the entry writes back with
 its own item, the VM head, or discards. So on a success the object table and the audit
@@ -95,8 +99,9 @@ def RevokeStep : Prop :=
             (B.commit (tableOf t) (auditOf audit) false = .ok (tableOf t', auditOf audit') ∧
               CapsFrame t B t' ∧
               (NoEntry buffer → t'.capability_tables = t.capability_tables)) ∧
-            HeadRepr regions' rows s' i ∧ PoolRepr pool' s'.pool ∧
-            Staged buffer buffer' B.entries.length [itemKey i 0]
+            HeadRepr regions' rows s' i ∧ PoolRepr pool' s'.pool ∧ pool' = pool ∧
+            Staged buffer buffer' B.entries.length [itemKey i 0] ∧
+            RowsKept i regions regions' rows rows (s'.spaceAt i).head [itemKey i 0]
         | .Err e, .error y =>
           errorOf e = y ∧ t' = t ∧ auditOf audit' = auditOf audit ∧ regions' = regions ∧
             pool' = pool

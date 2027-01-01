@@ -25,7 +25,7 @@ specification after it.
   gives that list, the links towards it agree with the walk, and the rows in use
   are those of the walk. A walk that ends visits no row twice, so that is not
   stated apart. The relation leaves open what the code leaves behind: a row that
-  is not in use, and the word of a row that the code never reads.
+  is not in use, and the words of a row that the code never reads.
 - **The cursor.** That of the code names the row of its operation and the page
   after the one in flight; that of the specification names the region by its
   start and the page in flight.

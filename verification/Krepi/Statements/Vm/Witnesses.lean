@@ -27,9 +27,10 @@ of R, and `reserve`, `commit` and `release` succeed there (`operations`). Every 
 it succeeds (`mapping`), and so on `REVOKING`, where `TablesExecuted` asks nothing
 (`revocation`). What the theorems do not cover is a table set that stands for a space with
 a mapped page: with one `decommit` and `mprotect` succeed, and `acknowledge` confirms an
-unmap. Of such a set `Represents` says that no other address of the lower region maps a
-page of the window or a frame of the pool, a claim on every address that evaluation does
-not decide. On `MAPPED` the other premises are shown (`mapped`).
+unmap. There is such a set: by `PlansApply` that of `mapping` stands for the space of R on
+`MAPPED`. But `Represents` makes a claim on every address, which evaluation does not decide,
+and no statement module imports the proof of `PlansApply`. On `MAPPED` the other premises
+are shown (`mapped`).
 -/
 
 @[expose] public section

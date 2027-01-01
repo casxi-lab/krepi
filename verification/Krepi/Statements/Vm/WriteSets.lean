@@ -25,7 +25,11 @@ head of each process slot and one for each link of its rows.
 
 **What stays.** `ObjectsKept` states what an entry leaves as it was when its buffer came
 empty. The contents of the buffer beyond its length, the copies among them, are of no
-entry, so the statements say nothing of them but the keys.
+entry, so the statements say nothing of them but the keys. `RowsKept` states what a success
+leaves of the rows and of the VM head, by the same keys: the relation of the state tells
+neither which rows an entry has written nor in which row a region is. What a row of the write
+set holds is open where the relation leaves it open: the row that a release has emptied, and
+the words that the code never reads.
 -/
 
 @[expose] public section
@@ -100,5 +104,19 @@ structure ObjectsKept (t t' : objects.ObjectTable)
   counts_eq : CapsFrame t .empty t'
   entries_eq : t'.capability_tables = t.capability_tables
   audit_eq : auditOf audit' = auditOf audit
+
+/-- What a success leaves of the rows and of the VM head of process slot `i`, where `keys` are
+the keys of its write set and `h` is the region table after the call. The rows are as many as
+before. A row whose key is not in the write set is as it was, every word of it, and so is the
+VM head when its key is not. And each region of `h` that the table had before the call is in the
+row that it had. The keys alone do not say that: with those of its neighbours the completion of
+a release could put one of them into the row that it empties, and with that of the VM head an
+entry could let it name a row that is not in use and holds what an earlier process has left. -/
+structure RowsKept (i : Nat) (r r' : vm.Regions) (rows rows' : Slice vm.Row) (h : Regions)
+    (keys : List Key) : Prop where
+  length_eq : rows'.val.length = rows.val.length
+  others_eq : ∀ k, itemKey i (k + 1) ∉ keys → rows'.val[k]? = rows.val[k]?
+  head_eq : itemKey i 0 ∉ keys → r' = r
+  place_eq : ∀ x ∈ h.regions, ∀ link, InRow r rows x.start link → InRow r' rows' x.start link
 
 end Krepi.Statements.Vm

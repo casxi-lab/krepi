@@ -26,8 +26,9 @@ namespace Krepi.Statements.Vm
 with room for it. The pool keeps the whole storage and gives it back when its borrow ends.
 The statement does not say that the frames are in the physical addresses or that they are
 zero: those are rules of the boot wiring, which the entry does not check.
-Nor does it say what the words hold that the code never reads: one of each frame, one of
-each chain and those past the last head.
+Nor does it say what `PoolRepr` leaves open: the top of an empty stack, the link of its last
+frame, the link of a free frame towards the top, and the words that the code never reads, one
+of each frame, one of each chain and those past the last head.
 Feature: `krepi.kernel.kernel-memory`. -/
 def PoolNew : Prop :=
   Usize64 →
