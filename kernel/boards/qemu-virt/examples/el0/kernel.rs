@@ -1,11 +1,11 @@
 //! The kernel of the test images whose root the core dispatches, `root-boot`,
-//! whose header describes it, `dispatch`, `creation` and `vm`: only they declare
-//! this module, from this file. Each boots the root program that has its name, on
-//! its capacity record `CAPACITIES`.
+//! whose header describes it, and each other image that declares this module, from
+//! this file. Each boots the root program that has its name, on its capacity record
+//! `CAPACITIES`.
 //!
 //! Feature: krepi.kernel.root
 
-use core::arch::global_asm;
+use core::arch::{asm, global_asm};
 use core::mem::MaybeUninit;
 use core::sync::atomic::{AtomicU64, Ordering};
 use core::{ptr, slice};
@@ -28,10 +28,12 @@ use krepi_kernel::page_tables::{Direction, PhysRange, Placement, direct_address}
 use krepi_kernel::vm::Pool;
 use krepi_kernel::{CallTables, KernelRoot, SlotTables};
 use krepi_qemu_virt::object_table::{self, Carved, FIRST_POOL};
-use krepi_qemu_virt::{BUDGETS, CONTROL_CAP, SCHEDULING};
-use krepi_qemu_virt::{irq, root, stop_install, transition, uart};
+use krepi_qemu_virt::{BACKGROUND_CAP, CONTROL_CAP, INTERACTIVE_CAP, REPLENISH_PERIOD, TIME_SLICE};
+use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, uart};
+use periods::Periods;
 
 mod faults;
+mod periods;
 
 /// The deepest use of the stack that the self-check admits: 48 KiB of its
 /// 64 KiB.
@@ -63,6 +65,15 @@ const HOLD: u64 = 0x8012;
 /// interrupts from the first entry of the release that [`HOLD`] chose to its last
 /// entry, and in `x1` those from the first entry to this call.
 const HELD: u64 = 0x8013;
+
+/// The diagnostic operation of the image `budget-schedule` that gives in `x0` and `x1`
+/// the entry before its own, as [`Periods::enter`] does, and for the number of a child
+/// in `x0` that of its entries by an `SVC`.
+const LAST: u64 = 0x8014;
+
+/// The diagnostic operation of the image `budget-schedule` that gives in `x0` and `x1`
+/// what [`Periods::watch`] gives for the calling thread, begun anew unless `x0` is 0.
+const WATCH: u64 = 0x8015;
 
 /// The number of the operation `release` of the ABI.
 const RELEASE: u64 = 0x54;
@@ -123,6 +134,9 @@ static mut HELD_UP: Release = Release {
     chosen: false,
     interrupts: [0; 2],
 };
+
+/// The record of the entries of the image `budget-schedule`, none in the others.
+static mut PERIODS: Option<Periods> = None;
 
 /// A release of a region that the image `vm` holds up at its first entry, with the
 /// number of the interrupts so far at the first and at the last of its entries. It
@@ -309,6 +323,13 @@ fn boot_root(mut boot: Boot<1>) -> ! {
     if let Err(error) = unsafe { percpu::install(BUDGETS, frequency, epoch, SCHEDULING) } {
         stop_install(error)
     }
+    if env!("CARGO_BIN_NAME") == "budget-schedule" {
+        let ticks = |microseconds| microseconds * frequency / 1_000_000;
+        let [period, slice] = [REPLENISH_PERIOD, TIME_SLICE].map(ticks);
+        let caps = [CONTROL_CAP, INTERACTIVE_CAP, BACKGROUND_CAP].map(ticks);
+        // SAFETY: only the boot CPU runs, and nothing has read the static yet.
+        unsafe { PERIODS = Some(Periods::new([epoch, period, slice], caps)) };
+    }
     let filled = is_vm().then(|| fill_pool(&boot));
     let (config, processes) = (&boot.carved.config, CAPACITIES.processes);
     // SAFETY: the image calls it once, on CPU 0, after `el0::boot_with` turned
@@ -411,6 +432,10 @@ extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
 /// gives the use of the pools. The fault that ends the program `dispatch` gets the
 /// last self-check here and its halt from the core.
 ///
+/// At each entry it first checks that a nested lend of the record of the CPU gives none
+/// and that `TTBR0_EL1` is that of the process of the current thread, and panics
+/// otherwise. The image `budget-schedule` also records each entry, interrupts too.
+///
 /// The context is that of the thread that entered, the current thread of the CPU
 /// `cpu`, which `dispatch::running` gives.
 fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64, far: u64) -> bool {
@@ -424,9 +449,32 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
     let Some(current) = dispatch::running(kernel, cpu) else {
         return false;
     };
-    let entries = ENTRIES[current.thread as usize].fetch_add(svc, Ordering::Relaxed) + svc;
-    // `state` adds the CPU to the root's address space, so it runs only when asked.
+    let (running, thread) = (current.process, current.thread as usize);
     let asks = current.context.x[8] == STATE;
+    let nested = percpu::enter_masked(|_| ());
+    assert!(nested.is_none(), "nested lend of the CPU record");
+    let (loaded, deadline): (u64, u64);
+    // SAFETY: EL1 reads two registers of its own; the reads touch no memory, the stack or
+    // the flags. The second holds the deadline of the dispatch, which the board set.
+    unsafe {
+        asm!("mrs {}, ttbr0_el1", "mrs {}, cntv_cval_el0", out(reg) loaded, out(reg) deadline,
+            options(nomem, nostack, preserves_flags))
+    };
+    let own = state(kernel, running, loaded);
+    assert!(own, "TTBR0_EL1 of another process");
+    let periods = &raw mut PERIODS;
+    // SAFETY: only the boot CPU runs, with every exception masked in the kernel, and
+    // after the boot only this function, which none of its callees calls, uses it.
+    let mut periods = unsafe { &mut *periods }.as_mut();
+    // The thread of the root has the last slot, the control reserve, and those of its
+    // children have the first ones.
+    let number = (thread + 1) % ENTRIES.len();
+    let interrupt = exception == Some(Exception::Irq);
+    let last = periods.as_mut().map_or([0; 2], |periods| {
+        periods.enter(number, interrupt, cpu::virtual_counter(), deadline)
+    });
+    let entries = ENTRIES[thread].fetch_add(svc, Ordering::Relaxed) + svc;
+    // `state` adds the CPU to the root's address space, so it runs only when asked.
     let failed = u64::from(svc == 1 && asks && !state(kernel, process, ttbr0));
     if exception == Some(Exception::Breakpoint) && esr & 0xffff == LAST_FAULT {
         check_stack();
@@ -444,12 +492,26 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
     match el0::call(vector, esr, x, &mut bytes) {
         Some(Call::Check(name, mask)) => el0::report(name, mask),
         Some(Call::Finish) => {
+            if let Some(periods) = periods {
+                let (exhausted, reserve) = periods.checks();
+                common::check("exhausted", &exhausted);
+                common::check("control-reserve", &reserve);
+            }
             check_stack();
             common::finish()
         }
-        Some(Call::Other) if x[8] == STATE => [x[0], x[1]] = [failed, entries],
-        Some(Call::Other) if x[8] == COUNTS => [x[0], x[1]] = [0, counts],
-        Some(Call::Other) | None => return false,
+        Some(Call::Other) => {
+            let results = match (x[8], periods) {
+                (STATE, _) => [failed, entries],
+                (COUNTS, _) => [0, counts],
+                (LAST, Some(_)) if x[0] == 0 => last,
+                (LAST, Some(_)) => [ENTRIES[x[0] as usize - 1].load(Ordering::Relaxed), 0],
+                (WATCH, Some(periods)) => periods.watch(x[0] != 0, number),
+                _ => return false,
+            };
+            [x[0], x[1]] = results;
+        }
+        None => return false,
     }
     true
 }

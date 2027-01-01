@@ -13,9 +13,11 @@
 //! `0x8001`, gives the kernel a self-check, the mask of its failed checks in
 //! `x0` and its name in `x1` and `x2`, and [`finish`], `0x8002`, ends the
 //! case. A panic executes `BRK #0`, a user fault, which fails the case. The
-//! programs `root-boot`, `dispatch`, `creation`, `vm` and `creation-child` also
-//! make operations of the ABI, with the numbers and the statuses of `krepi-abi`.
-//! The last is the program of a child, which the bundle of `creation` holds.
+//! programs of the images whose root the core dispatches, and those of their
+//! children, also make operations of the ABI, with the numbers and the statuses of
+//! `krepi-abi`. `creation-child` and `roles` are programs of children, in the bundles
+//! of their roots. The first registers of a child are 0, so its creator gives it a role
+//! by its entry, one of a table at `_start`, 8 bytes each, and `root_main` gets that.
 //!
 //! The values of the address-space contract that a root reads, the layout of
 //! the directory of the boot bundle among them, are repeated here, as user
@@ -110,6 +112,23 @@ pub const HOLD: u64 = 0x8012;
 /// the interrupts from the first entry of the release that [`HOLD`] chose to its last
 /// entry, and in `x1` those from the first entry to this call.
 pub const HELD: u64 = 0x8013;
+/// The diagnostic operation of the test image `budget-schedule` that gives the entry
+/// from EL0 before this one: in `x0` twice the number of the thread, 0 for the root and
+/// the role for a child, plus 1 for an interrupt, and in `x1` the deadline of its dispatch;
+/// and for a role in `x0` the number of the calls of that child so far in `x0`.
+pub const LAST: u64 = 0x8014;
+/// The diagnostic operation of the test image `budget-schedule` that judges the schedule
+/// of whole periods, anew for `x0` 1: it gives in `x0` 1 once every check holds or 10 s
+/// have passed, and in `x1` 1 once the caller has run beyond its budget in a period.
+pub const WATCH: u64 = 0x8015;
+/// The role of the client in the program `roles`, a place in the table of entries.
+pub const CLIENT: u64 = 1;
+/// The role of the waiter.
+pub const WAITER: u64 = 2;
+/// The two words of a call, which the reply gives in the other order.
+pub const WORDS: [u64; 2] = [0x5741_4954, 0x4341_4c4c_0000_0001];
+/// Two bits of a notification.
+pub const BITS: u64 = 1 << 63 | 1;
 /// The cause of a fault of an access to a page without a mapping.
 pub const DATA_TRANSLATION: u64 = 1;
 /// The cause of a fault of an access that its page does not allow.
@@ -222,6 +241,11 @@ pub const fn flags(role: u64) -> u64 {
 /// `generation`.
 pub const fn handle(slot: u64, generation: u64) -> u64 {
     generation << 16 | slot
+}
+
+/// The registers of a call that ends with `status` and no result.
+pub const fn ended(status: u64) -> [u64; 6] {
+    [status, 0, 0, 0, 0, 0]
 }
 
 /// The four counts of the result `word` of [`COUNTS`].
@@ -345,27 +369,40 @@ pub fn loaded(bundle: &[u8], segment: &Segment, memory: &[u8]) -> bool {
 
 #[cfg(target_os = "none")]
 mod bare {
-    use super::{ARM, CHECK, COUNTS, FAULT, FINISH, PAGE, ROOT, THREAD, VERSION};
-    use super::{VM_END, VM_START, counts_of, failures, name_words};
+    use super::{ARM, BUNDLE_WINDOW, CHECK, COUNTS, FAULT, FINISH, HEADER_BYTES, PAGE};
+    use super::{ROOT, THREAD, VERSION, VM_END, VM_START, counts_of, ended, failures};
+    use super::{images, le64, load_segments, name_words};
     use core::arch::{asm, global_asm};
     use core::ptr::{read_volatile, with_exposed_provenance_mut, write_volatile};
-    use krepi_abi::operation::{CLOSE, COMMIT, CREATE_ENDPOINT, DERIVE, RELEASE, RESERVE};
+    use krepi_abi::operation::{CALL, CLOSE, COMMIT, CREATE_ENDPOINT, DERIVE, RECEIVE};
+    use krepi_abi::operation::{RELEASE, REPLY, RESERVE, SIGNAL, SPAWN_BEGIN, SPAWN_COMMIT};
+    use krepi_abi::operation::{SPAWN_GRANT, SPAWN_SEGMENT, WAIT, WAIT_SET_ADD};
+    use krepi_abi::operation::{WAIT_SET_REMOVE, WAIT_SET_WAIT};
     use krepi_abi::right::{CONTROL, CREATE, GRANT, OBSERVE, REVOKE};
     use krepi_abi::status::OK;
 
     // The root entry: the OR of x0 to x30 into x30, which the first ORR
     // reads as it is, then `root_main(registers, sp, nzcv)`, which does not
     // return. No instruction before the `MRS` changes the flags.
+    // An entry of the table gives its role in place of that OR.
     global_asm!(
         r#"
         .section .text.start, "ax"
         .global _start
         .type _start, %function
     _start:
+        b 1f
+        nop
+        .irp role, 1, 2
+        mov x0, #\role
+        b 2f
+        .endr
+    1:
         .irp n, 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
         orr x30, x30, x\n
         .endr
         mov x0, x30
+    2:
         mov x1, sp
         mrs x2, nzcv
         bl root_main
@@ -451,6 +488,76 @@ mod bare {
     /// in `x5` and `x6`: the `x0` to `x5` that the kernel returns.
     pub fn operate(operation: u64, [x0, x1, x2, x3, x4]: [u64; 5]) -> [u64; 6] {
         svc::<0>([x0, x1, x2, x3, x4, 0, 0, VERSION, operation])
+    }
+
+    /// The `call` of `endpoint` with the transfer of a source by its rights and mode.
+    pub fn ipc_call(endpoint: u64, words: [u64; 2], deadline: u64, transfer: [u64; 2]) -> [u64; 6] {
+        let ([x1, x2], [x4, x5]) = (words, transfer);
+        svc::<0>([endpoint, x1, x2, deadline, x4, x5, 0, VERSION, CALL])
+    }
+
+    /// The `receive` from `endpoint` until `deadline`, into two slots.
+    pub fn receive(endpoint: u64, deadline: u64, reply: u64, transfer: u64) -> [u64; 6] {
+        operate(RECEIVE, [endpoint, deadline, reply, transfer, 0])
+    }
+
+    /// The `reply` to the call of the capability `reply` with two words.
+    pub fn reply(reply: u64, [word0, word1]: [u64; 2]) -> [u64; 6] {
+        operate(REPLY, [reply, word0, word1, 0, 0])
+    }
+
+    /// The `signal` of `bits` to `notification`.
+    pub fn signal(notification: u64, bits: u64) -> [u64; 6] {
+        operate(SIGNAL, [notification, bits, 0, 0, 0])
+    }
+
+    /// The `wait` on `notification` until `deadline`.
+    pub fn wait(notification: u64, deadline: u64) -> [u64; 6] {
+        operate(WAIT, [notification, deadline, 0, 0, 0])
+    }
+
+    /// The `wait_set_add` of `source` at `position`.
+    pub fn wait_set_add(position: u64, source: u64) -> [u64; 6] {
+        operate(WAIT_SET_ADD, [position, source, 0, 0, 0])
+    }
+
+    /// The `wait_set_remove` at `position`.
+    pub fn wait_set_remove(position: u64) -> [u64; 6] {
+        operate(WAIT_SET_REMOVE, [position, 0, 0, 0, 0])
+    }
+
+    /// The `wait_set_wait` until `deadline`.
+    pub fn wait_set_wait(deadline: u64) -> [u64; 6] {
+        operate(WAIT_SET_WAIT, [deadline, 0, 0, 0, 0])
+    }
+
+    /// Creates a child from the first image of the bundle, or panics: of the role `role` and
+    /// the class `class`, with the capabilities to it in `slot` and the one after it, the
+    /// `budgets` of the three classes, and `grants`, the arguments of each `spawn_grant`.
+    pub fn spawn(role: u64, slot: u64, class: u64, budgets: [u64; 3], grants: &[[u64; 5]]) {
+        // SAFETY: the kernel maps the bundle, from its directory, for reads at EL0, with
+        // the bytes that its header gives, and nothing writes it.
+        let bundle = unsafe {
+            let header = mapped(BUNDLE_WINDOW, HEADER_BYTES);
+            mapped(BUNDLE_WINDOW, le64(header, 24))
+        };
+        let (image, file) = images(bundle).next().expect("an image");
+        let slots = slot | (slot + 1) << 16 | 31 << 32 | 15 << 37;
+        let passes = |operation, arguments| operate(operation, arguments) == ended(OK);
+        // Its one share is that of private pages of its image.
+        let begun = passes(SPAWN_BEGIN, [ROOT, slots, 8 << 32, 0, image]);
+        let loaded = load_segments(file).all(|segment| passes(SPAWN_SEGMENT, segment));
+        let granted = (grants.iter()).all(|grant| passes(SPAWN_GRANT, *grant));
+        let ([x3, x4, x5], entry) = (budgets, le64(file, 24) + 8 * role);
+        let classes = class | class << 8;
+        let made = svc::<0>([ROOT, entry, classes, x3, x4, x5, 0, VERSION, SPAWN_COMMIT]);
+        assert!(begun && loaded && granted && made[0] == OK);
+    }
+
+    /// The time `parts` times 5 ms from now.
+    pub fn later(parts: u64) -> u64 {
+        let (now, _, frequency) = counter();
+        now + parts * frequency / 200
     }
 
     /// The numbers of the allocated slots of the pools of processes, threads,
@@ -660,6 +767,10 @@ pub use bare::{call, check, check_root_handles, counter, counts, fault, finish};
 pub use bare::{commit, holds, jump_fault, read_fault, release, reserve, reserved, write};
 #[cfg(target_os = "none")]
 pub use bare::{first_handles, mapped, operate, round_trip, svc, write_fault};
+#[cfg(target_os = "none")]
+pub use bare::{ipc_call, later, receive, reply, signal, spawn, wait};
+#[cfg(target_os = "none")]
+pub use bare::{wait_set_add, wait_set_remove, wait_set_wait};
 
 #[cfg(test)]
 mod tests {

@@ -34,8 +34,8 @@
 //! thread never returns to EL0: the image `context-validate` ends the
 //! processes whose contexts it changes by a user fault, and where an image
 //! has no case of the refusal, [`refused`] ends it by halting the image
-//! with a panic. The images `root-boot`, `dispatch`, `creation` and `vm` return
-//! with the module `transition` of the board crate.
+//! with a panic. The images whose root the core dispatches return with the module
+//! `transition` of the board crate.
 //!
 //! A call of the harness is `SVC #0` with the version 1 in `x7` and a
 //! diagnostic operation of the test images in `x8`: `0x8001` gives a

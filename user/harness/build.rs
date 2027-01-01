@@ -1,13 +1,13 @@
 //! The build script of the EL0 test harness: it gives the linker the link
 //! script of the root programs when the crate is built for the bare-metal
-//! target, and to the program of a child the same script with the start of the
+//! target, and to the programs of children the same script with the start of the
 //! image window, `IMAGE_BASE` of the ABI, in place of that of the root. Host
 //! builds link with the host's own defaults.
 //!
 //! Feature: krepi.kernel.user-execution
 
-/// The program of a child.
-const CHILD: &str = "creation-child";
+/// The programs of children.
+const CHILDREN: [&str; 2] = ["creation-child", "roles"];
 /// The address of the root programs, as the link script writes it.
 const ROOT: &str = "0x4000001000";
 
@@ -27,7 +27,8 @@ fn main() {
     for program in std::fs::read_dir("src/bin").expect("a readable directory") {
         let program = program.expect("a readable directory").file_name();
         if let Some(name) = program.to_string_lossy().strip_suffix(".rs") {
-            let script = if name == CHILD { &child } else { &root };
+            let in_window = CHILDREN.contains(&name);
+            let script = if in_window { &child } else { &root };
             println!("cargo::rustc-link-arg-bin={name}=-T{script}");
         }
     }
