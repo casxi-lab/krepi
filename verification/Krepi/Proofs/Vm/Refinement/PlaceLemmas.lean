@@ -167,15 +167,16 @@ private theorem page_of (a : U64) : ∃ q : U64, a / 4096#u64 = ok q ∧ q.val =
     exact hq
   exact spec_iff.1 h
 
-/-- `in_region`: the region of a range from a page to the page `stop`, by its row, or the error
-of `Regions.checkRegion`. Nothing is said of the frame in the result. -/
+/-- `in_region`: the region of a range from a page to the page `stop`, by its row and with no frame,
+or the error of `Regions.checkRegion`. -/
 theorem in_region_spec {address pages stop : U64} {h : Regions}
     (hR : RowsRepr r rows h.regions) (hl : Rows h.regions) (ha : address.val % 4096 = 0)
     (hs : stop.val = pageOf address.val + pages.val) :
     vm.checks.in_region r rows address stop ⦃ o =>
       match o, h.checkRegion (word64 address) (word64 pages) with
       | .Ok w, .ok x =>
-        InRow r rows x.start w.row.val ∧ w.next.val = pageOf address.val ∧ w.stop = stop
+        InRow r rows x.start w.row.val ∧ w.next.val = pageOf address.val ∧ w.stop = stop ∧
+          w.frame = 0#u64
       | .Err e, .error y => errorOf e = y
       | _, _ => False ⦄ := by
   obtain ⟨link, hlk, hv⟩ := spec_iff.1 (holding_spec hR hl address)
@@ -222,7 +223,7 @@ theorem in_region_spec {address pages stop : U64} {h : Regions}
         show address.val + 4096 * pages.val ≤ x.stop by omega
       refine spec_iff.2 ⟨_, hd.trans (ite_eq_right c2), ?_⟩
       rw [hp, ite_eq_left c3]
-      exact ⟨hv, vq, rfl⟩
+      exact ⟨hv, vq, rfl, rfl⟩
 
 /-! ## The place of a new region -/
 

@@ -9000,31 +9000,31 @@
       "name": "Krepi.Statements.Vm.Commit",
       "theorem": "Krepi.Proofs.Vm.Refinement.Operations.commit",
       "module": "Krepi.Proofs.Vm.Refinement.Operations",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.Decommit",
       "theorem": "Krepi.Proofs.Vm.Refinement.Operations.decommit",
       "module": "Krepi.Proofs.Vm.Refinement.Operations",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.Mprotect",
       "theorem": "Krepi.Proofs.Vm.Refinement.Operations.mprotect",
       "module": "Krepi.Proofs.Vm.Refinement.Operations",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.Release",
       "theorem": "Krepi.Proofs.Vm.Refinement.Operations.release",
       "module": "Krepi.Proofs.Vm.Refinement.Operations",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.Acknowledge",
       "theorem": "Krepi.Proofs.Vm.Refinement.Steps.acknowledge",
       "module": "Krepi.Proofs.Vm.Refinement.Steps",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.Statements.Vm.RevokeStep",
