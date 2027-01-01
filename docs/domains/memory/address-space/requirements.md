@@ -360,13 +360,13 @@ components name, find the results in the result registers.
 - **Examples.** None of its own.
 - **Entry points.** `__el0_entry` and `__el0_return`, with
   `Context::set_return_values` and `set_return_registers` of the context
-  component (planned).
+  component.
 - **Contract.** [Kernel stacks and blocking](contract.md#kernel-stacks-and-blocking).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.
 - **Evidence.** The test of the rule `entry-stack` that its
   [open obligation](contract.md#open-obligations) names, and the tests of
-  the components of waits and of long operations (planned). They show the
+  the components of waits and of long operations. They show the
   kernel stack of the boot CPU; the stacks of other CPUs and the emergency
   stacks are shown by the components that give them.
 

@@ -30,7 +30,7 @@ the process capacity for a descent. The modules lie below
 and build on the specifications of the components whose entries this one
 composes ([Dependencies](#dependencies)). The [proof path](proof.md) plans the
 proof of the code against this specification, as the planned target
-`lifecycle`. No entry below has code yet.
+`lifecycle`. Of the entries below, `init` and `is_alive` have code.
 
 This page describes the modules of the state machine: the states, the reasons,
 the errors, the plans and the steps; the state, which holds the record of each
@@ -355,8 +355,9 @@ and are no transactions here.
 [`Composed.lean`](../../../../verification/Krepi/Spec/Lifecycle/Composed.lean):
 the boot of the root, the calls, and the steps of other components.
 
-**The commit of a creation.** `init` is called in the write set of
-`spawn_commit` and in that of the boot of the root, after the occupation of the
+**The commit of a creation.** `init` is called with the first write set of
+`spawn_commit` and with that of the boot of the root, after the occupation of
+the
 slots of the new process. Between the two the new slot has an owner and stands
 in no chain, a state that no other entry sees and in which the invariants do
 not hold. So the call of `init` is here the whole commit in one step
@@ -414,7 +415,7 @@ that an endpoint new in an empty slot counts as bound anew; and that a removed
 thread becomes no receiver and joins no queue of calls. Each is a rule of its
 component. The reset of the tables is written by the acknowledgement of 6b
 alone, and no entry changes the length of a list. A new endpoint is written by
-`init_endpoint` of the IPC component, whose composer is to check that the
+`init_endpoint` of the IPC component, whose composer checks that the
 process of the thread is alive
 ([endpoints](../creation/contract.md#endpoints)). And a receive or a call is an
 operation of the running thread, while a removed thread does not run.

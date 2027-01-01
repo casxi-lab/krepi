@@ -121,13 +121,13 @@ EL0, for which `el0.S` holds a weak default in the other images.
 | `address_space::asid_capacity`, `check_processes` and `check_kernel_ranges` | Functions that write nothing, host-testable | The boot wiring, once, before it carves storage | [Address spaces and ASIDs](#address-spaces-and-asids), [EL0 address layout](#el0-address-layout) |
 | `TablePool::new`, `TablePool::pages` and `TablePool::segment`, with the value type `address_space::TablePool` | Functions that write nothing, host-testable | `pages` and `new`: the boot wiring, which carves the pool; `segment`: the module `creation` of the core of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, for the root and for a child, `KernelRoot::first_return`, for the first return of the root, the module `dispatch` of the core, for every later return and for the lower tables that it lends to an operation of the VM component, the boot wiring, for the segment on which it executes a plan, and the module `lifecycle` (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#entry-points) component | [Table pools](#table-pools) |
 | `Asids::new`, with the value types `address_space::Asids` and `AsidToken` | Function that writes nothing, host-testable | The boot wiring, once, after the checks of the capacity record | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, for the root and for a child; and, for the processes that they create themselves, the test images `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
+| `Asids::choose` and `Asids::take`, with the value type `address_space::AsidChoice` | A read entry and a write entry, host-testable | The module `creation` of the core of the [creation](../../objects-capabilities/creation/contract.md#entry-points) component, for the root and for a child; and, for the processes that they create themselves, the test images `el0-processes`, `asid-reuse`, `context-switch` and `context-validate` of QEMU virt | [Address spaces and ASIDs](#address-spaces-and-asids) |
 | `Asids::release_plan` and `Asids::release`, with the value type `address_space::ReleasePlan` | A read entry and a write entry, host-testable | The module `lifecycle` of the core (planned) of the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component, in the reclamation of the address space of a process; until that module exists, the test images `el0-processes`, `asid-reuse` and `context-validate` of QEMU virt, which reclaim one | [Address spaces and ASIDs](#address-spaces-and-asids) |
-| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation`; `join` and `ttbr0`: the module `dispatch` of the core of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and `KernelRoot::first_return`, for the first return of the root ([creation](../../objects-capabilities/creation/contract.md#extractability)); until every process is created and returned to by the core, the test images `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
+| `Space::new`, `Space::join` and `Space::ttbr0`, with the value type `address_space::Space` | A function that writes nothing, a write entry and a value function, host-testable | `new`: the module `creation`; `join` and `ttbr0`: the module `dispatch` of the core of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return, and `KernelRoot::first_return`, for the first return of the root ([creation](../../objects-capabilities/creation/contract.md#extractability)); until every process is created and returned to by the core, the test images `el0-processes`, `asid-reuse`, `context-switch` and `context-validate` of QEMU virt, for all three | [Address spaces and ASIDs](#address-spaces-and-asids), [Entry and return](#entry-and-return) |
 | `address_space::check_range`, with the value types `address_space::Range` and `address_space::AddressSpaceError` | Function that writes nothing, host-testable | The user copies of the kernel and the system calls with buffer arguments (planned), in their checks | [EL0 address layout](#el0-address-layout) |
 | `address_space::classify`, with the value types `address_space::Exception` and `Cause` | Function that writes nothing, host-testable | The module `dispatch` of the core of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, at each exception from EL0 that an image hands to it; the module `transition` of the QEMU virt board crate, to find an IRQ, which it acknowledges first; and `el0_dispatch` of the test images of QEMU virt | [Exception classes](#exception-classes), [User faults](#user-faults) |
 | `Directory::parse`, `Directory::entry` and `Directory::capacity_record`, with the value types `address_space::Directory`, `Entry`, `EntryKind` and `Access` | Functions that write nothing, host-testable | `parse` and `capacity_record`: the boot wiring, once, before it carves storage, and `parse` in that of QEMU virt again at the first return, for the directory that every later entry of the core reads; `entry`: the boot wiring of QEMU virt, which pairs the root's RW segments with their private pages, and `creation::spawn_begin` of the [creation](../../objects-capabilities/creation/contract.md#child-processes) component, for the image that a request names by its index | [Boot-bundle directory](#boot-bundle-directory) |
-| `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | For the root plan, the test images `root-boot`, `dispatch`, `creation`, `vm`, `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt; for the boot information, the boot wiring of QEMU virt, which `root-boot`, `dispatch`, `creation` and `vm` call, and the other five of these images, for the processes that they create from the plan | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
+| `Directory::root_plan` and `BootInfo::new`, with the value types `address_space::RootPlan`, `RootMapping`, `PageSource`, `BootCapability` and `BootInfo` | Functions that write nothing, host-testable | For the root plan, the test images `root-boot`, `dispatch`, `creation`, `vm`, `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and `budget-schedule` of QEMU virt; for the boot information, the boot wiring of QEMU virt, which `root-boot`, `dispatch`, `creation`, `vm` and `budget-schedule` call, and the other four of these images, for the processes that they create from the plan | [First process and boot information](#first-process-and-boot-information), [Table pools](#table-pools) |
 | `__el0_entry` in `kernel/arch/src/el0.S` | Hardware entry, assembly | The CPU, through vectors 8 and 9 of the exception vectors, at an exception taken from EL0 | [Entry and return](#entry-and-return), [Kernel stacks and blocking](#kernel-stacks-and-blocking) |
 | `el0_dispatch` of a kernel image that enters EL0; `el0.S` holds a weak default for the other images, which masks every exception and waits forever | Rust entry, `extern "C" fn(u64, u64, u64) -> !` | `__el0_entry`, with the vector number, `ESR_EL1` and `FAR_EL1`, on the kernel stack and with every exception masked | [Entry and return](#entry-and-return) |
 | `__el0_return` in `kernel/arch/src/el0.S` | Assembly routine that does not return | `el0_dispatch`, and the boot wiring for the first return of the root, each with a return plan of the composer; on QEMU virt, for the images whose root the core dispatches, the module `transition` of the board crate for both | [Entry and return](#entry-and-return) |
@@ -477,7 +477,7 @@ with D, A, I and F set in `PSTATE`, and takes vector 8 or 9 of the
    takes the [exception class](#exception-classes) from `classify` and
    handles the entry by it: native dispatch for a system call, the end of
    the process for a user fault, the interrupt for an IRQ. Until the lifecycle
-   component has code (planned), a user fault halts the system. The entry runs
+   component ends it (planned), a user fault halts the system. The entry runs
    to completion with every exception masked: EL1 never clears a bit of `DAIF`
    ([execution model](../../../architecture.md#system-calls-and-the-abi)).
 
@@ -489,7 +489,7 @@ with D, A, I and F set in `PSTATE`, and takes vector 8 or 9 of the
    bounds of the EL0 window; when it fails, the thread does not return to
    EL0, its process ends by a user fault
    ([a refused context](#user-faults)), and the composer starts again at
-   step 1; until the lifecycle component has code (planned), it gives the halt
+   step 1; until the lifecycle component ends it (planned), it gives the halt
    of the system instead;
 3. calls `Space::join` with the executing CPU, when the CPU record of the
    address space of the thread's process lacks it, and records the thread
@@ -714,8 +714,8 @@ by the module named:
    first return abandons the frames of the boot on the
    kernel stack.
 
-The test images `root-boot`, `dispatch`, `creation` and `vm` take these steps
-([QEMU boot suite](../../../conventions/testing.md#entry-points)): the module
+The test images `root-boot`, `dispatch`, `creation`, `vm` and `budget-schedule`
+take these steps ([QEMU boot suite](../../../conventions/testing.md#entry-points)): the module
 `root` of the board crate takes steps 2, 4 and 6 and executes the plans; the
 entries `boot_root` and `acknowledge` of the
 [creation](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)
@@ -736,8 +736,8 @@ capacity record, which the kernel root holds, and its limit of committed VM
 pages `root_vm_pages` of the VM part
 ([configuration](../vm/contract.md#configuration-and-the-page-pool)).
 
-The test images `el0-processes`, `asid-reuse`, `context-switch`,
-`context-validate` and `budget-schedule` do not call `creation`. For each
+The test images `el0-processes`, `asid-reuse`, `context-switch` and
+`context-validate` do not call `creation`. For each
 process that they create
 from the root plan they take the parts of steps 3, 5 and 7 that belong to the
 address space and to the initial context themselves, with lower tables, a

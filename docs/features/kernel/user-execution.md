@@ -54,7 +54,7 @@ or schedule processes, which the creation, lifecycle and scheduler
 components compose from its entries. The module of the core holds the
 values and the checks; the adapter `el0`
 of the architecture crate holds the entry from EL0, the return to it and
-the EL0 controls, and four test images of QEMU virt boot the root at EL0 from
+the EL0 controls, and test images of QEMU virt boot the root at EL0 from
 their boot bundles. The default images do not enter EL0 yet.
 
 ## Interface
@@ -248,7 +248,8 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   pages of the RX segment that the directory of the bundle gives, the entry
   to EL0 at its root entry with the stack top and ASID 1, the root's six
   self-checks and that of the image, `stack-depth`, with no failure, and
-  the three must be identical. The test images `dispatch`, `creation` and `vm`
+  the three must be identical. The test images `dispatch`, `creation`, `vm`
+  and `budget-schedule`
   boot their own roots in the same way, once each, and these make system calls
   ([dispatch](dispatch.md)). The suite also requires the disassembly of
   `__el0_return` to switch the tables without a TLB invalidation. The test image
@@ -284,7 +285,7 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 - Of the modules of the core `creation` composes the entries in the boot of the
   root and in the commit of a child, and [`dispatch`](dispatch.md) the class of
   an entry, the return and the segment of the lower tables that an operation on
-  [private memory](private-memory.md) changes. The lifecycle component is
-  planned, so a user fault halts the system in the images whose root the core
+  [private memory](private-memory.md) changes. No process ends yet
+  (planned), so a user fault halts the system in the images whose root the core
   dispatches, but for those that the image `vm` takes itself.
 - 16-bit ASIDs are not used: an allocator holds at most 255 ASIDs.

@@ -46,9 +46,8 @@ The 11 tests of the scalar ABI below `src/abi/tests` are frozen as
 [vectors](../domains/runtime-sdk/dispatch/contract.md#legacy-test-vectors) of
 the contract.
 `the_vectors_of_the_loader_and_of_calls_give_their_expected_outputs` of
-`kernel/src/dispatch/tests/vectors.rs` replays 20 of their 158 cases; the others
-need the operations on messages, notifications and processes, which do
-not exist yet (planned).
+`kernel/src/dispatch/tests/vectors.rs` replays 78 of the 158 system calls of
+their file; the others need the operations on processes (planned).
 
 ## Behaviour changes
 
@@ -65,9 +64,9 @@ The tests named here are in `kernel/src/dispatch/tests.rs` and in
 
 ## Hardware evidence to re-obtain
 
-The calls of processes at EL0 on QEMU virt, which the case `dispatch` of
-`cargo xtask qemu-boot` checks for the root, and on the Raspberry Pi 5
-(planned).
+The calls of processes at EL0 on QEMU virt, which the cases `dispatch` and
+`budget-schedule` of `cargo xtask qemu-boot` check for a root and for its children,
+and on the Raspberry Pi 5 (planned).
 
 ## Not carried over
 

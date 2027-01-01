@@ -141,7 +141,7 @@ names by it.
 | The limits of loading are those that the step `Limits` accepted, one value for every entry, and a staged plan keeps the premise `Plan.WellFormed` of the [loader target](../../runtime-sdk/dispatch/proof.md#premises) | The boot wiring; `Plan::new` | No entry writes the limits; a segment step that accepts, and the private fields of a plan in the module `loader` | `spawn_segment` and `spawn_commit`, which call `validate`; the plans, whose number the limits bound |
 | The time `now` does not decrease and stays below $2^{63}$, and the ledger keeps the premises of the [budget-ledger proof path](../../scheduling/budget-ledger/proof.md#premises) | The architecture crate, which reads the counter once on entry; the premises of that proof path | The entries of that component | `spawn_commit`, whose `scheduler::requeue` charges the dispatch up to `now`; `ledger::admit` in `spawn_commit` and `boot_root` |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: those of the process slots of the creator, the child and the former last child, and that of the thread pool; for a commit that of the child to its result and that of the page pool to its last take; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Creation.Tokens` |
-| The write-set buffer has room for the items of the entry, at most 27 for the first write set of a commit, one of them planned, and 8 for that of the boot, within $W$ = 64 | The caller, which lends an empty buffer ([check and execute](contract.md#check-and-execute)) | - | Every `stage`, whose `WriteSetFull` the entries then never meet |
+| The write-set buffer has room for the items of the entry, at most 27 for the first write set of a commit, and 8 for that of the boot, within $W$ = 64 | The caller, which lends an empty buffer ([check and execute](contract.md#check-and-execute)) | - | Every `stage`, whose `WriteSetFull` the entries then never meet |
 | A `usize` has 64 bits | The extraction triple `aarch64-unknown-none` | - | Every refinement theorem, for the platform that it is about; it restricts no input |
 | The copies of the ledger and of the scheduler hold nothing at the start of an entry, and the thread pool has at most `RECORDS` = 256 slots | `Ledger::commit` and `RunQueues::commit` of the write set before; for the pool `KernelRoot::new`, which refuses a larger one | Each write set, which ends with its commit or its discard | `spawn_commit` and `boot_root`, whose `ledger::admit` and `scheduler::admit` read and write through the copies |
 
@@ -239,7 +239,7 @@ theorem, is settled when its proofs are written.
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
 | [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate`; `Plan::offset` and `Plan::segment`, which only read a plan | None: the planned target `loader` is to prove the first two, and this target the reads |
 | [VM](../../memory/vm/proof.md#vm) | `Pool::free`, `Pool::take` and `Pool::next`, and `Regions::new` | None: the planned target `vm` is to prove them |
-| [Lifecycle](../lifecycle/proof.md#lifecycle) | `lifecycle::is_alive` and `lifecycle::init` (planned) | None: the planned target `lifecycle` is to prove them |
+| [Lifecycle](../lifecycle/proof.md#lifecycle) | `lifecycle::is_alive` and `lifecycle::init` | None: the planned target `lifecycle` is to prove them |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
 The target is registered without any premise of another one
@@ -661,7 +661,7 @@ slice taken by `&mut` (`plan-from-slice-element`).
   registers of the results and the encoding of the classes belong to the ABI
   inventory, and their write to the dispatch.
 - **Write sets and faults.** The number of items of each write set, at most 27
-  within $W$ = 64, one of them planned, and the outcome of each fault-injection
+  within $W$ = 64, and the outcome of each fault-injection
   point of a test
   build are the host tests of the [contract](contract.md#testing-obligations);
   the specification states the items that an entry may change and one armed

@@ -233,10 +233,11 @@ call chains.
   [testing obligations](../domains/scheduling/budget-ledger/contract.md#testing-obligations)
   name, the boot with the platform parameters of QEMU virt and a thread
   that spins from EL0, charged by the scheduler's preemption, through the
-  test composition `scheduling_rig`: the case `budget-schedule` of
-  `cargo xtask qemu-boot`, in CI.
-- The rest of those suites, with the overrun debt and the loans along call
-  chains: they need the system calls of IPC, which krepi does not have yet.
+  dispatch of the core: the case `budget-schedule` of `cargo xtask qemu-boot`,
+  in CI, which also shows the loan of a call by its effect, a server that runs
+  beyond its own budget in a period.
+- The rest of those suites, exact credit, longer chains and overrun debt: host
+  tests alone show them.
 
 ## Not carried over
 

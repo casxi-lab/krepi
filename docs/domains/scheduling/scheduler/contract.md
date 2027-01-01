@@ -90,29 +90,19 @@ One of them is an operation of the ABI inventory, in its
 production range: `yield`, which takes no argument and returns
 success. Its operation number and the registers of its result belong to the
 inventory. The other entries are called by the boot wiring and by the composers.
-Three more, the functions of the module `scheduling_rig` of `krepi-kernel`,
-are a test composition: they compose entries of the
-[objects](../../objects-capabilities/objects/contract.md#entry-points)
-component, of the [budget ledger](../budget-ledger/contract.md#entry-points)
-and of this page for a test image of QEMU virt that creates its threads itself,
-and they go with the module once the operations on calls and waits exist and
-that image makes its calls from EL0 (planned).
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `scheduler::validate_parameters`, with the value type `scheduler::Parameters` | Function that writes nothing, host-testable | The boot wiring of each board, once, after `Ledger::new` of the budget-ledger component has accepted the period and the counter frequency, before the first entry from EL0 | None | [Platform parameters and time](#platform-parameters-and-time) |
 | `RunQueues::new`, with the value type `scheduler::RunQueues` | Function that writes nothing, host-testable | The boot wiring, once for each CPU, with the time slice that `validate_parameters` gives, which stores the record in the per-CPU record of the CPU | None | [Run queues](#run-queues), [Platform parameters and time](#platform-parameters-and-time) |
 | `scheduler::admit` | Write entry on the copies of a write set, host-testable | `creation`, after the write-back that occupies the thread slot: the boot of the root, [`creation::boot_root`](../../objects-capabilities/creation/contract.md#the-boot-of-the-root), for the root's thread; and the commit of a child, for its thread | None | [Admission](#admission), [Reserved control capacity](#reserved-control-capacity), [Run queues](#run-queues) |
-| `scheduler::enqueue` | Write entry on the copies of a write set, host-testable | The composers that complete a wait or end the pause of a thread: `ipc`; the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, for a sleep, a wait on a notification or a wait on a wait set whose deadline has passed; and, planned, `lifecycle` | None | [Blocking and readiness](#blocking-and-readiness), [Run queues](#run-queues), [Preemption](#preemption) |
+| `scheduler::enqueue` | Write entry on the copies of a write set, host-testable | The composers that complete a wait or end the pause of a thread: `ipc`; the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-entry) component, for the thread whose wait a signal ends, for the one whose pause a step of a revocation ends, and for a sleep, a wait on a notification or a wait on a wait set whose deadline has passed; and, planned, `lifecycle` | None | [Blocking and readiness](#blocking-and-readiness), [Run queues](#run-queues), [Preemption](#preemption) |
 | `scheduler::choose` | Write entry on the copies of a write set, host-testable | The module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, as the composer of the return to EL0 and of the wait of an idle CPU, and in `dispatch::start`, which the boot wiring calls once, for the first dispatch of the root before its first return | None | [Selection and time slices](#selection-and-time-slices) |
 | `scheduler::preempt` | Write entry on the copies of a write set, host-testable | The module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-return) component, at the return of an entry whose dispatch has reached its deadline or whose reschedule flag is set | None | [Preemption](#preemption), [Run queues](#run-queues) |
 | `scheduler::yield_now` | Write entry on the copies of a write set, host-testable | The module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component, for the operation `yield` | `yield` | [Run queues](#run-queues), [Selection and time slices](#selection-and-time-slices) |
-| `scheduler::block` | Write entry on the copies of a write set, host-testable | The composers of the calls that block their caller: `ipc` for `call` and `receive`, and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component for sleeps and, planned, for the waits on notifications and wait sets | None | [Blocking and readiness](#blocking-and-readiness) |
+| `scheduler::block` | Write entry on the copies of a write set, host-testable | The composers of the calls that block their caller: `ipc` for `call` and `receive`, and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component for sleeps and for the waits on notifications and wait sets | None | [Blocking and readiness](#blocking-and-readiness) |
 | `scheduler::remove` | Write entry on the copies of a write set, host-testable | `lifecycle` (planned), in the steps of the destruction of a process | None | [Blocking and readiness](#blocking-and-readiness) |
 | `scheduler::requeue` | Write entry on the copies of a write set, host-testable | `ipc`, after `ledger::lend` or `ledger::withdraw` of the budget-ledger component has changed the context of a thread that is ready or running; `creation`, in the commit of a child, and `lifecycle` (planned), for the current thread, before `ledger::admit` or `ledger::release` changes the record of the owner of the context of its dispatch | None | [Priority classes](#priority-classes), [Run queues](#run-queues) |
-| `scheduling_rig::spawn`, with the value types `scheduling_rig::Buffers`, `Thread`, `Priority`, `Holdings` and `RigError` | Test composition of three write sets, host-testable | The test image `budget-schedule` of QEMU virt, for each thread that it creates: the occupation of a thread slot by `ObjectTable::choose` and `ObjectTable::occupy`, written back, then `ledger::admit` and `admit` in a write set of their own, and on their error the release of the slot by `ObjectTable::release` | None | [Admission](#admission), [Extractability](#extractability) |
-| `scheduling_rig::choose`, with the value type `scheduling_rig::Choice` | Test composition of a write set, host-testable | The test image `budget-schedule`, for each return to EL0 or wait of the CPU that has no dispatch: `choose` in a write set of its own | None | [Selection and time slices](#selection-and-time-slices) |
-| `scheduling_rig::preempt` | Test composition of a write set, host-testable | The test image `budget-schedule`, at the timer interrupt at the deadline of a dispatch: `preempt` in a write set of its own | None | [Preemption](#preemption) |
 | `scheduler::running`, with the value type `scheduler::Running` | Read entry, host-testable | The module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition) component: the current thread, the deadline of its dispatch and the reschedule flag | None | [Run queues](#run-queues), [Preemption](#preemption) |
 | `scheduler::timer` | Read entry, host-testable | The same module, for the wait of an idle CPU: the timer deadline | None | [Preemption](#preemption) |
 
@@ -134,17 +124,7 @@ of a dispatch, readiness and removal, the checks of admission and the check
 of the time slice. It is not among the roles of the subset's scope, which
 lists the modules for which a specification is planned; no specification
 of it is planned in release 0.1, and its entries are
-[open obligations](#open-obligations). The module `scheduling_rig` of the
-test composition, in `kernel/src/scheduling_rig.rs` and the files below
-`kernel/src/scheduling_rig`, is outside those roles as well and keeps the
-mechanical checks of the subset; it takes layer 6, refers to `objects`,
-`ledger` and this module, and no module refers to it, and its functions are
-open obligations too. Its admission writes the occupation of the thread
-slot back before `ledger::admit` and `admit`, as the
-[boot of the root](../../objects-capabilities/creation/contract.md#the-boot-of-the-root)
-does. Unlike that boot it does not exclude the errors of the admission
-before the occupation; its module documentation states what a refused
-admission leaves.
+[open obligations](#open-obligations).
 
 It takes layer 5 by the rules of the
 [module order](../../../architecture.md#module-order-in-the-core), whose
@@ -166,9 +146,7 @@ Its items are `pub(crate)` except the rows of the entry table that the
 board crates call, `validate_parameters` and `RunQueues::new`, with the
 value types that those rows take and return, `scheduler::Parameters`,
 `scheduler::RunQueues` and `scheduler::SchedulerError`
-([provable core](../../../architecture.md#the-provable-core)). The rows of
-`scheduling_rig` are `pub` for the test image, with value types of that
-module, so that no `pub(crate)` type of another module becomes `pub`. The
+([provable core](../../../architecture.md#the-provable-core)). The
 errors of this page are the enumeration `SchedulerError`, a name that no
 enumeration of another target has;
 `choose` gives a `scheduler::Selection`, the chosen thread with the
@@ -249,8 +227,6 @@ the checks and the writes. The source paths of the module:
 ```paths
 kernel/src/scheduler.rs
 kernel/src/scheduler
-kernel/src/scheduling_rig.rs
-kernel/src/scheduling_rig
 ```
 
 ## Priority classes
@@ -897,7 +873,8 @@ pending queues are empty; no lock order is stated here.
 - QEMU tests, from EL0 on QEMU virt: a thread whose budget is exhausted does
   not run before its replenishment; a thread of a higher class that the
   timer makes ready preempts a thread of a lower class at the timer
-  interrupt; and under full load, with ready threads of every class, a
+  interrupt; one that a signal makes ready runs before the signal returns to a
+  lower class; and under full load, with ready threads of every class, a
   control thread runs on its credit in every period.
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under test
@@ -905,8 +882,7 @@ pending queues are empty; no lock order is stated here.
 
 ## Open obligations
 
-The rows of the test composition, the functions of `scheduling_rig`, are
-removed with that module. The module `scheduler` has no `unsafe` code, no
+The module `scheduler` has no `unsafe` code, no
 assembly and no MMIO. No specification of it is planned in release 0.1, so
 each of its entries has a row here, carried by the proof of object
 lifetimes, waits and sequential composition, by release 0.2; a function of
@@ -954,9 +930,6 @@ rows, follow the table.
 | `kernel/src/scheduler/readiness.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/selection.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/scheduler/stops.rs` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduling_rig.rs#spawn` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduling_rig.rs#choose` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/scheduling_rig.rs#preempt` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/arch/src/percpu.rs#Cpu::run_queues_mut` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/arch/src/percpu.rs` | `code` | - | The proof of the SMP primitives and of the concurrency backend | `0.2` |
 | `kernel/arch/src/percpu.rs#install` | `unsafe` | Neither (writes and checks the canary at the low end of the init stack, once at boot before any entry from EL0, and runs `initialize` on that stack) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |

@@ -283,8 +283,9 @@ The prototype ran the QEMU suites of
 and the termination of owners from EL0, and of
 `tools/src/suites/kernel/transfers.rs`, the copy and the move of capabilities
 in messages. krepi has the tokens, derivation and revocation of one process
-from EL0, in the case `dispatch` of `cargo xtask qemu-boot`. The rest needs
-the operations on messages and the end of a process, and the QEMU tests that
+from EL0, in the case `dispatch` of `cargo xtask qemu-boot`, and a call that
+copies and one that moves a capability to another process, in the case
+`budget-schedule`. The rest needs the end of a process (planned), and the QEMU tests that
 the contract's
 [testing obligations](../domains/objects-capabilities/capabilities/contract.md#testing-obligations)
 name.

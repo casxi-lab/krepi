@@ -37,6 +37,7 @@ related:
   - krepi.kernel.dispatch
   - krepi.kernel.ipc
   - krepi.kernel.private-memory
+  - krepi.kernel.process-lifecycle
   - krepi.kernel.root
 ---
 
@@ -72,8 +73,8 @@ the fields of the four packed registers.
   the rights of the grant. The caller owns the new object and is charged for it,
   and the first capability has every right of the kind.
 - **Refusal.** Every check comes before the first write, so a refused call
-  changes nothing, and a refused commit keeps what is staged. The life of the
-  process of `thread` is unchecked (planned).
+  changes nothing, and a refused commit keeps what is staged. A `thread` whose
+  process is no longer alive is refused (`ProcessNotAlive`).
 - **Staging.** A process stages one child at a time, with at most 4 grants. A
   begin compares the shares with what the caller has left and charges nothing.
   An abort empties the record and takes no handle, so it needs no right.
@@ -85,7 +86,7 @@ the fields of the four packed registers.
   [private memory](private-memory.md). The call returns the two handles
   once the last page is mapped; no thread runs before that.
 - **Bounds.** The write set of a creation has 4 items, that of a staging call
-  1, and the two of a commit have at most 26 and 5. A commit gives one plan at a
+  1, and the two of a commit have at most 27 and 5. A commit gives one plan at a
   time: one that copies the kernel tables, and then at most two for each page.
 
 ## Examples
@@ -105,7 +106,8 @@ After each of three rounds the counts and the usage are as before the first.
 
 A slot beyond the table (`InvalidSlot`), one that holds a capability
 (`SlotOccupied`), a `create` without CREATE (`PermissionDenied`) or to another
-process (`NotOwnProcess`), and an object beyond the quota (`QuotaExceeded`) are
+process (`NotOwnProcess`), a `thread` whose process is not alive
+(`ProcessNotAlive`), and an object beyond the quota (`QuotaExceeded`) are
 refused, and nothing changes. These are rejected inputs of the feature.
 
 ### ex4: A begin stages what its registers ask for
@@ -173,5 +175,5 @@ No board run and no theorem covers the feature yet (planned).
 
 ## Limitations
 
-The operations that send a message or signal are planned, and so is the end of
-a process: a child gives nothing back, and its user fault halts the system.
+The end of a process is planned: a child gives nothing back, and its user fault
+halts the system.

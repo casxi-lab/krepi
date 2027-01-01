@@ -1,5 +1,6 @@
 ---
-features: none
+features:
+  - krepi.kernel.process-lifecycle
 ---
 
 # Lifecycle requirements
@@ -11,8 +12,9 @@ end of a process by its exit, a user fault and a kill; the destruction of a
 dying process and of its children in bounded steps; the reaping of a dead
 process by its owner; the queries of a process, with its CPU time and its
 fault record; its death notifications; and the end of the root. The rules
-that its code and tests follow are in the [contract](contract.md). No
-feature document covers the component, so the metadata lists none.
+that its code and tests follow are in the [contract](contract.md). The feature
+document [Process lifecycle](../../../features/kernel/process-lifecycle.md)
+describes what the component provides so far.
 
 ## Sources
 
@@ -95,8 +97,8 @@ for each pair of causes in both orders, the first decides the reason, and
 the second changes nothing; a process never returns to Alive; and the
 frozen vectors of the order of causes hold.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `lifecycle::init`, `lifecycle::is_alive`,
+- **Examples.** [Examples 1, 2](../../../features/kernel/process-lifecycle.md#examples).
+- **Entry points.** `lifecycle::init` and `lifecycle::is_alive`, and
   `lifecycle::exit`, `lifecycle::fault` and `lifecycle::kill` (planned).
 - **Contract.** [States and exit reasons](contract.md#states-and-exit-reasons).
 - **Specification.** [LIFE-R01](specification.md#life-r01).
@@ -118,7 +120,7 @@ criterion: the exit codes 0, 1, 2 and 255 are read back unchanged by a
 query, a code beyond 32 bits is refused, and the frozen vectors of exits
 hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `lifecycle::exit` (planned).
 - **Contract.** [Exit](contract.md#exit).
 - **Specification.** [LIFE-R02](specification.md#life-r02).
@@ -139,7 +141,7 @@ criterion: each of the eleven fault cases of the contract ends its process
 with the record of its row while the kernel sentinel is unchanged and
 another process runs on, and the frozen vectors of faults hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `lifecycle::fault` (planned).
 - **Contract.** [Faults](contract.md#faults).
 - **Specification.** [LIFE-R03](specification.md#life-r03).
@@ -166,7 +168,7 @@ the wait with `Cancelled`; a second kill of the dead process gives the same
 result; a kill without CONTROL is `PermissionDenied`; and the frozen vectors
 of kills hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `lifecycle::kill` and `lifecycle::destroy_step`
   (planned).
 - **Contract.** [Kill](contract.md#kill).
@@ -203,7 +205,7 @@ in both cases, when the threads that run in between change neither the
 tree, nor the capability of the kill, nor the process of its caller; and
 the frozen vectors of destruction hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `lifecycle::destroy_step`, `lifecycle::acknowledge`
   and `lifecycle::kill` (planned).
 - **Contract.** [Destruction](contract.md#destruction) and
@@ -234,8 +236,8 @@ killed from their root and from a middle process, are destroyed in that
 order whatever the order of their slots; a child that exited first keeps
 Exited; and a child that kills its owner ends its own call at its phase 0.
 
-- **Examples.** None: no feature document covers the component.
-- **Entry points.** `lifecycle::destroy_step`, `lifecycle::init` and
+- **Examples.** [Example 1](../../../features/kernel/process-lifecycle.md#examples).
+- **Entry points.** `lifecycle::init`, and `lifecycle::destroy_step` and
   `lifecycle::kill` (planned).
 - **Contract.** [Children](contract.md#children).
 - **Specification.** [LIFE-R06](specification.md#life-r06).
@@ -266,7 +268,7 @@ endpoints, notifications, capabilities and ASIDs and the quota records of
 the owner are those before the creation, over three rounds; and the frozen
 vectors of reaping hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `lifecycle::reap` (planned).
 - **Contract.** [Reaping](contract.md#reaping).
 - **Specification.** [LIFE-R07](specification.md#life-r07).
@@ -292,7 +294,7 @@ the kill of an exited process; a faulted process gives its record and
 another the empty one; an invalid selector is refused; a holder of
 CONTROL alone is refused; and the frozen vectors of queries hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `lifecycle::query` (planned).
 - **Contract.** [Queries and CPU time](contract.md#queries-and-cpu-time).
 - **Specification.** [LIFE-R08](specification.md#life-r08).
@@ -327,7 +329,7 @@ besides these, a notification registered as a source of a wait set and a
 full set of observers beside the owner's registration; and the frozen
 vectors of observation hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `lifecycle::watch`, `lifecycle::exit`,
   `lifecycle::fault` and `lifecycle::kill` (planned).
 - **Contract.** [Death notifications](contract.md#death-notifications).
@@ -350,7 +352,7 @@ never destroyed or reaped. The criterion: a root that exits and a root
 that another process kills through a derived capability with CONTROL each
 end in the fatal path, and no step of a destruction runs for the root.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `lifecycle::exit`, `lifecycle::fault` and
   `lifecycle::kill` (planned).
 - **Contract.** [The root](contract.md#the-root).
@@ -375,7 +377,7 @@ and that one call can break together, in a state that the kernel reaches or
 that the test builds, a call that breaks both gets the error of the
 earlier; and the frozen vectors of refusals hold.
 
-- **Examples.** None: no feature document covers the component.
+- **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and

@@ -60,8 +60,9 @@ follow are in the [contract](contract.md).
   device tree and turn the MMU on with the kernel tables of the board's boot
   wiring, with the caches off; the test image of
   BOOT-R13 turns the MMU on with translation tables of its own and keeps
-  the data and instruction caches off; every other image runs with the MMU
-  and the caches off, as QEMU leaves them.
+  the data and instruction caches off; the test images that run a process at EL0
+  turn it on with the kernel tables of that wiring and keep the caches off; every
+  other image runs with the MMU and the caches off, as QEMU leaves them.
 - **Host.** The host tests of the console, of the exception record, of
   the exception classes and of the cache-line walks run on the development
   host and in CI.
@@ -671,8 +672,8 @@ is longer than 64 KiB panics before any maintenance. The criterion: the case
 - The QEMU boot suite ends each run at its window of 13 s, a platform
   parameter of QEMU virt, and judges no time. The window is at least 1.5
   times the longest time to the end of a transcript on the runner of CI, and
-  it leaves room for the longest limit that a test image sets on its own
-  work, the 10 s of `budget-schedule`. A test image either halts or ends in
+  it leaves room for the longest limit that a test image or its program sets on
+  its own work, the 10 s of `budget-schedule`. A test image either halts or ends in
   `CASXI_RESUMED` and then waits, so its run ends at its window too.
 
 ## Scope
@@ -683,8 +684,9 @@ is longer than 64 KiB panics before any maintenance. The criterion: the case
   images of the cases `boot-memory`, `kernel-memory`, `object-table` and
   `object-table-too-large` read the device tree and turn the MMU on with the
   kernel tables of the board's boot wiring, and the test image of BOOT-R13
-  turns it on with tables of its own; the other test images run with the
-  MMU off.
+  turns it on with tables of its own; the test images that run a process at EL0,
+  those that boot a root among them, turn it on as well; the other test images
+  run with the MMU off.
 - Cache and TLB maintenance on behalf of another CPU, with its
   acknowledgement, is not provided.
 - The vectors of the current level with `SP_EL0` and of a lower level halt

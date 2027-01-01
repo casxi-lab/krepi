@@ -16,7 +16,6 @@ modules:
   - kernel/src/scheduler/readiness.rs
   - kernel/src/scheduler/selection.rs
   - kernel/src/scheduler/stops.rs
-  - kernel/src/scheduling_rig.rs
   - kernel/arch/src/percpu.rs
   - kernel/arch/src/timer.rs
 operations:
@@ -36,9 +35,9 @@ tests:
   - kernel/src/scheduler/tests/rules.rs
   - kernel/src/scheduler/tests/vectors.rs
   - kernel/src/scheduler/tests/writes.rs
-  - kernel/src/scheduling_rig/tests.rs
   - kernel/arch/src/percpu/tests.rs
   - kernel/arch/src/timer/tests.rs
+  - kernel/boards/qemu-virt/examples/el0/periods.rs
   - kernel/boards/qemu-virt/src/tests.rs
   - kernel/boards/qemu-virt/src/object_table/tests.rs
   - kernel/boards/pi5/src/tests.rs
@@ -88,12 +87,11 @@ entry, `yield_now`, is an operation of the ABI, `yield`. When a thread blocks
 and when its wait completes belongs to the waits component and IPC, when a loan
 is made and withdrawn to IPC, and the creation and the reap of a process to the
 modules that compose the admission and the release. The [dispatch](dispatch.md)
-composes the choice, the preemption, the yield, the block of a sleep and its
-end. Each board gives the platform parameters of the ledger and the scheduler
-and installs the per-CPU record at boot, before any entry from EL0, and the test
-composition `scheduling_rig` of the core composes the entries for a test image
-of QEMU virt, which schedules threads at EL0 by their budgets under the timer of
-the board. So the status is `implemented` for the ledger, the scheduler and the
+composes the choice, the preemption, the yield, and the block and the end of the
+waits of a program; its operations on calls lend and withdraw budgets through
+the module `ipc`. Each board gives the platform parameters of the ledger and the
+scheduler and installs the per-CPU record at boot, before any entry from EL0. So
+the status is `implemented` for the ledger, the scheduler and the
 per-CPU record; the rest of their composition belongs to the features of
 the modules that compose them.
 
@@ -192,13 +190,6 @@ timer deadline of the scheduler, which is in the virtual count:
 `timer::set_physical_deadline` for the physical timer of the Pi 5, which
 converts the deadline into the compare value of that timer with
 `timer::physical_compare`.
-
-The module `scheduling_rig` of the core is a test composition for the
-test image `budget-schedule` of QEMU virt, which no production code calls:
-`spawn`, the occupation of a thread slot with the admission of its
-thread; `choose`; and `preempt`, each with the write-back or the discard
-of its write sets, with the value types `Buffers`, `Thread`, `Priority`,
-`Holdings`, `Choice` and `RigError` of the module.
 
 ## Semantics
 
@@ -444,15 +435,6 @@ runs H with the deadline 17.
   second lend while the first lasts.
 - **One CPU.** The run queues of another CPU, the choice of a CPU and the
   pending queues between CPUs belong to the multicore domain.
-- **A test composition.** `scheduling_rig` writes the occupation of a
-  thread slot back before it admits the thread in a write set of its own,
-  since a slot that the buffer occupies does not resolve for the entries
-  of the ledger and the scheduler before its write-back; a refused
-  admission releases the slot in a third write set, which leaves its
-  generation one higher. The boot of the root of the creation contract admits
-  its thread after a write-back in the same way, but excludes every refusal
-  before its first write; the module goes once the operations on calls and waits
-  exist and its image makes its calls from EL0 (planned).
 - **One exception to the subset.** The entries hold no branch: they
   resolve, read the ledger, stage their keys and pass values to a
   submodule. The walk of a run queue calls an entry of the ledger, which
@@ -510,8 +492,6 @@ runs H with the deadline 17.
 - `kernel/src/scheduler/stops.rs`: `preempt`, `yield_now` and `block`,
   with the charge of each stop, and the end of the current dispatch that
   `remove` shares.
-- `kernel/src/scheduling_rig.rs`: the test composition, `Buffers` and the
-  value types of its functions, and `spawn`, `choose` and `preempt`.
 - `kernel/arch/src/percpu.rs`: the per-CPU record `Cpu` with its storage,
   `install` with the init stack and its canary, and `enter_masked`.
 - `kernel/arch/src/timer.rs`: the conversion of a timer deadline into the
@@ -562,10 +542,7 @@ runs H with the deadline 17.
   written. The tests of `percpu` write the record into storage of their own
   and check that the errors of `Ledger::new` come before those of
   `validate_parameters`.
-- **Host, composition and boards.** The tests of `scheduling_rig` spawn,
-  choose and preempt through the three functions, a refused admission
-  among them, which releases the slot in a third write set, and an idle
-  CPU until the end of a period. The tests of the board crates pass the
+- **Host, boards.** The tests of the board crates pass the
   parameters of each board at 62.5 MHz, 54 MHz and 1 MHz through
   `Cpu::new` and `validate_parameters`, and see the time slice refused at
   1 Hz; they check the thread capacity, 256 accepted and 257 refused, and
@@ -601,37 +578,36 @@ runs H with the deadline 17.
   `RunQueues::commit` and `RunQueues::discard`, and the read of the copy of
   the record of the CPU, `record` of `copies.rs`, and assumes what it needs
   of `block`, `enqueue` and `requeue`; no theorem covers the rest. The
-  statics, the masking and the init stack of `percpu`, the functions of
-  `scheduling_rig`, the conversion of `timer` and the calls of
+  statics, the masking and the init stack of `percpu`, the
+  conversion of `timer` and the calls of
   `percpu::install` by the boards are open obligations of
   [`verification/open.json`](../../../verification/open.json).
 - **QEMU.** The default image of `cargo xtask qemu-boot` installs the
-  per-CPU record at each of its boots. Its case `budget-schedule` runs
-  three spinning threads of the three classes on QEMU virt until it has
-  judged four whole periods, each with the cap of its class as its budget,
-  and judges by the period boundaries and the board's parameters, with no time
-  threshold, that a thread without credit does not run before the boundary
-  that replenishes it, that the control thread replenished at the end of a
-  period runs at the timer interrupt that then stops a lower class, that
-  under that load the control thread runs first in each judged period on its
-  whole credit, and that a nested lend of the record is refused
-  ([testing](../../conventions/testing.md#entry-points)). The one call that the
-  case then makes ([IPC](ipc.md#verification)) blocks its caller, and the image
-  does not preempt the thread whose signal makes another ready
-  ([Waits](waits.md#verification)), so the preemption of a running thread by one
-  that a call or a signal makes ready is covered by the host tests alone.
+  per-CPU record at each of its boots. In its case `budget-schedule` the
+  root, of class control, creates a child of each lower class, and the dispatch
+  schedules the three by their budgets on QEMU virt. The case judges from a record
+  of every entry from EL0, by the period boundaries and the board's parameters,
+  that each thread stops without credit and runs on in a later period, that the
+  root runs first in every judged period, and that a deadline or a signal which
+  makes it ready preempts a lower class
+  ([testing](../../conventions/testing.md#entry-points)). The exact credits and wake
+  times, which no image sees, and the exact deadlines are those of the host tests
+  `a_schedule_gives_the_cpu_by_class_and_credit`,
+  `each_limit_decides_the_deadline_and_the_wake_time`,
+  `quantum_budget_and_period_boundaries_independently_limit_dispatch`,
+  `strict_classes_preserve_background_capacity_and_nominal_kernel_slack` and
+  `the_run_queues_follow_an_independent_model` of the scheduler, and those of a
+  loan of `a_borrowed_context_charges_its_owner` of the ledger.
 - **Board.** None: no run on the Raspberry Pi 5 exercises its parameters,
   the record or the physical timer.
 
 ## Limitations
 
 - The [dispatch](dispatch.md) schedules the thread of the root, for the
-  test images `root-boot`, `dispatch`, `creation` and `vm` of QEMU
-  virt. In the image `creation` it schedules the threads of two children as
-  well. The reap of a child process is not implemented, and no operation makes
-  a call, by which the module `ipc` lends budgets. For more threads only the
-  test compositions `scheduling_rig`, with a spawn that differs from the
-  creation contract, and `ipc_rig` compose the entries.
+  test images `root-boot`, `dispatch`, `creation`, `vm` and `budget-schedule` of
+  QEMU virt. In the images `creation` and `budget-schedule` it schedules the
+  threads of two children as well. The reap of a child process is not
+  implemented.
 - The default images install the per-CPU record but run no thread at EL0
   and do not arm the timer by the scheduler.
 - The record table holds 256 records, one for each thread slot of a thread

@@ -3,7 +3,6 @@ id: krepi.kernel.waits
 title: Waits
 status: implemented
 modules:
-  - kernel/src/ipc_rig.rs
   - kernel/src/waits.rs
   - kernel/src/waits/copies.rs
   - kernel/src/waits/deadlines.rs
@@ -12,11 +11,15 @@ modules:
   - kernel/src/waits/records.rs
   - kernel/src/waits/registrations.rs
 operations:
+  - signal
+  - wait
   - sleep
+  - wait_set_add
+  - wait_set_remove
+  - wait_set_wait
 tests:
   - kernel/src/ipc/tests/waits_results.rs
   - kernel/src/ipc/tests/waits_results/orders.rs
-  - kernel/src/ipc_rig/tests.rs
   - kernel/src/waits/tests.rs
   - kernel/src/waits/tests/deadlines.rs
   - kernel/src/waits/tests/examples.rs
@@ -64,6 +67,7 @@ theorems:
 related:
   - krepi.kernel.capabilities
   - krepi.kernel.context
+  - krepi.kernel.dispatch
   - krepi.kernel.ipc
   - krepi.kernel.object-table
   - krepi.kernel.scheduling
@@ -84,16 +88,12 @@ deadline in the order in which they expire; the sleep; the end of the waits on
 an object before its release and of those through a revoked capability; and
 the part of a kill that takes a thread out of its wait.
 
-This is kernel state in EL1. A program can use one operation of it, `sleep`,
+This is kernel state in EL1. A program creates a notification, signals it, waits
+on it, registers sources in its wait set, waits on that and sleeps,
 through the [dispatch](dispatch.md), which also ends the waits whose deadline
-has passed. A program can create a notification,
-but the operations on notifications and wait sets and
-the destruction of a process do not exist yet (planned). The
+has passed and those that a revocation ends. No process ends yet (planned). The
 module `ipc` composes four of the 17 entries for the waits of calls and receives
-([IPC](ipc.md)). The test composition `ipc_rig` of the core composes seven, one
-of the four among them, for a test image of QEMU virt, which makes three waits
-at EL1. Host tests alone call six: `wait_set_remove`,
-`sources`, `drain`, `revoked`, `unpause` and `cancel`.
+([IPC](ipc.md)). Host tests alone reach two, `drain` and `cancel`.
 
 So the status is `implemented` for the module, whose
 [entries](../../domains/ipc-waits/waits/contract.md#entry-points) all exist and
@@ -106,11 +106,13 @@ code is proved under the premises of the
 
 ## Interface
 
-The module serves the operation `sleep` of the ABI. Every item of the module
+The module serves the operations `signal`, `wait`, `sleep`, `wait_set_add`,
+`wait_set_remove` and `wait_set_wait` of the ABI, whose numbers and registers
+are in the inventory `kernel/abi/inventory.toml`. Every item of the module
 `waits` of the core crate `krepi-kernel` is `pub(crate)`. The entries are rows
 of the component's
 [contract](../../domains/ipc-waits/waits/contract.md#entry-points). Those for
-the modules `dispatch`, which calls `sleep`, `first_deadline` and `complete`,
+the modules `dispatch`, which calls all of them but `drain` and `cancel`,
 and `lifecycle` (planned):
 
 - `waits::signal(target, bits)`: the bits ORed into the word of a
@@ -157,8 +159,9 @@ Those that the module `ipc` calls:
 - `waits::deliver(thread)`: the delivery of the queued call of `thread`,
   whose wait no longer goes through the source of its transfer.
 - `waits::complete(thread, generation, outcome)`: the end of the wait of
-  `thread`. It gives the thread to make ready, or none. The expiry of a wait
-  of this module is to use it as well.
+  `thread`. It gives the thread to make ready, or none. The dispatch uses it for
+  the expiry of a wait of this module, and for its end when a revocation becomes
+  pending.
 - `waits::source_ready(endpoint, thread)`: a call has joined the queue of an
   endpoint whose bound thread is `thread`. It gives the thread when this ends
   its wait on its wait set, or none.
@@ -171,8 +174,8 @@ returns at once, or `Blocked`. An `Outcome` is `Success` with five values,
 `Revoked` with the entry that is revoked and the positions of a wait set, or
 `Cancelled`. The word that a wait takes is the first of the five values. The
 report of a wait set takes two, the ready and the removed positions, with the
-bit $i$ for position $i$, until the ABI inventory has the operation (planned)
-and its encoding. Every error is one of `WaitsError`: `InvalidBits`,
+bit $i$ for position $i$, as the ABI inventory states for `wait_set_wait`.
+Every error is one of `WaitsError`: `InvalidBits`,
 `InvalidPosition`, the errors of a [lookup](capabilities.md#interface) with
 their names, from `InvalidHandle` to `TransferPending`, `DuplicateSource`,
 `PositionOccupied`, `PositionEmpty`, `EmptyWaitSet`, `GenerationExhausted` and
@@ -201,9 +204,6 @@ capability tables by `&` too. The functions beside the entries:
   generation of the wait of a thread, and its links in the queue of its
   source, which `WaitCopies::set_queue` writes without a check. The module
   `ipc` links the queues of its calls through them.
-
-For the test image the module `ipc_rig` has five `pub` functions on these
-entries ([IPC](ipc.md#the-module-ipc_rig)).
 
 ## Semantics
 
@@ -519,9 +519,6 @@ the thread, once. The next wait of the thread on its wait set blocks.
   and the keys of the items that its beginning and its end write for it.
 - `kernel/src/waits/copies.rs`: the state after boot, the reads and writes of
   the copies, their write-back and their drop.
-- `kernel/src/ipc_rig.rs`: the test composition, with
-  `create_notification`, `wait`, `signal`, `wait_set` and `expire` beside the
-  functions of a call.
 
 ## Verification
 
@@ -548,7 +545,7 @@ the thread, once. The next wait of the thread on its wait set blocks.
     with the slots 255 and 256 of each table.
   - `examples.rs`: the examples above.
 - **Host, notifications.** Where a deadline passes, these tests settle the
-  first wait of the table before the operation, as a composer is to do:
+  first wait of the table before the operation, as the dispatch does:
   - `signals.rs`: signals before a wait, after it has blocked and after its
     end, through a handle and through the reference, with the bits 1, $2^{63}$
     and $2^{64} - 1$, and the refusal of the bits 0; signals that coalesce; a
@@ -622,9 +619,6 @@ the thread, once. The next wait of the thread on its wait set blocks.
   The [porting record](../../porting/waits.md#tests-carried-over) gives the 32
   vectors without a case and what is left out of the 10 that are replayed in
   part.
-- **Host, test composition.** The tests of `ipc_rig` make a wait that a signal
-  ends, one that expires and one on a wait set, and see a refused operation
-  leave the state and the copies as they were.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   nine compile-fail cases below `kernel/compile-fail/`: struct literals of
   `WaitRecord`, `WaitSet` and its `Registration`, `Notifications`,
@@ -650,37 +644,24 @@ the thread, once. The next wait of the thread on its wait set blocks.
   proved. The target `ipc` proves the function that reads a wait and those
   that write back and drop the copies. No theorem covers the constructors of
   the state and of the copies, `Waits::new` and `WaitCopies::new`;
-  `Source::endpoint`; the functions of `ipc_rig`; or the
+  `Source::endpoint`; or the
   composition of the entries by their callers, which are open obligations. The
   qualification crate has cases for the [code
   shapes](../../domains/ipc-waits/waits/proof.md#code-shapes) that the proof
   path lists.
-- **QEMU.** After its call ([IPC](ipc.md#verification)) the case
-  `budget-schedule` of `cargo xtask qemu-boot` makes three waits of the same two
-  threads on one notification at EL1, through the test composition: a signal
-  ends the first with its bits; the second ends at its deadline and not before;
-  and a signal ends the third, on a wait set, with the position of the
-  notification. Three self-checks judge them
-  ([testing](../../conventions/testing.md#entry-points)). The case reaches
-  eight entries: `begin`, `complete`, `signal`, `wait`, `check_source`,
-  `wait_set_add`, `wait_set_wait` and `first_deadline`. It gives no evidence of
-  the other nine, of an endpoint in a wait set or of the timer: no thread enters
-  or leaves EL0 for a wait, and the image passes the time of the deadline as a
-  value.
+- **QEMU.** In the case `budget-schedule` of `cargo xtask qemu-boot` processes
+  wait from EL0: a wait times out at the timer interrupt of its deadline while
+  another thread stays blocked, a signal and a revocation each end one, a wait set
+  reports a notification and an endpoint, and each of the five operations beside
+  `sleep` is refused once ([testing](../../conventions/testing.md#entry-points)).
+  The case reaches every entry but `drain` and `cancel`.
 - **Board.** None: no run on the Raspberry Pi 5 reaches the module.
 
 ## Limitations
 
-- A program can sleep and create a notification,
-  but not signal, wait or register a source: the operations
-  that are to call those entries do not exist yet (planned).
-- Of the waits of programs only a sleep expires, since no program makes another.
-  The test composition ends a wait at the time that its image
-  passes.
-- No revocation and no release ends a wait yet: host tests alone call
-  `revoked`, `unpause` and `drain`, since the dispatch does not compose them
-  with the steps of a revocation or the release of an object yet (planned). An
-  operation can release a notification, on which no thread can wait yet.
+- No process ends yet, so no end of a process ends a wait (planned): host tests
+  alone reach `drain` and `cancel`. A release at the last capability finds no
+  thread that waits.
 - The tables are kept for a thread pool and a notification pool of at most 256
   slots each; a slot beyond them reads as new or as cleared. `KernelRoot::new`
   refuses an object table with more of either ([kernel root](root.md)); a

@@ -261,8 +261,10 @@ before and after.
 kernel: its name, its operation number, the major version that added it, the
 registers of its arguments and results, the encodings of their values, the
 rights it needs and its errors, with the numeric value of every status and the
-status of every error; and the values of the classes of a thread and of what is
-fixed in the capability table of a new process. The contracts of the components
+status of every error and every outcome; and the values of the classes of a
+thread, of what is fixed in the capability table of a new process and of the
+constants that a program uses in an argument or reads in a result. The contracts
+of the components
 name the arguments and
 results and fix the fields of a register that packs several of them. Number 0
 is not used; production operations take numbers from `0x0001` to `0x7FFF` and
