@@ -516,7 +516,9 @@ theorem holds_of_late {u : State} {q p : Progress} (hs : s.Holds)
       u.addressSpaces.length = s.addressSpaces.length)
     (others : ∀ j, j ≠ i → u.spaceAt j = s.spaceAt j ∧ u.pool.chainAt j = s.pool.chainAt j)
     (spaces : q.stage < 10 ∧ p.stage < 10 ∧ u.asids = s.asids ∧
-      u.addressSpaces = s.addressSpaces ∨ (u.setProgress i p).SpacesMatch)
+      u.addressSpaces = s.addressSpaces ∨
+      (Acts s (u.setProgress i p) i → ((u.setProgress i p).recordAt i).stage = p.stage →
+        (u.setProgress i p).SpacesMatch))
     (plans : (u.spaceAt i).reset = decide (8 ≤ p.stage) ∧ (u.spaceAt i).untaken = 0 ∧
       ((u.spaceAt i).head.inFlight = true → p = .frames))
     (nine : 9 ≤ p.stage → u.pool.chainAt i = [] ∧ (u.spaceAt i).head = .new)
@@ -551,7 +553,7 @@ theorem holds_of_late {u : State} {q p : Progress} (hs : s.Holds)
     cases p <;> first | rfl | exact absurd hp6 (by simp [Progress.stage])
   have spaces' : (u.setProgress i p).SpacesMatch := spaces.elim (fun e =>
     Acts.spacesMatch h k9 e.2.2.1 e.2.2.2 fun _ =>
-      iff_of_true (by rw [g']; exact e.2.1) (by rw [g]; exact e.1)) id
+      iff_of_true (by rw [g']; exact e.2.1) (by rw [g]; exact e.1)) fun e => e h g'
   obtain ⟨n2, n3, n4, n5, n8, n9, n10, n11, n12⟩ := Acts.nine h hs (fun _ => matched)
     (fun e => absurd (congrArg Record.watches hp) e)
     (fun e => absurd (hd.symm.trans (k8 i hi e)) (by simp)) spaces' (fun j hj => (others j hj).1)
