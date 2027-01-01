@@ -654,7 +654,7 @@ unchanged. The page `0x8000` of the process, mapped into the target as
   same of them, under the premises of its
   [proof path](../../domains/memory/vm/proof.md#premises). No theorem covers the
   four readers of `Config`, `Pool::processes` and `Pool::range`, which are
-  [open](../../domains/memory/vm/contract.md#unclosed-dependencies).
+  [open](../../domains/memory/vm/contract.md#open-obligations).
 - **Unverified.** The page pool in a running kernel, which `page_pool` of the
   module `root` carves in the images that boot a root: the boot checks the owner
   and the size of its range and that the pool begins with its first page and has

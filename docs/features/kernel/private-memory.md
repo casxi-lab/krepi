@@ -277,7 +277,7 @@ executes the plans.
   the last plan has been executed. The gate builds and audits the theorems and
   runs the registered mutants of the target, which the proofs reject. No theorem
   covers `head_key` and `borrows_nothing`, which are
-  [open](../../domains/memory/vm/contract.md#unclosed-dependencies).
+  [open](../../domains/memory/vm/contract.md#open-obligations).
 - **Unverified.** The `unsafe` zeroing of a frame, an [open
   obligation](../../domains/memory/vm/contract.md#open-obligations), beyond the
   zeros that the case `vm` reads; that the kernel calls the entries under the
