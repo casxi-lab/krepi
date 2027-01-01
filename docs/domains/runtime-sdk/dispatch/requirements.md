@@ -75,9 +75,10 @@ describes what the component provides so far.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release
   0.1, with one of its four Cortex-A76 cores running and the default
   capacity record of the board.
-- **Host.** The host tests of the modules `dispatch` and `loader` of the
-  core run on the development host and in CI, with the frozen vectors,
-  those that call an operation without code planned, and the tests that the
+- **Host.** The host tests of the modules `dispatch` and `loader` of the core
+  run on the development host and in CI, with the frozen vectors, of which
+  those that call an operation that the dispatch does not serve yet are
+  planned, and with the tests that the
   [contract](contract.md#testing-obligations) adds, each with the dispatch
   table and the capacity record that it passes, and with a double of the
   architecture crate that executes the results of a transition and its plans.

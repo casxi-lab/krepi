@@ -97,9 +97,9 @@ for each pair of causes in both orders, the first decides the reason, and
 the second changes nothing; a process never returns to Alive; and the
 frozen vectors of the order of causes hold.
 
-- **Examples.** [Examples 1, 2](../../../features/kernel/process-lifecycle.md#examples).
-- **Entry points.** `lifecycle::init` and `lifecycle::is_alive`, and
-  `lifecycle::exit`, `lifecycle::fault` and `lifecycle::kill` (planned).
+- **Examples.** [Examples 1, 2, 4](../../../features/kernel/process-lifecycle.md#examples).
+- **Entry points.** `lifecycle::init`, `lifecycle::is_alive`,
+  `lifecycle::exit` and `lifecycle::fault`, and `lifecycle::kill` (planned).
 - **Contract.** [States and exit reasons](contract.md#states-and-exit-reasons).
 - **Specification.** [LIFE-R01](specification.md#life-r01).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -120,8 +120,8 @@ criterion: the exit codes 0, 1, 2 and 255 are read back unchanged by a
 query, a code beyond 32 bits is refused, and the frozen vectors of exits
 hold.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `lifecycle::exit` (planned).
+- **Examples.** [Example 5](../../../features/kernel/process-lifecycle.md#examples).
+- **Entry points.** `lifecycle::exit`.
 - **Contract.** [Exit](contract.md#exit).
 - **Specification.** [LIFE-R02](specification.md#life-r02).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -135,14 +135,14 @@ hold.
 
 **User faults.** A user fault of a thread ends only its process, with the
 reason Faulted and a fault record that holds the cause class, the
-exception class bits and, for the causes that have one, the faulting user
-address; the kernel is unchanged and other processes run on. The
+exception class bits and, for the causes that have one, the address of the
+faulting access; the kernel is unchanged and other processes run on. The
 criterion: each of the eleven fault cases of the contract ends its process
 with the record of its row while the kernel sentinel is unchanged and
 another process runs on, and the frozen vectors of faults hold.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `lifecycle::fault` (planned).
+- **Examples.** [Example 6](../../../features/kernel/process-lifecycle.md#examples).
+- **Entry points.** `lifecycle::fault`.
 - **Contract.** [Faults](contract.md#faults).
 - **Specification.** [LIFE-R03](specification.md#life-r03).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -294,8 +294,8 @@ the kill of an exited process; a faulted process gives its record and
 another the empty one; an invalid selector is refused; a holder of
 CONTROL alone is refused; and the frozen vectors of queries hold.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `lifecycle::query` (planned).
+- **Examples.** [Example 6](../../../features/kernel/process-lifecycle.md#examples).
+- **Entry points.** `lifecycle::query`.
 - **Contract.** [Queries and CPU time](contract.md#queries-and-cpu-time).
 - **Specification.** [LIFE-R08](specification.md#life-r08).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -329,9 +329,9 @@ besides these, a notification registered as a source of a wait set and a
 full set of observers beside the owner's registration; and the frozen
 vectors of observation hold.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `lifecycle::watch`, `lifecycle::exit`,
-  `lifecycle::fault` and `lifecycle::kill` (planned).
+- **Examples.** [Example 7](../../../features/kernel/process-lifecycle.md#examples).
+- **Entry points.** `lifecycle::watch`, `lifecycle::exit` and
+  `lifecycle::fault`, and `lifecycle::kill` (planned).
 - **Contract.** [Death notifications](contract.md#death-notifications).
 - **Specification.** [LIFE-R09](specification.md#life-r09).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -353,7 +353,7 @@ that another process kills through a derived capability with CONTROL each
 end in the fatal path, and no step of a destruction runs for the root.
 
 - **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `lifecycle::exit`, `lifecycle::fault` and
+- **Entry points.** `lifecycle::exit` and `lifecycle::fault`, and
   `lifecycle::kill` (planned).
 - **Contract.** [The root](contract.md#the-root).
 - **Specification.** [LIFE-R10](specification.md#life-r10).
@@ -377,7 +377,7 @@ and that one call can break together, in a state that the kernel reaches or
 that the test builds, a call that breaks both gets the error of the
 earlier; and the frozen vectors of refusals hold.
 
-- **Examples.** None: the feature document has no example of this requirement.
+- **Examples.** [Example 5](../../../features/kernel/process-lifecycle.md#examples).
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and

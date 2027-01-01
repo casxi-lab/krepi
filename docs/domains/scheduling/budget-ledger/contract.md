@@ -99,7 +99,7 @@ of the lifecycle component.
 | `ledger::lend` | Write entry on the copies of a write set, host-testable | The module `ipc`, when a call is delivered to its receiver, in `ipc::call` and `ipc::receive` | None | [Lending](#lending) |
 | `ledger::withdraw` | Write entry on the copies of a write set, host-testable | The module `ipc`, when a call ends for any reason, in `ipc::reply`, `ipc::settle`, `ipc::reply_deleted` and `ipc::drain_step`, for its receiver and each thread downstream of it, at most `MAX_LOAN_DEPTH` in one transition | None | [Lending](#lending) |
 | `ledger::available` | Read entry, host-testable | The [scheduler](../scheduler/contract.md#selection-and-time-slices), in its selection, for the deadline of a dispatch, and for the place and the reschedule flag of a thread that it makes ready or moves | None | [Charging and debt](#charging-and-debt), [Replenishment](#replenishment), [Lending](#lending) |
-| `ledger::cpu_time` | Read entry, host-testable | The module `lifecycle` (planned), for the query of the CPU time of a process, and the tests | None | [CPU time](#cpu-time) |
+| `ledger::cpu_time` | Read entry, host-testable | The module `lifecycle`, for the query of the CPU time of a process, which has no caller yet, and the tests | None | [CPU time](#cpu-time) |
 
 ## Extractability
 

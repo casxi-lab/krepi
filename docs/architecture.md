@@ -1672,7 +1672,7 @@ lowest layer:
 | 1 | `context` | Context |
 | 1 | `loader` | Loader `validate` |
 | 2 | `page_tables` | Page-table logic |
-| 3 | `KernelRoot`, with `SlotTables` and `CallTables`, in `lib.rs` | The kernel root, with the two groups of tables that it lends |
+| 3 | `KernelRoot`, with `SlotTables` and `CallTables`, and `Buffers` and `Segments`, in `lib.rs` | The kernel root, with the two groups of tables that it lends; the write-set buffer of a CPU and the storage of the lower tables, which an entry takes beside the root |
 | 4 | `capabilities` | Capabilities |
 | 4 | `ledger` | Scheduling ledger |
 | 5 | `scheduler` | Scheduler, outside the roles of the subset |
@@ -1695,10 +1695,10 @@ state that it reads and writes, which its composer lends it
 The kernel root borrows by `&mut` the rows of the VM region tables and two
 groups of tables: `SlotTables`, the records of the process slots and the thread
 slots that no component keeps itself, the VM head and the lifecycle record of
-each process among them,
-and `CallTables`, the records of `ipc` and `waits`. The root and
-these two groups are the items that refer upwards: their fields hold the
-state of the modules above the root as well as of those below it. The state
+each process among them, and `CallTables`, the records of `ipc` and `waits`. The
+root, these two groups and the function that lends the memory of one process to
+the entries of `vm` are the items that refer upwards: they hold, or take apart,
+the state of the modules above the root as well as of those below it. The state
 of one CPU is not in the root
 ([rule 8](conventions/provable-subset.md#8-no-interior-mutability)). Review
 checks the order; no mechanical check reads it.

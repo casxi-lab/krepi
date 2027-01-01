@@ -29,7 +29,7 @@ component.
 The dispatch component has two planned targets, `dispatch` and `loader`,
 whose three roots exist; the creation component one, `creation`, whose nine
 roots exist; the vm component one, `vm`, whose thirteen roots exist; and the
-lifecycle component one, `lifecycle`, of whose ten roots two exist
+lifecycle component one, `lifecycle`, of whose ten roots six exist
 ([specifications](#specifications)). The planned target `address-space`
 extracts the code of the address-space component, which has no specification
 yet. Eight formal targets, `fdt`, `page-tables`, `objects`, `context`,

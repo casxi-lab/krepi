@@ -19,7 +19,7 @@ component; the loans of budgets to the
 [budget-ledger](../../scheduling/budget-ledger/contract.md) component; the
 run queues to the [scheduler](../../scheduling/scheduler/contract.md)
 component; the creation of an endpoint and the lifetimes of processes and
-threads to operations of `creation` and `lifecycle` (planned), which compose
+threads to operations of `creation` and `lifecycle`, which compose
 the entries of this page. The observable behaviour that these rules serve,
 with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
@@ -91,7 +91,7 @@ with its evidence, is in the [requirements](requirements.md). The
   [waits](../waits/contract.md#deadlines-and-sleep) component states.
 - **Composer.** A module of the core above this one that composes an entry
   of this page into an operation or into the end of an expired wait: `dispatch`,
-  `creation` and, planned, `lifecycle`.
+  `creation` and `lifecycle`; the compositions of `lifecycle` have no caller yet.
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -103,8 +103,8 @@ are operations of the ABI inventory, in its production range: `call`, `receive`
 and `reply`. Their numbers, the registers of their arguments and results, and
 the values of their errors and of the statuses of their outcomes belong to the
 inventory; this page names the arguments and the results. The composers call the
-other entries: `dispatch` `settle`, `reply_deleted`, `check_receiver` and
-`has_call`, `creation` `init_endpoint`, and `lifecycle` (planned) `drain_step`.
+others: `dispatch` `settle`, `reply_deleted`, `check_receiver` and `has_call`,
+`creation` `init_endpoint`, and `lifecycle` `settle` and, planned, `drain_step`.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |

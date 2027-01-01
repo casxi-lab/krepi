@@ -583,7 +583,10 @@ likely to use are `at`, `attribute`, `by`, `calc`, `catch`, `class`, `end`,
 `instance`, `lemma`, `local`, `matches`, `meta`, `name`, `notation`, `only`,
 `opaque`, `open`, `partial`, `prefix`, `private`, `public`, `repeat`,
 `section`, `show`, `structure`, `syntax`, `then`, `to`, `until`, `using`,
-`variable` and `with`. The rule binds new code alone: merged code that
+`variable` and `with`. Three more names fail as names of parameters, `given`,
+`requires` and `ensures`: Lean 4.35.0 forbids these words in the signature of a
+`def`, and since the list of Aeneas does not hold them, it does not quote them.
+No case records this. The rule binds new code alone: merged code that
 translates keeps its names. No mechanical check looks for them; the gate
 rejects a target whose generated Lean does not type-check.
 

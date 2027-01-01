@@ -98,8 +98,9 @@ the module `ipc` of the core crate `krepi-kernel` is `pub(crate)`.
 The entries are the rows of the
 [IPC contract](../../domains/ipc-waits/ipc/contract.md#entry-points). The module
 `dispatch` calls all of them but two: `init_endpoint`, which the module
-`creation` calls, and `drain_step`, which the module `lifecycle` is to call
-(planned):
+`creation` calls, and `drain_step`, which the module `lifecycle` is to call, as
+it is `reply_deleted` (planned). `lifecycle` calls `settle` at the end of a
+process, in entries that have no caller yet:
 
 - `ipc::init_endpoint(endpoint, thread)`: a new endpoint, bound to `thread`,
   the one thread that receives from it.

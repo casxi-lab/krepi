@@ -11,15 +11,15 @@ The proof path of the `lifecycle` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `lifecycle` holds two of the ten roots,
-`init` and `is_alive`. The
+and what no theorem states. The module `lifecycle` holds six of the ten roots,
+`init`, `is_alive`, `exit`, `fault`, `query` and `watch`. The
 target is registered in `verification/targets.json` in the state `planned`,
 with its name, module, description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
 reaches are registered with its proofs, as this page plans them; until
 then the target is extracted and type-checked only when a run names it, and a
-run that names it fails until the other eight roots exist.
+run that names it fails until the other four roots exist.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it composes and its specification tests, 162
@@ -169,7 +169,7 @@ the first column an invariant stands for the statements of its establishment,
 The arguments of a call are no premises. The theorems hold for every handle,
 code, selector and word of bits, and for every reference of `is_alive`,
 `destroy_step` and `acknowledge`. The fault record of `fault` is a value of its
-type, whose fields `address_space::classify` fills; the theorem of `fault`
+type, whose cause `address_space::classify` gives; the theorem of `fault`
 holds for each. The refinement theorems of `is_alive` and `query` take of the
 rows above only those of the values that they read, and neither takes
 `State.PartsHold`, `State.Running` or `State.Quiet`.
@@ -257,8 +257,10 @@ the `*Lemmas` modules that hold no registered theorem.
 In the other direction the planned target
 [`creation`](../creation/proof.md#cluster-and-budget) reaches `init` and
 `is_alive`, which it is to prove again, and `chain_end`, which no root of this
-target reaches. The entries of the dispatch component, which have no target, are
-to rely on the refinement of the others.
+target reaches. No root reaches `fault_record` either, which the dispatch is to
+call before `fault` ([entry points](contract.md#entry-points)). The entries of
+the dispatch component, which have no target, are to rely on the refinement of
+the others.
 
 **External items.** With the code shapes below the target is to reach no
 external item without a model, so its `unconstrained` is to be empty and no
@@ -453,8 +455,9 @@ qualification cases that record the outcome of the shape in
    roots, with the arguments of their rules. They compose several components,
    so they receive the kernel root by `&mut`
    ([rule 3](../../../conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)),
-   and beside it the ledger, the run queues and the write-set buffer of the
-   executing CPU by `&mut`
+   and beside it the ledger, the run queues, the write-set buffer and the copies
+   of the IPC and waits components by `&mut`, with the codes of the outcomes and
+   the bounds of user addresses
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
    `init` and `is_alive`, which are called below an entry that has lent the root
    in parts, take the parts that they use.
@@ -477,7 +480,8 @@ qualification cases that record the outcome of the shape in
    below is matched to it without a conversion through `From`
    (`error-conversion`, `option-combinators`). An error of the write phase,
    which the premises exclude, is not dropped: the entry discards the write set
-   in progress and returns it ([errors](contract.md#errors), Totality), and the
+   in progress and returns it, or, after its first write-back and in `fault`,
+   gives it as `Step::Failed` ([errors](contract.md#errors), Totality), and the
    theorem shows that none comes.
 4. **Exact arithmetic.** The exit code and the selector are compared as
    registers of 64 bits before a cast with `as` narrows them
@@ -513,16 +517,16 @@ qualification cases that record the outcome of the shape in
    write-back or the discard of its write set before the next one begins, in a
    function of its own, so that a theorem of each speaks of a buffer at rest.
    The death notifications, the calls of `waits::drain` and the release are
-   such functions, and none of them has an error that its caller could meet.
+   such functions. Each gives a `Result`, whose error the premises exclude and
+   the entry gives as `Step::Failed`.
 9. **Neighbours of a chain.** `init` and the reap change the links of the owner
    and of the siblings after the write-back, one after another
    (`write-by-link`), each read again from the table, since the
    owner, the previous and the next sibling may be the same slots as those of
    another item; the write set holds the keys of their slots.
-10. **Plans as values.** The release plan and the zero plan of a frame are
-    values. The write plan of a reset borrows the table set until its last step
-    (`plan-iterator-from-mut`), so a `Step` has a lifetime, which ends before
-    `acknowledge` is called; `acknowledge` takes no plan and works out what
+10. **Plans as values.** The release plan, the write plan of a reset and the
+    zero plan of a frame are values that borrow nothing, so a `Step` has no
+    lifetime; `acknowledge` takes no plan and works out what
     follows from the progress and the VM head alone.
 11. **One shape for every board.** The capacities are values, not a `cfg`
     ([rule 7](../../../conventions/provable-subset.md#7-no-shape-changing-cfg),
@@ -570,8 +574,9 @@ registered as formal.
   grant is in use.
 - **The fault record.** That the class, the bits and the address of a record
   are those of the exception ([LIFE-R03](requirements.md#life-r03)): the
-  address-space component, whose `classify` makes the record, and the QEMU
-  tests.
+  address-space component, whose `classify` gives the cause, with the host
+  tests of `fault_record` of this module, which makes the record of it, and the
+  QEMU tests.
 - **The run queues.** That a removed thread is in no run queue and that the
   woken threads join in the order of the contract: the scheduler has no
   specification in release 0.1. The refinement theorems state the calls and
