@@ -9612,73 +9612,73 @@
       "name": "Krepi.SpecProperties.Lifecycle.OtherWellFormed",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherWellFormed",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherReasonMatches",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherReasonMatches",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherWatchesDistinct",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherWatchesDistinct",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherChildrenLinked",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherChildrenLinked",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherOwnersAcyclic",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherOwnersAcyclic",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherThreadsRemoved",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherThreadsRemoved",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherSwept",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherSwept",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherRootAlive",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherRootAlive",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherSpacesMatch",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherSpacesMatch",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherPlansSettled",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherPlansSettled",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.OtherThreadsPaired",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.otherThreadsPaired",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.ReachableHolds",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.reachableHolds",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.ErrorsAsListed",

@@ -6,6 +6,8 @@ import Krepi.Proofs.Lifecycle.BootPartsLemmas
 import Krepi.Proofs.Lifecycle.DestroyLemmas
 import Krepi.Proofs.Lifecycle.InitLemmas
 import Krepi.Proofs.Lifecycle.LeaveLemmas
+import Krepi.Proofs.Lifecycle.OtherLemmas
+import Krepi.Proofs.Lifecycle.ReachableLemmas
 import Krepi.Proofs.Lifecycle.ReleaseLemmas
 import Mathlib.Util.CountHeartbeats
 
@@ -470,51 +472,51 @@ public theorem watchLayersHold : WatchLayersHold := fun _ _ hs h =>
   (LeaveLemmas.watch_holds hs h).1.2.2.2.2.2.2.2.2
 
 /-- Proves `OtherWellFormed`. -/
-public theorem otherWellFormed : OtherWellFormed := by
-  sorry
+public theorem otherWellFormed : OtherWellFormed := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).1
 
 /-- Proves `OtherReasonMatches`. -/
-public theorem otherReasonMatches : OtherReasonMatches := by
-  sorry
+public theorem otherReasonMatches : OtherReasonMatches := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.1
 
 /-- Proves `OtherWatchesDistinct`. -/
-public theorem otherWatchesDistinct : OtherWatchesDistinct := by
-  sorry
+public theorem otherWatchesDistinct : OtherWatchesDistinct := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.2.1
 
 /-- Proves `OtherChildrenLinked`. -/
-public theorem otherChildrenLinked : OtherChildrenLinked := by
-  sorry
+public theorem otherChildrenLinked : OtherChildrenLinked := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.2.2.1
 
 /-- Proves `OtherOwnersAcyclic`. -/
-public theorem otherOwnersAcyclic : OtherOwnersAcyclic := by
-  sorry
+public theorem otherOwnersAcyclic : OtherOwnersAcyclic := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.2.2.2.1
 
 /-- Proves `OtherThreadsRemoved`. -/
-public theorem otherThreadsRemoved : OtherThreadsRemoved := by
-  sorry
+public theorem otherThreadsRemoved : OtherThreadsRemoved := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.2.2.2.2.1
 
 /-- Proves `OtherSwept`. -/
-public theorem otherSwept : OtherSwept := by
-  sorry
+public theorem otherSwept : OtherSwept := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.2.2.2.2.2.1
 
 /-- Proves `OtherRootAlive`. -/
-public theorem otherRootAlive : OtherRootAlive := by
-  sorry
+public theorem otherRootAlive : OtherRootAlive := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.2.2.2.2.2.2.1
 
 /-- Proves `OtherSpacesMatch`. -/
-public theorem otherSpacesMatch : OtherSpacesMatch := by
-  sorry
+public theorem otherSpacesMatch : OtherSpacesMatch := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `OtherPlansSettled`. -/
-public theorem otherPlansSettled : OtherPlansSettled := by
-  sorry
+public theorem otherPlansSettled : OtherPlansSettled := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `OtherThreadsPaired`. -/
-public theorem otherThreadsPaired : OtherThreadsPaired := by
-  sorry
+public theorem otherThreadsPaired : OtherThreadsPaired := fun _ _ hs h =>
+  (OtherLemmas.other_holds hs h).2.2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `ReachableHolds`. -/
-public theorem reachableHolds : ReachableHolds := by
-  sorry
+public theorem reachableHolds : ReachableHolds :=
+  ReachableLemmas.reachable_holds
 
 end Krepi.Proofs.Lifecycle.Invariants
