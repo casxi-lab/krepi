@@ -238,7 +238,7 @@ composes the components below it:
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::reset` | The formal target `page-tables` |
 | [Waits](../../ipc-waits/waits/proof.md) | `waits::cancel`, `drain`, `signal` and `unpause` | The formal target `waits` |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::settle`, `drain_step` and `reply_deleted` | The formal target `ipc`, under its assumptions on the functions of the scheduler |
-| [VM](../../memory/vm/proof.md#vm) | `vm::revoke_step` and `vm::acknowledge` | None: the planned target `vm` is to prove them |
+| [VM](../../memory/vm/proof.md#vm) | `vm::revoke_step` and `vm::acknowledge` | The formal target `vm` |
 | [Address space](../../memory/address-space/contract.md#open-obligations) | `Asids::release_plan` and `Asids::release`; `TablePool::segment` | None: its target is planned, without a specification ([unclosed dependencies](#unclosed-dependencies)) |
 | [Scheduler](../../scheduling/scheduler/contract.md#open-obligations) | `scheduler::remove`, `requeue` and `enqueue` | None: it has no specification ([unclosed dependencies](#unclosed-dependencies)) |
 
@@ -366,9 +366,7 @@ They are functions of the crate, not external items, so they are never
 the roots take as a hypothesis that each acts on the projection of its state as
 the local abstraction does. When one of these components has a specification
 before this target is registered, the target proves its functions again instead
-and the row goes. The functions of the VM component have a specification;
-should their target not be formal when this one is registered, they are proved
-here as those of the others are.
+and the row goes.
 
 The adapter that finds the per-CPU record of the executing CPU and masks its
 interrupts is a row of the open obligations of the
