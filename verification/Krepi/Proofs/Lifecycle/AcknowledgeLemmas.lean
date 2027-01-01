@@ -649,11 +649,13 @@ frame of the chain, or there is none. -/
 theorem frame_ok (hs : s.Holds) (ho : s.occupied .process i = true)
     (hp : (s.recordAt i).progress = some .frames) {v : Vm.State} {y : Vm.Step}
     (e : s.vm.acknowledge (s.processRef i) = .ok (v, y)) :
-    ∃ f k rest left kernel, s.pool.chainAt i = ⟨f, k⟩ :: rest ∧
+    ∃ f k rest left, s.pool.chainAt i = ⟨f, k⟩ :: rest ∧
       (s.spaceAt i).head.cursor = some (.revoke f left) ∧
-      s.caps.kernel.count (s.processRef i) k.item 1 .credit false = .ok kernel ∧
-      v = (returned s.vm i f kernel).changeSpace i (withCursor · (revokeNext rest left)) ∧
-      y = stepOf .again (revokeNext rest left) ∧ v.pool.chainAt i = rest := by
+      s.caps.kernel.count (s.processRef i) k.item 1 .credit false = .ok v.kernel ∧
+      y = stepOf .again (revokeNext rest left) ∧
+      v = (returned s.vm i f v.kernel).changeSpace i (withCursor · (revokeNext rest left)) ∧
+      v.pool.chainAt i = rest ∧ v.spaceAt i = withCursor (s.spaceAt i) (revokeNext rest left) ∧
+      ∀ j, j ≠ i → v.spaceAt j = s.spaceAt j ∧ v.pool.chainAt j = s.pool.chainAt j := by
   obtain ⟨-, k2, -, -, -, -, -, -, -, k10, -, k12⟩ := hs
   have hv := k12.2.2.2.1
   obtain ⟨n, cu, hn, hc⟩ := Vm.AcknowledgeLemmas.acknowledge_cursor e
@@ -668,11 +670,14 @@ theorem frame_ok (hs : s.Holds) (ho : s.occupied .process i = true)
     | revoke f left => exact ⟨f, left, rfl⟩
     | _ => simp [Vm.SlotLemmas.Settled, hc, hrs] at hset
   obtain ⟨k, rest, hch, kernel, hk, ha⟩ := Vm.AcknowledgeLemmas.acknowledge_revoke hv hn hc
-  obtain ⟨h1, h2⟩ := Prod.mk.inj (Except.ok.inj (e.symm.trans ha))
-  refine ⟨f, k, rest, left, kernel, hch, hc, hk, h1, h2, ?_⟩
+  obtain ⟨rfl, h2⟩ := Prod.mk.inj (Except.ok.inj (e.symm.trans ha))
   have hnd := fits.shape.chain
   rw [hch] at hnd
-  rw [h1]
+  refine ⟨f, k, rest, left, hch, hc, hk, h2, rfl, ?_,
+    Vm.OperationLemmas.spaceAt_self (s := returned s.vm i f kernel) hl _, fun j hj =>
+      ⟨(Vm.SlotLemmas.spaceAt_changeSpace (returned s.vm i f kernel) i _ j).trans
+        (ite_eq_right fun e => hj e.1),
+        (Vm.PoolLemmas.chainAt_giveBack s.pool i f j).trans (ite_eq_right hj)⟩⟩
   refine (Vm.ReturnLemmas.chainAt_returned s.vm i f kernel).trans ?_
   rw [hch]
   exact Vm.PoolLemmas.filter_frame (a := []) hnd
@@ -709,10 +714,8 @@ theorem Acknowledged.holds (hs : s.Holds) (ho : s.occupied .process i = true) {x
   | @frame v y x hp e _ =>
     obtain ⟨p1, p2, -⟩ := plansAt k10 ho (dying_of_progress k2 ho hp) hp
     obtain ⟨_, _, hr, -⟩ := Vm.AcknowledgeLemmas.acknowledge_cursor e
-    obtain ⟨hy, c, -, hk⟩ := layers_acknowledge k12 ⟨by rw [hr]; rfl, by rw [hn]; exact p1⟩ e
-    obtain ⟨f, k, rest, left, kernel, -, -, -, hv, -⟩ := frame_ok hs ho hp e
-    have sp : v.spaceAt i = withCursor (s.spaceAt i) (revokeNext rest left) := by
-      rw [hv]; exact Vm.OperationLemmas.spaceAt_self (s := returned s.vm i f kernel) hl _
+    obtain ⟨hy, -⟩ := layers_acknowledge k12 ⟨by rw [hr]; rfl, by rw [hn]; exact p1⟩ e
+    obtain ⟨_, _, _, _, -, -, hk, -, hv, -, sp, others⟩ := frame_ok hs ho hp e
     have same : (s.putVm v).setProgress i .frames = s.putVm v := by
       have e : s.processes.modify i ({ · with progress := some .frames }) = s.processes := by
         refine List.ext_getElem? fun j => ?_
@@ -729,11 +732,7 @@ theorem Acknowledged.holds (hs : s.Holds) (ho : s.occupied .process i = true) {x
     exact holds_of_late hs ho hp (by decide) (by decide) rfl (count_sheds hk)
       (released_of_marks (count_slots hk).2.2.1)
       ⟨(congrArg (fun w : Vm.State => w.spaces.length) hv).trans (List.length_modify ..), rfl, rfl⟩
-      (fun j hj => ⟨(congrArg (fun w : Vm.State => w.spaceAt j) hv).trans
-        ((Vm.SlotLemmas.spaceAt_changeSpace _ i _ j).trans (ite_eq_right fun e => hj e.1)),
-        (congrArg (fun w : Vm.State => w.pool.chainAt j) hv).trans
-        ((Vm.PoolLemmas.chainAt_giveBack s.pool i f j).trans (ite_eq_right hj))⟩)
-      (.inl ⟨by decide, by decide, rfl, rfl⟩)
+      others (.inl ⟨by decide, by decide, rfl, rfl⟩)
       ⟨(congrArg Vm.Space.reset sp).trans p1, (congrArg Vm.Space.untaken sp).trans p2,
         fun _ => rfl⟩ (fun e => absurd e (by decide)) hy
 
