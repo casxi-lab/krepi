@@ -118,7 +118,7 @@ impl<T: Io> Session<'_, T> {
         Ok(self.read(CONFIG_DATA + offset))
     }
 
-    fn write_config(&mut self, offset: u32, value: u32) -> Result<(), Error> {
+    pub(super) fn write_config(&mut self, offset: u32, value: u32) -> Result<(), Error> {
         self.select()?;
         self.write(CONFIG_DATA + offset, value);
         Ok(())

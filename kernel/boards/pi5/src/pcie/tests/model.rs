@@ -108,12 +108,20 @@ impl Model {
             (0x8008, 0x0200_0002),
             (0x8010, 0x41_0000),
             (0x8018, 0x40_0000),
+            // A power management capability, then MSI and MSI-X, both off.
+            (0x8034, 0x40),
+            (0x8040, 0x4801),
+            (0x8048, 0x0080_5005),
+            (0x8050, 0x003c_0011),
+            (0x803c, 0x1234_5600),
         ] {
             model.set(Block::Root, offset, value);
         }
         model.set(Block::BridgeReset, 0x20, 1 << 3);
         model.set(Block::Sysinfo, 0, 0x2000_1927);
         model.set(Block::Sysinfo, 4, 2);
+        // The Ethernet controller raises its interrupt, which nobody enabled.
+        model.set(Block::Interrupts, 0x108, 1 << 6);
         model
     }
 
@@ -153,6 +161,11 @@ impl Model {
         self.events.iter().filter(|event| **event == wait).count()
     }
 
+    /// The link goes down on its own.
+    pub fn lose_link(&mut self) {
+        self.set(Block::Root, 0x4068, 0x1_e080);
+    }
+
     pub fn reads(&self, block: Block) -> usize {
         let read = |event: &&Event| matches!(event, Event::Read(b, _) if *b == block);
         self.events.iter().filter(read).count()
@@ -183,17 +196,27 @@ impl Model {
             }
             Block::BridgeReset => assert!(matches!(offset, 0x18 | 0x1c | 0x20)),
             Block::Rescal => assert!(matches!(offset, 0 | 8)),
-            Block::Sysinfo => {
-                assert!(self.up() && matches!(offset, 0 | 4));
+            _ => {
+                // Up to the limit of the window, in units of 1 MiB.
+                let limit = match (block, offset) {
+                    (Block::Sysinfo, 0 | 4) => 0,
+                    (
+                        Block::Interrupts,
+                        0x8..0xfc | 0x108 | 0x10c | 0x808..0x8fc | 0xc08..0xcfc,
+                    )
+                    | (Block::GpioPads, 0x48 | 0x70) => 0x10_0000,
+                    _ => panic!("access {block:?} {offset:#x}"),
+                };
+                assert!(self.up());
                 for (offset, mask, bits) in [
                     (0x4, 7, 2),
-                    (0x20, 0xfff0_fff0, 0),
+                    (0x20, 0xfff0_fff0, limit),
                     (0x400c, u32::MAX, 0),
                     (0x4010, u32::MAX, 0),
-                    (0x4070, 0xfff0_fff0, 0),
+                    (0x4070, 0xfff0_fff0, limit),
                     (0x4080, 0xff, 0x1f),
                     (0x4084, 0xff, 0x1f),
-                    (0x8004, 0x407, 0x402),
+                    (0x8004, 7, 2),
                     (0x8010, u32::MAX, 0x41_0000),
                     (0x8014, u32::MAX, 0),
                     (0x8018, u32::MAX, 0x40_0000),
@@ -227,7 +250,12 @@ impl Model {
                 self.set(Block::Root, 0x4068, self.status(0));
                 return self.set(block, 0x20, lines | line);
             }
-            (Block::BridgeReset | Block::Sysinfo, _) => panic!("write {block:?} {offset:#x}"),
+            (Block::Interrupts, 0x808..) => {
+                let (register, bits) = (offset & 0xff, value & !4);
+                let old = self.get(block, register);
+                let set = offset < 0xc00;
+                return self.set(block, register, if set { old | bits } else { old & !bits });
+            }
             (Block::Rescal, _) => {
                 assert_eq!(offset, 0);
                 self.set(block, 8, u32::from(value & 1 != 0 && self.calibrates));
@@ -253,7 +281,8 @@ impl Model {
             (Block::Root, 0x4 | 0xbc | 0xdc | 0x8004) => {
                 (old & !value & 0xffff_0000) | (value & 0xffff)
             }
-            _ => value,
+            (Block::Root | Block::GpioPads, _) => value,
+            _ => panic!("write {block:?} {offset:#x}"),
         };
         self.set(block, offset, value);
     }
@@ -273,7 +302,7 @@ impl Io for Model {
             drop_link = self.last_sysinfo_read == Some(offset);
         }
         if drop_link {
-            self.set(Block::Root, 0x4068, 0x1_e080);
+            self.lose_link();
         }
         if let Some(Disturbance { stage, seen, then }) = self.disturbed
             && (stage, Block::Root, seen) == (self.stage, block, (offset, value))

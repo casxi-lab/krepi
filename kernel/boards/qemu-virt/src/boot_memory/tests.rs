@@ -7,8 +7,9 @@
 //! Feature: krepi.kernel.kernel-memory
 
 use super::*;
+use krepi_arch::mmu::Plan;
 use krepi_kernel::page_tables::{
-    DIRECT_MAP_TABLES, ENTRIES, KERNEL_TABLES, LayoutKind, Tables, direct_map, kernel_map,
+    DIRECT_MAP_TABLES, ENTRIES, KERNEL_TABLES, LayoutKind, Step, Tables, direct_map, kernel_map,
 };
 
 /// A block, 2 MiB.
@@ -254,27 +255,4 @@ fn a_counted_plan_passes_its_steps_on_unchanged() {
     let counted: Vec<Step> = std::iter::from_fn(|| counted.next_step()).collect();
     assert_eq!(plain, counted);
     assert_eq!(counted.last(), Some(&Step::Sync));
-}
-
-#[test]
-fn counts_classify_the_steps() {
-    let mut counts = Counts::new();
-    for step in [
-        Step::Zero(1),
-        Step::Store(1, 0, 0x4000_0000 | ACCESS_FLAG | BLOCK),
-        Step::Store(1, 1, 0x4000_0000 | ACCESS_FLAG | TABLE_OR_PAGE),
-        Step::Store(0, 1, 0x4000_1000 | TABLE_OR_PAGE),
-        Step::Fence,
-        Step::Sync,
-        Step::Invalidate(0),
-    ] {
-        counts.count(step);
-    }
-    let expected = Counts {
-        tables: 2,
-        blocks: 1,
-        pages: 1,
-    };
-    assert_eq!(counts, expected);
-    assert_eq!(Counts::default(), Counts::new());
 }

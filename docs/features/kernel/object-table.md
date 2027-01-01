@@ -233,7 +233,7 @@ a second gives `QuotaExceeded` before any write.
   keeps in a static and hands on; the default image builds the table after
   its checks with the caches on and before its ready record. The test build
   `kernel/boards/pi5/examples/pi5-object-table.rs` writes the boot memory
-  map and the allocations.
+  map, the counts of the direct map and the allocations.
 
 ## Verification
 
@@ -297,7 +297,8 @@ a second gives `QuotaExceeded` before any write.
   allocation. After `CASXI_DTB` the build writes the boot memory map,
   `CASXI_RAM start=0x<16> end=0x<16>` for each RAM bank and
   `CASXI_RESERVED start=0x<16> end=0x<16>` for the pages of each firmware
-  reservation, and then `CASXI_ALLOCATION name=<allocation> pages=<n>
+  reservation, `CASXI_TABLES direct=<tables>,<blocks>,<pages>` for the
+  direct map, and then `CASXI_ALLOCATION name=<allocation> pages=<n>
   start=0x<16> end=0x<16>` for each allocation in its order. The ignored
   test of `object_wiring::tests::board_run` then reads the serial output
   of the three cold boots of its receipt from the directory that

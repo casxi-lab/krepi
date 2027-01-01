@@ -53,7 +53,8 @@ hand-over, and `kernel_main` calls `Tables::new` of `capabilities` and
 `ObjectTable::new` on them. This wiring, the module `object_wiring` and the
 test build of the object table, the example `examples/pi5-object-table.rs`,
 which writes the boot memory map and the allocations, are new code, not
-taken from the prototype tree.
+taken from the prototype tree. The test build `examples/pi5-rp1.rs` is in
+[rp1_interrupts](rp1_interrupts.md).
 
 The test build, the example `examples/pi5-test.rs` with the module
 `examples/aliases/mod.rs` that only it declares, is test code, written new

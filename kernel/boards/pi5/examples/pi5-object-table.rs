@@ -16,7 +16,10 @@
 //! ram=<n>`, as the default image does, then the boot memory map of the
 //! hand-over: `CASXI_RAM start=0x<16> end=0x<16>` for each RAM bank and
 //! `CASXI_RESERVED start=0x<16> end=0x<16>` for the pages of each firmware
-//! reservation, in the order of the map. It runs the boot wiring of the
+//! reservation, in the order of the map, and what the hand-over mapped of
+//! it: `CASXI_TABLES direct=<tables>,<blocks>,<pages>`, in decimal, the
+//! tables in use of the direct map and the block and page descriptors that
+//! its plan wrote. It runs the boot wiring of the
 //! object table on `DEFAULT_CAPACITIES`, as the default image does: the
 //! page ownership table is built from that map, the record is checked, and
 //! its eight allocations are carved and zeroed. It then writes one record
@@ -93,7 +96,7 @@ mod image {
         // The firmware writes only the regions that the tree reserves for it,
         // never the image, and the image brings up no device before the MMU
         // is on.
-        let wired = unsafe { handover::wire(dtb, |_, _| {}) };
+        let wired = unsafe { handover::wire(dtb, |_, _| []) };
         write_map(&wired);
         let record = DEFAULT_CAPACITIES;
         // SAFETY: the build calls the wiring once, on CPU 0, right after the
@@ -135,7 +138,7 @@ mod image {
     /// Writes the records of the tree and of the boot memory map of the
     /// hand-over `wired`: the tree with its address, its `totalsize`, the
     /// number of RAM banks and their bytes, then each RAM bank and the pages
-    /// of each firmware reservation.
+    /// of each firmware reservation, and the counts of the direct map.
     fn write_map(wired: &Wired) {
         let memory = &wired.resources.memory;
         uart10::print(format_args!(
@@ -157,6 +160,11 @@ mod image {
                 ));
             }
         }
+        let direct = wired.direct;
+        uart10::print(format_args!(
+            "CASXI_TABLES direct={},{},{}\n",
+            direct.tables, direct.blocks, direct.pages
+        ));
     }
 
     /// The slice of `count` items of `T` at the start of the zeroed pages

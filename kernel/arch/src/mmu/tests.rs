@@ -141,3 +141,26 @@ fn write_steps_of_a_reset_and_of_an_overlong_plan() {
     };
     assert_eq!(all_steps(WriteSteps::<4>::new(overlong)), [Step::Fence; 7]);
 }
+
+#[test]
+fn counts_classify_the_steps() {
+    let mut counts = Counts::new();
+    for step in [
+        Step::Zero(1),
+        Step::Store(1, 0, 0x4000_0000 | ACCESS_FLAG | BLOCK),
+        Step::Store(1, 1, 0x4000_0000 | ACCESS_FLAG | TABLE_OR_PAGE),
+        Step::Store(0, 1, 0x4000_1000 | TABLE_OR_PAGE),
+        Step::Fence,
+        Step::Sync,
+        Step::Invalidate(0),
+    ] {
+        counts.count(step);
+    }
+    let expected = Counts {
+        tables: 2,
+        blocks: 1,
+        pages: 1,
+    };
+    assert_eq!(counts, expected);
+    assert_eq!(Counts::default(), Counts::new());
+}

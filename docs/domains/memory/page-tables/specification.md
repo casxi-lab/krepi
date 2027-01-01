@@ -1237,7 +1237,7 @@ Pi 5 models of the table of [Table pool](contract.md#table-pool), and
 and a bank outside the managed window have no direct address, and that a
 bank across $2^{39}$ is refused with `AddressWidth` before any write. The criterion
 names the four other models; the test states the 8 GB model too, whose
-counts the prototype measured on the board and the board runs check
+counts the prototype measured; the board runs check those of krepi
 ([testing obligations](contract.md#testing-obligations)). The
 translation on QEMU virt is evidence of the QEMU tests.
 

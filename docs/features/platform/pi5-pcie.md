@@ -4,12 +4,17 @@ title: PCIe link to RP1
 status: partial
 modules:
   - kernel/arch/src/cpu.rs
+  - kernel/arch/src/gic.rs
+  - kernel/boards/pi5/examples/loopback/mod.rs
+  - kernel/boards/pi5/examples/pi5-rp1.rs
+  - kernel/boards/pi5/src/interrupts.rs
   - kernel/boards/pi5/src/main.rs
   - kernel/boards/pi5/src/pcie.rs
   - kernel/boards/pi5/src/pcie/baseline.rs
   - kernel/boards/pi5/src/pcie/device.rs
   - kernel/boards/pi5/src/pcie/endpoint.rs
   - kernel/boards/pi5/src/pcie/host.rs
+  - kernel/boards/pi5/src/pcie/opened.rs
   - kernel/boards/pi5/src/pcie/phy.rs
   - kernel/boards/pi5/src/pcie/records.rs
   - kernel/boards/pi5/src/pcie/registers.rs
@@ -17,6 +22,7 @@ modules:
   - kernel/boards/pi5/src/resources.rs
   - kernel/boards/pi5/src/resources/pci.rs
   - kernel/boards/pi5/src/resources/rp1.rs
+  - kernel/boards/pi5/src/rp1_interrupts.rs
 tests:
   - kernel/boards/pi5/src/pcie/tests.rs
   - kernel/boards/pi5/src/pcie/tests/model.rs
@@ -24,8 +30,10 @@ tests:
   - kernel/boards/pi5/src/resources/tests/pci.rs
   - kernel/boards/pi5/src/resources/tests/rp1.rs
   - kernel/boards/pi5/src/resources/tests/rp1/fixture.rs
+  - kernel/boards/pi5/src/rp1_interrupts/tests.rs
 suites:
   - pi5-default
+  - pi5-rp1
 theorems: none
 related:
   - krepi.platform.pi5-boot
@@ -44,7 +52,9 @@ identifies RP1 and leaves the hand-over baseline: every inbound and outbound
 window closed, and the base address registers of RP1 and the addresses of
 outbound window 0 cleared. The feature belongs to the kernel
 at EL1 and is the ground for the drivers of RP1 devices. It drives no
-device of RP1, takes none of its interrupts and gives RP1 no way to memory.
+device of RP1 and gives RP1 no way to memory. A test build, `pi5-rp1`, takes
+one interrupt of RP1 on the line that all of its sources share, which the
+kernel demultiplexes.
 
 ## Interface
 
@@ -58,12 +68,15 @@ device of RP1, takes none of its interrupts and gives RP1 no way to memory.
   `CASXI_PCIE_CONTAINED` once it has tried to put RP1 back in reset.
 - **Kernel functions.** `krepi_pi5::pcie::device::start`, which the default
   image gives `handover::wire`; `pcie::bring_up`, the steps over any
-  `pcie::Io`; and `resources::Resources::add_rp1`, the binding with its
-  windows. The
+  `pcie::Io`; `resources::Resources::add_rp1`, the binding with its
+  windows; and `rp1_interrupts`, with `pcie::open` for the window on RP1 that
+  it needs. The
   [entry points of the contract](../../domains/boot-platform/pcie-rp1/contract.md#entry-points)
   list them.
-- **Board run.** The entry `pi5-default` of the
+- **Board run.** The entries `pi5-default` and `pi5-rp1` of the
   [regression list](../../../hil/regression.toml).
+- **Test build.** `pi5-rp1` needs a wire with a resistor between GPIO17 and
+  GPIO27 and writes `CASXI_RP1_IRQ` and `CASXI_CHECK name=rp1-sources`.
 
 ## Semantics
 
@@ -81,6 +94,8 @@ component states the rules; in short:
 - **Bounds.** Every wait is bounded, at most 210 ms in all on a running
   counter. A bus transaction that never completes stops the CPU; the last
   `CASXI_PCIE_STAGE` names the step.
+- **Interrupts.** A source of RP1 is delivered when it is raised and enabled.
+  One that is raised without being enabled is left alone, whoever owns it.
 - **Undefined.** A driver finds the baseline only after `start` returned
   without a failure record.
 
@@ -120,6 +135,16 @@ the bridge reset and the first page of RP1 to the three device windows of
 the boot; a tree whose root complex asks for a reset delay is refused, and
 the three windows stay as they were.
 
+### ex6: A source that krepi does not own is not delivered
+
+With the Ethernet controller, source 6, and the pins, source 0, raised and
+only source 0 enabled, `demultiplex` gives source 0 alone.
+
+### ex7: A source that is not enabled is not delivered
+
+With only source 6 raised and only source 0 enabled, or with every source
+raised and none enabled, `demultiplex` gives none.
+
 ## Design
 
 - **Before the MMU.** The link needs four device windows for a fraction of a
@@ -138,6 +163,9 @@ the three windows stay as they were.
   so that a register that a later write disturbs shows.
 - **One reset path.** The bridge is reset through the reset controller of
   the SoC, as Linux does on the BCM2712.
+- **Copy of the enable bits.** The kernel masks with a copy that it holds
+  against the registers when it takes the interrupts and when it stops a
+  source, since each read of RP1 is a transaction on the link.
 - **Several CPUs.** Only the boot CPU runs; the state has no lock.
 - Excluded: ASPM and the L1 substates, inbound windows, bus mastering,
   hot-plug, and any root complex but that of RP1.
@@ -158,6 +186,11 @@ the Arm architecture manual.
   `pcie/endpoint.rs`: the configuration space of RP1. `pcie/baseline.rs`:
   the baseline and its check. `pcie/sysinfo.rs`: the BAR sizes, the open
   window and the two registers of RP1.
+- `pcie/opened.rs`: the window that stays open for a test build.
+  `rp1_interrupts.rs`: `demultiplex` and `Interrupts`. `interrupts.rs`:
+  `handle_shared`, on the shared peripheral interrupts of `gic.rs` of
+  `krepi-arch`. `examples/pi5-rp1.rs` and `examples/loopback/`: the test
+  build and its two pins.
 - `pcie/device.rs`: the register accesses, the waits on the counter and
   `start`, for the bare-metal target only, with the pending SError of
   `cpu.rs` of `krepi-arch`.
@@ -166,17 +199,18 @@ the Arm architecture manual.
 
 ## Verification
 
-- **Host.** The tests of `kernel/boards/pi5/src/pcie/` and of
-  `resources/tests/{pci,rp1}.rs` run in the `test` and `test-release` steps
+- **Host.** The tests of `kernel/boards/pi5/src/pcie/`, of
+  `rp1_interrupts` and of `resources/tests/{pci,rp1}.rs` run in the `test` and `test-release` steps
   of `cargo xtask check`. They establish the order and values of the writes,
-  the refusals, the containment, each part of the baseline check and the
-  binding, on a model and on built trees; not the behaviour of the hardware.
+  the refusals, the containment, each part of the baseline check, the
+  demultiplexing and the binding, on a model and on built trees; not the behaviour of the hardware.
   The model answers as the steps expect of the hardware, and is no evidence
   of it. The test `discovers_rp1_in_all_merged_firmware_profiles` reads the
   trees of the firmware and is ignored in CI.
 - **QEMU.** None: QEMU virt has no RP1.
 - **Board.** The entry `pi5-default` requires the records of the link, the
-  baseline and RP1 in each of its ten cold boots and records their values.
+  baseline and RP1 in each of its ten cold boots and records their values;
+  `pi5-rp1` requires one interrupt of source 0 in each of three.
   No run of it with the link is recorded yet, which is why the status is
   `partial`.
 - **Proofs.** None: the
@@ -187,7 +221,7 @@ the Arm architecture manual.
 
 ## Limitations
 
-- No interrupt of RP1 is delivered, and no driver uses the link.
-- The registers are not mapped after the MMU is on.
+- No interrupt of RP1 reaches EL0, and no driver uses the link.
+- The default image does not map the registers after the MMU is on.
 - The low-power states of the link are off.
 - An SError that the firmware routes to EL3 is not seen.

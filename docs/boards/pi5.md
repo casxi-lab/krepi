@@ -73,7 +73,7 @@ which it cannot check: one that EL3 takes does not show in the
 the SHA-256
 `945d25595b2f52f61de90cbab12453534a1329563022c7eaf4a15d296209c7d8`, which
 row 2 records for commit `80aa7cefc54241ef773a0efe74ca5f5321a6844b`, the
-commit that added it. The default image and the two test builds boot with
+commit that added it. The default image and the three test builds boot with
 it, under the file name `krepi-pi5.img`. Its lines:
 
 | Line | Purpose |
