@@ -784,19 +784,9 @@ theorem remove_synced (h : Synced s) (ht : s.occupied .thread t = true) (now : U
   have hr := removed_of_ok (booked_of_synced h) e
   refine ⟨s', e, ?_, hr⟩
   obtain ⟨hw, hR, hO, hQ, hRW, hC, hWB, hS, hL, hA, hRH⟩ := h.calls
-  have h1 : s'.ipc.replyAt = s.ipc.replyAt := funext fun x => by
-    rw [Ipc.State.replyAt, hr.thread]
-    split
-    · rename_i e; rw [e.1]; rfl
-    · rfl
-  have h2 : s'.ipc.waitAt = s.ipc.waitAt := funext fun x => by
-    rw [Ipc.State.waitAt, hr.thread]
-    split
-    · rename_i e; rw [e.1]; rfl
-    · rfl
   have hrun : ∀ x, (s.ipc.threadAt x).run = .blocked → (s'.ipc.threadAt x).run = .blocked :=
     fun x hx => by
-      rw [hr.thread]
+      rw [hr.run]
       split
       · rfl
       · exact hx
@@ -809,7 +799,7 @@ theorem remove_synced (h : Synced s) (ht : s.occupied .thread t = true) (now : U
   have hp := h.pools
   unfold State.PoolsAgree at hp
   rw [← hr.table] at hp
-  obtain ⟨hf, hlen, -, -, -, ⟨b1, b2, b3⟩, -, hcr, hlent, -⟩ := hr
+  obtain ⟨hf, hlen, h1, h2, -, -, -, ⟨b1, b2, b3⟩, -, hcr, hlent⟩ := hr
   have es : s' = { s with ledger := s'.ledger, threads := s'.threads, dispatch := s'.dispatch } :=
     congrArg (fun u : State => { u with
       ledger := s'.ledger, threads := s'.threads, dispatch := s'.dispatch }) hf
@@ -817,7 +807,7 @@ theorem remove_synced (h : Synced s) (ht : s.occupied .thread t = true) (now : U
   subst es
   have hwf : Ipc.State.WellFormed ⟨s.caps.state, L, s.endpoints, T, D⟩ :=
     Ipc.EndQueuedLemmas.wf_of hw rfl rfl hlen ⟨b1.1.2.trans (hp.2.1.trans hw.2.2.2.1.symm),
-      congrArg _ hcr, congrArg _ hlent⟩ (hown _ hw.2.2.2.2.2.2.2.2)
+      congrArg _ hcr, b1.2.2.trans (hp.2.1.trans hw.2.2.2.2.2.1.symm)⟩ (hown _ hw.2.2.2.2.2.2.2.2)
       (Ipc.IpcStateLemmas.shaped_endpointAt hw) fun x => by
         have := Ipc.EndQueuedLemmas.shaped_reads hw x
         rw [← h1, ← h2] at this
@@ -827,7 +817,7 @@ theorem remove_synced (h : Synced s) (ht : s.occupied .thread t = true) (now : U
     (Ipc.EndQueuedLemmas.serverOf_eq (fun x => congrArg (·.source) (congrFun h2 x)) fun _ => rfl)
     (fun x => ⟨congrArg (·.serving) (congrFun h1 x), congrArg (·.generation) (congrFun h1 x),
       Or.inl (congrArg (·.call) (congrFun h1 x))⟩)
-    (fun x => Or.inr (congrArg (fun l : List (Option Nat) => l.getD x none) hlent)) hS hL hRH
+    (fun x => Or.inr (congrFun hlent x)) hS hL hRH
   exact
     { table := h.table
       sizes := ⟨hlen.trans h.sizes.1, h.sizes.2⟩

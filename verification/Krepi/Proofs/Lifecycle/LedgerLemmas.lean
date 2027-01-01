@@ -9,8 +9,11 @@ import Krepi.Proofs.BudgetLedger.FinishLemmas
 import Krepi.Proofs.BudgetLedger.SameTableLemmas
 import Krepi.Proofs.BudgetLedger.StateLemmas
 import Krepi.Proofs.BudgetLedger.ThreadSlotLemmas
+import Krepi.Proofs.Ipc.CallFrameLemmas
+import Krepi.Proofs.Ipc.ComposedLemmas
 import Krepi.Proofs.Ipc.IpcLedgerLemmas
 import Krepi.Proofs.Ipc.IpcStateLemmas
+import Krepi.Proofs.Ipc.LedgerStepLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -42,6 +45,7 @@ open Krepi.Proofs.BudgetLedger
 open Krepi.Proofs.Creation.LedgerLemmas (Live charged charge_eq)
 open Krepi.Proofs.Ipc.IpcLedgerLemmas (ledgerFinish_ok withdrawChain_ok block_ok account_frame)
 open Krepi.Proofs.Ipc.IpcStateLemmas (ipc_map_ok)
+open Krepi.Proofs.Ipc.LedgerStepLemmas (moves_keeps moves_table)
 open Krepi.Proofs.Lifecycle.RelationLemmas
 open Krepi.Proofs.Lifecycle.FrameLemmas
 
@@ -85,6 +89,11 @@ theorem booked_of_layers (h : s.LayersHold) : Booked s :=
 theorem booked_of_synced (h : Synced s) : Booked s :=
   ⟨h.ledger.1, h.ledger.2, h.calls.2.1⟩
 
+private theorem booked_of_moves (h : Booked s) {i : Ipc.State}
+    (hm : Ipc.ComposedLemmas.Moves s.ipc i) : Booked (s.putIpc i) :=
+  have hk := moves_keeps h.root h.wellFormed h.holds hm
+  ⟨hk.1, hk.2, (hm.projects h.root).2⟩
+
 /-- From `s` to `s'` the ledger takes the steps `l` at the time `now`, which only end loans, and the
 dispatch goes on, after a charge from `now` on the own context of its thread. -/
 structure LedgerRun (s s' : State) (l : List BudgetLedger.Action) (now : UInt64) : Prop where
@@ -95,7 +104,6 @@ structure LedgerRun (s s' : State) (l : List BudgetLedger.Action) (now : UInt64)
   refs : s'.threadRef = s.threadRef
   source : ∀ j, (s.ledger.state.recordAt j).source = none →
     (s'.ledger.state.recordAt j).source = none
-  lent : ∀ j, s.ledger.lentAt j = none → s'.ledger.lentAt j = none
   dispatch : s'.dispatch = s.dispatch.map fun d =>
     if charges l then ⟨d.thread, now, s'.threadRef d.thread⟩ else d
   own : charges l = true → ∀ d, s.dispatch = some d →
@@ -104,24 +112,22 @@ structure LedgerRun (s s' : State) (l : List BudgetLedger.Action) (now : UInt64)
 
 /-- No step. -/
 theorem LedgerRun.refl (h : Booked s) : LedgerRun s s [] now :=
-  ⟨rfl, h, rfl, rfl, rfl, fun _ h => h, fun _ h => h, by simp [charges], fun h => by cases h⟩
+  ⟨rfl, h, rfl, rfl, rfl, fun _ h => h, by simp [charges], fun h => by cases h⟩
 
 /-- A run reads only the ledger, the dispatch and the references of the state after it. -/
 theorem LedgerRun.congr (h : LedgerRun s s' l now) (hl : s''.ledger = s'.ledger)
     (hd : s''.dispatch = s'.dispatch) (ht : s''.threadRef = s'.threadRef) :
     LedgerRun s s'' l now := by
-  obtain ⟨h1, ⟨h2, h3, h4⟩, h5, h6, h7, h8, h9, h10, h11⟩ := h
-  exact ⟨by rw [hl]; exact h1, ⟨by rw [hl]; exact h2, by rw [hl]; exact h3, by rw [hl]; exact h4⟩,
-    by rw [hl]; exact h5, by rw [hl]; exact h6, ht.trans h7, by rw [hl]; exact h8,
-    by rw [hl]; exact h9, by rw [hd, ht]; exact h10, by rw [hl, ht]; exact h11⟩
+  obtain ⟨h1, ⟨h2, h3, h4⟩, h5, h6, h7, h8, h9, h10⟩ := h
+  constructor <;> (try constructor) <;> simp only [hl, hd, ht] <;> assumption
 
 /-- One run after another. -/
 theorem LedgerRun.append (h : LedgerRun s s' l now) (h' : LedgerRun s' s'' l' now) :
     LedgerRun s s'' (l ++ l') now := by
   have hc : charges (l ++ l') = (charges l || charges l') := List.any_append
   refine ⟨(ledgerAfter_append h.steps).trans h'.steps, h'.booked, h'.table.trans h.table,
-    h'.creator.trans h.creator, h'.refs.trans h.refs, fun j e => h'.source j (h.source j e),
-    fun j e => h'.lent j (h.lent j e), ?_, fun e d hd => ?_⟩
+    h'.creator.trans h.creator, h'.refs.trans h.refs, fun j e => h'.source j (h.source j e), ?_,
+    fun e d hd => ?_⟩
   · rw [h'.dispatch, h.dispatch, hc]
     cases s.dispatch with
     | none => rfl
@@ -196,32 +202,20 @@ private theorem lentFrom_eq (s : State) : ∀ n i, lentFrom s n i = s.ledger.cha
       rw [finish_chain_succ_some h]
       simp only [lentFrom, h, Option.map_some, Option.getD_some, lentFrom_eq s n j]
 
-/-- A requeue taken apart, with the reason for which it charges nothing. -/
-private theorem requeue_cases {i i' : Ipc.State} {j : Nat} (h : i.requeue j now = .ok i') :
-    (∀ d, i.dispatch = some d →
-      (d.thread == j && (i.threadAt j).run == .running) = false) ∧ i' = i ∨
-      ∃ d c, i.dispatch = some d ∧ d.thread = j ∧ (i.threadAt j).run = .running ∧
-        i.ledger.account (.charge (i.threadRef j) d.owner d.since now) = .ok c ∧
-        i' = { i with
-          ledger := c
-          dispatch := some ⟨j, now, ({ i with ledger := c } : Ipc.State).contextOwner j⟩ } := by
-  unfold Ipc.State.requeue at h
-  split at h
-  · rename_i d hd
-    split at h
-    · rename_i hj
-      simp only [Bool.and_eq_true, beq_iff_eq] at hj
-      obtain ⟨_, h2, rfl⟩ := ipc_map_ok.1 h
-      obtain ⟨c, hc, rfl⟩ := Ipc.IpcLedgerLemmas.charge_ok h2
-      obtain ⟨rfl, hr⟩ := hj
-      exact Or.inr ⟨d, c, hd, rfl, hr, hc, rfl⟩
-    · rename_i hj
-      refine Or.inl ⟨fun d' e => ?_, (Except.ok.inj h).symm⟩
-      rw [hd, Option.some.injEq] at e
-      subst e
-      exact Bool.eq_false_of_ne_true hj
-  · rename_i hd
-    exact Or.inl ⟨fun d e => by simp [hd] at e, (Except.ok.inj h).symm⟩
+/-- A requeue charges the dispatch when it is that of the thread, which runs. -/
+private theorem requeue_eq {i : Ipc.State} {j : Nat} {o : Option Ipc.Dispatch}
+    (h : (i.dispatch.filter fun d => d.thread == j && (i.threadAt j).run == .running) = o) :
+    i.requeue j now = match (generalizing := false) o with
+      | some d => (i.charge d now).map fun u =>
+          { u with dispatch := some ⟨j, now, u.contextOwner j⟩ }
+      | none => .ok i := by
+  subst h
+  unfold Ipc.State.requeue
+  cases i.dispatch with
+  | none => rfl
+  | some d =>
+    simp only [Option.filter]
+    split <;> rfl
 
 /-- A thread that holds a lent context has a source and is in the pool. -/
 private theorem borrower (hb : Booked s) (hr : s.ledger.lentTo.any (· == some v) = true) :
@@ -259,80 +253,67 @@ theorem withdrawChain_run (hb : Booked s) {i : Ipc.State}
       (hch v (finish_mem_chain_self _ _ (by omega))).2
   have ha : s.ledger.apply (.finish (s.threadRef v)) = some (.ok c) := by
     simp only [BudgetLedger.Composed.apply, hb.root, ↓reduceIte, hf]
-  obtain ⟨-, f1, f2, -, f4, -, f6, f7⟩ := ledgerFinish_ok hf
-  rw [hvs] at f6 f7
-  obtain ⟨-, -, f7⟩ := f7 (fun j hj => (hch j hj).2) hb.wellFormed.1 hb.holds.1
-  obtain ⟨k1, k2⟩ := finish_step_keeps hb.wellFormed hb.holds ha
-  have k3 : c.state.ledger.rootAdmitted = true := by rw [f2]; exact hb.root
+  have hm := Ipc.ComposedLemmas.withdrawChain_moves h
+  have hk := booked_of_moves hb hm
+  have hx := (ledgerFinish_ok hf).2.2.2.2.2.2.2
+  rw [hvs] at hx
+  obtain ⟨-, -, hx⟩ := hx (fun j hj => (hch j hj).2) hb.wellFormed.1 hb.holds.1
   have hs : ∀ j, (s.ledger.state.recordAt j).source = none →
       (c.state.recordAt j).source = none := fun j e => by
-    rw [f7]
+    rw [hx]
     split
     · rfl
     · exact e
-  have hls : ∀ j, s.ledger.lentAt j = none → c.lentAt j = none := fun j e => by
-    rw [f6, e]
-    simp
   have hlast : (c.state.recordAt last).source = none := by
-    rw [f7, ite_eq_left (show last ∈ s.ledger.chain v BudgetLedger.MAX_LOAN_DEPTH from
+    rw [hx, ite_eq_left (show last ∈ s.ledger.chain v BudgetLedger.MAX_LOAN_DEPTH from
       List.mem_of_getLast? hl)]
-  rcases requeue_cases hq with ⟨hno, rfl⟩ | ⟨d, c2, hd, rfl, hrun, hacc, rfl⟩
-  · have hst : withdrawSteps s v now = [.finish (s.threadRef v)] := by
-      simp only [withdrawSteps, hr, ↓reduceIte, lentFrom_eq, hl]
-      cases hd : s.dispatch with
-      | none => rfl
-      | some d =>
-        have hp : (some last == some d.thread && (s.ipc.threadAt d.thread).run == .running) =
-            false := by
-          by_cases e : d.thread = last
-          · have : (d.thread == last && (s.ipc.threadAt last).run == .running) = false :=
-              hno d hd
-            rw [e] at this ⊢
-            simpa using this
-          · rw [show (some last == some d.thread) = false by simpa using Ne.symm e, Bool.false_and]
-        simp only [Option.toList_some, List.filter_cons, hp, Bool.false_eq_true, ↓reduceIte,
-          List.filter_nil, List.map_nil]
-    rw [hst]
-    exact ⟨by simp only [ledgerAfter, ha]; rfl, ⟨k1, k2, k3⟩, f4, f1, rfl, hs, hls,
-      by simp [charges, State.putIpc, State.ipc], fun h => by simp [charges] at h⟩
-  · have hd : s.dispatch = some d := hd
-    have hrun : (s.ipc.threadAt d.thread).run = .running := hrun
+  have hst : withdrawSteps s v now = .finish (s.threadRef v) :: (s.dispatch.filter fun d =>
+      d.thread == last && (s.ipc.threadAt last).run == .running).toList.map fun d =>
+        .account (.charge (s.threadRef d.thread) d.owner d.since now) := by
+    simp only [withdrawSteps, hr, ↓reduceIte, lentFrom_eq, hl]
+    cases s.dispatch with
+    | none => rfl
+    | some d =>
+      by_cases e : d.thread = last
+      · subst e
+        cases h : (s.ipc.threadAt d.thread).run == .running <;> simp [h, Option.filter]
+      · simp [e, Ne.symm e, Option.filter]
+  rw [hst]
+  cases hd : s.dispatch.filter fun d =>
+      d.thread == last && (s.ipc.threadAt last).run == .running with
+  | none =>
+    obtain rfl := Except.ok.inj ((requeue_eq (i := { s.ipc with ledger := c }) hd).symm.trans hq)
+    exact ⟨by simp only [Option.toList_none, List.map_nil, ledgerAfter, ha]; rfl, hk,
+      moves_table hm, hm.shape.1, rfl, hs, by simp [charges, State.putIpc, State.ipc],
+      fun h => by simp [charges] at h⟩
+  | some d =>
+    obtain ⟨_, h2, rfl⟩ :=
+      ipc_map_ok.1 ((requeue_eq (i := { s.ipc with ledger := c }) hd).symm.trans hq)
+    obtain ⟨c2, hacc, rfl⟩ := Ipc.IpcLedgerLemmas.charge_ok h2
+    obtain ⟨hs', e⟩ := Option.filter_eq_some_iff.1 hd
+    simp only [Bool.and_eq_true, beq_iff_eq] at e
+    obtain ⟨rfl, -⟩ := e
     have hacc : c.account (.charge (s.threadRef d.thread) d.owner d.since now) = .ok c2 := hacc
-    have hst : withdrawSteps s v now = [.finish (s.threadRef v),
-        .account (.charge (s.threadRef d.thread) d.owner d.since now)] := by
-      simp only [withdrawSteps, hr, ↓reduceIte, lentFrom_eq, hl, hd, Option.toList_some,
-        List.filter_cons, hrun, beq_self_eq_true, Bool.and_self, List.filter_nil, List.map_cons,
-        List.map_nil]
     have ha2 : c.apply (.account (.charge (s.threadRef d.thread) d.owner d.since now)) =
         some (.ok c2) := by
-      simp only [BudgetLedger.Composed.apply, k3, ↓reduceIte, hacc]
-    obtain ⟨g1, g2, g3, -, -, g6, -⟩ := account_state ha2
-    obtain ⟨m1, m2⟩ := account_step_keeps k1 k2 ha2
-    have hlast2 : (c2.state.recordAt d.thread).source = none := (g6 _).2.trans hlast
+      simp only [BudgetLedger.Composed.apply, (ledgerFinish_ok hf).2.2.1, hb.root, ↓reduceIte, hacc]
+    obtain ⟨-, -, g3, -, -, g6, -⟩ := account_state ha2
+    have hz : (c2.state.recordAt d.thread).source = none := (g6 _).2.trans hlast
     obtain ⟨st, hst2, rfl⟩ := Ipc.IpcLedgerLemmas.ledgerAccount_ok hacc
-    obtain ⟨ti, oi, hti, -, -⟩ := BudgetLedger.charge_ok hst2
-    have hlive : Live ({ c with state := st } : BudgetLedger.Composed) (s.threadRef d.thread) := by
-      rw [(resolve_ok hti).1] at hti
-      unfold Live
-      unfold BudgetLedger.State.resolve at hti ⊢
-      rw [g3]
-      exact hti
-    have hown : ({ s.ipc with ledger := { c with state := st } } : Ipc.State).contextOwner
-        d.thread = s.threadRef d.thread := by
-      simp only [Ipc.State.contextOwner, hlast2]
-      rfl
-    rw [hst]
-    refine ⟨by simp only [ledgerAfter, ha, ha2]; rfl,
-      ⟨m1, m2, (account_frame hacc).2.2.2.trans k3⟩, g3.trans f4, g1.trans f1, rfl,
-      fun j e => (g6 j).2.trans (hs j e),
-      fun j e => (congrArg (fun x : List (Option Nat) => x.getD j none) g2).trans (hls j e), ?_,
+    obtain ⟨ti, -, hti, -, -⟩ := BudgetLedger.charge_ok hst2
+    rw [(resolve_ok hti).1] at hti
+    refine ⟨?_, hk, moves_table hm, hm.shape.1, rfl, fun j e => (g6 j).2.trans (hs j e), ?_,
       fun _ d' e => ?_⟩
-    · rw [hd]
-      change some (⟨d.thread, now, _⟩ : Ipc.Dispatch) = some ⟨d.thread, now, s.threadRef d.thread⟩
-      rw [hown]
-    · rw [hd, Option.some.injEq] at e
-      subst e
-      exact ⟨hlast2, hlive⟩
+    · simp only [Option.toList_some, List.map_cons, List.map_nil, ledgerAfter, ha, ha2]
+      rfl
+    · rw [hs']
+      change some (⟨d.thread, now, Ipc.State.contextOwner _ _⟩ : Ipc.Dispatch) =
+        some ⟨d.thread, now, s.threadRef d.thread⟩
+      simp only [Ipc.State.contextOwner, hz]
+      rfl
+    · obtain rfl := Option.some.inj (hs'.symm.trans e)
+      exact ⟨hz, (congrArg (fun T => ({ st with table := T } : BudgetLedger.State).resolve
+        (s.threadRef d.thread)) g3).trans hti⟩
 
 /-! ## The removal of a thread -/
 
@@ -341,16 +322,17 @@ dispatch has been charged at `now` and has ended, when it was the current one. -
 structure Removed (s s' : State) (t : Nat) (now : UInt64) : Prop where
   frame : { s' with ledger := s.ledger, threads := s.threads, dispatch := s.dispatch } = s
   length : s'.threads.length = s.threads.length
-  thread : ∀ x, s'.ipc.threadAt x = if x = t ∧ t < s.threads.length then
-    { s.ipc.threadAt t with run := .blocked } else s.ipc.threadAt x
+  reply : s'.ipc.replyAt = s.ipc.replyAt
+  wait : s'.ipc.waitAt = s.ipc.waitAt
+  run : ∀ x, (s'.ipc.threadAt x).run =
+    if x = t ∧ t < s.threads.length then .blocked else (s.ipc.threadAt x).run
   dispatch : s'.dispatch = if s.dispatch.any (·.thread == t) then none else s.dispatch
   steps : ledgerAfter s.ledger ((s.dispatch.toList.filter (·.thread == t)).map fun d =>
     .account (.charge (s.threadRef t) d.owner d.since now)) = some s'.ledger
   booked : Booked s'
   table : s'.ledger.state.table = s.ledger.state.table
   creator : s'.ledger.creator = s.ledger.creator
-  lent : s'.ledger.lentTo = s.ledger.lentTo
-  source : ∀ j, (s'.ledger.state.recordAt j).source = (s.ledger.state.recordAt j).source
+  lent : s'.ledger.lentAt = s.ledger.lentAt
 
 /-- A removal that succeeds. -/
 theorem removed_of_ok (hb : Booked s) (h : s.remove t now = .ok s') : Removed s s' t now := by
@@ -358,34 +340,27 @@ theorem removed_of_ok (hb : Booked s) (h : s.remove t now = .ok s') : Removed s 
   split at h
   · rename_i i hi
     obtain rfl := Except.ok.inj h
+    have hm := Ipc.ComposedLemmas.block_moves hi
+    obtain ⟨v1, v2, v3, v4, v5, -, v7, -⟩ := Ipc.CallFrameLemmas.block_view hi
+    have key : ∀ m, (s.dispatch.toList.filter (·.thread == t)).map (fun d =>
+        .account (.charge (s.threadRef t) d.owner d.since now)) = m →
+        ledgerAfter s.ledger m = some i.ledger →
+        i.dispatch = (if s.dispatch.any (·.thread == t) then none else s.dispatch) →
+        Removed s (s.putIpc i) t now := fun m e e1 e2 =>
+      ⟨congrArg (fun p => { s with endpoints := p }) v5, v4, funext v1, funext v2, v3, e2,
+        by rw [e]; exact e1, booked_of_moves hb hm, moves_table hm, hm.shape.1, funext v7⟩
     obtain ⟨i1, ⟨hn, rfl⟩ | ⟨d, c, hd, rfl, hc, rfl⟩, rfl⟩ := block_ok hi
-    · have hf : s.dispatch.toList.filter (·.thread == t) = [] ∧
-          s.dispatch.any (·.thread == t) = false := by
-        cases e : s.dispatch with
-        | none => exact ⟨rfl, rfl⟩
-        | some d =>
-          have : (d.thread == t) = false := by simpa using hn d e
-          simp [this]
-      refine ⟨rfl, List.length_set, Ipc.IpcStateLemmas.threadAt_modifyThread s.ipc t
-        fun x => { x with run := .blocked }, ?_, by rw [hf.1]; rfl,
-        ⟨hb.wellFormed, hb.holds, hb.root⟩, rfl, rfl, rfl, fun _ => rfl⟩
-      rw [hf.2]
-      rfl
+    · refine key [] ?_ rfl ?_ <;> cases e : s.dispatch with
+      | none => simp [State.ipc, Ipc.State.modifyThread, e]
+      | some d =>
+        have : (d.thread == t) = false := by simpa using hn d e
+        simp [this, State.ipc, Ipc.State.modifyThread, e]
     · have hd : s.dispatch = some d := hd
       have hc : s.ledger.account (.charge (s.threadRef d.thread) d.owner d.since now) = .ok c := hc
-      have ha : s.ledger.apply (.account (.charge (s.threadRef d.thread) d.owner d.since now)) =
-          some (.ok c) := by
-        simp only [BudgetLedger.Composed.apply, hb.root, ↓reduceIte, hc]
-      obtain ⟨g1, g2, g3, -, -, g6, -⟩ := account_state ha
-      obtain ⟨m1, m2⟩ := account_step_keeps hb.wellFormed hb.holds ha
-      refine ⟨rfl, List.length_set, Ipc.IpcStateLemmas.threadAt_modifyThread
-        { s.ipc with ledger := c, dispatch := none } d.thread
-        fun x => { x with run := .blocked }, ?_, ?_,
-        ⟨m1, m2, (account_frame hc).2.2.2.trans hb.root⟩, g3, g1, g2, fun j => (g6 j).2⟩
-      · simp [hd, State.putIpc, Ipc.State.modifyThread]
-      · simp only [hd, Option.toList_some, List.filter_cons, beq_self_eq_true, ↓reduceIte,
-          List.filter_nil, List.map_cons, List.map_nil, ledgerAfter, ha]
-        rfl
+      refine key [.account (.charge (s.threadRef d.thread) d.owner d.since now)] (by simp [hd]) ?_
+        (by simp [hd, Ipc.State.modifyThread])
+      simp only [ledgerAfter, BudgetLedger.Composed.apply, hb.root, ↓reduceIte, hc]
+      rfl
   · exact absurd h (by simp)
 
 /-- A removal after a run that charges when it has two steps, as `leaveSteps` lists the steps and
@@ -402,44 +377,30 @@ theorem LedgerRun.remove (h : LedgerRun s s' l now) (hn : l.length = 2 ↔ charg
   change s''.threadRef = s'.threadRef at ht
   have hst := hr.steps
   have hdi := hr.dispatch
-  rw [h.dispatch] at hst hdi
-  by_cases hc : s.dispatch.any (·.thread == t) = true
-  · obtain ⟨d, hd, e⟩ := (Option.any_eq_true _ _).1 hc
-    have e : d.thread = t := by simpa using e
-    subst e
-    subst hm
-    refine ⟨(ledgerAfter_append h.steps).trans ?_, ?_⟩
-    · rw [← hst, hd, h.refs]
+  have off : s'.dispatch.any (·.thread == t) = false → m = l →
+      s''.dispatch = s'.dispatch ∧ LedgerRun s s'' m now := fun e e' => by
+    have hf : s'.dispatch.toList.filter (·.thread == t) = [] := by
+      cases hd : s'.dispatch with
+      | none => rfl
+      | some d => simpa [hd] using e
+    rw [hf] at hst
+    rw [e] at hdi
+    rw [e']
+    exact ⟨hdi, h.congr (Option.some.inj hst).symm hdi ht⟩
+  cases hd : s.dispatch with
+  | none =>
+    obtain ⟨-, h'⟩ := off (by rw [h.dispatch, hd]; rfl) (by simp [hm, hd])
+    exact ⟨h'.steps, h'.dispatchAfter.trans (by simp)⟩
+  | some d =>
+    by_cases e : d.thread = t
+    · subst e
+      rw [h.dispatch, hd] at hst hdi
+      rw [hm, ledgerAfter_append h.steps, ← hst, hdi, hd, h.refs]
       simp only [hn]
       cases charges l <;> simp
-    · rw [hdi, hd]
-      cases charges l <;> simp
-  · have hf : s.dispatch.toList.filter (·.thread == t) = [] := by
-      cases e : s.dispatch with
-      | none => rfl
-      | some d =>
-        rw [e] at hc
-        simpa using hc
-    have hs' : s'.dispatch.toList.filter (·.thread == t) = [] ∧
-        s'.dispatch.any (·.thread == t) = false := by
-      rw [h.dispatch]
-      cases e : s.dispatch with
-      | none => exact ⟨rfl, rfl⟩
-      | some d =>
-        rw [e] at hc
-        have : (d.thread == t) = false := by simpa using hc
-        cases charges l <;> simp [this]
-    have hl : s''.ledger = s'.ledger := by
-      have := hr.steps
-      rw [hs'.1] at this
-      exact (Option.some.inj this).symm
-    have hd : s''.dispatch = s'.dispatch := by
-      rw [hr.dispatch, hs'.2]
-      rfl
-    rw [hf, List.map_nil, List.append_nil] at hm
-    subst hm
-    have h' := h.congr hl hd ht
-    exact ⟨h'.steps, by rw [ite_eq_right hc]; exact h'.dispatchAfter⟩
+    · obtain ⟨-, h'⟩ := off (by rw [h.dispatch, hd]; cases charges l <;> simp [e])
+        (by simp [hm, hd, e])
+      exact ⟨h'.steps, h'.dispatchAfter.trans (by simp [e])⟩
 
 /-! ## Success -/
 
@@ -476,18 +437,16 @@ theorem live_thread (h : Synced s) (ho : s.occupied .thread t = true) :
 private theorem occupied_of_source (h : Synced s)
     (hj : (s.ledger.state.recordAt t).source ≠ none) : s.occupied .thread t = true := by
   have hl : t < s.ledger.slots := Nat.lt_of_lt_of_eq (sameTable_source_lt hj) h.ledger.1.1.2
-  cases ha : s.ledger.allocatedAt t with
-  | false =>
-    rw [(h.ledger.2.2.1 t hl ha).1] at hj
-    exact absurd rfl hj
-  | true =>
-    have e := (threadPoolsAgree h.pools).2.2 t
-    change s.ledger.state.table.slot? .thread t = s.table.slot? .thread t at e
-    rw [BudgetLedger.Composed.allocatedAt, e] at ha
-    unfold State.occupied State.ownerAt
-    cases hs : s.table.slot? .thread t with
-    | none => rw [hs] at ha; exact ha
-    | some x => rw [hs] at ha; exact ha
+  have ha : s.ledger.allocatedAt t = true := (Bool.not_eq_false _).mp fun e =>
+    hj (by rw [(h.ledger.2.2.1 t hl e).1]; rfl)
+  rw [BudgetLedger.Composed.allocatedAt, show s.ledger.state.table.slot? .thread t =
+    s.table.slot? .thread t from (threadPoolsAgree h.pools).2.2 t] at ha
+  unfold State.occupied State.ownerAt
+  cases hs : s.table.slot? .thread t <;> rw [hs] at ha <;> exact ha
+
+private theorem resolve_of_table {u u' : BudgetLedger.State} (h : u.table = u'.table)
+    (r : ObjectRef) : u.resolve r = u'.resolve r := by
+  simp only [BudgetLedger.State.resolve, h]
 
 private theorem fold_succeeds {F : BudgetLedger.State → Nat →
       Except BudgetLedger.Error BudgetLedger.State} {T : ObjectTable} {L : List Nat}
@@ -518,72 +477,49 @@ private theorem finish_succeeds (h : Synced s)
   refine exists_bind (fold_succeeds (T := s.ledger.state.table) (fun u j hu hj => ?_) _ rfl)
     fun _ => ⟨_, rfl⟩
   have hl := live_thread h (occupied_of_source h (hch j hj).1)
-  have hres : u.resolve (s.threadRef j) = .ok (s.threadRef j).slot.toNat := by
-    unfold Live at hl
-    unfold BudgetLedger.State.resolve at hl ⊢
-    rw [hu]
-    exact hl
+  have hres := (resolve_of_table hu (s.threadRef j)).trans hl
   have e : (if j = v then s.threadRef v else BudgetLedger.threadRef u.table j) = s.threadRef j := by
-    split
-    · rename_i e
-      rw [e]
-    · have := threadRef_of_resolve hl
-      rw [hslot j hj] at this
-      rw [hu, this]
+    have := threadRef_of_resolve hl
+    rw [hslot j hj] at this
+    split <;> simp_all
   rw [e]
   simp only [BudgetLedger.State.withdraw, hres, bind, Except.bind]
-  cases (u.recordAt (s.threadRef j).slot.toNat).source with
-  | none => exact ⟨_, rfl, hu⟩
-  | some _ => exact ⟨_, rfl, hu⟩
+  cases (u.recordAt (s.threadRef j).slot.toNat).source <;> exact ⟨_, rfl, hu⟩
 
-private theorem charge_succeeds {i : Ipc.State} {d : Ipc.Dispatch}
-    (h1 : Live i.ledger (i.threadRef d.thread)) (h2 : Live i.ledger d.owner) (now : UInt64) :
-    ∃ i', i.charge d now = .ok i' := by
-  simp only [Ipc.State.charge, Ipc.State.withLedger, charge_eq h1 h2]
+private theorem charge_succeeds (h : Synced s) {c : BudgetLedger.Composed} {d : Ipc.Dispatch}
+    (hc : c.state.table = s.ledger.state.table) (hd : s.dispatch = some d)
+    (ht : s.occupied .thread d.thread = true) (now : UInt64) :
+    ∃ i, ({ s.ipc with ledger := c } : Ipc.State).charge d now = .ok i := by
+  have ho := h.owned
+  rw [State.DispatchOwned, hd] at ho
+  have e : c.account (.charge (({ s.ipc with ledger := c } : Ipc.State).threadRef d.thread) d.owner
+      d.since now) = _ := charge_eq ((resolve_of_table hc _).trans (live_thread h ht))
+    ((resolve_of_table hc _).trans ((live_iff h.pools).2 ho)) d.since now
+  simp only [Ipc.State.charge, Ipc.State.withLedger, e]
   exact ⟨_, rfl⟩
 
 /-- From a state that is `Synced` the withdrawal from any thread slot succeeds. -/
 theorem withdrawChain_succeeds (h : Synced s) (v : Nat) (now : UInt64) :
     ∃ i, s.ipc.withdrawChain v now = .ok i := by
-  unfold Ipc.State.withdrawChain
-  split
-  · rename_i last hl
-    have hl := List.mem_of_getLast? hl
-    unfold Ipc.State.chainOf at hl
-    split at hl
-    · rename_i hr
-      have hr : s.ledger.lentTo.any (· == some v) = true := hr
-      obtain ⟨c, hc⟩ := finish_succeeds h hr
-      have hc' : s.ipc.withLedger (fun l => l.finish (s.ipc.threadRef v)) =
-          .ok { s.ipc with ledger := c } := by
-        have hf : s.ipc.ledger.finish (s.ipc.threadRef v) = .ok c := hc
-        simp only [Ipc.State.withLedger, hf]
-      have hlive : ∀ r, Live s.ledger r → Live c r := fun r hr => by
-        unfold Live at hr ⊢
-        unfold BudgetLedger.State.resolve at hr ⊢
-        rw [(ledgerFinish_ok hc).2.2.2.2.1]
-        exact hr
-      rw [hc']
-      change ∃ i, ({ s.ipc with ledger := c } : Ipc.State).requeue last now = .ok i
-      unfold Ipc.State.requeue
+  unfold Ipc.State.withdrawChain Ipc.State.chainOf
+  by_cases hr : s.ipc.holdsLoan v = true
+  · obtain ⟨c, hc⟩ := finish_succeeds h hr
+    have hf : s.ipc.ledger.finish (s.ipc.threadRef v) = .ok c := hc
+    simp only [hr, ↓reduceIte, Ipc.State.withLedger, hf, bind, Except.bind]
+    split
+    · rename_i last hl
+      rw [requeue_eq rfl]
       split
       · rename_i d hd
-        split
-        · rename_i hj
-          simp only [Bool.and_eq_true, beq_iff_eq] at hj
-          have ho : s.dispatch.all (fun d => Waits.isOk (s.table.resolve d.owner .thread)) = true :=
-            h.owned
-          rw [show s.dispatch = some d from hd] at ho
-          have hoc := occupied_of_source h ((borrower (booked_of_synced h) hr).2 last hl).1
-          obtain ⟨i', hi⟩ := charge_succeeds (i := { s.ipc with ledger := c }) (d := d)
-            (hlive _ (by rw [hj.1]; exact live_thread h hoc))
-              (hlive _ ((live_iff h.pools).2 ho)) now
-          rw [hi]
-          exact ⟨_, rfl⟩
-        · exact ⟨_, rfl⟩
+        obtain ⟨hd, e⟩ := Option.filter_eq_some_iff.1 hd
+        simp only [Bool.and_eq_true, beq_iff_eq] at e
+        obtain ⟨i, hi⟩ := charge_succeeds h (ledgerFinish_ok hc).2.2.2.2.1 hd (occupied_of_source h
+          ((borrower (booked_of_synced h) hr).2 _ (e.1 ▸ List.mem_of_getLast? hl)).1) now
+        rw [hi]
+        exact ⟨_, rfl⟩
       · exact ⟨_, rfl⟩
-    · exact absurd hl (by simp)
-  · exact ⟨_, rfl⟩
+    · exact ⟨_, rfl⟩
+  · exact ⟨s.ipc, by rw [ite_eq_right hr]; rfl⟩
 
 /-- From a state that is `Synced` the removal of a thread succeeds. -/
 theorem remove_succeeds (h : Synced s) (ht : s.occupied .thread t = true) (now : UInt64) :
@@ -592,18 +528,14 @@ theorem remove_succeeds (h : Synced s) (ht : s.occupied .thread t = true) (now :
     unfold Ipc.State.block
     split
     · rename_i d hd
-      have ho : s.dispatch.all (fun d => Waits.isOk (s.table.resolve d.owner .thread)) = true :=
-        h.owned
-      rw [show s.dispatch = some d from hd] at ho
       split
       · rename_i e
-        obtain ⟨i, hi⟩ := charge_succeeds (i := s.ipc) (d := d)
-          (by rw [beq_iff_eq.1 e]; exact live_thread h ht) ((live_iff h.pools).2 ho) now
-        rw [hi]
+        obtain ⟨i, hi⟩ := charge_succeeds h (c := s.ledger) rfl hd (beq_iff_eq.1 e ▸ ht) now
+        rw [show s.ipc.charge d now = .ok i from hi]
         exact ⟨_, rfl⟩
       · exact ⟨_, rfl⟩
     · exact ⟨_, rfl⟩
   obtain ⟨i, hi⟩ := hb
-  exact ⟨_, by unfold State.remove; rw [hi]⟩
+  exact ⟨_, by rw [State.remove, hi]⟩
 
 end Krepi.Proofs.Lifecycle.LedgerLemmas
