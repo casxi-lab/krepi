@@ -1,6 +1,8 @@
 module
 
 public import Krepi.SpecProperties.Lifecycle.Invariants
+import Krepi.Proofs.Lifecycle.BootLemmas
+import Krepi.Proofs.Lifecycle.InitLemmas
 import Krepi.Proofs.Lifecycle.LeaveLemmas
 import Krepi.Proofs.Lifecycle.ReleaseLemmas
 import Mathlib.Util.CountHeartbeats
@@ -30,104 +32,104 @@ namespace Krepi.Proofs.Lifecycle.Invariants
 open Krepi.SpecProperties.Lifecycle
 
 /-- Proves `BootWellFormed`. -/
-public theorem bootWellFormed : BootWellFormed := by
-  sorry
+public theorem bootWellFormed : BootWellFormed := fun _ h =>
+  (BootLemmas.boot_holds h).1
 
 /-- Proves `BootReasonMatches`. -/
-public theorem bootReasonMatches : BootReasonMatches := by
-  sorry
+public theorem bootReasonMatches : BootReasonMatches := fun _ h =>
+  (BootLemmas.boot_holds h).2.1
 
 /-- Proves `BootWatchesDistinct`. -/
-public theorem bootWatchesDistinct : BootWatchesDistinct := by
-  sorry
+public theorem bootWatchesDistinct : BootWatchesDistinct := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.1
 
 /-- Proves `BootChildrenLinked`. -/
-public theorem bootChildrenLinked : BootChildrenLinked := by
-  sorry
+public theorem bootChildrenLinked : BootChildrenLinked := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.2.1
 
 /-- Proves `BootOwnersAcyclic`. -/
-public theorem bootOwnersAcyclic : BootOwnersAcyclic := by
-  sorry
+public theorem bootOwnersAcyclic : BootOwnersAcyclic := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.2.2.1
 
 /-- Proves `BootThreadsRemoved`. -/
-public theorem bootThreadsRemoved : BootThreadsRemoved := by
-  sorry
+public theorem bootThreadsRemoved : BootThreadsRemoved := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.2.2.2.1
 
 /-- Proves `BootSwept`. -/
-public theorem bootSwept : BootSwept := by
-  sorry
+public theorem bootSwept : BootSwept := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.2.2.2.2.1
 
 /-- Proves `BootRootAlive`. -/
-public theorem bootRootAlive : BootRootAlive := by
-  sorry
+public theorem bootRootAlive : BootRootAlive := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.2.2.2.2.2.1
 
 /-- Proves `BootSpacesMatch`. -/
-public theorem bootSpacesMatch : BootSpacesMatch := by
-  sorry
+public theorem bootSpacesMatch : BootSpacesMatch := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `BootPlansSettled`. -/
-public theorem bootPlansSettled : BootPlansSettled := by
-  sorry
+public theorem bootPlansSettled : BootPlansSettled := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `BootThreadsPaired`. -/
-public theorem bootThreadsPaired : BootThreadsPaired := by
-  sorry
+public theorem bootThreadsPaired : BootThreadsPaired := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `BootLayersHold`. -/
-public theorem bootLayersHold : BootLayersHold := by
-  sorry
+public theorem bootLayersHold : BootLayersHold := fun _ h =>
+  (BootLemmas.boot_holds h).2.2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `BootPartsHold`. -/
 public theorem bootPartsHold : BootPartsHold := by
   sorry
 
 /-- Proves `InitWellFormed`. -/
-public theorem initWellFormed : InitWellFormed := by
-  sorry
+public theorem initWellFormed : InitWellFormed := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).1
 
 /-- Proves `InitReasonMatches`. -/
-public theorem initReasonMatches : InitReasonMatches := by
-  sorry
+public theorem initReasonMatches : InitReasonMatches := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.1
 
 /-- Proves `InitWatchesDistinct`. -/
-public theorem initWatchesDistinct : InitWatchesDistinct := by
-  sorry
+public theorem initWatchesDistinct : InitWatchesDistinct := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.1
 
 /-- Proves `InitChildrenLinked`. -/
-public theorem initChildrenLinked : InitChildrenLinked := by
-  sorry
+public theorem initChildrenLinked : InitChildrenLinked := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.2.1
 
 /-- Proves `InitOwnersAcyclic`. -/
-public theorem initOwnersAcyclic : InitOwnersAcyclic := by
-  sorry
+public theorem initOwnersAcyclic : InitOwnersAcyclic := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.2.2.1
 
 /-- Proves `InitThreadsRemoved`. -/
-public theorem initThreadsRemoved : InitThreadsRemoved := by
-  sorry
+public theorem initThreadsRemoved : InitThreadsRemoved := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.2.2.2.1
 
 /-- Proves `InitSwept`. -/
-public theorem initSwept : InitSwept := by
-  sorry
+public theorem initSwept : InitSwept := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.2.2.2.2.1
 
 /-- Proves `InitRootAlive`. -/
-public theorem initRootAlive : InitRootAlive := by
-  sorry
+public theorem initRootAlive : InitRootAlive := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.2.2.2.2.2.1
 
 /-- Proves `InitSpacesMatch`. -/
-public theorem initSpacesMatch : InitSpacesMatch := by
-  sorry
+public theorem initSpacesMatch : InitSpacesMatch := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.2.2.2.2.2.2.1
 
 /-- Proves `InitPlansSettled`. -/
-public theorem initPlansSettled : InitPlansSettled := by
-  sorry
+public theorem initPlansSettled : InitPlansSettled := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `InitThreadsPaired`. -/
-public theorem initThreadsPaired : InitThreadsPaired := by
-  sorry
+public theorem initThreadsPaired : InitThreadsPaired := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.2.2.2.2.2.2.2.2.1
 
 /-- Proves `InitLayersHold`. -/
-public theorem initLayersHold : InitLayersHold := by
-  sorry
+public theorem initLayersHold : InitLayersHold := fun _ _ hs h =>
+  (InitLemmas.init_holds hs h).2.2.2.2.2.2.2.2.2.2.2
 
 /-- Proves `ExitWellFormed`. -/
 public theorem exitWellFormed : ExitWellFormed := fun _ _ hs hp h =>

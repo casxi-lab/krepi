@@ -8958,73 +8958,73 @@
       "name": "Krepi.SpecProperties.Lifecycle.BootWellFormed",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootWellFormed",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootReasonMatches",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootReasonMatches",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootWatchesDistinct",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootWatchesDistinct",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootChildrenLinked",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootChildrenLinked",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootOwnersAcyclic",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootOwnersAcyclic",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootThreadsRemoved",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootThreadsRemoved",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootSwept",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootSwept",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootRootAlive",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootRootAlive",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootSpacesMatch",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootSpacesMatch",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootPlansSettled",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootPlansSettled",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootThreadsPaired",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootThreadsPaired",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootLayersHold",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.bootLayersHold",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootPartsHold",
@@ -9036,73 +9036,73 @@
       "name": "Krepi.SpecProperties.Lifecycle.InitWellFormed",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initWellFormed",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitReasonMatches",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initReasonMatches",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitWatchesDistinct",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initWatchesDistinct",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitChildrenLinked",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initChildrenLinked",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitOwnersAcyclic",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initOwnersAcyclic",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitThreadsRemoved",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initThreadsRemoved",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitSwept",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initSwept",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitRootAlive",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initRootAlive",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitSpacesMatch",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initSpacesMatch",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitPlansSettled",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initPlansSettled",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitThreadsPaired",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initThreadsPaired",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.InitLayersHold",
       "theorem": "Krepi.Proofs.Lifecycle.Invariants.initLayersHold",
       "module": "Krepi.Proofs.Lifecycle.Invariants",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.ExitWellFormed",
@@ -9702,7 +9702,7 @@
       "name": "Krepi.SpecProperties.Lifecycle.ReapAtDead",
       "theorem": "Krepi.Proofs.Lifecycle.Properties.reapAtDead",
       "module": "Krepi.Proofs.Lifecycle.Properties",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.DestructionCompletes",

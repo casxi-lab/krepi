@@ -1,6 +1,8 @@
 module
 
 public import Krepi.SpecProperties.Lifecycle.Properties
+import Krepi.Proofs.Lifecycle.ReapStatementLemmas
+import Krepi.Proofs.Lifecycle.RowLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -34,8 +36,8 @@ public theorem deathSignalledOnce : DeathSignalledOnce := by
   sorry
 
 /-- Proves `ReapAtDead`. -/
-public theorem reapAtDead : ReapAtDead := by
-  sorry
+public theorem reapAtDead : ReapAtDead :=
+  ReapStatementLemmas.reap_atDead fun s c h _ => RowLemmas.lookup_iff_rows s c h
 
 /-- Proves `DestructionCompletes`. -/
 public theorem destructionCompletes : DestructionCompletes := by
