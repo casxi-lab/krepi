@@ -26,90 +26,112 @@ open Krepi.SpecTests.Lifecycle
 
 /-- Proves `CausesAccepted`. -/
 public theorem causesAccepted : CausesAccepted := by
-  sorry
+  unfold CausesAccepted
+  decide +kernel
 
 /-- Proves `CausesRejected`. -/
 public theorem causesRejected : CausesRejected := by
-  sorry
+  unfold CausesRejected
+  decide +kernel
 
 /-- Proves `ExitsAccepted`. -/
 public theorem exitsAccepted : ExitsAccepted := by
-  sorry
+  unfold ExitsAccepted
+  decide +kernel
 
 /-- Proves `ExitsRejected`. -/
 public theorem exitsRejected : ExitsRejected := by
-  sorry
+  unfold ExitsRejected
+  decide +kernel
 
 /-- Proves `FaultsAccepted`. -/
 public theorem faultsAccepted : FaultsAccepted := by
-  sorry
+  unfold FaultsAccepted
+  decide +kernel
 
 /-- Proves `FaultsRejected`. -/
 public theorem faultsRejected : FaultsRejected := by
-  sorry
+  unfold FaultsRejected
+  decide +kernel
 
 /-- Proves `KillsAccepted`. -/
 public theorem killsAccepted : KillsAccepted := by
-  sorry
+  unfold KillsAccepted
+  decide +kernel
 
 /-- Proves `KillsRejected`. -/
 public theorem killsRejected : KillsRejected := by
-  sorry
+  unfold KillsRejected
+  decide +kernel
 
 /-- Proves `DestructionAccepted`. -/
 public theorem destructionAccepted : DestructionAccepted := by
-  sorry
+  unfold DestructionAccepted
+  decide +kernel
 
 /-- Proves `DestructionRejected`. -/
 public theorem destructionRejected : DestructionRejected := by
-  sorry
+  unfold DestructionRejected
+  decide +kernel
 
 /-- Proves `ChildrenAccepted`. -/
 public theorem childrenAccepted : ChildrenAccepted := by
-  sorry
+  unfold ChildrenAccepted
+  decide +kernel
 
 /-- Proves `ChildrenRejected`. -/
 public theorem childrenRejected : ChildrenRejected := by
-  sorry
+  unfold ChildrenRejected
+  decide +kernel
 
 /-- Proves `ReapsAccepted`. -/
 public theorem reapsAccepted : ReapsAccepted := by
-  sorry
+  unfold ReapsAccepted
+  decide +kernel
 
 /-- Proves `ReapsRejected`. -/
 public theorem reapsRejected : ReapsRejected := by
-  sorry
+  unfold ReapsRejected
+  decide +kernel
 
 /-- Proves `QueriesAccepted`. -/
 public theorem queriesAccepted : QueriesAccepted := by
-  sorry
+  unfold QueriesAccepted
+  decide +kernel
 
 /-- Proves `QueriesRejected`. -/
 public theorem queriesRejected : QueriesRejected := by
-  sorry
+  unfold QueriesRejected
+  decide +kernel
 
 /-- Proves `WatchesAccepted`. -/
 public theorem watchesAccepted : WatchesAccepted := by
-  sorry
+  unfold WatchesAccepted
+  decide +kernel
 
 /-- Proves `WatchesRejected`. -/
 public theorem watchesRejected : WatchesRejected := by
-  sorry
+  unfold WatchesRejected
+  decide +kernel
 
 /-- Proves `RootAccepted`. -/
 public theorem rootAccepted : RootAccepted := by
-  sorry
+  unfold RootAccepted
+  decide +kernel
 
 /-- Proves `RootRejected`. -/
 public theorem rootRejected : RootRejected := by
-  sorry
+  unfold RootRejected
+  decide +kernel
 
 /-- Proves `RefusalsAccepted`. -/
 public theorem refusalsAccepted : RefusalsAccepted := by
-  sorry
+  unfold RefusalsAccepted
+  decide +kernel
 
 /-- Proves `RefusalsRejected`. -/
 public theorem refusalsRejected : RefusalsRejected := by
-  sorry
+  unfold RefusalsRejected
+  decide +kernel
 
 end Krepi.Proofs.Lifecycle.Stp
