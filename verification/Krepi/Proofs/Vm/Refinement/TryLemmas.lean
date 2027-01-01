@@ -77,6 +77,11 @@ theorem slice_update_eq (v : Slice α) (i : Usize) (x : α) (h : i.val < v.val.l
     Slice.update v i x = ok (v.set i x) :=
   eq_ok_of_spec (Slice.update_spec v i x h)
 
+/-- The offset of an address in its page. -/
+theorem and_4095 (a : U64) : (a &&& 4095#u64).val = a.val % 4096 := by
+  rw [UScalar.val_and]
+  exact Nat.and_two_pow_sub_one_eq_mod a.val 12
+
 end Returns
 
 /-! ## The constants -/
@@ -111,6 +116,18 @@ theorem none_val : vm.pool.NONE.val = NO_FRAME := by
   rw [vm.pool.NONE]; rfl
 theorem tables_per_space_eq : address_space.TABLES_PER_SPACE = 32#u64 := by
   rw [address_space.TABLES_PER_SPACE]
+theorem write_set_capacity_eq : objects.WRITE_SET_CAPACITY = 64#usize := by
+  rw [objects.WRITE_SET_CAPACITY]
+theorem table_keys_eq : vm.regions.TABLE_KEYS = ok 257#u64 := by
+  have cast : UScalar.cast .U64 256#usize = 256#u64 :=
+    UScalar.eq_of_val_eq (by rw [UScalar.cast_val_eq]; rfl)
+  rw [vm.regions.TABLE_KEYS, max_regions_eq]
+  simp only [lift, bind_ok, cast]
+  obtain ⟨n, e, v⟩ := spec_iff.mp (U64.add_spec (x := 256#u64) (y := 1#u64) (by scalar_tac))
+  rw [e]
+  exact congrArg ok (UScalar.eq_of_val_eq v)
+theorem head_val : vm.operations.HEAD.val = [0#u32, 0#u32, 0#u32, 0#u32] := by
+  rw [vm.operations.HEAD, no_row_eq]; rfl
 /-- The point of every entry of the kernel is not armed. -/
 theorem none_armed : objects.FaultPoint.NONE.armed = false := by rw [objects.FaultPoint.NONE]
 
@@ -142,6 +159,24 @@ theorem inPlace_seq (h : InPlace t f) (k : InPlace u g) :
   simp only [handed]
   rw [h, k x]
 
+/-- That of two functions in a row whose last step gives the whole table on. -/
+theorem inPlace_then (h : InPlace t f) (k : InPlace u g) :
+    InPlace t fun x => f (handed u g x) := fun x => by
+  simp only [handed]
+  rw [h, k x]
+
+/-- That of a function that takes the six slices of the table apart. -/
+theorem inPlace_fields (h : InPlace t f) (u : objects.ObjectTable) : InPlace t fun x =>
+    let y := f { x with
+      capacities := u.capacities, first := u.first, directory := u.directory,
+      counts := u.counts, kernel := u.kernel }
+    { t with
+      processes := y.processes, threads := y.threads, endpoints := y.endpoints,
+      notifications := y.notifications, device_grants := y.device_grants,
+      capability_tables := y.capability_tables } := fun x => by
+  simp only
+  rw [h]
+
 end Borrow
 
 /-! ## The page pool that an entry borrows -/
@@ -162,6 +197,11 @@ theorem poolInPlace_seq (h : PoolInPlace p q f) (k : PoolInPlace q r g) :
     PoolInPlace p r fun x =>
       { p with metadata := (f { q with metadata := (g x).metadata }).metadata } :=
   ⟨k.1.trans h.1, fun x => by simp only [h.2, k.2]⟩
+
+/-- A function that is given the words of a pool in the record of another one. -/
+theorem poolInPlace_given (h : PoolInPlace p q f) (r : vm.Pool) :
+    PoolInPlace p q fun x => f { r with metadata := x.metadata } :=
+  ⟨h.1, fun x => by simp only [h.2]⟩
 
 end PoolBorrow
 
