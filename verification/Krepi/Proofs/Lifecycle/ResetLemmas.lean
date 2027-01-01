@@ -8,7 +8,7 @@ import Krepi.Proofs.Vm.OtherLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# Lifecycle: the phases 6 to 8 of a destruction
+# Lifecycle: the phases 6 and 8 of a destruction
 
 - `late_holds`: a step of 6a to 6d keeps the twelve invariants; `dead_holds`: so does phase 8, and
   nine of them without the premise on the IPC and waits components.

@@ -22,14 +22,16 @@ of the root; that each of the eight entries that write the state keeps each
 of the twelve; that the steps of the other components keep eleven of them;
 and that all of them hold of every reachable state.
 
-Every theorem here is proved, from the `*_holds` lemma of each entry, which
-gives the twelve at once, `BootLemmas` and `InitLemmas` for the boot and the
-creation, `OtherLemmas` for the steps of the other components and
-`ReachableLemmas` for the reachable states. No proof module imports this one;
-lemmas that several proof modules share are in modules of their own that hold
-no registered theorem. Mathlib is imported so that the gate counts the
-heartbeats of each theorem. No feature document covers the component, so the
-theorems name no feature ID.
+Every theorem here is proved, from the `*_holds` lemma of each entry. Those of
+`init`, `acknowledge` and `reap` give the twelve at once; those of `exit`,
+`fault`, `kill`, `destroy_step` and `watch` give nine of them, and all twelve
+from a state that satisfies `State.PartsHold`. `BootLemmas` and
+`BootPartsLemmas` are for the boot, `OtherLemmas` for the steps of the other
+components and `ReachableLemmas` for the reachable states. No proof module
+imports this one; lemmas that several proof modules share are in modules of
+their own that hold no registered theorem. Mathlib is imported so that the
+gate counts the heartbeats of each theorem. No feature document covers the
+component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Lifecycle.Invariants

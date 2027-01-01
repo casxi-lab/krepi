@@ -22,7 +22,7 @@ entry (`exit_errors`, `fault_errors`, `kill_errors`, `destroyStep_follows`, `wat
 `acknowledge_follows`, `reap_follows`, `query_follows`), and together in `errorsAsListed_of`.
 
 - `PhasesSucceed`: the steps of the phases 2 to 5 of a destruction succeed. `destroyStep_follows`,
-  `kill_errors` and `errorsAsListed_of` take it as a premise, and nothing else is left open.
+  `kill_errors` and `errorsAsListed_of` take it as a premise.
 - `drains_total`: the steps of the phases 2 to 4 succeed, from the invariants and
   `State.PartsHold`; so `phasesSucceed_of` gives `PhasesSucceed` from phase 5 alone.
 - `destroyStep_eq`: a step of a destruction with no plan in flight succeeds under that premise, and

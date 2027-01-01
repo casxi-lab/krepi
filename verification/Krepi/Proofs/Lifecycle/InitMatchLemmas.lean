@@ -305,7 +305,7 @@ theorem boot_matches {t : ObjectTable} {tables : List (List Capabilities.Entry)}
 
 /-! ## `is_alive` -/
 
-/-- **`IsAliveMatchesCreation`**, which needs the abstraction alone. -/
+/-- **`IsAliveMatchesCreation`**, which needs no invariant. -/
 theorem isAlive_matches (hc : Abstracts c s) (ht : c.table = s.table) :
     (∀ p : ObjectRef, s.isAlive p = c.isAlive p) ∧
       ∀ t < s.table.capacity .thread, c.threadAlive (s.threadRef t) = s.schedulable t := by

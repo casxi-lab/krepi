@@ -49,7 +49,8 @@ variable {s s' : State} {now : UInt64} {c t : Nat} {j : Ipc.State} {w : Waits.St
 
 /-! ## The ledger and the dispatch, from any state -/
 
-/-- The delivered calls that a step ends read the reply records of the two states alone. -/
+/-- The delivered calls that a step ends read the reply records of the two states and the capacity
+of the thread pool. -/
 theorem endedCalls_congr {u u' : State} (hc : u.table.capacity .thread = s.table.capacity .thread)
     (h : ∀ x, (u.ipc.replyAt x).call = (s.ipc.replyAt x).call)
     (h' : ∀ x, (u'.ipc.replyAt x).call = (s'.ipc.replyAt x).call) :

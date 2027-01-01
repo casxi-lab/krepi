@@ -18,7 +18,8 @@ capabilities, and writes the progress (`nextOf`).
 - `table_run`: such a step is one `TableRun`, whatever holds of the waits.
 - `TableRun.parts` and `TableRun.runs`: what its fold over threads does, from a state that satisfies
   `State.PartsHold`.
-- `table_idle`: the thread of a process past phase 3 serves no call and runs on its own context.
+- `table_idle`: from a state that satisfies `State.PartsHold` the thread of a process past phase 3
+  serves no call and runs on its own context.
 - `table_holds` and `table_total`: the step keeps the invariants (`Keeps`), and it succeeds.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.

@@ -17,7 +17,8 @@ import Mathlib.Util.CountHeartbeats
 
 - `Acts.trans`, `acts_of_sheds` and `fades_of_sheds` give the two relations for a step of several
   writes and for one that writes no thread, no wait, no ledger and no dispatch;
-- `Acts.nine` gives the nine invariants that read no wait, each from what the step does to slot `i`;
+- `Acts.nine` gives the nine invariants that read no wait, from what the step does to slot `i`; two
+  of them, `SpacesMatch` and `LayersHold`, it takes as they are after the step;
 - `Acts.wellFormed`, `Acts.threadsRemoved` and `Acts.swept` give the other three. `Fades.sweptAt`
   is the last for one process: what a scan newly passes is `scanGone`, and everything else fades.
 
@@ -90,7 +91,7 @@ theorem acts_of_sheds (h : Sheds s.table s'.table) (hh : s'.homes = s.homes)
       staged := hs
       rises := Sheds.rises h .notification }
 
-/-- A process that no step makes alive was alive before it. -/
+/-- When a step makes no record alive, a process that is alive after it was alive before it. -/
 theorem alive_of (hl : s'.live = s.live)
     (h : ∀ j, (s'.recordAt j).state = .alive → (s.recordAt j).state = .alive) {p : ObjectRef}
     (ha : s'.alive p = true) : s.alive p = true := by
@@ -419,7 +420,8 @@ theorem childless (hl : s.ChildrenLinked) (ho : s.occupied .process i = true)
 
 /-- **What a destruction has passed is still gone, for the process of one slot.** The step gives
 what its scan newly passes, and what the stages from 6a, from 6d and of a dead process ask for once
-they are reached; the usages of a dead process follow from the layers after the step. -/
+they are reached; the usages of a dead process follow from the layers after the step. That the root
+is alive, the children are linked, the plans are settled and the layers hold after it is given. -/
 theorem Fades.sweptAt (h : Fades s s') (hs : s.scansSwept i)
     (ho : s.occupied .process i = true) (root : s'.RootAlive) (linked : s'.ChildrenLinked)
     (plans : s'.PlansSettled) (layers : s'.LayersHold)
@@ -455,7 +457,8 @@ theorem Fades.sweptAt (h : Fades s s') (hs : s.scansSwept i)
     exact d2 t hm
 
 /-- **What every destruction has passed is still gone** when it is for slot `i`, and when the step
-leaves the address spaces and the chains of the others. -/
+leaves the address spaces and the chains of the others. The invariants after the step that
+`Fades.sweptAt` takes are given here too. -/
 theorem Acts.swept (h : Acts s s' i) (hf : Fades s s') (hs : s.Swept) (root : s'.RootAlive)
     (linked : s'.ChildrenLinked) (plans : s'.PlansSettled) (layers : s'.LayersHold)
     (views : ∀ p k, (s.caps.state.view p k).filled = false →
@@ -504,7 +507,9 @@ theorem plansAt (hs : s.PlansSettled) (ho : s.occupied .process i = true)
 
 /-- **The twelve invariants after a step from sub-step 6a on** of the dying process of slot `i`,
 which writes the address spaces, the pages and the counts of pages, in `u`, and then the progress
-`p` after `q`, and which releases nothing. -/
+`p` after `q`, and which releases nothing. That the layers below hold of `u` is given (`layers`),
+and so is the match of the address spaces when the step changes an ASID or an address space
+(`spaces`). -/
 theorem holds_of_late {u : State} {q p : Progress} (hs : s.Holds)
     (ho : s.occupied .process i = true) (hq : (s.recordAt i).progress = some q)
     (hq6 : 6 ≤ q.stage) (hp6 : 6 ≤ p.stage)

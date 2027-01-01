@@ -58,7 +58,7 @@ structure Passes (s : State) (q : ObjectRef) (h : UInt64) (x : Entry) : Prop whe
   ancestors : s.caps.state.markedAncestor x.path = false
   moving : x.moving.generation = 0
 
-/-- **The rows of the lookup all fail exactly for an entry that passes.** -/
+/-- **No row of the lookup holds exactly when the handle names an entry that passes.** -/
 theorem rows_iff : firstBroken (processRows s q h 2) = none ↔ ∃ x, Passes s q h x := by
   have all : ∀ l : List (Bool × Error), firstBroken l = none ↔ ∀ r ∈ l, r.1 = false := fun l => by
     simp [firstBroken, List.find?_eq_none]
@@ -240,7 +240,7 @@ private theorem advanced_tables (hs : s.Holds) (ho : s.occupied .process w = tru
   · cases H <;> first | rfl | exact absurd rfl h5 | exact absurd h4 (by simp [Progress.stage])
 
 /-- **A step of a destruction goes on** for a caller whose process is neither the target nor one of
-its descendants. -/
+its descendants. It takes `State.PartsHold`, and no plan in flight. -/
 theorem onward_step (hs : s.Holds) (hp : s.PartsHold) (hQ : s.Quiet)
     (hn : named s .process p = true) (hd : (s.recordAt p.slot.toNat).state = .dying)
     (hq : q.slot.toNat ∉ p.slot.toNat :: descendants s p.slot.toNat)
@@ -340,7 +340,8 @@ private theorem onward_plans : ∀ (n : Nat) {s : State} {y : Step} {z : State �
 /-! ## The calls -/
 
 /-- **One call of `kill` with its plans**, by a caller that reaches the target, for a target that is
-not the root and not dead: it succeeds, the steps left are fewer, and the next call can go on. -/
+not the root and not dead: it succeeds, the steps left are fewer, and the next call can go on. It
+takes `State.PartsHold`, and no plan in flight. -/
 theorem kill_goes {c : Ipc.Party} (hs : s.Holds) (hp : s.PartsHold) (hQ : s.Quiet)
     (hr : Reaches s c.process h p) (hk : s.ownerAt .process p.slot.toNat ≠ some .kernel)
     (hq : c.process.slot.toNat ∉ p.slot.toNat :: descendants s p.slot.toNat)

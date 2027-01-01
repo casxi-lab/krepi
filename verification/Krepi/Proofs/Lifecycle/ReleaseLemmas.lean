@@ -431,8 +431,8 @@ structure Ran (s s' : State) (c : Ipc.Party) (h now : UInt64) (p : ObjectRef) (t
   holds : (requeued s c.thread now).Holds
   release : Reaped (requeued s c.thread now) s' p.slot.toNat t u c.process now
 
-/-- **`reap` succeeds exactly** when its lookup does, the caller owns the process that it gives, and
-this process is dead; and then it is a requeue and a release. -/
+/-- **`reap` succeeds** when its lookup does, the caller owns the process that it gives, and this
+process is dead; and then it is a requeue and a release. `ran_of_reap` is the converse. -/
 theorem reap_run (hs : s.Holds) (hr : s.Running c) {p : ObjectRef}
     (hp : s.lookup c.process h .reap = .ok p)
     (ho : s.ownerAt .process p.slot.toNat = some (.process c.process))

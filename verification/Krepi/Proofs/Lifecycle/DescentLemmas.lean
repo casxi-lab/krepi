@@ -76,7 +76,7 @@ theorem dying_of_progress (hm : s.ReasonMatches) (ho : s.occupied .process i = t
   simp only [Record.matched, hp, Option.isSome_some, Bool.and_eq_true, beq_iff_eq] at h
   exact h.1.1.1.2
 
-/-- That child is a process that its process owns, and one of its children. -/
+/-- The child that a descent takes is a process that its process owns, and one of its children. -/
 theorem below_child (hw : s.WellFormed) (hl : s.ChildrenLinked)
     (ho : s.occupied .process i = true) {c : Nat} (hb : s.below i = some c) :
     c < s.table.capacity .process ∧

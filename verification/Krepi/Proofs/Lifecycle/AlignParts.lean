@@ -14,12 +14,12 @@ statement, in the order of that module: the processes of the threads match
 the thread pools of both layers; and the functions of the IPC, waits and VM
 components that the entries call leave the capabilities.
 
-Every theorem here is proved, from the lemmas on the reap for the pools and
-from `PartLemmas` for the capabilities. No proof module imports this one;
-lemmas that several proof modules share are in modules of their own that hold
-no registered theorem. Mathlib is imported so that the gate counts the
-heartbeats of each theorem. No feature document covers the component, so the
-theorems name no feature ID.
+Every theorem here is proved, from `OrderLemmas` for the pools and from
+`PartLemmas` for the capabilities. No proof module imports this one; lemmas
+that several proof modules share are in modules of their own that hold no
+registered theorem. Mathlib is imported so that the gate counts the heartbeats
+of each theorem. No feature document covers the component, so the theorems
+name no feature ID.
 -/
 
 namespace Krepi.Proofs.Lifecycle.AlignParts

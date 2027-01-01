@@ -25,8 +25,9 @@ import Mathlib.Util.CountHeartbeats
 An entry runs functions of the IPC and waits components one after the other. This module says what
 a run of them leaves, and how the invariants follow.
 
-- **On any state.** `Inner s s'`: what each of these functions leaves of the state and of the
-  ledger. It holds of each of them (`inner_calls`, `inner_waits`, `inner_notify`, `inner_removed`)
+- **From a state whose ledger has its invariants (`Booked`).** `Inner s s'`: what each of these
+  functions leaves of the state and of the ledger. It holds of each of them (`inner_calls`, which
+  asks for the length of the list of threads too, `inner_waits`, `inner_notify`, `inner_removed`)
   and of one after another (`Inner.trans`). It gives `Acts` and `State.LayersHold`, and so the nine
   invariants that read no wait.
 - **From a state that is `Synced`.** `Ends.fades`, `fades_removed` and `fades_unpaused` give `Fades`
@@ -60,12 +61,12 @@ open Krepi.Proofs.Lifecycle.WaitLemmas
 
 variable {s s' s1 : State} {l : List Ending} {i k t : Nat} {now : UInt64} {wake : Bool}
 
-/-! ## The functions that an entry runs, on any state -/
+/-! ## The functions that an entry runs, without a premise on the waits -/
 
-/-- What a function of the IPC or waits component that an entry runs leaves, whatever the state: all
-but the threads, the waits, the endpoints, the notifications, the ledger and the dispatch; the
-relations of the ledger, in which loans only end; and the words of the slots without a
-notification. -/
+/-- What a function of the IPC or waits component that an entry runs leaves, from a state whose
+ledger has its invariants: these invariants (`booked`); all but the threads, the waits, the
+endpoints, the notifications, the ledger and the dispatch; the relations of the ledger, in which
+loans only end; no new current thread; and the words of the slots without a notification. -/
 structure Inner (s s' : State) : Prop where
   frame : { s' with
     ledger := s.ledger, endpoints := s.endpoints, threads := s.threads, dispatch := s.dispatch
@@ -615,7 +616,7 @@ def Nine (s : State) : Prop :=
 from a state that satisfies `State.PartsHold`. -/
 def Keeps (s s' : State) : Prop := Nine s' ∧ (s.PartsHold → s'.Holds)
 
-/-- No change keeps the twelve. -/
+/-- The state itself, without a step, is kept. -/
 theorem Keeps.same (h : s.Holds) : Keeps s s :=
   have ⟨_, h2, h3, h4, h5, _, _, h8, h9, h10, h11, h12⟩ := h
   ⟨⟨h2, h3, h4, h5, h8, h9, h10, h11, h12⟩, fun _ => h⟩

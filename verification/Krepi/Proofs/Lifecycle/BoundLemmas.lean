@@ -137,8 +137,8 @@ theorem falls_other (hs : s.Holds) (h : s.OtherStep s') (ho : s.occupied .proces
       congrArg (fun c : Objects.Capacities => c.record.capabilitySlots.toNat) K.2.2.2.2.1]
     exact (sum_map_le fun x hx => steps_le (P x (List.mem_range.1 hx)).2).1
 
-/-- **A step of another component does not make the steps left more**, while neither the process nor
-one of its descendants is alive. -/
+/-- **A step of another component does not make the steps left more**, while the process is dying
+and none of its descendants is alive. -/
 theorem other_stepsLeft (hs : s.Holds) (h : s.OtherStepSound s')
     (ho : s.occupied .process i = true) (hd : (s.recordAt i).state = .dying)
     (hn : ∀ j ∈ descendants s i, (s.recordAt j).state ≠ .alive) :

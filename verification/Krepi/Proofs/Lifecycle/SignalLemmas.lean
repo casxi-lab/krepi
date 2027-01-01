@@ -15,9 +15,9 @@ import Mathlib.Util.CountHeartbeats
 
 `death_signalled` is the statement `Krepi.SpecProperties.Lifecycle.DeathSignalledOnce`. Nothing here
 needs `State.PartsHold`. Every function that an entry runs, but a signal, keeps each word, and keeps
-`waitOf` of each thread whose wait it does not end. So a call that is not the end of a process
-signals nothing (`Quietly`). The end of a process is that of the same process without a
-registration, and then the signals of its registrations (`leave_run`).
+`waitOf` of each thread whose wait it does not end. So a call that is neither the end of a process
+nor a `watch` that comes too late signals nothing (`Quietly`). The end of a process is that of the
+same process without a registration, and then the signals of its registrations (`leave_run`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -56,8 +56,8 @@ private theorem wait_of_slots (h : s'.waits.threadAt t = s.waits.threadAt t)
   wait_of_bare (congrArg (fun x : Waits.ThreadSlot => bare x.wait) h)
     (congrArg (fun x : Ipc.ThreadSlot => x.reply.call) h')
 
-/-- From `s` to `s'` no record of a process changes, and no word but that of a notification that is
-released. -/
+/-- From `s` to `s'` no record of a process changes, no word but that of a notification that is
+released, and no notification is new. -/
 private def Silent (s s' : State) : Prop :=
   s'.processes = s.processes ∧ ∀ k, s'.occupied .notification k = true →
     s.occupied .notification k = true ∧

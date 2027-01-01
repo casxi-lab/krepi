@@ -22,12 +22,13 @@ A commit of a creation and the boot of the root both occupy a process slot and a
 object table and in the budget ledger, and then run `State.start`.
 
 - `Seated` says what the occupation does to the object table, and `Booked` what it does to the
-  ledger; both come from a success alone (`spawnCommit_seated`, `bootRoot_seated`) or from the
-  invariants of the ledger with it (`spawn_booked`, `bootRoot_booked`).
+  ledger. The first comes from a success alone for the boot (`bootRoot_seated`), and for a commit
+  from the invariants of the first capabilities with it (`spawnCommit_seated`); the second from a
+  success and the invariants of the ledger (`spawn_booked`, `bootRoot_booked`).
 - `started` is the explicit state after `State.start`, which a success gives (`start_ok`), and
   `entered_vm` keeps the invariants of the VM component by the occupation and the takes.
-- `Entered` is the whole step. `Entered.reads` says what did not move, and `Entered.layers` keeps
-  the invariants of the layers below.
+- `Entered` is the whole step. `Entered.reads` says what did not move, and `Entered.layers` puts
+  `State.LayersHold` together from the invariants of each layer after the step.
 - `commit_ok`: a commit that succeeds has made this step after the requeue of the owner.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
@@ -281,7 +282,8 @@ theorem spawnCommit_filled {c c' : Capabilities.Composed} {q : ObjectRef}
 /-! ## The ledger -/
 
 /-- The ledger `l'` is `l` with a thread of the owner `o` in the free slot `j`, and with the creator
-`u` of it: the other thread slots and creators, every loan and the other sources are as before. -/
+`u` of it: the other thread slots and creators, every loan and the other sources are as before. The
+invariants of the ledger hold of `l'`, and its root is admitted. -/
 structure Booked (l l' : BudgetLedger.Composed) (j : Nat) (o : Owner) (u : Option Nat) : Prop where
   keeps : l'.WellFormed ∧ l'.Holds
   root : l'.state.ledger.rootAdmitted = true

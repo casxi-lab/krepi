@@ -13,8 +13,8 @@ import Mathlib.Util.CountHeartbeats
 
 - `Released s s'`: endpoints and notifications are released, and their slots cleared. It fades
   (`Released.runs`).
-- `keeps_released`: inner steps, a release, inner steps and the write of the progress keep the
-  invariants, before sub-step 6b.
+- `keeps_released`: inner steps, releases, inner steps and the write of the progress keep the
+  invariants, before sub-step 6c, when the layers below hold after the releases.
 - `idle_endpoint`: no wait is left on an endpoint once `drain_step` has nothing to end.
 - `drain_run`: what a step of the phases 1 to 4 has run, one `DrainRun` for all its branches.
 - `drains_holds`: such a step keeps the invariants (`Keeps`).
@@ -115,10 +115,11 @@ theorem Released.runs (h : Released s s') : Runs s s' := by
     split <;> rfl
 
 /-- **Inner steps to `a`, releases to `b`, inner steps to `d` and the write of the progress keep the
-invariants**, in the phases 1 to 5 of the dying process of slot `i`. From a state that satisfies
-`State.PartsHold`, when both runs fade, no slot of a table is filled, every slot that the new
-cursor passes is empty of what the phase scans, and the thread serves nothing once phase 5 is
-over. -/
+invariants**, before sub-step 6c of the destruction of the process of slot `i`, when the invariants
+of the layers hold of `b`. From a state that satisfies `State.PartsHold` this takes besides that
+both runs fade, that no empty slot of a table gets filled, that every slot that the new cursor
+passes is empty of what the phase scans, and that the thread serves nothing and runs on no context
+of another once phase 5 is over. -/
 theorem keeps_released (hs : s.Holds) (ho : s.occupied .process i = true)
     (hq : (s.recordAt i).progress = some q) (h1 : Inner s a) (h : Released a b)
     (layers : b.LayersHold) (h2 : Inner b d) (stage : q.stage < 8 ∧ p.stage < 8)
@@ -299,10 +300,11 @@ theorem idle_endpoint (S : Synced s) (hI : s.ipc.InFlightHeld s.homeAt)
 /-! ## The phases 1 to 4 -/
 
 /-- What a step of the phases 1 to 4 on the process of slot `i` runs before it writes the progress
-`p`: inner steps to `a`, which end the waits `l`, and at most one release to `b`. The part `parts`
-is from a state that satisfies `State.PartsHold`: each wait that ends is one that the step may end,
-with `PeerClosed`; no wait is left on the object that it releases; and what the cursor newly passes
-is empty of what the phase scans. -/
+`p`: inner steps to `a`, which end the waits `l`, and releases to `b`; nothing in phase 1 and no
+release in phase 3. The invariants of the layers hold of `b`, and no capability table changes. The
+part `parts` is from a state that satisfies `State.PartsHold`: each wait that ends is one that the
+step may end, with `PeerClosed` unless it is on a wait set; no wait is left on an object that is
+released; and what the cursor newly passes is empty of what the phase scans. -/
 structure DrainRun (s a b : State) (i : Nat) (p : Progress) : Prop where
   inner : Inner s a
   released : Released a b

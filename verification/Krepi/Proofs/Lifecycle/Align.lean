@@ -16,10 +16,11 @@ whose type is exactly that statement, in the order of that module: each entry
 is a sequence of steps of the composed layers of the objects component and of
 the budget ledger, or none.
 
-Every theorem here is proved, from `ResetLemmas` and `ReapStatementLemmas`
-for the entries that are single steps or the reap, `DestroyProjectLemmas`
-with `TableCreditLemmas` for the steps of a destruction, and
-`LedgerProjectLemmas` for the ledger. No proof module imports this one;
+Every theorem here is proved, from `ResetLemmas` for an acknowledgement on the
+objects, `ReapStatementLemmas` for the reap on both layers,
+`DestroyProjectLemmas` with `TableCreditLemmas` for the steps of a destruction
+on the objects, and `LedgerProjectLemmas` for the other calls and for the
+ledger of an end and of a destruction. No proof module imports this one;
 lemmas that several proof modules share are in modules of their own that hold
 no registered theorem. Mathlib is imported so that the gate counts the
 heartbeats of each theorem. No feature document covers the component, so the

@@ -10,13 +10,13 @@ import Krepi.Proofs.Waits.WaitStateLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# Lifecycle: what the phases 1 to 4 and 6 to 10 of a destruction write
+# Lifecycle: what the phases 1 to 4, 6 and 8 of a destruction write
 
 - `queues_released`: the release of endpoints and notifications on which nothing waits keeps the
   components in step, and every queue as it was.
 - `waits_of_ends`: the clauses of `stepWithin` about queues and threads, from the ends of waits.
-- `drain_within` and `late_within`: a step of the phases 1 to 4, and one that writes one record or
-  one space alone, write within `stepWithin`.
+- `drain_within` and `late_within`: a step of the phases 1 to 4, and one of the phases 6 and 8,
+  write within `stepWithin`.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -188,8 +188,7 @@ theorem WaitsWithin.released (h : WaitsWithin s a i) (R : Released a b)
 
 /-! ## The write sets -/
 
-/-- `stepWithin` of a step that is not the end of phase 0 or a release of the process, from its
-clauses. -/
+/-- `stepWithin` of a step on a process that is dying, from its clauses. -/
 theorem within_of (hg : (s.recordAt i).stage ∉ [0, 11])
     (F : { s' with
       caps := s.caps, ledger := s.ledger, endpoints := s.endpoints, threads := s.threads
@@ -279,8 +278,8 @@ theorem drain_within (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process
       (congrArg State.endpoints e :), (congrArg State.notifications e :),
       (congrArg State.deadlines e :)⟩
 
-/-- **A step of the phases 6 to 10**, which writes one record, one space or one ASID, **writes
-within `stepWithin`.** -/
+/-- **A step of the phases 6 and 8**, which writes at most the record of the process, its space in
+the VM component, and its address space with the ASID, **writes within `stepWithin`.** -/
 theorem late_within (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process i = true)
     {target : Nat} {x : Step} (hq : (s.recordAt i).progress = some q) (h6 : 6 ≤ q.stage)
     (h : Advanced s target i now q s' x) : stepWithin s s' i := by

@@ -21,7 +21,8 @@ What follows from the relation `Ends` alone, whichever component ends the waits.
   the threads and the queues. The first two compare with a state `s0` whose threads are those of the
   first one, but whose capability tables may be others.
 - `aligned_all`, `kind_of_aligned`, `call_of_queue`, `receive_of_receiver`, `serving_eq`: what the
-  two wait records of a thread say of each other, and who is in the queues of an endpoint.
+  two wait records of a thread say of each other, who is in the queues of an endpoint, and that a
+  call that a thread serves is delivered.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/

@@ -110,8 +110,8 @@ theorem watch_registers (hs : s.Holds) {c : Ipc.Party} {hd hn bits : UInt64}
 
 /-! ## Phase 0: the removal before the end of the wait -/
 
-/-- `s0` is `s` with the thread of slot `t` removed and perhaps without its pause: nothing else
-differs but the ledger and the dispatch. -/
+/-- From `s` to `s0` nothing that the write set reads differs but the run state and the pause of the
+thread of slot `t`, the ledger and the dispatch, as after the removal of that thread. -/
 private structure Before (s s0 : State) (t : Nat) : Prop where
   synced : Synced s0
   frame : { s0 with

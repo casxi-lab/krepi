@@ -17,10 +17,10 @@ import Krepi.Proofs.Vm.AcknowledgeLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
-# Lifecycle: the invariants of the layers below after each kind of step
+# Lifecycle: the invariants of the layers below after the phases 2, 4, 5 and 6
 
-An entry changes the four layers below this component by steps of these layers, and each keeps
-`State.LayersHold`:
+The steps of these phases of a destruction change the objects, the capabilities and the VM component
+by steps of their layers, and each keeps `State.LayersHold`:
 
 - the release of an endpoint or a notification (`layers_release`);
 - a step of the teardown of a capability table (`layers_teardown`);
@@ -28,9 +28,11 @@ An entry changes the four layers below this component by steps of these layers, 
   acknowledgement of a frame (`layers_reset`, `layers_revoke`, `layers_acknowledge`), the last with
   a count of the objects layer (`layers_count`).
 
-The other writes of an entry change nothing that the invariants read, so these hold again by their
-definition. From them follow bounds of the capacities (`capacity_pos`, `slots_pos`) and that a
-process that owns nothing has no usage but its page tables (`usages_zero`).
+What the other steps do to these layers is not here: the steps on the budget ledger are in
+`FadesLemmas.Inner.layers` and `EntryLemmas.charged_holds`, a creation in
+`CommitLemmas.Entered.layers` and a reap in `ReleaseLemmas.release_holds`. From the invariants
+follow bounds of the capacities (`capacity_pos`, `slots_pos`) and that a process that owns nothing
+has no usage but its page tables (`usages_zero`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/

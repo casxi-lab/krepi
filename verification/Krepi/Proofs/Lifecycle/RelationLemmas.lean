@@ -8,14 +8,19 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # Lifecycle: the relations between the states inside an entry
 
-An entry of this component runs several functions of other components one after the other. Two
-relations say what such a function leaves, and one structure what the next one needs.
+An entry of this component runs several functions of other components one after the other, and
+writes the record of a process between them. Three relations say what such a step leaves, and one
+structure what the next function needs.
 
+- `Acts`: a step on one process slot writes no other record, keeps the links of that one, and leaves
+  the process and thread slots (`SameRoles`), the creators and the object table of the ledger. The
+  nine invariants that read no wait rest on it.
 - `Fades`: waits, calls, loans and owners only end, and a thread is made ready only when its process
-  is alive or a wait of it has ended. No invariant of the IPC or waits component is asked for it, so
-  the statements without a premise on these two rest on it.
+  is alive or when it was in a call or a receive before. No field asks for an invariant of the IPC
+  or waits component: `fades_of_sheds` gives it for a step that writes no thread and no wait. For
+  ends of waits `Ends.fades` gives it, between two states that are `Synced`.
 - `Ends`: the waits of a list of threads end, each with its result, and no other thread changes but
-  in its links. It holds from a state that is `Synced`.
+  in its links and in the call that it serves. It holds from a state that is `Synced`.
 - `Synced`: what the functions of the IPC and waits components need to succeed and keep, a part of
   the invariants and of `State.PartsHold` that holds again after each of them.
 
@@ -34,7 +39,8 @@ open Krepi.Proofs.Waits.WaitCoreLemmas (bare)
 
 /-! ## Process and thread slots -/
 
-/-- Process and thread slots keep their state and generation, and no home changes. -/
+/-- The capacities and the numbers of the pools are the same, process and thread slots keep their
+state and generation, and no home changes. -/
 structure SameRoles (s s' : State) : Prop where
   caps : s'.table.caps = s.table.caps
   first : s'.table.first = s.table.first
@@ -43,8 +49,10 @@ structure SameRoles (s s' : State) : Prop where
       (s.table.slot? q i).map (fun x => (x.state, x.generation))
   homes : s'.homes = s.homes
 
-/-- What a step on process slot `i` that releases no process does to the fields that the invariants
-of the records, the owners and the address spaces read. -/
+/-- What a step on process slot `i` that releases no process leaves: the process and thread slots
+and the homes; every record but that of slot `i`, and the links of that one; the creators and the
+object table of the ledger; what is staged; and the generations of the notification slots, which do
+not fall. It says nothing of the address spaces, of the ASIDs and of the VM component. -/
 structure Acts (s s' : State) (i : Nat) : Prop where
   roles : SameRoles s s'
   records : ∀ j, j ≠ i → s'.recordAt j = s.recordAt j
@@ -95,10 +103,10 @@ structure Fades (s s' : State) : Prop where
 
 /-! ## What the functions of the two components need -/
 
-/-- What the functions of the IPC and waits components that an entry runs need and keep: the
-invariants of the two components but those on the capabilities of the waits, the two wait records
-aligned, a budget to charge the dispatch to, one thread pool, the ledger, and that a thread that
-waits has a process that is alive. -/
+/-- What the functions of the IPC and waits components that an entry runs need and keep: a
+well-formed object table and lists of its sizes, the invariants of the two components but those on
+the capabilities of the waits, the two wait records aligned, a budget to charge the dispatch to, one
+thread pool, the ledger, and that a thread that waits has a process that is alive. -/
 structure Synced (s : State) : Prop where
   table : s.table.WellFormed
   sizes : s.threads.length = s.table.capacity .thread ∧

@@ -32,9 +32,10 @@ What one step of the teardown of a capability table does, before any thread is w
   (`Pruned`), and what is not live any more are the `removedEntries` (`mem_removedEntries`);
 - a write of such capabilities keeps the components in step when nothing waits on a released object
   (`synced_putCaps`, with the endpoints and notifications after it in `putCaps_objects`);
-- every entry of a pending wait is live and below no marked capability (`waitEntry_held`), so a step
-  for a process that is not alive deletes none (`teardown_survives`), releases no object that a
-  thread waits on (`teardown_releases`) and keeps the components in step (`teardown_synced`).
+- from a state that satisfies `State.PartsHold` every entry of a pending wait is live and below no
+  marked capability (`waitEntry_held`), so a step for a process that is not alive deletes none
+  (`teardown_survives`), releases no object that a thread waits on (`teardown_releases`) and keeps
+  the components in step (`teardown_synced`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -70,7 +71,7 @@ def Left (x y : Entry) : Prop :=
       (y.revocation = x.revocation ∨ y.revocation = .clear) ∨
     x.filled = true ∧ y.filled = false ∧ y.epoch = x.epoch ∧ y.kind = .process
 
-/-- The capabilities with `r` in their path. -/
+/-- The number of the capabilities with `r` in their path. -/
 def below (c : CState) (r : EntryRef) : Nat :=
   (c.tables.map (·.countP fun x => x.filled && x.path.contains r)).sum
 
@@ -965,8 +966,8 @@ theorem teardown_releases (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .pr
     simp [h] at hr
 
 /-- **The step of the table of a process that is not alive keeps the components in step**, before
-any fold over threads starts. What `unpauseHolders` takes more: the thread of a paused wait is
-schedulable, and the process of each removed entry has a thread. -/
+any fold over threads starts. What `unpauseHolders` takes besides is in `schedulable_of_paused` and
+`thread_of_live`. -/
 theorem teardown_synced (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process w = true)
     (ha : (s.recordAt w).state ≠ .alive)
     (e : s.caps.state.teardownStep (s.processRef w) n = .ok (c', v)) :

@@ -44,7 +44,8 @@ open Krepi.Proofs.Lifecycle.ReapLemmas (Gone getD_set)
 variable {s : State}
 
 /-- What a boot has run: the entry of the root `p` with its thread `h` into the state `z` without a
-process, a thread, an endpoint, a notification or a wait. -/
+process, a thread, an endpoint, a notification or a wait; and that the layers below hold after it
+(`layers`). -/
 structure FromBoot (z s : State) (p h : ObjectRef) : Prop where
   none : ∀ P, P ≠ .deviceDirectory → ∀ x, z.ownerAt P x = none
   before : ∃ t tables l config base bounds, z = State.before t tables l config base bounds ∧

@@ -14,7 +14,8 @@ import Mathlib.Util.CountHeartbeats
 /-!
 # Lifecycle: what a process held is reclaimed in order
 
-- `pages_zero`: a process without a frame and without a private page left to take uses no page.
+- `pages_zero`: a process other than the root, without a frame and without a private page left to
+  take, uses no page.
 - `Goes`, `call_goes`: what the first part of `ReclaimInOrder` says of one process over one call,
   and that every call of an entry does so.
 - `reclaim_in_order`: the whole of `ReclaimInOrder`.

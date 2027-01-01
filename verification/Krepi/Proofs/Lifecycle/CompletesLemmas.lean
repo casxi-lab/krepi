@@ -80,7 +80,8 @@ private theorem quiet_spaces (hQ : s.Quiet) (g : Stepped s u w) (hx : u.spaces =
 /-! ## A process that is alive -/
 
 /-- **The kill of a process that is alive succeeds**, for the target of a `kill` and for a child: it
-gives no plan, leaves the record of phase 0, and the steps of the process fall. -/
+gives no plan, leaves the record of phase 0, and the steps of the process fall. It takes
+`State.PartsHold`, and no plan in flight. -/
 theorem killed_steps (hs : s.Holds) (hp : s.PartsHold) (hQ : s.Quiet)
     (ho : s.occupied .process w = true) (ha : (s.recordAt w).state = .alive) (now : UInt64) :
     ∃ u x, s.killed w now false = .ok (u, x) ∧ (∀ plan, x ≠ .plan plan) ∧ u.Quiet ∧
@@ -250,7 +251,8 @@ private theorem ended_of_drain {e : Nat} (S : Synced s) (hI : s.ipc.InFlightHeld
     · exact congrArg Waits.WaitRecord.kind (E.ended _ (List.mem_singleton.2 rfl)).record
   · cases x
 
-/-- **A step of the phases 1 to 5 completes.** -/
+/-- **A step of the phases 1 to 5 completes**, from a state that satisfies `State.PartsHold` and has
+no plan in flight. -/
 private theorem early_completes (h : Site s p t w a) (hp : s.PartsHold) (hQ : s.Quiet)
     (h5 : (s.recordAt w).stage ≤ 5) (now : UInt64) : Completes s p now := by
   have hs := h.holds

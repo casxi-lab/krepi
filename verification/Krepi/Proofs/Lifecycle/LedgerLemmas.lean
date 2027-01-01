@@ -95,7 +95,8 @@ private theorem booked_of_moves (h : Booked s) {i : Ipc.State}
   ⟨hk.1, hk.2, (hm.projects h.root).2⟩
 
 /-- From `s` to `s'` the ledger takes the steps `l` at the time `now`, which only end loans, and the
-dispatch goes on, after a charge from `now` on the own context of its thread. -/
+dispatch goes on, after a charge from `now` on the own context of its thread. The ledger of `s'` has
+its invariants (`booked`), and its table, the creators and the references of the threads stay. -/
 structure LedgerRun (s s' : State) (l : List BudgetLedger.Action) (now : UInt64) : Prop where
   steps : ledgerAfter s.ledger l = some s'.ledger
   booked : Booked s'

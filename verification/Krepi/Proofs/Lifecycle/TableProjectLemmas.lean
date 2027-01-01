@@ -123,7 +123,8 @@ private theorem kept_owned (P : Pruned c t) (hA : At t a j e) (hk : e.kind.pool?
 
 /-! ## One deletion -/
 
-/-- The capabilities `t`, which deletions have left of those of `c0`, in the objects component. -/
+/-- Deletions can go on from the capabilities `t`, which earlier ones have left of those of `c0`:
+the objects component keeps its invariants, and no slot is occupied that was free in `c0`. -/
 structure Good (c0 : Composed) (t : CState) : Prop where
   close : Closable t
   wf : (c0.after t).kernel.WellFormed

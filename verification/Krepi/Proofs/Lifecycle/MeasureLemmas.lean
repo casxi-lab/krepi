@@ -118,8 +118,9 @@ endpoint of slot `k`: in phase 2 when the process owns it, and else in phase 3. 
 def due (s : State) (i : Nat) (r : Record) (k : Nat) : Bool :=
   s.owns (s.processRef i) .endpoint k && !r.passed 2 k || bindsFor s i k && !r.passed 3 k
 
-/-- The steps of a destruction that its record and the capacities decide: those that find nothing,
-those of the sub-steps of phase 6 and the last one. -/
+/-- The steps of a destruction that its record and the capacities decide: those of the phases 0 and
+1, those of the phases 2 to 4 that find nothing, those of phase 5 that go on in the table, one for
+each sub-step of phase 6, and the last one. -/
 def scanSteps (s : State) (r : Record) : Nat :=
   (if r.stage = 0 then 1 else 0) + (if r.stage ≤ 1 then 1 else 0) +
     scansLeft r 2 64 (s.table.capacity .endpoint) + scansLeft r 3 64 (s.table.capacity .endpoint) +

@@ -10,12 +10,13 @@ import Mathlib.Util.CountHeartbeats
 `other_holds`: a step of another component that meets the eight requirements of
 `State.OtherStepSound` keeps the twelve invariants.
 
-Such a step is not an `Acts`: it may retire a free slot of the process or thread pool, and it may
-begin waits. So the lemmas here read `State.KeepsProcesses` itself, for the views that the nine
-invariants without a wait need (`Reads`). For a process that has left Alive, `State.NothingNew` and
-`State.StaysOut` keep its thread removed and what its destruction has passed gone. An endpoint that
-binds its thread has bound it before, since `State.BindsAlive` admits no thread of such a process
-anew; so the endpoint is not served, and `State.UnservedGetNoWait` keeps it drained.
+Such a step is no `Acts`, since it may retire a free slot of the process or thread pool, and it does
+not fade, since it may begin waits. So the lemmas here read `State.KeepsProcesses` itself, for the
+views that the nine invariants without a wait need (`Reads`). For a process that has left Alive,
+`State.NothingNew` and `State.StaysOut` keep its thread removed and what its destruction has passed
+gone. An endpoint that binds its thread has bound it before, since `State.BindsAlive` admits no
+thread of such a process anew; so the endpoint is not served, and `State.UnservedGetNoWait` keeps it
+drained.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/

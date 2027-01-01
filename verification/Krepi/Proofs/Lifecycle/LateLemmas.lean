@@ -39,8 +39,9 @@ variable {s u : State} {t w : Nat} {p : ObjectRef} {a : Option Nat} {now : UInt6
 
 /-! ## The target and the process that a step works on -/
 
-/-- The target `p` of a step is dying in slot `t`, and the descent from it ends at the process of
-slot `w`, which is dying too; the process before it on the path, if any, is that of slot `a`. -/
+/-- In a state where the twelve invariants hold, the target `p` of a step is dying in slot `t`, and
+the descent from it ends at the process of slot `w`, which is dying too; the process before it on
+the path, if any, is that of slot `a`. -/
 structure Site (s : State) (p : ObjectRef) (t w : Nat) (a : Option Nat) : Prop where
   holds : s.Holds
   target : s.dying p = .ok t

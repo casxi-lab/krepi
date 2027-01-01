@@ -13,7 +13,8 @@ import Mathlib.Util.CountHeartbeats
 # Lifecycle: what the success of an entry has run
 
 The calls of other components that a successful entry has made, as equations in their order, and
-the state that it has written after them. Nothing is said here of what those calls do.
+the state that it has written after them. Nothing is said here of what those calls do, but for the
+requeue of the owner and for the object that a lookup gives (`lookup_ok`).
 
 - `leave_ok`, `killed_ok`: a process that leaves Alive. `leave_armed`, `killed_armed`: the
   injected fault takes the place of the success alone.

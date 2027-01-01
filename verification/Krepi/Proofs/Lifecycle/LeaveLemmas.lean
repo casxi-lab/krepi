@@ -13,9 +13,11 @@ import Mathlib.Util.CountHeartbeats
 
 - `leave_synced`: from a state that satisfies the invariants and `State.PartsHold` the end of a
   process succeeds, and `Left` says what each of its inner steps did.
-- `leave_holds`: the end of a process that is alive keeps the twelve invariants (`Keeps`), and so do
+- `leave_holds`: the end of a process that is alive and not the root keeps the invariants (`Keeps`),
+  nine of the twelve, and all of them from a state that satisfies `State.PartsHold`; and so do
   `exit` and `fault` (`self_holds`).
-- `watch_ok`, `watch_holds`: what a successful `watch` does, and that it keeps the twelve.
+- `watch_ok`, `watch_holds`: what a successful `watch` does, and that it keeps the invariants in the
+  same way.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -233,7 +235,7 @@ theorem watch_holds (hs : s.Holds) (h : State.StepBy .watch s s') : Keeps s s' :
 
 /-! ## Phase 0 and the death notifications -/
 
-/-- The thread of slot `t` has stopped to wait: its wait has ended without results, or its pause, or
+/-- The thread of slot `t` has stopped waiting: its wait has ended without results, or its pause, or
 it had neither; and it has neither now. -/
 structure Halted (s s' : State) (t : Nat) : Prop where
   ended : (∃ m, Ends s s' m ∧ ∀ e ∈ m, e = ⟨t, none, [], false⟩) ∨

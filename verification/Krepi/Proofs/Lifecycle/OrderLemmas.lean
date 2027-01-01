@@ -51,7 +51,7 @@ private theorem progress_state (b : State) (i : Nat) (p : Progress) :
   cases b.processes[i]? <;> simp
 
 /-- **A step of a destruction acts on the record of its process**, which stays dying but for the
-step of phase 7, whose state is explicit. -/
+step of phase 8, whose state is explicit. -/
 theorem advanced_acts (hs : s.Holds) (ho : s.occupied .process i = true) {target : Nat}
     {q : Progress} {x : Step} (hq : (s.recordAt i).progress = some q)
     (h : Advanced s target i now q s' x) :

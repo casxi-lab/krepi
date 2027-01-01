@@ -20,9 +20,11 @@ import Mathlib.Util.CountHeartbeats
 ledger, unlinks it from its siblings, and clears the rows of the two slots. The entry `reap` runs
 it, and so does phase 7 of a destruction for a dead child of the process that it destroys.
 
-`release_total` evaluates it: from the invariants alone it succeeds, and `Reaped` says what it
-found and what the state after it is, field by field. `Reaped.reads` is what the proofs about it
-read: everything is as before, but for the two slots and the links of the siblings (`Reads`).
+`release_total` evaluates it: from the invariants alone it succeeds, and `Reaped` says what it found
+and what the state after it is, field by field. `Reaped.reads` is what most proofs about it read
+(`Reads`): the two slots are empty, and the rest is as before, but for the links of the siblings and
+of the owner. The quota record of the owner and the holdings of its thread change too, which
+`Reaped` alone says.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -652,9 +654,9 @@ private theorem slot_cases (h : Reaped s s' i t u q now) (P : Pool) (x : Nat) :
   · exact .inr ⟨h3, os, r, by rw [h3.1, h3.2]; exact hos, ite_eq_left h3⟩
   · exact .inl (ite_eq_right h3)
 
-/-- The records after the release: that of `i` cleared, and in each other one at most links
-changed, to slots of the pool; those of a slot without a process, and the first child of a process
-without one, not at all. -/
+/-- The records of the other slots after the release: in each at most links changed, to slots of the
+pool; those of a slot without a process, and the first child of a process without one, not at
+all. -/
 private theorem reaped_records (hs : s.Holds) (h : Reaped s s' i t u q now) (x : Nat) (hx : x ≠ i) :
     unchained (s'.recordAt x) = unchained (s.recordAt x) ∧
       (s.occupied .process x = false → s'.recordAt x = s.recordAt x) ∧

@@ -10,7 +10,7 @@ import Mathlib.Util.CountHeartbeats
 # Lifecycle: views, references and frames
 
 What a write of the state leaves, and what a reference, a thread and its process have to do with
-each other. Every other lemma module of the component reads these.
+each other. Most lemma modules of the component read these.
 
 - **Writes.** `ipc_putIpc` and `waits_putWaits` give the view after the write, and
   `recordAt_modifyRecord` the record.
@@ -408,8 +408,8 @@ theorem Acts.childrenLinked (h : Acts s s' i) (hl : s.ChildrenLinked) : s'.Child
     hp, ho] at hx ⊢
   exact hx
 
-/-- A step that keeps the records, the roles, the staging and the relations of the ledger is one on
-any record. -/
+/-- A step that keeps the object table, the homes, the records, the staging, and the creators and
+the object table of the ledger is one on any record. -/
 theorem acts_of_processes (ht : s'.table = s.table) (hh : s'.homes = s.homes)
     (hp : s'.processes = s.processes) (hc : s'.ledger.creator = s.ledger.creator)
     (hl : s'.ledger.state.table = s.ledger.state.table) (hs : s'.staged = s.staged) (i : Nat) :
@@ -466,7 +466,7 @@ theorem ipc_sound (hs : s.Holds) (hc : s.CallsHold) : s.ipc.Sound s.homeAt := by
   exact ⟨⟨c0, hcw.1, hkw.1, hlw⟩, ⟨hch.1, hlh, threadPoolsAgree hp.2.2, hr⟩,
     ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9⟩, c10, c11, c12⟩
 
-/-- A thread with a pending wait holds a thread. -/
+/-- A thread slot with a pending wait holds a thread. -/
 private theorem occupied_of_pending (hv : s.WaitsHold) {t : Nat}
     (hk : (s.waits.waitAt t).kind ≠ .none) :
     t < s.table.capacity .thread ∧ s.occupied .thread t = true := by

@@ -14,11 +14,12 @@ refuse a call gives an error exactly when it is that of the first row of its
 table whose condition holds; the values of a query; and the cases in which
 the system halts.
 
-Every theorem here is proved, from `ErrorLemmas`, entry by entry. No proof
-module imports this one; lemmas that several proof modules share are in
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved, from `ErrorLemmas`, entry by entry, and from
+`TableLemmas`, by which a step of phase 5 succeeds. No proof module imports
+this one; lemmas that several proof modules share are in modules of their own
+that hold no registered theorem. Mathlib is imported so that the gate counts
+the heartbeats of each theorem. No feature document covers the component, so
+the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Lifecycle.Errors
