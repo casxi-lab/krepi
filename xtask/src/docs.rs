@@ -1,6 +1,6 @@
 //! The documentation step: relative links and anchors in Markdown, the
-//! `cargo xtask` commands that documents mention, and the `operations` of the
-//! feature documents, in which no operation occurs twice.
+//! `cargo xtask` commands that documents mention, and the metadata of the feature
+//! documents, in whose `operations` no operation occurs twice.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -70,8 +70,11 @@ fn operations(text: &str) -> Result<Vec<String>, String> {
     let (metadata, _) = metadata.ok_or("no metadata between two `---` lines at the start")?;
     let documents = YamlLoader::load_from_str(metadata);
     let documents = documents.map_err(|error| format!("the metadata: {error}"))?;
-    let names = match documents.first().map(|fields| &fields["operations"]) {
-        None | Some(Yaml::BadValue) => Some(Vec::new()),
+    let [Yaml::Hash(fields)] = documents.as_slice() else {
+        return Err("the metadata is not one list of fields".to_string());
+    };
+    let names = match fields.get(&Yaml::String("operations".to_string())) {
+        None => Some(Vec::new()),
         Some(Yaml::Array(names)) => {
             let name = |name: &Yaml| name.as_str().map(str::to_string);
             names.iter().map(name).collect()
@@ -666,11 +669,15 @@ mod tests {
     #[test]
     fn rejects_operations_that_it_cannot_read() {
         let list = "`operations` is not a list of names";
+        let fields = "the metadata is not one list of fields";
         for (text, problem) in [
             ("# A\n".to_string(), "no metadata between two `---` lines"),
             (feature("operations: none\n"), list),
             (feature("operations:\n  - 1\n"), list),
             (feature("operations: [copy\n"), "the metadata: "),
+            ("---\noperations\n---\n".to_string(), fields),
+            ("---\n- operations\n---\n".to_string(), fields),
+            ("---\n# operations\n---\n".to_string(), fields),
         ] {
             let found = problems(&[("docs/features/kernel/a.md", &text)]);
             assert_eq!(found.len(), 1, "{found:?}");

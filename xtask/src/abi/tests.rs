@@ -475,6 +475,7 @@ fn a_wrong_row_of_the_inventory_fails() {
         name = "TRANSFER_MOVE" ~ name = "WAIT_SET_SOURCES" ~ the value WAIT_SET_SOURCES is there twice
         operation = "sleep" ~ operation = "nap" ~ Success of nap: no such operation
         operation = "sleep" ~ operation = "wait" ~ the outcome Success of wait is there twice
+        outcome = [ ~ outcome = [{ operation = "call", outcome = "Cancelled", status = "OK" }, ~ Cancelled of call: no thread gets this outcome
         status = "PEER_CLOSED" ~ status = "GONE" ~ PeerClosed of call has no defined status
         status = "TIMED_OUT" ~ status = "REVOKED" ~ Timeout of receive has another status than before
         "INTERACTIVE", value = 1 ~ "INTERACTIVE", value = 0 ~ the class 0 is there twice
@@ -527,6 +528,7 @@ fn a_wrong_row_of_the_inventory_fails() {
         number = 0x0013\nsince = 1 ~ number = 0x0013 ~ missing field `since`
         value = 15 ~ value = 15, note = 1 ~ unknown field `note`
         error = [ ~ error = [{ component = "futexes", errors = ["Full"], status = "OVERFLOW" }, ~ status.rs: no function of_futexes
+        error = [ ~ error = [{ component = "outcome", errors = ["Full"], status = "OVERFLOW" }, ~ no arm for `Full`
     "#;
     for [from, to, what] in rows(table) {
         let problems = check(&edited(&[(INVENTORY, &from, &to)])).expect_err("the step fails");

@@ -350,7 +350,7 @@ fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
     let outcomes = inventory.outcome.iter();
     let outcomes = outcomes.map(|row| (pattern(&row.outcome), body(row)));
     let outcomes = outcomes.chain([killed]);
-    components.insert("outcome", outcomes.collect());
+    components.entry("outcome").or_default().extend(outcomes);
     for (_, function) in after(code, "fn") {
         let name = &function[0].0;
         if let Some(component) = name.strip_prefix("of_") {
@@ -544,6 +544,8 @@ fn problems(inventory: &Inventory, abi: &[Token]) -> Vec<String> {
         let mut operations = inventory.operation.iter();
         let used = operations.any(|other| other.name == row.operation);
         check(used, format!("{name}: no such operation"));
+        let gets = row.outcome != "Cancelled";
+        check(gets, format!("{name}: no thread gets this outcome"));
         let same = *ends.entry(&row.outcome).or_insert(status) == status;
         check(same, format!("{name} has another status than before"));
         names.push(format!("the outcome {name}"));
