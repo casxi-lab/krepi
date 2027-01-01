@@ -5,6 +5,8 @@
 /// `dispatch::Call`: an operation of the inventory, `kernel/abi/inventory.toml`,
 /// with the values of its argument registers, in their order. The values are
 /// those that EL0 passed: the entry of the operation checks them.
+// The variants have the names of the operations, `call` among them.
+#[allow(clippy::enum_variant_names)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Call {
     /// `yield`, of the scheduler.
