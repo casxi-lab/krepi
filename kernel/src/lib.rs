@@ -348,6 +348,16 @@ fn thread_of(processes: &[Option<ObjectRef>; THREADS], process: ObjectRef) -> us
     found
 }
 
+/// The process of the thread, as the row of its slot gives it, or none.
+fn process_of(processes: &[Option<ObjectRef>; THREADS], thread: ObjectRef) -> Option<ObjectRef> {
+    let slot = thread.slot as usize;
+    if slot < THREADS {
+        processes[slot]
+    } else {
+        None
+    }
+}
+
 /// Whether the process of a thread slot is the process.
 fn names(row: Option<ObjectRef>, process: ObjectRef) -> bool {
     match row {

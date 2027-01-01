@@ -8,7 +8,7 @@
 //! a write set of its own that belongs to no call. Its thread has the result but is
 //! not ready: it is paused until the step that removes the entry of its wait, which
 //! makes it ready in the write set of the step. So no thread runs while the revocation
-//! still has to remove the capability that it waited through.
+//! still has to remove the capability at which it is paused.
 
 use super::entry::end_call;
 use super::operations::{self, Ending, NO_RESULTS};

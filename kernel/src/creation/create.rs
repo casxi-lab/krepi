@@ -7,14 +7,14 @@
 //! but for the binding of an endpoint, so both take what differs between them
 //! from an [`Object`].
 
-use super::{CreationError, checks, plans, staging};
+use super::{CreationError, checks, plans};
 use crate::capabilities::{self, Handle, Rights};
 use crate::ipc::{self, IpcCopies};
 use crate::objects::{
     AllocClass, Capacities, ObjectError, ObjectKind, ObjectOwner, ObjectRef, ObjectTable, Pool,
     QuotaItem, WriteKey, WriteSet,
 };
-use crate::{SlotTables, lifecycle};
+use crate::{SlotTables, lifecycle, process_of};
 
 /// What the creation of an object of a kind takes.
 #[derive(Clone, Copy)]
@@ -145,7 +145,7 @@ fn check_endpoint(
     let thread = capabilities.lookup(objects, caller, thread, ObjectKind::Thread, Rights::CONTROL);
     let (create, thread) = checks::both(checks::found(create), checks::found(thread))?;
     checks::own_process(caller, create)?;
-    let process = staging::process_at(slots, thread.object.slot);
+    let process = process_of(&slots.processes, thread.object);
     alive(objects, slots, process)?;
     let number = first_pool + ENDPOINT.after;
     let item = ENDPOINT.item;

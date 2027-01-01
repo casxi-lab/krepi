@@ -389,16 +389,6 @@ pub(super) fn set_plan(slots: &mut SlotTables, slot: u32, plan: Plan) {
     }
 }
 
-/// The process of the thread slot, or none for a slot without a thread.
-pub(super) fn process_at(slots: &SlotTables, slot: u32) -> Option<ObjectRef> {
-    let index = slot as usize;
-    if index < THREADS {
-        slots.processes[index]
-    } else {
-        None
-    }
-}
-
 /// Writes the process of the thread slot.
 pub(super) fn set_process(slots: &mut SlotTables, slot: u32, process: ObjectRef) {
     let index = slot as usize;

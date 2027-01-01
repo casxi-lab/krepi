@@ -7,14 +7,14 @@
 //!
 //! Feature: krepi.kernel.dispatch
 
-use super::operations::{self, Ending, NO_RESULTS, process_of};
+use super::operations::{self, Ending, NO_RESULTS};
 use super::{Cpu, Status, status};
 use crate::capabilities::{Handle, Rights, Tables, TransferMode};
 use crate::ipc::{self, Ipc, IpcCopies, Transfer};
 use crate::lifecycle::is_alive;
 use crate::objects::{ObjectKind, ObjectOwner, ObjectRef, ObjectTable, Occupant, Pool};
 use crate::waits::{self, Party, WAIT_SET_SOURCES};
-use crate::{CallTables, SlotTables};
+use crate::{CallTables, SlotTables, process_of};
 
 /// The bit of `rights_and_mode` with which a call moves the source of its transfer
 /// and does not copy it.

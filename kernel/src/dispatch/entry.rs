@@ -26,7 +26,7 @@ use crate::vm::{self, Regions, Row};
 use crate::waits::{
     self, Expiry, Outcome, Party, SignalTarget, VALUES, WaitCopies, WaitKind, Waits,
 };
-use crate::{CallTables, KernelRoot, PROCESSES, SlotTables, THREADS, names};
+use crate::{CallTables, KernelRoot, PROCESSES, SlotTables, THREADS, names, process_of};
 
 /// What an event asks for.
 enum Caught {
@@ -411,27 +411,41 @@ pub(super) fn transition<'r, 's>(
         }
     };
     match staged {
-        Staged::Open(result) => {
-            let (objects, tables) = (&mut root.objects, &mut root.capabilities);
-            let (contexts, calls, bounds) = (&mut root.slots.contexts, &mut *root.calls, &bounds);
-            let ending =
-                operations::end(objects, tables, contexts, calls, cpu, bounds, result, point);
-            let settled = match ending {
-                Ending::Marked(target) => {
-                    revocation::settle(objects, tables, contexts, calls, cpu, bounds, target, now)
-                }
-                _ => true,
-            };
-            if settled {
-                ended(root, cpu, bounds, caller, ending, now)
-            } else {
-                Transition::Halt
-            }
-        }
+        Staged::Open(result) => written_back(root, cpu, &bounds, caller, result, now, point),
         Staged::Closed(ending) => ended(root, cpu, &bounds, caller, ending, now),
         Staged::Step(step) => stepped(root, cpu, &bounds, caller, step, now),
         Staged::Memory(step) => memory_stepped(root, cpu, &bounds, caller, step, now),
         Staged::Halt => Transition::Halt,
+    }
+}
+
+/// The end of the call of the thread `caller`, whose operation gave `result` and has its
+/// write set in progress: the end of the write set, after the mark of a revocation the
+/// settlement of the waits that it ends, and the return. These are one function so that
+/// no path of [`transition`] takes the object table by `&mut` in more than four calls
+/// (`docs/conventions/provable-subset.md`).
+fn written_back<'r>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    bounds: &Bounds,
+    caller: Party,
+    result: Result<Ending, Status>,
+    now: u64,
+    point: FaultPoint,
+) -> Transition<'r, 'static> {
+    let (objects, tables) = (&mut root.objects, &mut root.capabilities);
+    let (contexts, calls) = (&mut root.slots.contexts, &mut *root.calls);
+    let ending = operations::end(objects, tables, contexts, calls, cpu, bounds, result, point);
+    let settled = match ending {
+        Ending::Marked(target) => {
+            revocation::settle(objects, tables, contexts, calls, cpu, bounds, target, now)
+        }
+        _ => true,
+    };
+    if settled {
+        ended(root, cpu, bounds, caller, ending, now)
+    } else {
+        Transition::Halt
     }
 }
 
@@ -634,7 +648,7 @@ pub(super) fn current(
         Some(running) => running.thread,
         None => return None,
     };
-    match operations::process_of(processes, thread) {
+    match process_of(processes, thread) {
         Some(process) => Some(Party { thread, process }),
         None => None,
     }

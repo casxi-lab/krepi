@@ -249,16 +249,3 @@ pub(super) fn write(context: &mut Context, bounds: &Bounds, ending: Ending) {
     // chooses its thread validates it again and gives the halt.
     let _ = context.set_return_registers(bounds, values);
 }
-
-/// The process of the thread, as its row of the kernel root gives it, or none.
-pub(super) fn process_of(
-    processes: &[Option<ObjectRef>; THREADS],
-    thread: ObjectRef,
-) -> Option<ObjectRef> {
-    let slot = thread.slot as usize;
-    if slot < THREADS {
-        processes[slot]
-    } else {
-        None
-    }
-}
