@@ -1,6 +1,8 @@
 module
 
 public import Krepi.SpecProperties.Lifecycle.AlignParts
+import Krepi.Proofs.Lifecycle.OrderLemmas
+import Krepi.Proofs.Lifecycle.PartLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -26,11 +28,11 @@ namespace Krepi.Proofs.Lifecycle.AlignParts
 open Krepi.SpecProperties.Lifecycle
 
 /-- Proves `HomesMatchPools`. -/
-public theorem homesMatchPools : HomesMatchPools := by
-  sorry
+public theorem homesMatchPools : HomesMatchPools :=
+  OrderLemmas.homes_match
 
 /-- Proves `PartsKeepCaps`. -/
-public theorem partsKeepCaps : PartsKeepCaps := by
-  sorry
+public theorem partsKeepCaps : PartsKeepCaps :=
+  PartLemmas.parts_keep
 
 end Krepi.Proofs.Lifecycle.AlignParts

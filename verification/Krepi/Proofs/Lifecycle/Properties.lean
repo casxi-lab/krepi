@@ -2,8 +2,10 @@ module
 
 public import Krepi.SpecProperties.Lifecycle.Properties
 import Krepi.Proofs.Lifecycle.FirstCauseLemmas
+import Krepi.Proofs.Lifecycle.OrderLemmas
 import Krepi.Proofs.Lifecycle.ReapStatementLemmas
 import Krepi.Proofs.Lifecycle.RowLemmas
+import Krepi.Proofs.Lifecycle.WithinLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -45,15 +47,15 @@ public theorem destructionCompletes : DestructionCompletes := by
   sorry
 
 /-- Proves `ChildrenInOrder`. -/
-public theorem childrenInOrder : ChildrenInOrder := by
-  sorry
+public theorem childrenInOrder : ChildrenInOrder :=
+  OrderLemmas.children_order
 
 /-- Proves `ReclaimInOrder`. -/
 public theorem reclaimInOrder : ReclaimInOrder := by
   sorry
 
 /-- Proves `WritesWithin`. -/
-public theorem writesWithin : WritesWithin := by
-  sorry
+public theorem writesWithin : WritesWithin :=
+  WithinLemmas.writes_within
 
 end Krepi.Proofs.Lifecycle.Properties

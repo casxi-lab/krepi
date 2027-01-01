@@ -3,6 +3,7 @@ module
 public import Krepi.SpecProperties.Lifecycle.Invariants
 import Krepi.Proofs.Lifecycle.BootLemmas
 import Krepi.Proofs.Lifecycle.BootPartsLemmas
+import Krepi.Proofs.Lifecycle.DestroyLemmas
 import Krepi.Proofs.Lifecycle.InitLemmas
 import Krepi.Proofs.Lifecycle.LeaveLemmas
 import Krepi.Proofs.Lifecycle.ReleaseLemmas
@@ -229,100 +230,100 @@ public theorem faultLayersHold : FaultLayersHold := fun _ _ hs h =>
   (LeaveLemmas.self_holds hs (.inr h)).1.2.2.2.2.2.2.2.2
 
 /-- Proves `KillWellFormed`. -/
-public theorem killWellFormed : KillWellFormed := by
-  sorry
+public theorem killWellFormed : KillWellFormed := fun _ _ hs hp h =>
+  ((DestroyLemmas.kill_holds hs h).2 hp).1
 
 /-- Proves `KillReasonMatches`. -/
-public theorem killReasonMatches : KillReasonMatches := by
-  sorry
+public theorem killReasonMatches : KillReasonMatches := fun _ _ hs h =>
+  (DestroyLemmas.kill_holds hs h).1.1
 
 /-- Proves `KillWatchesDistinct`. -/
-public theorem killWatchesDistinct : KillWatchesDistinct := by
-  sorry
+public theorem killWatchesDistinct : KillWatchesDistinct := fun _ _ hs h =>
+  (DestroyLemmas.kill_holds hs h).1.2.1
 
 /-- Proves `KillChildrenLinked`. -/
-public theorem killChildrenLinked : KillChildrenLinked := by
-  sorry
+public theorem killChildrenLinked : KillChildrenLinked := fun _ _ hs h =>
+  (DestroyLemmas.kill_holds hs h).1.2.2.1
 
 /-- Proves `KillOwnersAcyclic`. -/
-public theorem killOwnersAcyclic : KillOwnersAcyclic := by
-  sorry
+public theorem killOwnersAcyclic : KillOwnersAcyclic := fun _ _ hs h =>
+  (DestroyLemmas.kill_holds hs h).1.2.2.2.1
 
 /-- Proves `KillThreadsRemoved`. -/
-public theorem killThreadsRemoved : KillThreadsRemoved := by
-  sorry
+public theorem killThreadsRemoved : KillThreadsRemoved := fun _ _ hs hp h =>
+  ((DestroyLemmas.kill_holds hs h).2 hp).2.2.2.2.2.1
 
 /-- Proves `KillSwept`. -/
-public theorem killSwept : KillSwept := by
-  sorry
+public theorem killSwept : KillSwept := fun _ _ hs hp h =>
+  ((DestroyLemmas.kill_holds hs h).2 hp).2.2.2.2.2.2.1
 
 /-- Proves `KillRootAlive`. -/
-public theorem killRootAlive : KillRootAlive := by
-  sorry
+public theorem killRootAlive : KillRootAlive := fun _ _ hs h =>
+  (DestroyLemmas.kill_holds hs h).1.2.2.2.2.1
 
 /-- Proves `KillSpacesMatch`. -/
-public theorem killSpacesMatch : KillSpacesMatch := by
-  sorry
+public theorem killSpacesMatch : KillSpacesMatch := fun _ _ hs h =>
+  (DestroyLemmas.kill_holds hs h).1.2.2.2.2.2.1
 
 /-- Proves `KillPlansSettled`. -/
-public theorem killPlansSettled : KillPlansSettled := by
-  sorry
+public theorem killPlansSettled : KillPlansSettled := fun _ _ hs h =>
+  (DestroyLemmas.kill_holds hs h).1.2.2.2.2.2.2.1
 
 /-- Proves `KillThreadsPaired`. -/
-public theorem killThreadsPaired : KillThreadsPaired := by
-  sorry
+public theorem killThreadsPaired : KillThreadsPaired := fun _ _ hs h =>
+  (DestroyLemmas.kill_holds hs h).1.2.2.2.2.2.2.2.1
 
 /-- Proves `KillLayersHold`. -/
-public theorem killLayersHold : KillLayersHold := by
-  sorry
+public theorem killLayersHold : KillLayersHold := fun _ _ hs h =>
+  (DestroyLemmas.kill_holds hs h).1.2.2.2.2.2.2.2.2
 
 /-- Proves `DestroyStepWellFormed`. -/
-public theorem destroyStepWellFormed : DestroyStepWellFormed := by
-  sorry
+public theorem destroyStepWellFormed : DestroyStepWellFormed := fun _ _ hs hp h =>
+  ((DestroyLemmas.destroyStep_holds hs h).2 hp).1
 
 /-- Proves `DestroyStepReasonMatches`. -/
-public theorem destroyStepReasonMatches : DestroyStepReasonMatches := by
-  sorry
+public theorem destroyStepReasonMatches : DestroyStepReasonMatches := fun _ _ hs h =>
+  (DestroyLemmas.destroyStep_holds hs h).1.1
 
 /-- Proves `DestroyStepWatchesDistinct`. -/
-public theorem destroyStepWatchesDistinct : DestroyStepWatchesDistinct := by
-  sorry
+public theorem destroyStepWatchesDistinct : DestroyStepWatchesDistinct := fun _ _ hs h =>
+  (DestroyLemmas.destroyStep_holds hs h).1.2.1
 
 /-- Proves `DestroyStepChildrenLinked`. -/
-public theorem destroyStepChildrenLinked : DestroyStepChildrenLinked := by
-  sorry
+public theorem destroyStepChildrenLinked : DestroyStepChildrenLinked := fun _ _ hs h =>
+  (DestroyLemmas.destroyStep_holds hs h).1.2.2.1
 
 /-- Proves `DestroyStepOwnersAcyclic`. -/
-public theorem destroyStepOwnersAcyclic : DestroyStepOwnersAcyclic := by
-  sorry
+public theorem destroyStepOwnersAcyclic : DestroyStepOwnersAcyclic := fun _ _ hs h =>
+  (DestroyLemmas.destroyStep_holds hs h).1.2.2.2.1
 
 /-- Proves `DestroyStepThreadsRemoved`. -/
-public theorem destroyStepThreadsRemoved : DestroyStepThreadsRemoved := by
-  sorry
+public theorem destroyStepThreadsRemoved : DestroyStepThreadsRemoved := fun _ _ hs hp h =>
+  ((DestroyLemmas.destroyStep_holds hs h).2 hp).2.2.2.2.2.1
 
 /-- Proves `DestroyStepSwept`. -/
-public theorem destroyStepSwept : DestroyStepSwept := by
-  sorry
+public theorem destroyStepSwept : DestroyStepSwept := fun _ _ hs hp h =>
+  ((DestroyLemmas.destroyStep_holds hs h).2 hp).2.2.2.2.2.2.1
 
 /-- Proves `DestroyStepRootAlive`. -/
-public theorem destroyStepRootAlive : DestroyStepRootAlive := by
-  sorry
+public theorem destroyStepRootAlive : DestroyStepRootAlive := fun _ _ hs h =>
+  (DestroyLemmas.destroyStep_holds hs h).1.2.2.2.2.1
 
 /-- Proves `DestroyStepSpacesMatch`. -/
-public theorem destroyStepSpacesMatch : DestroyStepSpacesMatch := by
-  sorry
+public theorem destroyStepSpacesMatch : DestroyStepSpacesMatch := fun _ _ hs h =>
+  (DestroyLemmas.destroyStep_holds hs h).1.2.2.2.2.2.1
 
 /-- Proves `DestroyStepPlansSettled`. -/
-public theorem destroyStepPlansSettled : DestroyStepPlansSettled := by
-  sorry
+public theorem destroyStepPlansSettled : DestroyStepPlansSettled := fun _ _ hs h =>
+  (DestroyLemmas.destroyStep_holds hs h).1.2.2.2.2.2.2.1
 
 /-- Proves `DestroyStepThreadsPaired`. -/
-public theorem destroyStepThreadsPaired : DestroyStepThreadsPaired := by
-  sorry
+public theorem destroyStepThreadsPaired : DestroyStepThreadsPaired := fun _ _ hs h =>
+  (DestroyLemmas.destroyStep_holds hs h).1.2.2.2.2.2.2.2.1
 
 /-- Proves `DestroyStepLayersHold`. -/
-public theorem destroyStepLayersHold : DestroyStepLayersHold := by
-  sorry
+public theorem destroyStepLayersHold : DestroyStepLayersHold := fun _ _ hs h =>
+  (DestroyLemmas.destroyStep_holds hs h).1.2.2.2.2.2.2.2.2
 
 /-- Proves `AcknowledgeWellFormed`. -/
 public theorem acknowledgeWellFormed : AcknowledgeWellFormed := fun _ _ hs h =>
