@@ -25,8 +25,7 @@ takes one. The last, on the reachable states, takes them all, with what the
 entries do to the state of the objects component from `ProjectLemmas`.
 No proof module imports this one; lemmas that several proof modules share are
 in modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document covers
-the component, so the theorems name no feature ID.
+that the gate counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Vm.Invariants
@@ -36,443 +35,443 @@ open Krepi.SpecProperties.Vm
 open Krepi.Proofs.Vm.AcknowledgeLemmas Krepi.Proofs.Vm.CommitLemmas Krepi.Proofs.Vm.InitLemmas
 open Krepi.Proofs.Vm.OperationLemmas Krepi.Proofs.Vm.OtherLemmas Krepi.Proofs.Vm.ProjectLemmas
 
-/-- Proves `InitWellFormed`. -/
+/-- Proves `InitWellFormed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initWellFormed : InitWellFormed :=
   fun _ h => (initial_holds h).1
 
-/-- Proves `InitRegionsDisjoint`. -/
+/-- Proves `InitRegionsDisjoint`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initRegionsDisjoint : InitRegionsDisjoint :=
   fun _ h => (initial_holds h).2.1
 
-/-- Proves `InitOneHolder`. -/
+/-- Proves `InitOneHolder`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initOneHolder : InitOneHolder :=
   fun _ h => (initial_holds h).2.2.1
 
-/-- Proves `InitFreeFramesZero`. -/
+/-- Proves `InitFreeFramesZero`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initFreeFramesZero : InitFreeFramesZero :=
   fun _ h => (initial_holds h).2.2.2.1
 
-/-- Proves `InitLeavesHeld`. -/
+/-- Proves `InitLeavesHeld`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initLeavesHeld : InitLeavesHeld :=
   fun _ h => (initial_holds h).2.2.2.2.1
 
-/-- Proves `InitCommittedMapped`. -/
+/-- Proves `InitCommittedMapped`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initCommittedMapped : InitCommittedMapped :=
   fun _ h => (initial_holds h).2.2.2.2.2.1
 
-/-- Proves `InitCountsExact`. -/
+/-- Proves `InitCountsExact`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initCountsExact : InitCountsExact :=
   fun _ h => (initial_holds h).2.2.2.2.2.2.1
 
-/-- Proves `InitUsageCounted`. -/
+/-- Proves `InitUsageCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initUsageCounted : InitUsageCounted :=
   fun _ h => (initial_holds h).2.2.2.2.2.2.2.1
 
-/-- Proves `InitTablesCounted`. -/
+/-- Proves `InitTablesCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initTablesCounted : InitTablesCounted :=
   fun _ h => (initial_holds h).2.2.2.2.2.2.2.2.1
 
-/-- Proves `InitPendingSwept`. -/
+/-- Proves `InitPendingSwept`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initPendingSwept : InitPendingSwept :=
   fun _ h => (initial_holds h).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `InitCursorSettled`. -/
+/-- Proves `InitCursorSettled`. Feature: `krepi.kernel.private-memory`. -/
 public theorem initCursorSettled : InitCursorSettled :=
   fun _ h => (initial_holds h).2.2.2.2.2.2.2.2.2.2
 
-/-- Proves `TakeWellFormed`. -/
+/-- Proves `TakeWellFormed`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeWellFormed : TakeWellFormed :=
   fun _ _ h e => (take_step h e).1
 
-/-- Proves `TakeRegionsDisjoint`. -/
+/-- Proves `TakeRegionsDisjoint`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeRegionsDisjoint : TakeRegionsDisjoint :=
   fun _ _ h e => (take_step h e).2.1
 
-/-- Proves `TakeOneHolder`. -/
+/-- Proves `TakeOneHolder`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeOneHolder : TakeOneHolder :=
   fun _ _ h e => (take_step h e).2.2.1
 
-/-- Proves `TakeFreeFramesZero`. -/
+/-- Proves `TakeFreeFramesZero`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeFreeFramesZero : TakeFreeFramesZero :=
   fun _ _ h e => (take_step h e).2.2.2.1
 
-/-- Proves `TakeLeavesHeld`. -/
+/-- Proves `TakeLeavesHeld`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeLeavesHeld : TakeLeavesHeld :=
   fun _ _ h e => (take_step h e).2.2.2.2.1
 
-/-- Proves `TakeCommittedMapped`. -/
+/-- Proves `TakeCommittedMapped`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeCommittedMapped : TakeCommittedMapped :=
   fun _ _ h e => (take_step h e).2.2.2.2.2.1
 
-/-- Proves `TakeCountsExact`. -/
+/-- Proves `TakeCountsExact`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeCountsExact : TakeCountsExact :=
   fun _ _ h e => (take_step h e).2.2.2.2.2.2.1
 
-/-- Proves `TakeUsageCounted`. -/
+/-- Proves `TakeUsageCounted`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeUsageCounted : TakeUsageCounted :=
   fun _ _ h e => (take_step h e).2.2.2.2.2.2.2.1
 
-/-- Proves `TakeTablesCounted`. -/
+/-- Proves `TakeTablesCounted`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeTablesCounted : TakeTablesCounted :=
   fun _ _ h e => (take_step h e).2.2.2.2.2.2.2.2.1
 
-/-- Proves `TakePendingSwept`. -/
+/-- Proves `TakePendingSwept`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takePendingSwept : TakePendingSwept :=
   fun _ _ h e => (take_step h e).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `TakeCursorSettled`. -/
+/-- Proves `TakeCursorSettled`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem takeCursorSettled : TakeCursorSettled :=
   fun _ _ h e => (take_step h e).2.2.2.2.2.2.2.2.2.2
 
-/-- Proves `ReserveWellFormed`. -/
+/-- Proves `ReserveWellFormed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveWellFormed : ReserveWellFormed :=
   fun _ _ h e => (reserve_step h e).1
 
-/-- Proves `ReserveRegionsDisjoint`. -/
+/-- Proves `ReserveRegionsDisjoint`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveRegionsDisjoint : ReserveRegionsDisjoint :=
   fun _ _ h e => (reserve_step h e).2.1
 
-/-- Proves `ReserveOneHolder`. -/
+/-- Proves `ReserveOneHolder`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveOneHolder : ReserveOneHolder :=
   fun _ _ h e => (reserve_step h e).2.2.1
 
-/-- Proves `ReserveFreeFramesZero`. -/
+/-- Proves `ReserveFreeFramesZero`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveFreeFramesZero : ReserveFreeFramesZero :=
   fun _ _ h e => (reserve_step h e).2.2.2.1
 
-/-- Proves `ReserveLeavesHeld`. -/
+/-- Proves `ReserveLeavesHeld`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveLeavesHeld : ReserveLeavesHeld :=
   fun _ _ h e => (reserve_step h e).2.2.2.2.1
 
-/-- Proves `ReserveCommittedMapped`. -/
+/-- Proves `ReserveCommittedMapped`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveCommittedMapped : ReserveCommittedMapped :=
   fun _ _ h e => (reserve_step h e).2.2.2.2.2.1
 
-/-- Proves `ReserveCountsExact`. -/
+/-- Proves `ReserveCountsExact`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveCountsExact : ReserveCountsExact :=
   fun _ _ h e => (reserve_step h e).2.2.2.2.2.2.1
 
-/-- Proves `ReserveUsageCounted`. -/
+/-- Proves `ReserveUsageCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveUsageCounted : ReserveUsageCounted :=
   fun _ _ h e => (reserve_step h e).2.2.2.2.2.2.2.1
 
-/-- Proves `ReserveTablesCounted`. -/
+/-- Proves `ReserveTablesCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveTablesCounted : ReserveTablesCounted :=
   fun _ _ h e => (reserve_step h e).2.2.2.2.2.2.2.2.1
 
-/-- Proves `ReservePendingSwept`. -/
+/-- Proves `ReservePendingSwept`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reservePendingSwept : ReservePendingSwept :=
   fun _ _ h e => (reserve_step h e).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `ReserveCursorSettled`. -/
+/-- Proves `ReserveCursorSettled`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reserveCursorSettled : ReserveCursorSettled :=
   fun _ _ h e => (reserve_step h e).2.2.2.2.2.2.2.2.2.2
 
-/-- Proves `CommitWellFormed`. -/
+/-- Proves `CommitWellFormed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitWellFormed : CommitWellFormed :=
   fun _ _ h e => (commit_step h e).1
 
-/-- Proves `CommitRegionsDisjoint`. -/
+/-- Proves `CommitRegionsDisjoint`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitRegionsDisjoint : CommitRegionsDisjoint :=
   fun _ _ h e => (commit_step h e).2.1
 
-/-- Proves `CommitOneHolder`. -/
+/-- Proves `CommitOneHolder`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitOneHolder : CommitOneHolder :=
   fun _ _ h e => (commit_step h e).2.2.1
 
-/-- Proves `CommitFreeFramesZero`. -/
+/-- Proves `CommitFreeFramesZero`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitFreeFramesZero : CommitFreeFramesZero :=
   fun _ _ h e => (commit_step h e).2.2.2.1
 
-/-- Proves `CommitLeavesHeld`. -/
+/-- Proves `CommitLeavesHeld`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitLeavesHeld : CommitLeavesHeld :=
   fun _ _ h e => (commit_step h e).2.2.2.2.1
 
-/-- Proves `CommitCommittedMapped`. -/
+/-- Proves `CommitCommittedMapped`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitCommittedMapped : CommitCommittedMapped :=
   fun _ _ h e => (commit_step h e).2.2.2.2.2.1
 
-/-- Proves `CommitCountsExact`. -/
+/-- Proves `CommitCountsExact`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitCountsExact : CommitCountsExact :=
   fun _ _ h e => (commit_step h e).2.2.2.2.2.2.1
 
-/-- Proves `CommitUsageCounted`. -/
+/-- Proves `CommitUsageCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitUsageCounted : CommitUsageCounted :=
   fun _ _ h e => (commit_step h e).2.2.2.2.2.2.2.1
 
-/-- Proves `CommitTablesCounted`. -/
+/-- Proves `CommitTablesCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitTablesCounted : CommitTablesCounted :=
   fun _ _ h e => (commit_step h e).2.2.2.2.2.2.2.2.1
 
-/-- Proves `CommitPendingSwept`. -/
+/-- Proves `CommitPendingSwept`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitPendingSwept : CommitPendingSwept :=
   fun _ _ h e => (commit_step h e).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `CommitCursorSettled`. -/
+/-- Proves `CommitCursorSettled`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitCursorSettled : CommitCursorSettled :=
   fun _ _ h e => (commit_step h e).2.2.2.2.2.2.2.2.2.2
 
-/-- Proves `DecommitWellFormed`. -/
+/-- Proves `DecommitWellFormed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitWellFormed : DecommitWellFormed :=
   fun _ _ h e => (decommit_step h e).1
 
-/-- Proves `DecommitRegionsDisjoint`. -/
+/-- Proves `DecommitRegionsDisjoint`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitRegionsDisjoint : DecommitRegionsDisjoint :=
   fun _ _ h e => (decommit_step h e).2.1
 
-/-- Proves `DecommitOneHolder`. -/
+/-- Proves `DecommitOneHolder`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitOneHolder : DecommitOneHolder :=
   fun _ _ h e => (decommit_step h e).2.2.1
 
-/-- Proves `DecommitFreeFramesZero`. -/
+/-- Proves `DecommitFreeFramesZero`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitFreeFramesZero : DecommitFreeFramesZero :=
   fun _ _ h e => (decommit_step h e).2.2.2.1
 
-/-- Proves `DecommitLeavesHeld`. -/
+/-- Proves `DecommitLeavesHeld`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitLeavesHeld : DecommitLeavesHeld :=
   fun _ _ h e => (decommit_step h e).2.2.2.2.1
 
-/-- Proves `DecommitCommittedMapped`. -/
+/-- Proves `DecommitCommittedMapped`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitCommittedMapped : DecommitCommittedMapped :=
   fun _ _ h e => (decommit_step h e).2.2.2.2.2.1
 
-/-- Proves `DecommitCountsExact`. -/
+/-- Proves `DecommitCountsExact`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitCountsExact : DecommitCountsExact :=
   fun _ _ h e => (decommit_step h e).2.2.2.2.2.2.1
 
-/-- Proves `DecommitUsageCounted`. -/
+/-- Proves `DecommitUsageCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitUsageCounted : DecommitUsageCounted :=
   fun _ _ h e => (decommit_step h e).2.2.2.2.2.2.2.1
 
-/-- Proves `DecommitTablesCounted`. -/
+/-- Proves `DecommitTablesCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitTablesCounted : DecommitTablesCounted :=
   fun _ _ h e => (decommit_step h e).2.2.2.2.2.2.2.2.1
 
-/-- Proves `DecommitPendingSwept`. -/
+/-- Proves `DecommitPendingSwept`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitPendingSwept : DecommitPendingSwept :=
   fun _ _ h e => (decommit_step h e).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `DecommitCursorSettled`. -/
+/-- Proves `DecommitCursorSettled`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitCursorSettled : DecommitCursorSettled :=
   fun _ _ h e => (decommit_step h e).2.2.2.2.2.2.2.2.2.2
 
-/-- Proves `MprotectWellFormed`. -/
+/-- Proves `MprotectWellFormed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectWellFormed : MprotectWellFormed :=
   fun _ _ h e => (mprotect_step h e).1
 
-/-- Proves `MprotectRegionsDisjoint`. -/
+/-- Proves `MprotectRegionsDisjoint`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectRegionsDisjoint : MprotectRegionsDisjoint :=
   fun _ _ h e => (mprotect_step h e).2.1
 
-/-- Proves `MprotectOneHolder`. -/
+/-- Proves `MprotectOneHolder`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectOneHolder : MprotectOneHolder :=
   fun _ _ h e => (mprotect_step h e).2.2.1
 
-/-- Proves `MprotectFreeFramesZero`. -/
+/-- Proves `MprotectFreeFramesZero`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectFreeFramesZero : MprotectFreeFramesZero :=
   fun _ _ h e => (mprotect_step h e).2.2.2.1
 
-/-- Proves `MprotectLeavesHeld`. -/
+/-- Proves `MprotectLeavesHeld`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectLeavesHeld : MprotectLeavesHeld :=
   fun _ _ h e => (mprotect_step h e).2.2.2.2.1
 
-/-- Proves `MprotectCommittedMapped`. -/
+/-- Proves `MprotectCommittedMapped`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectCommittedMapped : MprotectCommittedMapped :=
   fun _ _ h e => (mprotect_step h e).2.2.2.2.2.1
 
-/-- Proves `MprotectCountsExact`. -/
+/-- Proves `MprotectCountsExact`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectCountsExact : MprotectCountsExact :=
   fun _ _ h e => (mprotect_step h e).2.2.2.2.2.2.1
 
-/-- Proves `MprotectUsageCounted`. -/
+/-- Proves `MprotectUsageCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectUsageCounted : MprotectUsageCounted :=
   fun _ _ h e => (mprotect_step h e).2.2.2.2.2.2.2.1
 
-/-- Proves `MprotectTablesCounted`. -/
+/-- Proves `MprotectTablesCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectTablesCounted : MprotectTablesCounted :=
   fun _ _ h e => (mprotect_step h e).2.2.2.2.2.2.2.2.1
 
-/-- Proves `MprotectPendingSwept`. -/
+/-- Proves `MprotectPendingSwept`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectPendingSwept : MprotectPendingSwept :=
   fun _ _ h e => (mprotect_step h e).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `MprotectCursorSettled`. -/
+/-- Proves `MprotectCursorSettled`. Feature: `krepi.kernel.private-memory`. -/
 public theorem mprotectCursorSettled : MprotectCursorSettled :=
   fun _ _ h e => (mprotect_step h e).2.2.2.2.2.2.2.2.2.2
 
-/-- Proves `ReleaseWellFormed`. -/
+/-- Proves `ReleaseWellFormed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseWellFormed : ReleaseWellFormed :=
   fun _ _ h e => (release_step h e).1
 
-/-- Proves `ReleaseRegionsDisjoint`. -/
+/-- Proves `ReleaseRegionsDisjoint`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseRegionsDisjoint : ReleaseRegionsDisjoint :=
   fun _ _ h e => (release_step h e).2.1
 
-/-- Proves `ReleaseOneHolder`. -/
+/-- Proves `ReleaseOneHolder`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseOneHolder : ReleaseOneHolder :=
   fun _ _ h e => (release_step h e).2.2.1
 
-/-- Proves `ReleaseFreeFramesZero`. -/
+/-- Proves `ReleaseFreeFramesZero`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseFreeFramesZero : ReleaseFreeFramesZero :=
   fun _ _ h e => (release_step h e).2.2.2.1
 
-/-- Proves `ReleaseLeavesHeld`. -/
+/-- Proves `ReleaseLeavesHeld`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseLeavesHeld : ReleaseLeavesHeld :=
   fun _ _ h e => (release_step h e).2.2.2.2.1
 
-/-- Proves `ReleaseCommittedMapped`. -/
+/-- Proves `ReleaseCommittedMapped`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseCommittedMapped : ReleaseCommittedMapped :=
   fun _ _ h e => (release_step h e).2.2.2.2.2.1
 
-/-- Proves `ReleaseCountsExact`. -/
+/-- Proves `ReleaseCountsExact`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseCountsExact : ReleaseCountsExact :=
   fun _ _ h e => (release_step h e).2.2.2.2.2.2.1
 
-/-- Proves `ReleaseUsageCounted`. -/
+/-- Proves `ReleaseUsageCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseUsageCounted : ReleaseUsageCounted :=
   fun _ _ h e => (release_step h e).2.2.2.2.2.2.2.1
 
-/-- Proves `ReleaseTablesCounted`. -/
+/-- Proves `ReleaseTablesCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseTablesCounted : ReleaseTablesCounted :=
   fun _ _ h e => (release_step h e).2.2.2.2.2.2.2.2.1
 
-/-- Proves `ReleasePendingSwept`. -/
+/-- Proves `ReleasePendingSwept`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releasePendingSwept : ReleasePendingSwept :=
   fun _ _ h e => (release_step h e).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `ReleaseCursorSettled`. -/
+/-- Proves `ReleaseCursorSettled`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releaseCursorSettled : ReleaseCursorSettled :=
   fun _ _ h e => (release_step h e).2.2.2.2.2.2.2.2.2.2
 
-/-- Proves `AcknowledgeWellFormed`. -/
+/-- Proves `AcknowledgeWellFormed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeWellFormed : AcknowledgeWellFormed :=
   fun _ _ h e => (acknowledge_step h e).1
 
-/-- Proves `AcknowledgeRegionsDisjoint`. -/
+/-- Proves `AcknowledgeRegionsDisjoint`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeRegionsDisjoint : AcknowledgeRegionsDisjoint :=
   fun _ _ h e => (acknowledge_step h e).2.1
 
-/-- Proves `AcknowledgeOneHolder`. -/
+/-- Proves `AcknowledgeOneHolder`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeOneHolder : AcknowledgeOneHolder :=
   fun _ _ h e => (acknowledge_step h e).2.2.1
 
-/-- Proves `AcknowledgeFreeFramesZero`. -/
+/-- Proves `AcknowledgeFreeFramesZero`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeFreeFramesZero : AcknowledgeFreeFramesZero :=
   fun _ _ h e => (acknowledge_step h e).2.2.2.1
 
-/-- Proves `AcknowledgeLeavesHeld`. -/
+/-- Proves `AcknowledgeLeavesHeld`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeLeavesHeld : AcknowledgeLeavesHeld :=
   fun _ _ h e => (acknowledge_step h e).2.2.2.2.1
 
-/-- Proves `AcknowledgeCommittedMapped`. -/
+/-- Proves `AcknowledgeCommittedMapped`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeCommittedMapped : AcknowledgeCommittedMapped :=
   fun _ _ h e => (acknowledge_step h e).2.2.2.2.2.1
 
-/-- Proves `AcknowledgeCountsExact`. -/
+/-- Proves `AcknowledgeCountsExact`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeCountsExact : AcknowledgeCountsExact :=
   fun _ _ h e => (acknowledge_step h e).2.2.2.2.2.2.1
 
-/-- Proves `AcknowledgeUsageCounted`. -/
+/-- Proves `AcknowledgeUsageCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeUsageCounted : AcknowledgeUsageCounted :=
   fun _ _ h e => (acknowledge_step h e).2.2.2.2.2.2.2.1
 
-/-- Proves `AcknowledgeTablesCounted`. -/
+/-- Proves `AcknowledgeTablesCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeTablesCounted : AcknowledgeTablesCounted :=
   fun _ _ h e => (acknowledge_step h e).2.2.2.2.2.2.2.2.1
 
-/-- Proves `AcknowledgePendingSwept`. -/
+/-- Proves `AcknowledgePendingSwept`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgePendingSwept : AcknowledgePendingSwept :=
   fun _ _ h e => (acknowledge_step h e).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `AcknowledgeCursorSettled`. -/
+/-- Proves `AcknowledgeCursorSettled`. Feature: `krepi.kernel.private-memory`. -/
 public theorem acknowledgeCursorSettled : AcknowledgeCursorSettled :=
   fun _ _ h e => (acknowledge_step h e).2.2.2.2.2.2.2.2.2.2
 
-/-- Proves `RevokeStepWellFormed`. -/
+/-- Proves `RevokeStepWellFormed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepWellFormed : RevokeStepWellFormed :=
   fun _ _ h e => (revokeStep_step h e).1
 
-/-- Proves `RevokeStepRegionsDisjoint`. -/
+/-- Proves `RevokeStepRegionsDisjoint`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepRegionsDisjoint : RevokeStepRegionsDisjoint :=
   fun _ _ h e => (revokeStep_step h e).2.1
 
-/-- Proves `RevokeStepOneHolder`. -/
+/-- Proves `RevokeStepOneHolder`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepOneHolder : RevokeStepOneHolder :=
   fun _ _ h e => (revokeStep_step h e).2.2.1
 
-/-- Proves `RevokeStepFreeFramesZero`. -/
+/-- Proves `RevokeStepFreeFramesZero`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepFreeFramesZero : RevokeStepFreeFramesZero :=
   fun _ _ h e => (revokeStep_step h e).2.2.2.1
 
-/-- Proves `RevokeStepLeavesHeld`. -/
+/-- Proves `RevokeStepLeavesHeld`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepLeavesHeld : RevokeStepLeavesHeld :=
   fun _ _ h e => (revokeStep_step h e).2.2.2.2.1
 
-/-- Proves `RevokeStepCommittedMapped`. -/
+/-- Proves `RevokeStepCommittedMapped`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepCommittedMapped : RevokeStepCommittedMapped :=
   fun _ _ h e => (revokeStep_step h e).2.2.2.2.2.1
 
-/-- Proves `RevokeStepCountsExact`. -/
+/-- Proves `RevokeStepCountsExact`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepCountsExact : RevokeStepCountsExact :=
   fun _ _ h e => (revokeStep_step h e).2.2.2.2.2.2.1
 
-/-- Proves `RevokeStepUsageCounted`. -/
+/-- Proves `RevokeStepUsageCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepUsageCounted : RevokeStepUsageCounted :=
   fun _ _ h e => (revokeStep_step h e).2.2.2.2.2.2.2.1
 
-/-- Proves `RevokeStepTablesCounted`. -/
+/-- Proves `RevokeStepTablesCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepTablesCounted : RevokeStepTablesCounted :=
   fun _ _ h e => (revokeStep_step h e).2.2.2.2.2.2.2.2.1
 
-/-- Proves `RevokeStepPendingSwept`. -/
+/-- Proves `RevokeStepPendingSwept`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepPendingSwept : RevokeStepPendingSwept :=
   fun _ _ h e => (revokeStep_step h e).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `RevokeStepCursorSettled`. -/
+/-- Proves `RevokeStepCursorSettled`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revokeStepCursorSettled : RevokeStepCursorSettled :=
   fun _ _ h e => (revokeStep_step h e).2.2.2.2.2.2.2.2.2.2
 
-/-- Proves `OtherWellFormed`. -/
+/-- Proves `OtherWellFormed`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherWellFormed : OtherWellFormed :=
   fun _ _ h e => (other_holds h e).1
 
-/-- Proves `OtherRegionsDisjoint`. -/
+/-- Proves `OtherRegionsDisjoint`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherRegionsDisjoint : OtherRegionsDisjoint :=
   fun _ _ h e => (other_holds h e).2.1
 
-/-- Proves `OtherOneHolder`. -/
+/-- Proves `OtherOneHolder`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherOneHolder : OtherOneHolder :=
   fun _ _ h e => (other_holds h e).2.2.1
 
-/-- Proves `OtherFreeFramesZero`. -/
+/-- Proves `OtherFreeFramesZero`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherFreeFramesZero : OtherFreeFramesZero :=
   fun _ _ h e => (other_holds h e).2.2.2.1
 
-/-- Proves `OtherLeavesHeld`. -/
+/-- Proves `OtherLeavesHeld`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherLeavesHeld : OtherLeavesHeld :=
   fun _ _ h e => (other_holds h e).2.2.2.2.1
 
-/-- Proves `OtherCommittedMapped`. -/
+/-- Proves `OtherCommittedMapped`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherCommittedMapped : OtherCommittedMapped :=
   fun _ _ h e => (other_holds h e).2.2.2.2.2.1
 
-/-- Proves `OtherCountsExact`. -/
+/-- Proves `OtherCountsExact`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherCountsExact : OtherCountsExact :=
   fun _ _ h e => (other_holds h e).2.2.2.2.2.2.1
 
-/-- Proves `OtherUsageCounted`. -/
+/-- Proves `OtherUsageCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherUsageCounted : OtherUsageCounted :=
   fun _ _ h e => (other_holds h e).2.2.2.2.2.2.2.1
 
-/-- Proves `OtherTablesCounted`. -/
+/-- Proves `OtherTablesCounted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherTablesCounted : OtherTablesCounted :=
   fun _ _ h e => (other_holds h e).2.2.2.2.2.2.2.2.1
 
-/-- Proves `OtherPendingSwept`. -/
+/-- Proves `OtherPendingSwept`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherPendingSwept : OtherPendingSwept :=
   fun _ _ h e => (other_holds h e).2.2.2.2.2.2.2.2.2.1
 
-/-- Proves `OtherCursorSettled`. -/
+/-- Proves `OtherCursorSettled`. Feature: `krepi.kernel.private-memory`. -/
 public theorem otherCursorSettled : OtherCursorSettled :=
   fun _ _ h e => (other_holds h e).2.2.2.2.2.2.2.2.2.2
 
@@ -488,7 +487,7 @@ private theorem entry_holds {s s' : State} (h : s.Holds) :
   | .acknowledge, q => acknowledge_step h q
   | .revokeStep, q => revokeStep_step h q
 
-/-- Proves `ReachableHolds`. -/
+/-- Proves `ReachableHolds`. Feature: `krepi.kernel.private-memory`. -/
 public theorem reachableHolds : ReachableHolds := by
   intro s hr
   induction hr with

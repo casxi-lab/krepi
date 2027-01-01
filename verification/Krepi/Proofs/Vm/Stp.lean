@@ -16,8 +16,7 @@ kernel decision evaluates, with the instance of the witnesses of the
 specification that decides the equality of two `Except` values. No proof module
 imports this one; lemmas that several proof modules share are in modules of
 their own that hold no registered theorem. Mathlib is imported so that the gate
-counts the heartbeats of each theorem. No feature document covers the component,
-so the theorems name no feature ID.
+counts the heartbeats of each theorem.
 -/
 
 namespace Krepi.Proofs.Vm.Stp
@@ -25,83 +24,83 @@ namespace Krepi.Proofs.Vm.Stp
 open Krepi.SpecTests.Vm
 open Krepi.Spec.Vm.Witnesses
 
-/-- Proves `RegionsAccepted`. -/
+/-- Proves `RegionsAccepted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem regionsAccepted : RegionsAccepted := by
   unfold RegionsAccepted; decide +kernel
 
-/-- Proves `RegionsRejected`. -/
+/-- Proves `RegionsRejected`. Feature: `krepi.kernel.private-memory`. -/
 public theorem regionsRejected : RegionsRejected := by
   unfold RegionsRejected; decide +kernel
 
-/-- Proves `CommitsAccepted`. -/
+/-- Proves `CommitsAccepted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitsAccepted : CommitsAccepted := by
   unfold CommitsAccepted; decide +kernel
 
-/-- Proves `CommitsRejected`. -/
+/-- Proves `CommitsRejected`. Feature: `krepi.kernel.private-memory`. -/
 public theorem commitsRejected : CommitsRejected := by
   unfold CommitsRejected; decide +kernel
 
-/-- Proves `LimitsAccepted`. -/
+/-- Proves `LimitsAccepted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem limitsAccepted : LimitsAccepted := by
   unfold LimitsAccepted; decide +kernel
 
-/-- Proves `LimitsRejected`. -/
+/-- Proves `LimitsRejected`. Feature: `krepi.kernel.private-memory`. -/
 public theorem limitsRejected : LimitsRejected := by
   unfold LimitsRejected; decide +kernel
 
-/-- Proves `DecommitsAccepted`. -/
+/-- Proves `DecommitsAccepted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitsAccepted : DecommitsAccepted := by
   unfold DecommitsAccepted; decide +kernel
 
-/-- Proves `DecommitsRejected`. -/
+/-- Proves `DecommitsRejected`. Feature: `krepi.kernel.private-memory`. -/
 public theorem decommitsRejected : DecommitsRejected := by
   unfold DecommitsRejected; decide +kernel
 
-/-- Proves `ProtectionsAccepted`. -/
+/-- Proves `ProtectionsAccepted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem protectionsAccepted : ProtectionsAccepted := by
   unfold ProtectionsAccepted; decide +kernel
 
-/-- Proves `ProtectionsRejected`. -/
+/-- Proves `ProtectionsRejected`. Feature: `krepi.kernel.private-memory`. -/
 public theorem protectionsRejected : ProtectionsRejected := by
   unfold ProtectionsRejected; decide +kernel
 
-/-- Proves `ReleasesAccepted`. -/
+/-- Proves `ReleasesAccepted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releasesAccepted : ReleasesAccepted := by
   unfold ReleasesAccepted; decide +kernel
 
-/-- Proves `ReleasesRejected`. -/
+/-- Proves `ReleasesRejected`. Feature: `krepi.kernel.private-memory`. -/
 public theorem releasesRejected : ReleasesRejected := by
   unfold ReleasesRejected; decide +kernel
 
-/-- Proves `RevocationsAccepted`. -/
+/-- Proves `RevocationsAccepted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revocationsAccepted : RevocationsAccepted := by
   unfold RevocationsAccepted; decide +kernel
 
-/-- Proves `RevocationsRejected`. -/
+/-- Proves `RevocationsRejected`. Feature: `krepi.kernel.private-memory`. -/
 public theorem revocationsRejected : RevocationsRejected := by
   unfold RevocationsRejected; decide +kernel
 
-/-- Proves `ConfigurationsAccepted`. -/
+/-- Proves `ConfigurationsAccepted`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem configurationsAccepted : ConfigurationsAccepted := by
   unfold ConfigurationsAccepted; decide +kernel
 
-/-- Proves `ConfigurationsRejected`. -/
+/-- Proves `ConfigurationsRejected`. Feature: `krepi.kernel.kernel-memory`. -/
 public theorem configurationsRejected : ConfigurationsRejected := by
   unfold ConfigurationsRejected; decide +kernel
 
-/-- Proves `FramesAccepted`. -/
+/-- Proves `FramesAccepted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem framesAccepted : FramesAccepted := by
   unfold FramesAccepted; decide +kernel
 
-/-- Proves `FramesRejected`. -/
+/-- Proves `FramesRejected`. Feature: `krepi.kernel.private-memory`. -/
 public theorem framesRejected : FramesRejected := by
   unfold FramesRejected; decide +kernel
 
-/-- Proves `RefusalsAccepted`. -/
+/-- Proves `RefusalsAccepted`. Feature: `krepi.kernel.private-memory`. -/
 public theorem refusalsAccepted : RefusalsAccepted := by
   unfold RefusalsAccepted; decide +kernel
 
-/-- Proves `RefusalsRejected`. -/
+/-- Proves `RefusalsRejected`. Feature: `krepi.kernel.private-memory`. -/
 public theorem refusalsRejected : RefusalsRejected := by
   unfold RefusalsRejected; decide +kernel
 
