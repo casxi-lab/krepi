@@ -194,8 +194,8 @@ The steps are:
    in the release profile, which keeps `overflow-checks = true`, judged in
    the same way;
 7. `docs`: relative links and anchors in Markdown, the `cargo xtask`
-   commands that documents mention, and that no two feature documents list the
-   same operation in `operations`;
+   commands that documents mention, and that each feature document has readable
+   metadata and no two list the same operation in `operations`;
 8. `lean`: the source rules of the tracked `.lean` files below
    `verification/`, each a UTF-8 regular file, with the items of the
    `tcb.json` of its Lake project, which must be readable:
@@ -1493,8 +1493,10 @@ makes an interrupt late, which only takes a period from the count. The judgement
 ends at 100 periods, 10 s, and then fails for what it has not seen:
 
 - `exhausted`: a timer interrupt before the end of a period is the last entry of
-  each thread in it, each enters again in a later one, and none has a dispatch
-  that goes beyond its budget;
+  each thread in it, each enters again in a later one, and no dispatch of a thread
+  ends later than its budget after its first entry in the period, which comes at
+  the end of a slice: a budget that is too large by less than a slice passes, and
+  one of a child that is too small;
 - `control-reserve`: no thread enters a period after one of a lower class, and
   in at least four periods the root uses its budget up and both children run.
 

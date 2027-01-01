@@ -256,8 +256,9 @@ the `*Lemmas` modules that hold no registered theorem.
 
 In the other direction the planned target
 [`creation`](../creation/proof.md#cluster-and-budget) reaches `init` and
-`is_alive` and is to prove them again. The entries of the dispatch component,
-which have no target, are to rely on the refinement of the others.
+`is_alive`, which it is to prove again, and `chain_end`, which no root of this
+target reaches. The entries of the dispatch component, which have no target, are
+to rely on the refinement of the others.
 
 **External items.** With the code shapes below the target is to reach no
 external item without a model, so its `unconstrained` is to be empty and no

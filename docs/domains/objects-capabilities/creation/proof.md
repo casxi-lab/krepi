@@ -239,7 +239,7 @@ theorem, is settled when its proofs are written.
 | [Context](../../boot-platform/context/proof.md) | `Context::new` | The formal target `context` |
 | [Loading](../../runtime-sdk/dispatch/proof.md#loader) | `Plan::new` and `validate`; `Plan::offset` and `Plan::segment`, which only read a plan | None: the planned target `loader` is to prove the first two, and this target the reads |
 | [VM](../../memory/vm/proof.md#vm) | `Pool::free`, `Pool::take` and `Pool::next`, and `Regions::new` | None: the planned target `vm` is to prove them |
-| [Lifecycle](../lifecycle/proof.md#lifecycle) | `lifecycle::is_alive` and `lifecycle::init` | None: the planned target `lifecycle` is to prove them |
+| [Lifecycle](../lifecycle/proof.md#lifecycle) | `lifecycle::is_alive` and `lifecycle::init`; `lifecycle::chain_end`, which only reads a link | None: the planned target `lifecycle` is to prove the first two, and this target the read |
 | [IPC](../../ipc-waits/ipc/proof.md) | `ipc::init_endpoint` | The formal target `ipc` |
 
 The target is registered without any premise of another one

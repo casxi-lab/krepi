@@ -417,8 +417,8 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   both. 64 fixed seeds of 1,024 random calls each are compared with a model
   written from the inventory. Every error of the eleven components gets the
   status of the inventory. Of the 158 lines of the prototype's vectors for
-  calls the 78 that need no operation on
-  processes are replayed; the others follow with their operations (planned).
+  calls 78 are replayed; the other 80 follow with the operations on
+  processes (planned).
 - **Host, a transition.** Other tests enter the core with a kernel after the
   boot of its root and further threads. They compare the whole state after a
   refused call, the saved context after each end of a call, the order of waits,
@@ -484,6 +484,12 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   the end of that process).
 - The operations for the end of a process have no number yet (planned), and no
   plan is the release of an ASID (planned).
+- A thread whose wait a revocation has ended is paused until a step removes its
+  capability, and the steps take CPU time of the thread that calls `revoke`. So the
+  pause can go on beyond the deadline of the wait: while threads of a higher class
+  run, and without end when the revoker has no budget left, as one that has given
+  all of it to a child during a call that it serves. A `revoke` of a capability
+  above the one under revocation, by another holder, ends the pause too.
 - One CPU runs.
 - Only the boot of QEMU virt checks the limits of loading. That of the Raspberry
   Pi 5, which has no boot bundle yet, does not (planned); a host test checks the

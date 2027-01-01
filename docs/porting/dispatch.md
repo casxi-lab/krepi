@@ -47,7 +47,7 @@ The 11 tests of the scalar ABI below `src/abi/tests` are frozen as
 the contract.
 `the_vectors_of_the_loader_and_of_calls_give_their_expected_outputs` of
 `kernel/src/dispatch/tests/vectors.rs` replays 78 of the 158 system calls of
-their file; the others need the operations on processes (planned).
+their file; the others follow with the operations on processes (planned).
 
 ## Behaviour changes
 

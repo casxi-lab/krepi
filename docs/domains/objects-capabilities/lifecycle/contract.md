@@ -158,6 +158,11 @@ takes no time, since it ends no wait and stops no dispatch.
 | `lifecycle::query` (planned), with the value type `lifecycle::Status` | Read entry, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `query` (planned) | `query` | [Queries and CPU time](#queries-and-cpu-time) |
 | `lifecycle::watch` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `watch` (planned) | `watch` | [Death notifications](#death-notifications) |
 
+`lifecycle::chain_end` is no entry. It gives the process slot of the last child of
+a process, or that of the process itself without one, and writes nothing.
+`creation::spawn_commit` reads it for the slots that it stages for `init`, and the
+planned target [`creation`](../creation/proof.md#cluster-and-budget) is to prove it.
+
 The five operations, with the rights that each needs, as the
 [capabilities](../capabilities/contract.md#rights) component fixes them for
 a capability to a process:
@@ -1027,7 +1032,7 @@ alive writes nothing and has none either.
 
 | Entry | Checks before the first write | Write set | Writes after the write-back |
 | --- | --- | --- | --- |
-| `init` | None: its caller has just occupied the slot | At most 3, which its caller stages: the process slot, the process slot of the owner and that of the former last child of the owner | Nothing |
+| `init` | None: its caller has just occupied the slot | At most 3, which its caller stages: the process slot, the process slot of the owner and that of the former last child of the owner | Nothing but its fields in these slots |
 | `is_alive`, `query` | `query`: the selector and the lookup | Nothing: read entries | Nothing |
 | `exit` | The code; the root; the state | At most 5: the process slot; `scheduler::remove` of the current thread, its slot and the scheduler record, with the slot of the owner of its context and the class ledger of `ledger::charge` | The death notifications, each a transaction of at most 13 items |
 | `fault` | The root; the state | At most 5, as `exit` | As `exit` |
@@ -1287,7 +1292,7 @@ its entries are those that the [specification](specification.md) of the
 component covers and the planned target `lifecycle` of its
 [proof path](proof.md) is to prove. The rows of the paths of the module cover
 the functions that the entries of this page reach until the refinement proof of
-the target proves them. What each of the entries below changes
+the target proves them, and `chain_end` until that of `creation` does. What each of the entries below changes
 in the state of other components, through the entries of those components
 that it composes, is an effect across components: the forced kill of a
 process across its objects and its reclamation, with the revocation of the
