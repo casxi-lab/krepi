@@ -63,7 +63,7 @@ it ([composition](#composition)).
 | Name | `ipc`, formal |
 | Module | `Ipc`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.ipc`, [IPC](../../../features/kernel/ipc.md), whose `theorems` are the 11 refinement theorems and the four of the [composition](#composition) |
-| Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 111 to 119 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries; the rows of lines 120 to 129, the functions of the test composition `ipc_rig`, are outside the target ([open obligations](contract.md#open-obligations)) |
+| Entries | The 9 rows of the [entry table](contract.md#entry-points), lines 111 to 119 of the contract: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO, and the effects of its operations on other components are not parts of its entries |
 | Roots | 10: the 9 functions that the rows name, below, and `IpcCopies::finish`, with which a composer ends its write set ([composition](#composition)) |
 | Budget | Four parts, each with a budget of its own ([cluster and budget](#cluster-and-budget)) |
 
@@ -489,8 +489,8 @@ between that lets the thread begin another; no statement says that it does.
   statements of these entries take a buffer that holds items; that their
   premises hold there is not shown. That each caller of the other transitions
   begins its write set at rest, puts nothing between and ends it with
-  `finish` is for the dispatch of system calls and the lifecycle component,
-  whose code is not written: today the test composition alone does.
+  `finish` is for the dispatch of system calls and for the lifecycle component
+  (planned).
 - **Budgets and order.** The time charged to a budget, and that a charge falls
   on the owner of the context that ran: no invariant relates the owner in
   the dispatch to the context of its thread. Nor the order in which the

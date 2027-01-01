@@ -4,7 +4,7 @@
 use super::*;
 use crate::common::repo;
 
-const FILES: [&str; 13] = [
+const FILES: [&str; 15] = [
     INVENTORY,
     TABLE,
     STATUSES,
@@ -12,6 +12,8 @@ const FILES: [&str; 13] = [
     RIGHTS,
     SEGMENTS,
     MEMORY,
+    WAITS,
+    MESSAGES,
     PROTECTIONS,
     SLOTS,
     CLASSES,
@@ -56,6 +58,25 @@ fn the_step_passes_on_the_committed_files() {
     assert!(count.parse::<usize>().expect("a number") >= PUBLISHED.len());
 }
 
+/// Each operation that waits has a row for each outcome that it can end with, which
+/// the step cannot know: it finds only an outcome without any row.
+#[test]
+fn each_operation_that_waits_has_the_rows_of_its_outcomes() {
+    let text = std::fs::read_to_string(repo::root().join(INVENTORY)).expect("the inventory");
+    let inventory: Inventory = toml::from_str(&text).expect("an inventory");
+    let of = |operation: &str| {
+        let rows = inventory.outcome.iter();
+        let rows = rows.filter(|row| row.operation == operation);
+        Vec::from_iter(rows.map(|row| row.outcome.as_str())).join(" ")
+    };
+    let ended = "Success Timeout PeerClosed Revoked";
+    assert_eq!(of("call"), format!("{ended} StaleReference LoanDepth"));
+    assert_eq!([of("receive"), of("wait")], [ended, ended]);
+    assert_eq!(of("wait_set_wait"), "Success Timeout");
+    assert_eq!(of("sleep"), "Success");
+    assert_eq!(inventory.outcome.len(), 17);
+}
+
 /// The rows of a table, a line for each, whose cells `~` separates. `\n` in a
 /// cell is a new line.
 fn rows<const N: usize>(table: &str) -> Vec<[String; N]> {
@@ -73,7 +94,8 @@ fn a_change_of_a_place_fails_at_its_line() {
         // The dispatch table: a number, a version, the count of the registers, a
         // register, an operation; an arm less, one more, the last one; a pattern,
         // a guard and a constant that the step does not know, a check before the
-        // table, something after it, and the name of a parameter.
+        // table, something after it, and the name of a parameter. Then a word of
+        // `call`, a register of `wait_set_add`, and the outcome of a code.
         (
             TABLE,
             r"
@@ -93,11 +115,14 @@ fn a_change_of_a_place_fails_at_its_line() {
             Err(Status::UnsupportedOperation),\n    } ~ Err(Status::UnsupportedOperation),\n    }.or(Ok(Call::Yield)) ~ . ~ }
             syscall(immediate: u16 ~ syscall(number: u16 ~ number ~ immediate
             VERSION: u64 = 1 ~ VERSION: u64 = 2 ~ 2 ~ 1
+            word0 = registers[1] ~ word0 = registers[2] ~ 2 ~ 1
+            (1, 0x0042) => {\n            let position = registers[0] ~ (1, 0x0042) => {\n            let position = registers[1] ~ 1 ~ 0
+            timeout: of_outcome(Outcome::Timeout) ~ timeout: of_outcome(Outcome::PeerClosed) ~ PeerClosed ~ Timeout
             ",
         ),
         // The type and the value of a status; the status of an error, that of one
         // in an operation, the component of one that it carries; another `match`,
-        // and a statement and a method after a `match`.
+        // and a statement and a method after a `match`; the status of an outcome.
         (
             STATUSES,
             r"
@@ -110,6 +135,7 @@ fn a_change_of_a_place_fails_at_its_line() {
             ObjectError::InvalidState => Status::InvalidState,\n    } ~ ObjectError::InvalidState => Status::InvalidState,\n    };\n    Status::Ok ~ ; ~ }
             LedgerError::LoanDepth => Status::NoCapacity,\n    } ~ LedgerError::LoanDepth => Status::NoCapacity,\n    }.max(Status::Ok) ~ . ~ }
             Revoked => 15,\n        } ~ Revoked => 15,\n        }.max(1) ~ . ~ }
+            Outcome::Timeout => Status::TimedOut ~ Outcome::Timeout => Status::Revoked ~ Revoked ~ TimedOut
             ",
         ),
         // Constants of the inventory and of the core, one more, another item, and
@@ -127,11 +153,21 @@ fn a_change_of_a_place_fails_at_its_line() {
             THREAD_SLOT: u64 = 1 ~ THREAD_SLOT: u64 = 2 ~ 2 ~ 1
             SPAWN_GRANTS: u64 = 4 ~ SPAWN_GRANTS: u64 = 8 ~ 8 ~ 4
             MAX_CALL_PAGES: u64 = 512 ~ MAX_CALL_PAGES: u64 = 256 ~ 256 ~ 512
+            WAIT_SET_SOURCES: u64 = 4 ~ WAIT_SET_SOURCES: u64 = 5 ~ 5 ~ 4
             EXECUTE: u64 = 4 ~ EXECUTE: u64 = 2 ~ 2 ~ 4
             CREATE: u64 = 16;\n ~ CREATE: u64 = 16;\n    pub const ALL: u64 = 31;\n ~ pub ~ }
             CREATE: u64 = 16;\n}\n ~ CREATE: u64 = 16;\n}\nuse core::u64;\n ~ use ~ <end>
             pub const COPY ~ #[cfg(test)]\n    pub const COPY ~ # ~ pub
             ",
+        ),
+        // The public values in the core.
+        (
+            WAITS,
+            "WAIT_SET_SOURCES: usize = 4 ~ WAIT_SET_SOURCES: usize = 5 ~ 5 ~ 4",
+        ),
+        (
+            MESSAGES,
+            "TRANSFER_MOVE: u64 = 1 << 32 ~ TRANSFER_MOVE: u64 = 1 << 33 ~ 33 ~ 32",
         ),
         // The versions and the diagnostic numbers.
         (IMAGES, "VERSION: u64 = 1 ~ VERSION: u64 = 2 ~ 2 ~ 1"),
@@ -147,6 +183,8 @@ fn a_change_of_a_place_fails_at_its_line() {
             FAULT: u64 = 0x8011 ~ FAULT: u64 = 0x8010 ~ 0x8010 ~ 0x8011
             HOLD: u64 = 0x8012 ~ HOLD: u64 = 0x8013 ~ 0x8013 ~ 0x8012
             HELD: u64 = 0x8013 ~ HELD: u64 = 0x8012 ~ 0x8012 ~ 0x8013
+            LAST: u64 = 0x8014 ~ LAST: u64 = 0x8015 ~ 0x8015 ~ 0x8014
+            WATCH: u64 = 0x8015 ~ WATCH: u64 = 0x8014 ~ 0x8014 ~ 0x8015
             CHECK: u64 ~ CHECK: Word ~ Word ~ u64
             ",
         ),
@@ -218,7 +256,7 @@ fn a_change_that_shows_elsewhere_fails_there() {
         (
             RIGHTS,
             ABI,
-            "WAIT: Rights = Rights(2) ~ WAIT: Rights = Rights(4) ~ WAIT: u64 ~ `2`, and its source has `4`",
+            "WAIT: Rights = Rights(2) ~ WAIT: Rights = Rights(4) ~ WAIT: u64 = 2 ~ `2`, and its source has `4`",
         ),
         (
             SEGMENTS,
@@ -255,6 +293,12 @@ fn a_change_that_shows_elsewhere_fails_there() {
             INVENTORY,
             STATUSES,
             r#"operation = "spawn_commit", ~ ~ Request::SpawnCommit => ~ `Request`, and its source has `Status`"#,
+        ),
+        // An outcome that no row has.
+        (
+            INVENTORY,
+            STATUSES,
+            r#"{ operation = "call", outcome = "LoanDepth", status = "NO_CAPACITY" }, ~ ~ Outcome::Refused(DeliveryError::LoanDepth) ~ `Outcome :: Refused ( DeliveryError :: LoanDepth )` has no row"#,
         ),
     ];
     for (file, other, table) in tables {
@@ -332,18 +376,28 @@ fn a_row_that_no_place_follows_fails_in_each() {
         format!("{}: {differs}", place(&tree, ABI, "COPY: u64", 0)),
     ];
     assert_eq!(check(&tree), Err(problems.join("\n")));
-    // The number of a class and of a slot, in the core and in `krepi-abi`.
+    // The number of a class, of a slot and of a public value, in the core and in
+    // `krepi-abi`.
     let table = r#"
         "CONTROL", value = 2 ~ "CONTROL", value = 3 ~ 2 => Ok ~ CONTROL: u64 ~ `2`, and its source has `3`
         "THREAD_SLOT", value = 1 ~ "THREAD_SLOT", value = 5 ~ THREAD_SLOT: u64 ~ THREAD_SLOT: u64 ~ `1`, and its source has `5`
+        "WAIT_SET_SOURCES", value = 4 ~ "WAIT_SET_SOURCES", value = 5 ~ WAIT_SET_SOURCES: usize ~ WAIT_SET_SOURCES: u64 ~ `4`, and its source has `5`
+        "TRANSFER_MOVE", value = 0x1_0000_0000 ~ "TRANSFER_MOVE", value = 0x2_0000_0000 ~ TRANSFER_MOVE: u64 ~ TRANSFER_MOVE: u64 ~ `32`, and its source has `33`
     "#;
-    for ([from, to, core, abi, differs], file) in rows(table).into_iter().zip([CLASSES, SLOTS]) {
+    let files = [CLASSES, SLOTS, WAITS, MESSAGES];
+    for ([from, to, core, abi, differs], file) in rows(table).into_iter().zip(files) {
         let tree = edited(&[(INVENTORY, &from, &to)]);
         let problems = [(file, core), (ABI, abi)];
         let problems =
             problems.map(|(file, text)| format!("{}: {differs}", place(&tree, file, &text, 0)));
         assert_eq!(check(&tree), Err(problems.join("\n")), "{to}");
     }
+    // The status of an outcome, in the row of each operation that has it.
+    let edit = (INVENTORY, "status = \"TIMED_OUT\"", "status = \"REVOKED\"");
+    let tree = edited(&[edit; 4]);
+    let at = place(&tree, STATUSES, "Outcome::Timeout =>", 0);
+    let problem = format!("{at}: `TimedOut`, and its source has `Revoked`");
+    assert_eq!(check(&tree), Err(problem));
 }
 
 /// The first problem of the inventory after `edits`.
@@ -401,6 +455,14 @@ fn a_wrong_row_of_the_inventory_fails() {
         number = 0x0025 ~ number = 0x0027 ~ 0x0025 is published as spawn_commit since 1
         name = "spawn_abort" ~ name = "abort" ~ 0x0026 is published as spawn_abort since 1
         name = "reserve" ~ name = "hold" ~ 0x0050 is published as reserve since 1
+        number = 0x0030 ~ number = 0x0037 ~ 0x0030 is published as call since 1
+        number = 0x0031 ~ number = 0x0037 ~ 0x0031 is published as receive since 1
+        name = "reply" ~ name = "answer" ~ 0x0032 is published as reply since 1
+        name = "signal" ~ name = "notify" ~ 0x0040 is published as signal since 1
+        number = 0x0041 ~ number = 0x0047 ~ 0x0041 is published as wait since 1
+        name = "wait_set_add" ~ name = "add" ~ 0x0042 is published as wait_set_add since 1
+        name = "wait_set_remove" ~ name = "remove" ~ 0x0043 is published as wait_set_remove since 1
+        number = 0x0044 ~ number = 0x0047 ~ 0x0044 is published as wait_set_wait since 1
         number = 0x0051 ~ number = 0x0057 ~ 0x0051 is published as commit since 1
         name = "decommit" ~ name = "uncommit" ~ 0x0052 is published as decommit since 1
         number = 0x0053 ~ number = 0x0057 ~ 0x0053 is published as mprotect since 1
@@ -408,8 +470,14 @@ fn a_wrong_row_of_the_inventory_fails() {
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 0 ~ revoke: no version 0
         number = 0x0013\nsince = 1 ~ number = 0x0013\nsince = 2 ~ revoke: no version 2
         reserved_statuses = [12] ~ reserved_statuses = [] ~ the status 12 is not reserved
-        name = "sleep" ~ name = "yield" ~ the operation yield is there twice
-        name = "REVOKED" ~ name = "DEADLOCK" ~ the status DEADLOCK is there twice
+        name = "close" ~ name = "copy" ~ the operation copy is there twice
+        name = "UNSUPPORTED_VERSION" ~ name = "DEADLOCK" ~ the status DEADLOCK is there twice
+        name = "TRANSFER_MOVE" ~ name = "WAIT_SET_SOURCES" ~ the value WAIT_SET_SOURCES is there twice
+        operation = "sleep" ~ operation = "nap" ~ Success of nap: no such operation
+        operation = "sleep" ~ operation = "wait" ~ the outcome Success of wait is there twice
+        outcome = [ ~ outcome = [{ operation = "call", outcome = "Cancelled", status = "OK" }, ~ Cancelled of call: no thread gets this outcome
+        status = "PEER_CLOSED" ~ status = "GONE" ~ PeerClosed of call has no defined status
+        status = "TIMED_OUT" ~ status = "REVOKED" ~ Timeout of receive has another status than before
         "INTERACTIVE", value = 1 ~ "INTERACTIVE", value = 0 ~ the class 0 is there twice
         errors = ["QuotaExceeded"] ~ errors = ["QuotaExceeded", "PoolExhausted"] ~ the error objects.PoolExhausted is there twice
         ["QuotaExceeded"], status = "OVERFLOW" ~ ["QuotaExceeded"], status = "QUOTA" ~ objects.QuotaExceeded has neither a defined status nor `wraps`
@@ -460,6 +528,7 @@ fn a_wrong_row_of_the_inventory_fails() {
         number = 0x0013\nsince = 1 ~ number = 0x0013 ~ missing field `since`
         value = 15 ~ value = 15, note = 1 ~ unknown field `note`
         error = [ ~ error = [{ component = "futexes", errors = ["Full"], status = "OVERFLOW" }, ~ status.rs: no function of_futexes
+        error = [ ~ error = [{ component = "outcome", errors = ["Timeout"], status = "OVERFLOW" }, ~ an error in the place of an outcome
     "#;
     for [from, to, what] in rows(table) {
         let problems = check(&edited(&[(INVENTORY, &from, &to)])).expect_err("the step fails");

@@ -298,7 +298,7 @@ after which a wait takes the word.
   ([not proved](proof.md#not-proved)).
 - **Evidence.** The host tests of wait sets of the
   [contract](contract.md#testing-obligations), and the QEMU test of a wait
-  set over a notification and an endpoint once the operations exist. No
+  set over a notification and an endpoint. No
   frozen vector covers wait sets.
 
 ### WAIT-R08

@@ -320,15 +320,25 @@ fn a_revocation_without_a_descendant_completes_at_once() {
     let after = bench.state();
     assert_eq!(call(&mut bench, a, target), Complete);
     assert_eq!(bench.state(), after);
-    // An abort that takes the last descendant away leaves the mark, which
-    // the step that finds none clears.
+    // The call that sets the mark has the target and removes nothing, as it is told
+    // before. An abort that takes the last descendant away leaves the mark, which
+    // the step that finds none clears: a call of the revocation or a step of a
+    // teardown, of which the same is told.
     let reservation = bench.reservation(a, target, 1, TransferMode::Copy, (a, 2));
+    let told = (bench.tables).revoke_removals(&bench.table, &bench.buffer, a, target);
+    let own = reference(a, target);
+    assert_eq!((told.target, told.places), (own, [None; REVOKE_BATCH]));
     assert_eq!(call(&mut bench, a, target), Again);
     let aborted = bench.write(|t| t.abort(reservation));
     assert_eq!(aborted, Ok(AbortResult::Aborted));
     let marked = bench.entry(0, 0);
     assert_eq!(marked.revocation, RevocationMark::Removing);
     assert_eq!(marked.first_child, EntryRef::NONE);
+    let told = (bench.tables).teardown_removals(&bench.table, &bench.buffer, a, 0);
+    assert_eq!((told.target, told.places), (own, [None; REVOKE_BATCH]));
+    assert_eq!(bench.teardown_step(a, 0), Ok(TeardownResult::Next(0)));
+    assert_eq!(bench.entry(0, 0).revocation, RevocationMark::Clear);
+    bench.discard();
     assert_eq!(call(&mut bench, a, target), Complete);
     assert_eq!(bench.entry(0, 0).revocation, RevocationMark::Clear);
 }

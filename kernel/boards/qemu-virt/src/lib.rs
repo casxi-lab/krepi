@@ -44,6 +44,10 @@ pub mod uart;
 #[cfg(test)]
 #[path = "../examples/el0/faults.rs"]
 mod faults;
+/// The record and the judgement of the schedule of the test image `budget-schedule`, too.
+#[cfg(test)]
+#[path = "../examples/el0/periods.rs"]
+mod periods;
 #[cfg(test)]
 mod tests;
 

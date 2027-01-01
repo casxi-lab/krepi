@@ -24,7 +24,7 @@ use crate::objects::{
     ObjectTable, Pool, QuotaItem, QuotaRecord, WriteKey, WriteSet,
 };
 use crate::scheduler::{self, RunQueues, SchedulerError};
-use crate::{SlotTables, vm};
+use crate::{SlotTables, lifecycle, vm};
 
 /// The fixed slots of the root, which its capability table must have.
 const ROOT_SLOTS: u32 = 2;
@@ -173,9 +173,10 @@ fn loaded_pages(plan: &RootPlan) -> u64 {
 }
 
 /// The writes of the boot after its checks: the first write set, at `point`,
-/// with the process of the thread, the cursor and the VM head; the admission; and,
-/// once the ASID is taken, the address space. It gives the process, or an error,
-/// whose write set the caller discards; the write sets before it stay.
+/// with the process of the thread, the cursor, the VM head and the lifecycle
+/// record; the admission; and, once the ASID is taken, the address space. It gives
+/// the process, or an error, whose write set the caller discards; the write sets
+/// before it stay.
 fn write(
     objects: &mut ObjectTable<'_>,
     capacities: Capacities,
@@ -203,6 +204,7 @@ fn write(
     staging::set_process(slots, thread.slot, process);
     staging::set_cursor(slots, process.slot, staging::first(boot, thread));
     plans::empty_regions(slots, process.slot);
+    lifecycle::init(&mut slots.records, process, ObjectOwner::Kernel);
     let buffer = &mut buffers.buffer;
     admit(objects, ledger, queues, buffer, thread, boot.now)?;
     let none = FaultPoint::NONE;
@@ -219,9 +221,9 @@ fn write(
 /// is charged for the pair; the starting limits of the root and then, within
 /// them, the charge of its private pages; and the two capabilities of the root
 /// in its fixed slots. It gives the process and the thread. The process of the
-/// thread and the cursor belong to the items of the two slots, and the caller
-/// writes them after the write-back. The empty VM head of the root has an item of its
-/// own and is written then too.
+/// thread, the cursor and the lifecycle record belong to the items of the two
+/// slots, and the caller writes them after the write-back. The empty VM head of the
+/// root has an item of its own and is written then too.
 pub(super) fn create(
     objects: &mut ObjectTable<'_>,
     capacities: Capacities,

@@ -158,7 +158,7 @@ the same results.
   `abi-ipc-lifecycle-2`, `abi-ipc-validation-4` and `abi-ipc-validation-6`
   as host tests, and the host tests of calls and receives of the
   [contract](contract.md#testing-obligations). The register form of the
-  results at EL0 is shown by the QEMU tests, once the operations exist.
+  results at EL0 is shown by the QEMU tests.
 
 ### IPC-R03
 

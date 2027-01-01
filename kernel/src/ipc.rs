@@ -216,8 +216,8 @@ pub(crate) enum Returned {
 }
 
 /// The outcome with which `settle` ends a call or a receive.
-// The dispatch gives `Timeout`; the kill of a thread and the settlement of a
-// revocation, which give the others, are planned.
+// The dispatch gives `Timeout` and `Revoked`; the kill of a thread, which gives
+// `Cancelled`, is planned.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SettleOutcome {
@@ -663,9 +663,6 @@ pub(crate) fn settle(
 /// `PeerClosed`, as `settle` does. It gives `None` without a write for a
 /// capability that is not live: its caller has been reaped or its call has
 /// ended. It stages at most 17 items.
-// Called by the close of a reply capability in the dispatch and by the module
-// lifecycle, which are planned.
-#[allow(dead_code)]
 pub(crate) fn reply_deleted(
     ipc: &Ipc,
     copies: &mut IpcCopies,
@@ -726,8 +723,6 @@ pub(crate) fn drain_step(
 /// `check_receiver(endpoint, thread)`: that `thread` is the bound thread of
 /// `endpoint` (`NotReceiver`), after the resolution of the endpoint. It
 /// writes nothing.
-// Called by the operation `wait_set_add` of the dispatch, which is planned.
-#[allow(dead_code)]
 pub(crate) fn check_receiver(
     ipc: &Ipc,
     copies: &IpcCopies,
@@ -738,6 +733,12 @@ pub(crate) fn check_receiver(
     let resolved = table.resolve(endpoint, ObjectKind::Endpoint);
     let target = copies::endpoint_of(ipc, copies, endpoint);
     checks::receiver(resolved, target, thread)
+}
+
+/// `bound_thread(endpoint)`: the thread that `endpoint` is bound to, which may have
+/// been reaped, or a reference that never resolves. It checks and writes nothing.
+pub(crate) fn bound_thread(ipc: &Ipc, copies: &IpcCopies, endpoint: ObjectRef) -> ObjectRef {
+    copies::endpoint_of(ipc, copies, endpoint).bound
 }
 
 /// `has_call(endpoint)`: whether the queue of `endpoint` holds a call, after

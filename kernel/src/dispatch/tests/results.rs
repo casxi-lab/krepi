@@ -12,12 +12,12 @@ use crate::loader::Segment;
 use crate::waits;
 
 /// The numbers of the operations.
-const YIELD: u64 = 0x0001;
-const SLEEP: u64 = 0x0002;
+pub(super) const YIELD: u64 = 0x0001;
+pub(super) const SLEEP: u64 = 0x0002;
 pub(super) const COPY: u64 = 0x0010;
-const DERIVE: u64 = 0x0011;
-const CLOSE: u64 = 0x0012;
-const REVOKE: u64 = 0x0013;
+pub(super) const DERIVE: u64 = 0x0011;
+pub(super) const CLOSE: u64 = 0x0012;
+pub(super) const REVOKE: u64 = 0x0013;
 pub(super) const CREATE_ENDPOINT: u64 = 0x0020;
 pub(super) const CREATE_NOTIFICATION: u64 = 0x0021;
 pub(super) const SPAWN_BEGIN: u64 = 0x0022;
@@ -25,6 +25,14 @@ pub(super) const SPAWN_SEGMENT: u64 = 0x0023;
 pub(super) const SPAWN_GRANT: u64 = 0x0024;
 pub(super) const SPAWN_COMMIT: u64 = 0x0025;
 pub(super) const SPAWN_ABORT: u64 = 0x0026;
+pub(super) const CALL: u64 = 0x0030;
+pub(super) const RECEIVE: u64 = 0x0031;
+pub(super) const REPLY: u64 = 0x0032;
+pub(super) const SIGNAL: u64 = 0x0040;
+pub(super) const WAIT: u64 = 0x0041;
+pub(super) const WAIT_SET_ADD: u64 = 0x0042;
+pub(super) const WAIT_SET_REMOVE: u64 = 0x0043;
+pub(super) const WAIT_SET_WAIT: u64 = 0x0044;
 pub(super) const RESERVE: u64 = 0x0050;
 pub(super) const COMMIT_PAGES: u64 = 0x0051;
 pub(super) const DECOMMIT: u64 = 0x0052;
@@ -54,12 +62,12 @@ fn with(mut registers: Registers, results: [u64; 6]) -> Registers {
 /// the registers of `x1` to `x5` that it does not use, whatever they held, and
 /// changes no other field of the saved context. The root has staged a child. The
 /// commit of one, and the operations on private memory that give plans, have tests
-/// with their plans.
+/// with their plans, and a call, its receive and its reply have one of their own.
 #[test]
 fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
     let mut bench = Bench::started();
     let segment = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
-    let calls: [(u64, &[u64], u64); 14] = [
+    let calls: [(u64, &[u64], u64); 19] = [
         (YIELD, &[], 0),
         (SLEEP, &[NOW], 0),
         (SLEEP, &[0], 0),
@@ -74,6 +82,12 @@ fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
         (CREATE_ENDPOINT, &[handle(0), handle(1), 7], handle(7)),
         (CREATE_NOTIFICATION, &[handle(0), 8], handle(8)),
         (RESERVE, &[0, 2], 0x40_4000_0000),
+        // A report names the ready position 1 and takes nothing; a wait takes the bits.
+        (SIGNAL, &[handle(8), 5], 0),
+        (WAIT_SET_ADD, &[1, handle(8)], 0),
+        (WAIT_SET_WAIT, &[0], 2),
+        (WAIT_SET_REMOVE, &[1], 0),
+        (WAIT, &[handle(8), 0], 5),
     ];
     for (number, arguments, result) in calls {
         bench.load(7, number, arguments);
@@ -102,7 +116,7 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         let [control, interactive, background] = amounts;
         [create, entry, class, control, interactive, background, x6]
     };
-    let calls: [(u16, u64, &[u64], u64); 31] = [
+    let calls: [(u16, u64, &[u64], u64); 46] = [
         (1, COPY, &[handle(0), 5], 5),
         (1 << 15, COPY, &[handle(0), 5], 5),
         (0, 0x0014, &[], 5),
@@ -117,7 +131,7 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         (0, SPAWN_SEGMENT, &with_flags(1), 3),
         (0, SPAWN_SEGMENT, &with_flags(3), 3),
         (0, COPY, &[handle(0), 1], 7),
-        // `x5`, which only a commit uses, and `x6`.
+        // `x5`, which only a `call` and a `spawn_commit` use, and `x6`.
         (0, SLEEP, &[0, 0, 0, 0, 0, 1], 3),
         (0, SLEEP, &[0, 0, 0, 0, 0, 0, 1], 3),
         // For each operation that creates the first register that it does not use
@@ -140,16 +154,27 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         (0, SPAWN_COMMIT, &commit(handle(9), entry + 2, 0), 3),
         // What is staged has no segment.
         (0, SPAWN_COMMIT, &commit(handle(0), entry, 0), 7),
+        // For each operation on messages and waits the register after its arguments or
+        // the form of these before its handle, and errors of its own.
+        (0, CALL, &[handle(9), 1, 2, 0, 0, 0, 1], 3),
+        (0, CALL, &[handle(9), 1, 2, 0, 0, 0], 2),
+        (0, RECEIVE, &[handle(9), 0, 5, 5], 3),
+        (0, RECEIVE, &[handle(9), 0, 5, 6], 2),
+        (0, REPLY, &[handle(9), 1, 2, 1], 3),
+        (0, REPLY, &[handle(0), 1, 2], 10),
+        (0, SIGNAL, &[handle(9), 0], 3),
+        (0, SIGNAL, &[handle(9), 1], 2),
+        (0, WAIT, &[handle(9), 0, 1], 3),
+        (0, WAIT, &[handle(0), 0], 10),
+        (0, WAIT_SET_ADD, &[4, handle(9)], 3),
+        (0, WAIT_SET_ADD, &[3, handle(9)], 2),
+        (0, WAIT_SET_REMOVE, &[4], 3),
+        (0, WAIT_SET_REMOVE, &[3], 7),
+        (0, WAIT_SET_WAIT, &[NOW], 7),
     ];
     for (immediate, number, arguments, status) in calls {
         bench.load(7, number, arguments);
-        let mut expected = bench.fixture.state();
-        let results = [status, 0, 0, 0, 0, 0];
-        expected.contexts[7] = with(expected.contexts[7].clone(), results);
-        let records = bench.records();
-        assert_eq!(bench.enter(svc(immediate), NOW), Given::Returns(7, 260));
-        assert_eq!(bench.fixture.state(), expected, "{number:#x}");
-        assert!(bench.records() == records, "{number:#x}");
+        bench.keeps(7, status, |bench| bench.enter(svc(immediate), NOW));
     }
 }
 

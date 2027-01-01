@@ -31,6 +31,7 @@ related:
   - krepi.kernel.dispatch
   - krepi.kernel.kernel-memory
   - krepi.kernel.private-memory
+  - krepi.kernel.process-lifecycle
   - krepi.kernel.scheduling
   - krepi.kernel.user-execution
 ---
@@ -42,7 +43,8 @@ related:
 The kernel root is the one structure of the core that holds the state which
 the kernel components share: the object table, the capability tables, the
 ASIDs, the table pool, the limits of loading, the page pool, the saved
-contexts, the address spaces, the region tables of private memory and the
+contexts, the address spaces, the region tables of private memory, the records
+of the life of the processes and the
 records of the waits and calls. An operation that composes several components
 receives it, and lends each component the parts that it works on.
 
@@ -55,7 +57,8 @@ writes the initial context of its thread.
 Both are kernel state and kernel code in EL1. No operation of the ABI makes a
 root; those that a program calls reach the kernel root through the
 [dispatch](dispatch.md). The boot wiring of QEMU virt uses both: the test images
-`root-boot`, `dispatch`, `creation` and `vm` boot their root through the feature
+`root-boot`, `dispatch`, `creation`, `vm` and `budget-schedule` boot their root
+through the feature
 and enter it at EL0. The default images boot no root yet, and the other test
 images that run processes at EL0 set them up themselves ([user
 execution](user-execution.md)). The operations that create endpoints,
@@ -257,7 +260,8 @@ it gives `InvalidConfiguration`.
 - **Tables behind the root.** The root itself has 5,864 bytes. It borrows the
   rows of the region tables, which the boot carves, and two structures by
   `&mut`: the context and the process of each thread with the address space, the
-  VM head and the staging record of each process, 549,616 bytes, and the
+  VM head, the staging record and the lifecycle record of each process,
+  596,528 bytes, and the
   records of the waits and calls, 235,536 bytes. The image keeps the root and
   both structures in statics: each structure is larger than the boot stack, and
   the first return to EL0 abandons that stack. They are two since the empty
@@ -268,6 +272,7 @@ it gives `InvalidConfiguration`.
   write set occupies the slots, and a second one admits the thread. The checks
   exclude every refusal between the two, and no other entry runs there.
 - **Values beside the write set.** The process of a thread, an address space, a
+  lifecycle record, a
   cursor and a context are not in the copies of the write-set buffer. The entry
   stages the key of the slot and writes the value after the write-back. A
   context of 816 bytes would not fit a copy.
@@ -314,8 +319,8 @@ it gives `InvalidConfiguration`.
 - `kernel/boards/qemu-virt/src/root.rs`: the boot wiring of QEMU virt,
   `page_pool`, `boot` with the execution of the plans, and `first_return`. The
   file `kernel/boards/qemu-virt/examples/el0/kernel.rs` of the test images
-  `root-boot`, `dispatch`, `creation` and `vm` builds the kernel root and calls
-  `boot`.
+  `root-boot`, `dispatch`, `creation`, `vm` and `budget-schedule` builds the
+  kernel root and calls `boot`.
 
 ## Verification
 
@@ -374,7 +379,8 @@ it gives `InvalidConfiguration`.
 
 ## Limitations
 
-- Only the test images `root-boot`, `dispatch`, `creation` and `vm` of
+- Only the test images `root-boot`, `dispatch`, `creation`, `vm` and
+  `budget-schedule` of
   QEMU virt boot their root through the feature. The default images
   boot no root, and the Raspberry Pi 5 has no boot wiring for it.
 - The limit of private pages of loaded images is `root_private_pages` of the
@@ -383,8 +389,5 @@ it gives `InvalidConfiguration`.
   its default, 510, is provisional.
 - The boot information names no capability yet: its capability table is empty.
   It is to name the root's two capabilities by their fixed handles (planned).
-- The dispatch uses the records of the waits
-  for `sleep`; those of the calls stay empty, since no operation makes a call
-  yet (planned).
 - The root has two capabilities. The one to the device directory comes with the
   device-authority rules (planned).

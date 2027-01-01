@@ -230,7 +230,8 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
   `Bounds` outside the module, which its private fields refuse, and an
   offset constant that differs from the offset of its field, which its
   assertion refuses.
-- **QEMU and board.** The cases `root-boot`, `dispatch`, `el0-processes`,
+- **QEMU and board.** The cases `root-boot`, `dispatch`, `creation`, `vm`,
+  `budget-schedule`, `el0-processes`,
   `asid-reuse`, `context-switch` and `context-validate` of
   `cargo xtask qemu-boot` run processes at EL0 whose contexts
   `Context::new` gives, which return to EL0 only when `validate` passes,
@@ -271,9 +272,8 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
 
 ## Limitations
 
-- Only the test images `root-boot`, `dispatch`, `creation` and `vm` have their
+- Only the test images `root-boot`, `dispatch`, `creation`, `vm` and
+  `budget-schedule` have their
   contexts from the core, by the [dispatch](dispatch.md); the other test images
-  compose their returns themselves. Of the results that the end of a wait writes
-  only that of a `sleep` reaches a program, since no other operation waits yet
-  (planned).
+  compose their returns themselves.
 - One CPU: the handover of a saved context between CPUs is not covered.

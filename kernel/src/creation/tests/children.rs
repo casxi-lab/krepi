@@ -134,6 +134,18 @@ impl Fixture {
         assert_eq!(self.completes(), [at(FREE), at(FREE_TOO)]);
     }
 
+    /// A child of the root by a commit of [`TEXT`] without a share and a grant, whose
+    /// handles are in the slot and in the next one: its process and its thread.
+    pub(crate) fn spawns(&mut self, slot: u64) -> (ObjectRef, ObjectRef) {
+        let begun = [OWN, packed(slot, slot + 1, 0, 0), 5 << 32, 0, CHILD_IMAGE];
+        assert_eq!(self.begins(begun), Ok(()));
+        assert_eq!(self.spawn_segment(TEXT), Ok(()));
+        assert_eq!(self.commits(COMMIT), Ok(None));
+        let cursor = staging::cursor_at(self.root.slots, ROOT.slot).expect("a cursor");
+        assert_eq!(self.completes(), [at(slot), at(slot + 1)]);
+        (cursor.child, cursor.thread)
+    }
+
     /// Makes the second write set of the call on the copies, for the thread.
     fn admission(&mut self, call: Call, thread: ObjectRef) -> Result<(), CreationError> {
         commit::admit(
@@ -162,8 +174,8 @@ impl Fixture {
 /// of the root, the process of the thread, its admission and its place in the queue
 /// of its class, ASID 2 of the first generation, the frames 1 to 5 for its private
 /// pages, the last of which is that of the first page, and the cursor beside what
-/// is staged. The VM head of the child is empty. The entries of the capability tables
-/// are not in it.
+/// is staged. The VM head of the child is empty, and the child is alive and the only
+/// one of the root. The entries of the capability tables are not in it.
 fn with_child(before: &State, held: u64) -> State {
     let mut state = before.clone();
     let owned = SlotState::Allocated(ObjectOwner::Process(ROOT));
@@ -191,6 +203,8 @@ fn with_child(before: &State, held: u64) -> State {
     root[3].ordinary += 2;
     state.processes[0] = Some(CHILD);
     state.regions[0] = None;
+    state.records[0] = alive([0; 4]);
+    state.records[3] = alive([1, 1, 0, 0]);
     let (class, ceiling) = (Class::Interactive, Class::Control);
     state.holdings.0[0] = (class, ceiling, amounts([0, 10, 5]));
     state.holdings.0[7].2 = amounts([20, 40, 20]);
@@ -216,7 +230,8 @@ fn with_child(before: &State, held: u64) -> State {
 /// source; nothing else of the state changes, no context among it, and what was
 /// staged stays beside the cursor. Each pool keeps a slot of its control reserve,
 /// and the frames join the chain of the child, not that of another process. The VM head
-/// of the child is empty, whatever its slot held, and that of the creator stays. The
+/// of the child is empty and its lifecycle record new, whatever its slot held; the VM
+/// head of the creator stays, and its lifecycle record gains the child alone. The
 /// result then writes the initial context of the thread, at the entry with the top of
 /// the image window, and empties the record; beside them only the tables of the child
 /// have changed, which the fixture empties.
@@ -239,6 +254,7 @@ fn ex5_a_commit_creates_the_child_with_its_first_capabilities() {
     for slot in [0, 3] {
         fixture.root.slots.regions[slot] = used_head();
     }
+    states::fill(&mut fixture.root.slots.records, 0);
     let before = fixture.state();
     assert_eq!(fixture.commits(COMMIT), Ok(None));
     fixture.settled();
@@ -417,17 +433,22 @@ fn a_child_creates_for_itself_within_its_shares() {
 }
 
 /// The fault-injection point of the first write set leaves the state from before
-/// the commit, with the VM head that the slot of the child had, and the commit then
-/// succeeds as if there had been no fault.
+/// the commit, with the VM head and the lifecycle record that the slot of the child
+/// had and the chain of the former child of the root, and the commit then succeeds as
+/// if there had been no fault, and links the child after the former one.
 #[test]
 fn a_fault_in_the_first_write_set_leaves_the_state_from_before_the_commit() {
     let mut fixture = Fixture::completed(SLOTS as u32);
+    fixture.spawns(6);
     fixture.dispatches(THREAD);
     fixture.stages();
-    fixture.root.slots.regions[0] = used_head();
+    fixture.root.slots.regions[1] = used_head();
+    states::fill(&mut fixture.root.slots.records, 1);
     fixture.now += 70;
     fixture.refuses(FAULT, |f| f.commits_at(COMMIT, FaultPoint::armed()).err());
     assert_eq!(fixture.commits(COMMIT), Ok(None));
+    let [former, new, root] = [[0, 0, 0, 2], [0, 0, 1, 0], [1, 2, 0, 0]].map(alive);
+    assert_eq!(fixture.state().records[..4], [former, new, None, root]);
     fixture.settled();
 }
 
@@ -436,7 +457,8 @@ fn a_fault_in_the_first_write_set_leaves_the_state_from_before_the_commit() {
 /// that runs on its own context, the first write set has 26 items and the second 5,
 /// of which they share the slot of the new thread. A thread beside that of the root
 /// makes the slot of the new thread another number than that of the new process. The
-/// sibling link of the contract is planned.
+/// lifecycle record of the creator names no child before, so the commit stages the
+/// process slot of the creator again, the same item.
 #[test]
 fn the_two_write_sets_of_a_commit_have_26_and_5_items() {
     let mut fixture = Fixture::completed(SLOTS as u32);
@@ -478,6 +500,57 @@ fn the_two_write_sets_of_a_commit_have_26_and_5_items() {
     fixture.excludes(thread);
     fixture.now += 70;
     for (keys, count) in [(&[][..], 5), (&first, 30)] {
+        assert_eq!(fixture.admission(COMMIT, thread), Ok(()));
+        assert_eq!(fixture.items_with(keys), count);
+        fixture.discards();
+    }
+}
+
+/// The same commit by a creator that has a child already: the slot of that child is
+/// one item more of the first write set, which has 27, and the two have 31 different
+/// ones.
+#[test]
+fn a_creator_with_a_child_has_27_and_5_items() {
+    let mut fixture = Fixture::completed(SLOTS as u32);
+    fixture.child();
+    fixture.object(Pool::Thread, ObjectOwner::Process(ROOT));
+    let (former, _) = fixture.spawns(6);
+    fixture.admits(Class::Interactive, [0, 20, 10]);
+    fixture.dispatches(THREAD);
+    fixture.stages();
+    let mut first = std::vec![
+        WriteKey::Slot(Pool::Process, ROOT.slot),
+        WriteKey::Slot(Pool::Process, former.slot),
+        WriteKey::Slot(Pool::Process, 2),
+        WriteKey::Slot(Pool::Thread, 3),
+        WriteKey::Counts(Pool::Process),
+        WriteKey::Counts(Pool::Thread),
+        of_root(FREE as u32),
+        of_root(FREE_TOO as u32),
+        WriteKey::Entry(2, 0),
+        WriteKey::Entry(2, 1),
+        head_of(2),
+    ];
+    for index in 0..4 {
+        let slot = 10 + index as u64;
+        let made = fixture.creates(Pool::Endpoint, [OWN, OWN_THREAD, slot]);
+        assert_eq!(made, Ok(Handle(at(slot))));
+        fixture.derive(at(slot), 1, slot + 10);
+        assert_eq!(fixture.grants([at(slot), 1, slot]), Ok(()));
+        first.extend([of_root(10 + index), of_root(20 + index)]);
+        first.push(WriteKey::Entry(2, 10 + index));
+        first.push(WriteKey::Slot(Pool::Endpoint, index));
+    }
+    let checked = fixture.checked();
+    for keys in [&[][..], &first] {
+        fixture.occupies(&checked);
+        assert_eq!(fixture.items_with(keys), 27);
+        fixture.discards();
+    }
+    let (_, thread) = fixture.occupies(&checked);
+    assert_eq!(fixture.write_back(FaultPoint::NONE), Ok(()));
+    fixture.now += 70;
+    for (keys, count) in [(&[][..], 5), (&first, 31)] {
         assert_eq!(fixture.admission(COMMIT, thread), Ok(()));
         assert_eq!(fixture.items_with(keys), count);
         fixture.discards();
@@ -724,7 +797,8 @@ type Create = fn(
 
 /// The first write set gives the result and the state of its code before: without and
 /// with the masks and the four grants, with room for all its items and for fewer, and
-/// where a slot that the checks chose or a share is taken after them. The two name a
+/// where a slot that the checks chose or a share is taken after them. The creator has
+/// no child before, since the code before had no link of the children. The two name a
 /// full buffer by the component whose item met it, which is not the same for both; no
 /// commit meets one.
 #[test]

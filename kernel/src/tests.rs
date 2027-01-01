@@ -116,7 +116,8 @@ fn root_with(
 }
 
 /// Checks that no slot has a context, an address space or a process: every
-/// register is 0 and the others are none. Every VM head is empty.
+/// register is 0 and the others are none. Every VM head and every lifecycle record
+/// is empty.
 fn assert_empty(tables: &SlotTables) {
     for context in &tables.contexts {
         let c = context;
@@ -128,11 +129,14 @@ fn assert_empty(tables: &SlotTables) {
     assert!(tables.processes.iter().all(|process| process.is_none()));
     let empty = vm::Regions::new();
     assert!(tables.regions.iter().all(|head| *head == empty));
+    let empty = lifecycle::Record::EMPTY;
+    assert!(tables.records.iter().all(|record| *record == empty));
 }
 
 /// The tables of the slots start empty; the tests of the module `creation`
 /// check that no staging record has a cursor or a plan and that every field of
-/// an empty one is 0. The root plan of an empty record has every number 0, the
+/// an empty one is 0, and those of the module `lifecycle` that every field of its
+/// empty record is. The root plan of an empty record has every number 0, the
 /// first access and the first source, and an empty VM head every number 0 and the
 /// first cursor, so that the tables can lie in zeroed storage, as in the image
 /// `root-boot`.
@@ -151,8 +155,8 @@ fn the_tables_of_the_slots_start_empty() {
     assert_eq!(empty, format!("Regions {{ {head}, cursor: None }}"));
 }
 
-/// The bytes of the three types, of their 20 fields, of a staging record, of a VM
-/// head and of a region row.
+/// The bytes of the three types, of their 21 fields, of a staging record, of a VM
+/// head, of a lifecycle record and of a region row.
 #[test]
 fn the_root_and_its_tables_have_their_sizes() {
     assert_eq!(size_of::<KernelRoot<'_>>(), 5_864);
@@ -174,7 +178,8 @@ fn the_root_and_its_tables_have_their_sizes() {
     assert_eq!(size_of::<[Staging; PROCESSES]>(), 285_600);
     assert_eq!(size_of::<vm::Regions>(), 152);
     assert_eq!(size_of::<[vm::Regions; PROCESSES]>(), 38_760);
-    assert_eq!(size_of::<SlotTables>(), 549_616);
+    assert_eq!(size_of::<lifecycle::Record>(), 184);
+    assert_eq!(size_of::<SlotTables>(), 596_528);
     assert_eq!(size_of::<vm::Row>(), 64);
     assert_eq!(size_of::<Ipc>(), 67_584);
     assert_eq!(size_of::<Waits>(), 167_952);

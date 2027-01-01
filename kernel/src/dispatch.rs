@@ -21,7 +21,9 @@
 //!
 //! [`entry()`] makes a transition. It settles the waits whose deadline has
 //! passed, then handles its event, for a system call with the operation and its
-//! result, and ends with [`compose_return`], which gives the thread that runs.
+//! result, and for the call that begins a revocation with the settlement of the
+//! waits that it ends, and ends with [`compose_return`], which gives the thread that
+//! runs.
 //! [`start`] gives the root its first dispatch before any transition. The core
 //! gives its result as a value, a [`Transition`], and the board executes it. For a
 //! commit of a child, and for a `commit`, a `decommit`, an `mprotect` and a
@@ -37,7 +39,7 @@
 //! discards them all, on each path, also after the first entry that fails; so
 //! each begins with an empty buffer and empty copies. The entries of `creation`
 //! that write a staging record, those of a commit among them, and those of `vm`
-//! end their own.
+//! end their own, and `ipc::receive` that of each call whose delivery it refuses.
 //!
 //! State: [`Working`], the copies of the modules `ipc` and `waits`, is per-CPU,
 //! as `creation::Buffers` is: only the CPU that it belongs to uses it, and it is
@@ -70,8 +72,10 @@
 
 mod call;
 mod entry;
+mod messages;
 mod operations;
 mod returns;
+mod revocation;
 mod status;
 
 #[cfg(test)]
@@ -80,8 +84,10 @@ mod tests;
 pub(crate) use call::Call;
 pub(crate) use status::Status;
 
+use status::of_outcome;
+
 use crate::address_space::{EL0_END, EL0_START};
-use crate::capabilities::Tables;
+use crate::capabilities::{EntryRef, Tables};
 use crate::context::{Bounds, Context, ContextError};
 use crate::creation::{Buffers, Images, Process, Segments};
 use crate::ipc::{Codes, IpcCopies, IpcError};
@@ -90,7 +96,7 @@ use crate::objects::{FaultPoint, ObjectRef, ObjectTable, Pool};
 use crate::page_tables::{ClonePlan, KERNEL_TABLES, WritePlan};
 use crate::scheduler::{self, RunQueues, SchedulerError};
 use crate::vm::FramePlan;
-use crate::waits::WaitCopies;
+use crate::waits::{DeliveryError, NO_POSITION, Outcome, VALUES, WaitCopies};
 use crate::{AmbiguousIfClone, CallTables, KernelRoot, THREADS};
 
 /// The major version of the ABI that the kernel serves.
@@ -99,16 +105,17 @@ pub(crate) const VERSION: u64 = 1;
 /// The number of the argument registers, `x0` to `x5`.
 const ARGUMENTS: usize = 6;
 
-/// The codes of the outcomes of a wait, which its completion writes in `x0`:
-/// those of the statuses of the same names, and for a refused delivery those of
-/// the errors of the module `ipc`.
+/// The codes of the outcomes of a wait, which its completion writes in `x0`, and
+/// the dispatch for a call that ends at once: those of the inventory, the statuses
+/// of the same names, and for a refused delivery those of the errors of the module
+/// `ipc`.
 const CODES: Codes = Codes {
-    success: Status::Ok.code(),
-    timeout: Status::TimedOut.code(),
-    peer_closed: Status::PeerClosed.code(),
-    revoked: Status::Revoked.code(),
-    stale_reference: Status::ObjectGone.code(),
-    loan_depth: Status::NoCapacity.code(),
+    success: of_outcome(Outcome::Success([0; VALUES])).code(),
+    timeout: of_outcome(Outcome::Timeout).code(),
+    peer_closed: of_outcome(Outcome::PeerClosed).code(),
+    revoked: of_outcome(Outcome::Revoked(EntryRef::NONE, NO_POSITION)).code(),
+    stale_reference: of_outcome(Outcome::Refused(DeliveryError::StaleReference)).code(),
+    loan_depth: of_outcome(Outcome::Refused(DeliveryError::LoanDepth)).code(),
 };
 
 /// The copies of the modules `ipc` and `waits` for the write set in progress of
@@ -210,11 +217,11 @@ pub enum Transition<'r, 's> {
     /// thread that runs or is chosen without a process, an address space or a
     /// segment of the table pool; constants of the EL0 window that give no
     /// bounds; a transaction that belongs to no call and fails, the
-    /// settlement of an expired wait, the stop of a dispatch or the choice of
-    /// the next; a commit of a child, or an operation of the module `vm`, that
-    /// fails after its first write-back; such an operation for a process without a
-    /// VM head, region rows or lower tables; and a [`Pending`] value without a plan
-    /// in flight.
+    /// settlement of a wait that has expired or that a revocation ends, the stop
+    /// of a dispatch or the choice of the next; a commit of a child, or an
+    /// operation of the module `vm`, that fails after its first write-back; such
+    /// an operation for a process without a VM head, region rows or lower tables;
+    /// and a [`Pending`] value without a plan in flight.
     Halt,
 }
 
@@ -577,6 +584,74 @@ pub(crate) fn syscall(immediate: u16, registers: &[u64; 9]) -> Result<Call, Stat
             accept(registers, 6, call)
         }
         (1, 0x0026) => accept(registers, 0, Call::SpawnAbort),
+        (1, 0x0030) => {
+            let endpoint = registers[0];
+            let word0 = registers[1];
+            let word1 = registers[2];
+            let deadline = registers[3];
+            let source = registers[4];
+            let rights_and_mode = registers[5];
+            let call = Call::Call {
+                endpoint,
+                word0,
+                word1,
+                deadline,
+                source,
+                rights_and_mode,
+            };
+            accept(registers, 6, call)
+        }
+        (1, 0x0031) => {
+            let endpoint = registers[0];
+            let deadline = registers[1];
+            let reply_slot = registers[2];
+            let transfer_slot = registers[3];
+            let call = Call::Receive {
+                endpoint,
+                deadline,
+                reply_slot,
+                transfer_slot,
+            };
+            accept(registers, 4, call)
+        }
+        (1, 0x0032) => {
+            let reply = registers[0];
+            let word0 = registers[1];
+            let word1 = registers[2];
+            let call = Call::Reply {
+                reply,
+                word0,
+                word1,
+            };
+            accept(registers, 3, call)
+        }
+        (1, 0x0040) => {
+            let notification = registers[0];
+            let bits = registers[1];
+            accept(registers, 2, Call::Signal { notification, bits })
+        }
+        (1, 0x0041) => {
+            let notification = registers[0];
+            let deadline = registers[1];
+            let call = Call::Wait {
+                notification,
+                deadline,
+            };
+            accept(registers, 2, call)
+        }
+        (1, 0x0042) => {
+            let position = registers[0];
+            let source = registers[1];
+            accept(registers, 2, Call::WaitSetAdd { position, source })
+        }
+        (1, 0x0043) => {
+            let position = registers[0];
+            accept(registers, 1, Call::WaitSetRemove { position })
+        }
+        (1, 0x0044) => {
+            let deadline = registers[0];
+            accept(registers, 1, Call::WaitSetWait { deadline })
+        }
         (1, 0x0050) => {
             let address = registers[0];
             let pages = registers[1];

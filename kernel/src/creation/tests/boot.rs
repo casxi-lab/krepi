@@ -16,13 +16,15 @@ fn record(fixture: &Fixture, root: ObjectRef) -> QuotaRecord {
 /// The boot takes the reserved slots of the two pools and ASID 1, changes what
 /// the contract states and nothing else, and gives the copy of the lower
 /// kernel set as its first plan, which gives the segment of the root, and no
-/// other, the table record of that set. Whatever the VM heads were, that of the
-/// root is empty then, and that of another slot is as before.
+/// other, the table record of that set. Whatever the VM heads and the lifecycle
+/// records were, those of the root are new then, and those of another slot are as
+/// before.
 #[test]
 fn ex1_the_boot_makes_the_root_and_changes_nothing_else() {
     let mut fixture = Fixture::new();
     for slot in [0, 3] {
         fixture.root.slots.regions[slot] = used_head();
+        states::fill(&mut fixture.root.slots.records, slot as u32);
     }
     let before = fixture.state();
     match fixture.boot() {

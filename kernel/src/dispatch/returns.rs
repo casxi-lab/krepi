@@ -7,14 +7,13 @@
 //! no status could show their failure, so it gives the halt. The scheduler
 //! record then names the thread that runs, chosen now or before.
 
-use super::operations::process_of;
 use super::{Cpu, ReturnPlan, Transition, finish, succeeded};
 use crate::address_space::TablePool;
 use crate::capabilities::Tables;
 use crate::context::{Bounds, Context};
 use crate::objects::{FaultPoint, ObjectTable};
 use crate::scheduler::{self, Running, SchedulerError};
-use crate::{CallTables, PROCESSES, SlotTables, THREADS, waits};
+use crate::{CallTables, PROCESSES, SlotTables, THREADS, process_of, waits};
 
 /// The stop of the current dispatch when its deadline is not later than `now` or
 /// its reschedule flag is set, and the choice of the next when none runs then:

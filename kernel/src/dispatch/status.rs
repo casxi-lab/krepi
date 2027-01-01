@@ -1,9 +1,9 @@
 //! The statuses of the ABI, and the status of each error of the components
-//! whose entries an operation composes.
+//! whose entries an operation composes and of each outcome of a wait.
 //!
 //! Feature: krepi.kernel.dispatch
 //!
-//! Both are written from the inventory of the operations,
+//! All are written from the inventory of the operations,
 //! `kernel/abi/inventory.toml`. Each component has a function on its error
 //! enumeration, `of_` and the name of its module, without a wildcard arm, so an
 //! error that a component adds does not compile until it has a status here. An
@@ -21,7 +21,7 @@ use crate::objects::ObjectError;
 use crate::page_tables::TableError;
 use crate::scheduler::SchedulerError;
 use crate::vm;
-use crate::waits::WaitsError;
+use crate::waits::{DeliveryError, Outcome, WaitsError};
 
 /// A status, which a call gets in `x0`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,9 +56,9 @@ pub(crate) enum Status {
     TimedOut,
     /// A wait whose peer is gone.
     PeerClosed,
-    /// A call that would close a cycle of calls.
+    /// A call to the caller itself, or one that would close a cycle of calls.
     Deadlock,
-    /// A wait whose capability was revoked.
+    /// A capability that a revocation withdraws, for a call through it and for a wait.
     Revoked,
 }
 
@@ -82,6 +82,21 @@ impl Status {
             Status::Deadlock => 14,
             Status::Revoked => 15,
         }
+    }
+}
+
+/// The status of an outcome of a wait, for a call that ends at once and for one that
+/// has waited: the codes of the results of a wait are those of these statuses. A wait
+/// that a kill ends gives its thread no result.
+pub(super) const fn of_outcome(outcome: Outcome) -> Status {
+    match outcome {
+        Outcome::Success(_) => Status::Ok,
+        Outcome::Timeout => Status::TimedOut,
+        Outcome::PeerClosed => Status::PeerClosed,
+        Outcome::Revoked(_, _) => Status::Revoked,
+        Outcome::Refused(DeliveryError::StaleReference) => Status::ObjectGone,
+        Outcome::Refused(DeliveryError::LoanDepth) => Status::NoCapacity,
+        Outcome::Cancelled => Status::InvalidState,
     }
 }
 
@@ -120,10 +135,10 @@ pub(super) fn of_capabilities(error: CapabilityError) -> Status {
         CapabilityError::WrongType => Status::WrongType,
         CapabilityError::StaleReference => Status::ObjectGone,
         CapabilityError::PermissionDenied => Status::PermissionDenied,
+        CapabilityError::RevocationPending => Status::Revoked,
         CapabilityError::InvalidConfiguration
         | CapabilityError::WrongPool
         | CapabilityError::TransferGone
-        | CapabilityError::RevocationPending
         | CapabilityError::TransferPending
         | CapabilityError::InvalidBadge
         | CapabilityError::SlotOccupied => Status::InvalidState,
@@ -143,8 +158,8 @@ pub(super) fn of_waits(error: WaitsError) -> Status {
         WaitsError::WrongType => Status::WrongType,
         WaitsError::StaleReference => Status::ObjectGone,
         WaitsError::PermissionDenied => Status::PermissionDenied,
+        WaitsError::RevocationPending => Status::Revoked,
         WaitsError::WrongPool
-        | WaitsError::RevocationPending
         | WaitsError::TransferPending
         | WaitsError::DuplicateSource
         | WaitsError::PositionOccupied
@@ -193,8 +208,8 @@ pub(super) fn of_ipc(error: IpcError) -> Status {
         IpcError::WrongType => Status::WrongType,
         IpcError::StaleReference => Status::ObjectGone,
         IpcError::PermissionDenied | IpcError::NotReceiver => Status::PermissionDenied,
+        IpcError::RevocationPending => Status::Revoked,
         IpcError::WrongPool
-        | IpcError::RevocationPending
         | IpcError::TransferPending
         | IpcError::ReplyPending
         | IpcError::SlotOccupied
@@ -317,6 +332,7 @@ pub(super) fn of_creation(error: CreationError, request: Request) -> Status {
         CreationError::NotOwnProcess => Status::PermissionDenied,
         CreationError::RootSlots
         | CreationError::InvalidState
+        | CreationError::ProcessNotAlive
         | CreationError::Staged
         | CreationError::NotStaged
         | CreationError::SlotTaken

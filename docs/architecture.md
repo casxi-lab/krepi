@@ -1659,8 +1659,8 @@ of a higher layer or to another module of its own layer. An operation
 whose effect spans several modules, such as revocation, the release of a
 region or the destruction of a process, is composed by a module above all
 of them or by its entry in `dispatch`; each of those modules provides only
-the checks and the writes of its own part. The item `lifecycle` is planned;
-every other item exists. The module names differ from those of the other kernel
+the checks and the writes of its own part. Every item of the table
+exists. The module names differ from those of the other kernel
 crates ([porting records](conventions/porting.md#porting-records)). From the
 lowest layer:
 
@@ -1679,8 +1679,6 @@ lowest layer:
 | 5 | `vm` | VM |
 | 5 | `waits` | Waits and notifications |
 | 6 | `ipc` | IPC |
-| 6 | `scheduling_rig` | Test composition of scheduling for a test image, outside the roles of the subset; no module refers to it |
-| 7 | `ipc_rig` | Test composition of a call between two processes and of waits on a notification for a test image, outside the roles of the subset; no module refers to it |
 | 7 | `lifecycle` | Lifecycle state machine |
 | 8 | `creation` | Creation |
 | 9 | `dispatch` | ABI dispatch |
@@ -1696,7 +1694,8 @@ state that it reads and writes, which its composer lends it
 ([rule 3](conventions/provable-subset.md#3-flat-relations-and-one-kernel-root)).
 The kernel root borrows by `&mut` the rows of the VM region tables and two
 groups of tables: `SlotTables`, the records of the process slots and the thread
-slots that no component keeps itself, the VM head of each process among them,
+slots that no component keeps itself, the VM head and the lifecycle record of
+each process among them,
 and `CallTables`, the records of `ipc` and `waits`. The root and
 these two groups are the items that refer upwards: their fields hold the
 state of the modules above the root as well as of those below it. The state

@@ -111,19 +111,19 @@ of the code against it.
 - **Death notification.** The signal of the notification of each
   registration of a process, with its bits, when the process leaves Alive.
 - **Composer.** The module of the core above this one that calls an entry
-  of this page: `dispatch`, which is to call them for the operations, the user
-  faults and the acknowledgement of plans, and for whether an endpoint is served
-  ([dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition));
-  and `creation`, for a new process and for the bound thread of a new
-  endpoint (planned) ([creation](../creation/contract.md#entry-points)).
+  of this page: `dispatch`, which calls them for whether an endpoint is served
+  ([dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition))
+  and is to call them for the operations, the user faults and the acknowledgement
+  of plans (planned); and `creation`, for a new process and for the bound thread
+  of a new endpoint ([creation](../creation/contract.md#entry-points)).
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
 
 ## Entry points
 
-The entries of the core are in the module `lifecycle` of `krepi-kernel`
-(planned). Five of them are operations of the ABI inventory, in its
+The entries of the core are in the module `lifecycle` of `krepi-kernel`.
+Five of them are operations of the ABI inventory, in its
 production range: `exit`, `kill`, `query`, `reap` and `watch` (planned).
 Their operation numbers, the registers of their arguments and results and
 the numeric values of their errors belong to the inventory; this page
@@ -147,8 +147,8 @@ takes no time, since it ends no wait and stops no dispatch.
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
 | `lifecycle::WATCH_SLOTS` and `SCAN_BATCH` (planned) | Constants, host-testable | The entries of this page | None | [Death notifications](#death-notifications), [Destruction](#destruction), [Work bounds](#work-bounds) |
-| `lifecycle::init` (planned) | Write entry on the copies of a write set, host-testable | `creation::spawn_commit`, whose call is planned, in the write set of the commit of a child process, after `ObjectTable::occupy` of its process slot; `creation::boot_root`, whose call is planned, in the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
-| `lifecycle::is_alive` (planned) | Read entry, host-testable | `creation::create_endpoint`, whose call is planned, for the process of the thread that a new endpoint binds; `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it is to pass to `ipc` as a value (planned) | None | [States and exit reasons](#states-and-exit-reasons) |
+| `lifecycle::init` | Write entry of the fields of slots that its caller has staged, after the write-back of that write set, host-testable | `creation::spawn_commit`, with the first write set of the commit of a child process, which holds `ObjectTable::occupy` of its process slot; `creation::boot_root`, with the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
+| `lifecycle::is_alive` | Read entry, host-testable | `creation::create_endpoint`, for the process of the thread that a new endpoint binds; `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it passes to `ipc` as a value | None | [States and exit reasons](#states-and-exit-reasons) |
 | `lifecycle::exit` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `exit` (planned) | `exit` | [Exit](#exit), [The root](#the-root) |
 | `lifecycle::fault` (planned), with the value type `lifecycle::FaultRecord` | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a user fault that `address_space::classify` gives (planned); `dispatch::compose_return`, at a saved context that `validate` refuses at a return to EL0 (planned) | None | [Faults](#faults), [The root](#the-root) |
 | `lifecycle::kill` (planned), with the value type `lifecycle::Step` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `kill` (planned), also when the call is executed again | `kill` | [Kill](#kill), [Destruction](#destruction), [The root](#the-root) |
@@ -157,6 +157,11 @@ takes no time, since it ends no wait and stops no dispatch.
 | `lifecycle::reap` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reap` (planned) | `reap` | [Reaping](#reaping) |
 | `lifecycle::query` (planned), with the value type `lifecycle::Status` | Read entry, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `query` (planned) | `query` | [Queries and CPU time](#queries-and-cpu-time) |
 | `lifecycle::watch` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `watch` (planned) | `watch` | [Death notifications](#death-notifications) |
+
+`lifecycle::chain_end` is no entry. It gives the process slot of the last child of
+a process, or that of the process itself without one, and writes nothing.
+`creation::spawn_commit` reads it for the slots that it stages for `init`, and the
+planned target [`creation`](../creation/proof.md#cluster-and-budget) is to prove it.
 
 The five operations, with the rights that each needs, as the
 [capabilities](../capabilities/contract.md#rights) component fixes them for
@@ -172,11 +177,10 @@ a capability to a process:
 
 ## Extractability
 
-The module `lifecycle` of the core (planned), in `kernel/src/lifecycle.rs`
-(planned), follows the
+The module `lifecycle` of the core, in `kernel/src/lifecycle.rs`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the
 states, the exit reasons and codes, the fault records, the registrations,
-the progress and the chains of children of the processes; the five
+the progress and the chains of children of the processes; and (planned) the five
 operations; the end of a process by a fault; the steps of a destruction
 with their acknowledgement; and the reaping. It is in layer 7 of the
 [module order](../../../architecture.md#module-order-in-the-core). It
@@ -190,8 +194,7 @@ frames of a process, the cancellation of a wait, the drains and signals of
 notifications and the removal and requeue of a thread; and to `ipc` of
 layer 6, for the settlement of a call and the drains of endpoints. It
 refers to no module above it, `creation` and `dispatch`, and layer 7 holds
-no other module but the test composition `ipc_rig`, which this module does
-not refer to. Three reads cross layers, each downwards or as a value:
+no other module. Three reads cross layers, each downwards or as a value:
 
 - `creation`, in layer 8, calls `is_alive` for the process of the thread
   that a new endpoint binds.
@@ -211,20 +214,24 @@ entries receive the one kernel root by `&mut`
 and the write-set buffer, the scheduler record and the budget ledger of the
 executing CPU by explicit `&mut` arguments
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+`init` and `is_alive` are called below an entry that has lent the parts of the
+root, so they take the parts that they use and not the root.
 The module touches no register and defines no callback: every change of a
 table, a TLB or a frame in a destruction is a plan that the architecture
 crate executes, and a step continues through `acknowledge` once its plan
 has been executed. The prototype's execution manager called its backend to
 retire, invalidate and scrub, and its trusted controller published exit
 records into a separate join registry; its rules are sources of this page
-([References](#references)). The contract is written before its code, so
-this section lists no source paths; the change that adds the module writes
-its `paths` block here.
+([References](#references)). The source paths of the module:
+
+```paths
+kernel/src/lifecycle.rs
+```
 
 ## States and exit reasons
 
 The slot of every process holds these fields of this page,
-`lifecycle::Record` (planned):
+`lifecycle::Record`:
 
 | Field | Content | Written by |
 | --- | --- | --- |
@@ -238,11 +245,12 @@ The slot of every process holds these fields of this page,
 
 `ObjectTable::occupy` and `release` of the objects component do not write
 these fields: the reap clears them in its write set ([Reaping](#reaping)),
-and `init` writes them for the new process.
+and `init` writes them for the new process. The fields of a slot without a
+process are empty, and its state reads as Dead, never as Alive.
 
 | From | Entry or event | To | Write set |
 | --- | --- | --- | --- |
-| A slot that `occupy` has just allocated | `init`, in the write set of the creation of the process or in the first write set of the boot of the root | Alive, without a reason, a registration or children | The process slot and, for a child, the slots of its owner and of the former last child of its owner: at most 3 |
+| A slot that `occupy` has just allocated | `init`, with the first write set of the creation of the process or of the boot of the root | Alive, without a reason, a registration or children | The process slot and, for a child, the slots of its owner and of the former last child of its owner: at most 3 |
 | Alive | `exit(code)` by its thread | Dying, Exited with `code` | Phase 0, at most 5 items, and one transaction for each death notification |
 | Alive | A user fault of its thread: `fault` | Dying, Faulted with the fault record | Phase 0, at most 5 items, and the death notifications |
 | Alive | `kill` by a holder of CONTROL on it | Dying, Killed | Phase 0, at most 16 items, and the death notifications |
@@ -490,8 +498,8 @@ no work in the background.
   table. A frame returns to the pool only after the reset that removed the
   entry that mapped it, so a frame has at most one mapping and every page
   one holder during the destruction as well.
-- **Progress.** The progress of a process, `lifecycle::Progress`
-  (planned), holds its phase; for phases 2, 3 and 4, the cursor, the next
+- **Progress.** The progress of a process, `lifecycle::Progress`, holds its
+  phase; for phases 2, 3 and 4, the cursor, the next
   slot of the pool to examine, which starts at 0 in each of them; for phase
   5, `next`, the next slot of its table, which starts at 0; and for phase
   6, the sub-step, 6a to 6d, with whether its plan has been given. Phase 7
@@ -590,8 +598,8 @@ notification or child and gets no page, and no message brings it a
 capability; a derivation, a copy and a creation put a capability only into
 the table of their caller or of the new child; a `watch` of it registers
 nothing ([Death notifications](#death-notifications)); a new endpoint binds
-only a thread whose process is alive, which `create_endpoint` is to check
-(planned) ([endpoints](../creation/contract.md#endpoints)); and no call and
+only a thread whose process is alive, which `create_endpoint` checks
+([endpoints](../creation/contract.md#endpoints)); and no call and
 no receive joins an endpoint that it owns or that is bound to its thread,
 since neither is served
 ([bound thread](../../ipc-waits/ipc/contract.md#bound-thread)). So what a
@@ -609,7 +617,9 @@ its own.
   are chosen lowest free first, so the order of the slots is not the order
   of creation, and the chain keeps the latter. The reap of a child unlinks
   it, in its write set. The fields are this page's; the creation component
-  calls `init` in its write set, and the reap of this page writes the rest.
+  stages the slots that `init` writes in its first write set and calls `init`
+  after the write-back, in the same transition, and the reap of this page writes
+  the rest.
 - **Phase 7.** A step of phase 7 of a process P descends from P: while the
   process reached is dying in phase 7 and has a child, the step takes its
   first child, which is the earliest of its children that is not reaped.
@@ -795,7 +805,7 @@ slot number is out of range, gives `StaleReference`. Then:
 
 A slot is free when it holds no registration or when the reference of its
 notification is no longer live. `WATCH_SLOTS` is 4,
-`lifecycle::WATCH_SLOTS` (planned). Slot 0 is kept for the owner: other
+`lifecycle::WATCH_SLOTS`. Slot 0 is kept for the owner: other
 observers share slots 1 to 3, so observers that fill them cannot keep the
 owner from its death notification. No operation removes a registration:
 it ends with the death of its target, or lapses when its notification is
@@ -988,8 +998,12 @@ and the `Terminated` outcome of a wait is `Cancelled`. Here:
 Every write entry of this page makes all its checks before its first
 write, then changes only the copies in the write set of its caller
 ([write-set transactions](../objects/contract.md#write-set-transactions)).
-The items of this page are process slots, which hold the fields of
-[States and exit reasons](#states-and-exit-reasons); the entries that it
+The items of this page are process slots. A copy of a slot in the buffer does
+not hold the fields of [States and exit reasons](#states-and-exit-reasons): they
+count as the item of their slot, whose key is staged, and are written into the
+tables of the kernel root after the write-back, in the same transition; `init`
+writes those of the slots that its caller has staged, and the last column of the
+table below names only what else is written then; the entries that it
 composes add theirs, as their contracts list them. The ASID allocator, the
 tables and the table pool, the metadata of the page pool and the bytes of
 frames are no items of a write set: their writes are fixed by the checks
@@ -1018,7 +1032,7 @@ alive writes nothing and has none either.
 
 | Entry | Checks before the first write | Write set | Writes after the write-back |
 | --- | --- | --- | --- |
-| `init` | None: its caller has just occupied the slot | At most 3: the process slot, the process slot of the owner and that of the former last child of the owner | Nothing |
+| `init` | None: its caller has just occupied the slot | At most 3, which its caller stages: the process slot, the process slot of the owner and that of the former last child of the owner | Nothing but its fields in these slots |
 | `is_alive`, `query` | `query`: the selector and the lookup | Nothing: read entries | Nothing |
 | `exit` | The code; the root; the state | At most 5: the process slot; `scheduler::remove` of the current thread, its slot and the scheduler record, with the slot of the owner of its context and the class ledger of `ledger::charge` | The death notifications, each a transaction of at most 13 items |
 | `fault` | The root; the state | At most 5, as `exit` | As `exit` |
@@ -1182,8 +1196,9 @@ The component leaves no other choice open.
 | The `progress` of each process: its phase, cursor, `next` and sub-step with whether its plan has been given | Shared | The token of the process slot; a kill of the process or of an ancestor takes it for its step | The write-back of the creation or of the boot that calls `init`, of the transaction that leaves Alive, which sets it to phase 1, of each step of the destruction, of each `acknowledge` of a plan of 6a or 6b, and of the reap that releases the slot | Under the token |
 
 The chain of children, `first_child`, `last_child`, `previous_sibling`
-and `next_sibling`, which `init` links in the write set of a creation and
-the reap of this page unlinks, is classified with the staging record of a
+and `next_sibling`, which `init` links after the first write-back of a creation
+and the reap of this page unlinks after its own, is classified with the staging
+record of a
 creation in the [State fields](../creation/contract.md#state-fields) of the
 creation contract; this page does not read the staging record, which its
 reap clears with the process slot ([Reaping](#reaping)). The process slot,
@@ -1275,7 +1290,9 @@ component.
 The module `lifecycle` has no `unsafe` code, no assembly and no MMIO, and
 its entries are those that the [specification](specification.md) of the
 component covers and the planned target `lifecycle` of its
-[proof path](proof.md) is to prove. What each of the entries below changes
+[proof path](proof.md) is to prove. The rows of the paths of the module cover
+the functions that the entries of this page reach until the refinement proof of
+the target proves them, and `chain_end` until that of `creation` does. What each of the entries below changes
 in the state of other components, through the entries of those components
 that it composes, is an effect across components: the forced kill of a
 process across its objects and its reclamation, with the revocation of the
@@ -1300,6 +1317,7 @@ by the fatal path of the boot contract.
 | `kernel/src/lifecycle.rs#acknowledge` (planned) | `code` | Reads and writes (composes `vm::acknowledge` of the working process with the sub-steps of the reclamation of its address space) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/lifecycle.rs#reap` (planned) | `code` | Reads and writes (composes `ObjectTable::release`, `QuotaRecord::merge` and `credit`, `ledger::release` and `scheduler::requeue`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/lifecycle.rs#watch` (planned) | `code` | Reads and writes (composes, for a target that has left Alive, `waits::signal` and `scheduler::enqueue`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/lifecycle.rs` | `code` | - | The refinement proof of the target lifecycle | `0.1` |
 
 ## Legacy test vectors
 

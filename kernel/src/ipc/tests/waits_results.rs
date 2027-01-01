@@ -551,8 +551,11 @@ impl Replay {
     /// The ends of the pauses that name a capability that the write set in
     /// progress removes, on the copies, with the readiness of their threads: the
     /// number of these capabilities and the slots of the threads. The order is
-    /// that of the tables, as in the replay of the specification; the contract
-    /// has that of the removal, which is the same in every test here.
+    /// that of the tables, as in the replay of the specification, with whose
+    /// results these are compared. The contract and the dispatch have that of the
+    /// removal; the model has no run queue, in which alone the two orders differ, so
+    /// neither contradicts the other, and a host test of the dispatch holds the
+    /// order of the removal.
     fn unpause(&mut self, now: u64) -> (usize, Vec<u32>) {
         let (bench, parties) = (&mut self.ipc.bench, &self.ipc.parties);
         let (mut removed, mut threads) = (0, Vec::new());

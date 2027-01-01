@@ -1,11 +1,13 @@
 # The inventory of the native system calls: the operations, the statuses that a
-# call gives in `x0`, the status of each error of the core, the classes of a
-# thread and what is fixed in the capability table of a new process. The dispatch
-# table of the core (`kernel/src/dispatch.rs`), its statuses
-# (`kernel/src/dispatch/status.rs`), classes (`kernel/src/creation/commit.rs`) and
-# fixed slots (`kernel/src/creation.rs`), and the constants of `krepi-abi`
-# (`kernel/abi/src/lib.rs`) are each written from it. The rules are those of
-# `docs/domains/runtime-sdk/dispatch/contract.md`.
+# call gives in `x0`, the status of each error of the core and of each outcome of
+# an operation that waits, the classes of a thread, what is fixed in the capability
+# table of a new process and the public constants of arguments and results. The
+# dispatch table of the core and the codes of the outcomes (`kernel/src/dispatch.rs`),
+# its statuses, those of the outcomes among them (`kernel/src/dispatch/status.rs`),
+# classes (`kernel/src/creation/commit.rs`), fixed slots (`kernel/src/creation.rs`)
+# and public constants (`kernel/src/dispatch/messages.rs`, `kernel/src/waits.rs`),
+# and the constants of `krepi-abi` (`kernel/abi/src/lib.rs`) are each written from
+# it. The rules are those of `docs/domains/runtime-sdk/dispatch/contract.md`.
 #
 # A change adds rows. A number, a value and a name keep their meaning, and none
 # is used again.
@@ -54,6 +56,14 @@ process = [
     { name = "SPAWN_GRANTS", value = 4 },
 ]
 
+# The values that arguments and results make public, which the core and `krepi-abi`
+# each have: the bit of `rights_and_mode` with which `call` moves the source of its
+# transfer, and the number of the positions of a wait set.
+value = [
+    { name = "TRANSFER_MOVE", value = 0x1_0000_0000 },
+    { name = "WAIT_SET_SOURCES", value = 4 },
+]
+
 # Each error of the components, once, by the component, a module of the core,
 # and its name in the error enumeration of that module. A row has errors with
 # one status or, in `wraps`, errors that carry one of another component and have
@@ -71,7 +81,8 @@ error = [
     { component = "capabilities", errors = ["WrongType"], status = "WRONG_TYPE" },
     { component = "capabilities", errors = ["StaleReference"], status = "OBJECT_GONE" },
     { component = "capabilities", errors = ["PermissionDenied"], status = "PERMISSION_DENIED" },
-    { component = "capabilities", errors = ["RevocationPending", "InvalidBadge", "SlotOccupied"], status = "INVALID_STATE" },
+    { component = "capabilities", errors = ["RevocationPending"], status = "REVOKED" },
+    { component = "capabilities", errors = ["InvalidBadge", "SlotOccupied"], status = "INVALID_STATE" },
     { component = "capabilities", errors = ["GenerationExhausted"], status = "OVERFLOW" },
     { component = "capabilities", errors = ["DepthExceeded"], status = "NO_CAPACITY" },
     { component = "capabilities", errors = ["InvalidConfiguration", "WrongPool", "TransferGone", "TransferPending"], status = "INVALID_STATE", internal = true },
@@ -81,7 +92,8 @@ error = [
     { component = "waits", errors = ["WrongType"], status = "WRONG_TYPE" },
     { component = "waits", errors = ["StaleReference"], status = "OBJECT_GONE" },
     { component = "waits", errors = ["PermissionDenied"], status = "PERMISSION_DENIED" },
-    { component = "waits", errors = ["RevocationPending", "DuplicateSource", "PositionOccupied", "PositionEmpty", "EmptyWaitSet"], status = "INVALID_STATE" },
+    { component = "waits", errors = ["RevocationPending"], status = "REVOKED" },
+    { component = "waits", errors = ["DuplicateSource", "PositionOccupied", "PositionEmpty", "EmptyWaitSet"], status = "INVALID_STATE" },
     { component = "waits", errors = ["GenerationExhausted"], status = "OVERFLOW" },
     { component = "waits", errors = ["WrongPool", "TransferPending", "InvalidState"], status = "INVALID_STATE", internal = true },
     { component = "waits", wraps = { Capability = "capabilities" } },
@@ -98,7 +110,8 @@ error = [
     { component = "ipc", errors = ["WrongType"], status = "WRONG_TYPE" },
     { component = "ipc", errors = ["StaleReference"], status = "OBJECT_GONE" },
     { component = "ipc", errors = ["PermissionDenied", "NotReceiver"], status = "PERMISSION_DENIED" },
-    { component = "ipc", errors = ["RevocationPending", "ReplyPending", "SlotOccupied", "ReplyGone"], status = "INVALID_STATE" },
+    { component = "ipc", errors = ["RevocationPending"], status = "REVOKED" },
+    { component = "ipc", errors = ["ReplyPending", "SlotOccupied", "ReplyGone"], status = "INVALID_STATE" },
     { component = "ipc", errors = ["SelfCall", "Cycle"], status = "DEADLOCK" },
     { component = "ipc", errors = ["SlotGenerationExhausted", "ReplyExhausted", "WaitGenerationExhausted"], status = "OVERFLOW" },
     { component = "ipc", errors = ["DepthExceeded", "LoanDepth"], status = "NO_CAPACITY" },
@@ -131,7 +144,7 @@ error = [
     { component = "vm", errors = ["InjectedFault"], status = "NO_CAPACITY", internal = true },
     { component = "creation", errors = ["ReservedBits", "SameSlot", "NoImage"], status = "INVALID_ARGUMENT" },
     { component = "creation", errors = ["NotOwnProcess"], status = "PERMISSION_DENIED" },
-    { component = "creation", errors = ["Staged", "NotStaged", "SlotTaken"], status = "INVALID_STATE" },
+    { component = "creation", errors = ["ProcessNotAlive", "Staged", "NotStaged", "SlotTaken"], status = "INVALID_STATE" },
     { component = "creation", errors = ["GrantsFull"], status = "OVERFLOW" },
     { component = "creation", errors = ["ImageShare"], status = "OVERFLOW" },
     { component = "creation", errors = ["RootSlots", "InvalidState"], status = "INVALID_STATE", internal = true },
@@ -143,6 +156,31 @@ error = [
     { component = "creation", wraps = { Vm = "vm" } },
 ]
 
+# The status of each outcome of the operations that wait, whether the call ends at
+# once or when its wait does. `StaleReference` and `LoanDepth` are those of a queued
+# call whose delivery is refused. A wait set reports a source that is gone in its
+# results, with success. The thread of a wait that a kill ends gets no status, so
+# `Cancelled` has no row.
+outcome = [
+    { operation = "sleep", outcome = "Success", status = "OK" },
+    { operation = "call", outcome = "Success", status = "OK" },
+    { operation = "call", outcome = "Timeout", status = "TIMED_OUT" },
+    { operation = "call", outcome = "PeerClosed", status = "PEER_CLOSED" },
+    { operation = "call", outcome = "Revoked", status = "REVOKED" },
+    { operation = "call", outcome = "StaleReference", status = "OBJECT_GONE" },
+    { operation = "call", outcome = "LoanDepth", status = "NO_CAPACITY" },
+    { operation = "receive", outcome = "Success", status = "OK" },
+    { operation = "receive", outcome = "Timeout", status = "TIMED_OUT" },
+    { operation = "receive", outcome = "PeerClosed", status = "PEER_CLOSED" },
+    { operation = "receive", outcome = "Revoked", status = "REVOKED" },
+    { operation = "wait", outcome = "Success", status = "OK" },
+    { operation = "wait", outcome = "Timeout", status = "TIMED_OUT" },
+    { operation = "wait", outcome = "PeerClosed", status = "PEER_CLOSED" },
+    { operation = "wait", outcome = "Revoked", status = "REVOKED" },
+    { operation = "wait_set_wait", outcome = "Success", status = "OK" },
+    { operation = "wait_set_wait", outcome = "Timeout", status = "TIMED_OUT" },
+]
+
 # The operations. `number` is from 0x0001 to 0x7FFF, 16 for each group: time and
 # the scheduler from 0x0001, capabilities 0x0010, creation 0x0020, IPC 0x0030,
 # notifications and waits 0x0040, memory 0x0050, processes 0x0060 and devices
@@ -152,7 +190,8 @@ error = [
 # argument that is a handle, with the rights that its lookup needs: those of
 # `krepi-abi` and, in lower case, an argument with a mask of further ones.
 # `errors` are those that a program can get, in the order of the checks; those
-# of the dispatch itself are the same for every operation.
+# of the dispatch itself are the same for every operation. The outcomes of an
+# operation are not in its `errors` but in the table above.
 
 [[operation]]
 name = "yield"
@@ -233,8 +272,8 @@ rights = { create = ["CREATE"], thread = ["CONTROL"] }
 errors = [
     "capabilities.InvalidSlot", "capabilities.InvalidHandle", "capabilities.NoCapability", "capabilities.StaleHandle",
     "capabilities.WrongType", "capabilities.StaleReference", "capabilities.PermissionDenied",
-    "capabilities.RevocationPending", "creation.NotOwnProcess", "capabilities.SlotOccupied",
-    "capabilities.GenerationExhausted", "objects.QuotaExceeded", "objects.PoolExhausted",
+    "capabilities.RevocationPending", "creation.NotOwnProcess", "creation.ProcessNotAlive",
+    "capabilities.SlotOccupied", "capabilities.GenerationExhausted", "objects.QuotaExceeded", "objects.PoolExhausted",
 ]
 
 [[operation]]
@@ -315,6 +354,106 @@ arguments = {}
 results = {}
 rights = {}
 errors = ["creation.NotStaged"]
+
+# `rights_and_mode` is 0 with a `source` of 0 for a call without a transfer. Of any
+# other, bit 32 is `TRANSFER_MOVE` and the rest the mask of the rights of the
+# transferred capability.
+[[operation]]
+name = "call"
+number = 0x0030
+since = 1
+arguments = { x0 = "endpoint", x1 = "word0", x2 = "word1", x3 = "deadline", x4 = "source", x5 = "rights_and_mode" }
+results = { x1 = "word0", x2 = "word1" }
+rights = { endpoint = ["SEND"], source = ["GRANT", "rights_and_mode"] }
+errors = [
+    "ipc.InvalidRights", "ipc.SelfTransfer", "ipc.InvalidHandle", "ipc.NoCapability", "ipc.StaleHandle",
+    "ipc.WrongType", "ipc.StaleReference", "ipc.PermissionDenied", "ipc.RevocationPending", "ipc.ReplyExhausted",
+    "ipc.SelfCall", "ipc.Cycle", "ipc.WaitGenerationExhausted", "ipc.DepthExceeded", "ipc.LoanDepth",
+]
+
+# `received` is the handle of the transferred capability, or 0.
+[[operation]]
+name = "receive"
+number = 0x0031
+since = 1
+arguments = { x0 = "endpoint", x1 = "deadline", x2 = "reply_slot", x3 = "transfer_slot" }
+results = { x1 = "reply", x2 = "badge", x3 = "word0", x4 = "word1", x5 = "received" }
+rights = { endpoint = ["RECEIVE"] }
+errors = [
+    "ipc.InvalidSlot", "ipc.SameSlot", "ipc.InvalidHandle", "ipc.NoCapability", "ipc.StaleHandle", "ipc.WrongType",
+    "ipc.StaleReference", "ipc.PermissionDenied", "ipc.RevocationPending", "ipc.NotReceiver", "ipc.ReplyPending",
+    "ipc.SlotOccupied", "ipc.SlotGenerationExhausted", "ipc.WaitGenerationExhausted",
+]
+
+# A reply capability has REPLY alone and is never derived or revoked, so no program
+# gets `PermissionDenied` or `RevocationPending` here.
+[[operation]]
+name = "reply"
+number = 0x0032
+since = 1
+arguments = { x0 = "reply", x1 = "word0", x2 = "word1" }
+results = {}
+rights = { reply = ["REPLY"] }
+errors = [
+    "ipc.InvalidHandle", "ipc.NoCapability", "ipc.StaleHandle", "ipc.WrongType", "ipc.StaleReference", "ipc.ReplyGone",
+]
+
+[[operation]]
+name = "signal"
+number = 0x0040
+since = 1
+arguments = { x0 = "notification", x1 = "bits" }
+results = {}
+rights = { notification = ["SIGNAL"] }
+errors = [
+    "waits.InvalidBits", "waits.InvalidHandle", "waits.NoCapability", "waits.StaleHandle", "waits.WrongType",
+    "waits.StaleReference", "waits.PermissionDenied", "waits.RevocationPending",
+]
+
+[[operation]]
+name = "wait"
+number = 0x0041
+since = 1
+arguments = { x0 = "notification", x1 = "deadline" }
+results = { x1 = "bits" }
+rights = { notification = ["WAIT"] }
+errors = [
+    "waits.InvalidHandle", "waits.NoCapability", "waits.StaleHandle", "waits.WrongType", "waits.StaleReference",
+    "waits.PermissionDenied", "waits.RevocationPending", "waits.GenerationExhausted",
+]
+
+# The source needs WAIT when it is a notification and RECEIVE when it is an endpoint.
+[[operation]]
+name = "wait_set_add"
+number = 0x0042
+since = 1
+arguments = { x0 = "position", x1 = "source" }
+results = {}
+rights = { source = ["WAIT", "RECEIVE"] }
+errors = [
+    "waits.InvalidPosition", "waits.InvalidHandle", "waits.NoCapability", "waits.StaleHandle", "waits.WrongType",
+    "waits.StaleReference", "waits.PermissionDenied", "waits.RevocationPending", "ipc.NotReceiver",
+    "waits.DuplicateSource", "waits.PositionOccupied",
+]
+
+[[operation]]
+name = "wait_set_remove"
+number = 0x0043
+since = 1
+arguments = { x0 = "position" }
+results = {}
+rights = {}
+errors = ["waits.InvalidPosition", "waits.PositionEmpty"]
+
+# Bit `i` of `ready` and of `removed` is the position `i`.
+[[operation]]
+name = "wait_set_wait"
+number = 0x0044
+since = 1
+arguments = { x0 = "deadline" }
+results = { x1 = "ready", x2 = "removed" }
+rights = {}
+errors = ["waits.EmptyWaitSet", "waits.GenerationExhausted"]
 
 [[operation]]
 name = "reserve"
