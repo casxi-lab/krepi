@@ -20,8 +20,8 @@ What follows from the relation `Ends` alone, whichever component ends the waits.
 - `Ends.threadWithin`, `Ends.endsWithin` and `Ends.queuesWithin`: the clauses of `WritesWithin` on
   the threads and the queues. The first two compare with a state `s0` whose threads are those of the
   first one, but whose capability tables may be others.
-- `aligned_all`, `kind_of_aligned`, `call_of_queue`, `receive_of_receiver`: what the two wait
-  records of a thread say of each other, and who is in the queues of an endpoint.
+- `aligned_all`, `kind_of_aligned`, `call_of_queue`, `receive_of_receiver`, `serving_eq`: what the
+  two wait records of a thread say of each other, and who is in the queues of an endpoint.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/
@@ -175,6 +175,24 @@ private theorem later_notMem (h : Ends s s1 l) (h' : Ends s1 s2 m) (he : e ∈ m
 theorem Ends.later (h : Ends s s1 l) (h' : Ends s1 s2 m) (he : e ∈ m) :
     SlotKept s s1 e.thread := h.kept _ (later_notMem h h' he)
 
+/-- A call that a thread serves is delivered. -/
+theorem serving_eq (hl : s.threads.length = s.table.capacity .thread) (hm : s.ipc.ServingMatches)
+    (x : Nat) : (s.ipc.replyAt x).serving =
+      (s.ipc.replyAt x).serving.filter fun c => (s.ipc.replyAt c).call == .delivered := by
+  cases hx : (s.ipc.replyAt x).serving with
+  | none => rfl
+  | some d =>
+    have hlt : x < s.ipc.threadCapacity := by
+      refine Nat.lt_of_not_le fun hle => ?_
+      have e : s.ipc.threadAt x = .fresh :=
+        Ipc.IpcStateLemmas.threadAt_of_le (Nat.le_trans (Nat.le_of_eq hl) hle)
+      rw [Ipc.State.replyAt, e] at hx
+      exact absurd hx (by simp [Ipc.ThreadSlot.fresh, Ipc.ReplyRecord.fresh])
+    have hd := (hm x hlt).1
+    simp only [hx, Option.all_some, Bool.and_eq_true] at hd
+    exact (Option.filter_some_pos (p := fun c => (s.ipc.replyAt c).call == .delivered)
+      hd.1).symm
+
 /-- No wait ends between two states with the same threads, waits and endpoints, whatever they have
 of words, of a ledger and of a dispatch. -/
 theorem ends_quiet (hl : s.threads.length = s.table.capacity .thread)
@@ -218,19 +236,7 @@ theorem ends_quiet (hl : s.threads.length = s.table.capacity .thread)
       calls := fun k => by rw [e5 k]; exact (List.filter_eq_self.2 fun x _ => hz x).symm
       receivers := fun k => ?_ }
   · simp only [e4]
-    cases hx : (s.ipc.replyAt x).serving with
-    | none => rfl
-    | some d =>
-      have hlt : x < s.ipc.threadCapacity := by
-        refine Nat.lt_of_not_le fun hle => ?_
-        have e : s.ipc.threadAt x = .fresh :=
-          Ipc.IpcStateLemmas.threadAt_of_le (Nat.le_trans (Nat.le_of_eq hl) hle)
-        rw [Ipc.State.replyAt, e] at hx
-        exact absurd hx (by simp [Ipc.ThreadSlot.fresh, Ipc.ReplyRecord.fresh])
-      have hd := (hm x hlt).1
-      simp only [hx, Option.all_some, Bool.and_eq_true] at hd
-      exact (Option.filter_some_pos (p := fun c => (s.ipc.replyAt c).call == .delivered)
-        hd.1).symm
+    exact serving_eq hl hm x
   · rw [e3 k]
     cases (s.ipc.endpointAt k).receiver with
     | none => rfl
