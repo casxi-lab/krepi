@@ -113,6 +113,73 @@ pub(crate) enum Call {
     },
     /// `spawn_abort`, of the module `creation`.
     SpawnAbort,
+    /// `call`, of the module `ipc`.
+    Call {
+        /// The handle of the endpoint.
+        endpoint: u64,
+        /// The first word of the message.
+        word0: u64,
+        /// The second word.
+        word1: u64,
+        /// The time at which the call ends at the latest, or 0 for none.
+        deadline: u64,
+        /// The handle of the capability to transfer, or 0 for no transfer.
+        source: u64,
+        /// The mask of the rights that the receiver gets, with the bit of a move,
+        /// or 0 for no transfer.
+        rights_and_mode: u64,
+    },
+    /// `receive`, of the module `ipc`.
+    Receive {
+        /// The handle of the endpoint.
+        endpoint: u64,
+        /// The time at which the receive ends at the latest, or 0 for none.
+        deadline: u64,
+        /// The slot of the reply capability.
+        reply_slot: u64,
+        /// The slot of a transferred capability.
+        transfer_slot: u64,
+    },
+    /// `reply`, of the module `ipc`.
+    Reply {
+        /// The handle of the reply capability.
+        reply: u64,
+        /// The first word of the message.
+        word0: u64,
+        /// The second word.
+        word1: u64,
+    },
+    /// `signal`, of the module `waits`.
+    Signal {
+        /// The handle of the notification.
+        notification: u64,
+        /// The bits that its word takes.
+        bits: u64,
+    },
+    /// `wait`, of the module `waits`.
+    Wait {
+        /// The handle of the notification.
+        notification: u64,
+        /// The time at which the wait ends at the latest, or 0 for none.
+        deadline: u64,
+    },
+    /// `wait_set_add`, of the module `waits`.
+    WaitSetAdd {
+        /// The position of the wait set of the caller.
+        position: u64,
+        /// The handle of the notification or of the endpoint.
+        source: u64,
+    },
+    /// `wait_set_remove`, of the module `waits`.
+    WaitSetRemove {
+        /// The position of the wait set of the caller.
+        position: u64,
+    },
+    /// `wait_set_wait`, of the module `waits`.
+    WaitSetWait {
+        /// The time at which the wait ends at the latest, or 0 for none.
+        deadline: u64,
+    },
     /// `reserve`, of the module `vm`.
     Reserve {
         /// The address of the region, or 0 for a place that the kernel chooses.

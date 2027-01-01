@@ -4,17 +4,17 @@
 //! Feature: krepi.kernel.dispatch
 //!
 //! The current thread is read from the scheduler record after the settlements
-//! and before the operation, since `yield` and a `sleep` that blocks end its
+//! and before the operation, since `yield` and a call that blocks end its
 //! dispatch. The result goes to the thread that was read. An operation that gives
 //! plans keeps its dispatch, so the thread is read again after each of them.
 
 use super::operations::{self, Ending, Staged};
 use super::{
-    Call, Cpu, Event, Giver, Lent, Pending, Status, TablePlan, Transition, compose_return, finish,
-    succeeded, syscall, window,
+    CODES, Call, Cpu, Event, Giver, Lent, Pending, Status, TablePlan, Transition, compose_return,
+    finish, messages, revocation, succeeded, syscall, window,
 };
 use crate::address_space::{self, Exception, TablePool};
-use crate::capabilities::{Handle, Tables};
+use crate::capabilities::{Handle, Rights, Tables};
 use crate::context::{Bounds, Context};
 use crate::creation::{self, Process, Segments, Step};
 use crate::ipc::{self, SettleOutcome, SettleResult};
@@ -23,7 +23,9 @@ use crate::objects::{FaultPoint, ObjectRef, ObjectTable};
 use crate::page_tables::{self, KERNEL_TABLES};
 use crate::scheduler::{self, RunQueues};
 use crate::vm::{self, Regions, Row};
-use crate::waits::{self, Expiry, Outcome, Party, VALUES, WaitCopies, WaitKind, Waits};
+use crate::waits::{
+    self, Expiry, Outcome, Party, SignalTarget, VALUES, WaitCopies, WaitKind, Waits,
+};
 use crate::{CallTables, KernelRoot, PROCESSES, SlotTables, THREADS, names};
 
 /// What an event asks for.
@@ -87,6 +89,9 @@ pub(super) fn transition<'r, 's>(
     let (slots, rows, count) = (&mut *root.slots, &mut *root.rows, root.vm_regions);
     let (segments, tables, slot) = (&mut lent.segments, root.tables, process.slot);
     let (pool, cap, audit) = (&mut root.pool, root.vm_page_cap, &mut cpu.buffers.audit);
+    // What one on messages and waits takes.
+    let (calls, thread) = (&mut *root.calls, caller.thread);
+    let party = ipc::Party { thread, process };
     let staged = match call {
         Err(status) => Staged::Closed(Ending::Failure(status)),
         Ok(Call::Yield) => {
@@ -94,7 +99,7 @@ pub(super) fn transition<'r, 's>(
             operations::yielded(yielded)
         }
         Ok(Call::Sleep { deadline }) => {
-            operations::sleep(objects, &root.calls.waits, cpu, caller, deadline, now)
+            operations::sleep(objects, &calls.waits, cpu, caller, deadline, now)
         }
         Ok(Call::Copy { source, slot }) => {
             let source = Handle(source);
@@ -112,12 +117,16 @@ pub(super) fn transition<'r, 's>(
             operations::placed(derived)
         }
         Ok(Call::Close { handle }) => {
-            let closed = (root.capabilities).close(objects, buffer, process, Handle(handle));
-            operations::closed(closed)
+            let (tables, handle) = (&mut root.capabilities, Handle(handle));
+            let closed = messages::close(objects, tables, calls, cpu, process, handle, now);
+            Staged::Open(closed)
         }
         Ok(Call::Revoke { handle }) => {
-            let revoked = (root.capabilities).revoke(objects, buffer, process, Handle(handle));
-            operations::revoked(revoked)
+            let (tables, waits) = (&mut root.capabilities, &calls.waits);
+            let (processes, pool, handle) = (&slots.processes, root.first_pool, Handle(handle));
+            Staged::Open(revocation::revoke(
+                objects, tables, processes, waits, cpu, pool, process, handle, now,
+            ))
         }
         Ok(Call::CreateEndpoint {
             create,
@@ -216,6 +225,99 @@ pub(super) fn transition<'r, 's>(
         Ok(Call::SpawnAbort) => {
             operations::spawned(creation::spawn_abort(root, cpu.buffers, process))
         }
+        Ok(Call::Call {
+            endpoint,
+            word0,
+            word1,
+            deadline,
+            source,
+            rights_and_mode,
+        }) => {
+            let (ipc, waits, tables) = (&calls.ipc, &calls.waits, &mut root.capabilities);
+            let (copies, w_copies) = (&mut cpu.working.ipc, &mut cpu.working.waits);
+            let (queues, ledger, right) = (&mut *cpu.queues, &mut *cpu.ledger, Rights::SEND);
+            let served = messages::served(
+                objects, tables, slots, ipc, copies, process, endpoint, right,
+            );
+            let message = [word0, word1];
+            let transfer = messages::transfer_of(source, rights_and_mode);
+            operations::returned(ipc::call(
+                ipc, copies, waits, w_copies, tables, queues, ledger, objects, buffer, party,
+                endpoint, message, deadline, transfer, served, now,
+            ))
+        }
+        Ok(Call::Receive {
+            endpoint,
+            deadline,
+            reply_slot,
+            transfer_slot,
+        }) => {
+            let (ipc, waits, tables) = (&mut calls.ipc, &mut calls.waits, &mut root.capabilities);
+            let (copies, w_copies) = (&mut cpu.working.ipc, &mut cpu.working.waits);
+            let (queues, ledger, right) = (&mut *cpu.queues, &mut *cpu.ledger, Rights::RECEIVE);
+            let served = messages::served(
+                objects, tables, slots, ipc, copies, process, endpoint, right,
+            );
+            let (contexts, bounds, reply, transfer) =
+                (&mut slots.contexts, &bounds, reply_slot, transfer_slot);
+            operations::returned(ipc::receive(
+                ipc, copies, waits, w_copies, tables, queues, ledger, objects, buffer, audit,
+                contexts, bounds, &CODES, party, endpoint, deadline, reply, transfer, served, now,
+            ))
+        }
+        Ok(Call::Reply {
+            reply,
+            word0,
+            word1,
+        }) => {
+            let (ipc, waits, tables) = (&calls.ipc, &calls.waits, &mut root.capabilities);
+            let (copies, w_copies) = (&mut cpu.working.ipc, &mut cpu.working.waits);
+            let (queues, ledger, message) = (&mut *cpu.queues, &mut *cpu.ledger, [word0, word1]);
+            operations::returned(ipc::reply(
+                ipc, copies, waits, w_copies, tables, queues, ledger, objects, buffer, party,
+                reply, message, now,
+            ))
+        }
+        Ok(Call::Signal { notification, bits }) => {
+            let (waits, tables, copies) =
+                (&calls.waits, &root.capabilities, &mut cpu.working.waits);
+            let target = SignalTarget::Handle(caller, notification);
+            let given = waits::signal(waits, copies, tables, objects, buffer, target, bits);
+            Staged::Open(match operations::woken(objects, cpu, given, now) {
+                Ok(()) => Ok(Ending::Success([0; VALUES])),
+                Err(status) => Err(status),
+            })
+        }
+        Ok(Call::Wait {
+            notification,
+            deadline,
+        }) => {
+            let (waits, tables, copies) =
+                (&calls.waits, &root.capabilities, &mut cpu.working.waits);
+            let handle = notification;
+            let waited = waits::wait(
+                waits, copies, tables, objects, buffer, caller, handle, deadline, now,
+            );
+            Staged::Open(operations::waited(objects, cpu, waited, now))
+        }
+        Ok(Call::WaitSetAdd { position, source }) => {
+            let tables = &root.capabilities;
+            Staged::Open(messages::wait_set_add(
+                objects, tables, calls, cpu, caller, position, source,
+            ))
+        }
+        Ok(Call::WaitSetRemove { position }) => {
+            let (waits, copies) = (&calls.waits, &mut cpu.working.waits);
+            Staged::Open(operations::registered(waits::wait_set_remove(
+                waits, copies, objects, buffer, caller, position,
+            )))
+        }
+        Ok(Call::WaitSetWait { deadline }) => {
+            let tables = &root.capabilities;
+            Staged::Open(messages::wait_set_wait(
+                objects, tables, calls, cpu, caller, deadline, now,
+            ))
+        }
         Ok(Call::Reserve { address, pages }) => {
             match memory_of(slots, rows, count, segments, tables, slot) {
                 Some(memory) => operations::reserved(vm::reserve(
@@ -310,17 +412,21 @@ pub(super) fn transition<'r, 's>(
     };
     match staged {
         Staged::Open(result) => {
-            let ending = operations::end(
-                &mut root.objects,
-                &mut root.capabilities,
-                &mut root.slots.contexts,
-                root.calls,
-                cpu,
-                &bounds,
-                result,
-                point,
-            );
-            ended(root, cpu, &bounds, caller, ending, now)
+            let (objects, tables) = (&mut root.objects, &mut root.capabilities);
+            let (contexts, calls, bounds) = (&mut root.slots.contexts, &mut *root.calls, &bounds);
+            let ending =
+                operations::end(objects, tables, contexts, calls, cpu, bounds, result, point);
+            let settled = match ending {
+                Ending::Marked(target) => {
+                    revocation::settle(objects, tables, contexts, calls, cpu, bounds, target, now)
+                }
+                _ => true,
+            };
+            if settled {
+                ended(root, cpu, bounds, caller, ending, now)
+            } else {
+                Transition::Halt
+            }
         }
         Staged::Closed(ending) => ended(root, cpu, &bounds, caller, ending, now),
         Staged::Step(step) => stepped(root, cpu, &bounds, caller, step, now),
@@ -560,7 +666,10 @@ fn settle_expired(
             None => return true,
         };
         let ended = match expiry.kind {
-            WaitKind::Call | WaitKind::Receive => end_call(objects, calls, cpu, expiry, now),
+            WaitKind::Call | WaitKind::Receive => {
+                let (thread, outcome) = (expiry.thread, SettleOutcome::Timeout);
+                end_call(objects, calls, cpu, thread, outcome, now)
+            }
             WaitKind::Sleep => {
                 let outcome = Outcome::Success([0; VALUES]);
                 end_wait(objects, &calls.waits, cpu, expiry, outcome, now)
@@ -619,14 +728,15 @@ fn end_wait(
     }
 }
 
-/// The end of a call or of a receive with a timeout, on the copies, which makes
-/// its thread ready itself: whether it passed. A thread without such a wait
-/// counts as a failure, as in [`end_wait`].
-fn end_call(
+/// The end of a call or of a receive, on the copies: with a timeout, which makes its
+/// thread ready itself, or with a revocation, which pauses it. It gives whether it
+/// passed. A thread without such a wait counts as a failure, as in [`end_wait`].
+pub(super) fn end_call(
     objects: &mut ObjectTable<'_>,
     calls: &CallTables,
     cpu: &mut Cpu<'_>,
-    expiry: Expiry,
+    thread: ObjectRef,
+    outcome: SettleOutcome,
     now: u64,
 ) -> bool {
     let settled = ipc::settle(
@@ -638,8 +748,8 @@ fn end_call(
         cpu.ledger,
         objects,
         &mut cpu.buffers.buffer,
-        expiry.thread,
-        SettleOutcome::Timeout,
+        thread,
+        outcome,
         now,
     );
     match settled {

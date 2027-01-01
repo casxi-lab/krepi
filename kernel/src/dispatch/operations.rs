@@ -7,32 +7,37 @@
 //! Every error of an entry, and of the write-back of its write set, is the
 //! status of the call. The result is written after the write-back, so a call
 //! whose write set fails has the status of that error and nothing else of it
-//! stays.
+//! stays. An outcome that ends a call at once has the status that it has at the end
+//! of a wait.
 
 use super::status::{self, Request};
 use super::{Cpu, Status, finish, succeeded};
-use crate::capabilities::{CapabilityError, Handle, RevokeResult, Tables};
+use crate::capabilities::{CapabilityError, EntryRef, Handle, Tables};
 use crate::context::{Bounds, Context};
 use crate::creation::{CreationError, Step};
+use crate::ipc::{IpcError, Returned};
 use crate::objects::{FaultPoint, ObjectRef, ObjectTable};
 use crate::scheduler::{self, SchedulerError};
-use crate::waits::{self, Outcome, Party, VALUES, WaitReturn, Waits};
+use crate::waits::{self, Outcome, Party, VALUES, WaitReturn, Waits, WaitsError};
 use crate::{CallTables, THREADS, vm};
 
 /// The results of an operation that gives none.
-const NO_RESULTS: [u64; VALUES] = [0; VALUES];
+pub(super) const NO_RESULTS: [u64; VALUES] = [0; VALUES];
 
 /// The end of a call in its transition.
 #[derive(Clone, Copy)]
 pub(super) enum Ending {
     /// Success, with the values of `x1` to `x5`.
     Success([u64; VALUES]),
-    /// A refusal by the dispatch or by the operation.
+    /// A refusal by the dispatch or by the operation, or an outcome without values.
     Failure(Status),
     /// The thread waits; the settlement of its wait writes the result.
     Blocked,
     /// A step of a long operation, after which the thread makes the call again.
     Again,
+    /// The step that marks the capability for its revocation: after its write-back
+    /// the waits through the subtree are settled, and the thread makes the call again.
+    Marked(EntryRef),
 }
 
 /// The end of a call before that of its write set.
@@ -73,18 +78,75 @@ pub(super) fn sleep(
 ) -> Staged<'static> {
     let (copies, buffer) = (&mut cpu.working.waits, &mut cpu.buffers.buffer);
     let slept = waits::sleep(waits, copies, objects, buffer, caller, deadline, now);
-    Staged::Open(match slept {
+    Staged::Open(waited(objects, cpu, slept, now))
+}
+
+/// The end of `sleep`, `wait` or `wait_set_wait`, on the copies: the block of the
+/// caller, the current thread, when its wait has begun.
+pub(super) fn waited(
+    objects: &mut ObjectTable<'_>,
+    cpu: &mut Cpu<'_>,
+    result: Result<WaitReturn, WaitsError>,
+    now: u64,
+) -> Result<Ending, Status> {
+    let buffer = &mut cpu.buffers.buffer;
+    match result {
         Ok(WaitReturn::Blocked) => {
             match scheduler::block(cpu.queues, cpu.ledger, objects, buffer, now) {
                 Ok(()) => Ok(Ending::Blocked),
                 Err(error) => Err(status::of_scheduler(error)),
             }
         }
-        Ok(WaitReturn::Results(Outcome::Success(values))) => Ok(Ending::Success(values)),
-        // A sleep that ends at once ends with success.
-        Ok(WaitReturn::Results(_)) => Err(Status::InvalidState),
+        Ok(WaitReturn::Results(outcome)) => concluded(outcome),
         Err(error) => Err(status::of_waits(error)),
+    }
+}
+
+/// The end of `call`, `receive` or `reply`, whose entry blocks the caller itself.
+pub(super) fn returned(result: Result<Returned, IpcError>) -> Staged<'static> {
+    Staged::Open(match result {
+        Ok(Returned::Results(outcome)) => concluded(outcome),
+        Ok(Returned::Blocked) => Ok(Ending::Blocked),
+        Err(error) => Err(status::of_ipc(error)),
     })
+}
+
+/// The end of a call that ends at once with the outcome. One without values has
+/// changed nothing, so its write set is discarded with its status.
+fn concluded(outcome: Outcome) -> Result<Ending, Status> {
+    match outcome {
+        Outcome::Success(values) => Ok(Ending::Success(values)),
+        _ => Err(status::of_outcome(outcome)),
+    }
+}
+
+/// The readiness, on the copies, of the thread that the end of a wait or of a pause
+/// gives, if it gives one.
+pub(super) fn woken(
+    objects: &mut ObjectTable<'_>,
+    cpu: &mut Cpu<'_>,
+    given: Result<Option<ObjectRef>, WaitsError>,
+    now: u64,
+) -> Result<(), Status> {
+    let buffer = &mut cpu.buffers.buffer;
+    match given {
+        Ok(Some(thread)) => {
+            match scheduler::enqueue(cpu.queues, cpu.ledger, objects, buffer, thread, now) {
+                Ok(()) => Ok(()),
+                Err(error) => Err(status::of_scheduler(error)),
+            }
+        }
+        Ok(None) => Ok(()),
+        Err(error) => Err(status::of_waits(error)),
+    }
+}
+
+/// The end of `wait_set_add` or of `wait_set_remove`.
+pub(super) fn registered(result: Result<(), WaitsError>) -> Result<Ending, Status> {
+    match result {
+        Ok(()) => Ok(Ending::Success(NO_RESULTS)),
+        Err(error) => Err(status::of_waits(error)),
+    }
 }
 
 /// The end of `copy` or of `derive`, whose result is the handle of the new
@@ -92,23 +154,6 @@ pub(super) fn sleep(
 pub(super) fn placed(result: Result<Handle, CapabilityError>) -> Staged<'static> {
     Staged::Open(match result {
         Ok(handle) => Ok(Ending::Success([handle.0, 0, 0, 0, 0])),
-        Err(error) => Err(status::of_capabilities(error)),
-    })
-}
-
-/// The end of `close`.
-pub(super) fn closed(result: Result<(), CapabilityError>) -> Staged<'static> {
-    Staged::Open(match result {
-        Ok(()) => Ok(Ending::Success(NO_RESULTS)),
-        Err(error) => Err(status::of_capabilities(error)),
-    })
-}
-
-/// The end of `revoke`, whose steps but the last end with `Again`.
-pub(super) fn revoked(result: Result<RevokeResult, CapabilityError>) -> Staged<'static> {
-    Staged::Open(match result {
-        Ok(RevokeResult::Again) => Ok(Ending::Again),
-        Ok(RevokeResult::Complete) => Ok(Ending::Success(NO_RESULTS)),
         Err(error) => Err(status::of_capabilities(error)),
     })
 }
@@ -187,14 +232,14 @@ pub(super) fn end(
 
 /// Writes the end of a call into the saved context of its caller: `OK` with the
 /// results, or the status of the failure with 0 in `x1` to `x5`; nothing for a
-/// blocked call; and for `Again` the `elr` moved back by 4, from the address
+/// blocked call; and for a call made again the `elr` moved back by 4, from the address
 /// after the `SVC` to the `SVC`. No other field changes.
 pub(super) fn write(context: &mut Context, bounds: &Bounds, ending: Ending) {
     let values = match ending {
         Ending::Success(v) => [Status::Ok.code(), v[0], v[1], v[2], v[3], v[4]],
         Ending::Failure(status) => [status.code(), 0, 0, 0, 0, 0],
         Ending::Blocked => return,
-        Ending::Again => {
+        Ending::Again | Ending::Marked(_) => {
             // An `elr` below 4 is outside the window, before and after.
             context.elr = context.elr.wrapping_sub(4);
             return;
