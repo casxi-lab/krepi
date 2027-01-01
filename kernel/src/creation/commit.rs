@@ -109,7 +109,7 @@ pub(super) fn commit<'s>(
     now: u64,
     point: FaultPoint,
 ) -> Result<Step<'s>, CreationError> {
-    let (free, lent) = (pool.free(), segments.segments.len());
+    let (free, lent) = (pool.free(), segments.len());
     let checked = check(
         objects,
         first_pool,

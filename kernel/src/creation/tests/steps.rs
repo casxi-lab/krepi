@@ -132,6 +132,20 @@ fn an_acknowledgement_without_the_segment_is_refused() {
     assert_eq!(fixture.root.slots.contexts[7].elr, ENTRY);
 }
 
+/// The copy of the kernel set for a slot beyond the segments is refused. The
+/// entries check the number of the segments first, so the function is called
+/// here itself, with the last slot of the storage beside it.
+#[test]
+fn a_copy_for_a_slot_beyond_the_segments_is_refused() {
+    let mut fixture = Fixture::new();
+    let (base, kernel) = (fixture.kernel_base, &fixture.kernel);
+    for (slot, refused) in [(3, None), (4, Some(REFUSED)), (u32::MAX, Some(REFUSED))] {
+        let segments = Segments::new(&mut fixture.segments[..4], kernel, base, BITS);
+        let step = plans::clone_kernel(segments, slot, SEGMENT);
+        assert_eq!(step.err(), refused, "{slot}");
+    }
+}
+
 /// A segment whose tables run out, since no plan is executed here, refuses the
 /// mapping: neither the cursor nor its table record changes, and with an empty
 /// segment the next plan is that of the same page.

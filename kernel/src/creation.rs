@@ -93,19 +93,17 @@ mod staging;
 #[cfg(test)]
 pub(crate) mod tests;
 
+pub use crate::{Buffers, Segment, Segments};
 pub(crate) use staging::Staging;
 
 use crate::KernelRoot;
-use crate::address_space::{
-    AddressSpaceError, Directory, PageSource, RootMapping, RootPlan, SEGMENT_PAGES,
-    TABLES_PER_SPACE,
-};
+use crate::address_space::{AddressSpaceError, Directory, PageSource, RootMapping, RootPlan};
 use crate::capabilities::{CapabilityError, Handle};
 use crate::ipc::{IpcCopies, IpcError};
 use crate::ledger::{Amounts, Ledger, LedgerError};
 use crate::loader;
-use crate::objects::{Audit, FaultPoint, ObjectError, ObjectRef, WriteSet};
-use crate::page_tables::{ClonePlan, KERNEL_TABLES, TableError, Tables, WritePlan};
+use crate::objects::{FaultPoint, ObjectError, ObjectRef, WriteSet};
+use crate::page_tables::{ClonePlan, KERNEL_TABLES, TableError, WritePlan};
 use crate::scheduler::{RunQueues, SchedulerError};
 use crate::vm::{self, FramePlan};
 
@@ -188,17 +186,6 @@ pub enum CreationError {
     Ipc(IpcError),
 }
 
-/// The write-set buffer and the audit counters of one CPU, which the entries of
-/// this module and the compositions of the module `dispatch` write. The layout
-/// is that of C, so zeroed storage holds an empty buffer and counters of 0.
-#[repr(C)]
-pub struct Buffers {
-    /// The write-set buffer.
-    pub(crate) buffer: WriteSet,
-    /// The audit counters.
-    pub(crate) audit: Audit,
-}
-
 /// The process whose staging record holds a cursor: its reference, which the caller
 /// gives to [`acknowledge`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -213,70 +200,6 @@ impl Process {
     pub fn parts(&self) -> (u64, u32, u64) {
         let reference = self.reference;
         (reference.pool, reference.slot, reference.generation)
-    }
-}
-
-/// The segment of one process slot in the table pool: a set of lower tables
-/// at the alignment of a page, which fills its [`SEGMENT_PAGES`] pages.
-/// Zeroed storage holds a set without a table in use, which only the copy of
-/// the lower kernel set fills.
-#[repr(C, align(4096))]
-pub struct Segment {
-    /// The lower tables.
-    tables: Tables<KERNEL_TABLES, false>,
-}
-
-const _: () = assert!(KERNEL_TABLES as u64 == TABLES_PER_SPACE);
-const _: () = assert!(size_of::<Tables<KERNEL_TABLES, false>>() == 131_080);
-const _: () = assert!(size_of::<Segment>() as u64 == SEGMENT_PAGES * PAGE_SIZE);
-const _: () = assert!(align_of::<Segment>() as u64 == PAGE_SIZE);
-
-/// The storage of the lower tables that a caller lends for one call: the
-/// segments of the table pool by process slot, and the lower kernel set with
-/// the physical base of its pool and the physical width of both.
-pub struct Segments<'s> {
-    /// The segments, that of process slot `i` at `i`.
-    segments: &'s mut [Segment],
-    /// The lower kernel set.
-    kernel: &'s Tables<KERNEL_TABLES, false>,
-    /// The physical base of the pool of the lower kernel set.
-    kernel_base: u64,
-    /// The physical width.
-    bits: u8,
-}
-
-impl<'s> Segments<'s> {
-    /// `Segments::new(segments, kernel, kernel_base, bits)`: the storage for
-    /// one call. It checks nothing: the entry checks that the slice holds the
-    /// segment that it needs, and the page tables check the base and the
-    /// width.
-    pub fn new(
-        segments: &'s mut [Segment],
-        kernel: &'s Tables<KERNEL_TABLES, false>,
-        kernel_base: u64,
-        bits: u8,
-    ) -> Segments<'s> {
-        Segments {
-            segments,
-            kernel,
-            kernel_base,
-            bits,
-        }
-    }
-
-    /// `tables(slot)`: the lower tables of the process slot, or none for a slot
-    /// beyond the segments. It writes nothing.
-    pub(crate) fn tables(&mut self, slot: u32) -> Option<&mut Tables<KERNEL_TABLES, false>> {
-        let index = slot as usize;
-        if index >= self.segments.len() {
-            return None;
-        }
-        Some(&mut self.segments[index].tables)
-    }
-
-    /// `bits()`: the physical width. It writes nothing.
-    pub(crate) fn bits(&self) -> u8 {
-        self.bits
     }
 }
 

@@ -117,15 +117,13 @@ pub(super) fn clone_kernel(
     slot: u32,
     base: u64,
 ) -> Result<Step<'_>, CreationError> {
-    let index = slot as usize;
-    if index >= segments.segments.len() {
-        return Err(CreationError::InvalidState);
-    }
-    let set = &mut segments.segments[index].tables;
-    let (kernel, kernel_base, bits) = (segments.kernel, segments.kernel_base, segments.bits);
-    match set.clone_kernel_from(kernel, kernel_base, base, bits) {
-        Ok(plan) => Ok(Step::CloneKernel(plan, slot)),
-        Err(error) => Err(CreationError::Table(error)),
+    let ((kernel, kernel_base), bits) = (segments.kernel(), segments.bits());
+    match segments.into_tables(slot) {
+        Some(set) => match set.clone_kernel_from(kernel, kernel_base, base, bits) {
+            Ok(plan) => Ok(Step::CloneKernel(plan, slot)),
+            Err(error) => Err(CreationError::Table(error)),
+        },
+        None => Err(CreationError::InvalidState),
     }
 }
 
@@ -157,7 +155,7 @@ pub(super) fn acknowledge<'s>(
     } else {
         slot
     };
-    let base = segment(tables, segments.segments.len(), target)?;
+    let base = segment(tables, segments.len(), target)?;
     match next(pool, slots, limits, slot, cursor) {
         Next::Map(page, next) => {
             match map(
@@ -402,10 +400,13 @@ fn plan_page(
     page: Page,
 ) -> Result<WritePlan, CreationError> {
     staged?;
-    let set = &mut segments.segments[slot as usize].tables;
-    match set.map_page(page.address, page.physical, page.kind, base, segments.bits) {
-        Ok(plan) => Ok(plan),
-        Err(error) => Err(CreationError::Table(error)),
+    let bits = segments.bits();
+    match segments.into_tables(slot) {
+        Some(set) => match set.map_page(page.address, page.physical, page.kind, base, bits) {
+            Ok(plan) => Ok(plan),
+            Err(error) => Err(CreationError::Table(error)),
+        },
+        None => Err(CreationError::InvalidState),
     }
 }
 

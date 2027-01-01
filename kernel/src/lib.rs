@@ -20,6 +20,11 @@
 //! EL0, the saved context of a thread and a value of `TTBR0_EL1`, and what
 //! [`dispatch::running`] and [`dispatch::counts`] give a test image.
 //!
+//! Beside the root it holds what an entry takes that is no part of the root and that
+//! several components use: the [`Buffers`] of a CPU, and the [`Segments`], the storage
+//! of the lower tables that a caller lends for one call; and what one process has of
+//! the root and of that storage for the module `vm`.
+//!
 //! The core depends on no crate, forbids `unsafe` code and is `no_std`
 //! without a condition, so the same code builds for the host, where its
 //! tests run, and for the bare-metal target of the images.
@@ -45,12 +50,15 @@ pub mod waits;
 #[cfg(test)]
 mod tests;
 
-use address_space::{Asids, MAX_ASIDS, Space, TablePool};
+use address_space::{Asids, MAX_ASIDS, SEGMENT_PAGES, Space, TABLES_PER_SPACE, TablePool};
 use context::Context;
 use creation::{Process, Staging};
 use ipc::Ipc;
 use ledger::MAX_THREADS;
-use objects::{Capacities, Counts, ObjectError, ObjectKind, ObjectRef, ObjectTable, Pool};
+use objects::{
+    Audit, Capacities, Counts, ObjectError, ObjectKind, ObjectRef, ObjectTable, Pool, WriteSet,
+};
+use page_tables::KERNEL_TABLES;
 use waits::Waits;
 
 /// The thread slots for which the tables of the root have a row.
@@ -59,6 +67,9 @@ pub(crate) const THREADS: usize = MAX_THREADS;
 /// The process slots for which the tables of the root have a row: a process
 /// has an ASID, and there are no more of them.
 pub(crate) const PROCESSES: usize = MAX_ASIDS;
+
+/// A page, 4 KiB.
+const PAGE_SIZE: u64 = 0x1000;
 
 /// The endpoint slots for which the tables of `ipc` have a record.
 const ENDPOINTS: usize = ipc::RECORDS;
@@ -128,6 +139,125 @@ pub struct CallTables {
     pub(crate) ipc: Ipc,
     /// The wait records, the wait sets, the notifications and the deadlines.
     pub(crate) waits: Waits,
+}
+
+/// The write-set buffer and the audit counters of one CPU, which the entries of
+/// the modules `creation` and `lifecycle` and the compositions of the module
+/// `dispatch` write. The layout is that of C, so zeroed storage holds an empty
+/// buffer and counters of 0.
+#[repr(C)]
+pub struct Buffers {
+    /// The write-set buffer.
+    pub(crate) buffer: WriteSet,
+    /// The audit counters.
+    pub(crate) audit: Audit,
+}
+
+/// The segment of one process slot in the table pool: a set of lower tables
+/// at the alignment of a page, which fills its [`SEGMENT_PAGES`] pages.
+/// Zeroed storage holds a set without a table in use, which only the copy of
+/// the lower kernel set fills.
+#[repr(C, align(4096))]
+pub struct Segment {
+    /// The lower tables.
+    tables: page_tables::Tables<KERNEL_TABLES, false>,
+}
+
+const _: () = assert!(KERNEL_TABLES as u64 == TABLES_PER_SPACE);
+const _: () = assert!(size_of::<page_tables::Tables<KERNEL_TABLES, false>>() == 131_080);
+const _: () = assert!(size_of::<Segment>() as u64 == SEGMENT_PAGES * PAGE_SIZE);
+const _: () = assert!(align_of::<Segment>() as u64 == PAGE_SIZE);
+
+/// The storage of the lower tables that a caller lends for one call: the
+/// segments of the table pool by process slot, and the lower kernel set with
+/// the physical base of its pool and the physical width of both.
+pub struct Segments<'s> {
+    /// The segments, that of process slot `i` at `i`.
+    segments: &'s mut [Segment],
+    /// The lower kernel set.
+    kernel: &'s page_tables::Tables<KERNEL_TABLES, false>,
+    /// The physical base of the pool of the lower kernel set.
+    kernel_base: u64,
+    /// The physical width.
+    bits: u8,
+}
+
+impl<'s> Segments<'s> {
+    /// `Segments::new(segments, kernel, kernel_base, bits)`: the storage for
+    /// one call. It checks nothing: the entry checks that the slice holds the
+    /// segment that it needs, and the page tables check the base and the
+    /// width.
+    pub fn new(
+        segments: &'s mut [Segment],
+        kernel: &'s page_tables::Tables<KERNEL_TABLES, false>,
+        kernel_base: u64,
+        bits: u8,
+    ) -> Segments<'s> {
+        Segments {
+            segments,
+            kernel,
+            kernel_base,
+            bits,
+        }
+    }
+
+    /// `tables(slot)`: the lower tables of the process slot, or none for a slot
+    /// beyond the segments. It writes nothing.
+    pub(crate) fn tables(
+        &mut self,
+        slot: u32,
+    ) -> Option<&mut page_tables::Tables<KERNEL_TABLES, false>> {
+        let index = slot as usize;
+        if index >= self.segments.len() {
+            return None;
+        }
+        Some(&mut self.segments[index].tables)
+    }
+
+    /// `into_tables(slot)`: as `tables`, for a caller that gives the storage up. The plan
+    /// of `clone_kernel_from` borrows its target as long as its source, and so longer than
+    /// `tables` can lend it. And the proof tools translate this form and not `tables`,
+    /// which lends a borrow inside a borrowed structure.
+    pub(crate) fn into_tables(
+        self,
+        slot: u32,
+    ) -> Option<&'s mut page_tables::Tables<KERNEL_TABLES, false>> {
+        let index = slot as usize;
+        if index >= self.segments.len() {
+            return None;
+        }
+        Some(&mut self.segments[index].tables)
+    }
+
+    /// `bits()`: the physical width. It writes nothing.
+    pub(crate) fn bits(&self) -> u8 {
+        self.bits
+    }
+
+    /// `len()`: the number of the segments. It writes nothing.
+    pub(crate) fn len(&self) -> usize {
+        self.segments.len()
+    }
+
+    /// `kernel()`: the lower kernel set with the physical base of its pool. It
+    /// writes nothing.
+    pub(crate) fn kernel(&self) -> (&'s page_tables::Tables<KERNEL_TABLES, false>, u64) {
+        (self.kernel, self.kernel_base)
+    }
+}
+
+/// The parts of one process that the module `vm` takes.
+pub(crate) struct Memory<'m> {
+    /// Its VM head.
+    pub(crate) regions: &'m mut vm::Regions,
+    /// Its region rows alone.
+    pub(crate) rows: &'m mut [vm::Row],
+    /// Its lower tables.
+    pub(crate) tables: &'m mut page_tables::Tables<KERNEL_TABLES, false>,
+    /// The physical base of the pool of these tables.
+    pub(crate) base: u64,
+    /// The physical width.
+    pub(crate) bits: u8,
 }
 
 /// What [`KernelRoot::first_return`] gives for the first return of a process.
@@ -331,6 +461,41 @@ fn first_return<'r>(
             })
         }
         _ => None,
+    }
+}
+
+/// The parts of the process in the slot `slot` that the module `vm` takes, or none
+/// when one is missing: its VM head; its rows, of which `rows` holds `count` for each
+/// slot; and the lower tables in its segment, whose physical base `pool` gives. An
+/// operation, the acknowledgement of its plans and a step of a destruction (planned)
+/// get them here, so they work on the same parts.
+pub(crate) fn memory_of<'m>(
+    slots: &'m mut SlotTables,
+    rows: &'m mut [vm::Row],
+    count: u32,
+    segments: &'m mut Segments<'_>,
+    pool: TablePool,
+    slot: u32,
+) -> Option<Memory<'m>> {
+    let (index, count) = (slot as usize, count as usize);
+    let first = index * count;
+    if index >= PROCESSES || first + count > rows.len() {
+        return None;
+    }
+    let base = match pool.segment(slot) {
+        Some(base) => base,
+        None => return None,
+    };
+    let bits = segments.bits();
+    match segments.tables(slot) {
+        Some(tables) => Some(Memory {
+            regions: &mut slots.regions[index],
+            rows: &mut rows[first..first + count],
+            tables,
+            base,
+            bits,
+        }),
+        None => None,
     }
 }
 
