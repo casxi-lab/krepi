@@ -1,6 +1,14 @@
 module
 
 public import Krepi.SpecProperties.Lifecycle.Properties
+import Krepi.Proofs.Lifecycle.FirstCauseLemmas
+import Krepi.Proofs.Lifecycle.KillRunLemmas
+import Krepi.Proofs.Lifecycle.OrderLemmas
+import Krepi.Proofs.Lifecycle.ReapStatementLemmas
+import Krepi.Proofs.Lifecycle.ReclaimLemmas
+import Krepi.Proofs.Lifecycle.RowLemmas
+import Krepi.Proofs.Lifecycle.SignalLemmas
+import Krepi.Proofs.Lifecycle.WithinLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -12,13 +20,13 @@ cause of a death, its signals, the reap, the end of a destruction, the order
 of the children, the order of what a destruction gives back, and what each
 entry may write.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved, each from the module that it names: the theorem
+there is the whole statement, but that `reap_atDead` takes as a premise when
+the lookup of a reap succeeds, which `RowLemmas` proves. No proof module
+imports this one; lemmas that several proof modules share are in modules of
+their own that hold no registered theorem. Mathlib is imported so that the
+gate counts the heartbeats of each theorem. No feature document covers the
+component, so the theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Lifecycle.Properties
@@ -26,31 +34,31 @@ namespace Krepi.Proofs.Lifecycle.Properties
 open Krepi.SpecProperties.Lifecycle
 
 /-- Proves `FirstCauseDecides`. -/
-public theorem firstCauseDecides : FirstCauseDecides := by
-  sorry
+public theorem firstCauseDecides : FirstCauseDecides :=
+  FirstCauseLemmas.first_cause
 
 /-- Proves `DeathSignalledOnce`. -/
-public theorem deathSignalledOnce : DeathSignalledOnce := by
-  sorry
+public theorem deathSignalledOnce : DeathSignalledOnce :=
+  SignalLemmas.death_signalled
 
 /-- Proves `ReapAtDead`. -/
-public theorem reapAtDead : ReapAtDead := by
-  sorry
+public theorem reapAtDead : ReapAtDead :=
+  ReapStatementLemmas.reap_atDead fun s c h _ => RowLemmas.lookup_iff_rows s c h
 
 /-- Proves `DestructionCompletes`. -/
-public theorem destructionCompletes : DestructionCompletes := by
-  sorry
+public theorem destructionCompletes : DestructionCompletes :=
+  KillRunLemmas.destruction_completes
 
 /-- Proves `ChildrenInOrder`. -/
-public theorem childrenInOrder : ChildrenInOrder := by
-  sorry
+public theorem childrenInOrder : ChildrenInOrder :=
+  OrderLemmas.children_order
 
 /-- Proves `ReclaimInOrder`. -/
-public theorem reclaimInOrder : ReclaimInOrder := by
-  sorry
+public theorem reclaimInOrder : ReclaimInOrder :=
+  ReclaimLemmas.reclaim_in_order
 
 /-- Proves `WritesWithin`. -/
-public theorem writesWithin : WritesWithin := by
-  sorry
+public theorem writesWithin : WritesWithin :=
+  WithinLemmas.writes_within
 
 end Krepi.Proofs.Lifecycle.Properties

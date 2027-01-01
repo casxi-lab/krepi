@@ -781,8 +781,8 @@ holdings for the next one.
   dispatch runs on the context of the owner's thread, and in its
   destruction the end of a delivered call with `finish` and the charge of
   the thread that is removed with `account`, by the
-  [lifecycle specification](../../objects-capabilities/lifecycle/specification.md),
-  whose statements are planned; the delivery of a call with `deliver`, its
+  [lifecycle specification](../../objects-capabilities/lifecycle/specification.md);
+  the delivery of a call with `deliver`, its
   end, by reply, timeout, kill, revocation or peer closure, with `finish`,
   and the charge of a `requeue` with `account` by the
   [IPC specification](../../ipc-waits/ipc/specification.md); and the
