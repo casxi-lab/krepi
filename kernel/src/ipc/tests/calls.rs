@@ -22,6 +22,26 @@ fn an_endpoint_is_bound_to_one_live_thread() {
     assert_eq!(owner, Err(IpcError::NotReceiver));
 }
 
+/// The bound thread of an endpoint is the one of its creation, not that of its
+/// owner, also once its slot has the thread of another process. An endpoint without
+/// a record has none, and a reading changes nothing.
+#[test]
+fn the_bound_thread_of_an_endpoint_stays_that_of_its_creation() {
+    let (mut bench, client, ..) = pair();
+    let bound = bench.party();
+    let endpoint = bench.endpoint_of(client.0, bound);
+    bench.kill(bound, 10).expect("a live thread");
+    bench.teardown(bound, 10);
+    bench.reap(bound, 10);
+    let next = bench.party().thread;
+    assert_eq!((next.slot, next.generation), (bound.thread.slot, 2));
+    let (mut later, before) = (endpoint, bench.state());
+    later.generation = 2;
+    let read = [endpoint, later].map(|at| bound_thread(&bench.ipc, &bench.copies, at));
+    assert_eq!(bench.state().changed(&before), NOTHING);
+    assert_eq!((read[0], read[1].generation), (bound.thread, 0));
+}
+
 /// The receiver gets a reply capability with the caller and its generation,
 /// the badge, the words and no capability, and runs on the context of the
 /// caller; the reply gives the caller its two words, wakes it and takes the

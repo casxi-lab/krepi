@@ -19,7 +19,7 @@ pub(super) struct Row {
 }
 
 /// The rows of the inventory, all of the version 1.
-pub(super) static ROWS: [Row; 18] = [
+pub(super) static ROWS: [Row; 26] = [
     row(0x0001, 0, |_| Call::Yield),
     row(0x0002, 1, |x| Call::Sleep { deadline: x[0] }),
     row(0x0010, 2, |x| Call::Copy {
@@ -71,6 +71,39 @@ pub(super) static ROWS: [Row; 18] = [
         amount_background: x[5],
     }),
     row(0x0026, 0, |_| Call::SpawnAbort),
+    row(0x0030, 6, |x| Call::Call {
+        endpoint: x[0],
+        word0: x[1],
+        word1: x[2],
+        deadline: x[3],
+        source: x[4],
+        rights_and_mode: x[5],
+    }),
+    row(0x0031, 4, |x| Call::Receive {
+        endpoint: x[0],
+        deadline: x[1],
+        reply_slot: x[2],
+        transfer_slot: x[3],
+    }),
+    row(0x0032, 3, |x| Call::Reply {
+        reply: x[0],
+        word0: x[1],
+        word1: x[2],
+    }),
+    row(0x0040, 2, |x| Call::Signal {
+        notification: x[0],
+        bits: x[1],
+    }),
+    row(0x0041, 2, |x| Call::Wait {
+        notification: x[0],
+        deadline: x[1],
+    }),
+    row(0x0042, 2, |x| Call::WaitSetAdd {
+        position: x[0],
+        source: x[1],
+    }),
+    row(0x0043, 1, |x| Call::WaitSetRemove { position: x[0] }),
+    row(0x0044, 1, |x| Call::WaitSetWait { deadline: x[0] }),
     row(0x0050, 2, |x| Call::Reserve {
         address: x[0],
         pages: x[1],

@@ -3,7 +3,8 @@
 //! of teardowns over the tables of several processes, one to three in a
 //! write set, against an independent model of the derivation trees, whose
 //! state is compared with every entry, count and quota record after each
-//! write set.
+//! write set. Before each step the tables say what it removes, which is
+//! compared with the model and with what the step then takes away.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
@@ -350,6 +351,37 @@ impl Model {
         }
         self.nodes[node].marked = below.len() > 4;
         below.len() <= 4
+    }
+
+    /// What a step that passes removes, none for another call: the target of the
+    /// revocation that it begins or goes on with, and the first four capabilities
+    /// below a marked target or, in a teardown without one, those of its four slots.
+    fn removals(&self, call: Call) -> Option<Removed> {
+        let marked = |node: &usize| self.nodes[*node].marked;
+        let below = |target: usize| self.below(target).into_iter().map(Some).collect();
+        let (target, removed): (_, Vec<Option<usize>>) = match call {
+            Call::Revoke(process, handle) => {
+                let target = self.named(process, handle).ok();
+                let target = target.filter(|node| marked(node) || !self.chain(*node).is_empty());
+                (target, target.filter(marked).map_or(Vec::new(), below))
+            }
+            Call::Teardown(process, next) => {
+                let slot = |slot| self.seen(process, (slot < SLOTS).then_some(slot)?).node;
+                let held: Vec<_> = (next..next + 4).map(slot).collect();
+                let target = held.iter().flatten().copied().find(marked);
+                (target, target.map_or(held, below))
+            }
+            _ => return None,
+        };
+        let removal = |node: usize| Removal {
+            entry: self.nodes[node].entry,
+            kind: self.nodes[node].kind,
+            object: self.nodes[node].object,
+            badge: self.nodes[node].badge,
+        };
+        let places = core::array::from_fn(|at| removed.get(at).copied().flatten().map(removal));
+        let target = target.map_or(EntryRef::NONE, |target| self.nodes[target].entry);
+        Some((target, places))
     }
 
     /// The live reservation of the reference, or the error of a commit.
@@ -1007,19 +1039,53 @@ impl Run<'_, '_> {
         }
     }
 
+    /// What the tables say that the step removes, none for another call.
+    fn asks(&self, call: Call) -> Option<Removed> {
+        let (tables, table) = (&self.bench.tables, &self.bench.table);
+        let (buffer, owner) = (&self.bench.buffer, |of: usize| self.processes[&of].0);
+        let said = match call {
+            Call::Revoke(of, handle) => tables.revoke_removals(table, buffer, owner(of), handle),
+            Call::Teardown(of, next) => tables.teardown_removals(table, buffer, owner(of), next),
+            _ => return None,
+        };
+        Some((said.target, said.places))
+    }
+
+    /// Compares what the tables said of a step, the places, with the capabilities that
+    /// they have lost.
+    fn removes(&mut self, places: [Option<Removal>; REVOKE_BATCH], before: &Before) {
+        let removed = places.iter().flatten();
+        assert!(removed.clone().all(|r| !is_live(self.bench, r.entry)));
+        let held = self.model.nodes.iter().zip(&before.nodes);
+        let lost = held.filter(|(node, held)| **held && !is_live(self.bench, node.entry));
+        assert_eq!(lost.count(), removed.count());
+        if !places.is_sorted_by_key(Option::is_none) {
+            self.meets("a gap in a step");
+        }
+    }
+
     /// Makes the call on the copies and in the model, whose results agree,
     /// and notes the cases that it met.
     fn makes(&mut self, call: Call, place: &str) -> bool {
         let before = Before::of(&self.model, call);
+        let (said, told) = (self.asks(call), self.model.removals(call));
         let made = self.gives(call);
         let expected = self.model.call(call);
         assert_eq!(made, expected, "{place}: {call:?}");
+        if let Some(said) = said {
+            let told = told.filter(|_| made.is_ok());
+            assert_eq!(said, told.unwrap_or((EntryRef::NONE, [None; REVOKE_BATCH])));
+            self.removes(said.1, &before);
+        }
         for case in before.cases(&self.model, call, expected) {
             self.meets(&case);
         }
         expected.is_ok()
     }
 }
+
+/// The target and the places of a step, the two fields of `Removals`.
+type Removed = (EntryRef, [Option<Removal>; REVOKE_BATCH]);
 
 /// What a call finds in the model, from which its cases are told.
 struct Before {
@@ -1119,11 +1185,12 @@ impl Before {
 /// children below an ancestor and without one, one of a stale capability,
 /// and the release of an object at its last capability, or at the last two
 /// in one call; the calls of a revocation, one that takes another over, and
-/// the steps of a teardown; the commit and the abort of either mode with the
+/// the steps of a teardown, one with an empty slot before a filled one among
+/// them; the commit and the abort of either mode with the
 /// source there and not, and with an ancestor of it gone, and the refused
 /// commit of a move without its source; a thread and a process that are
 /// replaced; and a write set that stops at a fault.
-const CASES: [&str; 44] = [
+const CASES: [&str; 45] = [
     "InvalidRights",
     "InvalidSlot",
     "InvalidHandle",
@@ -1150,6 +1217,7 @@ const CASES: [&str; 44] = [
     "taken over",
     "a target in a teardown",
     "a teardown",
+    "a gap in a step",
     "gone",
     "commit Copy true",
     "commit Copy false",

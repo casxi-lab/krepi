@@ -1,8 +1,11 @@
 //! The checks of the boot of the root: each refuses with its own error before
-//! the first write, and of two that fail the first decides.
+//! the first write, and of two that fail the first decides. And the check of an
+//! endpoint that reads the lifecycle record of a process.
 //!
+//! Feature: krepi.kernel.process-lifecycle
 //! Feature: krepi.kernel.root
 
+use super::handles::*;
 use super::*;
 
 /// Occupies the free slots of the pool for the kernel domain.
@@ -103,4 +106,30 @@ fn ex6_a_second_boot_is_refused() {
     fixture.refuses(refused, |f| f.boot().err());
     fixture.complete();
     fixture.refuses(refused, |f| f.boot().err());
+}
+
+/// No endpoint is bound to the thread of a process that is dying or dead, nor to a
+/// thread without one. The process of `create` is checked before it, and the slot after
+/// it. Once the process is alive again the same call passes.
+#[test]
+fn ex3_a_thread_of_a_process_that_is_not_alive_gets_no_endpoint() {
+    let (mut fixture, _) = Fixture::furnished();
+    for set in [states::set_dying, states::set_dead] {
+        set(&mut fixture.root.slots.records, 0);
+        for (error, create, slot) in [
+            (CreationError::ProcessNotAlive, OWN, FREE),
+            (CreationError::NotOwnProcess, OTHER, FREE),
+            (CreationError::ProcessNotAlive, OWN, 0),
+        ] {
+            let call = [create, OTHER_THREAD, slot];
+            fixture.refuses(error, |f| f.creates(Pool::Endpoint, call).err());
+        }
+    }
+    states::set_alive(&mut fixture.root.slots.records, 0);
+    let made = fixture.creates(Pool::Endpoint, [OWN, OTHER_THREAD, FREE]);
+    assert_eq!(made, Ok(Handle(at(FREE))));
+    fixture.root.slots.processes[0] = None;
+    let error = CreationError::ProcessNotAlive;
+    let call = [OWN, OTHER_THREAD, FREE_TOO];
+    fixture.refuses(error, |f| f.creates(Pool::Endpoint, call).err());
 }

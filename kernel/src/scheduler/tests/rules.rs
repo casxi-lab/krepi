@@ -36,6 +36,48 @@ fn each_limit_decides_the_deadline_and_the_wake_time() {
     bench.idles(199, Some(300), Some(300));
 }
 
+/// A schedule of 400 periods against budgets that count one tick after the other: a
+/// thread of each class with the cap of its class, whose dispatches stop at their
+/// deadlines or up to 12 ticks later. Each `choose` takes the highest class with
+/// credit, so none but the control thread while that has it. The CPU idles only while
+/// no thread has credit, until the end of the period, after which no deadline comes.
+#[test]
+fn a_schedule_gives_the_cpu_by_class_and_credit() {
+    let mut store = Store::new();
+    let mut bench = Bench::new(&mut store, BUDGET, 10);
+    let admitted = [(Background, 20), (Interactive, 50), (Control, 20)];
+    let admitted = admitted.map(|(class, budget)| (bench.admit(class, budget, 0), budget));
+    let (mut draw, mut spent, mut now, mut ends, mut idles) = (Draw(1), [0; 3], 0, 0, 0);
+    while now < 40_000 {
+        let end = (now / 100 + 1) * 100;
+        let first = (0..3).rev().find(|at| spent[*at] < admitted[*at].1);
+        let stop = match bench.choose(now, None).expect("no dispatch") {
+            Selection::Thread(thread, deadline) => {
+                assert_eq!(Some(Ok(thread)), first.map(|at| admitted[at].0), "{now}");
+                assert!(deadline <= end, "{now}");
+                ends += u32::from(deadline == end);
+                let stop = deadline + draw.below(13);
+                assert_eq!(bench.preempt(stop), Ok(()));
+                stop
+            }
+            Selection::Idle(wake) => {
+                assert_eq!((first, wake), (None, Some(end)), "{now}");
+                idles += 1;
+                end
+            }
+        };
+        for tick in now + 1..=stop {
+            first.into_iter().for_each(|at| spent[at] += 1);
+            if tick % 100 == 0 {
+                let credited = |at: usize| spent[at].saturating_sub(admitted[at].1);
+                spent = [0, 1, 2].map(credited);
+            }
+        }
+        now = stop;
+    }
+    assert!(ends > 0 && idles > 0, "{ends} {idles}");
+}
+
 /// A thread of a higher class that a system call of the current thread
 /// makes ready sets the reschedule flag, so it runs at the return of that
 /// call, before the deadline; a thread made ready on an idle CPU sets none;

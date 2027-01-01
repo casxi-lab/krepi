@@ -1,16 +1,21 @@
 //! The statuses: their values, and the status of each error of each component,
-//! as the inventory of the operations gives them.
+//! as the inventory of the operations gives them; what a call gets for a capability
+//! under revocation and for a reply that no program can make; and the `derive` that
+//! tells what is wrong with a capability.
 //!
 //! Feature: krepi.kernel.dispatch
 
+use super::bench::{Bench, handle};
+use super::results::*;
 use super::*;
 use crate::address_space::AddressSpaceError;
 use crate::capabilities::CapabilityError;
 use crate::creation::CreationError;
+use crate::creation::tests::THREAD;
 use crate::ipc::IpcError;
 use crate::ledger::LedgerError;
 use crate::loader;
-use crate::objects::ObjectError;
+use crate::objects::{ObjectError, ObjectKind};
 use crate::page_tables::TableError;
 use crate::scheduler::SchedulerError;
 use crate::waits::WaitsError;
@@ -114,12 +119,12 @@ fn an_error_of_capabilities_has_its_status_wherever_it_is_carried() {
                 E::InvalidConfiguration,
                 E::WrongPool,
                 E::TransferGone,
-                E::RevocationPending,
                 E::TransferPending,
                 E::InvalidBadge,
                 E::SlotOccupied,
             ],
         ),
+        (Status::Revoked, &[E::RevocationPending]),
         (Status::Overflow, &[E::GenerationExhausted]),
         (Status::NoCapacity, &[E::DepthExceeded]),
     ];
@@ -147,7 +152,6 @@ fn an_error_of_waits_has_its_status_wherever_it_is_carried() {
             Status::InvalidState,
             &[
                 E::WrongPool,
-                E::RevocationPending,
                 E::TransferPending,
                 E::DuplicateSource,
                 E::PositionOccupied,
@@ -156,6 +160,7 @@ fn an_error_of_waits_has_its_status_wherever_it_is_carried() {
                 E::InvalidState,
             ],
         ),
+        (Status::Revoked, &[E::RevocationPending]),
         (Status::Overflow, &[E::GenerationExhausted]),
     ];
     check(&functions, rows);
@@ -190,13 +195,13 @@ fn an_error_of_ipc_has_its_status_wherever_it_is_carried() {
             Status::InvalidState,
             &[
                 E::WrongPool,
-                E::RevocationPending,
                 E::TransferPending,
                 E::ReplyPending,
                 E::SlotOccupied,
                 E::ReplyGone,
             ],
         ),
+        (Status::Revoked, &[E::RevocationPending]),
         (Status::Deadlock, &[E::SelfCall, E::Cycle]),
         (
             Status::Overflow,
@@ -363,6 +368,7 @@ fn an_error_of_creation_or_of_the_address_space_has_its_status() {
             &[
                 E::RootSlots,
                 E::InvalidState,
+                E::ProcessNotAlive,
                 E::Staged,
                 E::NotStaged,
                 E::SlotTaken,
@@ -408,4 +414,89 @@ fn an_error_of_loader_has_the_status_of_its_request() {
     check(&functions, rows);
     let [segment, commit] = functions.map(|function| function(E::Capacity));
     assert_eq!((segment, commit), (Status::Overflow, Status::InvalidState));
+}
+
+/// Every operation that names a capability under revocation, the target or the one
+/// below it, gives `REVOKED` and changes nothing: each on capabilities, each that
+/// creates and takes a handle, and each on messages and waits. Only the `revoke` of the
+/// target goes on. The thread of the root, whose revocations stand after their first
+/// call, makes the calls in the place of another holder.
+#[test]
+fn a_capability_under_revocation_is_revoked_for_every_operation() {
+    let (mut bench, [server]) = Bench::parties();
+    bench.stages();
+    bench.notification(4);
+    bench.endpoint(6, server);
+    for (source, rights, below) in [(0, 31, 2), (4, 15, 5), (6, 15, 7)] {
+        let derived = bench.makes(7, DERIVE, &[handle(source), rights, below, 0], 7);
+        assert_eq!(derived[..2], [0, handle(below)]);
+        // A call made again keeps its registers.
+        assert_eq!(
+            bench.makes(7, REVOKE, &[handle(source)], 7)[0],
+            handle(source)
+        );
+    }
+    for named in [handle(0), handle(2)] {
+        for (number, others) in [
+            (COPY, &[8][..]),
+            (DERIVE, &[1, 8, 0]),
+            (CLOSE, &[]),
+            (CREATE_ENDPOINT, &[handle(1), 8]),
+            (CREATE_NOTIFICATION, &[8]),
+            (SPAWN_BEGIN, &BEGIN[1..]),
+            (SPAWN_GRANT, &[1, 2]),
+            (SPAWN_COMMIT, &COMMIT[1..]),
+        ] {
+            bench.refuses(7, number, &[&[named], others].concat(), 15);
+        }
+    }
+    bench.refuses(7, REVOKE, &[handle(2)], 15);
+    for (notification, endpoint) in [(handle(4), handle(6)), (handle(5), handle(7))] {
+        bench.refuses(7, SIGNAL, &[notification, 1], 15);
+        bench.refuses(7, WAIT, &[notification, 0], 15);
+        bench.refuses(7, WAIT_SET_ADD, &[0, notification], 15);
+        bench.refuses(7, CALL, &[endpoint, 1, 2, 0, 0, 0], 15);
+        bench.refuses(7, RECEIVE, &[endpoint, 0, 8, 9], 15);
+    }
+}
+
+/// The `derive` of a capability that holds `GRANT` into its own slot never passes and
+/// changes nothing, and its status tells what is wrong with the capability:
+/// `INVALID_STATE` for nothing, `REVOKED` in a revocation, `INVALID_HANDLE` once that has
+/// removed it, and `OBJECT_GONE` once its object is released.
+#[test]
+fn a_derive_into_its_own_slot_tells_what_is_wrong_with_a_capability() {
+    let (mut bench, [thread]) = Bench::parties();
+    bench.notification(4);
+    assert_eq!(bench.makes(7, DERIVE, &[handle(4), 7, 5, 0], 7)[0], 0);
+    let probe = [handle(5), 3, 5, 0];
+    bench.refuses(7, DERIVE, &probe, 7);
+    bench.makes(7, REVOKE, &[handle(4)], 7);
+    bench.refuses(7, DERIVE, &probe, 15);
+    assert_eq!(bench.makes(7, REVOKE, &[handle(4)], 7), [0; 6]);
+    bench.refuses(7, DERIVE, &probe, 2);
+    bench.install(6, ObjectKind::Thread, thread);
+    bench.refuses(7, DERIVE, &[handle(6), 3, 6, 0], 7);
+    bench.release(thread);
+    bench.refuses(7, DERIVE, &[handle(6), 3, 6, 0], 8);
+}
+
+/// Two errors of a `reply` that no program causes, since a reply capability has the one
+/// right `REPLY` and nobody derives or revokes it. Entries changed to give them show
+/// their statuses: one without the right, and one under revocation. Neither changes
+/// anything, and the same capability as it was answers the call.
+#[test]
+fn a_reply_without_its_right_or_under_revocation_has_a_status_too() {
+    let (mut bench, [client]) = Bench::parties();
+    bench.endpoint(4, THREAD);
+    bench.grant(4, 1, client.slot, 0);
+    bench.makes(7, RECEIVE, &[handle(4), 0, 8, 9], client.slot);
+    bench.makes(client.slot, CALL, &[handle(0), 1, 2, 0, 0, 0], 7);
+    for (changed, status) in [(1 << 8, 1), (1 << 16, 15)] {
+        bench.edit(3, 8, |words| words[3] ^= changed);
+        bench.refuses(7, REPLY, &[handle(8), 3, 4], status);
+        bench.edit(3, 8, |words| words[3] ^= changed);
+    }
+    assert_eq!(bench.makes(7, REPLY, &[handle(8), 3, 4], 7), [0; 6]);
+    assert_eq!(bench.results(client.slot), [0, 3, 4, 0, 0, 0]);
 }
