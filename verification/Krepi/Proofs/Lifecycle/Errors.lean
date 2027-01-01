@@ -1,6 +1,8 @@
 module
 
 public import Krepi.SpecProperties.Lifecycle.Errors
+import Krepi.Proofs.Lifecycle.ErrorLemmas
+import Krepi.Proofs.Lifecycle.TableLemmas
 import Mathlib.Util.CountHeartbeats
 
 /-!
@@ -26,7 +28,8 @@ namespace Krepi.Proofs.Lifecycle.Errors
 open Krepi.SpecProperties.Lifecycle
 
 /-- Proves `ErrorsAsListed`. -/
-public theorem errorsAsListed : ErrorsAsListed := by
-  sorry
+public theorem errorsAsListed : ErrorsAsListed :=
+  ErrorLemmas.errorsAsListed_of fun _ now hs hp =>
+    ErrorLemmas.phasesSucceed_of hs hp fun _ _ ho hq => TableLemmas.table_total hs hp ho hq now
 
 end Krepi.Proofs.Lifecycle.Errors

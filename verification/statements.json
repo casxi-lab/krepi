@@ -9684,7 +9684,7 @@
       "name": "Krepi.SpecProperties.Lifecycle.ErrorsAsListed",
       "theorem": "Krepi.Proofs.Lifecycle.Errors.errorsAsListed",
       "module": "Krepi.Proofs.Lifecycle.Errors",
-      "state": "planned"
+      "state": "proved"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.FirstCauseDecides",
