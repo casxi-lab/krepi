@@ -28,8 +28,9 @@ over the pages of a range. The modules lie below
 build on the specifications of the
 [objects](../../objects-capabilities/objects/specification.md) and
 [page-tables](../page-tables/specification.md) components
-([Dependencies](#dependencies)). The [proof path](proof.md) plans the proof of
-the code against this specification, as the planned target `vm`. All the
+([Dependencies](#dependencies)). The [proof path](proof.md) gives the proof of
+the code against this specification, by the formal target `vm`, under the
+premises that it states. All the
 entries below have code.
 
 This page describes the modules of the state machine: the window, the
@@ -1164,7 +1165,8 @@ requirement of the behaviour of the whole system is met only with what the last
 column names. The carriers are these:
 
 - **The refinement**: the proof of the code of the module `vm` against this
-  specification, the planned target [`vm`](proof.md#vm).
+  specification, the formal target [`vm`](proof.md#vm), under the premises of
+  its proof path.
 - **The execution of the plans**: the proof of contexts, user copies and the
   private VM, by release 0.2, which carries the adapter of the [open
   obligations](contract.md#open-obligations).

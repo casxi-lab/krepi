@@ -1827,19 +1827,67 @@
       "contract": "docs/domains/scheduling/scheduler/contract.md"
     },
     {
-      "item": "kernel/src/vm",
+      "item": "kernel/src/vm.rs#Config::allocations",
       "kind": "code",
       "verified_state": null,
-      "carrier": "The refinement proof of the target vm",
-      "stage": "0.1",
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
       "contract": "docs/domains/memory/vm/contract.md"
     },
     {
-      "item": "kernel/src/vm.rs",
+      "item": "kernel/src/vm.rs#Config::pool_pages",
       "kind": "code",
       "verified_state": null,
-      "carrier": "The refinement proof of the target vm",
-      "stage": "0.1",
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/vm/contract.md"
+    },
+    {
+      "item": "kernel/src/vm.rs#Config::root_vm_pages",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/vm/contract.md"
+    },
+    {
+      "item": "kernel/src/vm.rs#Config::vm_page_cap",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/vm/contract.md"
+    },
+    {
+      "item": "kernel/src/vm.rs#borrows_nothing",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/vm/contract.md"
+    },
+    {
+      "item": "kernel/src/vm.rs#head_key",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/vm/contract.md"
+    },
+    {
+      "item": "kernel/src/vm/pool.rs#Pool::processes",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/memory/vm/contract.md"
+    },
+    {
+      "item": "kernel/src/vm/pool.rs#Pool::range",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
       "contract": "docs/domains/memory/vm/contract.md"
     },
     {

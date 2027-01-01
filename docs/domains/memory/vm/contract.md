@@ -26,7 +26,7 @@ to the [lifecycle](../../objects-capabilities/lifecycle/contract.md)
 component. The observable behaviour that these rules serve, with its
 evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
-[proof path](proof.md) plans the proof of the code against it.
+[proof path](proof.md) gives the proof of the code against it.
 
 ## Terms
 
@@ -122,8 +122,8 @@ their errors belong to the inventory; this page names the arguments and the
 results. The other entries are called by the boot wiring and by the composers.
 The first row holds constants, and the last row is the adapter of the
 architecture crate. Between them are the 13 entries of the core, in 12 rows,
-which the [specification](specification.md) covers and the planned target `vm`
-of the [proof path](proof.md) is to prove: one target, not split, since the
+which the [specification](specification.md) covers and the formal target `vm`
+of the [proof path](proof.md) proves: one target, not split, since the
 rows are at most 12. The five operations take, beside the arguments of the
 call, the reference of the process of the calling thread, which the dispatch
 passes and no register carries. `acknowledge`, `revoke_step` and `Pool::take`
@@ -1204,23 +1204,23 @@ of a process, are fields of the
 ## Open obligations
 
 The module `vm` has no `unsafe` code, no assembly and no MMIO, and its entries
-are those that the [specification](specification.md) of the component covers and
-the planned target `vm` of its [proof path](proof.md) is to prove. The rows of
-the two paths of the module cover every function of the module until the
-refinement proof of the target proves them. No root reaches the four readers of
-`Config`, `root_vm_pages`, `vm_page_cap`, `pool_pages` and `allocations`, nor
-`Pool::processes` and `Pool::range`, the first frame and the number of the
-frames of a pool, which serve the boot wiring and `KernelRoot::new`, nor
-`vm::head_key`, the key of a VM head, which serves the creation component, nor
-`vm::borrows_nothing`, by which the compiler checks that a step borrows nothing;
-a commit takes the cap as a value, which the kernel root holds. The rows cover
-these eight until the registration of the target decides which of them it
-proves. The composition of its entries into a transition by the dispatch of the
-core, with the round trip of plans, into the creation of a process by the
-creation component, and into the destruction of a process by the lifecycle
-component are effects across components, open obligations of the
+are those that the [specification](specification.md) of the component covers
+and the formal target `vm` of its [proof path](proof.md) proves. It proves
+every function of the module but eight, which no root reaches, and no theorem
+covers these: the four readers of `Config`, `root_vm_pages`, `vm_page_cap`,
+`pool_pages` and `allocations`, and `Pool::processes` and `Pool::range`, the
+number of the process slots of a pool and its first frame with the number of
+its frames, which serve the boot wiring and `KernelRoot::new`; `vm::head_key`,
+the key of a VM head, which serves the creation component; and
+`vm::borrows_nothing`, by which the compiler checks that a step borrows
+nothing. A commit takes the cap as a value, which the kernel root holds. Each
+of the eight has a row below. The composition of the entries into a transition
+by the dispatch of the core, with the round trip of plans, into the creation of
+a process by the creation component, and into the destruction of a process by
+the lifecycle component are effects across components, open obligations of the
 [dispatch](../../runtime-sdk/dispatch/contract.md#open-obligations),
-[creation](../../objects-capabilities/creation/contract.md#open-obligations) and
+[creation](../../objects-capabilities/creation/contract.md#open-obligations)
+and
 [lifecycle](../../objects-capabilities/lifecycle/contract.md#open-obligations)
 contracts, carried by the proof of object lifetimes, waits and sequential
 composition, by release 0.2. The write plans that the entries give are executed
@@ -1229,8 +1229,8 @@ by `krepi_arch::mmu::apply` and the zeroing of a frame by
 obligations](../page-tables/contract.md#open-obligations); the entries use the
 write-set buffer that the first composer of a write entry lends
 ([objects](../../objects-capabilities/objects/contract.md#extractability)). The
-other rows below are the adapter that executes the frame plans of this page and,
-in the board crate, the carving of the page pool with its metadata and the
+other rows below are the adapter that executes the frame plans of this page
+and, in the board crate, the carving of the page pool with its metadata and the
 forming of two slices, of that metadata and of the region rows; those of the
 Raspberry Pi 5 are added with its boot wiring (planned).
 
@@ -1241,8 +1241,14 @@ Raspberry Pi 5 are added with its boot wiring (planned).
 | `kernel/boards/qemu-virt/src/root.rs#page_pool` | `unsafe` | Neither (writes zeros, through the direct map, into the pages that the page ownership table chooses for the page pool and the frame metadata, before it takes them for their owner identities, and calls `frame_metadata` once, on the pages of the metadata; it compares the first frame and the number of the frames of the pool with the carved range, and stops when they differ; it gives the range of the page pool with the pool) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/qemu-virt/src/root.rs#frame_metadata` | `unsafe` | Neither (forms, through the direct map, the slice of the frame metadata on the pages that the page ownership table holds for `OWNER_PAGE_FRAMES`, after their zeroing, of the size that `Config` gives; it reads and writes none of its contents) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
 | `kernel/boards/qemu-virt/src/root.rs#region_rows` | `unsafe` | Neither (forms, through the direct map, the slice of the rows of all region tables on the pages that the page ownership table holds for `OWNER_REGION_TABLES`, after their zeroing, once, of the number that the image gives, the process capacity times `vm_regions`; it reads and writes none of the rows) | The proof of the boot and board assembly, the kernel boot and initialization code and the unsafe sites | `0.2` |
-| `kernel/src/vm.rs` | `code` | - | The refinement proof of the target vm | `0.1` |
-| `kernel/src/vm` | `code` | - | The refinement proof of the target vm | `0.1` |
+| `kernel/src/vm.rs#Config::root_vm_pages` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/vm.rs#Config::vm_page_cap` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/vm.rs#Config::pool_pages` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/vm.rs#Config::allocations` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/vm/pool.rs#Pool::range` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/vm/pool.rs#Pool::processes` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/vm.rs#head_key` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/vm.rs#borrows_nothing` | `code` | - | The proof of object lifetimes, waits and sequential composition | `0.2` |
 
 ## Legacy test vectors
 

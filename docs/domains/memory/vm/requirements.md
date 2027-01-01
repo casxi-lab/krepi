@@ -17,6 +17,10 @@ are in the [contract](contract.md). The feature document
 five operations and the state behind them, and
 [Kernel memory](../../../features/kernel/kernel-memory.md) the page pool.
 
+The proof paths that the requirements name are those of the formal target `vm`.
+Each of its refinement theorems holds under the [premises](proof.md#premises)
+of its statement.
+
 ## Sources
 
 - The checks of a request before any backing is taken, zero pages before
@@ -90,7 +94,7 @@ contract, and the frozen vectors of bounds and region capacity hold.
   `vm::VM_START`, `VM_END` and `MAX_REGIONS`.
 - **Contract.** [VM window and regions](contract.md#vm-window-and-regions).
 - **Specification.** [VM-R01](specification.md#vm-r01).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-2`, `vm-3` and `vm-authority-5` as
   host tests, and the host tests of the operations and of the errors of the
   [contract](contract.md#testing-obligations), with the host test of the
@@ -113,7 +117,7 @@ zeroed regions holds.
 - **Contract.** [Commit](contract.md#commit) and
   [Configuration and the page pool](contract.md#configuration-and-the-page-pool).
 - **Specification.** [VM-R02](specification.md#vm-r02).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-1`, `vm-2` and `vm-4` as host
   tests, the property test of the operations of the
   [contract](contract.md#testing-obligations), and its QEMU test of a
@@ -141,7 +145,7 @@ frozen vectors of quota and exhaustion hold.
   [Tables and extents](contract.md#tables-and-extents) and
   [Errors](contract.md#errors).
 - **Specification.** [VM-R03](specification.md#vm-r03).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-2`, `vm-3` and `vm-4` as host
   tests, and the host tests of the limits of a commit and of the default
   records of the [contract](contract.md#testing-obligations).
@@ -164,7 +168,7 @@ order unmap, zero, return for each page.
 - **Contract.** [Decommit](contract.md#decommit) and
   [Acknowledgement and reclamation](contract.md#acknowledgement-and-reclamation).
 - **Specification.** [VM-R04](specification.md#vm-r04).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The property test of the operations of the
   [contract](contract.md#testing-obligations), and its QEMU test of an
   access after a decommit. The order of the plans is shown by the host
@@ -188,7 +192,7 @@ of the property test maps a frame executable or twice.
 - **Entry points.** `vm::mprotect` and `vm::acknowledge`.
 - **Contract.** [Protection and W^X](contract.md#protection-and-wx).
 - **Specification.** [VM-R05](specification.md#vm-r05).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The property test and the test of W^X of the
   [contract](contract.md#testing-obligations), with its QEMU tests of a
   write to a read-only page and of an execution from a committed page.
@@ -219,7 +223,7 @@ its page in the usage of the caller.
 - **Contract.** [Two-phase release](contract.md#two-phase-release) and
   [Acknowledgement and reclamation](contract.md#acknowledgement-and-reclamation).
 - **Specification.** [VM-R06](specification.md#vm-r06).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-1`, `vm-failures-2` and
   `vm-failures-3` as host tests, and the host tests of release of the
   [contract](contract.md#testing-obligations), with its QEMU tests of an
@@ -247,7 +251,7 @@ process keeps its bytes; and the frozen vector of a faulted owner holds.
 - **Entry points.** `Pool::take`, `vm::revoke_step` and `vm::acknowledge`.
 - **Contract.** [Revocation at process destruction](contract.md#revocation-at-process-destruction).
 - **Specification.** [VM-R07](specification.md#vm-r07).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vector `vm-failures-4` as a host test, and the
   host test of revocation of the
   [contract](contract.md#testing-obligations). The order of the steps in
@@ -276,7 +280,7 @@ two allocations.
 - **Contract.** [Configuration and the page pool](contract.md#configuration-and-the-page-pool)
   and [Tables and extents](contract.md#tables-and-extents).
 - **Specification.** [VM-R08](specification.md#vm-r08).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The host tests of configuration and of the pool of the
   [contract](contract.md#testing-obligations). The boot with the default
   record on QEMU virt is shown by the images `root-boot` and `dispatch` of
@@ -303,7 +307,7 @@ and the frozen vectors of isolation hold.
   [Acknowledgement and reclamation](contract.md#acknowledgement-and-reclamation)
   and [Determinism](contract.md#determinism).
 - **Specification.** [VM-R09](specification.md#vm-r09).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-1`, `vm-4` and `vm-failures-4` as
   host tests, and the property test of the operations of the
   [contract](contract.md#testing-obligations). It samples sequences and
@@ -334,7 +338,7 @@ earlier; and the frozen vectors of refusals hold.
 - **Contract.** [Errors](contract.md#errors) and
   [Check and execute](contract.md#check-and-execute).
 - **Specification.** [VM-R10](specification.md#vm-r10).
-- **Proof path.** The planned target [`vm`](proof.md#vm).
+- **Proof path.** The formal target [`vm`](proof.md#vm).
 - **Evidence.** The frozen vectors `vm-2`, `vm-3`, `vm-4` and
   `vm-authority-5` as host tests, and the host tests of the errors of the
   [contract](contract.md#testing-obligations).
@@ -389,6 +393,7 @@ earlier; and the frozen vectors of refusals hold.
 - [State fields](contract.md#state-fields) binds the code without an
   observable behaviour of its own.
 - [Open obligations](contract.md#open-obligations) lists the adapter of the
-  architecture crate and the board code that no target covers.
+  architecture crate and the board code, which no target covers, and the eight
+  functions of the module that no root of the target reaches.
 - [Current deviations](contract.md#current-deviations) states where the
   rules differ from the prototype, which the requirements state directly.

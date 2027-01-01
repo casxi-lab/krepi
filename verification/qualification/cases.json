@@ -2822,6 +2822,44 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "last-kept-option",
+      "module": "Qual.LastKeptOption",
+      "start_from": [
+        "crate::last_kept_option"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": [
+        "last_kept_option.all_committed_loop src/lib.rs"
+      ]
+    },
+    {
+      "name": "kept-on-error",
+      "module": "Qual.KeptOnError",
+      "start_from": [
+        "crate::kept_on_error"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "overwrite-in-arm",
+      "module": "Qual.OverwriteInArm",
+      "start_from": [
+        "crate::overwrite_in_arm"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

@@ -15898,3 +15898,424 @@ pub mod write_by_link {
         }
     }
 }
+
+/// A loop from the last page of a range back to the first that carries an `Option`
+/// of a structure and gives it after its last turn, as the vm module checks that
+/// every page of a range is committed and finds the first one with work: a page with
+/// work puts a new structure in the place of the one before, so the last that the
+/// loop meets, the first of the range, is left, and a page that is not committed ends
+/// the loop with `return Err`. So the state of the loop is the `Option` and the page,
+/// and both its ends give a `Result`. Two callers take that apart with `?` and match
+/// on the `Option`. In `leading_inverse` of `field_interface` a loop that goes back as
+/// well breaks at the first element that it finds, and its errors come from a `?`.
+pub mod last_kept_option {
+    /// The most pages of a call.
+    pub const MAX_CALL_PAGES: usize = 512;
+
+    /// The bit of a descriptor that maps its page.
+    const VALID: u64 = 1;
+
+    /// The bits of a descriptor that hold the address of its frame.
+    const FRAME_BITS: u64 = 0x0000_ffff_ffff_f000;
+
+    /// Why an operation is refused.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        Length,
+        NotCommitted,
+    }
+
+    /// What a program may do with a page.
+    #[derive(Clone, Copy)]
+    pub enum Kind {
+        ReadOnly,
+        ReadWrite,
+    }
+
+    /// The pages from `next` to `stop` that an operation still has to do, and the frame
+    /// of the page before them.
+    #[derive(Clone, Copy)]
+    pub struct Work {
+        pub row: u32,
+        pub next: u64,
+        pub stop: u64,
+        pub frame: u64,
+    }
+
+    /// The operation in progress.
+    #[derive(Clone, Copy)]
+    pub enum Cursor {
+        None,
+        Decommit { work: Work },
+        Mprotect { work: Work, kind: Kind },
+    }
+
+    /// The pages of the table of the row, none in flight.
+    fn whole(leaves: &[u64], row: u32) -> Result<Work, Error> {
+        if leaves.len() > MAX_CALL_PAGES {
+            return Err(Error::Length);
+        }
+        Ok(Work {
+            row,
+            next: 0,
+            stop: leaves.len() as u64,
+            frame: 0,
+        })
+    }
+
+    /// The descriptor of a page, or none for a page that is not committed.
+    fn leaf_of(leaves: &[u64], page: u64) -> Option<u64> {
+        let leaf = leaves[page as usize];
+        if leaf & VALID == 0 { None } else { Some(leaf) }
+    }
+
+    /// The descriptor of the kind for the frame of `leaf`.
+    fn descriptor(kind: Kind, leaf: u64) -> u64 {
+        let attributes = match kind {
+            Kind::ReadOnly => 0xc3,
+            Kind::ReadWrite => 0x43,
+        };
+        (leaf & FRAME_BITS) | attributes
+    }
+
+    /// Whether an operation has work on a page: every page without a kind to keep, and
+    /// otherwise one of another kind.
+    fn has_work(leaf: u64, kept: Option<Kind>) -> bool {
+        match kept {
+            Some(kind) => descriptor(kind, leaf) != leaf,
+            None => true,
+        }
+    }
+
+    /// The pages of `work` after `page`, whose frame is `frame`.
+    fn planned(work: Work, page: u64, frame: u64) -> Work {
+        Work {
+            row: work.row,
+            next: page + 1,
+            stop: work.stop,
+            frame,
+        }
+    }
+
+    /// The check that every page of `work` is committed, with the work from the first
+    /// page that has some on, or none.
+    fn all_committed(
+        leaves: &[u64],
+        work: Work,
+        kept: Option<Kind>,
+    ) -> Result<Option<Work>, Error> {
+        let mut found = None;
+        let mut page = work.stop;
+        while page > work.next {
+            page -= 1;
+            match leaf_of(leaves, page) {
+                Some(leaf) => {
+                    if has_work(leaf, kept) {
+                        found = Some(planned(work, page, leaf & FRAME_BITS));
+                    }
+                }
+                None => return Err(Error::NotCommitted),
+            }
+        }
+        Ok(found)
+    }
+
+    /// The checks of a decommit of every page, of which there is one at least.
+    pub fn decommit(leaves: &[u64], row: u32) -> Result<Cursor, Error> {
+        let work = whole(leaves, row)?;
+        match all_committed(leaves, work, None)? {
+            Some(work) => Ok(Cursor::Decommit { work }),
+            None => Err(Error::NotCommitted),
+        }
+    }
+
+    /// The checks of a change of every page to the kind, with no cursor when none is
+    /// of another kind.
+    pub fn mprotect(leaves: &[u64], row: u32, kind: Kind) -> Result<Cursor, Error> {
+        let work = whole(leaves, row)?;
+        match all_committed(leaves, work, Some(kind))? {
+            Some(work) => Ok(Cursor::Mprotect { work, kind }),
+            None => Ok(Cursor::None),
+        }
+    }
+}
+
+/// A function that is generic in the type of the value of a `Result` and takes a write
+/// set by `&mut` beside it, as entries of the vm module pass the result of each part up
+/// to the write-back: it gives a value back as it came and leaves the set as it is, and
+/// for an error alone it empties the set before it gives the error back.
+/// Two entries take its result apart with `?`, each at two types, a structure or an
+/// `Option` for the checks and the unit for the write set. In `take_children` of
+/// `collection_tree_copy` a type parameter without a bound is that of the structure
+/// behind the `&mut` itself, and nothing fails.
+pub mod kept_on_error {
+    /// The rows of a table.
+    pub const ROWS: usize = 4;
+
+    /// The items that a write set has room for.
+    pub const ITEMS: usize = 4;
+
+    /// The key of the head of a table; that of a row is its number.
+    const HEAD: u64 = 4;
+
+    /// Why an entry is refused.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        NoRow,
+        Quota,
+        Full,
+    }
+
+    /// The pages of each row and the most that a row may have.
+    pub struct Table {
+        pub limit: u64,
+        pub pages: [u64; ROWS],
+    }
+
+    /// The keys of the items to write, the first `len` in use.
+    pub struct WriteSet {
+        pub keys: [u64; ITEMS],
+        pub len: usize,
+    }
+
+    impl WriteSet {
+        /// Puts an item with the key into the set.
+        fn stage(&mut self, key: u64) -> Result<(), Error> {
+            if self.len >= ITEMS {
+                return Err(Error::Full);
+            }
+            self.keys[self.len] = key;
+            self.len += 1;
+            Ok(())
+        }
+
+        /// Empties the set without a write.
+        fn discard(&mut self) {
+            self.len = 0;
+        }
+    }
+
+    /// What the checks of a commit have fixed.
+    #[derive(Clone, Copy)]
+    pub struct Committed {
+        pub row: usize,
+        pub total: u64,
+    }
+
+    /// The result of a part of an entry, whose error discards the write set.
+    fn kept<T>(result: Result<T, Error>, buffer: &mut WriteSet) -> Result<T, Error> {
+        match result {
+            Ok(value) => Ok(value),
+            Err(error) => {
+                buffer.discard();
+                Err(error)
+            }
+        }
+    }
+
+    /// Stages the head and the row.
+    fn write(buffer: &mut WriteSet, row: usize) -> Result<(), Error> {
+        buffer.stage(HEAD)?;
+        buffer.stage(row as u64)
+    }
+
+    /// The checks of [`commit`]: the row, and its pages with the new ones.
+    fn check(table: &Table, row: usize, pages: u64) -> Result<Committed, Error> {
+        if row >= ROWS {
+            return Err(Error::NoRow);
+        }
+        match table.pages[row].checked_add(pages) {
+            Some(total) => {
+                if total <= table.limit {
+                    Ok(Committed { row, total })
+                } else {
+                    Err(Error::Quota)
+                }
+            }
+            None => Err(Error::Quota),
+        }
+    }
+
+    /// Adds the pages to those of the row, whose items it stages, and gives their sum. A
+    /// refused call leaves the table as it is and the write set empty.
+    pub fn commit(
+        table: &mut Table,
+        buffer: &mut WriteSet,
+        row: usize,
+        pages: u64,
+    ) -> Result<u64, Error> {
+        let checked = check(table, row, pages);
+        let committed = kept(checked, buffer)?;
+        let written = write(buffer, committed.row);
+        kept(written, buffer)?;
+        table.pages[committed.row] = committed.total;
+        Ok(committed.total)
+    }
+
+    /// The pages of the row, or none for a row without one.
+    fn pages_of(table: &Table, row: usize) -> Result<Option<u64>, Error> {
+        if row >= ROWS {
+            return Err(Error::NoRow);
+        }
+        if table.pages[row] == 0 {
+            Ok(None)
+        } else {
+            Ok(Some(table.pages[row]))
+        }
+    }
+
+    /// Takes the pages of the row back and gives their number, or none for a row
+    /// without one. A refused call does what one of [`commit`] does.
+    pub fn release(
+        table: &mut Table,
+        buffer: &mut WriteSet,
+        row: usize,
+    ) -> Result<Option<u64>, Error> {
+        let checked = pages_of(table, row);
+        let held = kept(checked, buffer)?;
+        let written = write(buffer, row);
+        kept(written, buffer)?;
+        table.pages[row] = 0;
+        Ok(held)
+    }
+}
+
+/// A `match` with an arm that overwrites a whole structure behind a `&mut` with the
+/// result of a function, as the vm module empties the head of a process whose last
+/// frame has returned: the head, neither `Clone` nor `Copy`, holds two arrays and an
+/// enumeration with data, and the other arm writes that enumeration alone. Before the
+/// `match` a table that holds two `&'a mut` slices goes by `&mut` to the checks and to
+/// the write phase, so each arm has those loans to give back beside the head that it
+/// writes. In `step` of `division_walk` an arm overwrites a map with the result of a
+/// call, and no parameter holds a borrow of its own; in `constant_from_const_fn` a
+/// constant overwrites an element of an array, in no arm of a `match`.
+pub mod overwrite_in_arm {
+    /// The words of the set of rows of a head.
+    pub const ROW_WORDS: usize = 4;
+
+    /// The words of the set of slots of a head.
+    pub const SLOT_WORDS: usize = 8;
+
+    /// The most frames that one step returns.
+    pub const RELEASE_BATCH: u64 = 64;
+
+    /// The link of no row.
+    const NO_ROW: u32 = 0;
+
+    /// Why a step is refused.
+    #[derive(Clone, Copy)]
+    pub enum Error {
+        StaleReference,
+        InvalidState,
+    }
+
+    /// The operation in progress.
+    #[derive(Clone, Copy)]
+    pub enum Cursor {
+        None,
+        Commit { next: u64, stop: u64 },
+        Revoke { frame: u64, left: u64 },
+    }
+
+    /// What a step gives: the frame to zero, or the end.
+    #[derive(Clone, Copy)]
+    pub enum Step {
+        Zero { frame: u64 },
+        Done,
+    }
+
+    /// The head of a process.
+    pub struct Regions {
+        pub used: [u64; ROW_WORDS],
+        pub first: u32,
+        pub slots: [u64; SLOT_WORDS],
+        pub cursor: Cursor,
+    }
+
+    impl Regions {
+        /// The head of a process without a region.
+        pub const fn new() -> Regions {
+            Regions {
+                used: [0; ROW_WORDS],
+                first: NO_ROW,
+                slots: [0; SLOT_WORDS],
+                cursor: Cursor::None,
+            }
+        }
+    }
+
+    /// The address of the first frame of each process, 0 for none, and the number of its
+    /// writes, on storage that the caller gives.
+    pub struct Table<'a> {
+        pub heads: &'a mut [u64],
+        pub writes: &'a mut [u64],
+    }
+
+    impl<'a> Table<'a> {
+        /// The first frame of the process, or none.
+        fn head(&self, slot: u32) -> Result<Option<u64>, Error> {
+            head(self.heads, slot as usize)
+        }
+    }
+
+    /// The body of [`Table::head`].
+    fn head(heads: &[u64], index: usize) -> Result<Option<u64>, Error> {
+        if index >= heads.len() {
+            return Err(Error::StaleReference);
+        }
+        if heads[index] == 0 {
+            Ok(None)
+        } else {
+            Ok(Some(heads[index]))
+        }
+    }
+
+    /// The check that no plan is in flight.
+    fn idle(cursor: Cursor) -> Result<(), Error> {
+        match cursor {
+            Cursor::None => Ok(()),
+            _ => Err(Error::InvalidState),
+        }
+    }
+
+    /// The checks of a step, with the first frame of the process.
+    fn check(table: &mut Table<'_>, regions: &Regions, slot: u32) -> Result<Option<u64>, Error> {
+        let first = table.head(slot)?;
+        idle(regions.cursor)?;
+        Ok(first)
+    }
+
+    /// The write phase of a step, which counts it.
+    fn write(table: &mut Table<'_>, slot: u32) -> Result<(), Error> {
+        let index = slot as usize;
+        if index >= table.writes.len() {
+            return Err(Error::StaleReference);
+        }
+        table.writes[index] = table.writes[index].wrapping_add(1);
+        Ok(())
+    }
+
+    /// The step of a revocation from an idle head: the first frame of the process goes in
+    /// flight, and without one the head becomes that of a process without a region.
+    pub fn revoke_step(
+        table: &mut Table<'_>,
+        regions: &mut Regions,
+        slot: u32,
+    ) -> Result<Step, Error> {
+        let first = check(table, regions, slot)?;
+        write(table, slot)?;
+        match first {
+            Some(frame) => {
+                regions.cursor = Cursor::Revoke {
+                    frame,
+                    left: RELEASE_BATCH,
+                };
+                Ok(Step::Zero { frame })
+            }
+            None => {
+                *regions = Regions::new();
+                Ok(Step::Done)
+            }
+        }
+    }
+}
