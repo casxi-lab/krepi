@@ -65,7 +65,8 @@ pool`; `Quotas`).
   private pages, these takes succeed. They give the addresses of the frames of the top of the free
   stack, each the top at its call, and link each at the head of the chain, so that of the last take
   heads it. The process has then no page left to take, the other chains and the state of the objects
-  component are as they were, and `Pool::free` is what the creation counts after its commit. -/
+  component are as they were, and `Pool::free` is what the creation counts after its commit.
+Feature: `krepi.kernel.kernel-memory`. -/
 def TakesMatchCreation : Prop :=
   (∀ (s s' : State) (creator : ObjectRef) (shares : Limits) (pages caps : UInt64), s.Holds →
     s.other (.kernel (.spawn creator shares pages caps false)) = some s' →
@@ -108,7 +109,8 @@ page pool`, `Pool::next`; the creation of a process, The frame of a private page
 - For the plans of the commit of an image, when the chain of the child has a frame for each of its
   private pages, the frame that the cursor of the creation holds at each plan that names the private
   page `k` is the frame `k` of the chain, from the head at 0: that of the last take for the first
-  page, and `Pool::next` of the frame of the page before for each next one. -/
+  page, and `Pool::next` of the frame of the page before for each next one.
+Feature: `krepi.kernel.kernel-memory`. -/
 def PrivatePagesInOrder : Prop :=
   ∀ s : State, s.Holds →
     (∀ i < s.pool.chains.length, ∀ k : Nat, ∀ h ∈ (s.pool.chainAt i)[k]?,

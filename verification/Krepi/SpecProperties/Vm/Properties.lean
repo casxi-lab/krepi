@@ -90,7 +90,8 @@ Regions; Placement). A `reserve` that succeeds gives the start of a region that 
 and meets no other region, pending ones included: the address given or, with the address 0, one
 below which the pages fit at no address of the window. The table has the rows that it had and one
 more, of that start and the pages asked for, live and without a committed page; and nothing else
-changes. -/
+changes.
+Feature: `krepi.kernel.private-memory`. -/
 def ReservePlaces : Prop :=
   ∀ (s s' : State) (process : ObjectRef) (address pages start : UInt64),
     s.Holds → s.Running process → s.reserve process address pages false = .ok (s', start) →
@@ -135,7 +136,8 @@ abbrev committedAs (s : State) (i address pages : Nat) (r : Run) : Prop :=
 
 /-- **A commit gives zero pages** (`Commit`; `Quotas`; `Tables and extents`; VM-R02). The run of a
 `commit` that succeeds ends with its result, after one plan for each page, and leaves what
-`committedAs` states. -/
+`committedAs` states.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitMapsZeroPages : Prop :=
   ∀ (s : State) (process : ObjectRef) (address pages : UInt64) (given : State × Step),
     s.Holds → s.Running process → s.commit process address pages false = .ok given →
@@ -182,7 +184,8 @@ abbrev protectedAs (s : State) (i address pages : Nat) (protection : UInt64) (r 
 
 /-- **Ranges change as asked** (`Decommit`; `Protection and W^X`; VM-R04, VM-R05). The run of a
 `decommit` or of an `mprotect` that succeeds ends with its result and leaves what `decommittedAs` or
-`protectedAs` states. -/
+`protectedAs` states.
+Feature: `krepi.kernel.private-memory`. -/
 def RangesChangeAsAsked : Prop :=
   ∀ (s : State) (process : ObjectRef) (address pages : UInt64) (given : State × Step),
     s.Holds → s.Running process →
@@ -237,7 +240,8 @@ of them on the stack, the lowest on top.
 puts a frame on the free stack exactly when it is the `acknowledge` of the zero plan of that frame,
 which changes what `returnedAs` states; so the frame and its quota return together, and only after
 its unmap or the reset of the tables. No other call and no step of another component changes the
-pool. -/
+pool.
+Feature: `krepi.kernel.private-memory`. -/
 def FramesReturnZeroed : Prop :=
   (∀ (kernel : Objects.Kernel) (config : Config) (base : UInt64) (contents : List Nat),
     let s := State.init kernel config base contents
@@ -272,7 +276,8 @@ def stepOf (s : State) : Call → Option Step
 /-- **No frame of the pool is ever executable** (`Protection and W^X`; VM-R05). No page of any
 process that maps a frame of the pool has a kind that EL0 or EL1 executes; no plan that a call gives
 maps a frame with such a kind; and an `mprotect` with the execute bit is refused, with
-`ExecuteDenied` or for its form, its reference or its region. -/
+`ExecuteDenied` or for its form, its reference or its region.
+Feature: `krepi.kernel.private-memory`. -/
 def NeverExecutable : Prop :=
   ∀ s : State, s.Holds →
     (∀ x ∈ s.spaces, ∀ l ∈ x.leaves, l.kind.attributes.executable = false) ∧
@@ -339,7 +344,8 @@ its calls without the steps of others in between:
 And in every state in which a step of a revocation may still take `left` frames, whatever the other
 processes have taken from the pool or returned to it since the step began, the rest of the step
 gives the zero plans of the first `left` frames of the chain, or of all of them when it has fewer,
-in its order, and then `Again`, and leaves no plan in flight. -/
+in its order, and then `Again`, and leaves no plan in flight.
+Feature: `krepi.kernel.private-memory`. -/
 def LongOperationsComplete : Prop :=
   (∀ (s : State) (process : ObjectRef), s.Holds →
     let i := process.slot.toNat
@@ -426,7 +432,8 @@ they were, and the bytes of every frame but that of an acknowledged zero plan. O
   revocation;
 - the pool changes only with `Pool::take`, a commit and the acknowledgement of a zero plan, and the
   state of the objects component only with the last two, by its one step that charges the pages of
-  the commit or credits the page of the frame (`countOf`). -/
+  the commit or credits the page of the frame (`countOf`).
+Feature: `krepi.kernel.private-memory`. -/
 def WritesWithin : Prop :=
   ∀ (s s' : State) (c : Call), s.Holds → s.Permits c → s.call c = .ok s' →
     let i := (processOf c).slot.toNat

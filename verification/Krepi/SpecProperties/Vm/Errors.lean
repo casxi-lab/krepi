@@ -199,7 +199,8 @@ that keeps the invariants, for any reference of a process and any arguments:
   in flight, and `revoke_step` exactly one with a plan in flight.
 
 And for every record and count of process slots, `check_config` refuses what `configRefused` states,
-with its one error, and gives the `Config` of every other record. -/
+with its one error, and gives the `Config` of every other record.
+Feature: `krepi.kernel.private-memory`. -/
 def ErrorsAsListed : Prop :=
   (∀ s : State, s.Holds → ∀ process : ObjectRef,
     errorOf (s.take process) = firstBroken (takeTable s process) ∧

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hash": "a7b860698dd09bebab449c91f8a84ee81409e0c1",
+  "hash": "4f4c6404d6f1b71b902f5789356563b4c75d0f79",
   "statements": [
     {
       "name": "Krepi.SpecProperties.Fdt.CheckFdtWellFormed",
@@ -8953,6 +8953,84 @@
       "theorem": "Krepi.Proofs.Vm.Stp.refusalsRejected",
       "module": "Krepi.Proofs.Vm.Stp",
       "state": "proved"
+    },
+    {
+      "name": "Krepi.Statements.Vm.CheckConfig",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Config.checkConfig",
+      "module": "Krepi.Proofs.Vm.Refinement.Config",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.PoolNew",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Pool.poolNew",
+      "module": "Krepi.Proofs.Vm.Refinement.Pool",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.PoolFree",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Pool.poolFree",
+      "module": "Krepi.Proofs.Vm.Refinement.Pool",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.PoolTake",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Pool.poolTake",
+      "module": "Krepi.Proofs.Vm.Refinement.Pool",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.PoolNext",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Pool.poolNext",
+      "module": "Krepi.Proofs.Vm.Refinement.Pool",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.RegionsNew",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Operations.regionsNew",
+      "module": "Krepi.Proofs.Vm.Refinement.Operations",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.Reserve",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Operations.reserve",
+      "module": "Krepi.Proofs.Vm.Refinement.Operations",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.Commit",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Operations.commit",
+      "module": "Krepi.Proofs.Vm.Refinement.Operations",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.Decommit",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Operations.decommit",
+      "module": "Krepi.Proofs.Vm.Refinement.Operations",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.Mprotect",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Operations.mprotect",
+      "module": "Krepi.Proofs.Vm.Refinement.Operations",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.Release",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Operations.release",
+      "module": "Krepi.Proofs.Vm.Refinement.Operations",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.Acknowledge",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Steps.acknowledge",
+      "module": "Krepi.Proofs.Vm.Refinement.Steps",
+      "state": "planned"
+    },
+    {
+      "name": "Krepi.Statements.Vm.RevokeStep",
+      "theorem": "Krepi.Proofs.Vm.Refinement.Steps.revokeStep",
+      "module": "Krepi.Proofs.Vm.Refinement.Steps",
+      "state": "planned"
     },
     {
       "name": "Krepi.SpecProperties.Lifecycle.BootWellFormed",

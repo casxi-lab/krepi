@@ -43,7 +43,8 @@ open Krepi.Spec.Objects (ObjectRef)
 
 /-- **A commit is one charge.** A `commit` that succeeds takes as many frames from the pool as it
 has pages, at least one, and projects to one step `count` of its process: the ordinary charge of
-these pages to the item of committed VM pages. -/
+these pages to the item of committed VM pages.
+Feature: `krepi.kernel.private-memory`. -/
 def CommitProjects : Prop :=
   ∀ (s s' : State) (process : ObjectRef) (address pages : UInt64) (step : Step), s.Holds →
     s.commit process address pages false = .ok (s', step) →
@@ -54,7 +55,8 @@ def CommitProjects : Prop :=
 puts that frame, which the process held, on top of the free stack, and projects to one step `count`
 of its process: the ordinary credit of one page to the item of committed VM pages for a committed
 frame, and to that of private pages of loaded images for a loaded one. An `acknowledge` of a map or
-of an unmap returns no frame and is no step. -/
+of an unmap returns no frame and is no step.
+Feature: `krepi.kernel.private-memory`. -/
 def AcknowledgeProjects : Prop :=
   ∀ (s s' : State) (process : ObjectRef) (step : Step), s.Holds →
     s.acknowledge process = .ok (s', step) →
@@ -72,7 +74,8 @@ def AcknowledgeProjects : Prop :=
 /-- **The other calls are no step.** `Pool::take`, whose page the creation of the process has
 charged, `reserve`, `decommit`, `mprotect`, a step of `release` and one of `revoke_step`, whose
 frames return with the acknowledgements of their plans, leave the state of the objects component as
-it was, whether or not their composer's premise holds. -/
+it was, whether or not their composer's premise holds.
+Feature: `krepi.kernel.private-memory`. -/
 def OthersProject : Prop :=
   ∀ (s s' : State) (c : Call),
     c.entry ∈ [EntryPoint.take, .reserve, .decommit, .mprotect, .release, .revokeStep] →
@@ -140,7 +143,8 @@ leaves the space that `spaceBy` states:
 - a process that the kernel owns, the root, is created with the limit of committed pages that the
   capacity record gives, `root_vm_pages`.
 
-The pool stays as it was too, by `FramesReturnZeroed`. -/
+The pool stays as it was too, by `FramesReturnZeroed`.
+Feature: `krepi.kernel.private-memory`. -/
 def OthersWriteWithin : Prop :=
   ∀ (s s' : State) (o : Other), s.Holds → s.other o = some s' →
     s'.config = s.config ∧ kernelBy s o = some (.ok s'.kernel) ∧
@@ -157,7 +161,8 @@ starts at `IMAGE_END`, the end of the largest image window. For limits that the 
 image window of a child, whose highest pages are its initial stack, ends at or below the start of
 the VM window, and so does every segment of a plan that the segment steps form with these limits;
 and every address of the image window lies in a lower 1 GiB slot than the VM window, so no table
-serves both. -/
+serves both.
+Feature: `krepi.kernel.private-memory`. -/
 def WindowAboveImages : Prop :=
   WINDOW.start = Loader.IMAGE_END ∧
     ∀ (plan : Option Loader.Plan) (b : Loader.Boot) (l : Loader.Limits),
@@ -173,7 +178,8 @@ leave to EL0 the others of the 32 tables of a segment, the number that the boot 
 takes a level 2 table and a level 3 table for each 2 MiB of its window at most. Then at least two
 tables are left, the level 2 table and one level 3 table of the VM window; and while a process has
 at most the tables of the copy and of its image in use and none of its VM window, no commit within
-one 2 MiB slot is refused with `OutOfTables`. -/
+one 2 MiB slot is refused with `OutOfTables`.
+Feature: `krepi.kernel.private-memory`. -/
 def ChildKeepsTables : Prop :=
   ∀ (plan : Option Loader.Plan) (b : Loader.Boot) (l : Loader.Limits) (kernel : Nat),
     Loader.validate plan (.limits b) l = .ok (.limits l) → kernel + b.tables.toNat = 32 →

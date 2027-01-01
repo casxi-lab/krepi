@@ -1210,8 +1210,9 @@ cover every function of the module until the refinement proof of the target
 proves them. No root reaches the four readers of `Config`, `root_vm_pages`,
 `vm_page_cap`, `pool_pages` and `allocations`, nor `Pool::processes` and
 `Pool::range`, the first frame and the number of the frames of a pool, which
-serve the boot wiring and `KernelRoot::new`; a commit takes the cap as a value,
-which the kernel root holds. The rows cover these six until the registration of
+serve the boot wiring and `KernelRoot::new`, nor `vm::head_key`, the key of a VM
+head, which serves the creation component; a commit takes the cap as a value,
+which the kernel root holds. The rows cover these seven until the registration of
 the target decides which of them it proves. The composition of its entries into
 a transition by the dispatch of the core, with the round trip of plans, into the
 creation of a process by the creation component, and into the destruction of a

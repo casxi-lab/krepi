@@ -258,7 +258,8 @@ executes the plans.
   obligations](../../domains/memory/address-space/contract.md#open-obligations).
 - **Board.** None: the boot of the Raspberry Pi 5 starts no root (planned).
 - **Proofs.** The [specification](../../domains/memory/vm/specification.md) and
-  its statements are proved. That the code refines it is not: the target `vm` of
+  its statements are proved. That the code refines it is stated, one statement
+  for each root, and not proved: the target `vm` of
   `verification/targets.json` is planned
   ([proof path](../../domains/memory/vm/proof.md)).
 - **Unverified.** The `unsafe` zeroing of a frame, an [open

@@ -25,7 +25,7 @@ The registries `verification/targets.json`, `verification/models.json` and
 device-tree, page-tables, objects, context, budget-ledger, capabilities,
 ipc, waits, dispatch, creation and vm components, with their statements,
 all proved, and that of the lifecycle component, with its planned
-statements.
+statements. Planned statements state the refinement of the vm component.
 The dispatch component has two planned targets, `dispatch` and `loader`,
 whose three roots exist; the creation component one, `creation`, whose nine
 roots exist; the vm component one, `vm`, whose thirteen roots exist; and the
@@ -56,9 +56,10 @@ waits component with their properties, their tests, the theorems that witness
 them and the refinement proofs of the eight targets, the specifications of
 the dispatch component, of the creation component and of the vm component
 with their properties, their tests, their witnesses and the proofs of their
-statements, and the specification of the lifecycle component with its
-properties, its tests and its witnesses, whose planned theorems are built
-but not audited; and the targets, which build and
+statements, the specification of the lifecycle component with its
+properties, its tests and its witnesses, and the refinement statements of the
+vm component, whose planned theorems, as those of the lifecycle component, are
+built but not audited; and the targets, which build and
 audit the proofs of each target in a stage of its own and then build each of
 its registered [mutants](#mutants) in a stage of its own, which its proofs must
 reject. On a pull request, a first phase records the [guard](#guard), which
@@ -199,7 +200,7 @@ correspondence to the contract of the layer above.
 | `verification/Krepi/Spec/` | Specifications written from requirements, registered in `targets.json`; a component with a directory below [subject domains](domains/README.md) describes its own in the `specification.md` there, where it has one | Present |
 | `verification/Krepi/SpecProperties/` | The invariants and the cross-cutting properties of the specifications, stated on them as statements ([specifications](#specifications)) | Present |
 | `verification/Krepi/SpecTests/` | The specification tests, stated as statements, the builders of their inputs and the replay of the frozen test vectors of each component ([test vectors](#test-vectors)), and the driver of the [differential random tests](#differential-random-tests) of `objects` with its self-tests | Present |
-| `verification/Krepi/Statements/` | Statements: the propositions that registered theorems prove, and for the IPC and waits components theorems that witness that the premises of their refinement hold together ([statements and proofs](#statements-and-proofs)) | Present |
+| `verification/Krepi/Statements/` | Statements: the propositions that registered theorems prove, and for the IPC, waits and vm components theorems that witness that the premises of their refinement hold together ([statements and proofs](#statements-and-proofs)) | Present |
 | `verification/Krepi/Proofs/` | Proofs of statements and refinement proofs of production targets; the only directory of the Lake project outside the statement side ([statements and proofs](#statements-and-proofs)) | Present |
 | `verification/Krepi/Models/` | Lean models of items that proofs reach without extracting them, and their differential check | Planned |
 | `verification/Krepi/Qualification/` | Proofs about the qualification shapes | Present |

@@ -11,13 +11,23 @@ The proof path of the `vm` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `vm` holds the thirteen roots. The
-target is registered in `verification/targets.json` in the state `planned`,
-with its name, module, description and roots alone ([proof
+and what no theorem states. The module `vm` holds the thirteen roots. Their
+refinement is stated, and no theorem of it is proved, so the target is
+registered in `verification/targets.json` in the state `planned`, with its
+name, module, description and roots alone ([proof
 targets](../../../formal-verification.md#proof-targets)). Its obligations, its
 mutants and the lists of the functions that it proves and reaches are
-registered with its proofs, as this page plans them; until then the target is
-extracted and type-checked only when a run names it.
+registered with its proofs, as this page plans them; until then a run of the
+gate extracts it for the statements, which import its generated definitions,
+and has a unit for it only when the run names it.
+
+The refinement is stated in 13 statements below
+[`verification/Krepi/Statements/Vm/`](../../../../verification/Krepi/Statements/Vm/),
+one for each root. `verification/statements.json` registers them as planned:
+their theorems, in the four modules below
+[`verification/Krepi/Proofs/Vm/Refinement/`](../../../../verification/Krepi/Proofs/Vm/Refinement/),
+have no proof, and no proof module imports them. Where this page says what a
+refinement theorem gives, it is what its statement says.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it meets and its specification tests, 150 in
@@ -52,20 +62,20 @@ of line 137 and the value types `Config`, `Pool`, `Regions`, `Row`, `Step` and
 `FramePlan` are not roots: the extraction reaches them through the functions
 that use them.
 
-| Line | Functions | Roots |
-| ---: | ---: | --- |
-| 138 | 1 | `krepi_kernel::vm::check_config` |
-| 139 | 1 | `krepi_kernel::vm::Pool::new` |
-| 140 | 2 | `krepi_kernel::vm::Pool::free`, `krepi_kernel::vm::Pool::take` |
-| 141 | 1 | `krepi_kernel::vm::Pool::next` |
-| 142 | 1 | `krepi_kernel::vm::Regions::new` |
-| 143 | 1 | `krepi_kernel::vm::reserve` |
-| 144 | 1 | `krepi_kernel::vm::commit` |
-| 145 | 1 | `krepi_kernel::vm::decommit` |
-| 146 | 1 | `krepi_kernel::vm::mprotect` |
-| 147 | 1 | `krepi_kernel::vm::release` |
-| 148 | 1 | `krepi_kernel::vm::acknowledge` |
-| 149 | 1 | `krepi_kernel::vm::revoke_step` |
+| Line | Functions | Roots | Statements in `Krepi.Statements.Vm` |
+| ---: | ---: | --- | --- |
+| 138 | 1 | `krepi_kernel::vm::check_config` | `CheckConfig` |
+| 139 | 1 | `krepi_kernel::vm::Pool::new` | `PoolNew` |
+| 140 | 2 | `krepi_kernel::vm::Pool::free`, `krepi_kernel::vm::Pool::take` | `PoolFree`, `PoolTake` |
+| 141 | 1 | `krepi_kernel::vm::Pool::next` | `PoolNext` |
+| 142 | 1 | `krepi_kernel::vm::Regions::new` | `RegionsNew` |
+| 143 | 1 | `krepi_kernel::vm::reserve` | `Reserve` |
+| 144 | 1 | `krepi_kernel::vm::commit` | `Commit` |
+| 145 | 1 | `krepi_kernel::vm::decommit` | `Decommit` |
+| 146 | 1 | `krepi_kernel::vm::mprotect` | `Mprotect` |
+| 147 | 1 | `krepi_kernel::vm::release` | `Release` |
+| 148 | 1 | `krepi_kernel::vm::acknowledge` | `Acknowledge` |
+| 149 | 1 | `krepi_kernel::vm::revoke_step` | `RevokeStep` |
 
 **Obligations.** One for each root: its refinement theorem states that, for
 every input of its machine widths ([widths and
@@ -74,18 +84,25 @@ below that its inputs need, the function returns the value that its
 specification gives, with the state after it related to that of the
 specification by the representation of the value types, or fails with the error
 that its specification gives in the same order, and that a failure writes
-nothing and gives no plan. Every loop of a function is bounded by the [work
+nothing and gives no plan. In both outcomes the write-set buffer is empty, the
+storage that the entry borrows is given back in place, and the counts of
+capabilities and the audit counters are those of the write set that the buffer
+came with, unchanged when it came empty. On a success the statement names the
+items that the entry has staged, by their keys (`Staged`), and a step of the code
+stands for that of the specification (`TableStep`, `FrameStep`), of which
+`Failed` is none. Every loop of a function is bounded by the [work
 bounds](contract.md#work-bounds) of its entry, so each refinement theorem shows
 that the function returns. The mutants below name the theorem that each must
-fail as the refinement theorem of a function; the registration gives each
-theorem its Lean name. The parts of the relation that this component settles:
+fail as the refinement theorem of a function, that of its statement in the
+table. The parts of the relation that this component settles:
 
 - **The rows.** In the code a region table is the rows with their neighbours,
   and the VM head beside it holds the set of the rows in use and the number of
   the first; in the specification both are one list. The relation is that the
   walk from the first row along the links gives the list, each row once, that
   the links in the other direction agree, and that the rows in use are those of
-  the walk. A row has a number in the code alone. That a new region takes the
+  the walk (`RowsRepr`, `HeadRepr`). It leaves the fields of a row that is not
+  in use open. A row has a number in the code alone. That a new region takes the
   lowest free row ([VM window and regions](contract.md#vm-window-and-regions),
   Rows) is therefore stated by the refinement theorem of `reserve` itself,
   beside the relation, and by no statement of the specification
@@ -95,7 +112,9 @@ theorem its Lean name. The parts of the relation that this component settles:
 - **The chains and the free stack.** The metadata of the frames links the free
   stack in one direction and each committed chain in both, with the kind of
   each frame that a process holds; the relation is that the walks from the top
-  and from the heads give the lists of the `Pool` of the specification. A
+  and from the heads give the lists of the `Pool` of the specification
+  (`PoolRepr`). The link below the last free frame, the other link of a free
+  frame and the top of an empty stack are open. A
   return changes a neighbour on each side and never walks.
 - **The tables.** The code holds the lower tables of a process as the set
   `Tables` of the page-tables component in its segment, and reads the mapped
@@ -103,7 +122,12 @@ theorem its Lean name. The parts of the relation that this component settles:
   [alignment](specification.md#alignment-statements): the leaves are its
   mappings of the window and of the pool, and the number of tables of the
   specification its tables in use with those that the commit in progress has
-  still to build.
+  still to build. The set of the code is the one that stands for the space but
+  while a map is in flight: `map_page` has then recorded the tables that the map
+  takes, and the set is what it gave (`TablesBetween`). Once the plan has been
+  executed, and until its `acknowledge`, the set is that after its write plan
+  (`TablesConfirmed`), since the specification changes its leaves with the
+  `acknowledge`.
 - **The plans.** A map of the specification is the write plan that
   `Tables::map_page` gives for that address, frame and kind, an unmap that of
   `Tables::unmap_page`, and a zero plan the frame plan `Zero` of the frame.
@@ -140,7 +164,14 @@ The refinement theorems take these hypotheses where a function needs them. Each
 is an invariant of the specification
 ([invariants](specification.md#invariants)), a premise of the proof path of a
 component that the target reaches, a rule that a caller keeps, or a
-representation of a value of the code. The translation does not show which
+representation of a value of the code; the rules are named as in
+`Krepi.Statements.Vm`. "No theorem" says that no registered theorem gives the
+premise, and what follows it names who is to keep it. What an entry preserves of
+the representation is in its own refinement statement, which is not proved
+either. The module `Krepi.Statements.Vm.Witnesses` proves states and values of
+the code on which the premises of the entries hold together, and for each write
+entry a state of the specification on which it succeeds; it has none for a table
+set that stands for a space with a mapped page. The translation does not show which
 module may build a value, so the [compile-time guards](#compile-time-guards)
 make each premise of a value true of every value that another module holds. In
 the first column an invariant stands for the statements of its establishment
@@ -158,15 +189,18 @@ names by it.
 | `State.PendingSwept`: a release has left no page behind it | `release` (`ReleasePendingSwept`) | `<Entry>PendingSwept` | `release` and `acknowledge`, which look only at the pages after the progress |
 | `State.CursorSettled`: a cursor names a plan that the state admits | Each operation and `revoke_step` (`<Entry>CursorSettled`) | `acknowledge` (`AcknowledgeCursorSettled`); the steps of other components (`OtherCursorSettled`) | `acknowledge`, which finds the row, the frame and the page of the cursor and refuses only a VM head without a plan |
 | `Represents`: the table set of the process stands for its space, and is well-formed at the `base` and `bits` of its segment | The creation of the process, whose empty tables `OthersKeepTables` starts from; that its own plans, the copy of the lower kernel set and the maps of the image, lead to such a set is a rule of that component | `PlansApply` and `OthersKeepTables`, with the premises of the [page-tables proof path](../page-tables/proof.md#premises) | `commit`, `decommit`, `mprotect`, `release` and `acknowledge`, which read the pages with `lookup_page` and form their plans with `map_page` and `unmap_page` |
-| The process of an operation runs, `State.Running`; that of `Pool::take` waits for its private pages, `State.Loading`; and the tables of that of `revoke_step` have been reset, `State.Reset`. The VM head, the rows and the table set that the composer lends, with the `base` and the `bits` of the set, are those of that process | The [composers](specification.md#composed): the dispatch, the creation component and the lifecycle component | - | The relation of the tables, which holds of a process whose tables have not been reset; `Pool::take`, whose page is charged; `revoke_step`, which unmaps no page |
-| The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables or the VM head of the process since it was given | `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, [open obligations](contract.md#open-obligations); the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan reads the tables as the last one has left them |
-| The storage of the metadata has room for the frames and for the heads of the process slots, and no other holder | The boot wiring, which carves the pages that `Config` gives and forms the slice, an [open obligation](contract.md#open-obligations) | Guard 2 | `Pool::new`, which writes each entry once |
+| The table set that the composer lends, with its `base` and `bits`, is that of the process and stands for its space, when the reference resolves and no plan is in flight (`TablesGiven`); it does so only of a process whose tables have not been reset. The VM head and the rows are those of the process as well, as many as the image gives (`HeadRepr`) | No theorem: the [composers](specification.md#composed), which are the dispatch for the operations, the creation component and the lifecycle component | - | `commit`, `decommit`, `mprotect` and `release`, which refuse a plan in flight before they read a table; the head and the rows, every entry that takes them. No statement takes `State.Running` of `reserve`, `State.Loading` of `Pool::take` or `State.Reset` of `revoke_step`: neither the code nor the specification reads what they say, and the [composed steps](specification.md#composed) keep them |
+| The cap that `commit` takes is that of the `Config` of the state (`CapGiven`) | `check_config` gives it; no theorem that the dispatch passes it from the kernel root | - | `commit` |
+| The plan in flight has been executed when `acknowledge` is called, and no other entry has written the tables or the VM head of the process since it was given, when its tables have not been reset (`TablesExecuted`) | `krepi_arch::mmu::apply` and `krepi_arch::frames::apply`, [open obligations](contract.md#open-obligations); the [round trip of plans](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) of the dispatch | - | `acknowledge`, whose next plan reads the tables as the last one has left them |
+| The storage of the metadata has room for the frames and for the heads of the process slots (`MetadataRoom`), and no other holder | The boot wiring, which carves the pages that `Config` gives and forms the slice, an [open obligation](contract.md#open-obligations) | Guard 2 | `Pool::new`, which writes each entry once |
 | Each field that an entry reads or writes is under its token, held by one CPU at a time from the first check of a transaction to its last write: that of the process, and that of the page pool for a take, a commit and the return of a frame; with one CPU, the executing CPU | The caller | - | Every write entry, whose refinement is sequential; the transactions of `Krepi.Spec.Vm.Tokens` |
-| The write-set buffer has room for the items of the entry, at most 5, within $W$ = 64 | The composer, whose write sets stay within $W$ ([check and execute](contract.md#check-and-execute)) | - | Every `stage`, whose `WriteSetFull` the entries then never meet |
+| The write-set buffer is empty | No theorem: the dispatch stages nothing before an operation, and the lifecycle component nothing before an `acknowledge` ([check and execute](contract.md#check-and-execute)) | The write-back and the discard, which empty it | The five operations and `acknowledge`, which write back whatever the buffer holds: with an item of the composer, the object table after the call would not be that of the specification. Their items, at most 5, then have room within $W$ = 64 |
+| The write-set buffer holds a well-formed write set of the composer that fits the object table, without the VM head of the process and with room for one item (`StagedBefore`) | No theorem: the lifecycle component, which stages the next sub-step before the call that completes a revocation | - | `revoke_step`, whose statement says that the object table after the call is that of the write-back of this write set |
 | A `usize` has 64 bits | The extraction triple `aarch64-unknown-none` | - | Every refinement theorem, for the platform that it is about; it restricts no input |
 
-`State.FreeFramesZero` is no premise: no function of the module reads a byte of
-a frame, so the refinement holds without it, and the statement that a committed
+The statements take the whole of `State.Holds`, and no refinement needs
+`State.FreeFramesZero` of it: no function of the module reads a byte of
+a frame. The statement that a committed
 page reads 0 is of the specification alone, with the execution of the plans
 ([not proved](#not-proved)). No premise takes a functional invariant of the
 objects component, such as that a usage is within its limit:
@@ -270,8 +304,9 @@ Estimates for the budget:
   page tables and the object table, fewer functions than the `creation` target;
   if a split is needed, `commit`, `release` and `acknowledge`, which reach the
   most, are a part of their own.
-- The lane `vm` holds the modules of the component, 22 modules of the statement
-  side, of about 6,450 lines, and its 28 proof modules, with the budget of
+- The lane `vm` holds the modules of the component, 32 modules of the statement
+  side, of about 8,300 lines, its 28 proof modules and the four modules of the
+  planned refinement theorems, with the budget of
   2,400 s. Its proof modules import lemma modules of the objects, page-tables
   and loading proofs. Its modules import the specifications of the objects and
   page-tables components and, for the alignment, those of the loading and
@@ -573,7 +608,9 @@ registered as formal.
   theorem gives the result as the function of the specification, which computes
   it from the state of its process, the `Config` and the pool.
 - **The boot.** That the boot wiring checks the record once, carves and zeroes
-  the two allocations, forms the slice of the metadata and stops at an error,
+  the two allocations, forms the slice of the metadata and that of the rows of
+  the region tables, of `vm_regions` rows for each process slot, and stops at an
+  error,
   and that the default record of each board passes
   ([VM-R08](requirements.md#vm-r08)): the proof of the boot and board assembly,
   the kernel boot and initialization code and the unsafe sites, by release 0.2,
