@@ -203,12 +203,6 @@ theorem descended (hs : s.Holds) (ho : s.occupied .process i = true) {r : Reache
   obtain rfl : r' = r := Except.ok.inj (h'.symm.trans h)
   exact hr
 
-/-- The worker of a process is the process or one of its descendants. -/
-theorem worker_mem (hs : s.Holds) (ho : s.occupied .process i = true) :
-    s.workerFrom (s.table.capacity .process) i ∈ i :: descendants s i := by
-  obtain ⟨_, -, hr⟩ := descend_spec hs ho
-  exact hr.worker ▸ hr.member
-
 /-- The descent of a step succeeds, and reaches the worker of the target, which the kernel domain
 does not own, and which is dying when no process comes before it on the path. -/
 theorem dying_descend (hs : s.Holds) {p : ObjectRef} {t : Nat} (h : s.dying p = .ok t) :

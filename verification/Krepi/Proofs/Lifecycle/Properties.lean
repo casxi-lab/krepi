@@ -20,13 +20,12 @@ cause of a death, its signals, the reap, the end of a destruction, the order
 of the children, the order of what a destruction gives back, and what each
 entry may write.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved, each from the module that it names: the theorem
+there is the whole statement. No proof module imports this one; lemmas that
+several proof modules share are in modules of their own that hold no
+registered theorem. Mathlib is imported so that the gate counts the
+heartbeats of each theorem. No feature document covers the component, so the
+theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Lifecycle.Properties

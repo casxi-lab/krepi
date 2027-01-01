@@ -30,8 +30,8 @@ namespace Krepi.Proofs.Lifecycle.ChainLemmas
 
 open Krepi.Spec
 open Krepi.Spec.Lifecycle
-open Krepi.Spec.Objects (Kind ObjectRef ObjectTable Owner Pool Slot)
-open Krepi.Proofs.Objects (resolve_ok slot?_eq_some_iff toNat_ofNat_of_lt_capacity)
+open Krepi.Spec.Objects (ObjectRef Owner Pool Slot)
+open Krepi.Proofs.Objects (slot?_eq_some_iff toNat_ofNat_of_lt_capacity)
 
 variable {s s' : State} {i o x : Nat}
 
@@ -77,49 +77,6 @@ structure OthersKept (s s' : State) (i : Nat) : Prop where
   owner : ∀ x, x ≠ i → s'.ownerAt .process x = s.ownerAt .process x
   ref : ∀ x, x ≠ i → s'.processRef x = s.processRef x
   live : ∀ r : ObjectRef, r.slot.toNat ≠ i → s.live r = true → s'.live r = true
-
-private theorem slot_cases {y z : Option Slot}
-    (h : y.map (fun v => (v.state, v.generation)) = z.map fun v => (v.state, v.generation)) :
-    (y = none ∧ z = none) ∨ ∃ v w, y = some v ∧ z = some w ∧ v.state = w.state ∧
-      v.generation = w.generation := by
-  rcases y with _ | v <;> rcases z with _ | w
-  · exact .inl ⟨rfl, rfl⟩
-  · simp at h
-  · simp at h
-  · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-    exact .inr ⟨v, w, rfl, rfl, h.1, h.2⟩
-
-/-- `OthersKept` from the slots of the table: each but `i` keeps its state and its generation. -/
-theorem othersKept_of_slots (hc : s'.table.caps = s.table.caps)
-    (hf : s'.table.first = s.table.first)
-    (h : ∀ x, x ≠ i → (s'.table.slot? .process x).map (fun v => (v.state, v.generation)) =
-      (s.table.slot? .process x).map fun v => (v.state, v.generation)) : OthersKept s s' i := by
-  have hn : ∀ k, s'.table.numberNat k = s.table.numberNat k := fun k => by
-    simp only [ObjectTable.numberNat, hf]
-  refine ⟨by simp only [ObjectTable.capacity, hc], fun x hx => ?_, fun x hx => ?_,
-    fun r hr hl => ?_⟩
-  · rcases slot_cases (h x hx) with ⟨h1, h2⟩ | ⟨v, w, h1, h2, h3, -⟩
-    · simp only [State.ownerAt, h1, h2]
-    · simp only [State.ownerAt, h1, h2, Option.bind_some, Slot.owner?, h3]
-  · rcases slot_cases (h x hx) with ⟨h1, h2⟩ | ⟨v, w, h1, h2, -, h4⟩
-    · simp only [State.processRef, State.refAt, ObjectTable.number, hn, h1, h2]
-    · simp only [State.processRef, State.refAt, ObjectTable.number, hn, h1, h2, Option.map_some, h4]
-  · unfold State.live at hl ⊢
-    rcases he : s.table.resolve r .process with e | z
-    · simp [he, Krepi.Spec.Waits.isOk] at hl
-    · obtain ⟨k, hk, h0, hs, hv⟩ := resolve_ok he
-      simp only [Kind.pool?, Option.some.injEq] at hk
-      subst hk
-      rcases slot_cases (h _ hr) with ⟨-, h2⟩ | ⟨v, w, h1, h2, h3, h4⟩
-      · rw [hs] at h2
-        cases h2
-      · rw [← Option.some.inj (hs.symm.trans h2)] at h3 h4
-        have hv' : v.liveAt r.generation = z.liveAt r.generation := by
-          simp only [Slot.liveAt, Slot.owner?, h3, h4]
-        have he' : s'.table.resolve r .process = .ok v := by
-          unfold ObjectTable.resolve
-          simp [Kind.pool?, hn, h0, h1, hv'.trans hv]
-        simp only [he', Krepi.Spec.Waits.isOk]
 
 /-! ## Links -/
 

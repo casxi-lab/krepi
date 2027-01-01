@@ -74,13 +74,6 @@ theorem Follows.ok_iff (h : Follows r rows P) : (∃ a, r = .ok a) ↔ firstBrok
   | error f => simp [show firstBroken rows = some f from h]
   | ok a => simp [h.1]
 
-/-- A success gives what follows from what it gave. -/
-theorem Follows.imp {P' : α → Prop} (h : Follows r rows P)
-    (hp : ∀ a, r = .ok a → P a → P' a) : Follows r rows P' := by
-  cases r with
-  | error f => exact h
-  | ok a => exact ⟨h.1, hp a rfl h.2⟩
-
 /-- Two tables with the same first row that holds are followed by the same calls. -/
 theorem Follows.congr {rows' : List (Bool × Error)} (h : Follows r rows' P)
     (hr : firstBroken rows = firstBroken rows') : Follows r rows P := by

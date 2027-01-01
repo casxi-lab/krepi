@@ -12,15 +12,14 @@ import Mathlib.Util.CountHeartbeats
 What a write of the state leaves, and what a reference, a thread and its process have to do with
 each other. Every other lemma module of the component reads these.
 
-- **Writes.** `putIpc_reads` and the lemmas like it list, as equations between functions, what a
-  write does not change, for `simp only` and `rw`. `ipc_putIpc`, `waits_putWaits` and `vm_putVm`
-  give the view after the write, and `recordAt_modifyRecord` the record.
+- **Writes.** `ipc_putIpc` and `waits_putWaits` give the view after the write, and
+  `recordAt_modifyRecord` the record.
 - **Tables.** `reads_of_table`: what reads the object table alone.
 - **References.** `named_eq` relates the resolution of a reference to `named`, and the lemmas after
   it a live reference to `State.refAt` of an occupied slot.
 - **Threads.** `home_unique` and `running_thread`: the thread of a process and that of a caller.
-- **Relations.** `SameRoles.refl`, `SameRoles.trans` and `SameRoles.reads`, what two states of the
-  same roles read alike; `Acts` after a write of one record, and the children under it.
+- **Relations.** `SameRoles.trans` and `SameRoles.reads`, what two states of the same roles read
+  alike; `Acts` after a write of one record, and the children under it.
 - **Bundles.** `ipc_sound` and `synced_of_holds`: the premises of the components below from the
   invariants and `State.PartsHold`.
 
@@ -53,66 +52,6 @@ theorem reads_of_table (h : s'.table = s.table) :
 
 /-! ## What a write leaves -/
 
-/-- A write of the IPC component changes none of these. -/
-theorem putIpc_reads (s : State) (i : Ipc.State) :
-    (s.putIpc i).table = s.table ∧ (s.putIpc i).waits = s.waits ∧ (s.putIpc i).vm = s.vm ∧
-      (s.putIpc i).recordAt = s.recordAt ∧ (s.putIpc i).homeAt = s.homeAt ∧
-      (s.putIpc i).spaceAt = s.spaceAt ∧ (s.putIpc i).ownerAt = s.ownerAt ∧
-      (s.putIpc i).refAt = s.refAt ∧ (s.putIpc i).processRef = s.processRef ∧
-      (s.putIpc i).threadRef = s.threadRef ∧ (s.putIpc i).threadOf = s.threadOf ∧
-      (s.putIpc i).live = s.live ∧ (s.putIpc i).alive = s.alive ∧
-      (s.putIpc i).schedulable = s.schedulable :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-/-- A write of the waits component changes none of these. -/
-theorem putWaits_reads (s : State) (w : Waits.State) :
-    (s.putWaits w).table = s.table ∧ (s.putWaits w).ipc = s.ipc ∧ (s.putWaits w).vm = s.vm ∧
-      (s.putWaits w).recordAt = s.recordAt ∧ (s.putWaits w).homeAt = s.homeAt ∧
-      (s.putWaits w).spaceAt = s.spaceAt ∧ (s.putWaits w).ownerAt = s.ownerAt ∧
-      (s.putWaits w).refAt = s.refAt ∧ (s.putWaits w).processRef = s.processRef ∧
-      (s.putWaits w).threadRef = s.threadRef ∧ (s.putWaits w).threadOf = s.threadOf ∧
-      (s.putWaits w).live = s.live ∧ (s.putWaits w).alive = s.alive ∧
-      (s.putWaits w).schedulable = s.schedulable :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-/-- A write of the VM component changes none of these, and puts its table and its spaces. -/
-theorem putVm_reads (s : State) (v : Vm.State) :
-    (s.putVm v).table = v.kernel.table ∧ (s.putVm v).spaceAt = v.spaceAt ∧
-      (s.putVm v).caps.tables = s.caps.tables ∧ (s.putVm v).caps.counts = s.caps.counts ∧
-      (s.putVm v).ledger = s.ledger ∧ (s.putVm v).recordAt = s.recordAt ∧
-      (s.putVm v).homeAt = s.homeAt ∧ (s.putVm v).threadOf = s.threadOf ∧
-      (s.putVm v).isCurrent = s.isCurrent ∧ (s.putVm v).ipc.threadAt = s.ipc.threadAt ∧
-      (s.putVm v).ipc.endpointAt = s.ipc.endpointAt ∧
-      (s.putVm v).waits.threadAt = s.waits.threadAt ∧
-      (s.putVm v).waits.notificationAt = s.waits.notificationAt :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-/-- A write of the capabilities component changes none of these, and puts its table. -/
-theorem putCaps_reads (s : State) (c : Capabilities.Composed) :
-    (s.putCaps c).table = c.kernel.table ∧ (s.putCaps c).caps = c ∧
-      (s.putCaps c).ledger = s.ledger ∧ (s.putCaps c).recordAt = s.recordAt ∧
-      (s.putCaps c).homeAt = s.homeAt ∧ (s.putCaps c).threadOf = s.threadOf ∧
-      (s.putCaps c).spaceAt = s.spaceAt ∧ (s.putCaps c).isCurrent = s.isCurrent ∧
-      (s.putCaps c).ipc.threadAt = s.ipc.threadAt ∧
-      (s.putCaps c).waits.threadAt = s.waits.threadAt ∧
-      (s.putCaps c).vm = { s.vm with kernel := c.kernel } :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-/-- A write of a record changes none of these. -/
-theorem modifyRecord_reads (s : State) (i : Nat) (f : Record → Record) :
-    (s.modifyRecord i f).table = s.table ∧ (s.modifyRecord i f).ipc = s.ipc ∧
-      (s.modifyRecord i f).waits = s.waits ∧ (s.modifyRecord i f).vm = s.vm ∧
-      (s.modifyRecord i f).homeAt = s.homeAt ∧ (s.modifyRecord i f).spaceAt = s.spaceAt ∧
-      (s.modifyRecord i f).ownerAt = s.ownerAt ∧ (s.modifyRecord i f).refAt = s.refAt ∧
-      (s.modifyRecord i f).processRef = s.processRef ∧
-      (s.modifyRecord i f).threadRef = s.threadRef ∧
-      (s.modifyRecord i f).threadOf = s.threadOf ∧ (s.modifyRecord i f).live = s.live :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-/-- The write of a progress is that of a record: `modifyRecord_reads` says what it leaves. -/
-theorem setProgress_eq (s : State) (i : Nat) (p : Progress) :
-    s.setProgress i p = s.modifyRecord i ({ · with progress := some p }) := rfl
-
 /-- The IPC view after the write of a state with the same capabilities is that state. -/
 theorem ipc_putIpc {i : Ipc.State} (h : i.caps = s.ipc.caps) : (s.putIpc i).ipc = i := by
   obtain ⟨c, l, e, t, d⟩ := i
@@ -128,13 +67,6 @@ theorem waits_putWaits {w : Waits.State} (h : w.caps = s.waits.caps)
   change c = s.caps.state at h
   change b = s.bounds at hb
   subst h hb
-  rfl
-
-/-- The VM view after the write of a state with the same configuration is that state. -/
-theorem vm_putVm {v : Vm.State} (h : v.config = s.vm.config) : (s.putVm v).vm = v := by
-  obtain ⟨k, c, p, n, x⟩ := v
-  change c = s.config at h
-  subst h
   rfl
 
 /-! ## The records -/
@@ -341,9 +273,6 @@ theorem running_thread (hw : s.WellFormed) (hp : s.ThreadsPaired) {c : Ipc.Party
 theorem sameRoles_of_table (h : s'.table = s.table) (hh : s'.homes = s.homes) :
     SameRoles s s' :=
   ⟨by rw [h], by rw [h], fun _ _ _ => by rw [h], hh⟩
-
-/-- A state has its own roles. -/
-theorem SameRoles.refl (s : State) : SameRoles s s := sameRoles_of_table rfl rfl
 
 /-- The same roles after two steps. -/
 theorem SameRoles.trans {s'' : State} (h : SameRoles s s') (h' : SameRoles s' s'') :

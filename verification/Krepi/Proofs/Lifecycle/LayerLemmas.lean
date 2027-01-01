@@ -9,7 +9,6 @@ import Krepi.Proofs.Capabilities.CapTableLemmas
 import Krepi.Proofs.Capabilities.ComposedKernelLemmas
 import Krepi.Proofs.Capabilities.CapReachableLemmas
 import Krepi.Proofs.Creation.OtherLemmas
-import Krepi.Proofs.Ipc.LedgerStepLemmas
 import Krepi.Proofs.Vm.KernelLemmas
 import Krepi.Proofs.Vm.SlotLemmas
 import Krepi.Proofs.Vm.OtherLemmas
@@ -23,7 +22,6 @@ import Mathlib.Util.CountHeartbeats
 An entry changes the four layers below this component by steps of these layers, and each keeps
 `State.LayersHold`:
 
-- moves of the budget ledger (`layers_moves`);
 - the release of an endpoint or a notification (`layers_release`);
 - a step of the teardown of a capability table (`layers_teardown`);
 - the reset of the tables of a process, a step of the revocation of its frames and the
@@ -51,8 +49,6 @@ open Krepi.Proofs.Capabilities.CapReachableLemmas (entry_projects resolve_ref st
 open Krepi.Proofs.Capabilities.CapTableLemmas (entry?_lt mem_cells)
 open Krepi.Proofs.Capabilities.ComposedKernelLemmas (clearReleased_get epochOk_iff filledIn_zero
   holders_zero kernel_objects)
-open Krepi.Proofs.Ipc.ComposedLemmas (Moves)
-open Krepi.Proofs.Ipc.LedgerStepLemmas (moves_keeps moves_ledger)
 open Krepi.Proofs.Lifecycle.KernelLemmas
 open Krepi.Proofs.Vm.AcknowledgeLemmas (acknowledge_cursor acknowledge_holds acknowledge_revoke)
 open Krepi.Proofs.Vm.KernelLemmas (count_effect releaseObject_effect)
@@ -75,16 +71,6 @@ private theorem layers_of {s s' : State} (h : s.LayersHold) (hc : Creation.First
   rw [e, hi, ← e]
   exact h.2.2.2.2.2.2 i (Nat.lt_of_lt_of_eq hi'
     (congrArg (fun c : Objects.Capacities => c.capacity .process) ht))
-
-/-! ## The ledger -/
-
-/-- A function of the IPC component that changes the ledger by moves keeps the layers. -/
-theorem layers_moves {s : State} {i : Ipc.State} (h : s.LayersHold) (hm : Moves s.ipc i) :
-    (s.putIpc i).LayersHold := by
-  obtain ⟨hc, hk, hl, hv, hb, hr, hq⟩ := h
-  have hr' : s.ipc.RootBooted := hr
-  exact ⟨hc, hk, moves_keeps hr' hl.1 hl.2 hm, hv, hb,
-    (congrArg (fun l : BudgetLedger.Ledger => l.rootAdmitted) (moves_ledger hm)).trans hr, hq⟩
 
 /-! ## The capabilities and the objects -/
 

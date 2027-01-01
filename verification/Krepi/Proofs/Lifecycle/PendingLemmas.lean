@@ -14,8 +14,8 @@ import Mathlib.Util.CountHeartbeats
 `State.pendingAt` counts the capabilities below a marked one. A step of the table of a dying process
 makes none of these counts grow (`pendingAt_le`), for any process; and one that takes a step of a
 pending revocation clears the mark of the target, or deletes 4 capabilities below it and leaves at
-least one (`revoke_below`). So the steps that the pending revocations of a table still take do not grow, and
-fall with a pending target (`teardown_pendingSteps`).
+least one (`revoke_below`). So the steps that the pending revocations of a table still take do not
+grow, and fall with a pending target (`teardown_pendingSteps`).
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
 -/

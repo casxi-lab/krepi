@@ -189,8 +189,8 @@ structure Falls (s s' : State) (j : Nat) : Prop where
   pending : pendingSteps s' j ≤ pendingSteps s j
   chain : (s'.pool.chainAt j).length ≤ (s.pool.chainAt j).length
 
-/-- The process of slot `j` is dead in `s'`, or one term of its steps is smaller: one that its record
-decides, that of an endpoint or a notification, the pending revocations or its frames. -/
+/-- The process of slot `j` is dead in `s'`, or one term of its steps is smaller: one that its
+record decides, that of an endpoint or a notification, the pending revocations or its frames. -/
 def Drops (s s' : State) (j : Nat) : Prop :=
   (s'.recordAt j).stage = 11 ∨ scanSteps s (s'.recordAt j) < scanSteps s (s.recordAt j) ∨
     (∃ k < s.table.capacity .endpoint, due s j (s.recordAt j) k = true ∧

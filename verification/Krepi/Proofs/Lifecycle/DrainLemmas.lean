@@ -332,7 +332,7 @@ private theorem passed_scan {r : Record} {n c c' m j : Nat} (hd : r.state = .dyi
   simp only [Record.passed, Record.stage, hd, hq, Option.map_some, Option.getD_some,
     Option.any_some, h.1, h.2, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq,
     beq_iff_eq] at hp ⊢
-  rcases h' with ⟨e, h'⟩ | ⟨e, h', hm⟩ <;> 
+  rcases h' with ⟨e, h'⟩ | ⟨e, h', hm⟩ <;>
     simp only [e, h', decide_eq_true_eq, Bool.false_eq_true, and_false, or_false] at hp <;> omega
 
 /-- The same for a step that goes on at slot `c'` of its phase. -/

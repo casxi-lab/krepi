@@ -22,13 +22,14 @@ of the root; that each of the eight entries that write the state keeps each
 of the twelve; that the steps of the other components keep eleven of them;
 and that all of them hold of every reachable state.
 
-Every theorem here is planned: its proof is `sorry` until a proof pull
-request proves it, and `verification/statements.json` registers it as
-`planned`. No proof module imports this one, so that a proved module never
-imports a planned theorem; lemmas that several proof modules share go into
-modules of their own that hold no registered theorem. Mathlib is imported so
-that the gate counts the heartbeats of each theorem. No feature document
-covers the component, so the theorems name no feature ID.
+Every theorem here is proved, from the `*_holds` lemma of each entry, which
+gives the twelve at once, `BootLemmas` and `InitLemmas` for the boot and the
+creation, `OtherLemmas` for the steps of the other components and
+`ReachableLemmas` for the reachable states. No proof module imports this one;
+lemmas that several proof modules share are in modules of their own that hold
+no registered theorem. Mathlib is imported so that the gate counts the
+heartbeats of each theorem. No feature document covers the component, so the
+theorems name no feature ID.
 -/
 
 namespace Krepi.Proofs.Lifecycle.Invariants
