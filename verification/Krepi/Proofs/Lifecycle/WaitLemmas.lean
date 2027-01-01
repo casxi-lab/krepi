@@ -417,14 +417,16 @@ def PauseAmong (s : State) (l : List EntryRef) (x : Nat) : Prop :=
     s.threadOf (s.processRef e.process.toNat) = some x
 
 /-- The ends of the pauses that name the entries `l`, one after the other. The premises: a paused
-thread is not removed, and the process of each entry has a thread. The threads that `PauseAmong`
-names are unpaused and ready, and every other slot is as it was. -/
+thread in an occupied slot is not removed, and the process of each entry has a thread. The threads
+that `PauseAmong` names are unpaused and ready, and every other slot is as it was. -/
 theorem unpauseHolders : ∀ (l : List EntryRef) {s : State}, Synced s →
-    (∀ x, (s.waits.waitAt x).pause ≠ none → s.schedulable x = true) →
+    (∀ x, s.occupied .thread x = true → (s.waits.waitAt x).pause ≠ none →
+      s.schedulable x = true) →
     (∀ e ∈ l, ∃ x, s.threadOf (s.processRef e.process.toNat) = some x ∧
       s.occupied .thread x = true) →
     ∃ s', l.foldlM (·.unpauseHolder ·) s = .ok s' ∧ Synced s' ∧
-      (∀ x, (s'.waits.waitAt x).pause ≠ none → s'.schedulable x = true) ∧
+      (∀ x, s'.occupied .thread x = true → (s'.waits.waitAt x).pause ≠ none →
+        s'.schedulable x = true) ∧
       { s' with threads := s.threads, waiting := s.waiting } = s ∧
       s'.waits.queue = s.waits.queue ∧ (∀ k, s'.ipc.queue k = s.ipc.queue k) ∧
       ∀ x, PauseAmong s l x ∧ s'.waits.threadAt x =
@@ -441,7 +443,7 @@ theorem unpauseHolders : ∀ (l : List EntryRef) {s : State}, Synced s →
     have h1 : s.unpauseHolder e = .ok
         (if (s.waits.waitAt t).pause = some e then unpaused s t true else s) := by
       unfold State.unpauseHolder; rw [thread_ok.2 ht]
-      exact unpause_eq hs ho fun h => hp t (by rw [h]; exact Option.some_ne_none e)
+      exact unpause_eq hs ho fun h => hp t ho (by rw [h]; exact Option.some_ne_none e)
     have more : ∀ {x}, PauseAmong s l x → PauseAmong s (e :: l) x := fun ⟨a, ha, h⟩ =>
       ⟨a, List.mem_cons_of_mem e ha, h⟩
     have fewer : ∀ {x}, ¬ PauseAmong s l x → ((s.waits.waitAt x).pause = some e → x ≠ t) →
@@ -458,7 +460,7 @@ theorem unpauseHolders : ∀ (l : List EntryRef) {s : State}, Synced s →
       have v6 : ∀ x, x ≠ t → (unpaused s t true).waits.waitAt x = s.waits.waitAt x := fun x hx =>
         congrArg Waits.ThreadSlot.wait (u5 x hx).1
       obtain ⟨s', r1, r2, r3, r4, r5, r6, r7⟩ := unpauseHolders l u1
-        (fun x hx => hp x (by rwa [v6 x fun h => hx (h ▸ v5)] at hx)) hl'
+        (fun x ho hx => hp x ho (by rwa [v6 x fun h => hx (h ▸ v5)] at hx)) hl'
       refine ⟨s', exc_bind_ok.2 ⟨_, h1, r1⟩, r2, r3, (congrArg (fun y : State =>
         { y with threads := s.threads, waiting := s.waiting }) r4).trans u2, r5.trans u3,
         fun k => (r6 k).trans (u4 k), fun x => ?_⟩
