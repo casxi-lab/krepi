@@ -5,6 +5,7 @@
 
 use super::faults::seen;
 use super::*;
+use crate::lifecycle::faults::NO_FAULT;
 use crate::lifecycle::records::End;
 use crate::scheduler::{self, SchedulerError};
 use crate::waits::{self, WaitKind};
@@ -53,6 +54,44 @@ fn ex4_the_first_cause_to_arrive_decides_and_a_later_one_changes_nothing() {
             assert_eq!(given, Step::NoReturn);
             assert_eq!(seen(&mut world, q, target), expected);
         }
+    }
+}
+
+/// The end writes every field of the record but the links. Before it each field has a value
+/// that no entry gives an alive process: the cause takes their place, the destruction stands
+/// at its first phase, and no registration is left.
+#[test]
+fn the_end_writes_each_field_of_the_record_but_the_links() {
+    let fault = Fault {
+        cause: 2,
+        flags: 3,
+        ec: 0x24,
+        address: 0x5000,
+    };
+    let record = FaultRecord::DataPermission(0x5000);
+    for (cause, reason, code, fault) in [
+        (End::Exit(7), Reason::Exited, 7, NO_FAULT),
+        (End::Fault(record), Reason::Faulted, 0, fault),
+    ] {
+        let (mut world, [p]) = World::new::<1>();
+        fill(&mut world.fixture.root.slots.records, p.process.slot);
+        set_alive(&mut world.fixture.root.slots.records, p.process.slot);
+        assert_eq!(ends(&mut world, p, cause), Step::NoReturn);
+        let expected = Record {
+            state: State::Dying,
+            reason,
+            code,
+            fault,
+            watches: [NO_REGISTRATION; WATCH_SLOTS],
+            progress: Progress {
+                phase: Phase::Devices,
+            },
+            first_child: 1,
+            last_child: 1,
+            previous_sibling: 1,
+            next_sibling: 1,
+        };
+        assert_eq!(world.fixture.root.slots.records[0], expected);
     }
 }
 
