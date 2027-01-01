@@ -586,17 +586,89 @@ def Nine (s : State) : Prop :=
 from a state that satisfies `State.PartsHold`. -/
 def Keeps (s s' : State) : Prop := Nine s' ∧ (s.PartsHold → s'.Holds)
 
-/-- `Keeps` from its parts. -/
-theorem keeps_of (h : Nine s')
-    (h' : s.PartsHold → s'.WellFormed ∧ s'.ThreadsRemoved ∧ s'.Swept) : Keeps s s' := by
-  refine ⟨h, fun hp => ?_⟩
-  obtain ⟨n2, n3, n4, n5, n8, n9, n10, n11, n12⟩ := h
-  obtain ⟨n1, n6, n7⟩ := h' hp
-  exact ⟨n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12⟩
-
 /-- No change keeps the twelve. -/
 theorem Keeps.same (h : s.Holds) : Keeps s s :=
   have ⟨_, h2, h3, h4, h5, _, _, h8, h9, h10, h11, h12⟩ := h
   ⟨⟨h2, h3, h4, h5, h8, h9, h10, h11, h12⟩, fun _ => h⟩
+
+/-- **A step that runs inner steps and writes the record of one process keeps the invariants**: the
+inner steps to `s1`, the record of slot `i` by `f`, and the inner steps to `s'`, before phase 6 of a
+destruction. The record and the address space of slot `i` are as the nine invariants ask; and from
+a state that satisfies `State.PartsHold` both runs fade, and what the other three ask of the thread
+and of the scan of the process holds after the step. -/
+theorem keeps_step {f : Record → Record} (hs : s.Holds) (ho : s.occupied .process i = true)
+    (h1 : Inner s s1) (h2 : Inner (s1.modifyRecord i f) s')
+    (links : ∀ r : Record, (f r).firstChild = r.firstChild ∧ (f r).lastChild = r.lastChild ∧
+      (f r).previousSibling = r.previousSibling ∧ (f r).nextSibling = r.nextSibling)
+    (matched : (f (s.recordAt i)).matched = true)
+    (shaped : s.recordShaped (f (s.recordAt i)) = true)
+    (watches : (f (s.recordAt i)).watches ≠ (s.recordAt i).watches →
+      ((f (s.recordAt i)).watches.filterMap (·.map (·.notification))).Nodup ∧
+        ∀ w ∈ (f (s.recordAt i)).watches.filterMap id, w.notification.generation.toNat ≤
+          (s.generationAt .notification w.notification.slot.toNat).toNat)
+    (alive : (f (s.recordAt i)).state = .alive → (s.recordAt i).state = .alive)
+    (root : s.ownerAt .process i = some .kernel → (f (s.recordAt i)).state = .alive)
+    (stage : (s.recordAt i).stage < 8 ∧ (f (s.recordAt i)).stage < 8)
+    (plans : (f (s.recordAt i)).state ≠ .alive →
+      (s.spaceAt i).untaken = 0 ∧ (s.spaceAt i).head.inFlight = false)
+    (rest : s.PartsHold → Fades s s1 ∧ Fades (s1.modifyRecord i f) s' ∧ Synced s' ∧
+      (∀ q, s.waits.queue q = [] → s'.waits.queue q = []) ∧
+      ((s.recordAt i).state = .alive → (f (s.recordAt i)).state ≠ .alive →
+        ∀ t, s.homeAt t = some (s.processRef i) → s'.removed t = true) ∧
+      s'.scansSwept i ∧ s'.stagesSwept i) : Keeps s s' := by
+  obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, k11, k12⟩ := id hs
+  have hi := occupied_lt ho
+  have hF : { s' with
+      processes := s.processes, ledger := s.ledger, endpoints := s.endpoints, threads := s.threads
+      dispatch := s.dispatch, notifications := s.notifications, waiting := s.waiting
+      deadlines := s.deadlines } = s :=
+    (congrArg (fun x : State => { x with
+      processes := s.processes, ledger := s.ledger, endpoints := s.endpoints, threads := s.threads
+      dispatch := s.dispatch, notifications := s.notifications, waiting := s.waiting
+      deadlines := s.deadlines }) h2.frame :).trans (congrArg (fun x : State => { x with
+        processes := s.processes }) h1.frame :)
+  have e1 : s1.processes = s.processes := (congrArg State.processes h1.frame :)
+  have hr : s'.recordAt i = f (s.recordAt i) := by
+    rw [show s'.recordAt = (s1.modifyRecord i f).recordAt from (congrArg State.recordAt h2.frame :),
+      recordAt_modifyRecord (by rw [e1]; exact Nat.lt_of_lt_of_eq hi k1.1.1.symm), ite_eq_left rfl]
+    simp only [State.recordAt, e1]
+  have A : Acts s s' i := Acts.trans (h1.acts i)
+    (Acts.trans (acts_modifyRecord s1 i links) (h2.acts i))
+  have sp : s'.spaceAt = s.spaceAt := (congrArg State.spaceAt hF :)
+  have hg : ∀ q k, s'.generationAt q k = s.generationAt q k := fun q k =>
+    (congrArg (fun x : State => x.generationAt q k) hF :)
+  have n := Acts.nine A hs (fun _ => hr ▸ matched)
+    (by rw [hr]; simp only [hg]; exact watches) (by rw [hr]; exact root)
+    (ActsLemmas.Acts.spacesMatch A k9 (congrArg State.asids hF :) (congrArg State.addressSpaces hF :)
+      fun _ => by rw [hr]; omega) (fun j _ => by rw [sp])
+    (fun _ => by
+      rw [sp, hr]
+      refine ⟨(k10 i hi ho).1.trans (decide_eq_decide.2 (by omega)), fun e => ?_⟩
+      obtain ⟨p1, p2⟩ := plans e
+      exact ⟨p1, fun e => absurd (p2.symm.trans e) (by simp)⟩)
+    (h2.layers (h1.layers k12 :))
+  refine ⟨n, fun hp => ?_⟩
+  obtain ⟨n2, n3, n4, n5, n8, n9, n10, n11, n12⟩ := n
+  obtain ⟨F1, F2, S, hq, removed, own⟩ := rest hp
+  have F : Fades s s' := Fades.trans F1 (Fades.trans (fades_record s1 i links fun e => by
+    rw [show s1.recordAt i = s.recordAt i by simp only [State.recordAt, e1]]
+    refine alive ?_
+    rw [← hr, show s'.recordAt = (s1.modifyRecord i f).recordAt from
+      (congrArg State.recordAt h2.frame :)]
+    exact e) F2)
+  refine ⟨Acts.wellFormed A F k1 ⟨(congrArg (fun x : State => x.spaces.length) hF :),
+      (congrArg (fun x : State => x.asids.length) hF :),
+      (congrArg (fun x : State => x.addressSpaces.length) hF :)⟩
+      (.inr ⟨ho, by rw [hr]; exact shaped⟩) fun k hk e => ?_, n2, n3, n4, n5,
+    Acts.threadsRemoved A F k1 k6 (by rw [hr]; exact removed),
+    Acts.swept A F k7 n8 n4 n10 n12 (fun p k =>
+      (congrArg (fun x : State => (x.caps.state.view p k).filled) hF :).trans)
+      (fun j _ => ⟨by rw [sp], (congrArg (fun x : State => x.pool.chainAt j) hF :)⟩)
+      fun _ => own, n8, n9, n10, n11, n12⟩
+  have e : s.occupied .notification k = false :=
+    (congrArg (fun x : State => x.occupied .notification k) hF :).symm.trans e
+  exact cleared_kept (synced_of_holds hs hp) S hq ((h2.words k
+    ((congrArg (fun x : State => x.occupied .notification k) h1.frame :).trans e)).trans
+      (h1.words k e)) (k1.2.2.2.1 k hk e)
 
 end Krepi.Proofs.Lifecycle.FadesLemmas
