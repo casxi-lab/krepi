@@ -355,11 +355,18 @@ theorem fades_record (s : State) (i : Nat) {f : Record → Record}
   fades_of_sheds (acts_modifyRecord s i hf) (Sheds.refl _) ⟨rfl, rfl, rfl, rfl⟩ ⟨rfl, rfl⟩
     (fun _ => .inl rfl) ha
 
-/-- The same write keeps the state `Synced` when no thread that waits has lost its process. -/
-theorem synced_record (h : Synced s) {f : Record → Record}
-    (ha : ∀ x, (s.waits.waitAt x).kind ≠ .none → (s.modifyRecord i f).schedulable x = true) :
-    Synced (s.modifyRecord i f) :=
-  ⟨h.table, h.sizes, h.calls, h.live, h.waits, h.aligned, h.owned, h.pools, h.ledger, ha⟩
+/-- A write of records keeps the state `Synced` when the process of no thread that waits has left
+Alive by it. -/
+theorem synced_processes (h : Synced s) {ps : List Record}
+    (ha : ∀ x p, (s.waits.waitAt x).kind ≠ .none → s.homeAt x = some p → s.live p = true →
+      (s.recordAt p.slot.toNat).state = .alive →
+        (ps.getD p.slot.toNat .cleared).state = .alive) : Synced { s with processes := ps } := by
+  refine ⟨h.table, h.sizes, h.calls, h.live, h.waits, h.aligned, h.owned, h.pools, h.ledger,
+    fun x hx => ?_⟩
+  obtain ⟨p, hp, e⟩ := (Option.any_eq_true _ _).1 (h.alive x hx)
+  refine (Option.any_eq_true _ _).2 ⟨p, hp, ?_⟩
+  simp only [State.alive, Bool.and_eq_true, beq_iff_eq] at e ⊢
+  exact ⟨e.1, ha x p hx hp e.1 e.2⟩
 
 private theorem loan (h : Synced s) {x v : Nat} (hv : s.ledger.lentAt x = some v) :
     (s.ipc.replyAt v).serving = some x := by
@@ -576,6 +583,16 @@ theorem cleared_kept (hs : Synced s) (hs' : Synced s')
   obtain ⟨a, b, c⟩ := n
   simp_all [Waits.Notification.cleared]
 
+/-- The record of a process: a slot of the list, a member of it, and shaped. -/
+theorem record_shaped (hw : s.WellFormed) (ho : s.occupied .process i = true) :
+    i < s.processes.length ∧ s.recordAt i ∈ s.processes ∧ s.recordShaped (s.recordAt i) = true :=
+  have hi := Nat.lt_of_lt_of_eq (occupied_lt ho) hw.1.1.symm
+  have hm := mem_records.2 ⟨i, hi, rfl⟩
+  ⟨hi, hm, hw.2.1 _ hm⟩
+
+/-- A process that is alive is at stage 0. -/
+theorem stage_alive {r : Record} (h : r.state = .alive) : r.stage = 0 := by rw [Record.stage, h]
+
 /-- A destruction has passed nothing before phase 2. -/
 theorem swept_early (h : (s.recordAt i).stage ≤ 1) : s.scansSwept i ∧ s.stagesSwept i := by
   refine ⟨scansSwept_iff.2 fun n k _ hp => ?_, fun _ => by omega, fun _ => by omega,
@@ -603,11 +620,10 @@ theorem Keeps.same (h : s.Holds) : Keeps s s :=
   have ⟨_, h2, h3, h4, h5, _, _, h8, h9, h10, h11, h12⟩ := h
   ⟨⟨h2, h3, h4, h5, h8, h9, h10, h11, h12⟩, fun _ => h⟩
 
-/-- **A step that runs inner steps and writes the record of one process keeps the invariants**: the
-inner steps to `s1`, the record of slot `i` by `f`, and the inner steps to `s'`, before phase 6 of a
-destruction. The record and the address space of slot `i` are as the nine invariants ask; and from
-a state that satisfies `State.PartsHold` both runs fade, and what the other three ask of the thread
-and of the scan of the process holds after the step. -/
+/-- **A step that runs inner steps to `s1`, writes the record of slot `i` by `f`, and runs inner
+steps to `s'` keeps the invariants**, before phase 6 of a destruction: when the record and the
+address space of the slot are as the nine invariants ask; and, from a state that satisfies
+`State.PartsHold`, when both runs fade, with `rest` for the thread and the scan of the process. -/
 theorem keeps_step {f : Record → Record} (hs : s.Holds) (ho : s.occupied .process i = true)
     (h1 : Inner s s1) (h2 : Inner (s1.modifyRecord i f) s')
     (links : ∀ r : Record, (f r).firstChild = r.firstChild ∧ (f r).lastChild = r.lastChild ∧

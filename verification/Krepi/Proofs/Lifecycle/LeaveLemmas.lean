@@ -13,8 +13,8 @@ import Mathlib.Util.CountHeartbeats
 
 - `leave_synced`: from a state that is `Synced` the end of a process that is alive succeeds, and
   `Left` names the states between its inner steps, with what each of them did.
-- `leave_holds`: the end of a process keeps the twelve invariants (`Keeps`): of `exit`, of `fault`
-  and of `kill` of a target that is alive, by `exit_holds`, `fault_holds` and `kill_holds`.
+- `leave_holds`: the end of a process that is alive keeps the twelve invariants (`Keeps`), and so do
+  `exit` and `fault` (`self_holds`).
 - `watch_ok`, `watch_holds`: what a successful `watch` does, and that it keeps the twelve.
 
 Mathlib is imported so that the gate counts the heartbeats of each theorem.
@@ -31,7 +31,6 @@ open Krepi.SpecProperties.Lifecycle (named entryOf objectOf)
 open Krepi.Proofs.BudgetLedger (exc_bind_ok exc_pure_ok)
 open Krepi.Proofs.Ipc.IpcStateLemmas (ipc_map_ok)
 open Krepi.Proofs.Lifecycle.RelationLemmas Krepi.Proofs.Lifecycle.FrameLemmas
-open Krepi.Proofs.Lifecycle.AcknowledgeLemmas (mem_records)
 open Krepi.Proofs.Lifecycle.EntryLemmas Krepi.Proofs.Lifecycle.LedgerLemmas
 open Krepi.Proofs.Lifecycle.CallLemmas Krepi.Proofs.Lifecycle.EndsLemmas
 open Krepi.Proofs.Lifecycle.WaitLemmas Krepi.Proofs.Lifecycle.FadesLemmas
@@ -150,9 +149,7 @@ private theorem register_keeps (hs : s.Holds) (ho : s.occupied .process i = true
         ∀ w ∈ ws.filterMap id, w.notification.generation.toNat ≤
           (s.generationAt .notification w.notification.slot.toNat).toNat := by
   obtain ⟨k1, -, k3, -, -, -, -, -, -, -, -, k12⟩ := hs
-  have hm : s.recordAt i ∈ s.processes :=
-    mem_records.2 ⟨i, Nat.lt_of_lt_of_eq (occupied_lt ho) k1.1.1.symm, rfl⟩
-  have shaped := k1.2.1 _ hm
+  obtain ⟨-, hm, shaped⟩ := record_shaped k1 ho
   obtain ⟨d1, d2⟩ := k3 _ hm
   simp only [State.recordShaped, Bool.and_eq_true, beq_iff_eq] at shaped ⊢
   obtain ⟨⟨⟨g1, g2⟩, g3⟩, g4⟩ := shaped
@@ -177,20 +174,13 @@ private theorem register_keeps (hs : s.Holds) (ho : s.occupied .process i = true
     · exact new
   · refine distinct_iff.2 fun a b r q hab hr hq => ?_
     rw [List.getElem?_set] at hr hq
-    by_cases ha : j = a
-    · subst ha
-      rw [ite_eq_left rfl, ite_eq_left hj] at hr
-      rw [ite_eq_right (Nat.ne_of_lt hab)] at hq
-      obtain rfl := Option.some.inj (Option.some.inj hr)
-      exact fun e => others b q (Nat.ne_of_gt hab) hq e.symm
-    · rw [ite_eq_right ha] at hr
-      by_cases hb : j = b
-      · subst hb
-        rw [ite_eq_left rfl, ite_eq_left hj] at hq
-        obtain rfl := Option.some.inj (Option.some.inj hq)
-        exact others a r (Nat.ne_of_lt hab) hr
-      · rw [ite_eq_right hb] at hq
-        exact distinct_iff.1 d1 a b r q hab hr hq
+    split at hr <;> split at hq
+    · omega
+    · obtain rfl := Option.some.inj (Option.some.inj hr)
+      exact fun e => others b q (by omega) hq e.symm
+    · obtain rfl := Option.some.inj (Option.some.inj hq)
+      exact others a r (by omega) hr
+    · exact distinct_iff.1 d1 a b r q hab hr hq
   · obtain ⟨_, hw, rfl⟩ := List.mem_filterMap.1 hw
     rcases List.mem_or_eq_of_mem_set hw with hw | e
     · exact d2 w (List.mem_filterMap.2 ⟨_, hw, rfl⟩)
@@ -207,48 +197,39 @@ theorem watch_holds (hs : s.Holds) (h : State.StepBy .watch s s') : Keeps s s' :
   rename_i c hd hn bits
   obtain ⟨ho, hn, hz, ⟨ha, ws, hr, rfl⟩ | ⟨-, h⟩⟩ := watch_ok h rfl rfl
   · obtain ⟨r1, r2, r3⟩ := register_keeps hs ho hn hz hr
-    have hg : (s.recordAt (objectOf s c.process hd).slot.toNat).stage = 0 := by
-      rw [Record.stage, ha]
+    have hi := (record_shaped hw ho).1
+    have hg := stage_alive ha
     have hg' : ({ s.recordAt (objectOf s c.process hd).slot.toNat with watches := ws } :
-        Record).stage = 0 := by rw [Record.stage]; simp only [ha]
+        Record).stage = 0 := stage_alive ha
     refine keeps_step (f := ({ · with watches := ws })) hs ho (.refl hb)
       (.refl ⟨hb.wellFormed, hb.holds, hb.root⟩) (fun _ => ⟨rfl, rfl, rfl, rfl⟩) ?_ r1
       (fun _ => ⟨r2, r3⟩) (fun _ => ha) (fun _ => ha) ⟨by omega, by rw [hg']; decide⟩
       (fun e => absurd ha e) fun hp => ?_
     · have := hs.2.1 _ (occupied_lt ho) ho
       simpa only [Record.matched, ha, beq_self_eq_true, Bool.true_or, Bool.and_true] using this
-    · refine ⟨Fades.refl _, Fades.refl _, synced_record (synced_of_holds hs hp) fun x hx => ?_,
+    · refine ⟨Fades.refl _, Fades.refl _, synced_processes (synced_of_holds hs hp)
+        fun x p _ _ _ e => (congrArg Record.state (recordAt_modifyRecord hi _ _)).trans ?_,
         fun _ => id, fun _ e => absurd ha e, swept_early ?_⟩
-      · obtain ⟨p, hp, e⟩ := (Option.any_eq_true _ _).1 ((synced_of_holds hs hp).alive x hx)
-        refine (Option.any_eq_true _ _).2 ⟨p, hp, ?_⟩
-        simp only [State.alive, Bool.and_eq_true, beq_iff_eq] at e ⊢
-        refine ⟨e.1, ?_⟩
-        rw [recordAt_modifyRecord (Nat.lt_of_lt_of_eq (occupied_lt ho) hw.1.1.symm)]
-        split
+      · split
         · exact ha
-        · exact e.2
-      · rw [recordAt_modifyRecord (Nat.lt_of_lt_of_eq (occupied_lt ho) hw.1.1.symm),
-          ite_eq_left rfl, hg']
-        decide
-  · obtain ⟨d, -, -, -, -, hh, -, -, hv, ha⟩ := running_thread hw hs.2.2.2.2.2.2.2.2.2.2.1 hp.1
+        · exact e
+      · rw [recordAt_modifyRecord hi, ite_eq_left rfl, hg']; decide
+  · obtain ⟨d, -, -, -, -, -, -, -, hv, ha⟩ := running_thread hw hs.2.2.2.2.2.2.2.2.2.2.1 hp.1
     have ho := (processRef_of_live hv).2.2
-    have hg : (s.recordAt c.process.slot.toNat).stage = 0 := by rw [Record.stage, ha]
-    have hm : s.modifyRecord c.process.slot.toNat id = s := by
-      rw [State.modifyRecord, List.modify_id]
+    have hg := stage_alive ha
+    have hm : s.modifyRecord c.process.slot.toNat id = s := by simp [State.modifyRecord]
     have n := inner_signal hb h
     refine keeps_step (s1 := s) (f := id) hs ho (.refl hb) (by rw [hm]; exact n)
       (fun _ => ⟨rfl, rfl, rfl, rfl⟩) (hs.2.1 _ (occupied_lt ho) ho)
-      (hw.2.1 _ (mem_records.2 ⟨_, Nat.lt_of_lt_of_eq (occupied_lt ho) hw.1.1.symm, rfl⟩))
-      (fun e => absurd rfl e) id (fun _ => ha) ⟨by omega, by rw [id, hg]; decide⟩
-      (fun e => absurd ha e) fun hp => ?_
+      (record_shaped hw ho).2.2 (fun e => absurd rfl e) id (fun _ => ha)
+      ⟨by omega, by rw [id, hg]; decide⟩ (fun e => absurd ha e) fun hp => ?_
     have S := synced_of_holds hs hp
     obtain ⟨s2, l, h', S', E, -⟩ := signal_synced S ((liveNotification_eq_named _).trans hn) hz
     obtain rfl := Except.ok.inj (h.symm.trans h')
     rw [hm]
     refine ⟨Fades.refl _, Ends.fades S S' E n, S', fun q e => by rw [E.queues, e]; rfl,
       fun _ e => absurd ha e, swept_early ?_⟩
-    rw [(Ends.reads E).2.2.2.2.2.1, hg]
-    decide
+    rw [(Ends.reads E).2.2.2.2.2.1, hg]; decide
 
 /-! ## Phase 0 and the death notifications -/
 
@@ -322,21 +303,16 @@ theorem leave_synced (hs : s.Holds) (hp : s.PartsHold) (ho : s.occupied .process
   have f2 : s2.table = s.table ∧ s2.homes = s.homes :=
     ⟨(congrArg State.table R.frame :).trans f1.1, (congrArg State.homes R.frame :).trans f1.2⟩
   have hw2 : s2.waits = s1.waits := (congrArg State.waits R.frame :)
-  have S3 : Synced (s2.modifyRecord i (·.leave c)) := synced_record S2 fun x hx => by
-    obtain ⟨p, hp, e⟩ := (Option.any_eq_true _ _).1 (S2.alive x hx)
-    refine (Option.any_eq_true _ _).2 ⟨p, hp, ?_⟩
-    simp only [State.alive, Bool.and_eq_true] at e ⊢
-    refine ⟨e.1, ?_⟩
-    rw [recordAt_modifyRecord_ne]
-    · exact e.2
-    · rintro rfl
-      have hx' : s.homeAt x = some (s.processRef p.slot.toNat) := by
-        rw [← (reads_of_table f2.1).2.1, (processRef_of_live e.1).1, ← hp]
-        simp only [State.homeAt, f2.2]
-      obtain rfl := Option.some.inj ((home_unique hw hq hx').2.2.1.symm.trans ht)
-      exact hx (hw2 ▸ H.idle.1)
+  have S3 : Synced (s2.modifyRecord i (·.leave c)) := synced_processes S2 fun x p hx hp hv e => by
+    refine (congrArg Record.state (recordAt_modifyRecord_ne (s := s2) (i := i) ?_ _)).trans e
+    rintro rfl
+    have hx' : s.homeAt x = some (s.processRef p.slot.toNat) := by
+      rw [← (reads_of_table f2.1).2.1, (processRef_of_live hv).1, ← hp]
+      simp only [State.homeAt, f2.2]
+    obtain rfl := Option.some.inj ((home_unique hw hq hx').2.2.1.symm.trans ht)
+    exact hx (hw2 ▸ H.idle.1)
   obtain ⟨s', l, h3, S', E, hl⟩ := notify_synced (s.recordAt i).watches S3 fun r hr => by
-    have := hw.2.1 _ (mem_records.2 ⟨i, Nat.lt_of_lt_of_eq (occupied_lt ho) hw.1.1.symm, rfl⟩)
+    have := (record_shaped hw ho).2.2
     simp only [State.recordShaped, Bool.and_eq_true] at this
     have := List.all_eq_true.1 this.1.1.2 _ hr
     simp only [Option.all_some, State.registrationShaped, Bool.and_eq_true, bne_iff_ne] at this
@@ -359,26 +335,24 @@ theorem leave_holds (hs : s.Holds) (hq : s.Quiet) (ho : s.occupied .process i = 
   have n1 : Inner s s1 := by
     have h1 := h1
     unfold State.endWait at h1
-    split at h1
-    · exact inner_calls hb hw.1.2.2.2.2.2.2.1 (.inl h1)
-    · exact inner_calls hb hw.1.2.2.2.2.2.2.1 (.inl h1)
-    all_goals exact inner_waits hb (.inl ⟨t, h1⟩)
+    split at h1 <;> first
+      | exact inner_calls hb hw.1.2.2.2.2.2.2.1 (.inl h1)
+      | exact inner_waits hb (.inl ⟨t, h1⟩)
   have R := removed_of_ok n1.booked h2
   have b2 := R.booked
   have n3 := inner_notify _ (s := s2.modifyRecord i (·.leave c))
     ⟨b2.wellFormed, b2.holds, b2.root⟩ h3
-  have hg : (s.recordAt i).stage = 0 := by rw [Record.stage, ha]
+  have hg := stage_alive ha
   have space : (s.spaceAt i).head.inFlight = false ∧ (s.spaceAt i).untaken = 0 := by
     simp only [State.spaceAt, List.getD_eq_getElem?_getD]
     cases hx : s.spaces[i]? with
     | none => exact ⟨rfl, rfl⟩
     | some x => exact hq.2 x (List.mem_of_getElem? hx)
-  have hm := mem_records.2 ⟨i, Nat.lt_of_lt_of_eq (occupied_lt ho) hw.1.1.symm, rfl⟩
   refine keeps_step (f := (·.leave c)) hs ho (n1.trans (inner_removed R)) n3
     (fun _ => ⟨rfl, rfl, rfl, rfl⟩) (by cases c <;> rfl) ?_ (fun _ => ⟨List.nodup_nil, nofun⟩)
     nofun (fun e => absurd e hr) ⟨by omega, show 1 < 8 by decide⟩ (fun _ => ⟨space.2, space.1⟩)
     fun hp => ?_
-  · have := hw.2.1 _ hm
+  · have := (record_shaped hw ho).2.2
     simp only [State.recordShaped, Bool.and_eq_true] at this ⊢
     exact ⟨⟨⟨rfl, rfl⟩, rfl⟩, this.2⟩
   · have S := synced_of_holds hs hp
@@ -414,18 +388,15 @@ theorem leave_holds (hs : s.Holds) (hq : s.Quiet) (ho : s.occupied .process i = 
         (K.run.trans ((R.run u).trans (ite_eq_left ⟨rfl, ?_⟩))) ?_
       · refine Bool.eq_false_iff.2 fun e => ?_
         have e : s2.isCurrent u = true := n3.current u e
-        unfold State.isCurrent at e
-        rw [R.dispatch] at e
-        split at e
-        · cases e
-        · rename_i hn; exact hn e
+        rw [State.isCurrent, R.dispatch] at e
+        split at e <;> first | exact ‹¬ _› e | cases e
       · exact Nat.lt_of_lt_of_eq (home_unique hw hs.2.2.2.2.2.2.2.2.2.2.1 hu).1
           (n1.length.trans hw.1.2.2.2.2.2.2.1).symm
     · rw [(Ends.reads L.signals).2.2.2.2.2.1, recordAt_modifyRecord, ite_eq_left rfl]
       · exact Nat.le_refl 1
       · rw [show s2.processes = s.processes from (congrArg State.processes R.frame :).trans
           (congrArg State.processes n1.frame :)]
-        exact Nat.lt_of_lt_of_eq (occupied_lt ho) hw.1.1.symm
+        exact (record_shaped hw ho).1
 
 /-- What `exit` and `fault` do: nothing, or the end of the process, alive and not the root. -/
 theorem endSelf_ok {p : ObjectRef} {x : Step} (h : s.endSelf p c now false = .ok (s', x)) :
@@ -434,13 +405,11 @@ theorem endSelf_ok {p : ObjectRef} {x : Step} (h : s.endSelf p c now false = .ok
   unfold State.endSelf at h
   split at h
   · exact .inl (Prod.mk.inj (Except.ok.inj h)).1.symm
-  · rename_i hr
-    split at h
-    · rename_i ha
-      cases h1 : s.leave p.slot.toNat c now false with
-      | error e => rw [h1] at h; cases h
-      | ok a => rw [h1] at h; cases h; exact .inr ⟨Bool.eq_false_iff.2 hr, ha, rfl⟩
-    · exact .inl (Prod.mk.inj (Except.ok.inj h)).1.symm
+  split at h
+  · obtain ⟨_, h1, h⟩ := ipc_map_ok.1 h
+    cases h
+    exact .inr ⟨Bool.eq_false_iff.2 ‹_›, ‹_›, h1⟩
+  · exact .inl (Prod.mk.inj (Except.ok.inj h)).1.symm
 
 /-- **`exit` and `fault` keep the invariants.** -/
 theorem self_holds (hs : s.Holds) (h : State.StepBy .exit s s' ∨ State.StepBy .fault s s') :
