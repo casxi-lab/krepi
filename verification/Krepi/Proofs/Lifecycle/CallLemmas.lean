@@ -2,7 +2,6 @@ module
 
 public import Krepi.Proofs.Lifecycle.LedgerLemmas
 public import Krepi.Proofs.Lifecycle.LinkLemmas
-import Krepi.Proofs.Ipc.CallFrameLemmas
 import Krepi.Proofs.Ipc.ComposedLemmas
 import Krepi.Proofs.Ipc.EndDeliveredLemmas
 import Krepi.Proofs.Ipc.EndQueuedLemmas
@@ -15,7 +14,6 @@ import Krepi.Proofs.Ipc.QueueLemmas
 import Krepi.Proofs.Ipc.StepFrameLemmas
 import Krepi.Proofs.Waits.WaitAlignLemmas
 import Krepi.Proofs.Waits.WaitEndLemmas
-import Krepi.Proofs.Waits.WaitStateLemmas
 import Krepi.Proofs.Waits.WaitStepLemmas
 import Mathlib.Util.CountHeartbeats
 

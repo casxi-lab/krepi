@@ -444,10 +444,6 @@ private theorem occupied_of_source (h : Synced s)
   unfold State.occupied State.ownerAt
   cases hs : s.table.slot? .thread t <;> rw [hs] at ha <;> exact ha
 
-private theorem resolve_of_table {u u' : BudgetLedger.State} (h : u.table = u'.table)
-    (r : ObjectRef) : u.resolve r = u'.resolve r := by
-  simp only [BudgetLedger.State.resolve, h]
-
 private theorem fold_succeeds {F : BudgetLedger.State → Nat →
       Except BudgetLedger.Error BudgetLedger.State} {T : ObjectTable} {L : List Nat}
     (hF : ∀ u j, u.table = T → j ∈ L → ∃ u', F u j = .ok u' ∧ u'.table = T)
