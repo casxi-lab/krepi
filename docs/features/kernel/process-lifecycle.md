@@ -207,7 +207,7 @@ creations, in which the children are destroyed.
 ## References
 
 The [requirements](../../domains/objects-capabilities/lifecycle/requirements.md)
-of the component.
+of the component and the [porting record](../../porting/lifecycle.md).
 
 ## Implementation
 
