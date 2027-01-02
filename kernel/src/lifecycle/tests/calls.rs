@@ -8,6 +8,7 @@
 use super::*;
 use crate::dispatch::Event;
 use crate::scheduler;
+use crate::waits::{self, WaitKind};
 
 /// A time that does not come.
 const NEVER: u64 = u64::MAX;
@@ -359,6 +360,45 @@ fn a_kill_stops_between_two_steps() {
             refuses(&mut world, q, &[(KILL, &[control], INVALID_HANDLE)]);
             assert_eq!(completes(&mut world, root, KILL, &[handle(6)]).0, [0; 6]);
         }
+    }
+}
+
+/// The root kills P, which sleeps, in the transition at the deadline of that sleep, and one tick
+/// before. At the deadline the sleep ends first, with its result, and the kill takes a ready
+/// thread; before it the kill ends the sleep, without one. Nothing else tells the two apart: the
+/// deadlines have A alone, which sleeps for a tick longer, and the run queue B. No result comes
+/// later, when that time has passed and when P is dead.
+#[test]
+fn a_sleep_that_ends_at_the_time_of_a_kill_ends_before_it() {
+    const DEADLINE: u64 = 253;
+    for (now, result) in [(DEADLINE, 0), (DEADLINE - 1, DEADLINE)] {
+        let (mut world, [a, p, b]) = World::new::<3>();
+        let (root, slot) = (world.root, world.root.thread.slot);
+        for (who, deadline) in [(a, DEADLINE + 1), (p, DEADLINE)] {
+            world.starts(who, SLEEP, &[deadline]);
+        }
+        // What P waits for, the first deadline, the ready threads and the registers of P.
+        let left = |world: &World| {
+            let (waits, copies) = (&world.fixture.root.calls.waits, &*world.fixture.waits);
+            let first = waits::first_deadline(waits, copies);
+            let first = first.map(|first| (first.thread, first.deadline));
+            let kind = waits.waiting(copies, p.thread).kind;
+            (kind, first, world.ready(), world.registers(p))
+        };
+        let (none, written) = (WaitKind::None, [result, 0, 0, 0, 0, 0]);
+        world.run(root);
+        world.now = now;
+        assert_eq!(world.svc(slot, KILL, &[handle(4)]), Some(slot));
+        let (first, ready) = (Some((a.thread, DEADLINE + 1)), [b.thread.slot].to_vec());
+        assert_eq!(left(&world), (none, first, ready, written), "{now}");
+        assert_eq!(world.phase(p.process), Phase::Devices);
+        world.now = DEADLINE + 1;
+        assert_eq!(world.returns(), Some(slot));
+        let ready = [b, a].map(|who| who.thread.slot).to_vec();
+        assert_eq!(left(&world), (none, None, ready.clone(), written), "{now}");
+        assert_eq!(completes(&mut world, root, KILL, &[handle(4)]).0, [0; 6]);
+        assert_eq!(left(&world), (none, None, ready, written), "{now}");
+        assert_eq!(queried(&mut world, root, handle(4)), [[2, 2, 0, 0], [0; 4]]);
     }
 }
 
