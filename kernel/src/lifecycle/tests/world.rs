@@ -485,6 +485,7 @@ impl World {
             FramePlan::Zero { frame } => (frame, 0),
             FramePlan::Copy { frame, .. } => (frame, 1),
         };
+        assert_eq!(frame % 0x1000, 0, "{frame:#x}");
         let frame = (frame - self.fixture.root.pool.range().0) / 0x1000;
         self.frames[frame as usize] = byte;
     }
@@ -498,6 +499,7 @@ impl World {
             let given = self.acknowledge(target).expect("a plan in flight");
             assert!(self.held.is_some() || given == Step::Again, "{given:?}");
             plans += 1;
+            assert!(plans <= 64, "a step with too many plans");
         }
         plans
     }
@@ -506,6 +508,7 @@ impl World {
     /// its end.
     pub(super) fn step(&mut self, who: Party, process: u64, target: ObjectRef) -> Step {
         let given = self.kill(who, process).expect("a step");
+        assert!(!matches!(given, Step::Failed(_)), "{given:?}");
         let plans = self.follows(target);
         for slot in 0..RECORD[0] {
             self.chain(slot);
@@ -547,6 +550,7 @@ impl World {
         let (children, mut back) = (walk(first, 3), walk(last, 2));
         back.reverse();
         assert_eq!(children, back);
+        assert!(children.len() < RECORD[0] as usize, "a ring");
         children
     }
 

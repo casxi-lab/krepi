@@ -117,6 +117,7 @@ fn sixty_four_frames_take_one_step_and_65_two() {
         let (own, target) = (handle(slot), p.process);
         until(&mut world, (root, own), [p; 2], Phase::Tables(false));
         world.fixture.crowd(target.slot, 32);
+        world.frames.fill(7);
         let given = world.kill(root, own);
         assert!(matches!(given, Ok(Step::Reset(plan, _)) if plan.zero_tables == 32));
         world.follows(target);
@@ -126,20 +127,37 @@ fn sixty_four_frames_take_one_step_and_65_two() {
         };
         let plans: Result<Vec<_>, _> = (0..9).map_while(step).collect();
         assert_eq!(plans.as_deref(), Ok(expected), "{committed} {loaded}");
+        let zeroed = world.frames.iter().filter(|byte| **byte == 0).count();
+        assert_eq!(zeroed, expected.iter().sum());
         assert_eq!(world.fixture.state().regions[target.slot as usize], None);
         world.removes(own);
         assert_eq!(world.fixture.root.pool.free(), 128);
     }
 }
 
+/// 6a gives no plan while the CPU has the address space of the process loaded. No operation leaves
+/// the thread of a dying process current, so the test writes the state of P into its record.
+#[test]
+fn a_loaded_address_space_keeps_its_asid() {
+    let (mut world, [p]) = World::new::<1>();
+    world.run(p);
+    let (records, slot) = (&mut world.fixture.root.slots.records, p.process.slot);
+    set_dying(records, slot);
+    records::set_phase(records, slot, Phase::Asid(false));
+    assert_eq!(world.destroy(p.process), Err(E::InvalidState));
+    world.run(world.root);
+    assert!(matches!(world.destroy(p.process), Ok(Step::Release(_))));
+}
+
 /// While a plan is in flight no step is made, and without one nothing is acknowledged, in
-/// every state of P and of W below it. The reference of P is stale after the reap, and that
-/// of a thread is of another pool.
+/// every state of P and of W below it. The thread of P, in the slot 1, keeps its saved context.
+/// The reference of P is stale after the reap, and that of a thread is of another pool.
 #[test]
 fn an_acknowledgement_needs_a_plan_and_a_step_none() {
     let (mut world, [p, _]) = nested();
     let (root, own, target, mut plans) = (world.root, handle(2), p.process, 0);
     let refused = Err(E::InvalidState);
+    let saved = world.fixture.state().contexts;
     let mut dead = |_: &u32| {
         assert_eq!(world.acknowledge(target), refused);
         let given = world.kill(root, own);
@@ -152,6 +170,7 @@ fn an_acknowledgement_needs_a_plan_and_a_step_none() {
         given == Ok(Step::Done)
     };
     (0..100).find(&mut dead).expect("an end");
+    assert_eq!(world.fixture.state().contexts[1], saved[1]);
     // The two of each process and those of the frames.
     assert_eq!(plans, 2 + 2 + 5);
     assert_eq!(
