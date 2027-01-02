@@ -369,6 +369,8 @@ fn the_build_command_names_the_images() {
             "budget-schedule",
             "--example",
             "process-faults",
+            "--example",
+            "process-end",
             "--message-format=json-render-diagnostics",
         ]
     );
@@ -1670,7 +1672,8 @@ fn the_cases_name_their_symbols_images_and_outcome() {
             "context-switch",
             "context-validate",
             "budget-schedule",
-            "process-faults"
+            "process-faults",
+            "process-end"
         ]
     );
     let all = |outcomes: &[Outcome]| suite_outcome(outcomes);

@@ -194,12 +194,14 @@ are to replay it:
 - `execution-waits-1`: the run queues, to the scheduler, and the address space,
   to the address-space component.
 - `execution-waits-4`: that the killed thread leaves the scheduling and never
-  runs again, to the scheduler and the lifecycle component, whose tests
-  `calls.rs` and `random.rs` check it without the vector.
+  runs again, to the scheduler and the lifecycle component, whose vectors
+  `objects-lifecycle-3` and `objects-lifecycle-6` and whose tests `leaving.rs`,
+  `calls.rs` and `random.rs` check it.
 - `execution-waits-5`: the reclamation of the address space, with the
   invalidation of the TLB and its retry, to the address-space and lifecycle
-  components. `calls.rs` checks the order of the plans without the vector; an
-  invalidation does not fail, so nothing is tried again.
+  components. The vector `execution-lifecycle-4` and the tests `calls.rs` and
+  `memory.rs` check the order of the plans; an invalidation does not fail, so
+  nothing is tried again.
 - `abi-notification-cancellation-3`: the query and the cancellation of a wait,
   to no component, since neither operation exists.
 - `abi-waits-4`: the join with its exit value, to the lifecycle component of a
@@ -328,8 +330,10 @@ joins together.
   name: the cases `dispatch`, a sleep, and `budget-schedule`, a sleep, a wait that
   times out, one that a signal ends and one on a wait set, and `process-faults`,
   a wait for the end of a process, of `cargo xtask qemu-boot`, in CI.
-- Still to be shown from EL0: the cancellation of a wait, by a forced kill, the
-  closure of a notification, by the end of its owner (planned); and the
+- The cancellation of a wait and of a sleep, by a forced kill: the case
+  `process-end`, in CI.
+- Still to be shown from EL0: the closure of a notification on which a thread
+  waits, by the end of its owner (planned); and the
   capacity beyond the limit of notifications, which the case `creation` shows.
 
 ## Not carried over

@@ -1,7 +1,7 @@
 ---
 id: krepi.kernel.process-lifecycle
 title: Process lifecycle
-status: partial
+status: implemented
 modules:
   - kernel/src/lifecycle.rs
   - kernel/src/lifecycle/destruction.rs
@@ -36,6 +36,7 @@ tests:
   - kernel/src/lifecycle/tests/random.rs
   - kernel/src/lifecycle/tests/reaping.rs
   - kernel/src/lifecycle/tests/refusals.rs
+  - kernel/src/lifecycle/tests/results.rs
   - kernel/src/lifecycle/tests/world.rs
   - kernel/src/creation/tests/checks.rs
 suites:
@@ -59,8 +60,7 @@ with a new process, the question whether a process is alive, and the entries
 that make a process dying by its exit, a fault or a kill, destroy it in steps,
 reap it, query it and register a notification for its death. A program reaches
 them by five operations; a user fault and a context that the kernel refuses end
-their process alone. The status is `partial`: no test image destroys a process
-with objects or children, and the vectors are not replayed yet (planned).
+their process alone.
 
 The records are kernel state in EL1, one for each process slot, in the
 [kernel root](root.md).
@@ -249,7 +249,8 @@ each fault-injection point and the items of each write set. `calls.rs` makes the
 operations, the user faults and the refused contexts through the dispatch, with a
 double that executes the plans and records their order. `random.rs` compares
 random trees of processes, in which each holder exits, faults, kills and reaps,
-with a model of its own after every step.
+with a model of its own after every step. `results.rs` replays the 244 lines of
+the prototype's vectors, whose results are compared with the specification.
 
 On QEMU virt the case `process-faults` ends one child after another: by ten of
 the eleven faults of the
@@ -259,10 +260,27 @@ root gets the death notification, reads the state and the fault record, kills th
 child until it is dead and reaps it, while another child runs on and a word of
 the kernel stays what it was; in the end the processes, threads, pages,
 capabilities and ASIDs in use are those of the start. Each operation is refused
-once as well. A child then kills the root, which halts the system. Host tests
-alone cover the fault of the stack pointer, which QEMU does not check, a child
-with objects or children of its own, and an interrupt between the steps of a
-kill. No board run covers the feature. The statements of the
+once as well. A child then kills the root, which halts the system.
+
+The case `process-end` guards what its children see and leave when they have
+objects of their own ([testing](../../conventions/testing.md#entry-points)). The
+exit codes reach a query unchanged, before and after the kill, and a death signals
+its notification once, also when that is a source of a wait set or is registered
+late, and gives nothing to one that has the slot of a released one. Another child
+kills a process in a busy loop, a receive, a served call, a wait and a sleep, and
+one with two levels of children. A timer interrupt and other threads come between
+the steps of each kill, and the process does not run again: a word that it changes
+stays until it is zeroed, and its threads do not enter the kernel. Its wait ends
+without a result, and its creator can give its whole budget again after the reap. A
+call queued at a process that exited ends with `PEER_CLOSED` at the kill of that
+process. After each round the processes, threads, endpoints, notifications, pages,
+capabilities and ASIDs in use are those from before, and a new process in the same
+slots finds its memory new. The exit of the root halts the system.
+
+Host tests alone cover the fault of the stack pointer, which QEMU does not check, a
+kill of a thread that waits on a wait set or is paused, the end of a wait on a
+notification of the process, and a full set of registrations. No board run covers
+the feature. The statements of the
 [specification](../../domains/objects-capabilities/lifecycle/specification.md)
 are proved; that the code refines it is not: the target `lifecycle` is planned.
 

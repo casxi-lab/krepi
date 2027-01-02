@@ -4545,9 +4545,9 @@ code, the replay runs the specification, and both answer the vectors that
 the legacy tree froze
 ([independent evidence](conventions/testing.md#independent-evidence)). The
 contracts of the device-tree, page-tables, objects, context, budget-ledger,
-capabilities, ipc, waits and vm components name their vector files and their
-replay modules, and those of the address-space, dispatch, creation and
-lifecycle components name their vector files and no replay yet.
+capabilities, ipc, waits, vm, dispatch, creation and lifecycle components name
+their vector files and their replay modules, and that of the address-space
+component names its vector file and no replay yet.
 
 ### Contract block
 

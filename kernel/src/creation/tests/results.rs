@@ -1,48 +1,22 @@
-//! The frozen vectors of the component that its entries reach, of
-//! `verification/vectors/objects-capabilities/creation.vectors`. Each input is
-//! read in the vector notation of the specification, its steps are made on its
-//! fixture, and the output is compared with the expected output of the line. When
-//! `KREPI_VECTOR_RESULTS` names a directory, the outputs are written to
-//! `objects-capabilities/creation.results` below it.
+//! The frozen vectors of the component, `creation.vectors` below
+//! `verification/vectors/objects-capabilities/`. Each input is read in the vector notation
+//! of the specification, its steps are made on its fixture, and the output is compared with
+//! the expected output of the line. The fixtures, the values and the outputs that the
+//! vectors of the module `lifecycle` have as well are shared with them, and so is the walk
+//! through a vector file, which writes the outputs to a result file.
 //!
 //! Feature: krepi.kernel.creation
 //! Feature: krepi.kernel.root
 //!
-//! 153 of the 170 lines of the file are here; the 17 others, which need the end of a
-//! process, follow (planned). Until every line is replayed, the contract names no
-//! replay, and nothing compares the results.
+//! All 170 lines of the file are here. The kill and the reap of a process are the entries of
+//! the module `lifecycle`, called without a dispatch, with every plan executed.
 
 use super::commit::Call;
 use super::*;
 use crate::capabilities::Rights;
-use crate::ipc::{self, Party, Returned};
-use crate::waits::Outcome;
-use std::string::ToString;
-
-/// The vector file of the component, below the repository root.
-const VECTORS: &str = "verification/vectors/objects-capabilities/creation.vectors";
-
-/// The cases that the entries give, by their vector, from the first to the last,
-/// in the order of the file.
-const CASES: [(&str, usize, usize); 17] = [
-    ("endpoints-admission-1", 1, 7),
-    ("endpoints-admission-2", 1, 5),
-    ("endpoints-admission-3", 1, 34),
-    ("endpoints-admission-4", 1, 6),
-    ("endpoints-admission-6", 3, 7),
-    ("endpoints-lifetime-1", 1, 11),
-    ("endpoints-lifetime-2", 1, 5),
-    ("notifications-admission-1", 1, 6),
-    ("notifications-admission-2", 1, 1),
-    ("notifications-admission-3", 1, 33),
-    ("notifications-admission-4", 1, 6),
-    ("notifications-admission-6", 1, 4),
-    ("notifications-lifetime-1", 1, 11),
-    ("notifications-lifetime-2", 1, 3),
-    ("as-12", 1, 4),
-    ("as-16", 1, 8),
-    ("cx-12", 1, 4),
-];
+use crate::ipc::{self, Returned};
+use crate::lifecycle::tests::world::{World, object};
+use crate::waits::{Outcome, Party};
 
 /// The steps that make the fixture `child` from `start`: the boot of the root and the
 /// creation of P with its thread S.
@@ -54,9 +28,6 @@ const CHILD: [&str; 5] = [
     "spawn_commit(0@1,0x4020000000,0x101,0,20,10)",
 ];
 
-/// The result file below the directory of `KREPI_VECTOR_RESULTS`.
-const RESULTS: &str = "objects-capabilities/creation.results";
-
 /// The segments of the root of the notation: a page of instructions, and three
 /// pages for writing after it with the bytes of one.
 const SEGMENTS_OF_START: [[u64; 5]; 2] = [
@@ -66,13 +37,15 @@ const SEGMENTS_OF_START: [[u64; 5]; 2] = [
 
 /// The state of a case.
 struct Replay {
-    fixture: Fixture,
+    world: World,
 }
 
-/// The fixture `start`: the state before the boot, with the budgets, the
-/// limits, the bundle of 9 pages and the time that the notation fixes.
-fn start() -> Fixture {
-    let mut fixture = Fixture::new();
+/// The fixture `start`, on the tables of the record: the state before the boot, with the
+/// budgets, the limits, the bundle of 9 pages and the time that the notation fixes, and
+/// with segments of as many tables as a set has.
+pub(crate) fn start(record: [u32; 12]) -> Fixture {
+    let capacities = capacities_of(record, KERNEL_TABLES as u64);
+    let mut fixture = Fixture::sized(record, VM_PART, capacities);
     let parameters = Parameters {
         replenish_period: 100,
         control_cap: 20,
@@ -97,13 +70,14 @@ fn start() -> Fixture {
 
 /// Gives the root a page pool of `pages` frames, each free.
 fn set_free(fixture: &mut Fixture, pages: u32) {
-    let words = std::vec![0; 4 * pages as usize + 2 * 4].leak();
-    fixture.root.pool = vm::Pool::new(FRAMES, pages, words, 4);
+    let processes = fixture.segments.len() as u32;
+    let words = std::vec![0; (4 * pages + 2 * processes) as usize].leak();
+    fixture.root.pool = vm::Pool::new(FRAMES, pages, words, processes);
 }
 
 /// An argument: a number, in decimal or in hexadecimal after `0x`; a handle,
 /// `<slot>@<generation>`; or rights, whose names are joined by `+`.
-fn value(text: &str) -> Option<u64> {
+pub(crate) fn value(text: &str) -> Option<u64> {
     if let Some((slot, generation)) = text.split_once('@') {
         return Some(value(generation)? << 16 | value(slot)?);
     }
@@ -129,6 +103,8 @@ fn value(text: &str) -> Option<u64> {
 /// The kind of the name, with its pool, of those that the cases name.
 fn kind(text: &str) -> Option<(ObjectKind, Pool)> {
     match text {
+        "process" => Some((ObjectKind::Process, Pool::Process)),
+        "thread" => Some((ObjectKind::Thread, Pool::Thread)),
         "endpoint" => Some((ObjectKind::Endpoint, Pool::Endpoint)),
         "notification" => Some((ObjectKind::Notification, Pool::Notification)),
         _ => None,
@@ -169,7 +145,7 @@ fn name(object: ObjectRef) -> Option<&'static str> {
 
 /// `ok`, with the handle after it when it is not 0, or the innermost name of the
 /// error.
-fn shown<E: core::fmt::Debug>(result: Result<u64, E>) -> String {
+pub(crate) fn shown<E: core::fmt::Debug>(result: Result<u64, E>) -> String {
     match result {
         Ok(0) => "ok".into(),
         Ok(handle) => format!("ok {}", handle_name(handle)),
@@ -182,14 +158,19 @@ fn shown<E: core::fmt::Debug>(result: Result<u64, E>) -> String {
 }
 
 /// The handle in the notation.
-fn handle_name(handle: u64) -> String {
+pub(crate) fn handle_name(handle: u64) -> String {
     format!("{}@{}", handle & 0xffff, handle >> 16)
 }
 
 impl Replay {
     /// The fixture of the name.
     fn of(fixture: &str) -> Option<Replay> {
-        let mut replay = Replay { fixture: start() };
+        let root = Party {
+            thread: THREAD,
+            process: ROOT,
+        };
+        let world = World::of(Box::new(start(RECORD)), root, 1000);
+        let mut replay = Replay { world };
         if fixture == "child" {
             for step in CHILD {
                 assert!(replay.step(step)?.starts_with("ok"), "{step}");
@@ -207,36 +188,48 @@ impl Replay {
             ("object" | "endpoint" | "notification" | "slot" | "count" | "usage" | "counts", _) => {
                 self.read(name, &arguments)
             }
-            ("context", [thread]) => self.context(reference(thread)?),
+            ("context", [thread]) => initial_context(&self.world.fixture, reference(thread)?),
             ("leave_alive", ["P"]) => {
-                states::set_dying(&mut self.fixture.root.slots.records, first(1).slot);
+                states::set_dying(&mut self.world.fixture.root.slots.records, first(1).slot);
                 Some("ok".into())
             }
             ("set_generations", [named, generation]) => {
-                let objects = &mut self.fixture.root.objects;
+                let objects = &mut self.world.fixture.root.objects;
                 objects.set_generations(kind(named)?.1, value(generation)?);
                 Some("ok".into())
             }
             ("set_free", [pages]) => {
-                set_free(&mut self.fixture, value(pages)? as u32);
+                set_free(&mut self.world.fixture, value(pages)? as u32);
                 Some("ok".into())
             }
             ("call", ["R", endpoint]) => self.call(value(endpoint)?),
+            ("kill", [process]) => {
+                let (root, process) = (self.world.root, value(process)?);
+                let target = object(&self.world.fixture, ROOT.slot, process & 0xffff);
+                self.world.kills(root, process, target);
+                Some("ok".into())
+            }
+            ("reap", [process]) => {
+                let reaped = self.world.reap(self.world.root, value(process)?);
+                Some(shown(reaped.map(|()| 0)))
+            }
             ("drain", [endpoint]) => {
-                let bound = self.fixture.bound(reference(endpoint)?)?;
+                let bound = self.world.fixture.bound(reference(endpoint)?)?;
                 Some(format!("drained bound={}", self::name(bound)?))
             }
             ("lookup", [handle, named, mask]) => {
-                let (tables, objects) =
-                    (&self.fixture.root.capabilities, &self.fixture.root.objects);
+                let (tables, objects) = (
+                    &self.world.fixture.root.capabilities,
+                    &self.world.fixture.root.objects,
+                );
                 let (handle, mask) = (Handle(value(handle)?), Rights(value(mask)? as u8));
                 let found = tables.lookup(objects, ROOT, handle, kind(named)?.0, mask);
                 Some(shown(found.map(|_| 0)))
             }
             ("boot_root", [""]) => {
-                let booted = self.fixture.boots();
+                let booted = self.world.fixture.boots();
                 if booted.is_ok() {
-                    self.fixture.complete();
+                    self.world.fixture.complete();
                 }
                 Some(shown(booted.map(|_| 0)))
             }
@@ -249,7 +242,7 @@ impl Replay {
 
     /// The output of a call of an operation by the root.
     fn operation(&mut self, name: &str, values: Vec<u64>) -> Option<String> {
-        let state = &mut self.fixture;
+        let state = &mut self.world.fixture;
         Some(match (name, &values[..]) {
             ("create_endpoint", &[create, thread, slot]) => {
                 let made = state.creates(Pool::Endpoint, [create, thread, slot]);
@@ -285,14 +278,14 @@ impl Replay {
     /// The outcome of `ipc::call` of the root with the words 0, whose endpoint is
     /// served when P is alive, when the call ends at once with `PeerClosed`.
     fn call(&mut self, endpoint: u64) -> Option<String> {
-        let state = &mut self.fixture;
+        let state = &mut self.world.fixture;
         let root = &mut state.root;
         let calls = &*root.calls;
-        let caller = Party {
+        let served = lifecycle::is_alive(&mut root.objects, &root.slots.records, first(1));
+        let caller = ipc::Party {
             thread: THREAD,
             process: ROOT,
         };
-        let served = lifecycle::is_alive(&mut root.objects, &root.slots.records, first(1));
         let called = ipc::call(
             &calls.ipc,
             state.copies,
@@ -320,7 +313,7 @@ impl Replay {
 
     /// The output of a read.
     fn read(&mut self, name: &str, arguments: &[&str]) -> Option<String> {
-        let state = self.fixture.state();
+        let state = self.world.fixture.state();
         let root = &state.slots[0][ROOT.slot as usize];
         let slot_of = |text: &str| text.parse::<usize>().ok();
         Some(match (name, arguments) {
@@ -338,12 +331,12 @@ impl Replay {
             }
             ("endpoint", ["0"]) => {
                 let endpoint = reference("E")?;
-                let quiet = self.fixture.root.calls.ipc.is_quiet(endpoint);
-                let bound = self::name(self.fixture.bound(endpoint)?)?;
+                let quiet = self.world.fixture.root.calls.ipc.is_quiet(endpoint);
+                let bound = self::name(self.world.fixture.bound(endpoint)?)?;
                 quiet.then(|| format!("bound={bound} queue=empty receiver=none"))?
             }
             ("notification", ["0"]) => {
-                let (calls, copies) = (&self.fixture.root.calls, &self.fixture.waits);
+                let (calls, copies) = (&self.world.fixture.root.calls, &self.world.fixture.waits);
                 let (word, queues) = calls.waits.notified(copies, reference("N")?);
                 let empty = queues.iter().all(Vec::is_empty);
                 empty.then(|| format!("word={word} waiters=empty direct=empty"))?
@@ -366,7 +359,7 @@ impl Replay {
                 (words[0] == 1).then(|| format!("object={object} rights={held}"))?
             }
             ("count", [object]) => {
-                let root = &self.fixture.root;
+                let root = &self.world.fixture.root;
                 let count = root.capabilities.count(&root.objects, reference(object)?);
                 format!("count={}", count.ok()?)
             }
@@ -381,17 +374,17 @@ impl Replay {
             _ => return None,
         })
     }
+}
 
-    /// The initial context of the live thread, when its context is one.
-    fn context(&mut self, thread: ObjectRef) -> Option<String> {
-        let root = &self.fixture.root;
-        let live = root.objects.resolve(thread, ObjectKind::Thread);
-        live.ok()?;
-        let context = &root.slots.contexts[thread.slot as usize];
-        let (entry, top) = (context.elr, context.sp);
-        let initial = registers(&Context::new(entry, top));
-        (registers(context) == initial).then(|| format!("Context::new({entry:#x},{top:#x})"))
-    }
+/// The initial context of the live thread, when its context is one.
+pub(crate) fn initial_context(fixture: &Fixture, thread: ObjectRef) -> Option<String> {
+    let root = &fixture.root;
+    let live = root.objects.resolve(thread, ObjectKind::Thread);
+    live.ok()?;
+    let context = &root.slots.contexts[thread.slot as usize];
+    let (entry, top) = (context.elr, context.sp);
+    let initial = registers(&Context::new(entry, top));
+    (registers(context) == initial).then(|| format!("Context::new({entry:#x},{top:#x})"))
 }
 
 /// The output of a case, or none for an input that the notation does not allow.
@@ -401,46 +394,55 @@ fn case(input: &str) -> Option<String> {
     let (fixture, rest) = input.strip_prefix("fixture=")?.split_once(" do=")?;
     let (steps, call) = rest.split_once(" call=")?;
     let mut replay = Replay::of(fixture)?;
-    let created = replay.fixture.state();
-    let mut before = (replay.fixture.state(), replay.fixture.records());
+    let created = replay.world.fixture.state();
+    let mut before = (replay.world.fixture.state(), replay.world.fixture.records());
     for step in steps.split(';').filter(|step| *step != "-") {
-        before = (replay.fixture.state(), replay.fixture.records());
+        before = (replay.world.fixture.state(), replay.world.fixture.records());
         replay.step(step)?;
     }
     let unchanged = match call {
-        "unchanged()" => (replay.fixture.state(), replay.fixture.records()) == before,
-        "unchanged(S)" => replay.fixture.state().slots[1][0] == created.slots[1][0],
+        "unchanged()" => (replay.world.fixture.state(), replay.world.fixture.records()) == before,
+        "unchanged(S)" => replay.world.fixture.state().slots[1][0] == created.slots[1][0],
         _ => return replay.step(call),
     };
     Some(if unchanged { "unchanged" } else { "changed" }.into())
 }
 
-/// Every named case is in the file, and gives its expected output.
-#[test]
-fn the_vectors_of_the_entries_give_their_expected_outputs() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let file = std::fs::read_to_string(root.join(VECTORS)).expect("the vector file");
-    let mut lines = file.lines().filter(|line| !line.starts_with('#'));
-    let mut results = String::new();
-    for (vector, first, last) in CASES {
-        for number in first..=last {
-            let id = format!("{vector}.{number}");
-            // The search goes on from the line before, so the order is that of the
-            // file.
-            let line = lines.find(|line| line.split('\t').next() == Some(&id));
-            let fields: Vec<&str> = line.expect("the case").split('\t').collect();
-            let &[_, input, expected] = &fields[..] else {
-                panic!("the form of {id}");
-            };
-            let output = case(input).unwrap_or_else(|| "malformed".to_string());
-            assert_eq!(output, expected, "{id}");
-            results.push_str(&format!("{id}\t{output}\n"));
+/// Compares the output of each case of the vector file `<name>.vectors`, which has `lines`
+/// of them, with the expected one; the case gets its id and its input. When
+/// `KREPI_VECTOR_RESULTS` names a directory, the outputs are written to `<name>.results`
+/// below it, in the order of the file.
+pub(crate) fn replays(
+    name: &str,
+    lines: usize,
+    mut case: impl FnMut(&str, &str) -> Option<String>,
+) {
+    let vectors = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../verification/vectors");
+    let file = std::fs::read_to_string(vectors.join(format!("{name}.vectors")));
+    let file = file.expect("the vector file");
+    let (mut results, mut failed) = (String::new(), Vec::new());
+    for line in file.lines().filter(|line| !line.starts_with('#')) {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let &[id, input, expected] = &fields[..] else {
+            panic!("the form of {line}");
+        };
+        let output = case(id, input).unwrap_or_else(|| "malformed".into());
+        if output != expected {
+            failed.push(format!("{id}: {output}, and not {expected}"));
         }
+        results.push_str(&format!("{id}\t{output}\n"));
     }
-    assert_eq!(results.lines().count(), 153);
+    assert!(failed.is_empty(), "{failed:#?}");
+    assert_eq!(results.lines().count(), lines);
     if let Some(directory) = std::env::var_os("KREPI_VECTOR_RESULTS") {
-        let path = std::path::Path::new(&directory).join(RESULTS);
+        let path = std::path::Path::new(&directory).join(format!("{name}.results"));
         std::fs::create_dir_all(path.parent().expect("a directory")).expect("the directory");
         std::fs::write(&path, results).expect("the result file");
     }
+}
+
+/// Every line of the file gives its expected output.
+#[test]
+fn the_vectors_of_the_entries_give_their_expected_outputs() {
+    replays("objects-capabilities/creation", 170, |_, input| case(input));
 }

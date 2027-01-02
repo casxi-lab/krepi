@@ -182,7 +182,7 @@ impl Fixture {
     }
 
     /// Calls `spawn_begin` with the five registers.
-    pub(super) fn begins(&mut self, call: [u64; 5]) -> Result<(), CreationError> {
+    pub(crate) fn begins(&mut self, call: [u64; 5]) -> Result<(), CreationError> {
         let [create, slots_and_masks, page_shares, object_shares, image] = call;
         let images = self.images();
         spawn_begin(

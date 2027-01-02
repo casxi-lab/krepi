@@ -76,9 +76,8 @@ describes what the component provides.
   0.1, with one of its four Cortex-A76 cores running and the default
   capacity record of the board.
 - **Host.** The host tests of the modules `dispatch` and `loader` of the core
-  run on the development host and in CI, with the frozen vectors, of which
-  those that call an operation of the lifecycle component are
-  planned, and with the tests that the
+  run on the development host and in CI, with the frozen vectors and with the
+  tests that the
   [contract](contract.md#testing-obligations) adds, each with the dispatch
   table and the capacity record that it passes, and with a double of the
   architecture crate that executes the results of a transition and its plans.
@@ -309,8 +308,8 @@ fatal path with `CASXI_HALTED`.
   tests of composition of the [contract](contract.md#testing-obligations),
   and the QEMU tests of user faults and of the end of the root of the
   [lifecycle contract](../../objects-capabilities/lifecycle/contract.md#testing-obligations),
-  which run through this composition: the case `process-faults` of the QEMU
-  boot suite.
+  which run through this composition: the cases `process-faults` and
+  `process-end` of the QEMU boot suite.
 
 ### DISP-R08
 

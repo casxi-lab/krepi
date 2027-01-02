@@ -1,5 +1,5 @@
-//! What the test images `el0-processes` and `process-faults` share: the record of an entry
-//! from EL0, the kernel sentinel and a software step of EL0.
+//! What the test images `el0-processes`, `process-faults` and `process-end` share: the record
+//! of an entry from EL0, and, for the first two, the kernel sentinel and a software step of EL0.
 //!
 //! Feature: krepi.kernel.user-execution
 

@@ -100,7 +100,7 @@ pub(super) const fn handle(slot: u64) -> u64 {
 }
 
 /// The object of the capability in the slot of the table of the process slot.
-pub(super) fn object(fixture: &Fixture, process: u32, slot: u64) -> ObjectRef {
+pub(crate) fn object(fixture: &Fixture, process: u32, slot: u64) -> ObjectRef {
     let entry = fixture.root.objects.entry(process, slot as u32);
     let words = entry.expect("a slot of the table").words;
     ObjectRef {
@@ -148,8 +148,8 @@ macro_rules! enter {
 }
 
 /// The state of the kernel and of its CPU.
-pub(super) struct World {
-    pub(super) fixture: Box<Fixture>,
+pub(crate) struct World {
+    pub(crate) fixture: Box<Fixture>,
     /// The copies of the dispatch.
     working: Box<Working>,
     /// The lower tables of each process slot, as the executed plans leave them.
@@ -164,7 +164,7 @@ pub(super) struct World {
     pub(super) now: u64,
     /// Whether the fault-injection point of the entries is armed.
     pub(super) armed: bool,
-    pub(super) root: Party,
+    pub(crate) root: Party,
 }
 
 impl World {
@@ -184,23 +184,30 @@ impl World {
         fixture.root.limits.image_stack_pages = 0;
         fixture.object(Pool::Thread, ObjectOwner::Kernel);
         let [process, thread] = [0, 1].map(|slot| object(&fixture, record[0] - 1, slot));
-        let empty = |_| -> Box<Memory> { Box::new([[0; ENTRIES]; _]) };
-        let mut world = World {
-            fixture,
-            working: Box::new(Working::empty()),
-            memory: (0..record[0]).map(empty).collect(),
-            frames: std::vec![0; VM_PART[2] as usize],
-            held: None,
-            ran: Vec::new(),
-            now: 250,
-            armed: false,
-            root: Party { thread, process },
-        };
+        let mut world = World::of(fixture, Party { thread, process }, 250);
         assert_eq!(world.returns(), Some(record[1] - 1));
         let (root, ticks) = (world.root, 20 / (N as u64 + 1));
         let child = |n| world.spawn(root, 2 * n as u64 + 2, [0, 1, 1, 4, 0, ticks, 0]);
         let children = core::array::from_fn(child);
         (world, children)
+    }
+
+    /// The state of the fixture, whose process slots have empty lower tables and whose frames
+    /// hold zeros, at the time. Nothing has been dispatched.
+    pub(crate) fn of(fixture: Box<Fixture>, root: Party, now: u64) -> World {
+        let empty = |_| -> Box<Memory> { Box::new([[0; ENTRIES]; _]) };
+        let (processes, frames) = (fixture.segments.len(), fixture.root.pool.snapshot().1[0]);
+        World {
+            fixture,
+            working: Box::new(Working::empty()),
+            memory: (0..processes).map(empty).collect(),
+            frames: std::vec![0; frames as usize],
+            held: None,
+            ran: Vec::new(),
+            now,
+            armed: false,
+            root,
+        }
     }
 
     /// A child of the process with a page of code, for the slot of its table and the next one.
@@ -500,7 +507,7 @@ impl World {
     }
 
     /// Calls `query`, which changes nothing.
-    pub(super) fn query(&mut self, who: Party, process: u64, selector: u64) -> Made<Status> {
+    pub(crate) fn query(&mut self, who: Party, process: u64, selector: u64) -> Made<Status> {
         self.unchanged(|w| {
             let (root, ledger) = (&mut w.fixture.root, &w.fixture.ledger);
             query(root, ledger, who, Handle(process), selector)
@@ -519,7 +526,7 @@ impl World {
 
     /// Calls `kill` with the handle of the process, which changes nothing when it refuses or
     /// halts.
-    pub(super) fn kill(&mut self, who: Party, process: u64) -> Made<Step> {
+    pub(crate) fn kill(&mut self, who: Party, process: u64) -> Made<Step> {
         let (own, p) = (who.process, Handle(process));
         self.holds(|w| enter!(w, kill(who, p), leaving::kill(own, p), segments))
     }
@@ -541,7 +548,7 @@ impl World {
     }
 
     /// Calls `reap` with the handle of the process, which changes nothing when it refuses.
-    pub(super) fn reap(&mut self, who: Party, process: u64) -> Made<()> {
+    pub(crate) fn reap(&mut self, who: Party, process: u64) -> Made<()> {
         let (own, p) = (who.process, Handle(process));
         let refused = |given: &Made<()>| given.is_err();
         self.keeps(refused, |w| enter!(w, reap(who, p), reaping::reap(own, p)))
@@ -614,14 +621,14 @@ impl World {
         let given = self.kill(who, process).expect("a step");
         assert!(!matches!(given, Step::Failed(_)), "{given:?}");
         let plans = self.follows(target);
-        for slot in 0..RECORD[0] {
+        for slot in 0..self.memory.len() as u32 {
             self.chain(slot);
         }
         if plans == 0 { given } else { Step::Again }
     }
 
     /// Kills the target by its handle until it is dead, and gives the number of the kills.
-    pub(super) fn kills(&mut self, who: Party, process: u64, target: ObjectRef) -> usize {
+    pub(crate) fn kills(&mut self, who: Party, process: u64, target: ObjectRef) -> usize {
         let mut dead = |_: &usize| self.step(who, process, target) == Step::Done;
         (1..1000).find(&mut dead).expect("an end")
     }
@@ -648,13 +655,13 @@ impl World {
         let walk = |first: Option<u32>, link: usize| -> Vec<u32> {
             let next = |slot: &u32| links(records, *slot)[link];
             let walk = std::iter::successors(first, next);
-            walk.take(RECORD[0] as usize).collect()
+            walk.take(self.memory.len()).collect()
         };
         let [first, last, ..] = links(records, process);
         let (children, mut back) = (walk(first, 3), walk(last, 2));
         back.reverse();
         assert_eq!(children, back);
-        assert!(children.len() < RECORD[0] as usize, "a ring");
+        assert!(children.len() < self.memory.len(), "a ring");
         children
     }
 

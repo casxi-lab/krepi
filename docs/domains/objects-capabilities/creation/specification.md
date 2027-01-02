@@ -919,8 +919,9 @@ of cases. The replay module checks one case of each of the 17 vectors in a
 guard, in one more that a commit reaches the 31 items of its two [write
 sets](contract.md#check-and-execute), and in a last one that inputs of another
 form are refused; the whole file is replayed through the same `replay` by the
-driver of `cargo xtask formal vectors`. The file has no `replay` key yet: it
-names the replay once the host tests write their results ([host
+driver of `cargo xtask formal vectors`. The contract names the module as the
+`replay` of the file, so the command compares its answers with the results that
+the host tests write ([host
 results](../../../formal-verification.md#host-results)).
 
 ### Coverage

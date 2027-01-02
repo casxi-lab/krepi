@@ -424,7 +424,7 @@ fn zero_table<const N: usize>(pool: &mut Pool<N>, table: usize) {
         // aliasing model of Rust, as for `store_descriptor`. No table walk
         // reaches a new table before a later step stores its table
         // descriptor, and none a table of a `reset`, whose root no `TTBR`
-        // holds: the contract asks that of the caller, and no entry checks it.
+        // holds: the contract asks that of the caller, and `reset` does not check it.
         unsafe {
             ptr::with_exposed_provenance_mut::<u64>((start + 8 * entry) as usize).write_volatile(0)
         };

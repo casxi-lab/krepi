@@ -1587,9 +1587,7 @@ contracts.
   comparison with the specification
   ([host results](../../../formal-verification.md#host-results)). The file has
   8,222 lines of `loader`, which its own test replays too, and 158 of system
-  calls. One test of `dispatch` replays and writes those of `loader` and 78
-  system calls. The other 80, those with an operation of the lifecycle
-  component, follow (planned), and until then the comparison is not made.
+  calls. One test of `dispatch` replays and writes them all.
 - Rejection: one call for each row of the table of [Rejection](#rejection),
   with the immediates 1 and `0xFFFF`, the versions 0, 2, $2^{32}$ and
   $2^{64} - 1$, the values of `x8` 0, $2^{16}$, $2^{32}$ plus the number of
@@ -1681,6 +1679,9 @@ contracts.
   `process-faults` makes the calls of the operations on processes, and in it a
   user fault and a refused context end a child alone
   ([lifecycle](../../objects-capabilities/lifecycle/contract.md#testing-obligations)).
+  The image `process-end` exits, kills, watches and reaps children, among them
+  some with many objects and one with two levels of children, whose kills a timer
+  interrupt preempts, and ends with the exit of its root, which halts the system.
   The 8 GB Pi 5 is to run the same (planned).
 - The tests take their expected values from this page, from the vectors
   and from independent models, never from an earlier run of the code under
@@ -1771,13 +1772,15 @@ ends the processes of refused contexts, and no extraction has covered it.
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 20 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vector file is the one that the block below names;
-the replay is named once the host tests write a result for every line of
-the file; they write those of `loader` and those of the 78 system calls of
-[Testing obligations](#testing-obligations).
+rules of this page. The vector file is the one that the block below names.
+The replay module answers each line from the
+[specification](specification.md), and its answers are compared with the
+results that the host tests write
+([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
 vectors = "verification/vectors/runtime-sdk/dispatch.vectors"
+replay = "Krepi.SpecTests.Dispatch.Replay"
 ```
 
 | File | Vectors |

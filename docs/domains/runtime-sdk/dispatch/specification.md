@@ -577,9 +577,9 @@ cases and the numbers of those without a line. The replay module checks with
 `#guard` at least one case of each vector that has cases, inputs that cannot
 be read, and the names of the fourteen errors and of the three statuses
 against the contract; the whole file is replayed through the same `replay` by
-the driver of `cargo xtask formal vectors`. The contract names no `replay` yet:
-it names it once the host tests write their results
-([host results](../../../formal-verification.md#host-results)).
+the driver of `cargo xtask formal vectors`. The contract names the module as the
+`replay` of the file, so the command compares its answers with the results that
+the host tests write ([host results](../../../formal-verification.md#host-results)).
 
 Seven of the errors of `validate` are the result of no vector: `NotStaged`,
 `Capacity`, `PrivatePages`, `InvalidConfiguration`, `WindowTables`,

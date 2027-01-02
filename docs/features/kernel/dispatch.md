@@ -425,9 +425,8 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   that must be 0, and each pair of consecutive checks with a call that breaks
   both. 64 fixed seeds of 1,024 random calls each are compared with a model
   written from the inventory. Every error of the twelve components gets the
-  status of the inventory. Of the 158 lines of the prototype's vectors for
-  calls 78 are replayed; the other 80, those with an operation on a process,
-  follow (planned).
+  status of the inventory. The 158 lines of the prototype's vectors for calls
+  are replayed, and the results are compared with the specification.
 - **Host, a transition.** Other tests enter the core with a kernel after the
   boot of its root and further threads. They compare the whole state after a
   refused call, the saved context after each end of a call, the order of waits,
@@ -473,7 +472,10 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   process on one CPU, so they show no switch to another thread; the cases
   `creation` and `budget-schedule` show it, to the children of their roots. The
   case `process-faults` makes each operation on a process refused and accepted,
-  and a user fault or a refused context ends its children alone. An
+  and a user fault or a refused context ends its children alone. The case
+  `process-end` has the exits, the kills, the notifications and the reaps of
+  children with objects and children of their own, and ends with the exit of its
+  root ([process lifecycle](process-lifecycle.md)). An
   image of `cargo xtask
   qemu-boot` that builds the object table boots only when the step accepts the
   limits of its record. The transcript has no line for the step, and no image

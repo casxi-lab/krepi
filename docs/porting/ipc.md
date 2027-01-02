@@ -187,9 +187,10 @@ capabilities in messages.
   name, two processes that call, receive and reply from EL0 with deadlines and
   transfers, a copy and a move: the case `budget-schedule` of
   `cargo xtask qemu-boot`, in CI.
-- Still to be shown from EL0: the end of a call or a receive at its deadline; the
-  cancellation of a call, by a forced kill, the closure of an endpoint, by the
-  end of its owner, and the isolation of other processes from both (planned).
+- The end of a receive at its deadline; the cancellation of a call and of a
+  receive, by a forced kill, the closure of an endpoint, by the end of its owner,
+  and the isolation of other processes from both: the case `process-end`, in CI.
+- Still to be shown from EL0: the end of a call at its deadline (planned).
 
 ## Not carried over
 

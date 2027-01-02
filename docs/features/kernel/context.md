@@ -231,7 +231,7 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
   offset constant that differs from the offset of its field, which its
   assertion refuses.
 - **QEMU and board.** The cases `root-boot`, `dispatch`, `creation`, `vm`,
-  `budget-schedule`, `process-faults`, `el0-processes`,
+  `budget-schedule`, `process-faults`, `process-end`, `el0-processes`,
   `asid-reuse`, `context-switch` and `context-validate` of
   `cargo xtask qemu-boot` run processes at EL0 whose contexts
   `Context::new` gives, which return to EL0 only when `validate` passes,
@@ -274,7 +274,7 @@ with `0x1` and `0x2` is refused with `ProgramCounter` and changes nothing.
 ## Limitations
 
 - Only the test images `root-boot`, `dispatch`, `creation`, `vm`,
-  `budget-schedule` and `process-faults` have their
+  `budget-schedule`, `process-faults` and `process-end` have their
   contexts from the core, by the [dispatch](dispatch.md); the other test images
   compose their returns themselves.
 - One CPU: the handover of a saved context between CPUs is not covered.

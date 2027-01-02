@@ -1274,7 +1274,9 @@ kernel classify them; no lock order is stated here.
   each fault-injection point, an operation that fails there leaves the
   state as before, and no settlement meets one.
 - QEMU tests: two processes call, receive and reply from EL0 with deadlines
-  and transfers, in the case `budget-schedule` of the QEMU boot suite.
+  and transfers, in the case `budget-schedule` of the QEMU boot suite; and, in
+  the case `process-end`, a kill ends a queued call to an endpoint of the dead
+  process, a call of it that is served and a receive of it.
 - Time: every test passes its times; no test reads a counter, depends on the
   speed of the host or uses a fixed instruction count
   ([testing](../../../conventions/testing.md#determinism-and-time)).

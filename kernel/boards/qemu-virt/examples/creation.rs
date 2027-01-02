@@ -2,7 +2,8 @@
 //! program `creation` of the EL0 test harness, which creates endpoints,
 //! notifications and two children at EL0, as `dispatch` boots its own. The boot
 //! bundle holds two images for a child, of which the kernel refuses the segments of
-//! one. The children report self-checks as the root does, and then sleep.
+//! one. The children report self-checks as the root does, get their start information
+//! from it by a call and exit, and the root reaps them.
 //!
 //! Feature: krepi.kernel.creation
 //!

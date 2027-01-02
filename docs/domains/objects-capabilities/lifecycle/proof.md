@@ -284,7 +284,7 @@ Estimates for the budget:
   modules of the creation, budget-ledger, VM and waits components and the
   composition of the IPC component, and the builder of the tests of the objects
   component. The replay of the 244 cases of the vector file is a separate run
-  of `cargo xtask formal vectors`, once the contract names it beside the file.
+  of `cargo xtask formal vectors`.
 
 ### Statements of the specification
 
@@ -568,8 +568,8 @@ registered as formal.
   every CPU, that the reset plan leaves no entry in the tables and that a zero
   plan writes 0 into the frame ([LIFE-R05](requirements.md#life-r05)): the
   proof of the cache and TLB primitives and that of contexts, user copies and
-  the private VM, by release 0.2, and the case `process-faults` of the QEMU
-  boot suite.
+  the private VM, by release 0.2, and the cases `process-faults` and
+  `process-end` of the QEMU boot suite.
 - **Device grants.** The drains of phase 1
   ([LIFE-R05](requirements.md#life-r05)): the device-authority rules of the
   devices and DMA domain, with the proof of device grants and interrupt

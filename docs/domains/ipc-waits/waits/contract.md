@@ -1116,7 +1116,8 @@ here.
   boot suite; and, in the case `budget-schedule`, a wait with a deadline
   that times out at the timer interrupt; a signal from
   another process that wakes a waiter; and a wait set over a notification
-  and an endpoint.
+  and an endpoint; and, in the case `process-end`, a kill of a process that
+  waits on a notification and of one that sleeps.
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under test
   ([testing](../../../conventions/testing.md#independent-evidence)).

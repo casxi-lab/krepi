@@ -13,11 +13,11 @@
 //! that is. It reports self-checks of its own before them, with the program
 //! `creation-child`, while the root reports nothing. The functions give the steps
 //! in the order of their bits. The steps compare the counts of the four pools,
-//! which the image gives, with those that they expect. Each case but the last two
-//! closes what it has made and discards what it has staged; the two children stay,
-//! asleep. Every slot of the table is free before the first case that names it, so
-//! its first handle has the generation 1. After its self-checks the program ends the
-//! case.
+//! which the image gives, with those that they expect. Each case closes what it has made
+//! and discards what it has staged; each of the two children gets its start information
+//! by a call and exits, and the root kills it to the end and reaps it. Every slot of the
+//! table is free before the first case that names it, so its first handle has the
+//! generation 1. After its self-checks the program ends the case.
 
 #![cfg_attr(target_os = "none", no_std, no_main)]
 
@@ -26,14 +26,16 @@ mod root {
     use core::array::from_fn;
     use krepi_abi::class::INTERACTIVE;
     use krepi_abi::operation::{CLOSE, COPY, CREATE_ENDPOINT, CREATE_NOTIFICATION, DERIVE};
-    use krepi_abi::operation::{SLEEP, SPAWN_ABORT, SPAWN_BEGIN, SPAWN_COMMIT};
+    use krepi_abi::operation::{KILL, QUERY, REAP, SLEEP, SPAWN_ABORT, SPAWN_BEGIN, SPAWN_COMMIT};
     use krepi_abi::operation::{SPAWN_GRANT, SPAWN_SEGMENT};
     use krepi_abi::right::{GRANT, OBSERVE, SEND};
     use krepi_abi::status::{INVALID_ARGUMENT, INVALID_HANDLE, INVALID_STATE};
     use krepi_abi::status::{OK, OVERFLOW, PERMISSION_DENIED};
-    use krepi_harness::{BUNDLE_WINDOW, HEADER_BYTES, PAGE, ROOT, STATE, THREAD, VERSION};
-    use krepi_harness::{call, check, counter, counts, finish, first_handles, handle, images};
-    use krepi_harness::{le64, load_segments, mapped, operate, svc};
+    use krepi_abi::{QUERY_STATE, REASON_EXITED, STATE_ALIVE, STATE_DEAD, STATE_DYING};
+    use krepi_harness::{BUNDLE_WINDOW, COUNTS, HEADER_BYTES, PAGE, ROOT, STATE, THREAD};
+    use krepi_harness::{VERSION, WORDS, call, check, counter, counts, finish, first_handles};
+    use krepi_harness::{handle, images, later, le64, load_segments, mapped, operate, receive};
+    use krepi_harness::{reply, svc};
 
     /// A kind of object that the root creates.
     #[derive(Clone, Copy)]
@@ -368,47 +370,85 @@ mod root {
         ]
     }
 
-    /// The commit of the staged child: it gives the handles `process` and `thread`;
-    /// there are one process and one thread more, and no other object; the root closes
-    /// `endpoint`, whose endpoint stays while the child has its grant; and the child,
-    /// which runs while the root sleeps, closes that after its self-checks, so the
-    /// endpoint goes, within 200 sleeps of 20 ms.
-    fn committed(process: u64, thread: u64, endpoint: u64, file: &[u8]) -> [bool; 4] {
+    /// The seven counts, in the registers of the call that gives them.
+    fn uses() -> [u64; 6] {
+        operate(COUNTS, [0; 5])
+    }
+
+    /// The commit of the staged child and its life: the commit gives the handles `process`
+    /// and `thread`; there are one process and one thread more, and no other object; the
+    /// child calls `endpoint` with [`WORDS`] after its self-checks, within 4 s, and the call
+    /// takes the handle `replies` of the slot 56; the reply gives it the two words in the
+    /// other order, its start information; the root closes `endpoint`, whose endpoint stays
+    /// while the child has its grant; the child, which runs while the root sleeps, exits
+    /// within 200 sleeps of 20 ms with the code 0, as its checks of the two words and of the
+    /// close of its grant have passed; the endpoint has gone with that close; one `kill`
+    /// passes; the child is dead, with the same reason, code and time; the reap passes; the
+    /// two handles close; and the seven counts are those of `before`, before the creation.
+    fn lives(
+        [process, thread]: [u64; 2],
+        [endpoint, replies]: [u64; 2],
+        file: &[u8],
+        before: [u64; 6],
+    ) -> [bool; 12] {
         let [processes, threads, endpoints, notifications] = counts();
         let with = |endpoints| [processes + 1, threads + 1, endpoints, notifications];
+        let state = || operate(QUERY, [process, QUERY_STATE, 0, 0, 0]);
+        let committed = commit(file) == [OK, process, thread, 0, 0, 0];
+        let more = counts() == with(endpoints);
+        let called = [OK, replies, 0, WORDS[0], WORDS[1], 0];
+        let called = receive(endpoint, later(800), 56, 57) == called;
+        let replied = reply(replies, [WORDS[1], WORDS[0]]) == gives(0);
+        let closed = close(endpoint) == gives(0);
+        let ended = (0..200).find_map(|_| {
+            operate(SLEEP, [later(4), 0, 0, 0, 0]);
+            let state = state();
+            (state[1] != STATE_ALIVE).then_some(state)
+        });
+        let ended = ended.unwrap_or_default();
+        let is = |state| [OK, state, REASON_EXITED, 0, ended[4], 0];
         [
-            commit(file) == [OK, process, thread, 0, 0, 0],
-            counts() == with(endpoints),
-            close(endpoint) == gives(0),
-            (0..200).any(|_| {
-                let (now, _, frequency) = counter();
-                operate(SLEEP, [now + frequency / 50, 0, 0, 0, 0]);
-                counts() == with(endpoints - 1)
-            }),
+            committed,
+            more,
+            called,
+            replied,
+            closed,
+            ended == is(STATE_DYING),
+            counts() == with(endpoints - 1),
+            operate(KILL, [process, 0, 0, 0, 0]) == gives(0),
+            state() == is(STATE_DEAD),
+            operate(REAP, [process, 0, 0, 0, 0]) == gives(0),
+            [process, thread].map(close) == [gives(0); 2],
+            uses() == before,
         ]
     }
 
-    /// The first child: its staging and its commit, whose slots are new.
-    fn child_created(image: u64, file: &[u8]) -> [bool; 10] {
-        let endpoint = handle(54, 1);
-        let [a, b, c, d, e, f] = stage(48, 49, endpoint, image, file);
-        let [g, h, i, j] = committed(handle(48, 1), handle(49, 1), endpoint, file);
-        [a, b, c, d, e, f, g, h, i, j]
+    /// The first child: its staging, in bits 0 to 5, and its life; its slots are new.
+    fn child_created(image: u64, file: &[u8]) -> [bool; 18] {
+        let (before, endpoint) = (uses(), handle(54, 1));
+        let (child, ends) = ([handle(48, 1), handle(49, 1)], [endpoint, handle(56, 1)]);
+        let mut held = [true; 18];
+        held[..6].copy_from_slice(&stage(48, 49, endpoint, image, file));
+        held[6..].copy_from_slice(&lives(child, ends, file, before));
+        held
     }
 
     /// The second child, whose slot for its thread a copy of a capability takes once
-    /// the child is staged: the commit is refused and changes no count; the copy
-    /// closes; and the same commit passes, without another staging, with the next
-    /// handle of the slot.
-    fn child_occupied(image: u64, file: &[u8]) -> [bool; 14] {
-        let endpoint = handle(54, 2);
-        let [a, b, c, d, e, f] = stage(52, 53, endpoint, image, file);
-        let before = counts();
-        let taken = copy(ROOT, 53) == gives(handle(53, 1));
-        let denied = commit(file) == refused(INVALID_STATE);
-        let (kept, closed) = (counts() == before, close(handle(53, 1)) == gives(0));
-        let [g, h, i, j] = committed(handle(52, 1), handle(53, 2), endpoint, file);
-        [a, b, c, d, e, f, taken, denied, kept, closed, g, h, i, j]
+    /// the child is staged, in bits 0 to 5: the commit is refused and changes no count; the
+    /// copy closes; and from bit 10 on the same commit passes, without another staging, with
+    /// the next handle of the slot, and the life of the child follows.
+    fn child_occupied(image: u64, file: &[u8]) -> [bool; 22] {
+        let (before, endpoint) = (uses(), handle(54, 2));
+        let (child, ends) = ([handle(52, 1), handle(53, 2)], [endpoint, handle(56, 2)]);
+        let mut held = [true; 22];
+        held[..6].copy_from_slice(&stage(52, 53, endpoint, image, file));
+        let staged = counts();
+        held[6] = copy(ROOT, 53) == gives(handle(53, 1));
+        held[7] = commit(file) == refused(INVALID_STATE);
+        held[8] = counts() == staged;
+        held[9] = close(handle(53, 1)) == gives(0);
+        held[10..].copy_from_slice(&lives(child, ends, file, before));
+        held
     }
 
     /// Runs the case for each kind and reports the self-check `name`.

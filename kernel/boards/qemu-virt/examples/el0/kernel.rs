@@ -59,7 +59,7 @@ const ARM: u64 = 0x8010;
 const FAULT: u64 = 0x8011;
 
 /// The diagnostic operation of the image `vm` that has it hold up the next `release`
-/// at its first entry.
+/// at its first entry. For `process-end` see [`Kill`].
 const HOLD: u64 = 0x8012;
 
 /// The diagnostic operation of the image `vm` that gives in `x0` the number of the
@@ -83,9 +83,16 @@ const SPOIL: u64 = 0x8017;
 const WORD: u64 = 0x8018;
 const DEPTH: u64 = 0x8019;
 
-/// The numbers of the operations `release` and `exit` of the ABI.
+/// The diagnostic operations of the image `process-end`, beside [`HOLD`] and [`HELD`]: the
+/// address of a word of the caller, for [`Kill`], and a record of its own.
+const MARK: u64 = 0x801a;
+const SETTLED: u64 = 0x801b;
+
+/// The numbers of the operations `release`, `exit`, `kill` and `query` of the ABI.
 const RELEASE: u64 = 0x54;
 const EXIT: u64 = 0x60;
+const KILL: u64 = 0x61;
+const QUERY: u64 = 0x62;
 
 /// The pattern in every byte of the page pool of the image `vm` before it is carved.
 const PATTERN: u8 = 0xa5;
@@ -131,14 +138,21 @@ static mut BUFFERS: MaybeUninit<Buffers> = MaybeUninit::zeroed();
 /// which [`boot_root`] writes before that return.
 static mut STARTED: Option<(Process, u64)> = None;
 
+/// The start of the first period, which [`boot_root`] writes before the first entry.
+static mut EPOCH: u64 = 0;
+
 /// The process of the last thread in each slot, with the numbers of its entries from EL0 by an
-/// `SVC`, of all of them, and of all at the end that `process-faults` has seen, 0 before it.
+/// `SVC`, of all of them, and of all at the end that `process-faults` or `process-end` has
+/// seen, 0 before it.
 static mut SEEN: [Option<(Process, [u64; 3])>; CAPACITIES.threads as usize] =
     [None; CAPACITIES.threads as usize];
 
 /// For `process-faults` the software step that [`STEP`] has asked for, once it is armed with
 /// `MDSCR_EL1` as it was; and the bits of the slots whose thread entered after its end.
 static mut FAULTING: (Option<Option<u64>>, u64) = (None, 0);
+
+/// What `process-end` has seen of a kill.
+static mut KILLED: Kill = Kill::NONE;
 
 /// The faults that the image `vm` takes for its program.
 static mut FAULTS: Faults = Faults::NONE;
@@ -176,6 +190,103 @@ impl Release {
             while cpu::virtual_counter() - start < ticks {}
         }
     }
+}
+
+/// The entries of a `kill` that a child of the image `process-end` makes, and the words that
+/// its targets have marked. The same `SVC` comes again for each step, so the image reads each
+/// word before the core makes the next one.
+///
+/// At the second entry the threads of a higher class are to have their turn before the next
+/// step: the image gives the core no step, and the thread makes the `SVC` again, until a timer
+/// interrupt of another thread and a new period have come. With `each` it does so before every
+/// step but the first, until the root has read both the state and the fault of a process. It
+/// holds the CPU up to the deadline of the dispatch each time, so that the return chooses a
+/// thread anew.
+struct Kill {
+    /// The words, each with its thread slot, its address in the direct map and its value at the
+    /// first step, or for `busy` at the second entry, 0 before that.
+    marks: [Option<(usize, *const u64, u64)>; 3],
+    busy: bool,
+    each: bool,
+    /// The bits of the words that have changed since then, and of those that are 0 by now.
+    changed: u64,
+    zero: u64,
+    /// The steps, the period of the second entry, and the thread slot that kills.
+    steps: u64,
+    period: Option<u64>,
+    killer: usize,
+    /// Whether since the last step another thread has entered by an interrupt, and the bits of
+    /// the selectors with which the root has made a `query`.
+    turned: bool,
+    queries: u64,
+    /// The time of the last interrupt and the deadline for which the timer was set.
+    interrupt: [u64; 2],
+}
+
+impl Kill {
+    const NONE: Kill = Kill {
+        marks: [None; 3],
+        busy: false,
+        each: false,
+        changed: 0,
+        zero: 0,
+        steps: 0,
+        period: None,
+        killer: usize::MAX,
+        turned: false,
+        queries: 0,
+        interrupt: [0; 2],
+    };
+
+    /// Notes an entry of the kill in the period `period`, and tells whether the core gets it.
+    fn enter(&mut self, period: u64) -> bool {
+        for (at, mark) in self.marks.iter_mut().enumerate() {
+            let (Some((_, word, value)), bit) = (mark, 1 << at) else {
+                continue;
+            };
+            if self.zero & bit != 0 {
+                continue;
+            }
+            // SAFETY: [`mark`] gave the address, of an aligned word of a page of the target in
+            // the direct map. Only the plans of the core and the target write it, and neither
+            // runs now. The page is the target's until the core has written 0 there, in a
+            // step after which this kill enters again, and the word is not read after that.
+            let now = unsafe { word.read_volatile() };
+            match (*value, now) {
+                (0, _) if self.busy && self.steps == 0 => {}
+                (0, _) => *value = now,
+                (_, 0) => self.zero |= bit,
+                (value, _) => self.changed |= u64::from(value != now) << at,
+            }
+        }
+        let open = match self.steps {
+            0 => true,
+            _ if self.each => self.queries == 3,
+            1 => *self.period.get_or_insert(period) != period && self.turned,
+            _ => true,
+        };
+        if open {
+            (self.steps, self.turned, self.queries) = (self.steps + 1, false, 0);
+        }
+        open
+    }
+}
+
+/// The address in the direct map of the word at `address` of the process whose tables the CPU
+/// has loaded, or none for an address at which EL0 may not read one.
+fn mark(address: u64) -> Option<*const u64> {
+    let found: u64;
+    // SAFETY: the instruction translates as a read at EL0 would, and writes `PAR_EL1`, which
+    // nothing else uses, without an abort. `ISB` makes the result visible. The asm touches
+    // no memory, the stack or the flags.
+    unsafe {
+        asm!("at s1e0r, {}", "isb", "mrs {}, par_el1", in(reg) address, out(reg) found,
+            options(nomem, nostack, preserves_flags))
+    };
+    let page = PhysRange::new(found & 0xffff_ffff_f000, 0x1000).ok();
+    let page = page.filter(|_| found & 1 == 0 && address.is_multiple_of(8));
+    let start = direct_address(page?)? + address % 0x1000;
+    Some(ptr::with_exposed_provenance(start as usize))
 }
 
 // The entry of the image, the cold entry.
@@ -331,6 +442,8 @@ fn fill_pool(boot: &Boot<1>) -> PhysRange {
 #[inline(never)]
 fn boot_root(mut boot: Boot<1>) -> ! {
     let (frequency, epoch) = (cpu::counter_frequency(), cpu::virtual_counter());
+    // SAFETY: only the boot CPU runs, and nothing has read the static yet.
+    unsafe { EPOCH = epoch };
     // SAFETY: the image calls it once, on CPU 0, the only CPU that runs, before
     // any call of `enter_masked` and with every exception masked; nothing else
     // uses the statics of the record or its init stack.
@@ -440,8 +553,8 @@ extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
 
 /// Serves the entry from EL0 at `vector` with `esr` and `far` when it is a call of the
 /// harness, whose registers are in the saved context of the current thread in
-/// `kernel`, or one of [`serve_memory`] or [`serve_faults`] for its image, and tells
-/// whether it was one: then the image has handled the entry, and the core gets every
+/// `kernel`, or one of [`serve_memory`], [`serve_faults`] or [`serve_kills`] for its image,
+/// and tells whether it was one: then the image has handled the entry, and the core gets every
 /// other. For [`STATE`] it checks `kernel` as the last transition left it, and for
 /// [`COUNTS`] it gives the use of the pools. The fault that ends the program `dispatch`
 /// gets the last self-check here and its halt from the core. Any other fault of a root and
@@ -459,6 +572,7 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
     let Some((process, ttbr0)) = (unsafe { STARTED }) else {
         return false;
     };
+    let now = cpu::virtual_counter();
     let (exception, cause) = classify(vector, esr).unzip();
     let svc = u64::from(exception == Some(Exception::Svc));
     let Some(current) = dispatch::running(kernel, cpu) else {
@@ -487,7 +601,7 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
     let number = (thread + 1) % CAPACITIES.threads as usize;
     let interrupt = exception == Some(Exception::Irq);
     let last = periods.as_mut().map_or([0; 2], |periods| {
-        periods.enter(number, interrupt, cpu::virtual_counter(), deadline)
+        periods.enter(number, interrupt, now, deadline)
     });
     let seen = &raw mut SEEN;
     // SAFETY: as for `PERIODS`.
@@ -496,6 +610,7 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
     let own = seen[thread].insert(own.unwrap_or((running, [0; 3])));
     let [calls, all, last_one] = &mut own.1;
     (*calls, *all) = (*calls + svc, *all + 1);
+    let calls = *calls;
     // At an entry of a child this `state` adds the CPU to the root's address space, so it
     // runs only when asked.
     let failed = u64::from(svc == 1 && asked == STATE && !state(kernel, process, ttbr0));
@@ -513,8 +628,13 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
         return true;
     }
     let (own, bit) = ((*all, last_one), 1 << (thread % 64));
-    let faults = env!("CARGO_BIN_NAME") == "process-faults";
+    let is_end = env!("CARGO_BIN_NAME") == "process-end";
+    let faults = is_end || env!("CARGO_BIN_NAME") == "process-faults";
     if faults && serve_faults(current.context, own, (bit, root), vector, esr, far) {
+        return true;
+    }
+    let entry = (svc == 1, interrupt, [now, deadline]);
+    if is_end && serve_kills(current.context, seen, (thread, root), entry) {
         return true;
     }
     if breakpoint == Some(0) || root && !ends && cause.flatten().is_some() {
@@ -535,7 +655,7 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
         }
         Some(Call::Other) => {
             let results = match (x[8], periods) {
-                (STATE, _) => [failed, *calls],
+                (STATE, _) => [failed, calls],
                 (COUNTS, _) => {
                     // At most 16384 capabilities and 256 objects of a kind fit their bits.
                     let [a, b, c, d, pages, capabilities, asids] = counts.unwrap_or_default();
@@ -600,9 +720,10 @@ fn serve_memory(context: &mut Context, vector: u64, esr: u64, far: u64) -> bool 
     true
 }
 
-/// Serves what the image `process-faults` has beside the others, and writes the record of each
-/// user fault, which the core then gets. Of the thread it takes the numbers of its entries so
-/// far and at the end of its process, the bit of its slot and whether it is the root's.
+/// Serves what the image `process-faults` has beside the others, of which `process-end` uses
+/// [`DEPTH`] alone, and writes the record of each user fault, which the core then gets. Of the
+/// thread it takes the numbers of its entries so far and at the end of its process, the bit of
+/// its slot and whether it is the root's.
 fn serve_faults(
     context: &mut Context,
     (all, last): (u64, &mut u64),
@@ -653,6 +774,96 @@ fn serve_faults(
             *last = all;
             return false;
         }
+        _ => return false,
+    }
+    true
+}
+
+/// Serves what the image `process-end` has beside [`serve_faults`], and notes each entry, a call
+/// or an interrupt at a time with the deadline of the timer, for the record of a [`Kill`]. An
+/// entry of that kill which gets no step goes back to its `SVC`. From its second entry on, by when
+/// the first target has ended, an entry of that one counts for `ended-threads`.
+///
+/// [`SETTLED`] writes the record `CASXI_SETTLE` with `x0` to `x2`.
+fn serve_kills(
+    context: &mut Context,
+    seen: &mut [Option<(Process, [u64; 3])>; CAPACITIES.threads as usize],
+    (thread, root): (usize, bool),
+    (call, interrupt, [now, deadline]): (bool, bool, [u64; 2]),
+) -> bool {
+    let (kill, epoch) = (&raw mut KILLED, &raw const EPOCH);
+    // SAFETY: as in `serve_memory`; the boot has written the second static.
+    let (kill, epoch) = unsafe { (&mut *kill, *epoch) };
+    let x = &mut context.x;
+    if interrupt {
+        kill.interrupt = [now, deadline];
+    }
+    if call && !root && x[8] == KILL {
+        kill.killer = thread;
+        let period = REPLENISH_PERIOD * cpu::counter_frequency() / 1_000_000;
+        let open = kill.enter((now - epoch) / period);
+        let first = kill.marks[0].and_then(|(of, ..)| seen[of].as_mut());
+        if let (Some((_, [_, all, last])), true) = (first, kill.period.is_some()) {
+            *last = *all;
+        }
+        // The core makes the second step past the deadline too, so that its own return has to
+        // choose a thread anew.
+        if !open || kill.steps == 2 {
+            while cpu::virtual_counter() < deadline {}
+        }
+        if !open {
+            context.elr -= 4;
+        }
+        return !open;
+    }
+    kill.turned |= interrupt && thread != kill.killer;
+    if !call {
+        return false;
+    }
+    if root && x[8] == QUERY {
+        kill.queries |= 1 << (x[1] & 1);
+    }
+    match x[8] {
+        HOLD => {
+            let interrupt = kill.interrupt;
+            *kill = Kill {
+                each: x[0] != 0,
+                busy: x[1] != 0,
+                interrupt,
+                ..Kill::NONE
+            };
+        }
+        MARK => {
+            let free = kill.marks.iter_mut().find(|mark| mark.is_none());
+            let found = free.zip(mark(x[0]));
+            x[0] = u64::from(found.is_none());
+            if let Some((free, word)) = found {
+                *free = Some((thread, word, 0));
+            }
+        }
+        HELD => {
+            let of = |(thread, ..): (usize, *const u64, u64)| Some((thread, seen[thread]?));
+            let marks = kill.marks.iter().flatten();
+            let entries = marks
+                .clone()
+                .filter_map(|mark| of(*mark))
+                .map(|of| of.1.1[1]);
+            let all = (1 << marks.count()) - 1;
+            let [time, set] = kill.interrupt;
+            let (calls, slots) = match kill.marks[0].and_then(of) {
+                Some((thread, (process, [calls, ..]))) => {
+                    (calls, thread as u64 | (process.parts().1 as u64) << 32)
+                }
+                None => (0, 0),
+            };
+            let flags = u64::from(kill.changed != 0) | u64::from(kill.zero != all) << 1;
+            let time = if set == x[0] { time } else { 0 };
+            x[..6].copy_from_slice(&[flags, kill.steps, entries.sum(), calls, slots, time]);
+        }
+        SETTLED => uart::print(format_args!(
+            "CASXI_SETTLE waits={} alone={} together={}\n",
+            x[0], x[1], x[2]
+        )),
         _ => return false,
     }
     true
