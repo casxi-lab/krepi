@@ -469,6 +469,8 @@ fn first_return<'r>(
 /// slot; and the lower tables in its segment, whose physical base `pool` gives. An
 /// operation, the acknowledgement of its plans and a step of a destruction (planned)
 /// get them here, so they work on the same parts.
+// The code shapes of the proof path write a `match` in the place of `?`.
+#[allow(clippy::question_mark)]
 pub(crate) fn memory_of<'m>(
     slots: &'m mut SlotTables,
     rows: &'m mut [vm::Row],

@@ -152,7 +152,8 @@ fn each_fault_point_leaves_the_state() {
             given.map(|()| Step::Done)
         };
         let failed = Ok(Step::Failed(point));
-        let calls: [(&dyn Fn(&mut World) -> Made<Step>, _, _); 5] = [
+        type Call<'c> = &'c dyn Fn(&mut World) -> Made<Step>;
+        let calls: [(Call<'_>, _, _); 5] = [
             (&|w| watch(w, 2, 1), Err(point), Step::Done),
             (&|w| watch(w, 4, 2), Err(point), Step::Done),
             (&|w| w.exit(p, 7), Err(point), Step::NoReturn),
