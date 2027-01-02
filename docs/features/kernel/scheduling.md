@@ -606,9 +606,9 @@ runs H with the deadline 17.
 ## Limitations
 
 - The [dispatch](dispatch.md) schedules the thread of the root, for the
-  test images `root-boot`, `dispatch`, `creation`, `vm`, `budget-schedule` and
-  `process-faults` of QEMU virt. In the last two and in `creation` it schedules
-  the threads of children as well.
+  test images `root-boot`, `dispatch`, `creation`, `vm`, `budget-schedule`,
+  `process-faults` and `process-end` of QEMU virt. In the last three and in
+  `creation` it schedules the threads of children as well.
 - The default images install the per-CPU record but run no thread at EL0
   and do not arm the timer by the scheduler.
 - The record table holds 256 records, one for each thread slot of a thread

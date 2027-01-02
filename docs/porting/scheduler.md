@@ -356,8 +356,8 @@ priority budgets, reserved capacity and throttling, and of
   credit in every period under full load, through the dispatch of the core: the
   case `budget-schedule` of `cargo xtask qemu-boot`, in CI.
 - The rest of those suites: the exits and the terminations of threads that run,
-  in the case `process-faults`, in CI, and of those that wait or sleep
-  (planned); and the clock under UART load.
+  in the case `process-faults`, and of those that wait or sleep, in the case
+  `process-end`, both in CI; and, still to be shown, the clock under UART load.
 
 ## Not carried over
 

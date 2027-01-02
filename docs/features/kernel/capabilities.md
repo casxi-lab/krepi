@@ -466,11 +466,12 @@ the thread, which has the count 1.
   in four, and its bad handles are refused. That of `creation`
   fills slots with the first capabilities of new objects, whose last close
   releases the object ([testing](../../conventions/testing.md#entry-points)).
+  In that of `process-end` the tables of killed children are torn down, and the
+  capabilities in use are then as many as before each child.
   The cases do not show what `Tables::new` writes, since zeroed storage
   already reads as empty tables, nor which error a refused handle met, the state
   between two steps of a revocation, the counts, the charges or the order of the
-  deletions within a step: the host tests alone show these, as they do several
-  tables and teardowns.
+  deletions within a step: the host tests alone show these.
 - **Board.** None: CI builds the default image of the Raspberry Pi 5 with
   the tables, and no check of a run on the board covers them.
 

@@ -156,11 +156,11 @@ the staging record.
 
 Host tests cover each error, the order of adjacent checks, the write sets with
 a fault at the end of the first, the plans of a commit against a list from the
-contract, the quotas of random trees of processes against a model, and 153
-of the 170 frozen vectors; the 17 others, which need the end of a process,
-follow (planned). On QEMU virt
-the case `creation` creates both kinds of object from EL0 and two children,
-which check their registers, segments, stack and capabilities at EL0 and sleep.
+contract, the quotas of random trees of processes against a model, and the 170
+frozen vectors. On QEMU virt the case `creation` creates both kinds of object
+from EL0 and two children, which check their registers, segments, stack and
+capabilities at EL0, call their endpoint for their start information and exit;
+the root then reaps them.
 Refused there are a begin without the right or beyond the quota, a segment that
 overlaps, an image whose segments are writable and executable, and a commit
 into a slot that is taken. The case runs once, on `virt-8.2` with one Cortex-A76

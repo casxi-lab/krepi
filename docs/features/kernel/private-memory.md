@@ -258,7 +258,9 @@ executes the plans.
   nothing, and passes once enough pages are given back. A release of 256 pages
   goes on after a timer interrupt and ends with one result. In the case
   `creation` a child reserves a region, commits the one page that its share
-  allows, uses it and releases the region. Each case runs once, on `virt-8.2`
+  allows, uses it and releases the region. In the case `process-end` children
+  commit pages, which are back in the pool after each is killed and reaped. Each
+  case runs once, on `virt-8.2`
   with one Cortex-A76 and 128 MiB under TCG and with the caches off, so they
   show nothing of the caches or of other CPUs, and no case bounds the time of a
   call. They rely on the board code that executes the plans, whose `unsafe`
@@ -280,14 +282,15 @@ executes the plans.
   [open](../../domains/memory/vm/contract.md#open-obligations).
 - **Unverified.** The `unsafe` zeroing of a frame, an [open
   obligation](../../domains/memory/vm/contract.md#open-obligations), beyond the
-  zeros that the case `vm` reads; that the kernel calls the entries under the
-  premises of their theorems; and the revocation in a running kernel, of which
-  the case `process-faults` sees the number of the pages in use alone.
+  zeros that the cases `vm` and `process-end` read; that the kernel calls the
+  entries under the premises of their theorems; and the revocation in a running
+  kernel, of which the cases `process-faults` and `process-end` see the number of
+  the pages in use alone.
 
 ## Limitations
 
-- Only the test images `vm` and `creation` of QEMU virt run a program that makes
-  the calls. The default images run no program.
+- Only the test images `vm`, `creation` and `process-end` of QEMU virt run a
+  program that makes the calls. The default images run no program.
 - One CPU: the invalidation of a translation on other CPUs is not covered.
 - There is no executable memory and no page without access but one that is not
   committed.

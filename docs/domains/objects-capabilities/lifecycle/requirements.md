@@ -14,7 +14,7 @@ process by its owner; the queries of a process, with its CPU time and its
 fault record; its death notifications; and the end of the root. The rules
 that its code and tests follow are in the [contract](contract.md). The feature
 document [Process lifecycle](../../../features/kernel/process-lifecycle.md)
-describes what the component provides so far.
+describes what the component provides.
 
 ## Sources
 
@@ -73,7 +73,7 @@ describes what the component provides so far.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release
   0.1, with one of its four Cortex-A76 cores running.
 - **Host.** The host tests of the module `lifecycle` of the core
-  run on the development host and in CI, with the frozen vectors (planned) and
+  run on the development host and in CI, with the frozen vectors and
   the tests that the [contract](contract.md#testing-obligations) adds, each
   with the processes, objects and plans that it builds.
 - One CPU. The fields of this component are shared state under the token

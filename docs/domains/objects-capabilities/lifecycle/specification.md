@@ -1006,9 +1006,9 @@ The comments of the vector file name the source of each vector, its number of
 cases and the parts that have none. The replay module checks one case of each
 of the 40 vectors in a guard, and in one more guard that inputs of another form
 are refused; the whole file is replayed through the same `replay` by the driver
-of `cargo xtask formal vectors`. The file has no `replay` key yet: it names the
-replay once the host tests write their results
-([host results](../../../formal-verification.md#host-results)).
+of `cargo xtask formal vectors`. The contract names the module as the `replay`
+of the file, so the command compares its answers with the results that the host
+tests write ([host results](../../../formal-verification.md#host-results)).
 
 ### Coverage
 
@@ -1154,7 +1154,7 @@ column names. The carriers are these:
 - **The boot proof**: that of the boot and board assembly, the kernel boot and
   initialization code and the unsafe sites, by release 0.2.
 - **The host tests** and **the QEMU tests**: those of the
-  [testing obligations](contract.md#testing-obligations) (planned).
+  [testing obligations](contract.md#testing-obligations).
 
 A statement on `exit`, `fault`, `kill`, `destroy_step` or `watch` that takes
 `State.PartsHold` governs a sentence under that premise

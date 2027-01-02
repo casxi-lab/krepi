@@ -253,7 +253,7 @@ not to `waits`: a new notification already has its initial state
   wiring, which composes the first return of the root with it
   ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)),
   and for the test images `root-boot`, `dispatch`, `creation`, `vm`,
-  `budget-schedule` and `process-faults`, which
+  `budget-schedule`, `process-faults` and `process-end`, which
   take the root's value of `TTBR0_EL1` from it before the first return and
   compare it when their program asks, as `dispatch` does. It gives no other part
   of the kernel root. [Open obligations](#open-obligations) lists its file.
@@ -995,7 +995,7 @@ ASID allocator, the ledger and the run queues of the boot CPU and the kernel
 root, with the limits of loading and the page pool in it. The module `root` of
 the board crate of QEMU virt makes these calls and executes the plans, for the
 test images `root-boot`, `dispatch`, `creation`, `vm`,
-`budget-schedule` and `process-faults`; the default images do
+`budget-schedule`, `process-faults` and `process-end`; the default images do
 not boot the root yet, and the board crate of the Raspberry Pi 5 has no such
 wiring (planned).
 
@@ -1526,13 +1526,9 @@ the child.
 
 ## Testing obligations
 
-- The host tests of the module `creation` replay the lines of the vector file
-  that [Legacy test vectors](#legacy-test-vectors) names, with their expected
-  outputs, all but 17 of its 170 (planned): `endpoints-admission-2.6` and
-  `.7`, which need a process that is not alive, and
-  `endpoints-lifetime-2.6` to `.12` and `notifications-lifetime-2.4` to
-  `.11`, which need the reaping of P. Once every line is replayed,
-  their results are compared with the specification (planned)
+- The host tests of the module `creation` replay every line of the vector file
+  that [Legacy test vectors](#legacy-test-vectors) names, with its expected
+  output, and write their results for the comparison with the specification
   ([host results](../../../formal-verification.md#host-results)).
 - Errors: each error of [Errors](#errors) through a call that gives it,
   compared field
@@ -1630,12 +1626,13 @@ the child.
   bundle with a grant of SEND on an endpoint of its own; the child runs its
   entry, finds its initial capabilities, reads its RW data and its zero stack,
   reserves a region, commits the one page that its share allows, writes and
-  reads it, releases the region and sleeps. A child from an image of which every
-  segment is refused is not created, and a commit into a slot of the root's
-  table that has been taken is refused, leaves the counts as they were and
-  succeeds once the slot is empty. That the child calls its endpoint for its
-  start information, and ends, is planned. The 8 GB Pi 5 is to run the same
-  (planned).
+  reads it, releases the region, calls its endpoint for its start information
+  and exits. The root finds the exit by a query, kills the child to its end and
+  reaps it, and the counts are those from before the child. A child from an
+  image of which every segment is refused is not created, and a commit into a
+  slot of the root's table that has been taken is refused, leaves the counts as
+  they were and succeeds once the slot is empty. The 8 GB Pi 5 is to run the
+  same (planned).
 - The tests take their expected values from this page, from the vectors and
   from independent models, never from an earlier run of the code under
   test ([testing](../../../conventions/testing.md#independent-evidence)).
@@ -1690,11 +1687,15 @@ lends ([objects](../objects/contract.md#extractability)).
 The vectors are host tests of the prototype tree at
 `prototype@ec8305c618a8f4e84e0707fa56beac5673f4675e`, 21 in all. Their
 expected outputs are those that the test bodies assert, written in the
-rules of this page. The vector file is the one that the block below names;
-the replay is named once the host tests replay every line (planned).
+rules of this page. The vector file is the one that the block below names.
+The replay module answers each line from the
+[specification](specification.md), and its answers are compared with the
+results that the host tests write
+([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
 vectors = "verification/vectors/objects-capabilities/creation.vectors"
+replay = "Krepi.SpecTests.Creation.Replay"
 ```
 
 | File | Vectors |

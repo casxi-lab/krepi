@@ -239,7 +239,7 @@ The steps are:
     process and the same constants of `krepi-abi`,
     and of the version in the test images and in the EL0 test harness; the
     core is that of the other constants of `krepi-abi`; and the test images
-    are that of fourteen diagnostic numbers of the harness. The inventory by
+    are that of sixteen diagnostic numbers of the harness. The inventory by
     itself defines each thing once, gives every error a status and every outcome
     of its rows one, has at most
     40 operations, numbered from `0x0001` to `0x7FFF`, each since a version
@@ -779,7 +779,7 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 25 test images of its
+boots, the default image `krepi-qemu-virt` and the 26 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
 command builds them once, after the boot bundles of the test images that
 boot a root, with the build command of that suite in `kernel/`, both
@@ -826,7 +826,7 @@ no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
 paths `kernel/` and `user/`, whose programs the test images that boot a
-root carry, and holds the 26 cases of `cargo xtask qemu-boot`, none of
+root carry, and holds the 27 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
 and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
 `root-boot`, which make three.
@@ -895,7 +895,7 @@ receipts and transcripts and weakened forms of them; the command on a fake
 QEMU, a shell script that prints a line and exits; and a case of a kernel
 image on a fake QEMU that writes its records and runs until the runner
 stops it at a shortened window. A test of the `xtask` binary runs
-`cargo xtask image`, whose record must hold the 35 images, and then
+`cargo xtask image`, whose record must hold the 36 images, and then
 `cargo xtask suite --base HEAD`, which runs only the smoke case, on the test
 image by its digest, and with another digest, with the QEMU of the host, as
 the image and suite jobs of CI do.
@@ -1027,7 +1027,8 @@ invalidate-to-poc --example invalidate-tlb-page --example code-publication
 object-table-too-large --example root-boot --example dispatch --example creation
 --example vm --example el0-processes --example asid-reuse --example
 context-switch --example context-validate --example budget-schedule --example
-process-faults --message-format=json-render-diagnostics` in `kernel/`,
+process-faults --example process-end
+--message-format=json-render-diagnostics` in `kernel/`,
 where the `.cargo/config.toml` of the repository root gives the target its
 flags, takes each image from Cargo's artifact message and records
 `rustc -vV`.
@@ -1040,8 +1041,8 @@ each links the production code of the default image and adds its own
 is an empty program. The default image and the test images of `boot-memory`,
 `kernel-memory`, `object-table`, `object-table-too-large`, `root-boot`,
 `dispatch`, `creation`, `vm`, `el0-processes`, `asid-reuse`, `context-switch`,
-`context-validate`, `budget-schedule` and `process-faults` run the boot wiring
-of memory of the board, which
+`context-validate`, `budget-schedule`, `process-faults` and `process-end` run
+the boot wiring of memory of the board, which
 turns the MMU on with the caches off; the default image, the test images
 of the object table and the images
 that boot a root then run the boot wiring of the object table. Before the
@@ -1077,8 +1078,8 @@ record `CASXI_TEST image=<image>`, for each expected exception an empty line
 and the exception record of the contract, and then `CASXI_HALTED`, or one
 record `CASXI_CHECK name=<check> failures=0x<16 hexadecimal digits>` for
 each self-check of the image in order, each with no failure, and
-`CASXI_RESUMED`, or, for `dispatch` and `process-faults`, the records of the
-halt of the core, or, for `sp-el0-brk`, whose vectors halt after its
+`CASXI_RESUMED`, or, for `dispatch`, `process-faults` and `process-end`, the
+records of the halt of the core, or, for `sp-el0-brk`, whose vectors halt after its
 dispatch, its self-check records alone. Each exception record must have
 the vector, class and syndrome of the case and a return address at a
 symbol of the image's ELF file, among them an absolute symbol that names
@@ -1219,8 +1220,11 @@ and passes once the slot is empty, with the next handle of the slot. The child
 checks its first registers, its segments and its zero stack in `child-image`,
 its initial capabilities in `child-handles`, and in `child-memory` that it can
 reserve a region, commit the one page that its share allows and not two, write
-and read it and release the region; it closes its grant and sleeps, and no child
-faults. The root ends the case. The run
+and read it and release the region. It then calls the endpoint of its grant for
+its start information, two words of the root, closes the grant and exits with the
+mask of its failed checks of these two steps. The root finds the exit and the code
+0 by `query`, kills the child to its end and reaps it, after which the seven
+numbers of `COUNTS` are those from before the child. The root ends the case. The run
 ends with `stack-depth` and `CASXI_RESUMED`.
 
 The case `vm` runs its test image once. The image boots the root program `vm` as
@@ -1565,6 +1569,64 @@ from before the children. The image adds `ended-threads`, that no thread enters
 from EL0 after the end of its process, and `stack-depth`. At last a child writes
 `root-kill` and kills the root, so the run ends with the records of the halt.
 
+The case `process-end` runs its test image once and tests exits, kills and
+[death
+notifications](../domains/objects-capabilities/lifecycle/contract.md#death-notifications)
+from EL0. The image boots the root program `process-end` as `root-boot` does, with
+the same records and check of `__el0_return`. The children run the program `roles`.
+A target, of the class interactive, checks that its memory is new, makes four
+endpoints and four notifications, commits three pages and then does what the
+replies to its calls to the root ask for. An ender, of the class background, kills
+one process. After each round of creation, end and reap the seven numbers of
+`COUNTS` are those from before it. The header of the program lists the bits of the
+self-checks, most of them one for each child that ends:
+
+- `kept`: a child that faults, whose record `CASXI_ENTRY` the suite compares as in
+  `process-faults`, and one that exits; the root reads the state, the reason, the
+  code and the fault record between every two steps of their kill and after it,
+  and they stay;
+- `exited`, `notified`, `late`, `closed`, `again` and `rounds`: a child exits with
+  each of the codes 0, 1, 2, 255 and 3. A query gives the code before the kill and
+  after it; the registered notification gets its bits once and makes a position of
+  a wait set ready; a registration after the death gives its bits at once; a call
+  to an endpoint of the child gives `PEER_CLOSED` and, after the kill,
+  `OBJECT_GONE`; and a second kill changes nothing;
+- `began`, `killed`, `sentinel`, `silent`, `outcome` and `returned`: an ender kills
+  a target in a busy loop, in a receive, in a call that the root serves, in a wait,
+  in a sleep, and in a wait with two levels of children below it. Two periods
+  later, and for the sleep after its deadline too, the CPU time of the target is
+  the same and no thread of it has entered the kernel. A late reply gives
+  `INVALID_STATE`, a late signal leaves its bits, and a call to an endpoint of the
+  root that the dead thread was to serve gives `PEER_CLOSED`;
+- `reused`, `denied` and `baseline`: after each of the six the root creates a target
+  with the same budget, which has the same slots and finds its memory new; a kill
+  without CONTROL is refused and the target goes on; and the root kills it alive;
+- `peers`: a server exits while a call is queued on its endpoint. The call stays
+  there until the kill of the server, which ends it with `PEER_CLOSED`;
+- `observer`: a process that has registered its notification for the death of
+  another is destroyed. The death then gives no bit to the notification of the root
+  that has the slot by now;
+- `all-gone`: the numbers of `COUNTS` are in the end those of the start.
+
+A target marks a word that it changes whenever it runs. The image reads it through
+the direct map at each entry of a kill by an ender, before the core makes the step:
+for `sentinel` it keeps the value of the first entry, in the busy loop that of the
+second, until it is 0. The image also holds up the second step: the ender makes its
+`SVC` again until a timer interrupt of another thread, such as a child that spins
+all the time, and a new period have come. The ender is of the lowest class, so a
+target that still could run would run first in that period. For `kept` it holds up
+each step after the first until the root has made a call.
+
+For `expiry` every process slot is in use, and the sleeps of 62 children and of the
+root end at one deadline, by one transition. The image then writes the record
+`CASXI_SETTLE waits=<n> alone=<n> together=<n>`: the waits, 63, and the ticks from
+the timer interrupt to the next instruction of the root, first when its sleep alone
+ends there and then when all do. The suite requires 32 waits or more and two times
+above 0. It has no limit for them, since a time on QEMU is not one of the board. At
+last the image writes `ended-threads` and `stack-depth`, as for `process-faults`,
+and the root writes `root-exit` and exits, so the run ends with the records of the
+halt.
+
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images and the programs of their
 children, `creation-child` and `roles`, the second for every image but
@@ -1635,7 +1697,11 @@ schedule. The programs of `process-faults` call `0x8016`, `STEP`, for a software
 step after the next call, which blocks, `0x8017`, `SPOIL`, which misaligns the
 saved stack pointer of the caller, `0x8018`, `WORD`, which gives the address and
 the value of the kernel sentinel, and `0x8019`, `DEPTH`, which writes the two
-self-checks of the image. The test image
+self-checks of the image. Those of `process-end` call `DEPTH` too, `0x801a`, `MARK`,
+with the address of the word that the image reads at each step of a kill, and
+`0x801b`, `SETTLED`, which writes `CASXI_SETTLE`; there `HOLD` starts the record of
+the next kill by a child and chooses the steps that the image holds up, and `HELD`
+gives that record. The test image
 `el0-processes` serves
 `0x8003` to `0x800b` besides, as its program and its case above use them:
 `REGISTERS`, `YIELD`, `RECORD`, `SPIN`, `BLOCK`, `COMPLETE` of the blocked

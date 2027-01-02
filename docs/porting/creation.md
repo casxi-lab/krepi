@@ -77,8 +77,8 @@ The frozen vectors of the page are the 170 lines of
 `verification/vectors/objects-capabilities/creation.vectors`, 82 of the
 prototype's endpoint pool and 72 of its notification pool.
 `the_vectors_of_the_entries_give_their_expected_outputs`
-of `kernel/src/creation/tests/results.rs` replays 153 with their expected
-outputs: 73 and 64 of these pools, the 12 of `as-12` and `as-16`, and the four
+of `kernel/src/creation/tests/results.rs` replays all of them with their expected
+outputs: these of the two pools, the 12 of `as-12` and `as-16`, and the four
 of `cx-12`:
 
 | Case | Input | Expected output |
@@ -87,11 +87,6 @@ of `cx-12`:
 | `cx-12.2` | The saved context of the root's thread after it | The initial context of the root entry and the top of the stack |
 | `cx-12.3` | The commit of a child of two segments | `ok 2@1 3@1`, the handles to it and to its thread |
 | `cx-12.4` | The saved context of the child's thread after it | The initial context of its entry and the top of its image window |
-
-Of the 170 lines of the file 153 are replayed; the 17 that need the end of a
-process follow (planned): `endpoints-admission-2.6` and `.7`,
-`endpoints-lifetime-2.6` to `.12` and `notifications-lifetime-2.4` to
-`.11`.
 
 ## Behaviour changes
 
@@ -109,7 +104,7 @@ process follow (planned): `endpoints-admission-2.6` and `.7`,
 The prototype ran its bootstrap diagnostic on QEMU virt, on its own execution
 manager. The test image `root-boot` of krepi boots its root through this module
 on QEMU virt, in CI, and the test images `dispatch`, `creation`, `vm`,
-`budget-schedule` and `process-faults` have
+`budget-schedule`, `process-faults` and `process-end` have
 the same boot; a boot on the 8 GB Raspberry Pi 5 is still to be shown.
 
 ## Not carried over
