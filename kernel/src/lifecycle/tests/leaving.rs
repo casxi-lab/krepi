@@ -87,9 +87,9 @@ fn the_end_writes_each_field_of_the_record_but_the_links() {
                 phase: Phase::Devices,
             },
             first_child: 1,
-            last_child: 1,
-            previous_sibling: 1,
-            next_sibling: 1,
+            last_child: 2,
+            previous_sibling: 3,
+            next_sibling: 4,
         };
         assert_eq!(world.fixture.root.slots.records[0], expected);
     }
@@ -238,7 +238,8 @@ fn ex5_an_exit_ends_the_current_thread_and_charges_its_dispatch() {
 
 /// An exit and a fault of the root give the halt and change nothing, whether the
 /// fault-injection point is armed or not. The root stays alive, and neither its own
-/// registration nor that of P is signalled.
+/// registration nor that of P is signalled. No process owns the root, so the position 0
+/// stays free.
 #[test]
 fn the_end_of_the_root_halts_and_writes_nothing() {
     let (mut world, [p]) = World::new::<1>();
@@ -248,6 +249,8 @@ fn the_end_of_the_root_halts_and_writes_nothing() {
     let signal = world.give([root, p], handle(13), 1, 3);
     assert_eq!(world.watch(root, [handle(0), handle(12)], 1), Ok(()));
     assert_eq!(world.watch(p, [target, signal], 1), Ok(()));
+    let watches = world.fixture.root.slots.records[root.process.slot as usize].watches;
+    assert_eq!(watches.map(|watch| watch.bits), [0, 1, 1, 0]);
     for armed in [false, true] {
         world.armed = armed;
         for cause in [End::Exit(0), End::Fault(FaultRecord::Undefined)] {

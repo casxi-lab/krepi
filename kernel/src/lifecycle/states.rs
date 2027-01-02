@@ -46,9 +46,9 @@ pub(crate) fn fill(records: &mut [Record; PROCESSES], slot: u32) {
             phase: Phase::Table(1),
         },
         first_child: 1,
-        last_child: 1,
-        previous_sibling: 1,
-        next_sibling: 1,
+        last_child: 2,
+        previous_sibling: 3,
+        next_sibling: 4,
     };
 }
 

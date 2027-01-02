@@ -116,6 +116,7 @@ fn of_two_failed_checks_the_first_gives_the_error() {
         assert_eq!(world.query(q, process, 0), Err(error));
     }
     assert_eq!(world.query(q, first[8], 0), Err(E::InvalidState));
+    assert!(world.query(q, first[8], 1).is_ok());
     world.fixture.root.slots.processes[thread] = Some(p.process);
     assert!(world.query(q, first[8], 0).is_ok());
 
@@ -185,12 +186,13 @@ fn each_fault_point_leaves_the_state() {
 
 /// An error of a component below that no rule names is `InvalidState`. Before the first
 /// write-back nothing changes. A death notification that fails ends those that follow, and
-/// phase 0 before it stays. No operation makes the two states: a thread that the scheduler
-/// does not know, and a waiter that the run queue holds.
+/// phase 0 before it stays. No operation makes the three states: a thread that the scheduler
+/// does not know, a registration with the bits 0, and a waiter that the run queue holds.
 #[test]
 fn an_error_that_no_rule_names_is_an_invalid_state() {
     let (mut world, [p, q, late, lost]) = World::new::<4>();
     let (root, now, record) = (world.root, world.now, FaultRecord::Undefined);
+    let failed = Step::Failed(E::InvalidState);
     let notifications = [12, 13].map(|slot| {
         let notification = world.notification(root, slot);
         assert_eq!(world.watch(root, [handle(2), handle(slot)], 1), Ok(()));
@@ -198,7 +200,9 @@ fn an_error_that_no_rule_names_is_an_invalid_state() {
     });
     let wait = world.give([root, q], handle(12), 2, 2);
     world.starts(q, WAIT, &[wait, u64::MAX]);
-    assert_eq!(world.fault(late.process, record), Step::NoReturn);
+    assert_eq!(world.watch(root, [handle(6), handle(12)], 1), Ok(()));
+    world.fixture.root.slots.records[late.process.slot as usize].watches[0].bits = 0;
+    assert_eq!(world.fault(late.process, record), failed);
     world.run(p);
     world.write(|f| {
         let (queues, ledger) = (&mut f.queues, &mut f.ledger);
@@ -206,7 +210,6 @@ fn an_error_that_no_rule_names_is_an_invalid_state() {
         scheduler::remove(queues, ledger, objects, buffer, lost.thread, now)?;
         scheduler::enqueue(queues, ledger, objects, buffer, q.thread, now)
     });
-    let failed = Step::Failed(E::InvalidState);
     assert_eq!(world.exit(lost, 1), Err(E::InvalidState));
     assert_eq!(world.unchanged(|w| w.fault(lost.process, record)), failed);
     let given = world.watch(root, [handle(6), handle(12)], 1);

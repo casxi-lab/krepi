@@ -7,8 +7,9 @@
 //!
 //! The root has the process slot 11 and the thread slot 12. A thread of the kernel domain
 //! has the thread slot 0, so the thread slot of a child is its process slot plus 1, and
-//! one taken for the other reaches another process. Every thread has the class control, of
-//! which a period of 100 ticks gives 20; a time slice has 10.
+//! one taken for the other reaches another process. Every thread but one of a test of the
+//! module `notices` has the class control, of which a period of 100 ticks gives 20; a time
+//! slice has 10.
 
 use super::*;
 use crate::address_space::{EL0_END, EL0_START};
@@ -144,22 +145,26 @@ impl World {
         };
         assert_eq!(world.returns(), Some(12));
         let (root, ticks) = (world.root, 20 / (N as u64 + 1));
-        let child = |n| world.spawn(root, 2 * n as u64 + 2, [0, 1, 1, 4, 0], ticks);
+        let child = |n| world.spawn(root, 2 * n as u64 + 2, [0, 1, 1, 4, 0, ticks, 0]);
         let children = core::array::from_fn(child);
         (world, children)
     }
 
     /// A child of the process with a page of code, for the slot of its table and the next one.
-    /// The shares are child processes, endpoints, notifications, committed and loaded pages.
-    pub(super) fn spawn(&mut self, who: Party, slot: u64, shares: [u64; 5], ticks: u64) -> Party {
-        let [children, endpoints, notifications, committed, loaded] = shares;
+    /// The shares are child processes, endpoints, notifications, committed and loaded pages, and
+    /// the ticks of the classes control and interactive. The child has the first of these classes
+    /// of which it has ticks.
+    pub(super) fn spawn(&mut self, who: Party, slot: u64, shares: [u64; 7]) -> Party {
+        let [children, endpoints, notifications, committed, loaded, ..] = shares;
+        let [.., control, interactive] = shares;
         let slots_and_masks = slot | (slot + 1) << 16 | 31 << 32 | 15 << 37;
         let objects = children | endpoints << 21 | notifications << 42;
         let pages = loaded << 32 | committed;
         let begin = [handle(0), slots_and_masks, pages, objects, 1];
         self.ok(who, SPAWN_BEGIN, &begin);
         self.ok(who, SPAWN_SEGMENT, &[0, 0x1000, TEXT, 0x1000, 5]);
-        let commit = [handle(0), TEXT, 2 << 8 | 2, ticks, 0, 0];
+        let class = if control != 0 { 2 } else { 1 };
+        let commit = [handle(0), TEXT, class << 8 | class, control, interactive, 0];
         self.ok(who, SPAWN_COMMIT, &commit);
         let made = |slot| object(&self.fixture, who.process.slot, slot);
         let [process, thread] = [slot, slot + 1].map(made);

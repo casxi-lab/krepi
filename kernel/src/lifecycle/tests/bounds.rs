@@ -30,8 +30,8 @@ fn phase_zero(world: &mut World, who: Party) -> usize {
 fn crowd() -> (World, [Party; 11]) {
     let (mut world, []) = World::new::<0>();
     let children = core::array::from_fn(|n| {
-        let shares = [0, (2..10).contains(&n) as u64, 0, 0, 0];
-        world.spawn(world.root, 2 * n as u64 + 2, shares, 1)
+        let shares = [0, (2..10).contains(&n) as u64, 0, 0, 0, 1, 0];
+        world.spawn(world.root, 2 * n as u64 + 2, shares)
     });
     (world, children)
 }

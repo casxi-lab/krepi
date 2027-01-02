@@ -6,6 +6,7 @@
 use super::*;
 use crate::capabilities::TransferMode::Move;
 use crate::ledger::Class;
+use crate::objects::Pool;
 
 /// Q, S and P itself take the positions 1 to 3 of P. A fourth observer finds none, and the
 /// owner takes the position 0, but no second one. The bits of a notification that has a
@@ -57,6 +58,28 @@ fn the_registrations_take_their_positions() {
             world.ok(who, CLOSE, &[handle(12 + released)]);
         }
     }
+}
+
+/// The position 0 is for the owner with its generation, and not for another process in the
+/// same slot. No operation makes the target, whose owner has another generation than the root.
+#[test]
+fn another_process_in_the_slot_of_the_owner_is_not_the_owner() {
+    let (mut world, []) = World::new::<0>();
+    let (root, mut owner) = (world.root.process, world.root.process);
+    owner.generation += 1;
+    let fixture = &mut world.fixture;
+    let target = fixture.object(Pool::Process, ObjectOwner::Process(owner));
+    set_alive(&mut fixture.root.slots.records, target.slot);
+    world.notification(world.root, 12);
+    let process = world.write(|f| {
+        let (tables, buffer) = (&mut f.root.capabilities, &mut f.buffers.buffer);
+        let kind = ObjectKind::Process;
+        tables.install(&f.root.objects, buffer, root, 13, kind, target, 1, 0)
+    });
+    let handles = [process.0, handle(12)];
+    assert_eq!(world.watch(world.root, handles, 1), Ok(()));
+    let watches = world.fixture.root.slots.records[target.slot as usize].watches;
+    assert_eq!(watches.map(|watch| watch.bits), [0, 1, 0, 0]);
 }
 
 /// ex7: a fault of P signals its four notifications, each once with its bits, in the order
@@ -144,6 +167,43 @@ fn a_watch_after_the_death_signals_at_once() {
         let ready = world.fixture.queues.ready(Class::Control);
         assert_eq!(ready, ([2].into(), false));
         assert_eq!(world.fixture.state().records[0], record);
+    }
+}
+
+/// A death notification readies its waiter at the time of the call, whether P dies then or
+/// its observer S comes late. Q, which waits, has the class control, whose ticks of the
+/// period from 200 to 300 the root has used. So at 299 it has no credit, and the reschedule
+/// flag stays clear. At 300 it has, and the flag is set, since S, which runs, has the class
+/// interactive.
+#[test]
+fn a_death_notification_readies_its_waiter_at_the_time_of_the_call() {
+    for (now, flag) in [(299, false), (300, true)] {
+        for late in [false, true] {
+            let (mut world, [p, q]) = World::new::<2>();
+            let root = world.root;
+            let s = world.spawn(root, 6, [0, 0, 0, 0, 0, 0, 9]);
+            world.notification(root, 12);
+            for (who, source, rights, slot) in [(s, 2, 1, 2), (s, 12, 1, 3), (q, 12, 2, 2)] {
+                world.give([root, who], handle(source), rights, slot);
+            }
+            world.starts(q, WAIT, &[handle(2), u64::MAX]);
+            let step = |world: &mut World, dies: bool| {
+                if dies {
+                    let given = world.fault(p.process, FaultRecord::Undefined);
+                    assert_eq!(given, Step::NoReturn);
+                } else {
+                    assert_eq!(world.watch(s, [handle(2), handle(3)], 1), Ok(()));
+                }
+            };
+            step(&mut world, late);
+            world.run(root);
+            world.now += 20;
+            world.run(s);
+            world.now = now;
+            step(&mut world, !late);
+            let ready = world.fixture.queues.ready(Class::Control);
+            assert_eq!(ready, ([12, 2].into(), flag));
+        }
     }
 }
 

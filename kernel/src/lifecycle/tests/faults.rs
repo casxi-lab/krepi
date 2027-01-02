@@ -33,7 +33,8 @@ pub(super) fn seen(world: &mut World, who: Party, process: u64) -> [[u64; 4]; 2]
 
 /// ex6: each user fault leaves the reason Faulted, the code 0 and its record, made from
 /// what the classification gives of its syndrome: the eleven cases of the contract, an
-/// alignment fault of a data access, a trapped `WFI`, and a saved context that is refused.
+/// alignment fault of a data access, a trapped `WFI`, a second cause `Other`, and a saved
+/// context that is refused.
 /// `FAR_EL1` always holds an address, which only the record of an abort or of a misaligned
 /// access or branch keeps. A later fault or exit, of a process that is dying or dead, and
 /// one by a reference that is not live, change nothing, and the thread does not return.
@@ -55,9 +56,11 @@ fn ex6_each_cause_has_its_record() {
         // A load through a stack pointer that is no multiple of 16, and `HVC`.
         (0x26, 0, USER, [5, 1, 0x26, 0]),
         (0x00, 0, USER, [6, 1, 0, 0]),
-        // The alignment fault of a data access, and the trapped `WFI`.
+        // The alignment fault of a data access, the trapped `WFI`, and a trapped
+        // floating-point exception.
         (0x24, 0x21, USER + 1, [5, 3, 0x24, USER + 1]),
         (0x01, 0, USER, [7, 1, 0x01, 0]),
+        (0x2c, 0, USER, [9, 1, 0x2c, 0]),
     ];
     let records = exceptions.map(|(class, syndrome, far, expected)| {
         let esr = class << 26 | 1 << 25 | syndrome;
