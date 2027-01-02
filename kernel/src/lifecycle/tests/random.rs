@@ -1,6 +1,8 @@
 //! A property test of the life of processes: trees that fixed seeds draw, whose processes own
-//! objects, pass capabilities, hold frames, wait, serve calls, revoke, exit, fault, and are
+//! objects, pass capabilities, commit pages, wait, serve calls, revoke, exit, fault, and are
 //! watched, killed and reaped by any holder, against a model that is written from the contract.
+//! Some draws aim at states that are rare otherwise: a context that is lent through two servers,
+//! and a pause that ends with the first or the fourth capability of a step.
 //!
 //! Feature: krepi.kernel.process-lifecycle
 //!
@@ -8,9 +10,10 @@
 //! plans, the end, and the changes of the run queues and of the accounts. It calls no check of the
 //! core, and it reads from the kernel which thread runs, a new process and the slot of a new
 //! object. It has no wait set, no capability that moves with a call, no right that a holder lacks,
-//! no cycle of calls, no loan beyond the limit, no device grant, no region and no translation
-//! table. The links of the callers at an endpoint and of the deadlines are not compared, and
-//! neither are the keys of the links in the ready queues, which a test of the scheduler has.
+//! no cycle of calls, no loan beyond the limit, no device grant, no translation table and one
+//! region for each process, which keeps the pages that it commits. The links of the callers at an
+//! endpoint and of the deadlines are not compared, and neither are the keys of the links in the
+//! ready queues, which a test of the scheduler has.
 
 use super::LifecycleError as E;
 use super::bounds::{Set, staged};
@@ -20,6 +23,7 @@ use crate::creation::tests::BITS;
 use crate::ledger::Class;
 use crate::objects::{CapabilityEntry, QuotaItem, WriteKey};
 use crate::scheduler;
+use crate::vm::VM_START;
 use crate::waits::WaitKind;
 use std::collections::{BTreeMap, VecDeque};
 use std::iter::successors;
@@ -27,7 +31,7 @@ use std::mem::{replace, take};
 use std::vec::Vec;
 
 /// The runs, each with a seed of its own, and the turns of a run before its end.
-const SEEDS: u64 = 40;
+const SEEDS: u64 = 50;
 const TURNS: usize = 600;
 
 /// No deadline, the ticks of a period, the classes with their caps, and the slot of the root.
@@ -155,6 +159,8 @@ struct Changes {
     charged: Option<u32>,
     /// The thread to which the holdings of a child return, with its budget before that.
     repaid: Option<(u32, u64)>,
+    /// The rare interleavings that came.
+    rare: Vec<&'static str>,
     /// The death notifications, and each plan: its name, and a process slot or a frame.
     signals: Vec<(Key, u64)>,
     plans: Vec<(&'static str, u64)>,
@@ -282,6 +288,21 @@ impl Model {
         below.flat_map(each).collect()
     }
 
+    /// The process slots whose threads wait through one of the capabilities.
+    fn waiting(&self, places: &[Place]) -> Vec<u32> {
+        let waits = |p: &Process| ![Wait::None, Wait::Sleep, Wait::Paused].contains(&p.wait);
+        self.those(|p| waits(p) && places.contains(&(p.who.process.slot, p.through)))
+    }
+
+    /// Whether the thread of the process waits for the reply of one that waits for a reply.
+    fn calls_on(&self, slot: u32) -> bool {
+        let server = |slot: u32| match self.processes[&slot].wait {
+            Wait::Reply(_, server) => server,
+            _ => None,
+        };
+        server(slot).and_then(server).is_some()
+    }
+
     /// A new capability, the last one that is derived from that above it.
     fn adds(&mut self, place: Place, key: Key, above: Option<Place>) {
         let (below, marked) = (Vec::new(), false);
@@ -309,11 +330,13 @@ impl Model {
     /// One step of the revocation: the first 4 of what is derived go, and a pause ends with its
     /// capability. With the last of them the revocation is complete.
     fn revokes(&mut self, target: Place) {
-        for place in self.derived(target).into_iter().take(4) {
+        let names = ["the first pause", "a pause", "a pause", "the fourth pause"];
+        for (place, name) in self.derived(target).into_iter().zip(names) {
             self.deletes(place);
             let holder = &self.processes[&place.0];
             if (holder.wait, holder.through) == (Wait::Paused, place.1) {
                 self.ends(place.0, Some([CODES.revoked, 0]));
+                self.changes.rare.push(name);
             }
         }
         let target = self.capabilities.get_mut(&target).expect("the target");
@@ -350,6 +373,8 @@ impl Model {
                 _ => None,
             };
         }
+        let chain = last.is_some_and(|(slot, _)| slot != server);
+        chain.then(|| self.changes.rare.push("a chain of loans"));
         match last.filter(|(slot, _)| self.runs(*slot)) {
             Some((slot, owner)) if slot == self.current => self.changes.charged = Some(owner),
             Some((slot, _)) => self.joins(slot, None),
@@ -493,6 +518,8 @@ impl Model {
             }
             Phase::Frames if process.frames.is_empty() => ("6 no frame", Phase::Release),
             Phase::Frames => {
+                let both = process.usages[3..5].iter().all(|usage| *usage > 0);
+                both.then(|| self.changes.rare.push("frames of both kinds"));
                 process.usages[3..5].fill(0);
                 for frame in take(&mut process.frames) {
                     plans.push(("zero", frame));
@@ -707,6 +734,8 @@ struct Run {
     /// The process slot and the CPU time of the dispatch, and since when it is not charged.
     dispatch: Option<(u32, u64)>,
     since: u64,
+    /// The next calls and receives of some processes, each with its endpoint.
+    planned: Vec<(u32, Key)>,
     /// How often each case came, and the most items of a write set of it.
     cases: BTreeMap<&'static str, (u32, usize)>,
 }
@@ -728,6 +757,7 @@ impl Run {
             draw: Draw(seed),
             turns: 0,
             dispatch: None,
+            planned: Vec::new(),
             cases,
         }
     }
@@ -831,7 +861,10 @@ impl Run {
         let classes = ["control ready", "interactive ready", "background ready"];
         for (_, class, result) in changes.joins.iter().filter(|join| join.2.is_some()) {
             let pause = *result == Some([CODES.revoked, 0]);
-            self.came(if pause { "a pause" } else { classes[*class] });
+            (!pause).then(|| self.came(classes[*class]));
+        }
+        for name in changes.rare {
+            self.came(name);
         }
         given
     }
@@ -933,10 +966,12 @@ impl Run {
     }
 
     /// The current thread makes some executions of the kill of a process while it goes on to run,
-    /// or its reap, which only the owner can make and only after the death.
-    fn destroys(&mut self, by: u32) -> Option<()> {
+    /// or its reap, which only the owner can make and only after the death. It may have to be one
+    /// whose end takes a context back through more than one server.
+    fn destroys(&mut self, by: u32, calls_on: bool) -> Option<()> {
         let mut places = self.model.usable(by, PROCESS);
-        places.retain(|place| self.model.capabilities[place].key.1 != TOP);
+        let of = |place: &Place| self.model.capabilities[place].key.1;
+        places.retain(|place| of(place) != TOP && (!calls_on || self.model.calls_on(of(place))));
         let place = self.draw.of(&places)?;
         let target = self.model.capabilities[&place].key.1;
         let Process { owner, state, .. } = self.model.processes[&target];
@@ -1038,7 +1073,7 @@ impl Run {
         shares[..class].fill(0);
         shares[class] = shares[class].max(1);
         let left: [u64; 6] = core::array::from_fn(|n| limits[n] - usages[n]);
-        let mut parts = left.map(|left| self.draw.below(left.min(16) + 1));
+        let mut parts = left.map(|left| self.draw.below(left.min(16) / 2 + 1));
         (parts[0], parts[5]) = (self.draw.below(left[0]), 0);
         let [children, endpoints, notifications, committed, loaded, _] = parts;
         let pages = self.draw.below(4).min(loaded);
@@ -1073,15 +1108,16 @@ impl Run {
     }
 
     /// The current process makes a notification, or an endpoint that its thread or, more often,
-    /// that of a child serves, and each alive process gets a copy of the capability.
-    fn create(&mut self, by: u32, pool: u64) -> Option<()> {
+    /// that of a child serves, `of` a given one or any, and each alive process gets a copy of the
+    /// capability.
+    fn create(&mut self, by: u32, pool: u64, of: Option<Place>) -> Option<Key> {
         let (who, mut slots) = (self.model.who(by), OWN);
         let slot = slots.find(|slot| self.world.is_empty(by, *slot))?;
         let (item, usages) = ((pool - ENDPOINT) as usize + 1, self.model.usages(by));
         let mut threads = self.model.usable(by, PROCESS);
         let alive = |place: &Place| self.model.alive(self.model.capabilities[place].key);
         threads.retain(|place| place.1 < OWN.start && alive(place));
-        let of = self.draw.of(&threads).max(self.draw.of(&threads))?;
+        let of = of.or_else(|| self.draw.of(&threads).max(self.draw.of(&threads)))?;
         let room = usages[item] < self.model.processes[&by].limits[item];
         (room && threads[0].1 == 0).then_some(())?;
         let [own, thread] = [0, of.1 + 1].map(|slot| self.handle((by, slot)));
@@ -1101,6 +1137,52 @@ impl Run {
         for to in self.model.those(|process| process.state == State::Alive) {
             self.gives((by, slot), to);
         }
+        Some(key)
+    }
+
+    /// The current process makes an endpoint for each of two of its children. The first is to serve
+    /// a call of a third process next and to call the second then, which lends a context twice.
+    fn lines_up(&mut self, by: u32) -> Option<()> {
+        let model = &self.model;
+        let mut free = model.those(|p| {
+            let slot = p.who.process.slot;
+            let runs = slot != TOP && model.runs(slot) && p.loan.is_none();
+            runs && self.world.is_empty(slot, REPLY_TO)
+        });
+        let of = |place: Place| model.capabilities[&place].key.1;
+        let mut children = model.usable(by, PROCESS);
+        children.retain(|place| (1..OWN.start).contains(&place.1) && free.contains(&of(*place)));
+        let places = [self.draw.of(&children)?, self.draw.of(&children)?];
+        let [first, second] = places.map(of);
+        free.retain(|slot| ![first, second].contains(slot));
+        let caller = self.draw.of(&free).filter(|_| first != second)?;
+        let made = places.map(|place| self.create(by, ENDPOINT, Some(place)));
+        let [one, other] = [made[0]?, made[1]?];
+        self.planned = [(caller, one), (first, one), (first, other), (second, other)].into();
+        Some(())
+    }
+
+    /// The current process, but not the root, commits the next pages of its region and writes to
+    /// each of them. It reserves the region first, where no earlier process of its slot left one.
+    fn commit(&mut self, by: u32) -> Option<()> {
+        let (who, process) = (self.model.who(by), &self.model.processes[&by]);
+        let (held, free) = (process.usages[3], self.model.free.len() as u64);
+        let (most, next) = (
+            (process.limits[3] - held).min(free),
+            VM_START + 0x1000 * held,
+        );
+        let pages = 1 + self.draw.below(most.clamp(1, 4));
+        (by != TOP && most > 0).then_some(())?;
+        if held == 0 {
+            assert_eq!(self.world.ok(who, RESERVE, &[0, 16]), VM_START);
+        }
+        self.world.ok(who, COMMIT_PAGES, &[next, pages]);
+        let base = self.world.fixture.root.pool.range().0;
+        for frame in self.model.free.drain(..pages as usize).collect::<Vec<_>>() {
+            self.world.frames[((frame - base) / 0x1000) as usize] = 1;
+            self.model.at(by).frames.push_front(frame);
+        }
+        self.model.at(by).usages[3] += pages;
         Some(())
     }
 
@@ -1151,6 +1233,10 @@ impl Run {
             Wait::Call(_) => loan.is_none() && self.world.is_empty(by, REPLY_TO),
             _ => true,
         });
+        if let Some(at) = self.planned.iter().position(|planned| planned.0 == by) {
+            let (_, key) = self.planned.remove(at);
+            places.retain(|place| model.capabilities[place].key == key);
+        }
         let place = self.draw.of(&places)?;
         let (wait, key) = (wait(&place), model.capabilities[&place].key);
         let handle = self.handle(place);
@@ -1218,13 +1304,20 @@ impl Run {
     }
 
     /// The current thread makes a step of the revocation of what is derived from a capability.
-    /// The first one marks it and pauses each thread whose wait goes through one of these.
-    fn revoke(&mut self, by: u32) -> Option<()> {
+    /// The first one marks it and pauses each thread whose wait goes through one of these. One that
+    /// `leaves` ends after that, so that its destruction makes the steps, and it takes a capability
+    /// for which the first or the fourth one that a step removes ends a pause.
+    fn revoke(&mut self, by: u32, leaves: bool) -> Option<()> {
         let model = &self.model;
         let marked = |place| model.capabilities[&place].marked;
         let places = model.holds(by, |place, held| {
             let wanted = held.marked || place.1 >= OWN.start && !held.below.is_empty();
-            wanted && !model.path(place).skip(1).any(marked)
+            let derived = model.derived(place);
+            let every = |n| derived.iter().skip(n).step_by(4).copied();
+            let pauses = !model
+                .waiting(&every(0).chain(every(3)).collect::<Vec<_>>())
+                .is_empty();
+            wanted && !model.path(place).skip(1).any(marked) && (pauses || !leaves)
         });
         let place = self.draw.of(&places)?;
         self.world.svc(by + 1, REVOKE, &[self.handle(place)]);
@@ -1234,14 +1327,15 @@ impl Run {
             return Some(());
         }
         let derived = model.derived(place);
-        let waits = |p: &Process| ![Wait::None, Wait::Sleep, Wait::Paused].contains(&p.wait);
-        let through = |p: &Process| derived.contains(&(p.who.process.slot, p.through));
-        for slot in model.those(|p| waits(p) && through(p)) {
+        for slot in model.waiting(&derived) {
             model.ends(slot, None);
             model.at(slot).wait = Wait::Paused;
         }
         let target = model.capabilities.get_mut(&place).expect("the target");
         target.marked = !derived.is_empty();
+        let changes = take(&mut model.changes);
+        self.looks(&changes);
+        (leaves && self.dispatch.is_some_and(|ran| ran.0 == by)).then(|| self.end(by));
         Some(())
     }
 
@@ -1304,19 +1398,32 @@ impl Run {
     /// What the current thread does, if that is possible now: in the first part of each round of
     /// turns what makes the tree grow, and then what ends it, as at the end of the run.
     fn acts(&mut self, by: u32) -> Option<()> {
+        if self.planned.iter().any(|planned| planned.0 == by) {
+            return self.wait(by);
+        }
+        let starts = self.turns < TURNS && self.turns % 200 < 40 && self.planned.is_empty();
+        if starts && self.lines_up(by).or_else(|| self.spawn(by)).is_some() {
+            return Some(());
+        }
+        if self.draw.below(2) == 0
+            && (self.destroys(by, true).is_some() || by != TOP && self.revoke(by, true).is_some())
+        {
+            return Some(());
+        }
         let grows = self.turns < TURNS && self.turns % 200 < 150;
-        let (least, draws) = if grows { (0, 32) } else { (27, 13) };
+        let (least, draws) = if grows { (0, 35) } else { (29, 20) };
         match least + self.draw.below(draws) {
             0..7 => self.spawn(by),
-            7..10 => self.create(by, ENDPOINT),
-            10..14 => self.create(by, NOTIFICATION),
+            7..10 => self.create(by, ENDPOINT, None).and(Some(())),
+            10..14 => self.create(by, NOTIFICATION, None).and(Some(())),
             14..17 => self.give(by),
             17..27 => self.wait(by),
-            27..29 => self.watch(by),
-            29 => self.close(by),
-            30..32 => self.revoke(by),
-            32..34 if by != TOP => self.end(by),
-            _ => self.destroys(by),
+            27..29 => self.commit(by),
+            29..31 => self.revoke(by, false),
+            31..34 => self.watch(by),
+            34..39 => self.close(by),
+            39..41 if by != TOP => self.end(by),
+            _ => self.destroys(by, false),
         }
     }
 
@@ -1353,7 +1460,8 @@ const CASES: &str = "phase 0, phase 0 of the caller, 1 the grants, 2 a drain, 2 
     one level down, two down, three down, an exit, a fault, a wait without a server, \
     a registration, a registration without room, a watch after the end, a reap, \
     a reap by another process, a reap before the death, control ready, interactive ready, \
-    background ready, a pause";
+    background ready, a pause, the first pause, the fourth pause, a chain of loans, \
+    frames of both kinds";
 
 /// Each tree dies as the model says, and all that it had returns to the root.
 #[test]
