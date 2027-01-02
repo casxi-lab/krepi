@@ -31,7 +31,7 @@ const REFUSED: CreationError = CreationError::InvalidState;
 fn ex3_the_plans_map_the_pages_of_the_root_plan_in_their_order() {
     let mut fixture = Fixture::booted();
     let mut expected = fixture.state();
-    expected.tables[3] = 3;
+    expected.tables[3].0 = 3;
     for (index, (address, physical, pages, kind)) in MAPPINGS.into_iter().enumerate() {
         for page in 0..pages {
             let offset = 0x1000 * page;

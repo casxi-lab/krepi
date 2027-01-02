@@ -244,7 +244,7 @@ fn a_fault_in_the_first_write_set_leaves_the_state_from_before() {
     fixture.refuses(FAULT, Fixture::boot_at_fault);
     assert_eq!(fixture.boots(), Ok(ROOT));
     let mut expected = with_root(&before);
-    expected.tables[3] = 1;
+    expected.tables[3].0 = 1;
     assert_eq!(fixture.state(), expected);
 }
 

@@ -13,6 +13,7 @@ extern crate std;
 
 use super::*;
 use crate::fdt::ReservedRegion;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::vec::Vec;
 
 mod banks;
@@ -33,6 +34,16 @@ const BASE: u64 = 0x1_0000_0000;
 
 /// The physical width of the tests unless one says otherwise.
 const BITS: u8 = 40;
+
+impl<const N: usize, const UPPER: bool> Tables<N, UPPER> {
+    /// The number of tables in use, and a digest of every table of the pool, for the tests
+    /// of the modules that compose this one. Those not in use count as well: they are zero.
+    pub(crate) fn snapshot(&self) -> (usize, u64) {
+        let mut digest = DefaultHasher::new();
+        self.pool.hash(&mut digest);
+        (self.used, digest.finish())
+    }
+}
 
 /// A set of `N` tables of zero storage.
 fn set<const N: usize, const UPPER: bool>() -> Tables<N, UPPER> {

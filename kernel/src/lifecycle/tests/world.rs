@@ -14,14 +14,15 @@
 use super::*;
 use crate::address_space::{EL0_END, EL0_START};
 use crate::capabilities::{EntryRef, TransferMode};
-use crate::creation::tests::items;
 use crate::creation::tests::round_trip::{Memory, execute};
+use crate::creation::tests::{BITS, items};
 use crate::dispatch::{Cpu, Event, Lent, TablePlan, Transition, Working, entry, resume};
 use crate::ledger::Class;
-use crate::lifecycle::{leaving, observing};
+use crate::lifecycle::{destruction, leaving, observing, reaping};
 use crate::objects::{Pool, WriteKey};
 use crate::page_tables::ENTRIES;
 use crate::scheduler;
+use crate::vm::FramePlan;
 use std::boxed::Box;
 use std::fmt::Debug;
 use std::vec::Vec;
@@ -52,7 +53,7 @@ pub(super) const RESERVE: u64 = 0x0050;
 pub(super) const COMMIT_PAGES: u64 = 0x0051;
 
 /// The codes of the outcomes of a wait, those of the statuses of the same names.
-const CODES: Codes = Codes {
+pub(super) const CODES: Codes = Codes {
     success: 0,
     timeout: 11,
     peer_closed: 13,
@@ -84,26 +85,37 @@ pub(super) fn object(fixture: &Fixture, process: u32, slot: u64) -> ObjectRef {
 }
 
 /// Calls the entry with the state of the world, or its body when the fault-injection
-/// point is armed. Each has its own first argument after the parts of the state.
+/// point is armed. Each has its own arguments between the parts of the state and the
+/// time. An entry that works on address spaces takes the segments too, by the name last,
+/// and its body the ASIDs and the page pool before them.
 macro_rules! enter {
-    ($world:ident, $entry:path, $caller:expr, $body:path, $process:expr, $($argument:expr),+) => {{
+    (
+        $world:ident, $entry:ident($($given:expr),+), $($body:ident)::+($($taken:expr),+)
+        $(, $segments:ident)?
+    ) => {{
         let (now, f) = ($world.now, &mut *$world.fixture);
         let (root, ledger, queues) = (&mut f.root, &mut f.ledger, &mut f.queues);
         let (buffers, copies, waits) = (&mut f.buffers, &mut *f.copies, &mut *f.waits);
         let length = EL0_END - EL0_START;
         let window = Bounds::new(EL0_START, length, EL0_START, length);
         let bounds = &window.expect("the window");
+        $(
+            let lent = &mut f.segments[..f.lent];
+            let $segments = Segments::new(lent, &f.kernel, f.kernel_base, BITS);
+        )?
         if $world.armed {
             let (objects, tables) = (&mut root.objects, &mut root.capabilities);
             let (slots, calls, point) = (&mut *root.slots, &mut *root.calls, FaultPoint::armed());
-            $body(
+            $($body)::+(
                 objects, tables, slots, calls, ledger, queues, buffers, copies, waits, bounds,
-                &CODES, $process, $($argument),+, now, point,
+                &CODES,
+                $(&mut root.asids, &mut root.pool, $segments,)?
+                $($taken,)+ now, point,
             )
         } else {
             $entry(
-                root, ledger, queues, buffers, copies, waits, bounds, &CODES, $caller,
-                $($argument),+, now,
+                root, ledger, queues, buffers, copies, waits, bounds, &CODES,
+                $($segments,)? $($given,)+ now,
             )
         }
     }};
@@ -116,6 +128,10 @@ pub(super) struct World {
     working: Box<Working>,
     /// The lower tables of each process slot, as the executed plans leave them.
     memory: Vec<Box<Memory>>,
+    /// A number for the bytes of each frame of the page pool, 0 for zeros.
+    pub(super) frames: Vec<u8>,
+    /// The plan that the last call of the destruction gave, until the next one that passes.
+    pub(super) held: Option<Step>,
     /// The time of every call. The thread that runs is charged for its changes.
     pub(super) now: u64,
     /// Whether the fault-injection point of the entries is armed.
@@ -129,7 +145,12 @@ impl World {
     /// of an endpoint, a notification and 4 pages. The root has the capabilities to the child
     /// `n` and to its thread in the slots `2n + 2` and `2n + 3`.
     pub(super) fn new<const N: usize>() -> (World, [Party; N]) {
-        let mut fixture = Box::new(Fixture::with(RECORD, VM_PART).ended());
+        World::with(RECORD)
+    }
+
+    /// The same state on the tables of the record, which has as many processes and threads.
+    pub(super) fn with<const N: usize>(record: [u32; 12]) -> (World, [Party; N]) {
+        let mut fixture = Box::new(Fixture::with(record, VM_PART).ended());
         // No stack, so that a child has no private page and its commit no plan of a frame.
         fixture.root.limits.image_stack_pages = 0;
         fixture.object(Pool::Thread, ObjectOwner::Kernel);
@@ -139,6 +160,8 @@ impl World {
             fixture,
             working: Box::new(Working::empty()),
             memory: (0..RECORD[0]).map(empty).collect(),
+            frames: std::vec![0; VM_PART[2] as usize],
+            held: None,
             now: 250,
             armed: false,
             root: Party { thread, process },
@@ -244,7 +267,7 @@ impl World {
 
     /// Enters the event as the board does, which executes each plan and then gives its
     /// pending value back: the slot of the thread that returns to EL0, or none when the CPU
-    /// waits. No call of these tests gives the plan of a frame.
+    /// waits.
     fn enter(&mut self, event: Event) -> Option<u32> {
         let mut pending = None;
         loop {
@@ -269,8 +292,13 @@ impl World {
                 Transition::Write(TablePlan::Page(plan), slot, value) => {
                     (plan.steps[..plan.len].to_vec(), slot, value)
                 }
+                Transition::Frame(plan, value) => {
+                    self.writes(plan);
+                    pending = Some(value);
+                    continue;
+                }
                 Transition::Return(_) | Transition::Wait { .. } => break,
-                Transition::Frame(..) | Transition::Halt => panic!("{event:?}"),
+                Transition::Halt => panic!("{event:?}"),
             };
             pending = Some(value);
             let memory = &mut self.memory[slot as usize];
@@ -343,11 +371,13 @@ impl World {
     /// accepts, that it changes no field of the state.
     fn keeps<T>(&mut self, refused: impl Fn(&T) -> bool, call: impl FnOnce(&mut World) -> T) -> T {
         let (state, records) = (self.fixture.state(), self.fixture.records());
+        let plans = (self.frames.clone(), self.held);
         let given = call(self);
         self.fixture.settled();
         if refused(&given) {
             assert_eq!(self.fixture.state(), state);
             assert!(self.fixture.records() == records, "a record has changed");
+            assert!((&self.frames, self.held) == (&plans.0, plans.1), "a plan");
         }
         given
     }
@@ -361,7 +391,9 @@ impl World {
     pub(super) fn exit(&mut self, who: Party, code: u64) -> Made<Step> {
         let refused = |given: &Made<Step>| matches!(given, Err(_) | Ok(Step::Halt));
         let own = who.process;
-        self.keeps(refused, |w| enter!(w, exit, who, leaving::exit, own, code))
+        self.keeps(refused, |w| {
+            enter!(w, exit(who, code), leaving::exit(own, code))
+        })
     }
 
     /// Calls `fault`, which changes nothing when it halts or fails at the armed point.
@@ -369,7 +401,7 @@ impl World {
         let failed = Step::Failed(LifecycleError::InjectedFault);
         let refused = |given: &Step| [Step::Halt, failed].contains(given);
         self.keeps(refused, |w| {
-            enter!(w, fault, process, leaving::fault, process, record)
+            enter!(w, fault(process, record), leaving::fault(process, record))
         })
     }
 
@@ -387,8 +419,135 @@ impl World {
         let (own, [p, n]) = (who.process, handles.map(Handle));
         let refused = |given: &Made<()>| given.is_err();
         self.keeps(refused, |w| {
-            enter!(w, watch, who, observing::watch, own, p, n, bits)
+            enter!(w, watch(who, p, n, bits), observing::watch(own, p, n, bits))
         })
+    }
+
+    /// Calls `kill` with the handle of the process, which changes nothing when it refuses or
+    /// halts.
+    pub(super) fn kill(&mut self, who: Party, process: u64) -> Made<Step> {
+        let (own, p) = (who.process, Handle(process));
+        self.holds(|w| enter!(w, kill(who, p), leaving::kill(own, p), segments))
+    }
+
+    /// Calls `destroy_step`, which changes nothing when it refuses.
+    pub(super) fn destroy(&mut self, target: ObjectRef) -> Made<Step> {
+        use destruction::destroy_step as body;
+        self.holds(|w| enter!(w, destroy_step(target), body(target), segments))
+    }
+
+    /// Calls `acknowledge`, which changes nothing when it refuses.
+    pub(super) fn acknowledge(&mut self, target: ObjectRef) -> Made<Step> {
+        self.holds(|w| {
+            let f = &mut *w.fixture;
+            let lent = &mut f.segments[..f.lent];
+            let segments = Segments::new(lent, &f.kernel, f.kernel_base, BITS);
+            acknowledge(&mut f.root, &mut f.buffers, segments, target)
+        })
+    }
+
+    /// Calls `reap` with the handle of the process, which changes nothing when it refuses.
+    pub(super) fn reap(&mut self, who: Party, process: u64) -> Made<()> {
+        let (own, p) = (who.process, Handle(process));
+        let refused = |given: &Made<()>| given.is_err();
+        self.keeps(refused, |w| enter!(w, reap(who, p), reaping::reap(own, p)))
+    }
+
+    /// Makes a call of the destruction and holds the plan that it gives.
+    fn holds(&mut self, call: impl FnOnce(&mut World) -> Made<Step>) -> Made<Step> {
+        let refused = |given: &Made<Step>| matches!(given, Err(_) | Ok(Step::Halt));
+        let given = self.keeps(refused, call);
+        if let Ok(step) = given {
+            let plan = matches!(step, Step::Release(_) | Step::Reset(..) | Step::Zero(_));
+            self.held = plan.then_some(step);
+        }
+        given
+    }
+
+    /// Executes the held plan as the board does. It stays in flight until its
+    /// acknowledgement. That of an ASID writes nothing.
+    pub(super) fn execute(&mut self) {
+        match self.held.expect("a plan") {
+            Step::Reset(plan, slot) => {
+                let memory = &mut self.memory[slot as usize];
+                memory[..plan.zero_tables].fill([0; ENTRIES]);
+                execute(memory, &plan.steps[..plan.len]);
+                self.fixture.store(slot, memory);
+            }
+            Step::Zero(plan) => self.writes(plan),
+            _ => {}
+        }
+    }
+
+    /// Executes the plan of a frame.
+    fn writes(&mut self, plan: FramePlan) {
+        let (frame, byte) = match plan {
+            FramePlan::Zero { frame } => (frame, 0),
+            FramePlan::Copy { frame, .. } => (frame, 1),
+        };
+        let frame = (frame - self.fixture.root.pool.range().0) / 0x1000;
+        self.frames[frame as usize] = byte;
+    }
+
+    /// Executes and acknowledges the held plan, if there is one, and each that follows it, and
+    /// gives their number. The last acknowledgement gives `Again`.
+    pub(super) fn follows(&mut self, target: ObjectRef) -> usize {
+        let mut plans = 0;
+        while self.held.is_some() {
+            self.execute();
+            let given = self.acknowledge(target).expect("a plan in flight");
+            assert!(self.held.is_some() || given == Step::Again, "{given:?}");
+            plans += 1;
+        }
+        plans
+    }
+
+    /// Makes one execution of the kill of the target by its handle, with the plans, and gives
+    /// its end.
+    pub(super) fn step(&mut self, who: Party, process: u64, target: ObjectRef) -> Step {
+        let given = self.kill(who, process).expect("a step");
+        let plans = self.follows(target);
+        for slot in 0..RECORD[0] {
+            self.chain(slot);
+        }
+        if plans == 0 { given } else { Step::Again }
+    }
+
+    /// Kills the target by its handle until it is dead, and gives the number of the kills.
+    pub(super) fn kills(&mut self, who: Party, process: u64, target: ObjectRef) -> usize {
+        let mut dead = |_: &usize| self.step(who, process, target) == Step::Done;
+        (1..1000).find(&mut dead).expect("an end")
+    }
+
+    /// Kills the child of the root by its handle until it is dead, and reaps it.
+    pub(super) fn removes(&mut self, process: u64) {
+        let root = self.root;
+        let target = object(&self.fixture, root.process.slot, process & 0xffff);
+        self.run(root);
+        self.kills(root, process, target);
+        assert_eq!(self.reap(root, process), Ok(()));
+    }
+
+    /// The phase of the destruction of the process, none unless it is dying.
+    pub(super) fn phase(&self, process: ObjectRef) -> Phase {
+        let record = &self.fixture.root.slots.records[process.slot as usize];
+        record.progress.phase
+    }
+
+    /// The process slots of the children of the process slot, from the first. Each of them
+    /// links its two neighbours.
+    pub(super) fn chain(&self, process: u32) -> Vec<u32> {
+        let records = &self.fixture.root.slots.records;
+        let walk = |first: Option<u32>, link: usize| -> Vec<u32> {
+            let next = |slot: &u32| links(records, *slot)[link];
+            let walk = std::iter::successors(first, next);
+            walk.take(RECORD[0] as usize).collect()
+        };
+        let [first, last, ..] = links(records, process);
+        let (children, mut back) = (walk(first, 3), walk(last, 2));
+        back.reverse();
+        assert_eq!(children, back);
+        children
     }
 
     /// The word of the notification, and the thread slots of its waiters and of those that

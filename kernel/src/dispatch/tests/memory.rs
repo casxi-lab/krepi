@@ -12,11 +12,11 @@ use super::bench::{Bench, Given, NOW, PENDING, SVC, WAKE, given, places, svc};
 use super::results::{COMMIT_PAGES, DECOMMIT, MPROTECT, RELEASE, RESERVE};
 use super::*;
 use crate::creation::tests::round_trip::{self as model, Given as Planned, Memory};
-use crate::creation::tests::{Fixture, ROOT, State};
+use crate::creation::tests::{Fixture, ROOT, State, pages};
 use crate::ledger::Class;
 use crate::objects::Limits;
-use crate::page_tables::ENTRIES;
 use crate::page_tables::Kind::{UserReadOnly as RO, UserReadWrite as RW};
+use crate::page_tables::{ENTRIES, KERNEL_TABLES, Tables};
 use crate::vm::Row;
 use Planned::{Map, Unmap};
 use std::boxed::Box;
@@ -84,14 +84,13 @@ const fn none(tables: (usize, bool)) -> Held<'static> {
 const OTHER: Held<'_> = none((3, false));
 
 /// The state `before` with this private memory of the root and of the process in the
-/// slot 0, and with none of any other process. The regions of a process, one at most,
-/// take the lowest of its 3 rows.
-fn with(before: &State, held: [Held<'_>; 2]) -> State {
+/// slot 0, and with none of any other process, after the plans. The regions of a process,
+/// one at most, take the lowest of its 3 rows. Each frame that a plan zeroes returns to the
+/// top of the free stack after it.
+fn with(before: &State, held: [Held<'_>; 2], plans: &[Planned]) -> State {
     let mut state = before.clone();
     state.regions.fill(None);
     state.rows.fill(format!("{:?}", Row::EMPTY));
-    state.chained.fill(None);
-    state.free = state.chained.len() as u64;
     for (process, held) in [3, 0].into_iter().zip(held) {
         let (used, slot) = (held.region.is_some() as u64, held.tables.1 as u64);
         if used + slot > 0 {
@@ -107,12 +106,21 @@ fn with(before: &State, held: [Held<'_>; 2]) -> State {
             state.rows[3 * process] = format!("Row {{ {row} }}");
         }
         state.slots[0][process].2[4].ordinary = held.frames.len() as u64;
-        state.tables[process] = held.tables.0;
-        state.free -= held.frames.len() as u64;
-        for pair in held.frames.windows(2) {
-            state.chained[pair[0] as usize] = Some(frame(pair[1]));
+        state.tables[process].0 = held.tables.0;
+    }
+    let number = |frame: &u64| *frame as u32;
+    let [root, other] = held.map(|held| held.frames.iter().map(number).collect::<Vec<_>>());
+    let (_, [_, slots, top, count], words) = &before.pool;
+    let next = |frame: &u32| Some(words[4 * *frame as usize]);
+    let stack = std::iter::successors(Some(*top), next).take(*count as usize);
+    let mut free: Vec<_> = stack.collect();
+    free.retain(|frame| !root.contains(frame) && !other.contains(frame));
+    for plan in plans {
+        if let Planned::Frame(FramePlan::Zero { frame }) = plan {
+            free.insert(0, ((frame - self::frame(0)) / 0x1000) as u32);
         }
     }
+    state.pool = pages(*slots, &free, &[(3, 1, &root), (0, 1, &other)]);
     state
 }
 
@@ -221,7 +229,7 @@ impl Machine {
         self.bench.load(thread, number, arguments);
         self.bench.context(thread).elr = SVC + 4;
         let (before, records) = (self.bench.fixture.state(), self.bench.records());
-        let mut expected = held.map_or(before.clone(), |held| with(&before, held));
+        let mut expected = held.map_or(before.clone(), |held| with(&before, held, plans));
         // The register after the general ones and `sp` is `elr`.
         let registers = &mut expected.contexts[thread as usize].0;
         match results {
@@ -233,6 +241,11 @@ impl Machine {
         let given = self.enter(thread, NOW, plans);
         let place = format!("{number:#x} {arguments:x?}");
         assert_eq!(given, Given::Returns(thread, deadline), "{place}");
+        // The plans, each of which is the expected one, have changed these tables.
+        for process in [0, 3].into_iter().filter(|_| held.is_some()) {
+            let tables = Tables::<KERNEL_TABLES, false>::new(*self.memory[process]);
+            expected.tables[process].1 = tables.snapshot().1;
+        }
         assert_eq!(self.bench.fixture.state(), expected, "{place}");
         assert!(self.bench.records() == records, "{place}");
     }

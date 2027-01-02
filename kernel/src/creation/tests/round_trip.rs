@@ -250,11 +250,8 @@ fn the_largest_image_takes_the_frames_and_the_tables_of_its_limits() {
     assert_eq!(used, 25);
     *fixture.kernel = set(&memory, used);
     assert_eq!(fixture.walks(&plans_of(&segments, limits)), 25 + 1 + 4);
-    let state = fixture.state();
-    assert_eq!(
-        (state.free, state.chained.iter().flatten().count()),
-        (0, 63)
-    );
+    let held: Vec<_> = (0..64).rev().collect();
+    assert_eq!(fixture.state().pool, pages(4, &[], &[(0, 2, &held)]));
 }
 
 /// Each of the 7 acknowledgements of [`TEXT`], [`DATA`] and the stack writes the process

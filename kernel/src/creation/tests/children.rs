@@ -214,11 +214,12 @@ fn with_child(before: &State, held: u64) -> State {
     state.asids = state.asids.replacen(free, taken, 1);
     let space = "Space { token: AsidToken { asid: 2, generation: 1 }, cpus: 0 }";
     state.spaces[0] = Some(space.into());
-    state.tables[0] = 1;
-    state.free -= 5;
-    for frame in 2..6 {
-        state.chained[frame] = Some(FRAMES + 0x1000 * (frame as u64 - 1));
-    }
+    state.tables[0].0 = 1;
+    let (free, chains) = (
+        (6..64).collect::<Vec<_>>(),
+        [(0, 2, &[5, 4, 3, 2, 1][..]), (3, 2, &[0])],
+    );
+    state.pool = pages(before.pool.1[1], &free, &chains);
     let handles = [at(FREE), at(FREE_TOO)];
     let child = (CHILD, handles, COMMIT.entry, FRAMES + 0x5000, false);
     state.cursors[3] = Some((RootPlan::EMPTY, 0, 0, 0, BUNDLE, S, child));
@@ -292,7 +293,7 @@ fn ex5_a_commit_creates_the_child_with_its_first_capabilities() {
     assert_eq!(fixture.completes(), [at(FREE), at(FREE_TOO)]);
     expected.cursors[3] = None;
     expected.staged[3] = Staging::EMPTY.held();
-    expected.tables[0] = 1;
+    expected.tables[0].0 = 1;
     let context = &mut expected.contexts[0].0;
     (context[31], context[32], context[33]) = (0x40_2020_0000, COMMIT.entry, 0x340);
     assert_eq!(fixture.state(), expected);
@@ -640,7 +641,7 @@ fn a_broken_state_gives_a_failure_after_the_first_write_back() {
         assert!(after.cursors[3].is_some());
         assert_eq!(after.spaces[slot].is_some(), error == refused);
         assert_eq!(fixture.records() == records, error != refused);
-        assert_eq!(after.free, if error == refused { 59 } else { 64 });
+        assert_eq!(after.pool.1[3], if error == refused { 59 } else { 64 });
     }
 }
 
