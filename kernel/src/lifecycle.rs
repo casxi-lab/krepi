@@ -13,9 +13,10 @@
 //! then makes one step of its destruction, as [`destroy_step`] does, and after a plan
 //! that the step gives, [`acknowledge`] goes on. [`reap`] frees the slots of a dead
 //! process and returns its limits and holdings to its owner. [`query`] gives what others
-//! learn of a process, and [`watch`] registers a death notification. No composer calls
-//! these eight yet, so no process ends in a running kernel. [`end_pause`] ends the pause
-//! of a thread at a capability that a step of a revocation removes.
+//! learn of a process, and [`watch`] registers a death notification. The module `dispatch`
+//! calls these eight but [`destroy_step`], and for a saved context that is refused at a
+//! return [`refused`], which does what `fault` does. [`end_pause`] ends the pause of a
+//! thread at a capability that a step of a revocation removes.
 //!
 //! The module is in layer 7 of the core: it refers to `objects`, `address_space` and
 //! `context` of layer 1, to `page_tables` of layer 2, to the kernel root with the
@@ -34,10 +35,10 @@
 //! The module follows the provable Rust subset
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the component's
 //! proof path (`docs/domains/objects-capabilities/lifecycle/proof.md`). `init`,
-//! `chain_end`, `is_alive` and `end_pause` are called below the entries that take the
-//! kernel root, so they take its parts. The eight other entries take the root, and do no
-//! more with it than lend its parts, once and in one call, to their bodies in the
-//! submodules.
+//! `chain_end`, `is_alive`, `refused` and `end_pause` are called below the entries that
+//! take the kernel root, so they take its parts. The eight other entries take the root,
+//! and do no more with it than lend its parts, once and in one call, to their bodies in
+//! the submodules.
 
 // The code shapes write a `match` where Clippy suggests `matches!` or `is_ok`, which
 // would reach a library function without a model. A step holds its plan itself, since
@@ -66,12 +67,10 @@ mod table;
 mod tests;
 mod transaction;
 
-// No composer calls it yet.
-#[allow(unused_imports)]
 pub(crate) use faults::fault_record;
 
 use crate::address_space::ReleasePlan;
-use crate::capabilities::{Handle, Removal};
+use crate::capabilities::{Handle, Removal, Tables};
 use crate::context::Bounds;
 use crate::ipc::{Codes, IpcCopies};
 use crate::ledger::Ledger;
@@ -82,7 +81,10 @@ use crate::page_tables::WritePlan;
 use crate::scheduler::RunQueues;
 use crate::vm::FramePlan;
 use crate::waits::{self, Party, WaitCopies, Waits, WaitsError};
-use crate::{AmbiguousIfClone, Buffers, KernelRoot, PROCESSES, Segments, THREADS, thread_of};
+use crate::{
+    AmbiguousIfClone, Buffers, CallTables, KernelRoot, PROCESSES, Segments, SlotTables, THREADS,
+    thread_of,
+};
 
 /// `WATCH_SLOTS`, 4: the registrations that a process takes at most.
 pub(crate) const WATCH_SLOTS: usize = 4;
@@ -183,8 +185,6 @@ enum Phase {
 
 /// The record of a user fault as [`fault`] takes it: its cause, with the bits of `EC`
 /// where the cause does not fix them and the address of `FAR_EL1` where it has one.
-// The composer that gives `RefusedContext` is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FaultRecord {
     /// A translation fault of a data access, with its address.
@@ -495,8 +495,6 @@ fn says_alive(records: &[Record; PROCESSES], slot: u32) -> bool {
 /// death notifications, and the thread does not return. For a process that is not alive,
 /// or a reference that is not live, it changes nothing and gives the same. An error of
 /// phase 0 leaves every state as it was.
-// No composer calls it yet.
-#[allow(dead_code)]
 pub(crate) fn exit(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
@@ -533,8 +531,6 @@ pub(crate) fn exit(
 /// Faulted and the fault record, which [`fault_record`] makes of an exception. It makes
 /// no check but those of the state, and does what [`exit`] does after that of its code.
 /// It has no error: one of phase 0 gives [`Step::Failed`] too.
-// No composer calls it yet.
-#[allow(dead_code)]
 pub(crate) fn fault(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
@@ -567,13 +563,49 @@ pub(crate) fn fault(
     )
 }
 
+/// `refused(process, now)`: what [`fault`] does, for the process of the current thread
+/// whose saved context `validate` refuses at a return to EL0, with the record of a refused
+/// context. The choice of the thread that returns calls it in a loop, below the entry that
+/// has lent the parts of the root, so it takes the parts.
+pub(crate) fn refused(
+    objects: &mut ObjectTable<'_>,
+    tables: &mut Tables,
+    slots: &mut SlotTables,
+    calls: &mut CallTables,
+    ledger: &mut Ledger,
+    queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    copies: &mut IpcCopies,
+    w_copies: &mut WaitCopies,
+    bounds: &Bounds,
+    codes: &Codes,
+    process: ObjectRef,
+    now: u64,
+) -> Step {
+    leaving::fault(
+        objects,
+        tables,
+        slots,
+        calls,
+        ledger,
+        queues,
+        buffers,
+        copies,
+        w_copies,
+        bounds,
+        codes,
+        process,
+        FaultRecord::RefusedContext,
+        now,
+        FaultPoint::NONE,
+    )
+}
+
 /// `kill(caller, process, now)`: one execution of the kill of the process of the handle,
 /// which it looks up with CONTROL: the halt for the root; the end with the reason Killed of
 /// an alive process, and then [`Step::Again`], or no return for that of the current thread;
 /// one step of the destruction of a dying one, as [`destroy_step`] makes it; and for a dead
 /// one [`Step::Done`] without a write. An error leaves every state as it was.
-// No composer calls it yet.
-#[allow(dead_code)]
 pub(crate) fn kill(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
@@ -615,7 +647,8 @@ pub(crate) fn kill(
 /// a plan, [`Step::Again`], the end once `target` is dead, or no return when it has ended
 /// the process of the current thread. It checks the reference, that the process is dying
 /// and that no plan is in flight (`InvalidState`). An error leaves every state as it was.
-// No composer calls it yet.
+// Only the host tests and the proof target `lifecycle` call it: `kill` makes the same step
+// through the function that the two share, which takes the parts of the root.
 #[allow(dead_code)]
 pub(crate) fn destroy_step(
     root: &mut KernelRoot<'_>,
@@ -654,8 +687,6 @@ pub(crate) fn destroy_step(
 /// `acknowledge(target)`: takes the plan in flight of the working process below `target` as
 /// executed and gives what follows it: the next zero plan, or [`Step::Again`]. It checks the
 /// reference, that the process is dying and that a plan is in flight (`InvalidState`).
-// No composer calls it yet.
-#[allow(dead_code)]
 pub(crate) fn acknowledge(
     root: &mut KernelRoot<'_>,
     buffers: &mut Buffers,
@@ -679,8 +710,6 @@ pub(crate) fn acknowledge(
 /// its thread, and returns its limits and the holdings of its thread to its owner. It looks
 /// the process up with CONTROL and then checks that the caller's process is the owner
 /// (`NotOwner`) and that it is dead (`InvalidState`). An error leaves every state as it was.
-// No composer calls it yet.
-#[allow(dead_code)]
 pub(crate) fn reap(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,
@@ -717,8 +746,6 @@ pub(crate) fn reap(
 /// selector: 0 gives its state, its exit reason and code and the CPU time of its thread,
 /// and 1 its fault record. It checks the selector (`InvalidSelector`) and then looks the
 /// process up with OBSERVE. It writes nothing.
-// No composer calls it yet.
-#[allow(dead_code)]
 pub(crate) fn query(
     root: &mut KernelRoot<'_>,
     ledger: &Ledger,
@@ -743,8 +770,6 @@ pub(crate) fn query(
 /// up with OBSERVE and the notification with SIGNAL, where of two errors that of the
 /// earlier place decides, and for an alive process that a position is free or holds the
 /// notification (`WatchCapacity`). Position 0 is for the owner of the process alone.
-// No composer calls it yet.
-#[allow(dead_code)]
 pub(crate) fn watch(
     root: &mut KernelRoot<'_>,
     ledger: &mut Ledger,

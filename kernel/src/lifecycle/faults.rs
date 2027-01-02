@@ -25,8 +25,6 @@ pub(super) const NO_FAULT: Fault = Fault {
 /// of its entry. It has an answer for every argument. The record of a saved context that
 /// `validate` refuses is no exception, so its caller writes
 /// [`FaultRecord::RefusedContext`] itself.
-// No composer calls it yet.
-#[allow(dead_code)]
 pub(crate) fn fault_record(exception: Exception, cause: Cause, esr: u64, far: u64) -> FaultRecord {
     match cause {
         Cause::DataTranslation => FaultRecord::DataTranslation(far),

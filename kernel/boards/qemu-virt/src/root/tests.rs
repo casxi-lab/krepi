@@ -4,7 +4,7 @@
 //! frames of the page pool and the stop of the boot; the round trip of the
 //! boot of the root, its order and its first return, with the scheduler dispatch
 //! that it starts and the stop when there is one already; the limits of the root;
-//! the plans of two children that it commits, as the board gets them; and the
+//! the plans of the commits of two children and of a kill, as the board gets them; and the
 //! lower tables that the plans of the module `creation` make of a zeroed segment of
 //! the table pool, executed one after the other on memory of the host, against the
 //! kind table of the page-tables contract and the mappings of the address-space
@@ -17,7 +17,7 @@ use super::*;
 use crate::BUDGETS;
 use crate::boot_memory::{self, TREE_BASE};
 use crate::object_table::{DEFAULT_CAPACITIES, Record};
-use crate::transition::{Given, Plan as Planned};
+use crate::transition::{Given, Plan as Planned, local_asid};
 use krepi_arch::mmu::{ImageSpans, Plan, WriteSteps};
 use krepi_kernel::address_space::{
     Asids, EL0_START, ROOT_IMAGE_END, ROOT_IMAGE_START, ROOT_STACK_PAGES,
@@ -420,6 +420,52 @@ fn root_plan() -> RootPlan {
 /// one more. It commits that child and a second one, and the board gets each plan as
 /// the core gave it, those of the tables with the slot of the child.
 fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, String) {
+    // A `spawn_begin` with every right to the child and its thread, in slots 4
+    // and 5, the image of the bundle and five loaded pages; status 9 is `OVERFLOW`. The
+    // second child has no RW segment.
+    let (packed, pages) = (4 | 5 << 16 | 31 << 32 | 15 << 37, u64::from(root_vm_pages));
+    let (pages, text) = (5 << 32 | pages, 0x40_2000_0000);
+    let calls = [
+        (0x11, [0x1_0000, 31, 2, 0, 0], [0, 0x1_0002]),
+        (0x11, [0x1_0001, 15, 3, 0, 0], [0, 0x1_0003]),
+        (0x22, [0x1_0000, packed, pages + 1, 0, 4], [9, 0]),
+        (0x22, [0x1_0000, packed, pages, 0, 4], [0, 0]),
+        (0x23, [0, 0x1000, text, 0x1000, 5], [0, 0]),
+        (0x23, [0, 0x10, text + 0x1000, 0x1000, 6], [0, 0]),
+        (0x25, [0x1_0000, text, 0x101, 0, 1], [0, 0x1_0004]),
+        (0x22, [0x1_0000, 6 | 7 << 16, 4 << 32, 0, 4], [0, 0]),
+        (0x23, [0, 0x1000, text, 0x1000, 5], [0, 0]),
+        (0x25, [0x1_0000, text, 0x101, 0, 1], [0, 0x1_0006]),
+    ];
+    let (tables, base, done, work) = booted(kernel, root_vm_pages, &calls);
+    // The copy of the kernel tables, and the pages of the segments and of the stack; and
+    // the bytes of the file of the one RW page, the first of five on the pool.
+    let (fills, plans): (Vec<_>, Vec<_>) =
+        (work.into_iter()).partition(|plan| plan.starts_with("Copy"));
+    let child = |slot, pages| format!("clone {slot}") + &format!(", page {slot}").repeat(pages);
+    assert_eq!(plans.join(", "), child(0, 6) + ", " + &child(1, 5));
+    let copy = FramePlan::Copy {
+        source: 0x5000,
+        frame: FRAMES + 0x4000,
+        bytes: 0x10,
+    };
+    assert_eq!(fills, [format!("{copy:?}")]);
+    (tables, base, done)
+}
+
+/// A call of the thread that runs: the operation, `x0` to `x4`, and then `x0` and `x1` of
+/// the thread that runs next.
+type Called = (u64, [u64; 5], [u64; 2]);
+
+/// What [`root_tables`] gives, with `calls` in the place of those of its two children;
+/// and the plans of the calls in their order, each once it has been executed: those of
+/// tables with the process slot, that of an ASID with the set of its CPUs, and a frame
+/// that is zeroed once no segment maps it.
+fn booted(
+    kernel: &Lower,
+    root_vm_pages: u32,
+    calls: &[Called],
+) -> (&'static Words, u64, String, Vec<String>) {
     let record = Record {
         processes: 4,
         threads: 8,
@@ -512,25 +558,10 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
     assert_eq!((context.elr, context.sp, ttbr0, first.deadline), expected);
     let bytes = bundle_with_image();
     let directory = Directory::parse(&bytes, START).unwrap();
-    // A `spawn_begin` with every right to the child and its thread, in slots 4
-    // and 5, the image of the bundle and five loaded pages; status 9 is `OVERFLOW`. The
-    // second child has no RW segment.
-    let (packed, pages) = (4 | 5 << 16 | 31 << 32 | 15 << 37, u64::from(root_vm_pages));
-    let (pages, text) = (5 << 32 | pages, 0x40_2000_0000);
-    let (mut plans, mut copies) = (Vec::new(), Vec::new());
-    for (call, arguments, results) in [
-        (0x11, [0x1_0000, 31, 2, 0, 0], [0, 0x1_0002]),
-        (0x11, [0x1_0001, 15, 3, 0, 0], [0, 0x1_0003]),
-        (0x22, [0x1_0000, packed, pages + 1, 0, 4], [9, 0]),
-        (0x22, [0x1_0000, packed, pages, 0, 4], [0, 0]),
-        (0x23, [0, 0x1000, text, 0x1000, 5], [0, 0]),
-        (0x23, [0, 0x10, text + 0x1000, 0x1000, 6], [0, 0]),
-        (0x25, [0x1_0000, text, 0x101, 0, 1], [0, 0x1_0004]),
-        (0x22, [0x1_0000, 6 | 7 << 16, 4 << 32, 0, 4], [0, 0]),
-        (0x23, [0, 0x1000, text, 0x1000, 5], [0, 0]),
-        (0x25, [0x1_0000, text, 0x101, 0, 1], [0, 0x1_0006]),
-    ] {
-        let current = dispatch::running(&mut root, &cpu).expect("the root");
+    let mut work = Vec::new();
+    for &(call, arguments, results) in calls {
+        let current = dispatch::running(&mut root, &cpu).expect("a thread");
+        let next = current.context.elr;
         current.context.x[..5].copy_from_slice(&arguments);
         current.context.x[5..9].copy_from_slice(&[0, 0, 1, call]);
         // An `SVC #0` from EL0 at AArch64.
@@ -551,45 +582,95 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
                 Some(pending) => dispatch::resume(&mut root, &mut cpu, lent, pending),
             };
             let Given::Plan(plan) = given.into() else {
+                // A step that stops moves the thread back to its `SVC`, which it repeats.
+                let current = dispatch::running(&mut root, &cpu).expect("a thread");
+                if current.context.elr + 4 == next {
+                    current.context.elr = next;
+                    continue;
+                }
                 break;
             };
             pending = Some(match plan {
                 Planned::Table(plan, child, pending) => {
-                    let (copy, steps) = match plan {
-                        TablePlan::Clone(plan) => (true, steps(plan)),
-                        TablePlan::Page(plan) => (false, steps(WriteSteps::new(plan))),
+                    let (kind, steps) = match plan {
+                        TablePlan::Clone(plan) => ("clone", steps(plan)),
+                        TablePlan::Page(plan) => ("page", steps(WriteSteps::new(plan))),
+                        TablePlan::Reset(plan) => ("reset", steps(WriteSteps::new(plan))),
                     };
                     execute(words(set(&mut segments[child as usize])), &steps);
-                    plans.push((child, copy));
+                    work.push(format!("{kind} {child}"));
+                    pending
+                }
+                Planned::Frame(FramePlan::Zero { frame }, pending) => {
+                    for (slot, segment) in (0..).zip(&mut *segments) {
+                        let mapped = leaves(words(set(segment)), POOL + slot * 0x2_1000);
+                        let other = |&(_, leaf): &(u64, u64)| leaf & 0xffff_ffff_f000 != frame;
+                        assert!(mapped.iter().all(other), "{frame:#x} is mapped");
+                    }
+                    work.push("zero".into());
                     pending
                 }
                 Planned::Frame(plan, pending) => {
-                    copies.push(plan);
+                    work.push(format!("{plan:?}"));
+                    pending
+                }
+                Planned::Release(plan, pending) => {
+                    work.push(format!("asid {} of {:#b}", local_asid(plan), plan.cpus()));
                     pending
                 }
             });
         }
-        // A thread runs, the root, with the results of its call.
-        let current = dispatch::running(&mut root, &cpu).expect("the root");
+        let current = dispatch::running(&mut root, &cpu).expect("a thread");
         assert_eq!(current.context.x[..2], results, "{arguments:?}");
     }
-    // The copy of the kernel tables, and the pages of the segments and of the stack; and
-    // the bytes of the file of the one RW page, the first of five on the pool.
-    let child = |slot, pages| std::iter::once((slot, true)).chain(vec![(slot, false); pages]);
-    assert_eq!(plans, Vec::from_iter(child(0, 6).chain(child(1, 5))));
-    let copy = FramePlan::Copy {
-        source: 0x5000,
-        frame: FRAMES + 0x4000,
-        bytes: 0x10,
-    };
-    assert_eq!(copies, [copy]);
     let again = || {
         first_return(&mut root, &mut cpu, process, 6);
     };
     let stopped = catch_unwind(AssertUnwindSafe(again)).unwrap_err();
     assert_eq!(stopped.downcast_ref(), Some(&"scheduler: InvalidState"));
     let tables = words(set(&mut segments[slot as usize]));
-    (tables, base, done.into_inner())
+    (tables, base, done.into_inner(), work)
+}
+
+/// The root kills a child that has run and that has a child of its own, which has not.
+/// The board invalidates the ASID of the first, resets the tables in its segment and
+/// zeroes its frames, and then does the same for the second, whose set of CPUs is empty.
+/// After the reap a third child gets the slot and the ASID of the first and the nine
+/// frames of both. The tables of the root, which makes the calls, stay as they are.
+#[test]
+fn a_kill_invalidates_resets_and_zeroes_before_a_child_gets_the_slot_again() {
+    let (kernel, text, slots) = (kernel(), 0x40_2000_0000, 4 | 5 << 16 | 31 << 32);
+    let code = (0x23, [0, 0x1000, text, 0x1000, 5], [0, 0]);
+    let calls = [
+        (0x22, [0x1_0000, slots, 9 << 32, 1, 4], [0, 0]),
+        code,
+        (0x23, [0, 0x10, text + 0x1000, 0x1000, 6], [0, 0]),
+        (0x25, [0x1_0000, text, 0x202, 1_000, 1], [0, 0x1_0004]),
+        // The root yields to the child, which commits its own and yields.
+        (0x1, [0; 5], [0, 0]),
+        (0x22, [0x1_0000, slots, 4 << 32, 0, 4], [0, 0]),
+        code,
+        (0x25, [0x1_0000, text, 0x101, 0, 1], [0, 0x1_0004]),
+        (0x1, [0; 5], [0, 0]),
+        // The kill, the reap and the third child, which the root kills too.
+        (0x61, [0x1_0004, 0, 0, 0, 0], [0, 0]),
+        (0x63, [0x1_0004, 0, 0, 0, 0], [0, 0]),
+        (0x22, [0x1_0000, 6 | 7 << 16, 9 << 32, 0, 4], [0, 0]),
+        code,
+        (0x23, [0, 0x10, text + 0x1000, 0x5000, 6], [0, 0]),
+        (0x25, [0x1_0000, text, 0x101, 0, 1], [0, 0x1_0006]),
+        (0x61, [0x1_0006, 0, 0, 0, 0], [0, 0]),
+    ];
+    let (tables, base, _, mut work) = booted(&kernel, 256, &calls);
+    work.retain(|plan| !plan.starts_with("page") && !plan.starts_with("Copy"));
+    let ended = |asid, cpus, slot, frames| {
+        format!("asid {asid} of {cpus:#b}, reset {slot}") + &", zero".repeat(frames)
+    };
+    let [first, second] = [ended(2, 1, 0, 5), ended(3, 0, 1, 4)];
+    let expected = format!("clone 0, clone 1, {first}, {second}, clone 0, ");
+    assert_eq!(work.join(", "), expected + &ended(2, 0, 0, 9));
+    let (before, same, _) = root_tables(&kernel, 256);
+    assert_eq!(leaves(tables, base), leaves(before, same));
 }
 
 /// The private pages are written after the copy and before its acknowledgement;

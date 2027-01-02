@@ -1,8 +1,8 @@
 //! The reads of the entries and of the object slots: the entry of a slot as
 //! its process sees it, the entry that a reference names, with its links and
-//! its live ancestors, whether it lies in the subtree of a target, and the
-//! slot of an object, from the table or, for a write entry, through the copies
-//! of its write set.
+//! its live ancestors, whether it lies in the subtree of a target, the number of
+//! the filled entries, and the slot of an object, from the table or, for a write
+//! entry, through the copies of its write set.
 //!
 //! Feature: krepi.kernel.capabilities
 //!
@@ -297,6 +297,19 @@ fn holds(path: &[EntryRef; MAX_DEPTH], reference: EntryRef) -> bool {
         index += 1;
     }
     false
+}
+
+/// The number of the filled entries.
+pub(super) fn filled(entries: &[CapabilityEntry]) -> u64 {
+    let mut count = 0;
+    let mut index = 0;
+    while index < entries.len() {
+        if is_filled(standing(&entries[index]).state) {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
 }
 
 /// The live ancestors that the references of the path name through the

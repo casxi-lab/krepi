@@ -282,13 +282,16 @@ pub fn holds(range: PhysRange, page: u64) -> bool {
     offset.is_some_and(|offset| offset < range.size() && range.size() - offset >= PAGE_SIZE)
 }
 
-/// What a step of the boot of the root was, once its plan has been executed.
+/// What a step of the boot of the root was, once its plan has been executed, or what
+/// another plan of lower tables was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Executed {
     /// The copy of the lower kernel set.
     Kernel,
     /// The mapping of one page.
     Page,
+    /// The reset of the tables of a process that is destroyed, no step of the boot.
+    Reset,
     /// The end, which has no plan.
     End,
 }
@@ -768,12 +771,15 @@ pub(crate) unsafe fn segments(range: PhysRange) -> &'static mut [Segment] {
 ///
 /// As for [`segments`]; `plan` is the last that the core gave for the process in
 /// `slot`. Either no `TTBR0_EL1` holds the set of the segment and no TLB holds a
-/// translation made from it; or no other CPU runs, the set is that of the process
-/// that runs, and `plan` is one that `map_page` or `unmap_page` of
-/// `krepi_kernel::page_tables` made for a page of the VM window, so its steps
-/// invalidate what they replace and leave the lower kernel set in these tables as it
-/// is. A `TablePlan::Page` can hold the plan of another function, which this one
-/// cannot tell apart.
+/// translation made from it but those of the global leaves of the lower kernel set,
+/// which the lower tables of every process have with the same bits; or no other CPU
+/// runs, the set is that of the process that runs, and `plan` is one that `map_page`
+/// or `unmap_page` of `krepi_kernel::page_tables` made for a page of the VM window, so
+/// its steps invalidate what they replace and leave the lower kernel set in these
+/// tables as it is. A `TablePlan::Reset` is always of the first case, with the slot of
+/// the process that is destroyed, once its ASID has been invalidated. A
+/// `TablePlan::Page` can hold the plan of another function, which this one cannot tell
+/// apart.
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 pub(crate) unsafe fn execute(plan: TablePlan<'_>, range: PhysRange, slot: u32) -> Executed {
     let address = segment_address(range, slot);
@@ -786,11 +792,16 @@ pub(crate) unsafe fn execute(plan: TablePlan<'_>, range: PhysRange, slot: u32) -
     // The pages belong to no allocation of the Rust program, so the stores need
     // the provenance of none.
     // No reference to the set is alive while the steps store: the plan of the
-    // copy holds one to its source alone, the lower kernel set, and the plan of
-    // a page none. So the open question of `krepi_arch::mmu` about a plan that
-    // borrows the set that it writes does not arise here.
-    // In the first case of the caller no CPU walks these tables. In the second the
-    // executing CPU, the only one that runs, walks them while the plan is executed:
+    // copy holds one to its source alone, the lower kernel set, and the plans of
+    // a page and of a reset none. So the open question of `krepi_arch::mmu` about a
+    // plan that borrows the set that it writes does not arise here.
+    // In the first case of the caller no CPU walks these tables. A global leaf that a
+    // TLB may still hold is never at odds with them: the reset clears its entry and
+    // the copy writes the same leaf again. The plan of the reset has no barrier of its
+    // own, and none is missing: a walk reaches the tables only once a process of the slot
+    // runs, after the plan of the copy for it, which ends with `DSB ISH` and `ISB`.
+    // In the second case the executing CPU, the only one that runs, walks the tables
+    // while the plan is executed:
     // - A walk only reads, since `HA` and `HD` of `TCR_EL1` are 0, and a store of a
     //   descriptor is atomic, so a walk sees the old one or the new one whole.
     // - A map changes one invalid entry, of which a TLB holds nothing: that of the
@@ -811,6 +822,10 @@ pub(crate) unsafe fn execute(plan: TablePlan<'_>, range: PhysRange, slot: u32) -
         TablePlan::Page(plan) => {
             mmu::apply(&mut pool, mmu::WriteSteps::new(plan));
             Executed::Page
+        }
+        TablePlan::Reset(plan) => {
+            mmu::apply(&mut pool, mmu::WriteSteps::new(plan));
+            Executed::Reset
         }
     }
 }

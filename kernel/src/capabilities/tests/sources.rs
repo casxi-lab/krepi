@@ -186,13 +186,13 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
     assert!(names(&tokens_of_own, &["pub", "(", "crate", ")", "words"]));
 }
 
-/// No module outside `lifecycle` names an entry that ends a process: no operation ends one
-/// yet, and a process that left Alive would keep what it holds. Nor does `lifecycle` have a
-/// `pub` item, which another crate could reach. The test above refuses a macro in every
-/// source. A module that uses another function of `lifecycle`, one that ends no process, adds
-/// its name to the list below.
+/// The other modules use exactly the names of `lifecycle` in the list below, so a new use
+/// of one shows here. `destroy_step` is never one of them: it takes a process without the
+/// handle and the right that `kill` checks, and only the host tests and the proof target
+/// call it. Nor does `lifecycle` have a `pub` item, which another crate could reach. The
+/// test above refuses a macro in every source.
 #[test]
-fn no_other_module_names_an_entry_that_ends_a_process() {
+fn the_other_modules_use_the_listed_names_of_lifecycle_and_not_destroy_step() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut found = Vec::new();
     sources(&root, "", &mut found);
@@ -210,9 +210,29 @@ fn no_other_module_names_an_entry_that_ends_a_process() {
             .filter(|w| w[..3] == ["lifecycle", ":", ":"]);
         named.extend(paths.map(|w| w[3].clone()));
     }
+    assert!(!named.contains("destroy_step"));
     assert_eq!(
         Vec::from_iter(named),
-        ["Record", "chain_end", "end_pause", "init", "is_alive"]
+        [
+            "FaultRecord",
+            "LifecycleError",
+            "Record",
+            "Status",
+            "Step",
+            "acknowledge",
+            "chain_end",
+            "end_pause",
+            "exit",
+            "fault",
+            "fault_record",
+            "init",
+            "is_alive",
+            "kill",
+            "query",
+            "reap",
+            "refused",
+            "watch"
+        ]
     );
 }
 

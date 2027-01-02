@@ -218,4 +218,35 @@ pub(crate) enum Call {
         /// The address of the region.
         address: u64,
     },
+    /// `exit`, of the module `lifecycle`.
+    Exit {
+        /// The exit code.
+        code: u64,
+    },
+    /// `kill`, of the module `lifecycle`.
+    Kill {
+        /// The handle of the process.
+        process: u64,
+    },
+    /// `query`, of the module `lifecycle`.
+    Query {
+        /// The handle of the process.
+        process: u64,
+        /// What the call asks for: 0 for the state, 1 for the fault.
+        selector: u64,
+    },
+    /// `reap`, of the module `lifecycle`.
+    Reap {
+        /// The handle of the process.
+        process: u64,
+    },
+    /// `watch`, of the module `lifecycle`.
+    Watch {
+        /// The handle of the process.
+        process: u64,
+        /// The handle of the notification that its end signals.
+        notification: u64,
+        /// The bits of the signal.
+        bits: u64,
+    },
 }

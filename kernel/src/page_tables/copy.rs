@@ -173,7 +173,8 @@ impl<const N: usize, const UPPER: bool> Tables<N, UPPER> {
     /// source (`TableBacking`); the walk of the source; and that the walk
     /// reached every table in use of the source (`TableBacking`). The
     /// target takes the record of the source. No CPU may hold the root of
-    /// the target and no TLB a translation of it.
+    /// the target, and no TLB a translation of it but those of global leaves
+    /// that the copy writes again with the same bits.
     pub fn clone_kernel_from<'a>(
         &'a mut self,
         source: &'a Self,

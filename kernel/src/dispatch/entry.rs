@@ -5,8 +5,9 @@
 //!
 //! The current thread is read from the scheduler record after the settlements
 //! and before the operation, since `yield` and a call that blocks end its
-//! dispatch. The result goes to the thread that was read. An operation that gives
-//! plans keeps its dispatch, so the thread is read again after each of them.
+//! dispatch. The result goes to the thread that was read. An operation that ends its
+//! caller, and a user fault, write none. An operation that gives plans keeps its
+//! dispatch, so the thread is read again after each of them.
 
 use super::operations::{self, Ending, Staged};
 use super::{
@@ -19,13 +20,13 @@ use crate::context::{Bounds, Context};
 use crate::creation::{self, Process, Segments, Step};
 use crate::ipc::{self, SettleOutcome, SettleResult};
 use crate::ledger::Amounts;
-use crate::objects::{FaultPoint, ObjectRef, ObjectTable};
+use crate::objects::{FaultPoint, ObjectKind, ObjectRef, ObjectTable};
 use crate::scheduler::{self, RunQueues};
 use crate::vm;
 use crate::waits::{
     self, Expiry, Outcome, Party, SignalTarget, VALUES, WaitCopies, WaitKind, Waits,
 };
-use crate::{CallTables, KernelRoot, SlotTables, THREADS, memory_of, names, process_of};
+use crate::{CallTables, KernelRoot, SlotTables, THREADS, lifecycle, memory_of, names, process_of};
 
 /// What an event asks for.
 enum Caught {
@@ -35,6 +36,8 @@ enum Caught {
     Interrupt,
     /// The system call of the current thread, or the status that refuses it.
     Call(Party, Result<Call, Status>),
+    /// The end of the process of the current thread for its user fault.
+    Fault(Party, lifecycle::FaultRecord),
 }
 
 /// The body of [`super::entry()`], with the fault-injection point `point` of the
@@ -67,8 +70,26 @@ pub(super) fn transition<'r, 's>(
         Caught::Halt => return Transition::Halt,
         Caught::Interrupt => return compose_return(root, cpu, now),
         Caught::Call(caller, call) => (caller, call),
+        Caught::Fault(caller, record) => {
+            let step = lifecycle::fault(
+                root,
+                cpu.ledger,
+                cpu.queues,
+                cpu.buffers,
+                &mut cpu.working.ipc,
+                &mut cpu.working.waits,
+                &bounds,
+                &CODES,
+                caller.process,
+                record,
+                now,
+            );
+            return process_stepped(root, cpu, &bounds, caller, caller.process, step, now);
+        }
     };
     let process = caller.process;
+    // The process that the acknowledgement of a plan of the module `lifecycle` takes.
+    let mut target = process;
     let (objects, buffer) = (&mut root.objects, &mut cpu.buffers.buffer);
     // What an operation on private memory takes beside the two.
     let (slots, rows, count) = (&mut *root.slots, &mut *root.rows, root.vm_regions);
@@ -394,13 +415,100 @@ pub(super) fn transition<'r, 's>(
                 None => Staged::Halt,
             }
         }
+        Ok(Call::Exit { code }) => operations::left(lifecycle::exit(
+            root,
+            cpu.ledger,
+            cpu.queues,
+            cpu.buffers,
+            &mut cpu.working.ipc,
+            &mut cpu.working.waits,
+            &bounds,
+            &CODES,
+            caller,
+            code,
+            now,
+        )),
+        Ok(Call::Kill { process: handle }) => {
+            let handle = Handle(handle);
+            target = target_of(objects, &root.capabilities, process, handle);
+            operations::left(lifecycle::kill(
+                root,
+                cpu.ledger,
+                cpu.queues,
+                cpu.buffers,
+                &mut cpu.working.ipc,
+                &mut cpu.working.waits,
+                &bounds,
+                &CODES,
+                segments,
+                caller,
+                handle,
+                now,
+            ))
+        }
+        Ok(Call::Query {
+            process: handle,
+            selector,
+        }) => {
+            let (ledger, handle) = (&*cpu.ledger, Handle(handle));
+            operations::answered(lifecycle::query(root, ledger, caller, handle, selector))
+        }
+        Ok(Call::Reap { process: handle }) => operations::settled_process(lifecycle::reap(
+            root,
+            cpu.ledger,
+            cpu.queues,
+            cpu.buffers,
+            &mut cpu.working.ipc,
+            &mut cpu.working.waits,
+            &bounds,
+            &CODES,
+            caller,
+            Handle(handle),
+            now,
+        )),
+        Ok(Call::Watch {
+            process: handle,
+            notification,
+            bits,
+        }) => operations::settled_process(lifecycle::watch(
+            root,
+            cpu.ledger,
+            cpu.queues,
+            cpu.buffers,
+            &mut cpu.working.ipc,
+            &mut cpu.working.waits,
+            &bounds,
+            &CODES,
+            caller,
+            Handle(handle),
+            Handle(notification),
+            bits,
+            now,
+        )),
     };
     match staged {
         Staged::Open(result) => written_back(root, cpu, &bounds, caller, result, now, point),
         Staged::Closed(ending) => ended(root, cpu, &bounds, caller, ending, now),
         Staged::Step(step) => stepped(root, cpu, &bounds, caller, step, now),
         Staged::Memory(step) => memory_stepped(root, cpu, &bounds, caller, step, now),
+        Staged::Process(step) => process_stepped(root, cpu, &bounds, caller, target, step, now),
         Staged::Halt => Transition::Halt,
+    }
+}
+
+/// The process of the handle of a `kill`, for the acknowledgement of a plan, since a step
+/// does not name it. This is the lookup of the entry, which writes nothing. When it fails,
+/// the process is the caller's own, and the entry gives the error.
+fn target_of(
+    objects: &mut ObjectTable<'_>,
+    tables: &Tables,
+    caller: ObjectRef,
+    process: Handle,
+) -> ObjectRef {
+    let (kind, rights) = (ObjectKind::Process, Rights::CONTROL);
+    match tables.lookup(objects, caller, process, kind, rights) {
+        Ok(found) => found.object,
+        Err(_) => caller,
     }
 }
 
@@ -435,9 +543,9 @@ fn written_back<'r>(
 }
 
 /// The body of [`super::resume`] with the storage of the lower tables. The current
-/// thread, which gets the result, has to be one of the process of the pending value,
-/// and the acknowledgement of the component of that value refuses the others without a
-/// plan in flight.
+/// thread, which gets the result, has to be the thread of the pending value, and the
+/// acknowledgement of the component of that value refuses the others without a plan in
+/// flight.
 pub(super) fn resume<'r, 's>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
@@ -452,10 +560,10 @@ pub(super) fn resume<'r, 's>(
         Some(caller) => caller,
         None => return Transition::Halt,
     };
-    let reference = pending.process;
-    if !names(Some(caller.process), reference) {
+    if !names(Some(caller.thread), pending.thread) {
         return Transition::Halt;
     }
+    let reference = pending.process;
     match pending.giver {
         Giver::Creation => {
             match creation::acknowledge(root, cpu.buffers, segments, Process { reference }) {
@@ -485,11 +593,15 @@ pub(super) fn resume<'r, 's>(
                 None => Transition::Halt,
             }
         }
+        Giver::Lifecycle => match lifecycle::acknowledge(root, cpu.buffers, segments, reference) {
+            Ok(step) => process_stepped(root, cpu, &bounds, caller, reference, step, pending.now),
+            Err(_) => Transition::Halt,
+        },
     }
 }
 
 /// What a step of the commit of the thread `caller` makes of the transition that
-/// began at `now`: its plan, with a pending value of the process of the caller;
+/// began at `now`: its plan, with a pending value of the caller and its process;
 /// after the last plan, the return, with the two handles as the result of the call;
 /// and the halt for a failure after the first write-back, and for the end of the
 /// boot of a root, which no commit gives.
@@ -502,6 +614,7 @@ pub(super) fn stepped<'r, 's>(
     now: u64,
 ) -> Transition<'r, 's> {
     let pending = Pending {
+        thread: caller.thread,
         process: caller.process,
         now,
         giver: Giver::Creation,
@@ -533,6 +646,7 @@ pub(super) fn memory_stepped<'r>(
 ) -> Transition<'r, 'static> {
     let process = caller.process;
     let pending = Pending {
+        thread: caller.thread,
         process,
         now,
         giver: Giver::Memory,
@@ -546,6 +660,48 @@ pub(super) fn memory_stepped<'r>(
             ended(root, cpu, bounds, caller, ending, now)
         }
         vm::Step::Failed(_) => Transition::Halt,
+    }
+}
+
+/// What a step of the end of a process makes of the transition that began at `now`, in
+/// the call of the thread `caller` or after its user fault: its plan, with a pending
+/// value of the caller and of `target`, the target of a `kill`; for `Again` the call made
+/// again; for `Done` success without a result; for `NoReturn` no result and the return of
+/// another thread; and the halt for the end of the root and for an error that no contract
+/// allows.
+pub(super) fn process_stepped<'r>(
+    root: &'r mut KernelRoot<'_>,
+    cpu: &mut Cpu<'_>,
+    bounds: &Bounds,
+    caller: Party,
+    target: ObjectRef,
+    step: lifecycle::Step,
+    now: u64,
+) -> Transition<'r, 'static> {
+    let pending = Pending {
+        thread: caller.thread,
+        process: target,
+        now,
+        giver: Giver::Lifecycle,
+    };
+    match step {
+        lifecycle::Step::Release(plan) => Transition::Release(plan, pending),
+        lifecycle::Step::Reset(plan, slot) => {
+            Transition::Write(TablePlan::Reset(plan), slot, pending)
+        }
+        lifecycle::Step::Zero(plan) => Transition::Frame(plan, pending),
+        lifecycle::Step::Again => ended(root, cpu, bounds, caller, Ending::Again, now),
+        lifecycle::Step::Done => {
+            let ending = Ending::Success([0; VALUES]);
+            ended(root, cpu, bounds, caller, ending, now)
+        }
+        // The end of the process has taken the thread out of scheduling. With a dispatch it
+        // would return to EL0 all the same.
+        lifecycle::Step::NoReturn => match scheduler::running(cpu.queues) {
+            Some(_) => Transition::Halt,
+            None => ended(root, cpu, bounds, caller, Ending::NoReturn, now),
+        },
+        lifecycle::Step::Halt | lifecycle::Step::Failed(_) => Transition::Halt,
     }
 }
 
@@ -565,12 +721,14 @@ fn ended<'r>(
 }
 
 /// What the event asks for. An exception needs a current thread with a process:
-/// without one, at a vector that takes no entry from EL0, and for a user fault,
-/// every class but `Svc` and `Irq`, it is the halt. An interrupt needs no rule:
-/// the return compares the time with the deadline of the dispatch.
+/// without one, and at a vector that takes no entry from EL0, it is the halt. A user
+/// fault, every class but `Svc` and `Irq`, asks for the end of the process. An interrupt
+/// needs no rule: the return compares the time with the deadline of the dispatch.
 fn caught(queues: &RunQueues, slots: &SlotTables, event: Event) -> Caught {
-    let (vector, esr) = match event {
-        Event::Exception { vector, esr, .. } => (vector, esr),
+    let (vector, esr, far) = match event {
+        Event::Exception {
+            vector, esr, far, ..
+        } => (vector, esr, far),
         Event::Pending { .. } | Event::Wake { .. } => return Caught::Interrupt,
     };
     let caller = match current(queues, &slots.processes) {
@@ -584,7 +742,11 @@ fn caught(queues: &RunQueues, slots: &SlotTables, event: Event) -> Caught {
             // The immediate is the low 16 bits of the syndrome of an `SVC`.
             Caught::Call(caller, syscall((esr & 0xffff) as u16, &registers))
         }
-        Some(_) | None => Caught::Halt,
+        Some((exception, Some(cause))) => {
+            Caught::Fault(caller, lifecycle::fault_record(exception, cause, esr, far))
+        }
+        // Each of the other classes has a cause.
+        Some((_, None)) | None => Caught::Halt,
     }
 }
 

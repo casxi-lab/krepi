@@ -26,7 +26,7 @@
 //! and the counts that the write set in progress changes. Every entry but
 //! `Tables::new` takes the object table by `&`, the table on whose entries
 //! `Tables::new` made these tables, as the last commit left it. The read
-//! entries, `lookup`, `count` and `in_subtree`, read the object table alone.
+//! entries, `lookup`, `count`, `filled` and `in_subtree`, read the object table alone.
 //! The checks of a reservation made apart, `check_source`, `check_depth` and
 //! `check_slot`, take the buffer by `&` and read through its copies. A write
 //! entry also takes the write-set buffer of the executing CPU by `&mut`, reads
@@ -932,6 +932,13 @@ impl Tables {
             counted(table, reference, ObjectKind::DeviceDirectory),
             counted(table, reference, ObjectKind::DeviceGrant),
         ])
+    }
+
+    /// `filled(table)`: the number of the filled entries of every table, that of a free
+    /// process slot too. It counts the entries and not their charges in the quota records,
+    /// so an entry that stays when its charge is gone counts as well. It writes nothing.
+    pub(crate) fn filled(&self, table: &ObjectTable<'_>) -> u64 {
+        reads::filled(table.entries())
     }
 
     /// `write_counts(table)`: writes the counts that the write set changed

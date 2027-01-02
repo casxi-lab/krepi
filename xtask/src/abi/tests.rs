@@ -4,7 +4,7 @@
 use super::*;
 use crate::common::repo;
 
-const FILES: [&str; 15] = [
+const FILES: [&str; 18] = [
     INVENTORY,
     TABLE,
     STATUSES,
@@ -14,6 +14,9 @@ const FILES: [&str; 15] = [
     MEMORY,
     WAITS,
     MESSAGES,
+    LIFECYCLE,
+    OBSERVING,
+    FAULTS,
     PROTECTIONS,
     SLOTS,
     CLASSES,
@@ -252,6 +255,24 @@ fn a_change_that_shows_elsewhere_fails_there() {
             WaitsError::WrongType => Status::WrongType,\n ~ ~ fn of_waits ~ no arm for `WrongType`
             ",
         ),
+        // Arms of `query` that no value has, and values that no arm has.
+        (
+            OBSERVING,
+            OBSERVING,
+            r"
+            State::Dead => 2, ~ State::Dead => 2, State::Lost => 3, ~ State::Lost ~ `State :: Lost` has no row
+            Reason::Faulted => 3 ~ _ => 3 ~ _ => 3 ~ `_` has no row
+            ",
+        ),
+        (
+            FAULTS,
+            FAULTS,
+            r"
+            FaultRecord::Undefined => ~ FaultRecord::Lost => classed(10, 0), FaultRecord::Undefined => ~ FaultRecord::Lost ~ `FaultRecord :: Lost` has no row
+            FaultRecord::SpAlignment => classed(5, 0x26), ~ ~ fn stored ~ no arm for `SpAlignment`
+            cause: 9 ~ cause: 8 ~ cause: 8 ~ `8`, and its source has `9`
+            ",
+        ),
         // Sources that a place does not follow.
         (
             RIGHTS,
@@ -400,6 +421,28 @@ fn a_row_that_no_place_follows_fails_in_each() {
     assert_eq!(check(&tree), Err(problem));
 }
 
+/// Another number in the row of a value of `query` or `watch` fails in the core and in
+/// `krepi-abi`, so each of the 21 is compared with both.
+#[test]
+fn each_public_value_of_a_process_is_compared_with_the_core() {
+    let text = std::fs::read_to_string(repo::root().join(INVENTORY)).expect("the inventory");
+    let inventory: Inventory = toml::from_str(&text).expect("an inventory");
+    let values = &inventory.value[2..];
+    assert_eq!((&*values[0].name, values.len()), ("WATCH_SLOTS", 21));
+    for Named { name, value } in values {
+        let other = value + 7000;
+        let [from, to] = [*value, other].map(|value| format!("\"{name}\", value = {value}"));
+        let problems = check(&edited(&[(INVENTORY, &from, &to)])).expect_err("the step fails");
+        let [core, abi] = Vec::from_iter(problems.lines())[..] else {
+            panic!("{name}: {problems}");
+        };
+        assert!(core.starts_with("kernel/src/lifecycle"), "{core}");
+        assert!(core.contains(&other.to_string()), "{core}");
+        let differs = format!("`{value}`, and its source has `{other}`");
+        assert!(abi.starts_with(ABI) && abi.ends_with(&differs), "{abi}");
+    }
+}
+
 /// The first problem of the inventory after `edits`.
 fn first_problem(edits: &[Edit]) -> String {
     let problems = check(&edited(edits)).expect_err("the step fails");
@@ -527,6 +570,9 @@ fn a_wrong_row_of_the_inventory_fails() {
     let table = r#"
         number = 0x0013\nsince = 1 ~ number = 0x0013 ~ missing field `since`
         value = 15 ~ value = 15, note = 1 ~ unknown field `note`
+        value = [ ~ value = [{ name = "STATE_LOST", value = 3 }, ~ no arm for `Lost`
+        value = [ ~ value = [{ name = "CAUSE_LOST", value = 10 }, ~ no arm for `Lost`
+        value = [ ~ value = [{ name = "QUERY_LOST", value = 2 }, ~ not one `if selector == 20 {
         error = [ ~ error = [{ component = "futexes", errors = ["Full"], status = "OVERFLOW" }, ~ status.rs: no function of_futexes
         error = [ ~ error = [{ component = "outcome", errors = ["Timeout"], status = "OVERFLOW" }, ~ an error in the place of an outcome
     "#;
