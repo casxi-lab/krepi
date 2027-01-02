@@ -355,8 +355,9 @@ priority budgets, reserved capacity and throttling, and of
   preempting at the timer interrupt, and a control thread running on its
   credit in every period under full load, through the dispatch of the core: the
   case `budget-schedule` of `cargo xtask qemu-boot`, in CI.
-- The rest of those suites: the exits and the terminations, which need the end of
-  a process (planned), and the clock under UART load.
+- The rest of those suites: the exits and the terminations of threads that run,
+  in the case `process-faults`, in CI, and of those that wait or sleep
+  (planned); and the clock under UART load.
 
 ## Not carried over
 

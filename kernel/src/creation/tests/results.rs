@@ -8,8 +8,8 @@
 //! Feature: krepi.kernel.creation
 //! Feature: krepi.kernel.root
 //!
-//! 153 of the 155 lines of the file are here; the two others need the end of a
-//! process, which is planned. Until every line is replayed, the contract names no
+//! 153 of the 170 lines of the file are here; the 17 others, which need the end of a
+//! process, follow (planned). Until every line is replayed, the contract names no
 //! replay, and nothing compares the results.
 
 use super::commit::Call;

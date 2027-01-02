@@ -96,8 +96,9 @@ all `pub(crate)`, which are rows of the
 - `lifecycle::watch(caller, process, notification, bits, now)`: registers the
   bits for the death of the process, or signals them at once after it.
 
-All but `init`, `is_alive` and `refused` take the [kernel root](root.md). The
-host tests alone call `destroy_step`: a `kill` makes the same step. The
+Of these entries all but `init`, `is_alive` and `refused` take the [kernel
+root](root.md). The host tests alone call `destroy_step`: a `kill` makes the
+same step. The
 [contract](../../domains/objects-capabilities/lifecycle/contract.md#errors)
 lists their errors.
 

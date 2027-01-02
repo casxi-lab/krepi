@@ -1728,7 +1728,8 @@ Rust entry `el0_dispatch` of an image, which calls `entry` and `resume` and
 executes their results, is code of its board crate, on QEMU virt with the module
 `transition`; the open obligations of that crate cover it by its path, as the
 address-space contract states; and the halt is the fatal path of the boot
-contract.
+contract. The target `dispatch` does not reach the loop of `compose_return` that
+ends the processes of refused contexts, and no extraction has covered it.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |

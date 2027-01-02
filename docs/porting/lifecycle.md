@@ -68,6 +68,12 @@ The tests named here are in the files of `kernel/src/lifecycle/tests`.
   `Terminated` (`a_thread_is_taken_out_of_each_of_its_states`).
 - A watch needs `OBSERVE` on its process, where it needed every right, and
   `SIGNAL` on the notification (`each_error_of_a_lookup_refuses_the_call`).
+- Every thread has FP/SIMD access, so an FP/SIMD instruction ends no process:
+  `CPACR_EL1.FPEN` is `0b11` at EL0, and each entry saves and each return
+  restores the registers ([FP/SIMD and TLS
+  state](../domains/boot-platform/context/contract.md#fpsimd-and-tls-state)).
+  An `EC` of `0x07` from EL0 would end its process with the cause `Other`
+  (`a_user_fault_ends_its_process_and_no_other`).
 
 ## Hardware evidence to re-obtain
 

@@ -1048,7 +1048,8 @@ of a step and executed after its write-back, in a fixed order, as plans or
 as writes that cannot fail
 ([check and execute](../../memory/vm/contract.md#check-and-execute)). The
 write phase of an entry allows only `WriteSetFull` of `stage`, which the
-write sets below never reach, and the fault-injection points of test
+write sets below never reach and which the entry would give as
+`InvalidState`, and the fault-injection points of test
 builds (`InjectedFault`), each of which discards the buffer and leaves the
 state from before the transaction, with no plan given. No program gets
 `InjectedFault`: the entries arm no point, and only a host test does. The death
@@ -1258,7 +1259,7 @@ component.
 
 ## Testing obligations
 
-- The host tests of the module `lifecycle` (planned) replay every line of
+- The host tests of the module `lifecycle` replay (planned) every line of
   the vector file that [Legacy test vectors](#legacy-test-vectors) names,
   with its expected output, the cases of the vectors of other pages that
   this page names among them, and write their results for the comparison

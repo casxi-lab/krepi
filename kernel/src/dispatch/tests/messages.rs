@@ -4,8 +4,8 @@
 //!
 //! Feature: krepi.kernel.dispatch
 //!
-//! Each thread makes the system calls of its program. Only the life of a process, which
-//! no operation ends yet, and a binding that has gone stale are written by the tests.
+//! Each thread makes the system calls of its program. Only the end of a process, whose
+//! operations the module `lifecycle` tests, and a stale binding are written by the tests.
 
 use super::bench::{Bench, Given, PENDING, handle, svc};
 use super::results::*;
