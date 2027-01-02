@@ -210,8 +210,8 @@ pub enum Transition<'r, 's> {
     Write(TablePlan<'s>, u32, Pending),
     /// A plan of a frame of the page pool, with the value for [`resume`].
     Frame(FramePlan, Pending),
-    /// The halt of the system. Until the module `lifecycle` has the end of a
-    /// process, every user fault and every refused context gives it. The others
+    /// The halt of the system. Until the module calls the end of a process of
+    /// `lifecycle`, every user fault and every refused context gives it. The others
     /// are broken premises of the core, which no normal build meets: an
     /// exception at another vector than those of EL0, or with no dispatch; a
     /// thread that runs or is chosen without a process, an address space or a

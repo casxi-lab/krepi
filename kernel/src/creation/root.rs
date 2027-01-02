@@ -84,7 +84,7 @@ pub(super) fn boot<'s>(
     boot: RootBoot,
     point: FaultPoint,
 ) -> Result<(Process, Step<'s>), CreationError> {
-    let lent = segments.segments.len();
+    let lent = segments.len();
     let checked = check(
         objects, capacities, first_pool, asids, tables, limits, ledger, lent, &boot,
     )?;

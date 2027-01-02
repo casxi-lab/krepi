@@ -513,8 +513,6 @@ pub(crate) fn block(
 /// it is. It stages the thread slot, for the current thread the record and
 /// the items of `ledger::charge`, and for a ready thread the slot before it
 /// and the record.
-// Called by the module lifecycle, which is planned.
-#[allow(dead_code)]
 pub(crate) fn remove(
     queues: &mut RunQueues,
     ledger: &mut Ledger,

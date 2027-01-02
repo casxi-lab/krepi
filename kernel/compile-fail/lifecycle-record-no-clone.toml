@@ -1,0 +1,7 @@
+# A record is neither `Clone` nor `Copy`: once `Record` derives `Clone`, the
+# assertion of rule 6 on it is ambiguous, so no copy that is put back makes a
+# process alive again.
+file = "kernel/src/lifecycle.rs"
+find = "pub(crate) struct Record {"
+replace = "#[derive(Clone)]\npub(crate) struct Record {"
+error = "E0283"

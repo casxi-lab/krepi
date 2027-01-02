@@ -302,12 +302,11 @@ boot and platform domain.
 
 **Engineering notes.** The entry and the return are fixed sequences of
 instructions without a loop. A CPU joins the CPU record of an address space
-before it loads its root. A fault record holds the user virtual address only
-for the causes that the [user faults](address-space/contract.md#user-faults)
-of the contract name. `TTBR0_EL1` and the current thread of each CPU are
-per-CPU state, classified in the
-[State fields](address-space/contract.md#state-fields) of the address-space
-contract.
+before it loads its root. A fault record holds the address of the faulting
+access, from `FAR_EL1`, only for the causes that the [user
+faults](address-space/contract.md#user-faults) of the contract name. `TTBR0_EL1`
+and the current thread of each CPU are per-CPU state, classified in the [State
+fields](address-space/contract.md#state-fields) of the address-space contract.
 
 **Verification.** Invariants: every entry has exactly one class, and every
 user fault exactly one cause; after a return, no register that EL0 can read

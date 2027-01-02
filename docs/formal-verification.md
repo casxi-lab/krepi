@@ -28,7 +28,7 @@ statements, all proved.
 The dispatch component has two planned targets, `dispatch` and `loader`,
 whose three roots exist; the creation component one, `creation`, whose nine
 roots exist; and the lifecycle component one, `lifecycle`, of whose ten roots
-two exist ([specifications](#specifications)). The planned target
+six exist ([specifications](#specifications)). The planned target
 `address-space` extracts the code of the address-space component, which has no
 specification yet. Nine formal targets, `fdt`, `page-tables`, `objects`,
 `context`, `budget-ledger`, `capabilities`, `ipc`, `waits` and `vm`, refine the
@@ -5502,7 +5502,10 @@ whose place, a head or a row, a number chooses (`write-by-link`), a loop that
 goes back over a range and carries the last element with work that it found
 (`last-kept-option`), a generic function that empties a write set for an error
 alone (`kept-on-error`) and an arm that overwrites a whole structure behind a
-`&mut` (`overwrite-in-arm`). One more
+`&mut` (`overwrite-in-arm`). Two are of the storage that a call lends: a
+method that lends an element of a slice on, which the tools reject with the
+structure of the slice by `&mut` (`borrow-lent-through-borrow`) and translate
+with it by value (`borrow-lent-by-value`). One more
 case records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do

@@ -1,5 +1,6 @@
 //! The records of the process slots as the tests of the core set and read them: the
-//! state of a process, which no entry changes from Alive yet, and its links.
+//! state of a process, set without an entry and so without its other effects, and its
+//! links.
 //!
 //! Feature: krepi.kernel.process-lifecycle
 
@@ -45,9 +46,9 @@ pub(crate) fn fill(records: &mut [Record; PROCESSES], slot: u32) {
             phase: Phase::Table(1),
         },
         first_child: 1,
-        last_child: 1,
-        previous_sibling: 1,
-        next_sibling: 1,
+        last_child: 2,
+        previous_sibling: 3,
+        next_sibling: 4,
     };
 }
 

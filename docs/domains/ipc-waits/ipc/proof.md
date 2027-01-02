@@ -489,8 +489,7 @@ between that lets the thread begin another; no statement says that it does.
   statements of these entries take a buffer that holds items; that their
   premises hold there is not shown. That each caller of the other transitions
   begins its write set at rest, puts nothing between and ends it with
-  `finish` is for the dispatch of system calls and for the lifecycle component
-  (planned).
+  `finish` is for the dispatch of system calls and for the lifecycle component.
 - **Budgets and order.** The time charged to a budget, and that a charge falls
   on the owner of the context that ran: no invariant relates the owner in
   the dispatch to the context of its thread. Nor the order in which the

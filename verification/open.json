@@ -1515,6 +1515,14 @@
       "contract": "docs/domains/objects-capabilities/creation/contract.md"
     },
     {
+      "item": "kernel/src/lifecycle",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The refinement proof of the target lifecycle",
+      "stage": "0.1",
+      "contract": "docs/domains/objects-capabilities/lifecycle/contract.md"
+    },
+    {
       "item": "kernel/src/lifecycle.rs",
       "kind": "code",
       "verified_state": null,
@@ -1574,6 +1582,30 @@
       "item": "kernel/src/lifecycle.rs#watch",
       "kind": "code",
       "verified_state": "reads and writes",
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/lifecycle/contract.md"
+    },
+    {
+      "item": "kernel/src/lifecycle/faults.rs#alignment",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/lifecycle/contract.md"
+    },
+    {
+      "item": "kernel/src/lifecycle/faults.rs#class_bits",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/lifecycle/contract.md"
+    },
+    {
+      "item": "kernel/src/lifecycle/faults.rs#fault_record",
+      "kind": "code",
+      "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
       "contract": "docs/domains/objects-capabilities/lifecycle/contract.md"

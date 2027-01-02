@@ -4,9 +4,21 @@ title: Process lifecycle
 status: partial
 modules:
   - kernel/src/lifecycle.rs
+  - kernel/src/lifecycle/errors.rs
+  - kernel/src/lifecycle/faults.rs
+  - kernel/src/lifecycle/leaving.rs
+  - kernel/src/lifecycle/observing.rs
+  - kernel/src/lifecycle/records.rs
+  - kernel/src/lifecycle/transaction.rs
 tests:
   - kernel/src/lifecycle/states.rs
   - kernel/src/lifecycle/tests.rs
+  - kernel/src/lifecycle/tests/bounds.rs
+  - kernel/src/lifecycle/tests/faults.rs
+  - kernel/src/lifecycle/tests/leaving.rs
+  - kernel/src/lifecycle/tests/notices.rs
+  - kernel/src/lifecycle/tests/refusals.rs
+  - kernel/src/lifecycle/tests/world.rs
   - kernel/src/creation/tests/checks.rs
 suites:
   - qemu-boot
@@ -16,6 +28,7 @@ related:
   - krepi.kernel.dispatch
   - krepi.kernel.ipc
   - krepi.kernel.root
+  - krepi.kernel.waits
 ---
 
 # Process lifecycle
@@ -24,9 +37,10 @@ related:
 
 The kernel records for each process whether it is alive, dying or dead, why it
 ended, and which processes it created. This feature has the record, its start
-with a new process, and the question whether a process is alive. No operation
-and no fault ends a process yet (planned), so every process stays alive and the
-status is `partial`.
+with a new process, the question whether a process is alive, and the entries
+that make a process dying by its exit or a fault, query it and register a
+notification for its death. No system call and no fault reaches these four yet
+(planned), so every process stays alive and the status is `partial`.
 
 The records are kernel state in EL1, one for each process slot, in the
 [kernel root](root.md).
@@ -34,8 +48,8 @@ The records are kernel state in EL1, one for each process slot, in the
 ## Interface
 
 The feature has no operation of the ABI: `exit`, `kill`, `query`, `reap` and
-`watch` have no number yet (planned). Two entries of the module `lifecycle` of
-the core crate `krepi-kernel`, both `pub(crate)`, are rows of the
+`watch` have no number yet (planned). Six entries of the module `lifecycle` of
+the core crate `krepi-kernel`, all `pub(crate)`, are rows of the
 [contract](../../domains/objects-capabilities/lifecycle/contract.md#entry-points):
 
 - `lifecycle::init(records, process, owner)`: writes the record of a new
@@ -43,6 +57,21 @@ the core crate `krepi-kernel`, both `pub(crate)`, are rows of the
   of a child and the boot of the root call it.
 - `lifecycle::is_alive(objects, records, process)`: whether a reference names a
   live process whose state is alive. `create_endpoint` and the dispatch call it.
+- `lifecycle::exit(caller, code, now)`: ends the process of the caller. Above
+  $2^{32} - 1$ the code is `InvalidExitCode`.
+- `lifecycle::fault(process, record, now)`: ends the process of the current
+  thread with the fault record, which `lifecycle::fault_record` makes of an
+  exception. It has no error.
+- `lifecycle::query(caller, process, selector)`: for the selector 0 the state,
+  the exit reason, the exit code and the CPU time; for 1 the fault record.
+- `lifecycle::watch(caller, process, notification, bits, now)`: registers the
+  bits for the death of the process, or signals them at once after it.
+
+No composer calls the last four, which take the
+[kernel root](root.md) and the records of the CPU. The
+[contract](../../domains/objects-capabilities/lifecycle/contract.md#errors)
+lists their errors. `kill` and `reap`, and the steps of a destruction with their
+acknowledgement, have no code (planned).
 
 `lifecycle::chain_end`, no entry, gives the commit the slot of the last child.
 
@@ -62,6 +91,21 @@ the core crate `krepi-kernel`, both `pub(crate)`, are rows of the
   with `ProcessNotAlive`. An endpoint is served while its owner and the process
   of its bound thread are alive; a call or a receive on another one ends at once
   with `PEER_CLOSED`. No program meets either yet.
+- **Leaving alive.** An exit or a fault ends the wait of the thread, takes it
+  out of scheduling and makes the process dying, in one transaction. The first
+  cause decides: a later one changes nothing. For the root, both give the halt
+  of the system and write nothing. What the process holds stays with it.
+- **The query** needs `OBSERVE` on the process and writes nothing.
+- **The watch** needs `OBSERVE` on the process and `SIGNAL` on the notification.
+  A process takes four registrations, the first place for its owner alone
+  (`WatchCapacity`). A second watch with the same notification adds its bits. A
+  registration lapses when its notification is released.
+- **The death notification.** After that transaction each registration is
+  signalled once, in the order of the places, in a transaction of its own.
+- **Failure.** An error leaves every state as it was. An error that no contract
+  allows, of `fault` or after the first write-back, is the step `Failed`, for
+  the dispatch to halt the system (planned)
+  ([rule](../../domains/objects-capabilities/lifecycle/contract.md#check-and-execute)).
 
 ## Examples
 
@@ -83,6 +127,30 @@ its record says dying or dead.
 With the record of A set to dying, `create_endpoint` for the thread of A is
 refused with `ProcessNotAlive`, a rejected input, and nothing changes.
 
+### ex4: The first cause to arrive decides
+
+A exits with 7, and a fault of A follows. A query gives dying, exited and 7, the
+fault record is empty, and an observer of A was signalled once. In the other
+order the query gives faulted, the code 0 and the record of the fault.
+
+### ex5: An exit ends the current thread and keeps its code
+
+A runs for 3 ticks and exits with 255. Its thread does not return, no thread is
+current, and a query gives 255 and the 3 ticks. The code $2^{32}$ is refused with
+`InvalidExitCode`, a rejected input, and A stays alive.
+
+### ex6: A fault leaves its record
+
+After a translation fault of a data access of A, the selector 1 gives the cause
+1, the flags 3, the class bits `0x24` and the address. After a `BRK` it gives 8,
+1, `0x3c` and no address.
+
+### ex7: A death signals each registration once
+
+Four notifications are registered for A. A fault of A signals each with its
+bits, in the order of the places, and readies their waiters in that order. What
+follows signals none of them again.
+
 ## Design
 
 The records are beside the object table, whose slots hold none of this state.
@@ -98,8 +166,12 @@ of the component.
 
 ## Implementation
 
-`kernel/src/lifecycle.rs` has the record, the two entries and `chain_end`;
-`lifecycle/states.rs` beside it sets and reads a record for the host tests.
+`kernel/src/lifecycle.rs` has the record, the value types, `init`, `is_alive` and
+`chain_end`, and the four other entries, whose bodies are below `lifecycle/`:
+`leaving.rs` for `exit` and `fault`, `observing.rs` for `query` and `watch`.
+`records.rs` reads and writes a record, `faults.rs` makes the fault record,
+`transaction.rs` ends a write set and signals, and `errors.rs` maps the errors of
+the components below. `states.rs` sets and reads a record for the host tests.
 
 ## Verification
 
@@ -107,7 +179,10 @@ Host tests cover the record of a new process over a slot with other contents,
 the chain of children, each answer of `is_alive` and the refusal of
 `create_endpoint`; those of the [creation](creation.md) cover the slots that a
 commit stages, and those of the [dispatch](dispatch.md) an endpoint that is not
-served. They write the state dying or dead themselves. On QEMU virt the cases
+served; these write the state dying or dead themselves. Those of the four other
+entries call them directly, for a thread in each of its states: the order of the
+causes, the records, the places and signals of the registrations, each error,
+each fault-injection point and the items of each write set. On QEMU virt the cases
 `creation` and `budget-schedule` create processes; no case has one that is not
 alive. No board run covers the feature. The statements of the
 [specification](../../domains/objects-capabilities/lifecycle/specification.md)
@@ -116,6 +191,8 @@ are proved; that the code refines it is not: the target `lifecycle` is planned.
 ## Limitations
 
 - No process ends: a child gives nothing back, and a user fault of any process
-  halts the system (planned). Only `init` writes the fields of a record for the
-  exit reason, the fault, the observers and the progress of a destruction.
+  halts the system (planned). Only host tests reach `exit`, `fault`, `query`
+  and `watch`.
+- A process that left alive would stay dying and keep all that it holds: its
+  kill, its destruction and its reap have no code (planned).
 - One CPU runs.

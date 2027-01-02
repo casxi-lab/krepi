@@ -266,9 +266,6 @@ pub(crate) struct Party {
 }
 
 /// The target of a signal.
-// Only tests give a `Reference`: the composers of the signals of the kernel
-// are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SignalTarget {
     /// The handle of a caller.
@@ -1341,8 +1338,6 @@ pub(crate) fn unpause(
 /// changes nothing for a wait of the module `ipc`, whose `settle` ends it, and
 /// for a thread without a wait or a pause. It stages the items of `complete`,
 /// or the thread slot for a pause.
-// Called by the module lifecycle, which is planned.
-#[allow(dead_code)]
 pub(crate) fn cancel(
     waits: &Waits,
     copies: &mut WaitCopies,

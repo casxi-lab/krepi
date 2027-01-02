@@ -1,5 +1,5 @@
-//! The halts of a transition: the events that give one until the end of a
-//! process exists, and the broken premises of the core, which these tests make
+//! The halts of a transition: the events that give one until a transition can
+//! end a process, and the broken premises of the core, which these tests make
 //! by changing the state of the kernel as no entry does.
 //!
 //! Feature: krepi.kernel.dispatch

@@ -30,7 +30,8 @@ the process capacity for a descent. The modules lie below
 and build on the specifications of the components whose entries this one
 composes ([Dependencies](#dependencies)). The [proof path](proof.md) plans the
 proof of the code against this specification, as the planned target
-`lifecycle`. Of the entries below, `init` and `is_alive` have code.
+`lifecycle`. Of the entries below, `init`, `is_alive`, `exit`, `fault`, `query`
+and `watch` have code, and no composer calls the last four yet.
 
 This page describes the modules of the state machine: the states, the reasons,
 the errors, the plans and the steps; the state, which holds the record of each
@@ -70,9 +71,10 @@ An entry that writes takes the state and its arguments and gives an
 `Except Error` of the state after it with its result. A failure is one error
 and nothing else: a refused call gives no state, no plan and no signal, so its
 caller keeps the state from before it. The entries act on the state as on the
-copies of the write set of their caller; the write-set buffer, its staging, its
-commit and its discard belong to the objects component and to the composing
-operation. `now` is the time that the dispatch read on entry. The entries,
+copies of a write set; the write-set buffer, its staging, its commit and its
+discard belong to the objects component and to the code of the entries, which
+ends its own transactions, or to the caller of `init`. `now` is the
+time that the dispatch read on entry. The entries,
 their results and what each changes:
 
 | Entry | Lean | Result | Changes |
@@ -88,9 +90,9 @@ their results and what each changes:
 | `query` | `State.query` | A `Status` | Nothing: a read entry |
 | `watch` | `State.watch` | The state alone | One registration of an alive target; for another target the notification and the thread that the signal wakes |
 
-The definitions of `query` and of `watch` take no time, although the contract
-gives `now` to both ([Entry points](contract.md#entry-points)). `query` does
-not use it, by the contract. `watch` uses it for the enqueue of a thread that
+The definitions of `query` and of `watch` take no time. The contract gives none
+to `query` either, and gives `now` to `watch`
+([Entry points](contract.md#entry-points)), for the enqueue of a thread that
 its signal completes; the order in which woken threads enter the run queues is
 not modelled ([Limits](#limits)), so the argument would decide nothing here.
 
@@ -139,8 +141,11 @@ a fault-injection point of a test build; and `broken`, a carrier.
 has every step succeed and the state does not let it: a function of that
 component refuses after the checks of this page have passed, or, for
 `lifecycle`, a process has no thread or its chain of children does not end. It
-is no error of the table, and `ErrorsAsListed` states that no entry gives it
-from a state of its premises. `Error.name` gives the name of the contract, and
+is no error of the table. In the checks and the first transaction of a call the
+code gives `InvalidState` in its place, the last case of that row of the table,
+and after them, and in `fault`, `Step::Failed`; `ErrorsAsListed` states that no
+entry gives `Error.broken` from a state of its premises. `Error.name` gives
+the name of the contract, and
 `Error.place` the place in the order of errors of the
 [security model](../../../security.md#internal-choices), with 9 for a fault and
 for the carrier. `both` puts two checks together, as `watch` does: when both
@@ -787,7 +792,7 @@ specification takes the reading below. None changes what the contract requires.
 | One armed fault-injection point for an entry, at the first transaction of the call | [Check and execute](contract.md#check-and-execute) | A failure at any item of the first transaction discards the same copies; the later transactions of a call have no point. `armedInjects` lists the calls without one |
 | The rows of the IPC and waits components of a reaped thread are written as those of a new thread | [Reaping](contract.md#reaping), The effect | The contract writes none, since a record of an earlier generation reads as that of a new thread. This state keeps no generation beside these rows |
 | The process that a step works on is decided anew by each entry from its target, with no field that names it | Children, Phase 7; Destruction, Progress | The contract gives phase 7 no field of its own. No transition separates a plan from its acknowledgement, so both descents reach one process |
-| `Error.broken` stands where the contract has no error | [Errors](contract.md#errors), Totality | A total function must give something. `ErrorsAsListed` states that it does not appear on the states of its premises |
+| `Error.broken` stands where the contract gives `InvalidState` for what no state that the kernel reaches holds, or `Failed` in `fault` and after the first write-back | [Errors](contract.md#errors), Totality | A total function must give something. `ErrorsAsListed` states that it does not appear on the states of its premises |
 
 ### Limits
 
@@ -1085,7 +1090,7 @@ The sections of the contract:
 | [Extractability](contract.md#extractability) | None: it governs the module `lifecycle` of the core |
 | [States and exit reasons](contract.md#states-and-exit-reasons) | `ProcessState`, `Record`, `Record.new`, `Record.leave`, `State.init`, `State.alive`; `FirstCauseDecides`, `State.ReasonMatches`, `State.ThreadsRemoved`; `InitMatchesCreation`, `IsAliveMatchesCreation` |
 | [Exit](contract.md#exit) | `State.exit`, `State.phase0`, `State.remove`; `LeaveProjectsLedger` |
-| [Faults](contract.md#faults) | `State.fault`, `FaultRecord` with `FaultRecord.cause`, `FaultRecord.ec` and `FaultRecord.address`. The record is made by the address-space component, and the cases of the table are run on QEMU |
+| [Faults](contract.md#faults) | `State.fault`, `FaultRecord` with `FaultRecord.cause`, `FaultRecord.ec` and `FaultRecord.address`. The record is made by the code of `lifecycle` from the cause that the address-space component gives, and the cases of the table are run on QEMU |
 | [Kill](contract.md#kill) | `State.kill`, `State.endWait`, `State.settle`, `State.cancel`; `FirstCauseDecides`, `State.ThreadsRemoved`, `LeaveProjectsLedger`. The dispatch executes the call again |
 | [Destruction](contract.md#destruction) | The table of [Destroy](#destroy); `State.acknowledge`; `Progress`; `ReclaimInOrder`, `State.Swept`, `State.SpacesMatch`, `State.PlansSettled`, `DestroyStepProjects`, `DestroyStepProjectsLedger`, `AcknowledgeProjects`. Nothing new: `State.LeftGetNothing`, `State.UnservedGetNoWait`, `State.BindsAlive`. The numbers of items are not stated |
 | [Children](contract.md#children) | `State.link`, `State.unlink`, `State.descend`; `ChildrenInOrder`, `State.ChildrenLinked`, `State.OwnersAcyclic` |
@@ -1191,7 +1196,7 @@ A statement on `exit`, `fault`, `kill`, `destroy_step` or `watch` that takes
 | Sentence | Governed by | Witnesses | Tests | Vectors | Carried elsewhere |
 | --- | --- | --- | --- | --- | --- |
 | 1. A user fault of a thread ends only its process, with the reason Faulted | `FirstCauseDecides`; `WritesWithin`, for every other process | `faultOk` | `FaultsAccepted`, `CausesAccepted` | `execution-lifecycle-1` | - |
-| 2. The record holds the cause class, the exception class bits and, for the causes that have one, the address | The type `FaultRecord`; `FirstCauseDecides`; `ErrorsAsListed`, for the four results of the selector 1; `State.ReasonMatches` | `faultOk`, `queryOk` | `FaultsAccepted`, `FaultsRejected` | None | That the record is that of `ESR_EL1` and `FAR_EL1`: `classify` of the address-space component, with its tests |
+| 2. The record holds the cause class, the exception class bits and, for the causes that have one, the address | The type `FaultRecord`; `FirstCauseDecides`; `ErrorsAsListed`, for the four results of the selector 1; `State.ReasonMatches` | `faultOk`, `queryOk` | `FaultsAccepted`, `FaultsRejected` | None | That the record is that of `ESR_EL1` and `FAR_EL1`: `classify` of the address-space component for the cause, and the function of the code that makes the record, with their tests |
 | 3. The kernel is unchanged and other processes run on | `WritesWithin` | `faultOk` | `FaultsAccepted` | None | The kernel sentinel and the run at EL0: the QEMU tests |
 | 4. Criterion: each of the eleven cases ends its process with the record of its row, while the sentinel is unchanged and another process runs on | `FirstCauseDecides`, `ErrorsAsListed`, for the record | None | `FaultsAccepted`, the eleven records | None | The cases themselves: the QEMU tests; the vector entry: the boot proof |
 | 5. Criterion: the frozen vectors of faults | None: they are cases | None | None | `execution-lifecycle-1`, `-10` | - |

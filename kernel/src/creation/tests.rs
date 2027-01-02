@@ -27,11 +27,11 @@ use crate::ledger::{Amounts, Class, Parameters};
 use crate::lifecycle::{self, states};
 use crate::loader;
 use crate::objects::{
-    AllocClass, AuditCounts, CapabilityEntry, Capacities, Counts, ItemQuota, Limits, ObjectKind,
-    ObjectOwner, ObjectSlot, ObjectTable, Pool, ProcessSlot, QuotaItem, QuotaRecord, SlotState,
-    Storage, WriteKey, validate_capacities,
+    AllocClass, Audit, AuditCounts, CapabilityEntry, Capacities, Counts, ItemQuota, Limits,
+    ObjectKind, ObjectOwner, ObjectSlot, ObjectTable, Pool, ProcessSlot, QuotaItem, QuotaRecord,
+    SlotState, Storage, WriteKey, validate_capacities,
 };
-use crate::page_tables::{ENTRIES, Kind};
+use crate::page_tables::{ENTRIES, Kind, Tables};
 use crate::waits::WaitCopies;
 use crate::{CallTables, SlotTables, vm};
 use std::boxed::Box;
@@ -210,8 +210,8 @@ pub(crate) struct Fixture {
     pub(crate) queues: RunQueues,
     pub(crate) buffers: Buffers,
     /// The copies of the modules `ipc` and `waits`.
-    copies: &'static mut IpcCopies,
-    waits: &'static mut WaitCopies,
+    pub(crate) copies: &'static mut IpcCopies,
+    pub(crate) waits: &'static mut WaitCopies,
     /// The process whose calls the tests make: the root, unless a test names
     /// another.
     caller: ObjectRef,
@@ -246,7 +246,7 @@ impl Fixture {
     }
 
     /// The same state on the tables of the record with this VM part.
-    fn with(record: [u32; 12], part: [u32; 4]) -> Fixture {
+    pub(crate) fn with(record: [u32; 12], part: [u32; 4]) -> Fixture {
         let capacities = capacities(record);
         let fields = record.into_iter().chain(part);
         let bytes: Vec<u8> = fields.flat_map(u32::to_le_bytes).collect();
@@ -353,9 +353,9 @@ impl Fixture {
         Fixture::with(record, part).ended()
     }
 
-    /// The state after the end of the boot of the root.
+    /// The state after the end of the boot of the root, whose slot the record fixes.
     pub(crate) fn ended(mut self) -> Fixture {
-        assert_eq!(self.boots(), Ok(ROOT));
+        self.caller = self.boots().expect("a root");
         self.complete();
         self
     }
@@ -450,7 +450,7 @@ impl Fixture {
 
     /// Ends the write set in progress as the dispatch does: with the write-back at
     /// `point` when its entries `passed`, and otherwise with the discard.
-    fn finish(&mut self, passed: bool, point: FaultPoint) -> Result<(), IpcError> {
+    pub(crate) fn finish(&mut self, passed: bool, point: FaultPoint) -> Result<(), IpcError> {
         let root = &mut self.root;
         let calls = &mut *root.calls;
         let codes = Codes {
@@ -514,7 +514,7 @@ impl Fixture {
 
     /// A new object of the owner in the lowest free slot of the pool, charged to
     /// no one and without a capability.
-    fn object(&mut self, pool: Pool, owner: ObjectOwner) -> ObjectRef {
+    pub(crate) fn object(&mut self, pool: Pool, owner: ObjectOwner) -> ObjectRef {
         let made = self.table(|_, objects, buffer| {
             let number = POOL + pool as u64;
             let slot = objects.choose(number, AllocClass::Ordinary)?;
@@ -574,7 +574,7 @@ impl Fixture {
 
     /// Every field of the ledger, of the run queues and of the records of the
     /// modules `ipc` and `waits`, with the copies of the first two.
-    fn records(&self) -> impl PartialEq + use<> {
+    pub(crate) fn records(&self) -> impl PartialEq + use<> {
         let calls = &self.root.calls;
         let cpu = (self.ledger.snapshot(), self.queues.snapshot());
         (cpu, calls.ipc.snapshot(), calls.waits.snapshot(self.waits))
@@ -608,9 +608,9 @@ impl Fixture {
                 let copy = copies.slot(pool, slot).expect("a slot");
                 let count = table.capability_count(pool, slot).expect("a slot");
                 rows.push((copy.state, copy.generation, quota(copy.record), count));
+                copies.discard();
             }
             slots.push(rows);
-            copies.discard();
         }
         let staged = copies.stage(table, WriteKey::Kernel);
         staged.expect("room in the buffer");
@@ -817,7 +817,7 @@ fn registers(context: &Context) -> Registers {
 /// The items in the buffer, which it empties: the room that is left is counted
 /// with keys that neither a component nor a test gives, since a key that the
 /// buffer holds takes no room.
-fn items(objects: &ObjectTable<'_>, buffer: &mut WriteSet) -> usize {
+pub(crate) fn items(objects: &ObjectTable<'_>, buffer: &mut WriteSet) -> usize {
     let others = (0..).map(|number| WriteKey::Other(u64::MAX - number));
     let taken = others.take_while(|key| buffer.stage(objects, *key).is_ok());
     let room = taken.count();

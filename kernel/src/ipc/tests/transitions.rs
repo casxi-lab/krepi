@@ -6,7 +6,7 @@
 //! Feature: krepi.kernel.ipc
 //!
 //! The bench composes the entries in the order of the dispatch, and stands in for
-//! the lifecycle component, whose end of a process is planned. A settlement takes
+//! the module `lifecycle`. A settlement takes
 //! the first wait of the deadline table while its deadline has passed, each in a
 //! write set of its own. The times and the budgets are small, so that a model counts
 //! them one tick after the other.

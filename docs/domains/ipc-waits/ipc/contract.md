@@ -19,7 +19,7 @@ component; the loans of budgets to the
 [budget-ledger](../../scheduling/budget-ledger/contract.md) component; the
 run queues to the [scheduler](../../scheduling/scheduler/contract.md)
 component; the creation of an endpoint and the lifetimes of processes and
-threads to operations of `creation` and `lifecycle` (planned), which compose
+threads to operations of `creation` and `lifecycle`, which compose
 the entries of this page. The observable behaviour that these rules serve,
 with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
@@ -91,7 +91,7 @@ with its evidence, is in the [requirements](requirements.md). The
   [waits](../waits/contract.md#deadlines-and-sleep) component states.
 - **Composer.** A module of the core above this one that composes an entry
   of this page into an operation or into the end of an expired wait: `dispatch`,
-  `creation` and, planned, `lifecycle`.
+  `creation` and `lifecycle`; the compositions of `lifecycle` have no caller yet.
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -103,8 +103,8 @@ are operations of the ABI inventory, in its production range: `call`, `receive`
 and `reply`. Their numbers, the registers of their arguments and results, and
 the values of their errors and of the statuses of their outcomes belong to the
 inventory; this page names the arguments and the results. The composers call the
-other entries: `dispatch` `settle`, `reply_deleted`, `check_receiver` and
-`has_call`, `creation` `init_endpoint`, and `lifecycle` (planned) `drain_step`.
+others: `dispatch` `settle`, `reply_deleted`, `check_receiver` and `has_call`,
+`creation` `init_endpoint`, and `lifecycle` `settle` and, planned, `drain_step`.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ other entries: `dispatch` `settle`, `reply_deleted`, `check_receiver` and
 | `ipc::call` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call`, with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::receive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive`, with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::reply` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
-| `ipc::settle` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle` (planned): for the call or the receive of a thread that a forced kill ends | None | [Settlement of a call](#settlement-of-a-call) |
+| `ipc::settle` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle`: for the call or the receive of a thread whose process leaves alive, in entries that have no caller yet, and by a forced kill (planned) | None | [Settlement of a call](#settlement-of-a-call) |
 | `ipc::reply_deleted` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` of a reply capability, with `Tables::close`; `lifecycle` (planned), for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
 | `ipc::drain_step` | Write entry, one settlement for each write set, host-testable | `lifecycle` (planned), in the steps of the destruction of the owner of an endpoint, before the release of its slot and `waits::drain`, and in the steps of the destruction of the process of its bound thread | None | [Release and peer closure](#release-and-peer-closure) |
 | `ipc::check_receiver` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |

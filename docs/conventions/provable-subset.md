@@ -583,7 +583,10 @@ likely to use are `at`, `attribute`, `by`, `calc`, `catch`, `class`, `end`,
 `instance`, `lemma`, `local`, `matches`, `meta`, `name`, `notation`, `only`,
 `opaque`, `open`, `partial`, `prefix`, `private`, `public`, `repeat`,
 `section`, `show`, `structure`, `syntax`, `then`, `to`, `until`, `using`,
-`variable` and `with`. The rule binds new code alone: merged code that
+`variable` and `with`. Three more names fail as names of parameters, `given`,
+`requires` and `ensures`: Lean 4.35.0 forbids these words in the signature of a
+`def`, and since the list of Aeneas does not hold them, it does not quote them.
+No case records this. The rule binds new code alone: merged code that
 translates keeps its names. No mechanical check looks for them; the gate
 rejects a target whose generated Lean does not type-check.
 
@@ -1251,6 +1254,16 @@ sequential refinement:
 
     No qualification case records it: the tool translates both forms, and the
     result of a case does not hold the memory that it took.
+- One construct came under it in this way when the process lifecycle was
+  written: a method that takes a structure by `&mut` and gives back a borrow
+  out of a field that is itself a mutable borrow, as `Segments::tables` lends
+  the tables of a process out of its `&'s mut [Segment]`. Aeneas reports
+  `Could not find var for symbolic value` with a number and leaves the
+  function without its body. Alternative: the method takes the structure by
+  value and gives the borrow for as long as the field had it, as
+  `Segments::into_tables`; a caller that needs the structure again lends its
+  parts apart. Qualification: `borrow-lent-through-borrow` (rejected) and
+  `borrow-lent-by-value` (translated).
 
 ## Mechanical checks
 

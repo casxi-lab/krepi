@@ -89,11 +89,13 @@ is made and withdrawn to IPC, and the creation and the reap of a process to the
 modules that compose the admission and the release. The [dispatch](dispatch.md)
 composes the choice, the preemption, the yield, and the block and the end of the
 waits of a program; its operations on calls lend and withdraw budgets through
-the module `ipc`. Each board gives the platform parameters of the ledger and the
-scheduler and installs the per-CPU record at boot, before any entry from EL0. So
-the status is `implemented` for the ledger, the scheduler and the
-per-CPU record; the rest of their composition belongs to the features of
-the modules that compose them.
+the module `ipc`. The module `lifecycle` composes the removal of the thread of a
+process that ends and the query of its CPU time, in entries that have no caller
+yet, and is to compose the release of its budget (planned). Each board gives the
+platform parameters of the ledger and the scheduler and installs the per-CPU
+record at boot, before any entry from EL0. So the status is `implemented` for
+the ledger, the scheduler and the per-CPU record; the rest of their composition
+belongs to the features of the modules that compose them.
 
 ## Interface
 

@@ -113,7 +113,8 @@ are in the inventory `kernel/abi/inventory.toml`. Every item of the module
 of the component's
 [contract](../../domains/ipc-waits/waits/contract.md#entry-points). Those for
 the modules `dispatch`, which calls all of them but `drain` and `cancel`,
-and `lifecycle` (planned):
+and `lifecycle`, which calls `signal` and `cancel` in entries that have no caller
+yet, and is to call `drain` and `unpause` (planned):
 
 - `waits::signal(target, bits)`: the bits ORed into the word of a
   notification. The `SignalTarget` is the handle of a caller, with SIGNAL, or

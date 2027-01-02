@@ -112,7 +112,8 @@ tables, `SlotTables` and `CallTables`, each made with its `empty` function.
 After the end of the boot it calls `KernelRoot::first_return(process, cpu)`,
 which adds the CPU to the CPU record of the address space of the process and
 gives the value of `TTBR0_EL1` and the saved context of its thread. These types
-are in `kernel/src/lib.rs`.
+are in `kernel/src/lib.rs`, as are `Buffers`, `Segment` and `Segments`, which the
+module `creation` also gives under its own name.
 
 On QEMU virt the boot wiring is the module `root` of the board crate
 `krepi-qemu-virt`:
@@ -305,10 +306,12 @@ it gives `InvalidConfiguration`.
 
 ## Implementation
 
-- `kernel/src/lib.rs`: `KernelRoot` with `new` and `first_return`, and
-  `SlotTables` and `CallTables` with `empty`.
+- `kernel/src/lib.rs`: `KernelRoot` with `new` and `first_return`,
+  `SlotTables` and `CallTables` with `empty`, and the storage types `Buffers`,
+  `Segment` and `Segments`.
 - `kernel/src/creation.rs`: the entries `boot_root` and `acknowledge`, those
-  of the [operations](creation.md), their value types and the error enumeration.
+  of the [operations](creation.md), their other value types and the error
+  enumeration.
 - `kernel/src/creation/root.rs`: the checks of the boot, its write sets and
   their write-back.
 - `kernel/src/creation/plans.rs`: the first plan, the plan of each page, and

@@ -2860,6 +2860,32 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "borrow-lent-through-borrow",
+      "module": "Qual.BorrowLentThroughBorrow",
+      "start_from": [
+        "crate::borrow_lent_through_borrow"
+      ],
+      "expect": "rejected",
+      "diagnostics": [
+        "[Error] Could not find var for symbolic value: 20"
+      ],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "borrow-lent-by-value",
+      "module": "Qual.BorrowLentByValue",
+      "start_from": [
+        "crate::borrow_lent_by_value"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

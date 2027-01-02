@@ -94,8 +94,8 @@ of the code against it.
   [capacity record](../../objects-capabilities/objects/contract.md#capacity-record)
   of the objects component.
 - **Composer.** The module of the core above this one that composes an
-  entry of this page into an operation: `ipc` and `dispatch`, and `lifecycle`
-  (planned).
+  entry of this page into an operation: `ipc`, `dispatch` and `lifecycle`;
+  the compositions of `lifecycle` have no caller yet.
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -112,7 +112,7 @@ other entries are called by the composers.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `waits::signal` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `signal`, with a handle of the caller; the [lifecycle](../../objects-capabilities/lifecycle/contract.md#death-notifications) component (planned), for the death notification of a process, and the composer of an interrupt that the device-authority rules bind to a notification (planned), each with the reference of the notification; each composer calls `scheduler::enqueue` for the thread that it gives | `signal` | [Notifications](#notifications), [Single winner](#single-winner) |
+| `waits::signal` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `signal`, with a handle of the caller; the [lifecycle](../../objects-capabilities/lifecycle/contract.md#death-notifications) component, for the death notification of a process, and the composer of an interrupt that the device-authority rules bind to a notification (planned), each with the reference of the notification; each composer calls `scheduler::enqueue` for the thread that it gives | `signal` | [Notifications](#notifications), [Single winner](#single-winner) |
 | `waits::wait` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait`, which composes `scheduler::block` when the wait blocks | `wait` | [Notifications](#notifications), [Deadlines and sleep](#deadlines-and-sleep), [Wait records](#wait-records) |
 | `waits::sleep` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `sleep`, which composes `scheduler::block` when the sleep blocks | `sleep` | [Deadlines and sleep](#deadlines-and-sleep) |
 | `waits::check_source` and `waits::wait_set_add` | A read entry and a write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add`: `check_source`; for an endpoint, `ipc::check_receiver` of the IPC component, whether the caller is its bound thread; then `wait_set_add` | `wait_set_add` | [Wait sets](#wait-sets) |
@@ -123,7 +123,7 @@ other entries are called by the composers.
 | `waits::first_deadline` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry), at the entry of every transition for the expiry of waits, and for the external deadline that it passes to `scheduler::choose` | None | [Deadlines and sleep](#deadlines-and-sleep) |
 | `waits::source_ready` and `waits::drain` | Write entries on the copies of a write set, host-testable | `source_ready`: `ipc`, when a call joins the call queue of an endpoint, with the bound thread of the endpoint; `drain`: the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component (planned), in the destruction of the owner of a notification or an endpoint, in the transition of its release and before it, for an endpoint after `ipc::drain_step` has given `drained` with its bound thread; each composer calls `scheduler::enqueue` for the thread that it gives | None | [Single winner](#single-winner), [Revocation and release](#revocation-and-release) |
 | `waits::revoked` and `waits::unpause` | A read entry and a write entry on the copies of a write set, host-testable | `revoked`: [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), in the transition that makes a revocation pending; `unpause`: `dispatch`, in each step of a revocation, and the [lifecycle](../../objects-capabilities/lifecycle/contract.md#destruction) component (planned), in each step of a teardown that makes a step of a revocation, for each capability that the step removes, with `scheduler::enqueue` for the thread that it gives | None | [Revocation and release](#revocation-and-release) |
-| `waits::cancel` | Write entry on the copies of a write set, host-testable | The [lifecycle](../../objects-capabilities/lifecycle/contract.md#kill) component (planned), in the destruction of a process, for its thread, in the transaction of `scheduler::remove`; for a wait of the IPC component it composes `ipc::settle` with `Cancelled` instead | None | [Cancellation](#cancellation) |
+| `waits::cancel` | Write entry on the copies of a write set, host-testable | The [lifecycle](../../objects-capabilities/lifecycle/contract.md#kill) component, in the destruction of a process, for its thread, in the transaction of `scheduler::remove`; for a wait of the IPC component it composes `ipc::settle` with `Cancelled` instead | None | [Cancellation](#cancellation) |
 
 ## Extractability
 
@@ -222,6 +222,7 @@ module `ipc` reads the wait of a thread, its kind, source and generation,
 with `Waits::waiting`, and the `queue` links with `Waits::queue`; it writes
 these with `WaitCopies::set_queue`, which checks nothing and stages nothing,
 since the field is open to that module: its caller stages the thread slot.
+`dispatch` and `lifecycle` read the kind of a wait with `Waits::waiting` too.
 The fields of a `Source`, what `check_source` gives, are private:
 `Source::endpoint` gives its object when it is an endpoint, and none for a
 notification, so that `dispatch` can ask `ipc::check_receiver` for it. These

@@ -785,9 +785,9 @@ faulted.
 - **Fault handler.** A synchronous exception of a thread in EL0 that is a
   user fault goes to that thread at the faulting instruction. The kernel
   writes the context and the cause, that is the cause class, the exception
-  class bits of `ESR_EL1` and the user virtual address of `FAR_EL1`, into a
-  slot and enters the handler at its registered entry and stack, with the
-  cause and the number of the slot in argument registers. When the handler
+  class bits of `ESR_EL1` and the address of the faulting access, from `FAR_EL1`,
+  into a slot and enters the handler at its registered entry and stack, with
+  the cause and the number of the slot in argument registers. When the handler
   returns, the faulting instruction executes again, or execution continues
   at a PC that the handler wrote into the slot. A thread without an upcall
   area, without a free slot or with an invalid entry has no handler, and
@@ -828,9 +828,9 @@ faulted.
   discards the upcalls not yet delivered
   ([internal choices](security.md#internal-choices)).
 - **Outputs.** A handler sees the cause class, the exception class bits of
-  `ESR_EL1` and the user virtual address of `FAR_EL1`, never a physical
-  address or a slot number or generation of the object table or a region
-  table. The sender of an asynchronous upcall appears as a badge or as a
+  `ESR_EL1` and the address of the faulting access, from `FAR_EL1`, never a
+  physical address or a slot number or generation of the object table or a
+  region table. The sender of an asynchronous upcall appears as a badge or as a
   handle of the receiver's table
   ([observable outputs](security.md#observable-outputs)).
 - **Uses.** A Linux system call of a Linux process is a synchronous upcall,
@@ -1672,7 +1672,7 @@ lowest layer:
 | 1 | `context` | Context |
 | 1 | `loader` | Loader `validate` |
 | 2 | `page_tables` | Page-table logic |
-| 3 | `KernelRoot`, with `SlotTables` and `CallTables`, in `lib.rs` | The kernel root, with the two groups of tables that it lends |
+| 3 | `KernelRoot`, with `SlotTables` and `CallTables`, and `Buffers` and `Segments`, in `lib.rs` | The kernel root, with the two groups of tables that it lends; the write-set buffer of a CPU and the storage of the lower tables, which an entry takes beside the root |
 | 4 | `capabilities` | Capabilities |
 | 4 | `ledger` | Scheduling ledger |
 | 5 | `scheduler` | Scheduler, outside the roles of the subset |
@@ -1695,10 +1695,10 @@ state that it reads and writes, which its composer lends it
 The kernel root borrows by `&mut` the rows of the VM region tables and two
 groups of tables: `SlotTables`, the records of the process slots and the thread
 slots that no component keeps itself, the VM head and the lifecycle record of
-each process among them,
-and `CallTables`, the records of `ipc` and `waits`. The root and
-these two groups are the items that refer upwards: their fields hold the
-state of the modules above the root as well as of those below it. The state
+each process among them, and `CallTables`, the records of `ipc` and `waits`. The
+root, these two groups and the function that lends the memory of one process to
+the entries of `vm` are the items that refer upwards: they hold, or take apart,
+the state of the modules above the root as well as of those below it. The state
 of one CPU is not in the root
 ([rule 8](conventions/provable-subset.md#8-no-interior-mutability)). Review
 checks the order; no mechanical check reads it.

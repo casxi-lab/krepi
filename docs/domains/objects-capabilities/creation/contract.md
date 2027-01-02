@@ -181,7 +181,10 @@ not to `waits`: a new notification already has its initial state
   ([table pools](../../memory/address-space/contract.md#table-pools)).
   `Segments` is the storage that a call borrows for its plans: the slice of
   the segments, the lower kernel set with its physical base, and the
-  physical address width. `RootBoot` holds the values of the
+  physical address width. The crate root defines these three, since the
+  module `lifecycle`, in a lower layer, takes the first and is to take the
+  segments (planned), and this module gives them under its own name.
+  `RootBoot` holds the values of the
   [arguments](#the-boot-of-the-root) of the boot. `Images` is
   the boot bundle as an operation reads it: its directory by
   `&` and its physical base. The board crate makes each of these

@@ -13,20 +13,19 @@ use super::{
     CODES, Call, Cpu, Event, Giver, Lent, Pending, Status, TablePlan, Transition, compose_return,
     finish, messages, revocation, succeeded, syscall, window,
 };
-use crate::address_space::{self, Exception, TablePool};
+use crate::address_space::{self, Exception};
 use crate::capabilities::{Handle, Rights, Tables};
 use crate::context::{Bounds, Context};
 use crate::creation::{self, Process, Segments, Step};
 use crate::ipc::{self, SettleOutcome, SettleResult};
 use crate::ledger::Amounts;
 use crate::objects::{FaultPoint, ObjectRef, ObjectTable};
-use crate::page_tables::{self, KERNEL_TABLES};
 use crate::scheduler::{self, RunQueues};
-use crate::vm::{self, Regions, Row};
+use crate::vm;
 use crate::waits::{
     self, Expiry, Outcome, Party, SignalTarget, VALUES, WaitCopies, WaitKind, Waits,
 };
-use crate::{CallTables, KernelRoot, PROCESSES, SlotTables, THREADS, names, process_of};
+use crate::{CallTables, KernelRoot, SlotTables, THREADS, memory_of, names, process_of};
 
 /// What an event asks for.
 enum Caught {
@@ -36,20 +35,6 @@ enum Caught {
     Interrupt,
     /// The system call of the current thread, or the status that refuses it.
     Call(Party, Result<Call, Status>),
-}
-
-/// The parts of one process that the module `vm` takes.
-struct Memory<'m> {
-    /// Its VM head.
-    regions: &'m mut Regions,
-    /// Its region rows alone.
-    rows: &'m mut [Row],
-    /// Its lower tables.
-    tables: &'m mut page_tables::Tables<KERNEL_TABLES, false>,
-    /// The physical base of the pool of these tables.
-    base: u64,
-    /// The physical width.
-    bits: u8,
 }
 
 /// The body of [`super::entry()`], with the fault-injection point `point` of the
@@ -446,41 +431,6 @@ fn written_back<'r>(
         ended(root, cpu, bounds, caller, ending, now)
     } else {
         Transition::Halt
-    }
-}
-
-/// The parts of the process in the slot `slot` that the module `vm` takes, or none
-/// when one is missing: its VM head; its rows, of which `rows` holds `count` for each
-/// slot; and the lower tables in its segment, whose physical base `pool` gives. An
-/// operation and the acknowledgement of its plans both get them here, so the two work
-/// on the same parts.
-fn memory_of<'m>(
-    slots: &'m mut SlotTables,
-    rows: &'m mut [Row],
-    count: u32,
-    segments: &'m mut Segments<'_>,
-    pool: TablePool,
-    slot: u32,
-) -> Option<Memory<'m>> {
-    let (index, count) = (slot as usize, count as usize);
-    let first = index * count;
-    if index >= PROCESSES || first + count > rows.len() {
-        return None;
-    }
-    let base = match pool.segment(slot) {
-        Some(base) => base,
-        None => return None,
-    };
-    let bits = segments.bits();
-    match segments.tables(slot) {
-        Some(tables) => Some(Memory {
-            regions: &mut slots.regions[index],
-            rows: &mut rows[first..first + count],
-            tables,
-            base,
-            bits,
-        }),
-        None => None,
     }
 }
 

@@ -571,12 +571,12 @@ threads, endpoints and notifications. Both write nothing.
    ([exception classes](../../memory/address-space/contract.md#exception-classes)):
    - `Svc`: `syscall`, and then the operation ([Operations](#operations));
    - a user fault, every class but `Svc` and `Irq`: `lifecycle::fault` of
-     the process of the current thread with the fault record that the
-     [address-space](../../memory/address-space/contract.md#user-faults)
-     component gives
+     the process of the current thread with the fault record that `lifecycle`
+     makes of the cause that
+     [address-space](../../memory/address-space/contract.md#user-faults) gives
      ([faults](../../objects-capabilities/lifecycle/contract.md#faults)); until
-     `lifecycle::fault` has code (planned), a user fault of any process gives
-     the halt;
+     the dispatch calls `lifecycle::fault` (planned), a user fault of any process
+     gives the halt;
    - `Irq`: the interrupt. The timer interrupt needs no rule of its own:
      the return compares `now` with the deadline of the scheduler
      dispatch. An interrupt that the device-authority rules of the devices
@@ -811,8 +811,8 @@ the wait of the CPU or the halt:
   after which the composer starts again at step 1. Each refusal removes one
   thread for good, so the composer starts again at most the thread capacity
   times; a refused context of the root gives the halt
-  ([The halt](#the-halt)). Until `lifecycle::fault` has code (planned), every
-  refused context gives the halt, and the composer does not start again.
+  ([The halt](#the-halt)). Until the composer calls `lifecycle::fault` (planned),
+  every refused context gives the halt, and it does not start again.
 - **The address space and the plan, steps 3 and 4.** `Space::join`, after which
   the CPU record of the address space holds the executing CPU, and the return
   plan with the saved context, `Space::ttbr0` of the address space and the timer
@@ -1617,11 +1617,11 @@ contracts.
   `entry` and `resume`, and a pending value of another process than that of the
   current thread gives the halt. The plans of `commit`, `decommit`, `mprotect`
   and `release` go through the same double, and a step of a `release` that gives
-  `Again` moves the `elr` back. With the operations that have no code yet
-  (planned), a kill gives the release plan, the reset plan and the zero plans of
-  its steps, and ends each step with `Again` and the `elr` moved back; a refused
-  context of a child starts the return again; and the exit of the root gives the
-  halt.
+  `Again` moves the `elr` back. With the operations that the dispatch does not
+  serve yet (planned), a kill gives the release plan, the reset plan and the zero
+  plans of its steps, and ends each step with `Again` and the `elr` moved back; a
+  refused context of a child starts the return again; and the exit of the root
+  gives the halt.
 - Load validation: each error of a segment step and of a commit step
   through a case that gives it, the plan given back unchanged; segments at
   the edges of the segment range, at `IMAGE_BASE`, at the last page below

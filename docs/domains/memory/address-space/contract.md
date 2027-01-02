@@ -601,8 +601,8 @@ EL0. `classify` gives the cause class of an exception, and the composer of
 the return that of a refused context; the cause classes partition the user
 faults: every user fault has exactly one. For an exception, the cause
 class is the class that a later release passes to the fault handler of a
-thread with the exception class bits of `ESR_EL1` and the user virtual
-address of `FAR_EL1`
+thread with the exception class bits of `ESR_EL1` and the address of the
+faulting access, from `FAR_EL1`
 ([fault handler](../../../architecture.md#futexes-and-upcalls)). A refused
 context has no bits of `EC` and no faulting instruction; how a later
 release gives it to a fault handler is for that release to write.
@@ -629,9 +629,9 @@ Abort, is bits 0 to 5 of the `ISS`.
   cause class, for an exception the bits of `EC` of `ESR_EL1`, and, for
   `DataTranslation`, `DataPermission`, `InstructionTranslation`,
   `InstructionPermission` and for `Alignment` from `EC` `0x24` or `0x22`,
-  the user virtual address of `FAR_EL1`. For the other causes the record
-  holds no address, even where `FAR_EL1` holds one, as for an access flag
-  fault of `Other`. A user fault never ends another process.
+  the address of the faulting access, from `FAR_EL1`. For the other causes
+  the record holds no address, even where `FAR_EL1` holds one, as for an access
+  flag fault of `Other`. A user fault never ends another process.
 - **The kernel sentinel.** The case of `DataPermission` writes, from EL0, a
   page that the lower kernel set maps writable at EL1, so the refused store
   shows the boundary between EL1 and EL0, not a read-only page.

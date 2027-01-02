@@ -12,7 +12,10 @@
 //!
 //! The search does not see what a new function of the two modules passes on for
 //! its caller, nor production code in a file that it does not read, such as one
-//! with the name `tests`. These are left to review.
+//! with the name `tests`. These are left to review. One more test reads the same
+//! sources for the names of `lifecycle`. It does not see what `lifecycle` itself
+//! gives its callers in another way, such as a method of its record or of the kernel
+//! root, which is left to review as well.
 //!
 //! Feature: krepi.kernel.capabilities
 
@@ -180,6 +183,36 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
         assert!(names(&tokens_of_own, &[".", function, "("]), "{function}");
     }
     assert!(names(&tokens_of_own, &["pub", "(", "crate", ")", "words"]));
+}
+
+/// No module outside `lifecycle` names an entry that ends a process: no operation ends one
+/// yet, and a process that left Alive would keep what it holds. Nor does `lifecycle` have a
+/// `pub` item, which another crate could reach. The test above refuses a macro in every
+/// source. A module that uses another function of `lifecycle`, one that ends no process, adds
+/// its name to the list below.
+#[test]
+fn no_other_module_names_an_entry_that_ends_a_process() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut found = Vec::new();
+    sources(&root, "", &mut found);
+    let mut named = std::collections::BTreeSet::new();
+    for (path, text) in &found {
+        let tokens = tokens_of(path, text);
+        if module(path) == "lifecycle" {
+            let public = |w: &[String]| w[0] == "pub" && w[1] != "(";
+            assert!(!tokens.windows(2).any(public), "{path}");
+            continue;
+        }
+        assert!(!names(&tokens, &["lifecycle", "as"]), "{path}");
+        let paths = tokens
+            .windows(4)
+            .filter(|w| w[..3] == ["lifecycle", ":", ":"]);
+        named.extend(paths.map(|w| w[3].clone()));
+    }
+    assert_eq!(
+        Vec::from_iter(named),
+        ["Record", "chain_end", "init", "is_alive"]
+    );
 }
 
 /// `creation` and `vm` may replace the copy of a quota record by the method call, and

@@ -238,8 +238,8 @@ which a later release passes to a fault handler, and a saved context that
 release 0.1 the fault ends the process of the thread as faulted, with a
 fault record that holds the cause class, for an exception the exception
 class bits of `ESR_EL1`, and, for the causes of the contract that carry
-it, the user virtual address of `FAR_EL1`; the thread never runs again,
-and no other process ends. A kernel sentinel that EL0 writes stays
+it, the address of the faulting access, from `FAR_EL1`; the thread never runs
+again, and no other process ends. A kernel sentinel that EL0 writes stays
 unchanged. The criterion: on QEMU virt, the case of each of the nine causes
 gives that cause and its fault record, a case of a refused context gives a
 fault record of `Other` with no exception class bits and no address, and

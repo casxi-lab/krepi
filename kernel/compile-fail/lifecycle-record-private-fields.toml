@@ -1,0 +1,7 @@
+# The fields of a record are private to the module lifecycle: a struct literal
+# of `Record` in another module does not compile, so only the entries of the
+# module write the state of a process or its links.
+file = "kernel/src/lib.rs"
+find = "pub mod lifecycle;"
+replace = "pub mod lifecycle;\n\n/// A record that no entry of the module wrote.\npub(crate) fn forged(record: lifecycle::Record) -> lifecycle::Record {\n    lifecycle::Record { ..record }\n}"
+error = "E0451"
