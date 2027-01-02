@@ -16397,3 +16397,159 @@ pub mod borrow_lent_by_value {
         }
     }
 }
+
+/// A `match` on the phase that a record holds, whose arms lend up to twelve parts by `&mut`,
+/// one of them a structure that borrows, each to the function of its phase, and meet again in
+/// one result, as a step of the destruction of a process goes on with its phase. One arm gives
+/// storage up that the caller lent in a structure by value, and two return an error before the
+/// end of the body.
+pub mod phase_of_many_parts {
+    /// The phase of a record, two of them with a place in it.
+    #[derive(Clone, Copy)]
+    pub enum Phase {
+        Scan(u32),
+        Rows(bool),
+        Free,
+        Ended,
+    }
+
+    /// What a step gives: the call is made again, a plan, or the end.
+    #[derive(Clone, Copy)]
+    pub enum Step {
+        Again,
+        Plan(u64),
+        Done,
+    }
+
+    /// The error of a slot beyond a table and of a plan that is in flight.
+    #[derive(Clone, Copy)]
+    pub struct Refused;
+
+    /// A word that a phase writes.
+    pub struct Part {
+        word: u64,
+    }
+
+    /// The values of the slots.
+    pub struct Table<'a> {
+        values: &'a mut [u64],
+    }
+
+    /// The rows that a caller lends for one call.
+    pub struct Lent<'a> {
+        rows: &'a mut [u64],
+    }
+
+    /// Writes the value of the slot, or refuses a slot beyond the table.
+    fn write(table: &mut Table<'_>, slot: u32, value: u64) -> Result<(), Refused> {
+        let index = slot as usize;
+        if index >= table.values.len() {
+            return Err(Refused);
+        }
+        table.values[index] = value;
+        Ok(())
+    }
+
+    /// The step of the scan: the next slot, and after the last one the rows.
+    #[allow(clippy::too_many_arguments)]
+    fn scan(
+        table: &mut Table<'_>,
+        record: &mut Phase,
+        a: &mut Part,
+        b: &mut Part,
+        c: &mut Part,
+        d: &mut Part,
+        e: &mut Part,
+        f: &mut Part,
+        g: &mut Part,
+        h: &mut Part,
+        i: &mut Part,
+        j: &mut Part,
+        slot: u32,
+    ) -> Result<Step, Refused> {
+        write(table, slot, a.word)?;
+        a.word = 0;
+        b.word = 1;
+        c.word = 2;
+        d.word = 3;
+        e.word = 4;
+        f.word = 5;
+        g.word = 6;
+        h.word = 7;
+        i.word = 8;
+        j.word = 9;
+        *record = if slot < 63 {
+            Phase::Scan(slot + 1)
+        } else {
+            Phase::Rows(false)
+        };
+        Ok(Step::Again)
+    }
+
+    /// The step of the rows, which gives them up: the plan is their first word.
+    fn rows(record: &mut Phase, a: &mut Part, lent: Lent<'_>) -> Result<Step, Refused> {
+        if lent.rows.is_empty() {
+            return Err(Refused);
+        }
+        a.word = lent.rows[0];
+        lent.rows[0] = 0;
+        *record = Phase::Rows(true);
+        Ok(Step::Plan(a.word))
+    }
+
+    /// One step of the phase of the record.
+    #[allow(clippy::too_many_arguments)]
+    pub fn advance(
+        table: &mut Table<'_>,
+        record: &mut Phase,
+        a: &mut Part,
+        b: &mut Part,
+        c: &mut Part,
+        d: &mut Part,
+        e: &mut Part,
+        f: &mut Part,
+        g: &mut Part,
+        h: &mut Part,
+        i: &mut Part,
+        j: &mut Part,
+        lent: Lent<'_>,
+    ) -> Result<Step, Refused> {
+        match *record {
+            Phase::Scan(slot) => scan(table, record, a, b, c, d, e, f, g, h, i, j, slot),
+            Phase::Rows(false) => rows(record, a, lent),
+            Phase::Free => {
+                write(table, 0, b.word)?;
+                *record = Phase::Ended;
+                Ok(Step::Again)
+            }
+            Phase::Ended => Ok(Step::Done),
+            Phase::Rows(true) => Err(Refused),
+        }
+    }
+}
+
+/// A structure with a field that borrows by `&mut` another one that borrows itself, taken by
+/// value: the page pool, whose metadata is borrowed storage, as what a step of a destruction
+/// takes was first written. In `phase-of-many-parts` such a structure is a parameter of its
+/// own.
+pub mod borrower_lent_in_field {
+    /// The words of the frames, in storage that the pool borrows.
+    pub struct Pool<'a> {
+        words: &'a mut [u64],
+    }
+
+    /// What a caller lends for one step.
+    pub struct Lent<'r, 'a> {
+        pool: &'r mut Pool<'a>,
+    }
+
+    /// Clears the first word of the pool, and says whether there is one.
+    pub fn take(lent: Lent<'_, '_>) -> bool {
+        let pool = lent.pool;
+        if pool.words.is_empty() {
+            return false;
+        }
+        pool.words[0] = 0;
+        true
+    }
+}

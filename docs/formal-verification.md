@@ -5505,7 +5505,11 @@ alone (`kept-on-error`) and an arm that overwrites a whole structure behind a
 `&mut` (`overwrite-in-arm`). Two are of the storage that a call lends: a
 method that lends an element of a slice on, which the tools reject with the
 structure of the slice by `&mut` (`borrow-lent-through-borrow`) and translate
-with it by value (`borrow-lent-by-value`). One more
+with it by value (`borrow-lent-by-value`). Two are of the destruction of a
+process: a `match` on a phase that lends many parts to the function of each
+phase (`phase-of-many-parts`), and a form to avoid, a structure with a field
+that borrows by `&mut` another one that borrows itself
+(`borrower-lent-in-field`). One more
 case records two extractions of one enumeration, as two targets make them, whose
 definitions one Lean module imports together (`enum-in-two-parts`). Some
 constructs that the prototype used, such as `Iterator::any` and `flatten`, do
