@@ -28,17 +28,6 @@ use crate::vm;
 use crate::waits::WaitCopies;
 use crate::{Buffers, CallTables, PROCESSES, Segments, SlotTables};
 
-/// What a step takes for the address space and the frames of the working process. It is
-/// moved into the step, which takes it apart.
-pub(super) struct Spaces<'r, 'a> {
-    /// The ASIDs.
-    pub(super) asids: &'r mut Asids,
-    /// The page pool.
-    pub(super) frames: &'r mut vm::Pool<'a>,
-    /// The storage of the lower tables.
-    pub(super) segments: Segments<'r>,
-}
-
 /// Where a descent stops.
 #[derive(Clone, Copy)]
 struct Reached {
@@ -63,16 +52,13 @@ pub(super) fn step(
     w_copies: &mut WaitCopies,
     bounds: &Bounds,
     codes: &Codes,
-    memory: Spaces<'_, '_>,
+    asids: &mut Asids,
+    frames: &mut vm::Pool<'_>,
+    segments: Segments<'_>,
     target: ObjectRef,
     now: u64,
     point: FaultPoint,
 ) -> Result<Step, LifecycleError> {
-    let Spaces {
-        asids,
-        frames,
-        segments,
-    } = memory;
     let Reached { process, above } = descend(&slots.records, target.slot)?;
     let process = reference(objects.occupant(Pool::Process, process))?;
     work(
@@ -264,7 +250,9 @@ pub(super) fn destroy_step(
     w_copies: &mut WaitCopies,
     bounds: &Bounds,
     codes: &Codes,
-    memory: Spaces<'_, '_>,
+    asids: &mut Asids,
+    frames: &mut vm::Pool<'_>,
+    segments: Segments<'_>,
     target: ObjectRef,
     now: u64,
     point: FaultPoint,
@@ -273,7 +261,7 @@ pub(super) fn destroy_step(
     check(&slots.records, target.slot, resolved)?;
     step(
         objects, tables, slots, calls, ledger, queues, buffers, copies, w_copies, bounds, codes,
-        memory, target, now, point,
+        asids, frames, segments, target, now, point,
     )
 }
 

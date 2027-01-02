@@ -10,9 +10,11 @@
 //! in the order of the positions. An error of phase 0 leaves every state as it was. One
 //! of a later transaction, which no contract allows, is the step [`Step::Failed`].
 
-use super::destruction::{self, Spaces};
 use super::records::{self, End, Standing};
-use super::{FaultRecord, LifecycleError, Registration, Step, WATCH_SLOTS, errors, transaction};
+use super::{
+    FaultRecord, LifecycleError, Registration, Step, WATCH_SLOTS, destruction, errors, transaction,
+};
+use crate::address_space::Asids;
 use crate::capabilities::{Handle, Rights, Tables};
 use crate::context::Bounds;
 use crate::ipc::{self, Codes, IpcCopies, SettleOutcome};
@@ -21,8 +23,9 @@ use crate::objects::{
     FaultPoint, ObjectKind, ObjectRef, ObjectTable, Occupant, Pool, WriteKey, WriteSet,
 };
 use crate::scheduler::{self, RunQueues};
+use crate::vm;
 use crate::waits::{self, WaitCopies, WaitKind};
-use crate::{Buffers, CallTables, SlotTables, names, thread_of};
+use crate::{Buffers, CallTables, Segments, SlotTables, names, thread_of};
 
 /// The largest exit code, which has 32 bits.
 const EXIT_CODE_MAX: u64 = 0xffff_ffff;
@@ -188,7 +191,8 @@ fn leave_own(
 }
 
 /// The body of [`super::kill`], with the fault-injection point `point` of the first
-/// transaction. `memory` is for a step of the destruction of a dying process.
+/// transaction. `asids`, `frames` and `segments` are for a step of the destruction of a
+/// dying process.
 pub(super) fn kill(
     objects: &mut ObjectTable<'_>,
     tables: &mut Tables,
@@ -201,7 +205,9 @@ pub(super) fn kill(
     w_copies: &mut WaitCopies,
     bounds: &Bounds,
     codes: &Codes,
-    memory: Spaces<'_, '_>,
+    asids: &mut Asids,
+    frames: &mut vm::Pool<'_>,
+    segments: Segments<'_>,
     caller: ObjectRef,
     process: Handle,
     now: u64,
@@ -217,7 +223,7 @@ pub(super) fn kill(
         ),
         Aim::Dying => destruction::step(
             objects, tables, slots, calls, ledger, queues, buffers, copies, w_copies, bounds,
-            codes, memory, target, now, point,
+            codes, asids, frames, segments, target, now, point,
         ),
         Aim::Dead => Ok(Step::Done),
         // The lookup has just found the process live.

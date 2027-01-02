@@ -588,11 +588,6 @@ pub(crate) fn kill(
     process: Handle,
     now: u64,
 ) -> Result<Step, LifecycleError> {
-    let memory = destruction::Spaces {
-        asids: &mut root.asids,
-        frames: &mut root.pool,
-        segments,
-    };
     leaving::kill(
         &mut root.objects,
         &mut root.capabilities,
@@ -605,7 +600,9 @@ pub(crate) fn kill(
         w_copies,
         bounds,
         codes,
-        memory,
+        &mut root.asids,
+        &mut root.pool,
+        segments,
         caller.process,
         process,
         now,
@@ -633,11 +630,6 @@ pub(crate) fn destroy_step(
     target: ObjectRef,
     now: u64,
 ) -> Result<Step, LifecycleError> {
-    let memory = destruction::Spaces {
-        asids: &mut root.asids,
-        frames: &mut root.pool,
-        segments,
-    };
     destruction::destroy_step(
         &mut root.objects,
         &mut root.capabilities,
@@ -650,7 +642,9 @@ pub(crate) fn destroy_step(
         w_copies,
         bounds,
         codes,
-        memory,
+        &mut root.asids,
+        &mut root.pool,
+        segments,
         target,
         now,
         FaultPoint::NONE,
