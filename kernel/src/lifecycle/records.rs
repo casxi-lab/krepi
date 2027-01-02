@@ -1,5 +1,6 @@
 //! The reads and the writes of the record of a process slot by value: its state, the
-//! end of its time in Alive and its registrations.
+//! end of its time in Alive, its registrations, the phase of its destruction and its
+//! place among the children of its owner.
 //!
 //! Feature: krepi.kernel.process-lifecycle
 //!
@@ -8,8 +9,8 @@
 //! and a slot beyond the records changes nothing.
 
 use super::{
-    Fault, FaultRecord, NO_REGISTRATION, Phase, Progress, Reason, Record, Registration, State,
-    WATCH_SLOTS, faults,
+    Fault, FaultRecord, NO_PROCESS, NO_REGISTRATION, Phase, Progress, Reason, Record, Registration,
+    State, WATCH_SLOTS, faults, follow,
 };
 use crate::PROCESSES;
 use crate::objects::{ObjectError, ObjectOwner, Slot, SlotState};
@@ -21,6 +22,8 @@ pub(super) enum End {
     Exit(u32),
     /// A user fault of its thread, with its record.
     Fault(FaultRecord),
+    /// Its kill, or the destruction of its owner.
+    Kill,
 }
 
 /// What a reference to a process names.
@@ -64,7 +67,7 @@ fn stands(state: State) -> Standing {
 }
 
 /// The state of the process slot, Dead beyond the records.
-fn state_of(records: &[Record; PROCESSES], slot: u32) -> State {
+pub(super) fn state_of(records: &[Record; PROCESSES], slot: u32) -> State {
     let index = slot as usize;
     if index < PROCESSES {
         records[index].state
@@ -102,6 +105,7 @@ fn written(cause: End) -> (Reason, u32, Fault) {
     match cause {
         End::Exit(code) => (Reason::Exited, code, faults::NO_FAULT),
         End::Fault(record) => (Reason::Faulted, 0, faults::stored(record)),
+        End::Kill => (Reason::Killed, 0, faults::NO_FAULT),
     }
 }
 
@@ -125,5 +129,72 @@ pub(super) fn register(
     let index = slot as usize;
     if index < PROCESSES && position < WATCH_SLOTS {
         records[index].watches[position] = watch;
+    }
+}
+
+/// The phase of the destruction of the process of the slot, none for a process that is not
+/// dying and beyond the records.
+pub(super) fn phase_of(records: &[Record; PROCESSES], slot: u32) -> Option<Phase> {
+    let index = slot as usize;
+    if index >= PROCESSES {
+        return None;
+    }
+    let (state, phase) = (records[index].state, records[index].progress.phase);
+    match state {
+        State::Dying => Some(phase),
+        State::Alive | State::Dead => None,
+    }
+}
+
+/// Writes the phase of the destruction of the dying process of the slot.
+pub(super) fn set_phase(records: &mut [Record; PROCESSES], slot: u32, phase: Phase) {
+    let index = slot as usize;
+    if index < PROCESSES {
+        records[index].progress = Progress { phase };
+    }
+}
+
+/// Writes that the process of the slot is dead, which ends its progress. The reason, the
+/// exit code, the fault record and the links stay until the reap.
+pub(super) fn dead(records: &mut [Record; PROCESSES], slot: u32) {
+    let index = slot as usize;
+    if index < PROCESSES {
+        records[index].state = State::Dead;
+        records[index].progress = Progress { phase: Phase::None };
+    }
+}
+
+/// Takes the process slot `child` out of the chain of the children of the process slot
+/// `owner`, whose neighbours there, or the owner without one, then link each other. Its
+/// own links stay until [`clear`].
+pub(super) fn unlink(records: &mut [Record; PROCESSES], child: u32, owner: u32) {
+    let (child, owner) = (child as usize, owner as usize);
+    if child >= PROCESSES || owner >= PROCESSES {
+        return;
+    }
+    let (previous, next) = (records[child].previous_sibling, records[child].next_sibling);
+    follow(records, owner, previous, next);
+    precede(records, owner, next, previous);
+}
+
+/// Writes the link `own` where the chain of `owner` comes back to it from: in the child
+/// after it, of the link `next`, or in the owner without one.
+fn precede(records: &mut [Record; PROCESSES], owner: usize, next: u32, own: u32) {
+    if next == NO_PROCESS {
+        records[owner].last_child = own;
+    } else {
+        let index = (next - 1) as usize;
+        if index < PROCESSES {
+            records[index].previous_sibling = own;
+        }
+    }
+}
+
+/// Empties the record of the slot, whose process has been reaped. It follows [`unlink`],
+/// which reads its links.
+pub(super) fn clear(records: &mut [Record; PROCESSES], slot: u32) {
+    let index = slot as usize;
+    if index < PROCESSES {
+        records[index] = Record::EMPTY;
     }
 }

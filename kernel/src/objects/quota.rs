@@ -144,8 +144,6 @@ impl QuotaRecord {
     /// parent. It refuses with `InvalidState` while a usage, ordinary or
     /// control, of the child in one of these items is not 0, and then when a
     /// limit of this record would not fit 64 bits.
-    // Called by the module lifecycle, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn merge(&mut self, child: &mut QuotaRecord) -> Result<(), ObjectError> {
         if holds_split_usage(child) {
             return Err(ObjectError::InvalidState);

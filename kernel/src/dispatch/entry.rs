@@ -42,7 +42,7 @@ enum Caught {
 pub(super) fn transition<'r, 's>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
-    mut lent: Lent<'s>,
+    lent: Lent<'s>,
     event: Event,
     now: u64,
     point: FaultPoint,
@@ -72,7 +72,7 @@ pub(super) fn transition<'r, 's>(
     let (objects, buffer) = (&mut root.objects, &mut cpu.buffers.buffer);
     // What an operation on private memory takes beside the two.
     let (slots, rows, count) = (&mut *root.slots, &mut *root.rows, root.vm_regions);
-    let (segments, tables, slot) = (&mut lent.segments, root.tables, process.slot);
+    let (segments, tables, slot) = (lent.segments, root.tables, process.slot);
     let (pool, cap, audit) = (&mut root.pool, root.vm_page_cap, &mut cpu.buffers.audit);
     // What one on messages and waits takes.
     let (calls, thread) = (&mut *root.calls, caller.thread);
@@ -196,7 +196,7 @@ pub(super) fn transition<'r, 's>(
                 cpu.ledger,
                 cpu.queues,
                 cpu.buffers,
-                lent.segments,
+                segments,
                 lent.images,
                 process,
                 caller.thread,
@@ -441,7 +441,7 @@ fn written_back<'r>(
 pub(super) fn resume<'r, 's>(
     root: &'r mut KernelRoot<'_>,
     cpu: &mut Cpu<'_>,
-    mut segments: Segments<'s>,
+    segments: Segments<'s>,
     pending: Pending,
 ) -> Transition<'r, 's> {
     let bounds = match window() {
@@ -466,7 +466,7 @@ pub(super) fn resume<'r, 's>(
         Giver::Memory => {
             let (slots, rows, count) = (&mut *root.slots, &mut *root.rows, root.vm_regions);
             let (tables, slot) = (root.tables, reference.slot);
-            match memory_of(slots, rows, count, &mut segments, tables, slot) {
+            match memory_of(slots, rows, count, segments, tables, slot) {
                 Some(memory) => match vm::acknowledge(
                     &mut root.objects,
                     memory.regions,

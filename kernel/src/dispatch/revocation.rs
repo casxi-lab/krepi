@@ -18,7 +18,7 @@ use crate::context::{Bounds, Context};
 use crate::ipc::SettleOutcome;
 use crate::objects::{FaultPoint, ObjectRef, ObjectTable, Occupant, Pool};
 use crate::waits::{self, Outcome, Revocation, WaitKind, Waits};
-use crate::{CallTables, THREADS, thread_of};
+use crate::{CallTables, THREADS, lifecycle};
 
 /// `revoke`, on the copies: its mark or one of its steps, with the end of the pauses
 /// at the capabilities that the step removes, in the order of their removal. `pool` is
@@ -64,25 +64,9 @@ fn end_pause(
     place: Option<Removal>,
     now: u64,
 ) -> Result<(), Status> {
-    match place {
-        Some(Removal { entry, .. }) => {
-            let process = ObjectRef {
-                pool,
-                slot: entry.process,
-                generation: entry.epoch,
-            };
-            // For a process without a thread the slot is beyond the pool.
-            match objects.occupant(Pool::Thread, thread_of(processes, process) as u32) {
-                Some(Occupant { reference, .. }) => {
-                    let (copies, buffer) = (&mut cpu.working.waits, &mut cpu.buffers.buffer);
-                    let given = waits::unpause(waits, copies, objects, buffer, reference, entry);
-                    operations::woken(objects, cpu, given, now)
-                }
-                None => Ok(()),
-            }
-        }
-        None => Ok(()),
-    }
+    let (copies, buffer) = (&mut cpu.working.waits, &mut cpu.buffers.buffer);
+    let waiter = lifecycle::end_pause(objects, processes, waits, copies, buffer, pool, place);
+    operations::woken(objects, cpu, waiter, now)
 }
 
 /// Settles every wait through the subtree of `target`, whose mark has just been written

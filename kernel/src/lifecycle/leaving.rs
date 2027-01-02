@@ -1,4 +1,4 @@
-//! How a process leaves Alive: the checks of `exit` and `fault`, phase 0 of its
+//! How a process leaves Alive: the checks of `exit`, `fault` and `kill`, phase 0 of its
 //! destruction, and the death notifications that follow it.
 //!
 //! Feature: krepi.kernel.process-lifecycle
@@ -10,9 +10,10 @@
 //! in the order of the positions. An error of phase 0 leaves every state as it was. One
 //! of a later transaction, which no contract allows, is the step [`Step::Failed`].
 
+use super::destruction::{self, Spaces};
 use super::records::{self, End, Standing};
 use super::{FaultRecord, LifecycleError, Registration, Step, WATCH_SLOTS, errors, transaction};
-use crate::capabilities::Tables;
+use crate::capabilities::{Handle, Rights, Tables};
 use crate::context::Bounds;
 use crate::ipc::{self, Codes, IpcCopies, SettleOutcome};
 use crate::ledger::Ledger;
@@ -34,8 +35,6 @@ pub(super) struct Leaver {
     /// Its thread.
     thread: ObjectRef,
     /// Whether the thread is the current thread, which then does not return.
-    // The kill, which reads it, is planned.
-    #[allow(dead_code)]
     current: bool,
 }
 
@@ -186,6 +185,74 @@ fn leave_own(
         ),
         Aim::Dying | Aim::Dead | Aim::Absent => Ok(step),
     }
+}
+
+/// The body of [`super::kill`], with the fault-injection point `point` of the first
+/// transaction. `memory` is for a step of the destruction of a dying process.
+pub(super) fn kill(
+    objects: &mut ObjectTable<'_>,
+    tables: &mut Tables,
+    slots: &mut SlotTables,
+    calls: &mut CallTables,
+    ledger: &mut Ledger,
+    queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    copies: &mut IpcCopies,
+    w_copies: &mut WaitCopies,
+    bounds: &Bounds,
+    codes: &Codes,
+    memory: Spaces<'_, '_>,
+    caller: ObjectRef,
+    process: Handle,
+    now: u64,
+    point: FaultPoint,
+) -> Result<Step, LifecycleError> {
+    let (kind, rights) = (ObjectKind::Process, Rights::CONTROL);
+    let target = errors::found(tables.lookup(objects, caller, process, kind, rights))?;
+    match aim(objects, slots, queues, target)? {
+        Aim::Halt => Ok(Step::Halt),
+        Aim::Leave(leaver) => killed(
+            objects, tables, slots, calls, ledger, queues, buffers, copies, w_copies, bounds,
+            codes, leaver, now, point,
+        ),
+        Aim::Dying => destruction::step(
+            objects, tables, slots, calls, ledger, queues, buffers, copies, w_copies, bounds,
+            codes, memory, target, now, point,
+        ),
+        Aim::Dead => Ok(Step::Done),
+        // The lookup has just found the process live.
+        Aim::Absent => Err(LifecycleError::InvalidState),
+    }
+}
+
+/// The process leaves Alive by its kill or by a step of the destruction of its owner: the
+/// call is made again, or does not return when the thread of the process is the current one.
+pub(super) fn killed(
+    objects: &mut ObjectTable<'_>,
+    tables: &mut Tables,
+    slots: &mut SlotTables,
+    calls: &mut CallTables,
+    ledger: &mut Ledger,
+    queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    copies: &mut IpcCopies,
+    w_copies: &mut WaitCopies,
+    bounds: &Bounds,
+    codes: &Codes,
+    leaver: Leaver,
+    now: u64,
+    point: FaultPoint,
+) -> Result<Step, LifecycleError> {
+    let step = if leaver.current {
+        Step::NoReturn
+    } else {
+        Step::Again
+    };
+    let cause = End::Kill;
+    leave(
+        objects, tables, slots, calls, ledger, queues, buffers, copies, w_copies, bounds, codes,
+        leaver, cause, step, now, point,
+    )
 }
 
 /// The process leaves Alive for the cause: phase 0 and then its death notifications,

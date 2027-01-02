@@ -211,7 +211,7 @@ fn no_other_module_names_an_entry_that_ends_a_process() {
     }
     assert_eq!(
         Vec::from_iter(named),
-        ["Record", "chain_end", "init", "is_alive"]
+        ["Record", "chain_end", "end_pause", "init", "is_alive"]
     );
 }
 

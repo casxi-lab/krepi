@@ -4,16 +4,18 @@
 //!
 //! Each component has a function on its error enumeration without a wildcard arm, so an
 //! error that a component adds does not compile until it has a variant here. An error of
-//! a lookup that the contract names keeps its name, and so does that of a
-//! fault-injection point. Every other one comes from a step that the checks have made
+//! a lookup or of a reference that the contract names keeps its name, and so does that of
+//! a fault-injection point. Every other one comes from a step that the checks have made
 //! certain, and is `InvalidState`.
 
 use super::LifecycleError;
+use crate::address_space::AddressSpaceError;
 use crate::capabilities::{CapabilityError, Found};
 use crate::ipc::{IpcError, SettleResult};
 use crate::ledger::LedgerError;
 use crate::objects::{ObjectError, ObjectRef};
 use crate::scheduler::SchedulerError;
+use crate::vm;
 use crate::waits::WaitsError;
 
 /// The object of a lookup, or the error of one of its eight checks.
@@ -89,6 +91,22 @@ fn of_lookup(error: CapabilityError) -> LifecycleError {
         | CapabilityError::GenerationExhausted
         | CapabilityError::DepthExceeded
         | CapabilityError::Object(_) => LifecycleError::InvalidState,
+    }
+}
+
+/// The error of the resolution of the reference that `destroy_step` or `acknowledge`
+/// takes: the two that its checks give, as themselves.
+pub(super) fn of_resolve(error: ObjectError) -> LifecycleError {
+    match error {
+        ObjectError::WrongPool => LifecycleError::WrongPool,
+        ObjectError::StaleReference => LifecycleError::StaleReference,
+        ObjectError::InvalidConfiguration
+        | ObjectError::InsufficientMemory
+        | ObjectError::QuotaExceeded
+        | ObjectError::PoolExhausted
+        | ObjectError::InvalidState
+        | ObjectError::WriteSetFull
+        | ObjectError::InjectedFault => LifecycleError::InvalidState,
     }
 }
 
@@ -213,6 +231,84 @@ pub(super) fn of_ledger(error: LedgerError) -> LifecycleError {
         | LedgerError::OutstandingLoan
         | LedgerError::AdmissionRejected
         | LedgerError::LoanDepth => LifecycleError::InvalidState,
+    }
+}
+
+/// The error of a step of the teardown of a capability table after the checks.
+pub(super) fn of_teardown(error: CapabilityError) -> LifecycleError {
+    match error {
+        CapabilityError::Object(error) => of_objects(error),
+        CapabilityError::InvalidConfiguration
+        | CapabilityError::InvalidRights
+        | CapabilityError::InvalidSlot
+        | CapabilityError::InvalidHandle
+        | CapabilityError::NoCapability
+        | CapabilityError::StaleHandle
+        | CapabilityError::WrongType
+        | CapabilityError::WrongPool
+        | CapabilityError::StaleReference
+        | CapabilityError::TransferGone
+        | CapabilityError::PermissionDenied
+        | CapabilityError::RevocationPending
+        | CapabilityError::TransferPending
+        | CapabilityError::InvalidBadge
+        | CapabilityError::SlotOccupied
+        | CapabilityError::GenerationExhausted
+        | CapabilityError::DepthExceeded => LifecycleError::InvalidState,
+    }
+}
+
+/// The error of the revocation of the frames of a process or of the acknowledgement of
+/// one of its plans, which have no fault-injection point.
+pub(super) fn of_vm(error: vm::Error) -> LifecycleError {
+    match error {
+        vm::Error::InvalidConfiguration
+        | vm::Error::Alignment
+        | vm::Error::Length
+        | vm::Error::Window
+        | vm::Error::Protection
+        | vm::Error::WrongPool
+        | vm::Error::StaleReference
+        | vm::Error::NoRegion
+        | vm::Error::RegionBounds
+        | vm::Error::ExecuteDenied
+        | vm::Error::Overlap
+        | vm::Error::WindowFull
+        | vm::Error::Pending
+        | vm::Error::AlreadyCommitted
+        | vm::Error::NotCommitted
+        | vm::Error::QuotaExceeded
+        | vm::Error::CommitLimit
+        | vm::Error::OutOfTables
+        | vm::Error::RegionTableFull
+        | vm::Error::OutOfPages
+        | vm::Error::InvalidState
+        | vm::Error::InjectedFault => LifecycleError::InvalidState,
+    }
+}
+
+/// The error of a release plan or of the release of an ASID after the checks.
+pub(super) fn of_address_space(error: AddressSpaceError) -> LifecycleError {
+    match error {
+        AddressSpaceError::AsidCapacity
+        | AddressSpaceError::Exhausted
+        | AddressSpaceError::GenerationExhausted
+        | AddressSpaceError::InvalidToken
+        | AddressSpaceError::TooLong
+        | AddressSpaceError::Address
+        | AddressSpaceError::KernelLayout
+        | AddressSpaceError::BundleRange
+        | AddressSpaceError::Magic
+        | AddressSpaceError::Version
+        | AddressSpaceError::DirectoryRange
+        | AddressSpaceError::Reserved
+        | AddressSpaceError::EntryKind
+        | AddressSpaceError::EntryRange
+        | AddressSpaceError::EntryForm
+        | AddressSpaceError::Segment
+        | AddressSpaceError::RootEntry
+        | AddressSpaceError::CapacityRecords
+        | AddressSpaceError::RootTables => LifecycleError::InvalidState,
     }
 }
 

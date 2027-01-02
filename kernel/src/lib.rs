@@ -201,23 +201,8 @@ impl<'s> Segments<'s> {
         }
     }
 
-    /// `tables(slot)`: the lower tables of the process slot, or none for a slot
-    /// beyond the segments. It writes nothing.
-    pub(crate) fn tables(
-        &mut self,
-        slot: u32,
-    ) -> Option<&mut page_tables::Tables<KERNEL_TABLES, false>> {
-        let index = slot as usize;
-        if index >= self.segments.len() {
-            return None;
-        }
-        Some(&mut self.segments[index].tables)
-    }
-
-    /// `into_tables(slot)`: as `tables`, for a caller that gives the storage up. The plan
-    /// of `clone_kernel_from` borrows its target as long as its source, and so longer than
-    /// `tables` can lend it. And the proof tools translate this form and not `tables`,
-    /// which lends a borrow inside a borrowed structure.
+    /// `into_tables(slot)`: the lower tables of the process slot, or none for a slot beyond
+    /// the segments, for as long as the storage was lent. The caller gives the storage up.
     pub(crate) fn into_tables(
         self,
         slot: u32,
@@ -319,6 +304,20 @@ impl SlotTables {
             staging: [Staging::EMPTY; PROCESSES],
             regions: [NO_REGIONS; PROCESSES],
             records: [lifecycle::Record::EMPTY; PROCESSES],
+        }
+    }
+
+    /// `clear(process, thread)`: empties the staging record of the slot of a process that
+    /// has been reaped, and the process and the saved context of the slot of its thread. A
+    /// slot beyond the tables changes nothing.
+    pub(crate) fn clear(&mut self, process: u32, thread: u32) {
+        let (process, thread) = (process as usize, thread as usize);
+        if process < PROCESSES {
+            self.staging[process] = Staging::EMPTY;
+        }
+        if thread < THREADS {
+            self.processes[thread] = NO_PROCESS;
+            self.contexts[thread] = NO_CONTEXT;
         }
     }
 }
@@ -467,7 +466,7 @@ fn first_return<'r>(
 /// The parts of the process in the slot `slot` that the module `vm` takes, or none
 /// when one is missing: its VM head; its rows, of which `rows` holds `count` for each
 /// slot; and the lower tables in its segment, whose physical base `pool` gives. An
-/// operation, the acknowledgement of its plans and a step of a destruction (planned)
+/// operation, the acknowledgement of its plans and that of the frames of a destruction
 /// get them here, so they work on the same parts.
 // The code shapes of the proof path write a `match` in the place of `?`.
 #[allow(clippy::question_mark)]
@@ -475,7 +474,7 @@ pub(crate) fn memory_of<'m>(
     slots: &'m mut SlotTables,
     rows: &'m mut [vm::Row],
     count: u32,
-    segments: &'m mut Segments<'_>,
+    segments: Segments<'m>,
     pool: TablePool,
     slot: u32,
 ) -> Option<Memory<'m>> {
@@ -489,7 +488,7 @@ pub(crate) fn memory_of<'m>(
         None => return None,
     };
     let bits = segments.bits();
-    match segments.tables(slot) {
+    match segments.into_tables(slot) {
         Some(tables) => Some(Memory {
             regions: &mut slots.regions[index],
             rows: &mut rows[first..first + count],
