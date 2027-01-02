@@ -141,7 +141,8 @@ static mut STARTED: Option<(Process, u64)> = None;
 static mut EPOCH: u64 = 0;
 
 /// The process of the last thread in each slot, with the numbers of its entries from EL0 by an
-/// `SVC`, of all of them, and of all at the end that `process-faults` has seen, 0 before it.
+/// `SVC`, of all of them, and of all at the end that `process-faults` or `process-end` has
+/// seen, 0 before it.
 static mut SEEN: [Option<(Process, [u64; 3])>; CAPACITIES.threads as usize] =
     [None; CAPACITIES.threads as usize];
 
