@@ -457,14 +457,14 @@ fn root_tables(kernel: &Lower, root_vm_pages: u32) -> (&'static Words, u64, Stri
 /// the thread that runs next.
 type Called = (u64, [u64; 5], [u64; 2]);
 
-/// What [`root_tables`] gives, with `calls` in the place of those of its two children;
+/// What [`root_tables`] gives, with `script` in the place of those of its two children;
 /// and the plans of the calls in their order, each once it has been executed: those of
 /// tables with the process slot, that of an ASID with the set of its CPUs, and a frame
 /// that is zeroed once no segment maps it.
 fn booted(
     kernel: &Lower,
     root_vm_pages: u32,
-    calls: &[Called],
+    script: &[Called],
 ) -> (&'static Words, u64, String, Vec<String>) {
     let record = Record {
         processes: 4,
@@ -559,7 +559,7 @@ fn booted(
     let bytes = bundle_with_image();
     let directory = Directory::parse(&bytes, START).unwrap();
     let mut work = Vec::new();
-    for &(call, arguments, results) in calls {
+    for &(call, arguments, results) in script {
         let current = dispatch::running(&mut root, &cpu).expect("a thread");
         let next = current.context.elr;
         current.context.x[..5].copy_from_slice(&arguments);
