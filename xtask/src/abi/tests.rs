@@ -192,6 +192,8 @@ fn a_change_of_a_place_fails_at_its_line() {
             SPOIL: u64 = 0x8017 ~ SPOIL: u64 = 0x8016 ~ 0x8016 ~ 0x8017
             WORD: u64 = 0x8018 ~ WORD: u64 = 0x8019 ~ 0x8019 ~ 0x8018
             DEPTH: u64 = 0x8019 ~ DEPTH: u64 = 0x8018 ~ 0x8018 ~ 0x8019
+            MARK: u64 = 0x801a ~ MARK: u64 = 0x801b ~ 0x801b ~ 0x801a
+            SETTLED: u64 = 0x801b ~ SETTLED: u64 = 0x801a ~ 0x801a ~ 0x801b
             CHECK: u64 ~ CHECK: Word ~ Word ~ u64
             ",
         ),

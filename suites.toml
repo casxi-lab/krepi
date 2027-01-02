@@ -244,3 +244,11 @@ smoke = false
 slow = false
 runs = 1
 timeout = 13
+
+[[suite.case]]
+name = "process-end"
+image = "process-end"
+smoke = false
+slow = false
+runs = 1
+timeout = 13
