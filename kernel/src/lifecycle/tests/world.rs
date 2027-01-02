@@ -621,7 +621,7 @@ impl World {
         let given = self.kill(who, process).expect("a step");
         assert!(!matches!(given, Step::Failed(_)), "{given:?}");
         let plans = self.follows(target);
-        for slot in 0..RECORD[0] {
+        for slot in 0..self.memory.len() as u32 {
             self.chain(slot);
         }
         if plans == 0 { given } else { Step::Again }
@@ -655,13 +655,13 @@ impl World {
         let walk = |first: Option<u32>, link: usize| -> Vec<u32> {
             let next = |slot: &u32| links(records, *slot)[link];
             let walk = std::iter::successors(first, next);
-            walk.take(RECORD[0] as usize).collect()
+            walk.take(self.memory.len()).collect()
         };
         let [first, last, ..] = links(records, process);
         let (children, mut back) = (walk(first, 3), walk(last, 2));
         back.reverse();
         assert_eq!(children, back);
-        assert!(children.len() < RECORD[0] as usize, "a ring");
+        assert!(children.len() < self.memory.len(), "a ring");
         children
     }
 
