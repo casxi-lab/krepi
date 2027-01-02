@@ -377,9 +377,9 @@ fn a_call_that_ends_its_caller_writes_nothing_and_does_not_return() {
 
 /// A user fault of each class ends its process alone, with the record of its cause, in a
 /// transition that has the address of the access: the eleven cases of the contract, `EC` 0x26
-/// among them, which QEMU never gives, and a trap of a floating-point instruction, which no
-/// thread can cause. P has run for 3 ticks. The root gets the bits of its watch in the same
-/// transition, and Q returns and goes on.
+/// among them, which QEMU never gives, a trapped `WFI`, a floating-point exception, and a
+/// trap of a floating-point instruction, which no thread can cause. P has run for 3 ticks. The
+/// root gets the bits of its watch in the same transition, and Q returns and goes on.
 #[test]
 fn a_user_fault_ends_its_process_and_no_other() {
     const AT: u64 = 0x40_2000_1006;
@@ -392,9 +392,11 @@ fn a_user_fault_ends_its_process_and_no_other() {
         (0x26, 0, [5, 1, 0x26, 0]),
         (0x00, 0, [6, 1, 0, 0]),
         (0x18, 0x30_e41b, [7, 1, 0x18, 0]),
+        (0x01, 0, [7, 1, 0x01, 0]),
         (0x3c, 0x76, [8, 1, 0x3c, 0]),
         (0x32, 0x22, [9, 1, 0x32, 0]),
         (0x07, 0, [9, 1, 0x07, 0]),
+        (0x2c, 0, [9, 1, 0x2c, 0]),
     ] {
         let (mut world, [q, p]) = World::new::<2>();
         let root = world.root;
@@ -415,10 +417,10 @@ fn a_user_fault_ends_its_process_and_no_other() {
     }
 }
 
-/// A saved context that `validate` refuses ends its process with the cause `Other` and nothing
-/// more, and the next thread returns in the same transition: the root after those of all eleven
-/// other processes, the first of which has run for a tick. Without a thread the CPU waits. The
-/// refused context of the root gives the halt.
+/// A saved context that `validate` refuses, for its PC, its SP or its processor state, ends its
+/// process with the cause `Other` and nothing more, and the next thread returns in the same
+/// transition: the root after those of all eleven other processes, the first of which has run
+/// for a tick. Without a thread the CPU waits. The refused context of the root gives the halt.
 #[test]
 fn a_refused_context_ends_its_process_and_the_next_thread_returns() {
     for sleeps in [false, true] {
@@ -430,8 +432,9 @@ fn a_refused_context_ends_its_process_and_the_next_thread_returns() {
             world.starts(root, SLEEP, &[300]);
         }
         world.run(all[0]);
-        for who in all {
-            world.context(who.thread.slot).elr = 0x1000;
+        for (place, who) in all.iter().enumerate() {
+            let context = world.context(who.thread.slot);
+            *[&mut context.elr, &mut context.sp, &mut context.spsr][place % 3] = 0x1000;
         }
         world.now += 1;
         let next = (!sleeps).then_some(root.thread.slot);
@@ -451,31 +454,20 @@ fn a_refused_context_ends_its_process_and_the_next_thread_returns() {
     }
 }
 
-/// P, which runs although it is dying, before its exit. The end of a process takes its thread
-/// out of scheduling, so no dying process has a dispatch: the test writes this state.
-fn dying_with_a_dispatch() -> (World, Party) {
+/// P runs although it is dying. The end of a process takes its thread out of scheduling, so
+/// no dying process has a dispatch: the test writes this state. The exit and the fault of
+/// such a thread change nothing, and the system halts in the place of their return. Its
+/// refused context comes back in each round of a return, and the system halts at the bound
+/// of the rounds.
+#[test]
+fn a_thread_with_a_dispatch_after_its_end_halts() {
     let (mut world, [_, p]) = World::new::<2>();
     world.run(p);
     set_dying(&mut world.fixture.root.slots.records, p.process.slot);
     world.load(p.thread.slot, EXIT, &[0]);
-    (world, p)
-}
-
-/// The exit and the fault of such a thread change nothing, and the system halts in the place
-/// of their return.
-#[test]
-fn a_thread_with_a_dispatch_after_its_end_halts() {
-    let (mut world, _) = dying_with_a_dispatch();
     for event in [SVC, synchronous(0x3c, 0, 0)] {
         world.unchanged(|world| assert!(world.halts(event), "{event:?}"));
     }
-}
-
-/// The refused context of such a thread comes back in each round of a return, and the system
-/// halts at the bound of the rounds.
-#[test]
-fn the_loop_over_refused_contexts_is_bounded() {
-    let (mut world, p) = dying_with_a_dispatch();
     world.context(p.thread.slot).elr = 2;
     world.unchanged(|world| assert!(world.halts(PENDING)));
 }

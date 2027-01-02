@@ -211,29 +211,9 @@ fn the_other_modules_use_the_listed_names_of_lifecycle_and_not_destroy_step() {
         named.extend(paths.map(|w| w[3].clone()));
     }
     assert!(!named.contains("destroy_step"));
-    assert_eq!(
-        Vec::from_iter(named),
-        [
-            "FaultRecord",
-            "LifecycleError",
-            "Record",
-            "Status",
-            "Step",
-            "acknowledge",
-            "chain_end",
-            "end_pause",
-            "exit",
-            "fault",
-            "fault_record",
-            "init",
-            "is_alive",
-            "kill",
-            "query",
-            "reap",
-            "refused",
-            "watch"
-        ]
-    );
+    let listed = "FaultRecord LifecycleError Record Status Step acknowledge chain_end \
+        end_pause exit fault fault_record init is_alive kill query reap refused watch";
+    assert_eq!(Vec::from_iter(named).join(" "), listed);
 }
 
 /// `creation`, `lifecycle` and `vm` may replace the copy of a quota record by the method

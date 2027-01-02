@@ -38,7 +38,6 @@ pub(super) const COMMIT_PAGES: u64 = 0x0051;
 pub(super) const DECOMMIT: u64 = 0x0052;
 pub(super) const MPROTECT: u64 = 0x0053;
 pub(super) const RELEASE: u64 = 0x0054;
-pub(super) const EXIT: u64 = 0x0060;
 pub(super) const KILL: u64 = 0x0061;
 pub(super) const QUERY: u64 = 0x0062;
 pub(super) const REAP: u64 = 0x0063;
@@ -110,7 +109,7 @@ fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
 /// A call that the dispatch refuses, or whose operation does, gets the status of
 /// the first check that fails and 0 in `x1` to `x5`. Nothing else changes: no
 /// other field of its context, and no field of the state of the kernel or of its
-/// records.
+/// records. The operations on processes have such a test in the module `lifecycle`.
 #[test]
 fn a_refused_call_gets_its_status_and_changes_nothing_else() {
     let mut bench = Bench::started();
@@ -125,7 +124,7 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         let [control, interactive, background] = amounts;
         [create, entry, class, control, interactive, background, x6]
     };
-    let calls: [(u16, u64, &[u64], u64); 55] = [
+    let calls: [(u16, u64, &[u64], u64); 46] = [
         (1, COPY, &[handle(0), 5], 5),
         (1 << 15, COPY, &[handle(0), 5], 5),
         (0, 0x0014, &[], 5),
@@ -180,16 +179,6 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         (0, WAIT_SET_REMOVE, &[4], 3),
         (0, WAIT_SET_REMOVE, &[3], 7),
         (0, WAIT_SET_WAIT, &[NOW], 7),
-        // The same for each operation on processes.
-        (0, EXIT, &[0, 1], 3),
-        (0, EXIT, &[1 << 32], 3),
-        (0, KILL, &[handle(9), 1], 3),
-        (0, KILL, &[handle(9)], 2),
-        (0, QUERY, &[handle(9), 2], 3),
-        (0, QUERY, &[handle(9), 0], 2),
-        (0, REAP, &[handle(9), 1], 3),
-        (0, REAP, &[handle(0)], 1),
-        (0, WATCH, &[handle(9), handle(9), 0], 3),
     ];
     for (immediate, number, arguments, status) in calls {
         bench.load(7, number, arguments);
