@@ -136,7 +136,7 @@ pub const STEP: u64 = 0x8016;
 pub const SPOIL: u64 = 0x8017;
 /// In that image, gives the address and the value of a word that EL0 cannot write.
 pub const WORD: u64 = 0x8018;
-/// In that image, writes the self-checks `ended-threads` and `stack-depth`.
+/// In that image and in `process-end`, writes the self-checks `ended-threads` and `stack-depth`.
 pub const DEPTH: u64 = 0x8019;
 /// In the image `process-end`, gives the image the address of a word that the caller changes
 /// whenever it runs, which the image reads at each step of a kill; 0 in `x0` when it has it.
