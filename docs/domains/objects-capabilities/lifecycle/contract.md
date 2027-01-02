@@ -1259,7 +1259,7 @@ component.
 
 ## Testing obligations
 
-- The host tests of the module `lifecycle` replay (planned) every line of
+- The host tests of the module `lifecycle` replay every line of
   the vector file that [Legacy test vectors](#legacy-test-vectors) names,
   with its expected output, the cases of the vectors of other pages that
   this page names among them, and write their results for the comparison
@@ -1324,6 +1324,14 @@ component.
 - The root: a QEMU test whose root exits, and one in which another process
   kills the root through a derived capability with CONTROL, each ending in
   the fatal path of the boot component with `CASXI_HALTED`.
+- QEMU tests on QEMU virt, from EL0, in the [QEMU boot
+  suite](../../../conventions/testing.md#entry-points): the case
+  `process-faults` has the faults and the kill of the root, and the case
+  `process-end` the kill in each of the five states, the death notifications
+  without the full set of slots, the exit codes, the peers, the baseline
+  and the exit of the root; it kills a process with many objects, and one
+  with two levels of children, by a kill between whose steps a timer
+  interrupt and other threads come.
 - Each error of [Errors](#errors) through a call that gives it, compared
   field by field before and after; for each pair of consecutive checks of
   an operation whose errors differ and that one call can break together, in
@@ -1388,11 +1396,15 @@ expected outputs are those that the test bodies assert, written in the
 rules of this page. In the table of each file, the column Prototype gives
 what the test body asserts of the prototype, and the column Expected output
 gives the cases here, through the entries that its calls name in the
-notation below. The vector file is the one that the block below names; the
-replay is named once the host tests write their results.
+notation below. The vector file is the one that the block below names.
+The replay module answers each line from the
+[specification](specification.md), and its answers are compared with the
+results that the host tests write
+([test vectors](../../../formal-verification.md#test-vectors)).
 
 ```vectors
 vectors = "verification/vectors/objects-capabilities/lifecycle.vectors"
+replay = "Krepi.SpecTests.Lifecycle.Replay"
 ```
 
 | File | Vectors |

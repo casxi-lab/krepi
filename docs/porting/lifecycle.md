@@ -44,7 +44,20 @@ The contract has the whole list in its
 The 47 tests of these paths are frozen as
 [vectors](../domains/objects-capabilities/lifecycle/contract.md#legacy-test-vectors)
 of the contract: 11, 16, 13 and 7, in the order above. The specification replays
-their cases, and the host tests are to do so as well (planned).
+their cases, and so does `kernel/src/lifecycle/tests/results.rs`: 210 lines of 30
+tests, and 34 more of tests of other pages. The other 17 have no case, for what
+krepi does not have:
+
+- `execution-lifecycle-7` and `-8`: an activation, which a running process refuses
+  to others. An entry runs to its end, and the scheduler chooses the thread.
+- `execution-lifecycle-11`: several threads of a process, which come in release 0.2.
+- `joins-16`, `joins-failures-7` and `-8`: joins, which come in release 0.2.
+- `joins-7` and `-8`: the cancellation of the wait of another thread.
+- `joins-9`, `-11` and `joins-failures-1`, `-4`, `-5`, `-11`: a registry of joins
+  with its records, tickets, waiters and generations.
+- `joins-15` and `joins-failures-12`: deadlines of its own, which belong to the
+  [waits](waits.md) component.
+- `joins-failures-10`: a time that decreases, which the counter excludes.
 
 ## Behaviour changes
 
@@ -68,7 +81,7 @@ The tests named here are in the files of `kernel/src/lifecycle/tests`.
   `Terminated` (`a_thread_is_taken_out_of_each_of_its_states`).
 - A watch needs `OBSERVE` on its process, where it needed every right, and
   `SIGNAL` on the notification (`each_error_of_a_lookup_refuses_the_call`).
-- Every thread has FP/SIMD access, so an FP/SIMD instruction ends no process:
+- Every thread has FP/SIMD access, so no process ends for want of that access:
   `CPACR_EL1.FPEN` is `0b11` at EL0, and each entry saves and each return
   restores the registers ([FP/SIMD and TLS
   state](../domains/boot-platform/context/contract.md#fpsimd-and-tls-state)).
@@ -77,8 +90,9 @@ The tests named here are in the files of `kernel/src/lifecycle/tests`.
 
 ## Hardware evidence to re-obtain
 
-The case `process-faults` of `cargo xtask qemu-boot` shows an exit, ten faults,
-kills and reaps at EL0 on QEMU virt, in CI. The 8 GB Raspberry Pi 5 is still to
+The cases `process-faults` and `process-end` of `cargo xtask qemu-boot` show exits,
+ten faults, kills in each state of a thread, death notifications, the destruction of
+children and reaps at EL0 on QEMU virt, in CI. The 8 GB Raspberry Pi 5 is still to
 show them (planned): it boots no root yet, which it needs first.
 
 ## Not carried over

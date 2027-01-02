@@ -144,10 +144,7 @@ reaped while the endpoint lives; and the frozen vectors of endpoints hold.
 - **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The frozen vectors `endpoints-admission-1`,
   `endpoints-admission-2`, `endpoints-admission-6`, `endpoints-lifetime-1`
-  and `endpoints-lifetime-2` as host tests, the last, until they replay the
-  reap of the lifecycle component (planned), without its cases that need the
-  reaping of P, whose results the
-  [lifecycle specification](../lifecycle/specification.md) gives, with the
+  and `endpoints-lifetime-2` as host tests, with the
   cases of `ipc-admission-7` of
   the [IPC contract](../../ipc-waits/ipc/contract.md#legacy-test-vectors),
   which the host tests of the IPC component replay, and the QEMU test of the
@@ -177,10 +174,7 @@ notifications hold.
 - **Evidence.** The frozen vectors `notifications-admission-1`,
   `notifications-admission-2`, `notifications-admission-6`,
   `notifications-lifetime-1` and `notifications-lifetime-2` as host tests,
-  the last, until they replay the reap of the lifecycle component (planned),
-  without its cases that need the reaping of P, whose results the
-  [lifecycle specification](../lifecycle/specification.md) gives, and the
-  QEMU test
+  and the QEMU test
   of the creation of a notification from EL0 of the
   [contract](contract.md#testing-obligations).
 
@@ -270,7 +264,7 @@ the child. The criterion: for each mask, the fixed slots hold exactly the
 requested rights or are empty; four grants arrive with their rights and
 badges, and a fifth is refused with `GrantsFull`; a revocation of each
 source removes the child's capability; and the child obtains its start
-information by calls on a granted endpoint (planned).
+information by calls on a granted endpoint.
 
 - **Examples.** Those of the initial capabilities in the
   [feature document](../../../features/kernel/creation.md#examples).
@@ -282,8 +276,8 @@ information by calls on a granted endpoint (planned).
 - **Proof path.** The planned target [`creation`](proof.md#creation).
 - **Evidence.** The host tests of the initial capabilities of the
   [contract](contract.md#testing-obligations), and its QEMU test of a child
-  that finds them; that of a child that calls a granted endpoint for its start
-  information is planned. No frozen vector covers them: the prototype gave a
+  that finds them and calls a granted endpoint for its start information. No
+  frozen vector covers them: the prototype gave a
   child no capability through its creation.
 
 ### CREA-R07

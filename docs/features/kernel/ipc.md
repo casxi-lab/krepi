@@ -460,18 +460,21 @@ free slot 4 blocks.
   deadlines and with a capability once copied and once moved; the server runs
   longer in a period than its own budget, on that of its caller, and each of the
   three operations is refused once
-  ([testing](../../conventions/testing.md#entry-points)). The exact credits and the
-  depth of a loan, cycles, deep chains of loans, the other ends of a call, a
-  revocation during a call or a receive and the drain of an endpoint are left to
-  the host tests.
+  ([testing](../../conventions/testing.md#entry-points)). In the case `process-end`
+  a call in the queue of a process that exited ends with `PEER_CLOSED` at the kill
+  of that process, which drains the endpoint, and a new call before it at once. A
+  process is killed in a receive and in a call that the root serves: a reply then
+  gives `INVALID_STATE`, and `OBJECT_GONE` after the reap. A receive of the root
+  ends at its deadline. The exact credits and the depth of a loan, cycles, deep
+  chains of loans, the end of a call at its deadline or with its server, and a
+  revocation during a call or a receive are left to the host tests.
 - **Board.** None: no run on the Raspberry Pi 5 makes a call.
 
 ## Limitations
 
-- No image drains an endpoint with a thread on it: host tests alone do.
 - A reply carries two words and no capability.
-- No image lets the deadline of a call or of a receive pass, so host tests alone
-  show the dispatch settle one.
+- No image lets the deadline of a call pass, so host tests alone show the dispatch
+  settle one.
 - The records are kept for a thread pool and an endpoint pool of at most 256
   slots each; a slot beyond them reads as new or as cleared.
 - One CPU: the order in which several CPUs take the tokens is not covered.

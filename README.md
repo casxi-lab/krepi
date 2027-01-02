@@ -144,7 +144,7 @@ What boots today:
   tables and the object table and echoes its serial input on UART10.
 - **EL0 on QEMU virt.** Test images run processes of a test harness at
   EL0, each in an address space of its own, through the kernel's entry
-  from EL0 and return to it. The programs of five of them make the thirty-one
+  from EL0 and return to it. The programs of six of them make the thirty-one
   system
   calls that exist: on capabilities, `yield`, `sleep`, those with which one
   creates endpoints, notifications and a child process from an image of its boot

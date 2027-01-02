@@ -658,14 +658,19 @@ the thread, once. The next wait of the thread on its wait set blocks.
   reports a notification and an endpoint, and each of the five operations beside
   `sleep` is refused once ([testing](../../conventions/testing.md#entry-points)).
   The case reaches every entry but `drain` and `cancel`. In the case
-  `process-faults` the ends of processes signal the notification of a wait.
+  `process-faults` the ends of processes signal the notification of a wait, and in
+  the case `process-end` also one that is a source of a wait set. The kills of
+  this case reach the two entries left: `cancel` ends a wait on a notification, in
+  whose word a later signal then stays, and a sleep, after whose deadline the
+  thread does not run; and `drain` takes the notifications of the dead process, on
+  which no thread waits. There one timer interrupt also ends 63 sleeps.
 - **Board.** None: no run on the Raspberry Pi 5 reaches the module.
 
 ## Limitations
 
-- No image shows that the end of a process ends a wait on its notification or
-  endpoint: host tests alone do. A release at the last capability finds no
-  thread that waits.
+- No image shows that the end of a process ends a wait on its notification, or on
+  a wait set with its endpoint: host tests alone do. A release at the last
+  capability finds no thread that waits.
 - The tables are kept for a thread pool and a notification pool of at most 256
   slots each; a slot beyond them reads as new or as cleared. `KernelRoot::new`
   refuses an object table with more of either ([kernel root](root.md)); a

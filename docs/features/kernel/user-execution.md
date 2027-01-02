@@ -249,7 +249,7 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   to EL0 at its root entry with the stack top and ASID 1, the root's six
   self-checks and that of the image, `stack-depth`, with no failure, and
   the three must be identical. The test images `dispatch`, `creation`, `vm`,
-  `budget-schedule` and `process-faults`
+  `budget-schedule`, `process-faults` and `process-end`
   boot their own roots in the same way, once each, and these make system calls
   ([dispatch](dispatch.md)). The suite also requires the disassembly of
   `__el0_return` to switch the tables without a TLB invalidation. The test image
@@ -272,8 +272,8 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 
 - Only the test images `root-boot`, `dispatch`, `creation`, `vm`,
   `el0-processes`, `asid-reuse`, `context-switch`, `context-validate`,
-  `budget-schedule` and `process-faults` of QEMU virt run code at EL0; the
-  default images do not boot the root.
+  `budget-schedule`, `process-faults` and `process-end` of QEMU virt run code at
+  EL0; the default images do not boot the root.
 - The FP/SIMD and TLS state of EL0 is saved and loaded by the adapter of
   the [saved user context](context.md) feature, whose test image
   `context-switch` tests `return-no-kernel-value` for it; the images of

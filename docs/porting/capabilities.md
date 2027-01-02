@@ -285,8 +285,9 @@ and the termination of owners from EL0, and of
 in messages. krepi has the tokens, derivation and revocation of one process
 from EL0, in the case `dispatch` of `cargo xtask qemu-boot`, and a call that
 copies and one that moves a capability to another process, in the case
-`budget-schedule`, and the end of an owner, in the case `process-faults`. The
-rest is the QEMU tests that the contract's
+`budget-schedule`, and the end of an owner, in the cases `process-faults` and,
+with objects and capabilities of its own, `process-end`. The rest is the QEMU tests
+that the contract's
 [testing obligations](../domains/objects-capabilities/capabilities/contract.md#testing-obligations)
 name.
 

@@ -281,7 +281,7 @@ Estimates for the budget:
   tests of the lifecycle component too, and the builders of the tests of
   the first two. The replay of the 170 cases of the vector file is a
   separate run of
-  `cargo xtask formal vectors`, once the contract names it beside the file.
+  `cargo xtask formal vectors`.
 
 ### Statements of the specification
 
