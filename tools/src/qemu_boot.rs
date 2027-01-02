@@ -137,6 +137,13 @@
 //! The case `process-faults` boots the test image that boots the program `process-faults`
 //! of the harness in the same way once, and is judged as `dispatch` is, with the records of
 //! [`FAULTS`], the user faults of its children, as in `el0-processes`, before the self-checks.
+//! The case `process-end` boots the test image that boots the program `process-end` of the
+//! harness in the same way once, and is judged as `process-faults` is, with one user fault and
+//! the self-checks of its own program: exit codes, kills, death notifications, closed peers,
+//! kills that a timer interrupt preempts, one of a process with two levels of children, and
+//! the baselines of the counts. Between its self-checks is the record [`SETTLE`] of the time of
+//! a transition that ends many waits, by [`check_settle`]. The root then exits, so the records
+//! of a halt of the core come last.
 //!
 //! The case `el0-processes` boots the test image that runs processes of the
 //! program of its name at EL0 once. Its transcript must hold the start
@@ -696,7 +703,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 26] = [
+pub const CASES: [Case; 27] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -1108,7 +1115,48 @@ pub const CASES: [Case; 26] = [
             ],
         )),
     },
+    Case {
+        name: "process-end",
+        criterion: "One cold boot of the test image that boots a root whose children exit and are killed: the exit codes 0, 1, 2, 255 and 3 reach the root by query unchanged until the reap, also after a later kill, and so do the reason and the record of a fault, read between every two steps of a kill; a death notification comes once, makes a position of a wait set ready, comes at once for a registration after the death, and never reaches a notification that took the slot of a released one; a kill of a process in a busy loop, a receive, a served call, a wait and a sleep, and of one with two levels of children, passes though a timer interrupt of another thread comes between two of its steps, no word of a target changes after it, no thread of one enters the kernel again, and its wait ends without a result; a kill without the right is refused, and one of a dead process changes nothing; the calls queued on the endpoint of a process that exited end with PEER_CLOSED at its kill, and a new one at once; after each of these the numbers of the processes, threads, endpoints, notifications, pages, capabilities and ASIDs in use are those from before, and the next child has the same slots, its own image and zeros; the time of a transition that ends 63 waits is written and not judged; then the root exits, which halts the core with the two records of the halt; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
+        image: Image::Test("process-end"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::RootBoot(End::Faults(
+            &[FAULTS[0]],
+            &[
+                "kept",
+                "exited",
+                "notified",
+                "late",
+                "closed",
+                "again",
+                "rounds",
+                "began",
+                "killed",
+                "sentinel",
+                "silent",
+                "outcome",
+                "returned",
+                "reused",
+                "denied",
+                "baseline",
+                "peers",
+                "observer",
+                "all-gone",
+                "expiry",
+                SETTLE,
+                "ended-threads",
+                "stack-depth",
+                "root-exit",
+            ],
+        )),
+    },
 ];
+
+/// The record of `process-end` among its self-checks, by [`check_settle`].
+const SETTLE: &str = "CASXI_SETTLE";
+/// The fewest waits that the record may have.
+const SETTLED_WAITS: u64 = 32;
 
 /// The start of the image of a child, `IMAGE_BASE` of the ABI, with the table of entries of
 /// its program, 8 bytes for each role. Its stack of four pages ends 2 MiB above.
@@ -1662,6 +1710,17 @@ pub fn check_root_entry(line: &[u8], symbols: &[(String, u64)]) -> Result<(), Fa
              {ROOT_STACK_TOP:#x} and ASID {ROOT_ASID}",
             line.escape_ascii()
         )
+    })
+}
+
+/// The check of the record `line` of the time of a transition that ends many waits:
+/// `CASXI_SETTLE waits=<n> alone=<n> together=<n>`, with at least [`SETTLED_WAITS`] waits, and
+/// the ticks with the wait of the root alone and with all of them, which have no limit.
+pub fn check_settle(line: &[u8]) -> Result<(), Failure> {
+    let fields = ["waits", "alone", "together"].map(|field| (field, false));
+    let [waits, alone, together] = record_fields(line, SETTLE, fields)?;
+    require(waits >= SETTLED_WAITS && alone > 0 && together > 0, || {
+        format!("{} has too few waits or no time", line.escape_ascii())
     })
 }
 
@@ -2228,7 +2287,7 @@ pub struct Records<'t> {
 /// [`End::Resumed`] one `CASXI_CHECK` record of each self-check in order and
 /// `CASXI_RESUMED`, for [`End::Silent`] those self-check records alone, or for
 /// [`End::CoreHalted`] and [`End::Faults`] them, an empty line and the records of a
-/// halt of the core; and nothing else.
+/// halt of the core; and nothing else. Among the self-checks [`SETTLE`] is a record of that name.
 pub fn check_records<'t>(
     transcript: &'t [u8],
     image: &str,
@@ -2276,7 +2335,10 @@ pub fn check_records<'t>(
     let rest = &lines[2 * exceptions.len()..];
     let check_lines = &rest[..checks.len()];
     for (line, name) in check_lines.iter().zip(checks) {
-        let prefix = format!("CASXI_CHECK name={name} failures=0x");
+        let prefix = match *name {
+            SETTLE => format!("{SETTLE} "),
+            name => format!("CASXI_CHECK name={name} failures=0x"),
+        };
         require(line.starts_with(prefix.as_bytes()), || {
             format!("the record {} is not the check {name}", line.escape_ascii())
         })?;
@@ -2305,7 +2367,7 @@ pub fn check_records<'t>(
 /// [`check_publication`], and its record of the entry
 /// to EL0, by [`check_root_entry`], and those of [`End::Faults`]; each expected
 /// exception record; and
-/// each self-check, which passes when the image reports no failure; then
+/// each self-check, which passes when the image reports no failure, or by [`check_settle`]; then
 /// the count of runs, for the case of kernel memory the edge of its image,
 /// for those of the boot memory, of the object table and of
 /// [`Judgment::RootBoot`], when they have more than one run, the identity of
@@ -2430,6 +2492,9 @@ pub fn judge_records(
         for (position, name) in end.records().0.iter().enumerate() {
             let result = parsed.as_ref().map_err(|_| missing()).and_then(|records| {
                 let line = records.checks[position];
+                if *name == SETTLE {
+                    return check_settle(line);
+                }
                 let held = format!("CASXI_CHECK name={name} failures=0x{:016x}", 0);
                 require(line == held.as_bytes(), || {
                     format!("the image reports {}", line.escape_ascii())

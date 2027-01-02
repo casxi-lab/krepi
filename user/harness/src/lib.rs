@@ -31,7 +31,7 @@
 mod image;
 
 pub use image::{ENTRY_BYTES, HEADER_BYTES, images, le32, le64, load_segments};
-use krepi_abi::{PROCESS_SLOT, THREAD_SLOT};
+use krepi_abi::{IMAGE_BASE, PROCESS_SLOT, THREAD_SLOT};
 
 /// The page of the boot information of the root.
 pub const BOOT_INFO: u64 = 0x40_0000_0000;
@@ -108,11 +108,18 @@ pub const ARM: u64 = 0x8010;
 /// address, and 0 in both for none.
 pub const FAULT: u64 = 0x8011;
 /// The diagnostic operation of the test image `vm` that has the image hold up the next
-/// `release` at its first entry, until the budget of the thread is used up.
+/// `release` at its first entry, until the budget of the thread is used up. In the image
+/// `process-end` it begins the record of the next kill by a child, which the image holds up
+/// before its second step, or for `x0` 1 before each after the first until the root has made a
+/// call. `x1` is 1 for a target that changes its word all the time.
 pub const HOLD: u64 = 0x8012;
 /// The diagnostic operation of the test image `vm` that gives in `x0` the number of
 /// the interrupts from the first entry of the release that [`HOLD`] chose to its last
-/// entry, and in `x1` those from the first entry to this call.
+/// entry, and in `x1` those from the first entry to this call. In the image `process-end` it
+/// gives the record of that kill: in `x0` bit 0 for a word that changed after it and bit 1 for
+/// one that did not become 0, in `x1` the steps, in `x2` the entries of the threads with a
+/// word, in `x3` the calls of the first of them and in `x4` its thread and its process slot, the
+/// second from bit 32 on; and in `x5` the time of the last interrupt if the timer was set to `x0`.
 pub const HELD: u64 = 0x8013;
 /// The diagnostic operation of the test image `budget-schedule` that gives the entry
 /// from EL0 before this one: in `x0` twice the number of the thread, 0 for the root and
@@ -131,6 +138,12 @@ pub const SPOIL: u64 = 0x8017;
 pub const WORD: u64 = 0x8018;
 /// In that image, writes the self-checks `ended-threads` and `stack-depth`.
 pub const DEPTH: u64 = 0x8019;
+/// In the image `process-end`, gives the image the address of a word that the caller changes
+/// whenever it runs, which the image reads at each step of a kill; 0 in `x0` when it has it.
+pub const MARK: u64 = 0x801a;
+/// In that image, writes the record `CASXI_SETTLE`: the waits that one transition has ended, its
+/// ticks when it ends one alone, and those for all.
+pub const SETTLED: u64 = 0x801b;
 /// The role of the client in the program `roles`, a place in the table of entries.
 pub const CLIENT: u64 = 1;
 /// The role of the waiter.
@@ -150,6 +163,21 @@ pub const KILLER: u64 = 7;
 /// multiple of 4; an undefined instruction; a read of `PMCCNTR_EL0`; `BRK #0x76`; `HVC #0`;
 /// `BRK #1`, that of an abort of a Rust program; and a write to the word of [`WORD`].
 pub const FAULTING: u64 = 8;
+/// The role that makes objects, commits pages and marks a word, and then works. After the code
+/// of the last fault, of two places.
+pub const TARGET: u64 = 19;
+/// The role that does only what the replies to its calls to the root ask for.
+pub const WORKER: u64 = 20;
+/// The role that kills the process of the capability in its slot 2 and exits with 0 if that passed.
+pub const ENDER: u64 = 21;
+/// What a reply asks of a worker, beside the numbers of operations: to spin for ever for the
+/// argument 0, and else for 10 ms after a sleep until then.
+pub const BUSY: u64 = 1 << 16;
+/// To create a child, unless the low 8 bits of the argument are 0, from the image whose number
+/// is in the others, and to wait then.
+pub const PARENT: u64 = 1 << 17;
+/// The first word of a call that asks for the segment of a child whose number is the second.
+pub const SEGMENT: u64 = u64::MAX;
 /// The last page of the addresses of EL0, which nothing maps.
 pub const UNMAPPED: u64 = 0x7f_ffff_f000;
 /// The two words of a call, which the reply gives in the other order.
@@ -275,6 +303,36 @@ pub const fn ended(status: u64) -> [u64; 6] {
     [status, 0, 0, 0, 0, 0]
 }
 
+/// The shares of a [`TARGET`] with `tasks` - 1 generations below it, one child in each: of
+/// pages and of objects, as `spawn_begin` takes them. Each has 4 endpoints and notifications
+/// and 3 pages, and its image at most 8 private ones.
+pub const fn shares(tasks: u64) -> [u64; 2] {
+    let objects = 4 * tasks;
+    let pages = 2 * objects << 32 | objects;
+    [pages, objects << 42 | objects << 21 | (tasks - 1)]
+}
+
+/// The segment of `spawn_segment` in the two words of a reply.
+pub const fn pack([offset, file, address, memory, flags]: [u64; 5]) -> [u64; 2] {
+    [
+        offset << 32 | file,
+        (address - IMAGE_BASE) << 32 | memory | flags,
+    ]
+}
+
+/// The arguments of [`pack`] again, whose size in memory is a multiple of a page.
+pub const fn unpack([first, second]: [u64; 2]) -> [u64; 5] {
+    let (low, memory) = (u32::MAX as u64, 0xffff_f000);
+    let address = IMAGE_BASE + (second >> 32);
+    [
+        first >> 32,
+        first & low,
+        address,
+        second & memory,
+        second & 0xfff,
+    ]
+}
+
 /// The four counts of the result `word` of [`COUNTS`].
 pub fn counts_of(word: u64) -> [u64; 4] {
     core::array::from_fn(|pool| word >> (16 * pool) & 0xffff)
@@ -396,7 +454,7 @@ pub fn loaded(bundle: &[u8], segment: &Segment, memory: &[u8]) -> bool {
 
 #[cfg(target_os = "none")]
 mod bare {
-    use super::{ARM, BUNDLE_WINDOW, CHECK, COUNTS, FAULT, FINISH, HEADER_BYTES, PAGE};
+    use super::{ARM, BUNDLE_WINDOW, CHECK, COUNTS, FAULT, FINISH, HEADER_BYTES, IMAGE_BASE, PAGE};
     use super::{ROOT, THREAD, VERSION, VM_END, VM_START, counts_of, ended, failures};
     use super::{images, le64, load_segments, name_words};
     use core::arch::{asm, global_asm};
@@ -412,7 +470,7 @@ mod bare {
     // reads as it is, then `root_main(registers, sp, nzcv)`, which does not
     // return. No instruction before the `MRS` changes the flags.
     // An entry of the table gives its role in place of that OR.
-    // From the role 8 on it is the code of the role, of 8 bytes, and of 16 for the last one.
+    // From the role 8 to 17 it is the code of the role, of 8 bytes, and of 16 for the last one.
     global_asm!(
         r#"
         .section .text.start, "ax"
@@ -436,6 +494,10 @@ mod bare {
         brk #1; nop
         mov x7, #{version}; mov x8, #{word}
         svc #0; str xzr, [x0]
+        .irp role, 19, 20, 21
+        mov x0, #\role
+        b 2f
+        .endr
     1:
         .irp n, 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
         orr x30, x30, x\n
@@ -571,10 +633,50 @@ mod bare {
         operate(WAIT_SET_WAIT, [deadline, 0, 0, 0, 0])
     }
 
-    /// Creates a child from the first image of the bundle, or panics: of the role `role` and
-    /// the class `class`, with the capabilities to it in `slot` and the one after it, the
-    /// `budgets` of the three classes, and `grants`, the arguments of each `spawn_grant`.
-    pub fn spawn(role: u64, slot: u64, class: u64, budgets: [u64; 3], grants: &[[u64; 5]]) {
+    /// A child to create.
+    pub struct Child<'g> {
+        /// Its place in the table of entries.
+        pub role: u64,
+        /// The slot of its creator for the capability to it, before that for its thread.
+        pub slot: u64,
+        /// Its class.
+        pub class: u64,
+        /// Its budgets of the three classes, from the highest.
+        pub budgets: [u64; 3],
+        /// The registers `page_shares` and `object_shares`.
+        pub shares: [u64; 2],
+        /// The arguments of each `spawn_grant`.
+        pub grants: &'g [[u64; 5]],
+    }
+
+    impl Child<'_> {
+        /// Creates the child from the image `image` with `segments`, the arguments of each
+        /// `spawn_segment`: the handles of its process and its thread, or none.
+        pub fn create(
+            &self,
+            image: u64,
+            mut segments: impl Iterator<Item = [u64; 5]>,
+        ) -> Option<[u64; 2]> {
+            let slots = self.slot | (self.slot + 1) << 16 | 31 << 32 | 15 << 37;
+            let passes = |operation, arguments| operate(operation, arguments) == ended(OK);
+            let ([pages, objects], [x3, x4, x5]) = (self.shares, self.budgets);
+            let begun = passes(SPAWN_BEGIN, [ROOT, slots, pages, objects, image]);
+            let loaded = begun && segments.all(|segment| passes(SPAWN_SEGMENT, segment));
+            let mut grants = self.grants.iter();
+            let granted = loaded && grants.all(|grant| passes(SPAWN_GRANT, *grant));
+            let (entry, classes) = (IMAGE_BASE + 8 * self.role, self.class | self.class << 8);
+            let commit = [ROOT, entry, classes, x3, x4, x5, 0, VERSION, SPAWN_COMMIT];
+            let [status, process, thread, ..] = if granted {
+                svc::<0>(commit)
+            } else {
+                [u64::MAX; 6]
+            };
+            (status == OK).then_some([process, thread])
+        }
+    }
+
+    /// The first image of the bundle, that of the children, with its number.
+    pub fn first_image() -> (u64, &'static [u8]) {
         // SAFETY: the window is not at 0. The kernel maps the bundle there, from its
         // directory, for reads at EL0, with the bytes that its header gives, which are then
         // at most `isize::MAX`, and nothing writes it.
@@ -582,17 +684,22 @@ mod bare {
             let header = mapped(BUNDLE_WINDOW, HEADER_BYTES);
             mapped(BUNDLE_WINDOW, le64(header, 24))
         };
-        let (image, file) = images(bundle).next().expect("an image");
-        let slots = slot | (slot + 1) << 16 | 31 << 32 | 15 << 37;
-        let passes = |operation, arguments| operate(operation, arguments) == ended(OK);
-        // Its one share is that of private pages of its image.
-        let begun = passes(SPAWN_BEGIN, [ROOT, slots, 8 << 32, 0, image]);
-        let loaded = load_segments(file).all(|segment| passes(SPAWN_SEGMENT, segment));
-        let granted = (grants.iter()).all(|grant| passes(SPAWN_GRANT, *grant));
-        let ([x3, x4, x5], entry) = (budgets, le64(file, 24) + 8 * role);
-        let classes = class | class << 8;
-        let made = svc::<0>([ROOT, entry, classes, x3, x4, x5, 0, VERSION, SPAWN_COMMIT]);
-        assert!(begun && loaded && granted && made[0] == OK);
+        images(bundle).next().expect("an image")
+    }
+
+    /// Creates a [`Child`] from the first image, or panics. Its one share is that of private
+    /// pages of its image.
+    pub fn spawn(role: u64, slot: u64, class: u64, budgets: [u64; 3], grants: &[[u64; 5]]) {
+        let (image, file) = first_image();
+        let child = Child {
+            role,
+            slot,
+            class,
+            budgets,
+            shares: [8 << 32, 0],
+            grants,
+        };
+        assert!(child.create(image, load_segments(file)).is_some());
     }
 
     /// The time `parts` times 5 ms from now.
@@ -803,6 +910,8 @@ mod bare {
 }
 
 #[cfg(target_os = "none")]
+pub use bare::{Child, first_image};
+#[cfg(target_os = "none")]
 pub use bare::{call, check, check_root_handles, counter, counts, fault, finish};
 #[cfg(target_os = "none")]
 pub use bare::{commit, holds, jump_fault, read_fault, release, reserve, reserved, write};
@@ -816,6 +925,17 @@ pub use bare::{wait_set_add, wait_set_remove, wait_set_wait};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_segment_is_the_same_after_its_two_words() {
+        let code = [0x1_0000, 0x3000, IMAGE_BASE, 0x3000, 5];
+        let data = [0x1_4000, 0x18, IMAGE_BASE + 0x4000, 0x1000, 6];
+        assert_eq!(
+            [code, data].map(|segment| unpack(pack(segment))),
+            [code, data]
+        );
+        assert_eq!(pack(data), [0x1_4000_0000_0018, 0x4000_0000_1006]);
+    }
 
     /// A bundle of the size `length` whose directory holds `segments`, each
     /// `(access, offset, file, memory, address)`, and the root entry
