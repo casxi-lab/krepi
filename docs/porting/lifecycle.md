@@ -71,10 +71,9 @@ The tests named here are in the files of `kernel/src/lifecycle/tests`.
 
 ## Hardware evidence to re-obtain
 
-An exit, a fault, a kill and a reap at EL0 on QEMU virt and on the 8 GB
-Raspberry Pi 5 (planned): no system call and no fault reaches these entries yet.
-On QEMU virt every process that the core creates stays alive, and the board
-boots no root yet, which it needs first.
+The case `process-faults` of `cargo xtask qemu-boot` shows an exit, ten faults,
+kills and reaps at EL0 on QEMU virt, in CI. The 8 GB Raspberry Pi 5 is still to
+show them (planned): it boots no root yet, which it needs first.
 
 ## Not carried over
 

@@ -1211,6 +1211,14 @@
       "contract": "docs/domains/memory/address-space/contract.md"
     },
     {
+      "item": "kernel/src/capabilities.rs#Tables::filled",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
       "item": "kernel/src/capabilities.rs#Tables::revoke_removals",
       "kind": "code",
       "verified_state": null,
@@ -1220,6 +1228,14 @@
     },
     {
       "item": "kernel/src/capabilities.rs#Tables::teardown_removals",
+      "kind": "code",
+      "verified_state": null,
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
+      "item": "kernel/src/capabilities/reads.rs#filled",
       "kind": "code",
       "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
@@ -1350,6 +1366,14 @@
       "item": "kernel/src/dispatch.rs#finish",
       "kind": "code",
       "verified_state": "reads and writes",
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
+    },
+    {
+      "item": "kernel/src/dispatch.rs#held",
+      "kind": "code",
+      "verified_state": null,
       "carrier": "The proof of object lifetimes, waits and sequential composition",
       "stage": "0.2",
       "contract": "docs/domains/runtime-sdk/dispatch/contract.md"
@@ -1572,6 +1596,14 @@
     },
     {
       "item": "kernel/src/lifecycle.rs#reap",
+      "kind": "code",
+      "verified_state": "reads and writes",
+      "carrier": "The proof of object lifetimes, waits and sequential composition",
+      "stage": "0.2",
+      "contract": "docs/domains/objects-capabilities/lifecycle/contract.md"
+    },
+    {
+      "item": "kernel/src/lifecycle.rs#refused",
       "kind": "code",
       "verified_state": "reads and writes",
       "carrier": "The proof of object lifetimes, waits and sequential composition",

@@ -150,7 +150,9 @@ that may reach it has acknowledged that it no longer does:
 - the translation tables and the ASID of an address space are reused only
   after every CPU that may run the address space has acknowledged that its
   root and ASID are no longer in `TTBR0_EL1`, and the ASID only after its
-  TLB entries are invalidated as S6c states;
+  TLB entries are invalidated as S6c states; the entries of the global kernel
+  leaves, which carry no ASID and which the lower tables of every process have
+  with the same bits, may stay;
 - memory, stacks and kernel objects are reused only after every CPU that
   may hold a reference to them has acknowledged that it dropped it.
 
@@ -338,8 +340,8 @@ ASID no other CPU has had in `TTBR0_EL1`, need only the local form of
 the root and ASID in its `TTBR0_EL1` at any time (Simner et al. 2022), so it
 joins this record before it loads them, with a `DSB ISH` between the two,
 and leaves it only after its `TTBR0_EL1` no longer holds them and it has
-invalidated their entries with the local form of `TLBI` and a `DSB`; the
-unmapping CPU reads the record after the `DSB ISH` that completes its write.
+invalidated the entries of that ASID with the local form of `TLBI` and a `DSB`;
+the unmapping CPU reads the record after the `DSB ISH` that completes its write.
 If either barrier is missing, the two CPUs form the store-buffering case of
 S2, and the unmapping CPU can miss a CPU whose walk reads the old entry. A
 TLB may also hold entries of any level of the walk (Simner et al. 2022), so

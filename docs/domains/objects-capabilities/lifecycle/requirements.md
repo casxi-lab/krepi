@@ -72,9 +72,9 @@ describes what the component provides so far.
   the host.
 - **Raspberry Pi 5.** Only the 8 GB model is run on a board in release
   0.1, with one of its four Cortex-A76 cores running.
-- **Host.** The host tests of the module `lifecycle` of the core (planned)
-  run on the development host and in CI, with the frozen vectors and the
-  tests that the [contract](contract.md#testing-obligations) adds, each
+- **Host.** The host tests of the module `lifecycle` of the core
+  run on the development host and in CI, with the frozen vectors (planned) and
+  the tests that the [contract](contract.md#testing-obligations) adds, each
   with the processes, objects and plans that it builds.
 - One CPU. The fields of this component are shared state under the token
   of each process slot, also while one CPU runs; no requirement here
@@ -138,19 +138,21 @@ reason Faulted and a fault record that holds the cause class, the
 exception class bits and, for the causes that have one, the address of the
 faulting access; the kernel is unchanged and other processes run on. The
 criterion: each of the eleven fault cases of the contract ends its process
-with the record of its row while the kernel sentinel is unchanged and
-another process runs on, and the frozen vectors of faults hold.
+with the record of its row, and each but that of the stack pointer, which QEMU
+does not check, does so on QEMU while the kernel sentinel is unchanged and
+another process runs on; and the frozen vectors of faults hold.
 
 - **Examples.** [Example 6](../../../features/kernel/process-lifecycle.md#examples).
-- **Entry points.** `lifecycle::fault`.
+- **Entry points.** `lifecycle::fault` and `lifecycle::refused`.
 - **Contract.** [Faults](contract.md#faults).
 - **Specification.** [LIFE-R03](specification.md#life-r03).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
 - **Evidence.** The frozen vectors `execution-lifecycle-1` and
   `execution-lifecycle-10` as host tests, and the tests of faults of the
   [contract](contract.md#testing-obligations): the host test of each cause
-  through `fault`, and the eleven QEMU cases from EL0 on QEMU virt. The
-  8 GB Pi 5 runs the same cases with the caches on.
+  through `fault`, that of the stack pointer among them, and the other ten
+  cases from EL0 on QEMU virt. The 8 GB Pi 5 runs all eleven with the caches on
+  (planned).
 
 ### LIFE-R04
 

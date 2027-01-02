@@ -40,11 +40,11 @@ refinement theorems take the invariants that they need as hypotheses
 | Name | `lifecycle`, in the state `planned` |
 | Module | `Lifecycle`, the namespace of the generated definitions |
 | Feature | `krepi.kernel.process-lifecycle`, [process lifecycle](../../../features/kernel/process-lifecycle.md) |
-| Entries | The 10 rows of functions of the [entry table](contract.md#entry-points), lines 150 to 159 of the contract, with the constants of line 149: one target, not split, since the rows are at most 12; none is excluded, since the module has no `unsafe` code, assembly or MMIO |
+| Entries | The 10 rows of functions of the [entry table](contract.md#entry-points), lines 150 to 159 of the contract, with the constants of line 149: one target, not split, since the rows are at most 12; none of them is excluded, since the module has no `unsafe` code, assembly or MMIO. The row of `refused`, line 160, is no root: its body is that of `fault`, and it is an [open obligation](contract.md#open-obligations) |
 | Roots | The 10 functions that the rows name, below |
 | Budget | The default of 1,800 s, one part ([cluster and budget](#cluster-and-budget)) |
 
-The roots are the full paths of the functions that the rows of the entry table
+The roots are the full paths of the functions that these rows of the entry table
 name, in the crate `krepi_kernel` of the root package and its module
 `lifecycle` ([extractability](contract.md#extractability)): its `start_from`.
 The constants `WATCH_SLOTS` and `SCAN_BATCH` and the value types `FaultRecord`,
@@ -458,8 +458,8 @@ qualification cases that record the outcome of the shape in
    ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
    `kill`, `destroy_step` and `acknowledge` also take the table segments, and
    the first two share the function of a step, so neither calls the other.
-   `init` and `is_alive`, which are called below an entry that has lent the root
-   in parts, take the parts that they use.
+   `init`, `is_alive` and `refused`, which are called below an entry that has
+   lent the root in parts, take the parts that they use.
    An entry lends the parts of the kernel root apart, once and in one call, to
    the function that holds its body (`root-lent-in-parts`). A function that
    branches takes the object table by `&mut`, also where it only reads it
@@ -470,7 +470,9 @@ qualification cases that record the outcome of the shape in
    entry is in one function that gives a value that holds what the checks have
    fixed, the slot of the target, the thread that the search found, the working
    process and its phase, or the error; the write phase takes that value
-   ([rule 1](../../../conventions/provable-subset.md#1-check-then-execute)). A
+   ([rule 1](../../../conventions/provable-subset.md#1-check-then-execute)).
+   `destroy_step` has no such function for the whole step: after the descent,
+   the checks of a phase stand in its function, before its first write. A
    check that is a loop, the search for a thread and the descent, comes before
    the branches on its result (`checks-before-loop`), and no loop stands in one
    arm of a branch (`loop-in-branch`).
@@ -566,8 +568,8 @@ registered as formal.
   every CPU, that the reset plan leaves no entry in the tables and that a zero
   plan writes 0 into the frame ([LIFE-R05](requirements.md#life-r05)): the
   proof of the cache and TLB primitives and that of contexts, user copies and
-  the private VM, by release 0.2, and the QEMU tests of the
-  [contract](contract.md#testing-obligations) (planned).
+  the private VM, by release 0.2, and the case `process-faults` of the QEMU
+  boot suite.
 - **Device grants.** The drains of phase 1
   ([LIFE-R05](requirements.md#life-r05)): the device-authority rules of the
   devices and DMA domain, with the proof of device grants and interrupt
@@ -587,7 +589,7 @@ registered as formal.
   by the proof of the boot and board assembly, the kernel boot and
   initialization code and the unsafe sites, by release 0.2, and the QEMU tests.
 - **Results at EL0.** The numbers of the operations and of the errors and the
-  registers of the results belong to the ABI inventory (planned), and their
+  registers of the results belong to the ABI inventory, and their
   write to the dispatch ([LIFE-R02](requirements.md#life-r02),
   [LIFE-R08](requirements.md#life-r08)).
 - **Reads.** That an entry reads nothing of a process that it does not name is

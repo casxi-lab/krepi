@@ -281,8 +281,8 @@ executes the plans.
 - **Unverified.** The `unsafe` zeroing of a frame, an [open
   obligation](../../domains/memory/vm/contract.md#open-obligations), beyond the
   zeros that the case `vm` reads; that the kernel calls the entries under the
-  premises of their theorems; and the revocation in a running kernel, which
-  nothing calls yet (planned).
+  premises of their theorems; and the revocation in a running kernel, of which
+  the case `process-faults` sees the number of the pages in use alone.
 
 ## Limitations
 
@@ -293,5 +293,4 @@ executes the plans.
   committed.
 - The cap of the default capacity record, 256 pages for each process, is a
   provisional value.
-- No process ends yet (planned), so only the tests take the frames of one back.
 - The boot of the Raspberry Pi 5 carves no page pool (planned).

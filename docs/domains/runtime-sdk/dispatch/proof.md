@@ -135,7 +135,7 @@ lies below `kernel/compile-fail/`; guard 1 has three:
    `dispatch-pending-private-fields` builds one in another module and expects
    `E0451`, which one private field is enough to give; so
    `dispatch-pending-private-time` reads its time there and expects `E0616`,
-   while `resume` checks its process against the current thread.
+   while `resume` checks its thread against the current one.
    `dispatch-pending-no-clone` derives `Clone` for it and expects the
    assertion of rule 6 to fail the build with `E0283`, since a second copy
    would acknowledge a plan that has not been executed.

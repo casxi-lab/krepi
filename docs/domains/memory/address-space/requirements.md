@@ -247,9 +247,8 @@ the process does not run again.
 
 - **Examples.**
   [ex6](../../../features/kernel/user-execution.md#ex6-a-read-of-a-guard-page-is-a-data-translation-fault)
-- **Entry points.** `address_space::classify`, with the end of a
-  process that the component of the termination of processes governs
-  (planned).
+- **Entry points.** `address_space::classify`, with `lifecycle::fault` and
+  `lifecycle::refused` of the component of the termination of processes.
 - **Contract.** [User faults](contract.md#user-faults).
 - **Specification.** None: the component has no specification.
 - **Proof path.** None: the component has no proof path.

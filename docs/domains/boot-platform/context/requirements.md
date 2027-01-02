@@ -167,8 +167,9 @@ its return, and no instruction of the thread executes afterwards.
 - **Evidence.** The three QEMU cases of the
   [contract](contract.md#testing-obligations) and the frozen vector `cx-15`
   as a host test. They show the refusal on QEMU virt with one CPU; how the
-  process of the thread ends afterwards is shown by the components of user
-  faults and of the termination of processes (planned).
+  process of the thread ends afterwards, with its fault record, is shown by the
+  case `process-faults` of the same suite, for the
+  [lifecycle](../../objects-capabilities/lifecycle/contract.md#faults) component.
 
 ### CTX-R05
 

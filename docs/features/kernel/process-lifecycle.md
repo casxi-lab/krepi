@@ -1,7 +1,7 @@
 ---
 id: krepi.kernel.process-lifecycle
 title: Process lifecycle
-status: partial
+status: implemented
 modules:
   - kernel/src/lifecycle.rs
   - kernel/src/lifecycle/destruction.rs
@@ -15,10 +15,17 @@ modules:
   - kernel/src/lifecycle/records.rs
   - kernel/src/lifecycle/table.rs
   - kernel/src/lifecycle/transaction.rs
+operations:
+  - exit
+  - kill
+  - query
+  - reap
+  - watch
 tests:
   - kernel/src/lifecycle/states.rs
   - kernel/src/lifecycle/tests.rs
   - kernel/src/lifecycle/tests/bounds.rs
+  - kernel/src/lifecycle/tests/calls.rs
   - kernel/src/lifecycle/tests/children.rs
   - kernel/src/lifecycle/tests/faults.rs
   - kernel/src/lifecycle/tests/leaving.rs
@@ -26,6 +33,7 @@ tests:
   - kernel/src/lifecycle/tests/notices.rs
   - kernel/src/lifecycle/tests/pauses.rs
   - kernel/src/lifecycle/tests/phases.rs
+  - kernel/src/lifecycle/tests/random.rs
   - kernel/src/lifecycle/tests/reaping.rs
   - kernel/src/lifecycle/tests/refusals.rs
   - kernel/src/lifecycle/tests/world.rs
@@ -49,18 +57,21 @@ The kernel records for each process whether it is alive, dying or dead, why it
 ended, and which processes it created. This feature has the record, its start
 with a new process, the question whether a process is alive, and the entries
 that make a process dying by its exit, a fault or a kill, destroy it in steps,
-reap it, query it and register a notification for its death. No system call and
-no fault reaches these eight yet (planned), so every process stays alive and the
-status is `partial`.
+reap it, query it and register a notification for its death. A program reaches
+them by five operations; a user fault and a context that the kernel refuses end
+their process alone.
 
 The records are kernel state in EL1, one for each process slot, in the
 [kernel root](root.md).
 
 ## Interface
 
-The feature has no operation of the ABI: `exit`, `kill`, `query`, `reap` and
-`watch` have no number yet (planned). Ten entries of the module `lifecycle` of
-the core crate `krepi-kernel`, all `pub(crate)`, are rows of the
+The feature defines the operations `exit`, `kill`, `query`, `reap` and `watch`
+of the ABI, whose numbers, arguments and results are in the inventory
+`kernel/abi/inventory.toml`, with the values of the states, the reasons, the
+causes of a fault and the flags of its record. The [dispatch](dispatch.md)
+calls the entries of the module `lifecycle` of the core crate `krepi-kernel`,
+all `pub(crate)`, which are rows of the
 [contract](../../domains/objects-capabilities/lifecycle/contract.md#entry-points):
 
 - `lifecycle::init(records, process, owner)`: writes the record of a new
@@ -72,7 +83,8 @@ the core crate `krepi-kernel`, all `pub(crate)`, are rows of the
   $2^{32} - 1$ the code is `InvalidExitCode`.
 - `lifecycle::fault(process, record, now)`: ends the process of the current
   thread with the fault record, which `lifecycle::fault_record` makes of an
-  exception. It has no error.
+  exception. It has no error. `lifecycle::refused(process, now)` does the same
+  for a saved context that is refused at a return.
 - `lifecycle::kill(caller, process, now)`: one execution of a kill: the end of
   an alive process, or one step of the destruction of a dying one.
 - `lifecycle::destroy_step(target, now)` and `lifecycle::acknowledge(target)`:
@@ -83,8 +95,8 @@ the core crate `krepi-kernel`, all `pub(crate)`, are rows of the
 - `lifecycle::watch(caller, process, notification, bits, now)`: registers the
   bits for the death of the process, or signals them at once after it.
 
-No composer calls the last eight, which take the
-[kernel root](root.md) and the records of the CPU. The
+All but `init`, `is_alive` and `refused` take the [kernel root](root.md). The
+host tests alone call `destroy_step`: a `kill` makes the same step. The
 [contract](../../domains/objects-capabilities/lifecycle/contract.md#errors)
 lists their errors.
 
@@ -107,7 +119,7 @@ that a step of a revocation removes; the [dispatch](dispatch.md) calls it too.
 - **Who asks.** `create_endpoint` refuses a thread whose process is not alive
   with `ProcessNotAlive`. An endpoint is served while its owner and the process
   of its bound thread are alive; a call or a receive on another one ends at once
-  with `PEER_CLOSED`. No program meets either yet.
+  with `PEER_CLOSED`.
 - **Leaving alive.** Exit, fault and kill end the wait of the thread, take it
   out of scheduling and make the process dying, in one transaction. The first
   cause decides: a later one changes nothing. For the root, all give the halt
@@ -129,7 +141,7 @@ that a step of a revocation removes; the [dispatch](dispatch.md) calls it too.
   signalled once, in the order of the places, in a transaction of its own.
 - **Failure.** An error leaves every state as it was. An error that no contract
   allows, of `fault` or once a step has begun to write, is the step `Failed`,
-  for the dispatch to halt the system (planned)
+  at which the dispatch halts the system
   ([rule](../../domains/objects-capabilities/lifecycle/contract.md#check-and-execute)).
 
 ## Examples
@@ -212,8 +224,8 @@ of the component and the [porting record](../../porting/lifecycle.md).
 ## Implementation
 
 `kernel/src/lifecycle.rs` has the record, the value types, `init`, `is_alive` and
-`chain_end`, `end_pause`, and the eight other entries, whose bodies are below
-`lifecycle/`: `leaving.rs` for `exit`, `fault` and `kill`, `observing.rs` for
+`chain_end`, `end_pause`, and the nine other entries, whose bodies are below
+`lifecycle/`: `leaving.rs` for those that end a process, `observing.rs` for
 `query` and `watch`, `reaping.rs` for `reap`, and `destruction.rs` for the
 steps, with `drains.rs`, `table.rs` and `memory.rs` for those of the endpoints
 and notifications, of the capability table and of the address space.
@@ -231,16 +243,29 @@ served; these write the state dying or dead themselves. Those of the eight other
 entries call them directly, for a thread in each of its states: the order of the
 causes, the records, the places and signals of the registrations, the steps of a
 destruction, the order of the children, what a reap returns, each error,
-each fault-injection point and the items of each write set. On QEMU virt the cases
-`creation` and `budget-schedule` create processes; no case has one that is not
-alive. No board run covers the feature. The statements of the
+each fault-injection point and the items of each write set. `calls.rs` makes the
+operations, the user faults and the refused contexts through the dispatch, with a
+double that executes the plans and records their order. `random.rs` compares
+random trees of processes, in which each holder exits, faults, kills and reaps,
+with a model of its own after every step.
+
+On QEMU virt the case `process-faults` ends one child after another: by ten of
+the eleven faults of the
+[contract](../../domains/objects-capabilities/lifecycle/contract.md#faults) and a
+`BRK` with another immediate, by a refused context and by an `exit`. For each the
+root gets the death notification, reads the state and the fault record, kills the
+child until it is dead and reaps it, while another child runs on and a word of
+the kernel stays what it was; in the end the processes, threads, pages,
+capabilities and ASIDs in use are those of the start. Each operation is refused
+once as well. A child then kills the root, which halts the system. Host tests
+alone cover the fault of the stack pointer, which QEMU does not check, a child
+with objects or children of its own, and an interrupt between the steps of a
+kill. No board run covers the feature. The statements of the
 [specification](../../domains/objects-capabilities/lifecycle/specification.md)
 are proved; that the code refines it is not: the target `lifecycle` is planned.
 
 ## Limitations
 
-- No process ends: a child gives nothing back, and a user fault of any process
-  halts the system (planned). Only host tests reach the last eight entries.
 - A dying process keeps what it holds until a holder of `CONTROL` kills it, and
   no destruction drains a device grant (planned).
 - One CPU runs.

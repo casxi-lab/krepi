@@ -352,7 +352,7 @@ a second gives `QuotaExceeded` before any write.
   that the test image holds, and nothing uses the one that the boot carves for
   each CPU. The operations that create an object occupy its slot, and the close
   or the revocation of the last capability of an endpoint or a notification
-  releases it. A process and a thread are never released yet (planned). Beside
+  releases it. The reap of a process releases it and its thread. Beside
   them the boot of the root ([kernel root](root.md)) occupies slots.
 - A VM region row takes the 64 bytes of `vm::Row`, which that module asserts,
   and a capability entry the 736 bytes of the fields of the capabilities

@@ -248,8 +248,8 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   pages of the RX segment that the directory of the bundle gives, the entry
   to EL0 at its root entry with the stack top and ASID 1, the root's six
   self-checks and that of the image, `stack-depth`, with no failure, and
-  the three must be identical. The test images `dispatch`, `creation`, `vm`
-  and `budget-schedule`
+  the three must be identical. The test images `dispatch`, `creation`, `vm`,
+  `budget-schedule` and `process-faults`
   boot their own roots in the same way, once each, and these make system calls
   ([dispatch](dispatch.md)). The suite also requires the disassembly of
   `__el0_return` to switch the tables without a TLB invalidation. The test image
@@ -271,9 +271,9 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 ## Limitations
 
 - Only the test images `root-boot`, `dispatch`, `creation`, `vm`,
-  `el0-processes`, `asid-reuse`, `context-switch`, `context-validate` and
-  `budget-schedule` of QEMU virt run code at EL0; the default images do not boot
-  the root.
+  `el0-processes`, `asid-reuse`, `context-switch`, `context-validate`,
+  `budget-schedule` and `process-faults` of QEMU virt run code at EL0; the
+  default images do not boot the root.
 - The FP/SIMD and TLS state of EL0 is saved and loaded by the adapter of
   the [saved user context](context.md) feature, whose test image
   `context-switch` tests `return-no-kernel-value` for it; the images of
@@ -286,7 +286,8 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
   root and in the commit of a child, and [`dispatch`](dispatch.md) the class of
   an entry, the return and the segment of the lower tables that an operation on
   [private memory](private-memory.md) changes. The module `lifecycle` composes
-  the release of an ASID and the reset of the lower tables, in entries without a
-  caller (planned), so a user fault halts the system in the images whose root
-  the core dispatches, but for those that the image `vm` takes itself.
+  the release of an ASID and the reset of the lower tables in the destruction of
+  a process ([process lifecycle](process-lifecycle.md)). A user fault ends its
+  process, that of the root the system, but for those that the image `vm` takes
+  itself.
 - 16-bit ASIDs are not used: an allocator holds at most 255 ASIDs.

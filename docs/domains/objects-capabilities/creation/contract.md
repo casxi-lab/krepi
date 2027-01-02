@@ -252,8 +252,8 @@ not to `waits`: a new notification already has its initial state
   a cursor, as that of the root before its result. It is `pub` for the boot
   wiring, which composes the first return of the root with it
   ([first process](../../memory/address-space/contract.md#first-process-and-boot-information)),
-  and for the test images `root-boot`, `dispatch`, `creation`, `vm` and
-  `budget-schedule`, which
+  and for the test images `root-boot`, `dispatch`, `creation`, `vm`,
+  `budget-schedule` and `process-faults`, which
   take the root's value of `TTBR0_EL1` from it before the first return and
   compare it when their program asks, as `dispatch` does. It gives no other part
   of the kernel root. [Open obligations](#open-obligations) lists its file.
@@ -994,8 +994,8 @@ pool with its metadata, and built the object table, the capability tables, the
 ASID allocator, the ledger and the run queues of the boot CPU and the kernel
 root, with the limits of loading and the page pool in it. The module `root` of
 the board crate of QEMU virt makes these calls and executes the plans, for the
-test images `root-boot`, `dispatch`, `creation`, `vm` and
-`budget-schedule`; the default images do
+test images `root-boot`, `dispatch`, `creation`, `vm`,
+`budget-schedule` and `process-faults`; the default images do
 not boot the root yet, and the board crate of the Raspberry Pi 5 has no such
 wiring (planned).
 
@@ -1599,8 +1599,8 @@ the child.
   `ledger::admit` and `scheduler::admit` can give is given by a check before
   the first write, with the state as it was.
 - Quotas: a property test with fixed seeds drives creations, splits,
-  charges and, planned, the reaping of the lifecycle component over a tree of
-  processes and checks after every write-back, against an independent
+  charges and, in the tests of the lifecycle component, its reaping over a tree
+  of processes and checks after every write-back, against an independent
   model, the [conservation](../objects/contract.md#metadata-quotas) of the
   objects component and that the owner of every child is the process of its
   creator.

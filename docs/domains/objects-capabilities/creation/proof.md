@@ -314,12 +314,13 @@ it gives is outside it, in `krepi_arch::mmu::apply` and
 `krepi_arch::frames::apply`, rows of the open obligations of the
 [page-tables](../../memory/page-tables/contract.md#open-obligations) and
 [VM](../../memory/vm/contract.md#open-obligations) contracts. A plan of the
-tables of a child is executed while no CPU holds a translation of them, a
-premise of the adapter that no theorem states: the core has no end of a process
-yet, so no process slot is used a second time. The reuse of a slot is to keep
+tables of a child is executed while no CPU holds a translation of them but
+those of the global leaves that the copy writes again with the same bits, a
+premise of the adapter that no theorem states. A slot that is used again keeps
 it by the order of the
 [address-space contract](../../memory/address-space/contract.md#address-spaces-and-asids),
 in which the invalidation of the ASID comes before the plan of `Tables::reset`.
+The open obligation of `lifecycle::destroy_step` carries that order.
 
 The target is to add no item to the boundary:
 

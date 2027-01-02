@@ -239,7 +239,7 @@ The steps are:
     process and the same constants of `krepi-abi`,
     and of the version in the test images and in the EL0 test harness; the
     core is that of the other constants of `krepi-abi`; and the test images
-    are that of ten diagnostic numbers of the harness. The inventory by
+    are that of fourteen diagnostic numbers of the harness. The inventory by
     itself defines each thing once, gives every error a status and every outcome
     of its rows one, has at most
     40 operations, numbered from `0x0001` to `0x7FFF`, each since a version
@@ -779,7 +779,7 @@ its `file` in the directory, its `bytes`, the SHA-256 of the file as
 written (`sha256`) and the `commit` that `git rev-parse HEAD` names. The
 first image is the test image, named `test-elf`, in the file
 `test-elf.elf`; then come the kernel images that `cargo xtask qemu-boot`
-boots, the default image `krepi-qemu-virt` and the 24 test images of its
+boots, the default image `krepi-qemu-virt` and the 25 test images of its
 cases, each named by its Cargo target and written to `<target>.elf`. The
 command builds them once, after the boot bundles of the test images that
 boot a root, with the build command of that suite in `kernel/`, both
@@ -826,7 +826,7 @@ no other case. The suite `test-elf` boots the test image and lists no
 paths; its case `boot` is a smoke case of one run, and `repeat`, a slow
 case, makes three. The suite `qemu-boot` boots the default image, lists the
 paths `kernel/` and `user/`, whose programs the test images that boot a
-root carry, and holds the 25 cases of `cargo xtask qemu-boot`, none of
+root carry, and holds the 26 cases of `cargo xtask qemu-boot`, none of
 them smoke or slow, each but `cold-boot-echo` with the image of its case,
 and of one run but `cold-boot-echo`, `boot-memory`, `object-table` and
 `root-boot`, which make three.
@@ -895,7 +895,7 @@ receipts and transcripts and weakened forms of them; the command on a fake
 QEMU, a shell script that prints a line and exits; and a case of a kernel
 image on a fake QEMU that writes its records and runs until the runner
 stops it at a shortened window. A test of the `xtask` binary runs
-`cargo xtask image`, whose record must hold the 34 images, and then
+`cargo xtask image`, whose record must hold the 35 images, and then
 `cargo xtask suite --base HEAD`, which runs only the smoke case, on the test
 image by its digest, and with another digest, with the QEMU of the host, as
 the image and suite jobs of CI do.
@@ -1026,8 +1026,8 @@ invalidate-to-poc --example invalidate-tlb-page --example code-publication
 --example boot-memory --example kernel-memory --example object-table --example
 object-table-too-large --example root-boot --example dispatch --example creation
 --example vm --example el0-processes --example asid-reuse --example
-context-switch --example context-validate --example budget-schedule
---message-format=json-render-diagnostics` in `kernel/`,
+context-switch --example context-validate --example budget-schedule --example
+process-faults --message-format=json-render-diagnostics` in `kernel/`,
 where the `.cargo/config.toml` of the repository root gives the target its
 flags, takes each image from Cargo's artifact message and records
 `rustc -vV`.
@@ -1040,8 +1040,8 @@ each links the production code of the default image and adds its own
 is an empty program. The default image and the test images of `boot-memory`,
 `kernel-memory`, `object-table`, `object-table-too-large`, `root-boot`,
 `dispatch`, `creation`, `vm`, `el0-processes`, `asid-reuse`, `context-switch`,
-`context-validate` and `budget-schedule` run the boot wiring of memory of
-the board, which
+`context-validate`, `budget-schedule` and `process-faults` run the boot wiring
+of memory of the board, which
 turns the MMU on with the caches off; the default image, the test images
 of the object table and the images
 that boot a root then run the boot wiring of the object table. Before the
@@ -1077,8 +1077,8 @@ record `CASXI_TEST image=<image>`, for each expected exception an empty line
 and the exception record of the contract, and then `CASXI_HALTED`, or one
 record `CASXI_CHECK name=<check> failures=0x<16 hexadecimal digits>` for
 each self-check of the image in order, each with no failure, and
-`CASXI_RESUMED`, or, for `dispatch`, the records of the halt of the core,
-or, for `sp-el0-brk`, whose vectors halt after its
+`CASXI_RESUMED`, or, for `dispatch` and `process-faults`, the records of the
+halt of the core, or, for `sp-el0-brk`, whose vectors halt after its
 dispatch, its self-check records alone. Each exception record must have
 the vector, class and syndrome of the case and a return address at a
 symbol of the image's ELF file, among them an absolute symbol that names
@@ -1220,7 +1220,7 @@ checks its first registers, its segments and its zero stack in `child-image`,
 its initial capabilities in `child-handles`, and in `child-memory` that it can
 reserve a region, commit the one page that its share allows and not two, write
 and read it and release the region; it closes its grant and sleeps, and no child
-faults, since a user fault halts the system. The root ends the case. The run
+faults. The root ends the case. The run
 ends with `stack-depth` and `CASXI_RESUMED`.
 
 The case `vm` runs its test image once. The image boots the root program `vm` as
@@ -1258,8 +1258,8 @@ The program makes four kinds of user fault on purpose: a write to a page that it
 may only read, the execution of a page of data, and an access to and a jump into
 a page that is not mapped. A diagnostic call arms the image for one of them; the
 image records its cause and address, moves the thread on and gives the record at
-another call. Any other fault halts the system as in `dispatch`. The run ends
-with `stack-depth` and `CASXI_RESUMED`.
+another call. Any other fault of this root halts the system as in `dispatch`.
+The run ends with `stack-depth` and `CASXI_RESUMED`.
 
 The case `el0-processes` runs its test image once. The image runs
 processes of the program `el0-processes` of the harness in two slots, each
@@ -1546,6 +1546,25 @@ it that is not zero marks the deepest point that a frame wrote since the boot; t
 init stack, on which the record of the CPU is written, is another. The run ends
 with `CASXI_RESUMED`.
 
+The case `process-faults` runs its test image once and tests the
+[end of a process](../domains/objects-capabilities/lifecycle/contract.md) from
+EL0. The image boots the root program `process-faults` as `root-boot` does, with
+the same records and check of `__el0_return`. The root creates thirteen children
+of the program `roles` one after another, which end by ten of the eleven
+[faults](../domains/objects-capabilities/lifecycle/contract.md#faults) of the
+contract, by a `BRK` with another immediate, by a saved context that the core
+refuses and by an `exit`; the stack pointer fault is left out, as in
+`el0-processes`. One more child calls the root over and over and lives on. The
+image writes the record `CASXI_ENTRY` of each user fault before the core gets it,
+and the suite compares its syndrome, class, cause and addresses.
+
+The header of the program lists the bits of its self-checks: seven with a bit for
+each of the thirteen children, `alive` for the child that lives on, which a
+`kill` ends, and `counts`, by which the numbers of `COUNTS` are in the end those
+from before the children. The image adds `ended-threads`, that no thread enters
+from EL0 after the end of its process, and `stack-depth`. At last a child writes
+`root-kill` and kills the root, so the run ends with the records of the halt.
+
 The EL0 test harness is the crate `krepi-harness` in `user/harness`, whose
 binaries are the root programs of the test images and the programs of their
 children, `creation-child` and `roles`, the second for every image but
@@ -1567,7 +1586,8 @@ file of each root program into its boot bundle,
 bytes do not change: the directory of the contract with a root's segment
 entry for each load segment, its access by the flags of the segment, and
 the segments from page boundaries in their order, for a root program with
-children followed by the two images of their program, each an entry too, with no
+children followed by the image of their program, and for `creation` by its copy,
+each an entry too, with no
 capacity record, so that the image takes its own. The build script
 of the board crate writes an empty `<image>.bundle` into the build for
 each test image and copies over them the bundles of the directory that
@@ -1591,22 +1611,31 @@ other operation, exception class or vector from EL0 the kernel reports as
 an exception record from the saved context, with `CASXI_HALTED`; but the images
 whose root the core dispatches, those of the module `examples/el0/kernel.rs`,
 hand it to the dispatch of the core, which answers an
-unknown number with `UNSUPPORTED_OPERATION` and halts at a user fault; the image
+unknown number with `UNSUPPORTED_OPERATION` and ends the process at a user fault,
+or halts for the root; the image
 `vm` takes a fault for which its program has armed it before the core does. A
-panic of the program executes `BRK #0`. The program `root-boot` makes every
+panic of a program executes `BRK #0`. For that, and for any fault of a root but
+the last of `dispatch`, these images first write the failed self-check
+`program-fault`. The program `root-boot` makes every
 check before it reports the first. The images whose root the core dispatches also
 serve `0x800e`, `STATE`, which gives the failed checks of
 the kernel root in `x0` and the number of the entries of the calling thread by
 an `SVC` in `x1`, and `0x800f`, `COUNTS`, which gives in
 `x1` the numbers of the allocated
 slots of the pools of processes, threads, endpoints and notifications,
-16 bits each from bit 0 on. The program `vm` calls `0x8010`, `ARM`, for the next
+16 bits each from bit 0 on, and in `x2` those of the pages in use, 32 bits, and
+of the capabilities and the ASIDs, 16 bits each. The program `vm` calls
+`0x8010`, `ARM`, for the next
 user fault that the image takes, `0x8011`, `FAULT`, which gives its cause and
 address, `0x8012`, `HOLD`, for the next release that the image holds up, and
 `0x8013`, `HELD`, which gives the interrupts in it. The program
 `budget-schedule` calls `0x8014`, `LAST`, for the entry from EL0 before its own or
 the number of the calls of a child, and `0x8015`, `WATCH`, which judges the
-schedule. The test image
+schedule. The programs of `process-faults` call `0x8016`, `STEP`, for a software
+step after the next call, which blocks, `0x8017`, `SPOIL`, which misaligns the
+saved stack pointer of the caller, `0x8018`, `WORD`, which gives the address and
+the value of the kernel sentinel, and `0x8019`, `DEPTH`, which writes the two
+self-checks of the image. The test image
 `el0-processes` serves
 `0x8003` to `0x800b` besides, as its program and its case above use them:
 `REGISTERS`, `YIELD`, `RECORD`, `SPIN`, `BLOCK`, `COMPLETE` of the blocked

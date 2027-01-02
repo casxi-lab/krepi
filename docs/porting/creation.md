@@ -88,8 +88,8 @@ of `cx-12`:
 | `cx-12.3` | The commit of a child of two segments | `ok 2@1 3@1`, the handles to it and to its thread |
 | `cx-12.4` | The saved context of the child's thread after it | The initial context of its entry and the top of its image window |
 
-Of the 170 lines of the file 153 are replayed; 17 wait for the end of a
-process (planned): `endpoints-admission-2.6` and `.7`,
+Of the 170 lines of the file 153 are replayed; the 17 that need the end of a
+process follow (planned): `endpoints-admission-2.6` and `.7`,
 `endpoints-lifetime-2.6` to `.12` and `notifications-lifetime-2.4` to
 `.11`.
 
@@ -108,8 +108,8 @@ process (planned): `endpoints-admission-2.6` and `.7`,
 
 The prototype ran its bootstrap diagnostic on QEMU virt, on its own execution
 manager. The test image `root-boot` of krepi boots its root through this module
-on QEMU virt, in CI, and the test images `dispatch`, `creation`, `vm` and
-`budget-schedule` have
+on QEMU virt, in CI, and the test images `dispatch`, `creation`, `vm`,
+`budget-schedule` and `process-faults` have
 the same boot; a boot on the 8 GB Raspberry Pi 5 is still to be shown.
 
 ## Not carried over

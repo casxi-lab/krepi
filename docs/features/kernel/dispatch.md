@@ -41,6 +41,7 @@ tests:
   - kernel/src/dispatch/tests/round_trip.rs
   - kernel/src/dispatch/tests/statuses.rs
   - kernel/src/dispatch/tests/vectors.rs
+  - kernel/src/lifecycle/tests/calls.rs
   - kernel/src/loader/tests.rs
   - kernel/src/loader/tests/model.rs
   - kernel/src/loader/tests/order.rs
@@ -71,7 +72,8 @@ part of the feature decodes such a call into its operation, or refuses it with a
 status, makes the operation and writes its results.
 
 Every entry from EL0 is one transition of the core. The waits whose deadlines
-have passed end first; then the call or the interrupt is handled; and then the
+have passed end first; then the call, the interrupt or the user fault, which
+ends the process of its thread, is handled; and then the
 thread that the scheduler chooses returns to EL0, or the CPU waits when no
 thread can run. On QEMU virt a module of the board crate enters the core and
 executes what it gives, for the test images that boot a root.
@@ -85,7 +87,8 @@ adds a checked segment to the plan of its caller.
 
 A creation begins with `spawn_begin` ([creation](creation.md)). Its commit
 gives plans, and so do the operations on [private memory](private-memory.md) but
-`reserve`; the board executes them one at a time within the same transition.
+`reserve`, and a `kill`; the board executes them one at a time within the same
+transition.
 
 The default images run no program. The boot of QEMU virt checks the limits of
 loading once in every image; that of the Raspberry Pi 5 does not make this check
@@ -97,10 +100,11 @@ keeps no state from one transition to the next.
 
 ## Interface
 
-The ABI has twenty-six operations: `spawn_segment`, which belongs to this page,
+The ABI has thirty-one operations: `spawn_segment`, which belongs to this page,
 and those of [scheduling](scheduling.md), [capabilities](capabilities.md),
-[waits](waits.md), [messages](ipc.md), the [creation](creation.md) and [private
-memory](private-memory.md). The inventory
+[waits](waits.md), [messages](ipc.md), the [creation](creation.md), [private
+memory](private-memory.md) and the [end of a process](process-lifecycle.md). The
+inventory
 `kernel/abi/inventory.toml` gives each its number, its arguments from `x0` on,
 its results from `x1` on, the rights that it needs, its errors and the status of
 each of its outcomes, and holds the
@@ -109,8 +113,9 @@ unused. The crate `krepi-abi` gives a program these numbers and values as
 constants, with the version, the rights, the flags of a segment, the bits of a
 protection, the most pages of one call on private memory, the start of
 the image window, the priority classes, the two fixed slots of a child, the
-number of its grants, the bit that moves a capability with a call and the most
-sources of a wait set.
+number of its grants, the bit that moves a capability with a call, the most
+sources of a wait set, the most registrations for the death of a process, and
+the selectors of `query` with the values of its results.
 
 The entries of the core crate `krepi-kernel` are rows of the [entry
 table](../../domains/runtime-sdk/dispatch/contract.md#entry-points). Those of
@@ -124,8 +129,8 @@ the module `dispatch` are, of which `compose_return` and `syscall` are
   interrupt that is pending before a return, or the wake of an idle CPU. The
   `Transition` that it gives is the return of a thread, with its saved context,
   the value of `TTBR0_EL1` and the deadline for the timer; the wait of the CPU,
-  with the time of its wake; a write plan or a frame plan, each with a
-  `Pending`; or the halt.
+  with the time of its wake; a write plan, a frame plan or the release plan of an
+  ASID, each with a `Pending`; or the halt.
 - `resume(root, cpu, lent, pending)`: continues the transition once the plan
   that came with `pending` has been executed. Only the core makes a `Pending`,
   and it cannot be copied.
@@ -134,7 +139,8 @@ the module `dispatch` are, of which `compose_return` and `syscall` are
 - `compose_return(root, cpu, now)`: the end of every transition.
 - `running(root, cpu)` and `counts(root)`: the process, the thread
   slot and the saved context of the current thread, and the allocated
-  slots of four pools, for the diagnostic calls of a test image.
+  slots of four pools with the pages, the capabilities and the ASIDs in use, for
+  the diagnostic calls of a test image.
 - `syscall(immediate, registers)`: gives the operation that a call asks for, a
   `Call` with the values of its arguments, or the `Status` of the first check
   that fails. `registers` is an array of the values of `x0` to `x8`.
@@ -193,21 +199,24 @@ the boot with the text `loader: ` and the name of the error.
 - **The results.** A call that completes gets `OK` in `x0` and its results in
   `x1` to `x5`; a refused one gets its status. The registers of `x0` to `x5`
   without a value are 0, and every other register is kept. A call that blocks
-  gets its result when its wait ends. A `revoke` or a `release` that has not
-  finished
-  gets none: the thread executes the `SVC` again, so the program sees one call.
+  gets its result when its wait ends. An `exit`, and a `kill` that ends its
+  caller, get none. A `revoke`, a `release` or a `kill` that has not finished
+  gets none yet: the thread repeats the `SVC`, so the program sees one call.
 - **Interrupts.** The board acknowledges and ends an interrupt before it enters
   the core with it, and arms the timer for the deadline that the core gives
   after that. No thread returns while an interrupt is pending: the core is
   entered with it first.
-- **The halt.** A user fault and a saved context that `Context::validate`
-  refuses halt the system, whatever the process, until a process can end
-  (planned). So does a broken premise of the core, which no normal build meets.
+- **The end of a process.** A user fault and a saved context that
+  `Context::validate` refuses end the process of the thread alone, and another
+  thread runs ([process lifecycle](process-lifecycle.md)).
+- **The halt.** The end of the root, by its `exit`, a `kill`, a user fault or a
+  refused context, halts the system. So does a broken premise of the core, which
+  no normal build meets.
   The board writes `CASXI_DISPATCH_HALT` and `CASXI_HALTED`.
 - **Diagnostic numbers.** The numbers from `0x8000` to `0xFFFF` have no
   operation in the dispatch table of any image. A test image serves its own
   before it enters the core.
-- **The status of an error.** Each error of the eleven components whose errors
+- **The status of an error.** Each error of the twelve components whose errors
   an operation can carry has one status. Two of the module `loader` have two: a
   full plan, `Capacity`, is the quota of the caller, `OVERFLOW`, and a plan
   without a segment at a commit is `INVALID_STATE`; an `Entry` that is not a
@@ -415,15 +424,16 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   version 1, examples of other versions and of larger numbers, each register
   that must be 0, and each pair of consecutive checks with a call that breaks
   both. 64 fixed seeds of 1,024 random calls each are compared with a model
-  written from the inventory. Every error of the eleven components gets the
+  written from the inventory. Every error of the twelve components gets the
   status of the inventory. Of the 158 lines of the prototype's vectors for
-  calls 78 are replayed; the other 80 follow with the operations on
-  processes (planned).
+  calls 78 are replayed; the other 80, those with an operation on a process,
+  follow (planned).
 - **Host, a transition.** Other tests enter the core with a kernel after the
   boot of its root and further threads. They compare the whole state after a
   refused call, the saved context after each end of a call, the order of waits,
-  operation and return, and the causes of the halt. Those of the board module
-  run its order against a double of the CPU. The commit of a child and the
+  operation and return, and the causes of the halt, and that a user fault or a
+  refused context of a child ends that child alone. Those of the board module run
+  its order against a double of the CPU. The commit of a child, a `kill` and the
   operations on private memory run through `entry` and `resume` against a double
   that executes their plans, and a `Pending` that does not fit gives the halt.
   Messages, notifications and wait sets run through `entry` between threads of
@@ -461,7 +471,9 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   and its children ([messages](ipc.md), [waits](waits.md)), and the root
   of `root-boot` a few. Those of `dispatch`, `vm` and `root-boot` have one
   process on one CPU, so they show no switch to another thread; the cases
-  `creation` and `budget-schedule` show it, to the children of their roots. An
+  `creation` and `budget-schedule` show it, to the children of their roots. The
+  case `process-faults` makes each operation on a process refused and accepted,
+  and a user fault or a refused context ends its children alone. An
   image of `cargo xtask
   qemu-boot` that builds the object table boots only when the step accepts the
   limits of its record. The transcript has no line for the step, and no image
@@ -480,10 +492,6 @@ with `UNSUPPORTED_VERSION`, and one of `copy` with bit 16 of `x8` set and an
   enter and leave EL0 through the feature. The default images run no program,
   the other test images compose their returns themselves, and the Raspberry Pi 5
   has no such wiring (planned).
-- A user fault or a refused context of any process halts the system (planned:
-  the end of that process).
-- The operations for the end of a process have no number yet (planned), and no
-  plan is the release of an ASID (planned).
 - A thread whose wait a revocation has ended is paused until a step removes its
   capability, and the steps take CPU time of the thread that calls `revoke`. So the
   pause can go on beyond the deadline of the wait: while threads of a higher class

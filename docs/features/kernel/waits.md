@@ -91,9 +91,11 @@ the part of a kill that takes a thread out of its wait.
 This is kernel state in EL1. A program creates a notification, signals it, waits
 on it, registers sources in its wait set, waits on that and sleeps,
 through the [dispatch](dispatch.md), which also ends the waits whose deadline
-has passed and those that a revocation ends. No process ends yet (planned). The
+has passed and those that a revocation ends. The [end of a
+process](process-lifecycle.md) ends the wait of its thread and those on its
+notifications. The
 module `ipc` composes four of the 17 entries for the waits of calls and receives
-([IPC](ipc.md)). Host tests alone reach two, `drain` and `cancel`.
+([IPC](ipc.md)).
 
 So the status is `implemented` for the module, whose
 [entries](../../domains/ipc-waits/waits/contract.md#entry-points) all exist and
@@ -114,7 +116,7 @@ of the component's
 [contract](../../domains/ipc-waits/waits/contract.md#entry-points). Those for
 the modules `dispatch`, which calls all of them but `drain` and `cancel`, with
 `unpause` through `lifecycle::end_pause`, and `lifecycle`, which calls `unpause`
-and, in entries that have no caller yet, `signal`, `cancel` and `drain`:
+and, at the end of a process, `signal`, `cancel` and `drain`:
 
 - `waits::signal(target, bits)`: the bits ORed into the word of a
   notification. The `SignalTarget` is the handle of a caller, with SIGNAL, or
@@ -655,13 +657,14 @@ the thread, once. The next wait of the thread on its wait set blocks.
   another thread stays blocked, a signal and a revocation each end one, a wait set
   reports a notification and an endpoint, and each of the five operations beside
   `sleep` is refused once ([testing](../../conventions/testing.md#entry-points)).
-  The case reaches every entry but `drain` and `cancel`.
+  The case reaches every entry but `drain` and `cancel`. In the case
+  `process-faults` the ends of processes signal the notification of a wait.
 - **Board.** None: no run on the Raspberry Pi 5 reaches the module.
 
 ## Limitations
 
-- No process ends yet, so no end of a process ends a wait (planned): host tests
-  alone reach `drain` and `cancel`. A release at the last capability finds no
+- No image shows that the end of a process ends a wait on its notification or
+  endpoint: host tests alone do. A release at the last capability finds no
   thread that waits.
 - The tables are kept for a thread pool and a notification pool of at most 256
   slots each; a slot beyond them reads as new or as cleared. `KernelRoot::new`

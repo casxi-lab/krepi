@@ -1089,7 +1089,7 @@ The sections of the contract:
 | [Extractability](contract.md#extractability) | None: it governs the module `lifecycle` of the core |
 | [States and exit reasons](contract.md#states-and-exit-reasons) | `ProcessState`, `Record`, `Record.new`, `Record.leave`, `State.init`, `State.alive`; `FirstCauseDecides`, `State.ReasonMatches`, `State.ThreadsRemoved`; `InitMatchesCreation`, `IsAliveMatchesCreation` |
 | [Exit](contract.md#exit) | `State.exit`, `State.phase0`, `State.remove`; `LeaveProjectsLedger` |
-| [Faults](contract.md#faults) | `State.fault`, `FaultRecord` with `FaultRecord.cause`, `FaultRecord.ec` and `FaultRecord.address`. The record is made by the code of `lifecycle` from the cause that the address-space component gives, and the cases of the table are run on QEMU |
+| [Faults](contract.md#faults) | `State.fault`, `FaultRecord` with `FaultRecord.cause`, `FaultRecord.ec` and `FaultRecord.address`. The record is made by the code of `lifecycle` from the cause that the address-space component gives, and the cases of the table are run on QEMU, but for that of the stack pointer, which is for the Raspberry Pi 5 (planned) |
 | [Kill](contract.md#kill) | `State.kill`, `State.endWait`, `State.settle`, `State.cancel`; `FirstCauseDecides`, `State.ThreadsRemoved`, `LeaveProjectsLedger`. The dispatch executes the call again |
 | [Destruction](contract.md#destruction) | The table of [Destroy](#destroy); `State.acknowledge`; `Progress`; `ReclaimInOrder`, `State.Swept`, `State.SpacesMatch`, `State.PlansSettled`, `DestroyStepProjects`, `DestroyStepProjectsLedger`, `AcknowledgeProjects`. Nothing new: `State.LeftGetNothing`, `State.UnservedGetNoWait`, `State.BindsAlive`. The numbers of items are not stated |
 | [Children](contract.md#children) | `State.link`, `State.unlink`, `State.descend`; `ChildrenInOrder`, `State.ChildrenLinked`, `State.OwnersAcyclic` |
@@ -1197,7 +1197,7 @@ A statement on `exit`, `fault`, `kill`, `destroy_step` or `watch` that takes
 | 1. A user fault of a thread ends only its process, with the reason Faulted | `FirstCauseDecides`; `WritesWithin`, for every other process | `faultOk` | `FaultsAccepted`, `CausesAccepted` | `execution-lifecycle-1` | - |
 | 2. The record holds the cause class, the exception class bits and, for the causes that have one, the address | The type `FaultRecord`; `FirstCauseDecides`; `ErrorsAsListed`, for the four results of the selector 1; `State.ReasonMatches` | `faultOk`, `queryOk` | `FaultsAccepted`, `FaultsRejected` | None | That the record is that of `ESR_EL1` and `FAR_EL1`: `classify` of the address-space component for the cause, and the function of the code that makes the record, with their tests |
 | 3. The kernel is unchanged and other processes run on | `WritesWithin` | `faultOk` | `FaultsAccepted` | None | The kernel sentinel and the run at EL0: the QEMU tests |
-| 4. Criterion: each of the eleven cases ends its process with the record of its row, while the sentinel is unchanged and another process runs on | `FirstCauseDecides`, `ErrorsAsListed`, for the record | None | `FaultsAccepted`, the eleven records | None | The cases themselves: the QEMU tests; the vector entry: the boot proof |
+| 4. Criterion: each of the eleven cases ends its process with the record of its row, while the sentinel is unchanged and another process runs on | `FirstCauseDecides`, `ErrorsAsListed`, for the record | None | `FaultsAccepted`, the eleven records | None | The cases themselves: the QEMU tests, and for the stack pointer the host tests and the Raspberry Pi 5 (planned); the vector entry: the boot proof |
 | 5. Criterion: the frozen vectors of faults | None: they are cases | None | None | `execution-lifecycle-1`, `-10` | - |
 
 ### LIFE-R04
@@ -1352,6 +1352,6 @@ a process, and none is required.
   `addressSpaces` and the function `block` of the IPC specification stand for
   the parts of them that the entries here use.
 - The operation numbers, their registers and the values of the errors come from
-  the ABI inventory, which is to hold these operations (planned).
+  the ABI inventory.
 - The vectors come from the prototype tree at the commit of the contract's
   [legacy test vectors](contract.md#legacy-test-vectors).

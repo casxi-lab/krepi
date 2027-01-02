@@ -91,7 +91,7 @@ composes the choice, the preemption, the yield, and the block and the end of the
 waits of a program; its operations on calls lend and withdraw budgets through
 the module `ipc`. The module `lifecycle` composes the removal of the thread of a
 process that ends, the query of its CPU time and, at its reap, the release of
-its budget, in entries that have no caller yet. Each board gives the
+its budget. Each board gives the
 platform parameters of the ledger and the scheduler and installs the per-CPU
 record at boot, before any entry from EL0. So the status is `implemented` for
 the ledger, the scheduler and the per-CPU record; the rest of their composition
@@ -606,10 +606,9 @@ runs H with the deadline 17.
 ## Limitations
 
 - The [dispatch](dispatch.md) schedules the thread of the root, for the
-  test images `root-boot`, `dispatch`, `creation`, `vm` and `budget-schedule` of
-  QEMU virt. In the images `creation` and `budget-schedule` it schedules the
-  threads of two children as well. The reap of a child process is not
-  implemented.
+  test images `root-boot`, `dispatch`, `creation`, `vm`, `budget-schedule` and
+  `process-faults` of QEMU virt. In the last two and in `creation` it schedules
+  the threads of children as well.
 - The default images install the per-CPU record but run no thread at EL0
   and do not arm the timer by the scheduler.
 - The record table holds 256 records, one for each thread slot of a thread
