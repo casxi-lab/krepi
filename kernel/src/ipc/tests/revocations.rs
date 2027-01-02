@@ -386,6 +386,30 @@ fn a_kill_before_or_after_the_end_of_a_pause_leaves_none() {
     }
 }
 
+/// The process that revokes dies before the first step of its revocation. The
+/// teardown of its table takes those steps, and the one that removes the
+/// capability of a paused thread makes it ready with the result of the
+/// revocation; the steps after it make no thread ready.
+#[test]
+fn the_teardown_of_the_revoker_ends_the_pauses() {
+    let mut bench = Bench::new();
+    let [owner, party] = bench.parties();
+    let object = bench.notification(owner);
+    let mut tree = Tree::new(&mut bench, owner, NOTIFICATION, object);
+    let through = tree.child(&mut bench, 0, party, 0);
+    assert_eq!(bench.wait(party, On::Handle(through), 0, 1), WAITS);
+    assert_eq!(bench.revoke(&mut tree, &[party], 10), [party]);
+    assert_eq!(bench.kill(owner, 20), Ok(SettleResult::None));
+    assert!(bench.pause(party).is_some() && !bench.is_ready(party));
+    let (ends, next) = bench.teardown_step(owner, 0, 20);
+    assert!(ends.is_empty() && next.is_some());
+    assert!(bench.pause(party).is_none() && bench.is_ready(party));
+    assert_eq!(bench.teardown(owner, 20), []);
+    let ready = bench.queues.ready(Class::Interactive).0;
+    assert_eq!(ready, [party.thread.slot]);
+    assert_eq!(bench.registers(party), code(CODES.revoked));
+}
+
 /// Four threads wait through capabilities of one subtree and a fifth through one
 /// beside it. The pending transition settles the four one by one, and one step
 /// removes their capabilities and ends their pauses: each run queue has its
