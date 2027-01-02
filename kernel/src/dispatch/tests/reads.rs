@@ -46,8 +46,8 @@ fn the_current_thread_is_given_with_its_process_and_its_context() {
 /// The counts are those of the object table, of processes, threads, endpoints and
 /// notifications, and then the pages, the capabilities and the ASIDs in use, in this
 /// order: the pair of the root with what it holds, then other objects of each pool, pages
-/// and capabilities of the root, and then a process with an address space. The reading
-/// changes nothing.
+/// and capabilities of the root, then a process with an address space, and one in the last
+/// slot. The reading changes nothing.
 #[test]
 fn the_counts_are_the_allocated_slots_the_pages_the_capabilities_and_the_asids() {
     let mut bench = Bench::started();
@@ -82,4 +82,7 @@ fn the_counts_are_the_allocated_slots_the_pages_the_capabilities_and_the_asids()
     assert_eq!(read(&mut bench), [2, 3, 4, 5, 6, 7, 1]);
     bench.process(thread);
     assert_eq!(read(&mut bench), [3, 3, 4, 5, 6, 7, 2]);
+    let spaces = &mut bench.fixture.root.slots.spaces;
+    spaces[PROCESSES - 1] = spaces[ROOT.slot as usize];
+    assert_eq!(read(&mut bench)[6], 3);
 }

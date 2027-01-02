@@ -176,18 +176,19 @@ impl World {
         World::with(RECORD)
     }
 
-    /// The same state on the tables of the record, which has as many processes and threads.
+    /// The same state on the tables of the record, whose last process and thread slots are those
+    /// of the root.
     pub(super) fn with<const N: usize>(record: [u32; 12]) -> (World, [Party; N]) {
         let mut fixture = Box::new(Fixture::with(record, VM_PART).ended());
         // No stack, so that a child has no private page and its commit no plan of a frame.
         fixture.root.limits.image_stack_pages = 0;
         fixture.object(Pool::Thread, ObjectOwner::Kernel);
-        let [process, thread] = [0, 1].map(|slot| object(&fixture, 11, slot));
+        let [process, thread] = [0, 1].map(|slot| object(&fixture, record[0] - 1, slot));
         let empty = |_| -> Box<Memory> { Box::new([[0; ENTRIES]; _]) };
         let mut world = World {
             fixture,
             working: Box::new(Working::empty()),
-            memory: (0..RECORD[0]).map(empty).collect(),
+            memory: (0..record[0]).map(empty).collect(),
             frames: std::vec![0; VM_PART[2] as usize],
             held: None,
             ran: Vec::new(),
@@ -195,7 +196,7 @@ impl World {
             armed: false,
             root: Party { thread, process },
         };
-        assert_eq!(world.returns(), Some(12));
+        assert_eq!(world.returns(), Some(record[1] - 1));
         let (root, ticks) = (world.root, 20 / (N as u64 + 1));
         let child = |n| world.spawn(root, 2 * n as u64 + 2, [0, 1, 1, 4, 0, ticks, 0]);
         let children = core::array::from_fn(child);
@@ -424,7 +425,7 @@ impl World {
     /// Lets each thread yield, which writes its registers, until that of the process runs.
     pub(super) fn run(&mut self, who: Party) {
         let mut current = self.returns();
-        for _ in 0..RECORD[1] {
+        for _ in 0..THREADS {
             match current {
                 Some(slot) if slot == who.thread.slot => return,
                 Some(slot) => current = self.svc(slot, YIELD, &[]),
@@ -673,7 +674,7 @@ impl World {
         let (base, _, words) = self.fixture.root.pool.snapshot();
         let number = |word: u32| (word != u32::MAX).then_some(word);
         let next = |frame: &u32| number(words[4 * *frame as usize]);
-        let list = std::iter::successors(number(first), next);
+        let list = std::iter::successors(number(first), next).take(words.len() / 4);
         list.map(|frame| base + 0x1000 * frame as u64).collect()
     }
 

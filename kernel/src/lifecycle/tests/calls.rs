@@ -99,24 +99,18 @@ fn each_operation_gives_its_results_in_the_registers() {
 }
 
 /// Makes the calls of the process, each of which gives its status with 0 in the other result
-/// registers. None changes a record, and the last leaves the state as it was before the first.
+/// registers. None changes a record, another register or anything else of the state.
 fn refuses(world: &mut World, who: Party, calls: &[(u64, &[u64], u64)]) {
     world.run(who);
-    let slot = who.thread.slot;
-    let state = |world: &World| {
-        let mut state = world.fixture.state();
-        state.contexts[slot as usize].0[..9].fill(0);
-        state
-    };
-    let before = (state(world), world.fixture.records());
+    let (slot, records) = (who.thread.slot, world.fixture.records());
     for (number, arguments, status) in calls {
-        let next = world.svc(slot, *number, arguments);
-        let given = (next, world.registers(who));
-        let expected = (Some(slot), [*status, 0, 0, 0, 0, 0]);
-        assert_eq!(given, expected, "{number:#x} {arguments:x?}");
-        assert!(world.fixture.records() == before.1, "{number:#x}");
+        world.load(slot, *number, arguments);
+        let mut state = world.fixture.state();
+        state.contexts[slot as usize].0[..6].copy_from_slice(&[*status, 0, 0, 0, 0, 0]);
+        assert_eq!(world.enter(SVC), Some(slot), "{number:#x}");
+        assert_eq!(world.fixture.state(), state, "{number:#x} {arguments:x?}");
+        assert!(world.fixture.records() == records, "{number:#x}");
     }
-    assert_eq!(state(world), before.0);
 }
 
 /// Every refusal of the contract that a program gets, by the operation: first the form of each
@@ -237,6 +231,35 @@ fn a_query_tells_which_handle_of_a_watch_is_refused() {
             } else {
                 assert_eq!(queried(&mut world, q, process), [[0; 4]; 2]);
             }
+        }
+    }
+}
+
+/// A watch that comes after the end of P wakes W, of a class above that of its caller Q, whose
+/// budget of the period is spent. At the last tick of the period Q goes on, with no charge of its
+/// dispatch. At the first tick of the next one W has its budget again and returns at once.
+#[test]
+fn a_late_watch_is_made_at_the_time_of_its_call() {
+    for (starts, now, goes_on) in [(298, 299, true), (300, 300, false)] {
+        let (mut world, [w, _]) = World::new::<2>();
+        let root = world.root;
+        let q = world.spawn(root, 6, [0, 0, 0, 0, 0, 0, 9]);
+        world.notification(root, 20);
+        let waits = world.give([root, w], handle(20), 2, 5);
+        let [sees, signals] = [4, 20].map(|slot| world.give([root, q], handle(slot), 1, slot));
+        world.starts(root, KILL, &[handle(4)]);
+        world.run(w);
+        world.now += 6;
+        world.svc(w.thread.slot, WAIT, &[waits, NEVER]);
+        world.starts(root, SLEEP, &[1000]);
+        world.starts(q, SLEEP, &[starts]);
+        world.now = starts;
+        assert_eq!(world.returns(), Some(q.thread.slot));
+        world.now = now;
+        let next = world.svc(q.thread.slot, WATCH, &[sees, signals, 4]);
+        assert_eq!(next, Some([w, q][goes_on as usize].thread.slot), "{now}");
+        if goes_on {
+            assert_eq!(queried(&mut world, q, handle(0))[0], [0; 4]);
         }
     }
 }
@@ -417,16 +440,18 @@ fn a_user_fault_ends_its_process_and_no_other() {
     }
 }
 
-/// A saved context that `validate` refuses, for its PC, its SP or its processor state, ends its
+/// A saved context that `validate` refuses, for its SP, its PC or its processor state, ends its
 /// process with the cause `Other` and nothing more, and the next thread returns in the same
-/// transition: the root after those of all eleven other processes, the first of which has run
-/// for a tick. Without a thread the CPU waits. The refused context of the root gives the halt.
+/// transition: the root after those of all thirteen other processes, the first of which has run
+/// for a tick. With the root asleep the CPU waits, and that first one makes a call, as a program
+/// that has moved its SP can: the call takes effect, and its result is not written. The refused
+/// context of the root gives the halt.
 #[test]
 fn a_refused_context_ends_its_process_and_the_next_thread_returns() {
     for sleeps in [false, true] {
-        let (mut world, []) = World::new::<0>();
+        let (mut world, []) = World::with([14, 15, 8, 8, 1, 32, 3, 1, 1, 0, 0, 0]);
         let root = world.root;
-        let ticks = [2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+        let ticks = [2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
         let all = ticks.map(|ticks| world.spawn(root, 2 * world.uses()[0], leaf(ticks)));
         if sleeps {
             world.starts(root, SLEEP, &[300]);
@@ -434,17 +459,20 @@ fn a_refused_context_ends_its_process_and_the_next_thread_returns() {
         world.run(all[0]);
         for (place, who) in all.iter().enumerate() {
             let context = world.context(who.thread.slot);
-            *[&mut context.elr, &mut context.sp, &mut context.spsr][place % 3] = 0x1000;
+            *[&mut context.sp, &mut context.elr, &mut context.spsr][place % 3] = 0x1000;
         }
         world.now += 1;
+        world.load(all[0].thread.slot, CLOSE, &[handle(1)]);
         let next = (!sleeps).then_some(root.thread.slot);
-        assert_eq!(world.returns(), next);
+        assert_eq!(world.enter([PENDING, SVC][sleeps as usize]), next);
+        assert_eq!(world.registers(all[0]), [handle(1), 0, 0, 0, 0, 0]);
+        assert_eq!(world.is_empty(all[0].process.slot, 1), sleeps);
         let phases = all.map(|who| world.phase(who.process));
-        assert_eq!(phases, [Phase::Devices; 11]);
+        assert_eq!(phases, [Phase::Devices; 13]);
         if sleeps {
             world.now = 300;
         }
-        for place in 0..11 {
+        for place in 0..13 {
             let ended = [[1, 3, 0, (place == 0) as u64], [9, 0, 0, 0]];
             let given = queried(&mut world, root, handle(2 * place + 2));
             assert_eq!(given, ended, "{place}");
@@ -452,6 +480,20 @@ fn a_refused_context_ends_its_process_and_the_next_thread_returns() {
         world.context(root.thread.slot).elr = 0x1000;
         world.unchanged(|world| assert!(world.halts(PENDING)));
     }
+}
+
+/// No registration has bits of 0, whose signal fails: the test writes them. So the end of P for
+/// its refused context fails after its first write-back, and the system halts although the root
+/// is ready.
+#[test]
+fn a_refused_context_whose_end_fails_halts() {
+    let (mut world, [_, p]) = World::new::<2>();
+    world.notification(world.root, 20);
+    world.ok(world.root, WATCH, &[handle(4), handle(20), 1]);
+    world.run(p);
+    world.fixture.root.slots.records[p.process.slot as usize].watches[0].bits = 0;
+    world.context(p.thread.slot).sp = 8;
+    assert!(world.halts(PENDING));
 }
 
 /// P runs although it is dying. The end of a process takes its thread out of scheduling, so
