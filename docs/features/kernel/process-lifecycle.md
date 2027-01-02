@@ -1,7 +1,7 @@
 ---
 id: krepi.kernel.process-lifecycle
 title: Process lifecycle
-status: implemented
+status: partial
 modules:
   - kernel/src/lifecycle.rs
   - kernel/src/lifecycle/destruction.rs
@@ -59,7 +59,8 @@ with a new process, the question whether a process is alive, and the entries
 that make a process dying by its exit, a fault or a kill, destroy it in steps,
 reap it, query it and register a notification for its death. A program reaches
 them by five operations; a user fault and a context that the kernel refuses end
-their process alone.
+their process alone. The status is `partial`: no test image destroys a process
+with objects or children, and the vectors are not replayed yet (planned).
 
 The records are kernel state in EL1, one for each process slot, in the
 [kernel root](root.md).
