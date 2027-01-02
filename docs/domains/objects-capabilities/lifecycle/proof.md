@@ -11,15 +11,13 @@ The proof path of the `lifecycle` component: the target that is to refine the
 of its theorems with the guards that keep them, the plan of the proofs of the
 statements, the code shapes that the implementation adopts so that the tools
 translate it into code a proof can rely on, its trusted boundary, its mutants
-and what no theorem states. The module `lifecycle` holds six of the ten roots,
-`init`, `is_alive`, `exit`, `fault`, `query` and `watch`. The
+and what no theorem states. The module `lifecycle` holds the ten roots. The
 target is registered in `verification/targets.json` in the state `planned`,
 with its name, module, description and roots alone
 ([proof targets](../../../formal-verification.md#proof-targets)). Its
 obligations, its mutants and the lists of the functions that it proves and
 reaches are registered with its proofs, as this page plans them; until
-then the target is extracted and type-checked only when a run names it, and a
-run that names it fails until the other four roots exist.
+then the target is extracted and type-checked only when a run names it.
 
 The statements of the specification itself, its invariants, its properties, its
 alignment with the components that it composes and its specification tests, 162
@@ -99,9 +97,10 @@ settles:
 - **What follows a write-back.** The specification makes a call of an entry one
   step. The code signals the registrations after the write-back of phase 0,
   each in a transaction of its own; it makes the calls of `waits::drain` and
-  then the release of phase 2 or 4 in one transaction after another; it clears
-  the saved context of a reaped thread after the write-back; and it takes the
-  ASID, the tables and the frames outside write sets
+  then the release of phase 2 or 4 in one transaction after another; it writes
+  the fields of this component, and clears the rows of a reaped process and of
+  its thread, after the write-back, since no copy of a write set holds them; and
+  it takes the ASID, the tables and the frames outside write sets
   ([check and execute](contract.md#check-and-execute)). So the refinement
   theorems relate the state after the last of these writes, and before the plan
   of the step is executed, to the state after the step.
@@ -116,7 +115,7 @@ settles:
   ([limits](specification.md#limits)). The refinement theorems of the entries
   that wake threads state the order of the calls of `scheduler::enqueue`
   themselves, that of the positions of the registrations and that in which
-  `ipc::drain_step` and `waits::drain` give the threads
+  `ipc::drain_step`, `waits::drain` and `waits::unpause` give the threads
   ([determinism](contract.md#determinism)).
 - **The items of a write set.** That a transaction stages at most the numbers
   of [check and execute](contract.md#check-and-execute), 54 at most, and that a
@@ -232,15 +231,15 @@ composes the components below it:
 
 | Component | Functions | Proved by |
 | --- | --- | --- |
-| [Objects](../objects/proof.md) | `ObjectTable::resolve` and `release`; `QuotaRecord::merge` and `credit`; `WriteSet::stage` and `commit` | The formal target `objects` |
-| [Capabilities](../capabilities/proof.md) | `Tables::lookup` and `teardown_step` | The formal target `capabilities` |
-| [Budget ledger](../../scheduling/budget-ledger/proof.md) | `ledger::release` and `cpu_time`; the charges that `scheduler::remove` and `scheduler::requeue` make | The formal target `budget-ledger` for the entries and for `charge` |
+| [Objects](../objects/proof.md) | `ObjectTable::resolve`, `release`, `counts` and `occupant`; `QuotaRecord::merge`, `credit` and `usage`; `WriteSet::stage`, `commit`, `discard`, `record` and `set_record` | The formal target `objects`, and `capabilities` for the last two; but for `occupant`, which no target proves yet |
+| [Capabilities](../capabilities/proof.md) | `Tables::lookup`, `teardown_step` and `teardown_removals` | The formal target `capabilities`, but for `teardown_removals`, which no target proves yet |
+| [Budget ledger](../../scheduling/budget-ledger/proof.md) | `ledger::release`, `available` and `cpu_time`; the charges that `scheduler::remove` and `scheduler::requeue` make | The formal target `budget-ledger` for the entries and for `charge` |
 | [Page tables](../../memory/page-tables/proof.md) | `Tables::reset` | The formal target `page-tables` |
 | [Waits](../../ipc-waits/waits/proof.md) | `waits::cancel`, `drain`, `signal` and `unpause` | The formal target `waits` |
-| [IPC](../../ipc-waits/ipc/proof.md) | `ipc::settle`, `drain_step` and `reply_deleted` | The formal target `ipc`, under its assumptions on the functions of the scheduler |
+| [IPC](../../ipc-waits/ipc/proof.md) | `ipc::settle`, `drain_step`, `reply_deleted` and `bound_thread` | The formal target `ipc`, under its assumptions on the functions of the scheduler, but for `bound_thread`, which no target proves yet |
 | [VM](../../memory/vm/proof.md#vm) | `vm::revoke_step` and `vm::acknowledge` | The formal target `vm` |
 | [Address space](../../memory/address-space/contract.md#open-obligations) | `Asids::release_plan` and `Asids::release`; `TablePool::segment` | None: its target is planned, without a specification ([unclosed dependencies](#unclosed-dependencies)) |
-| [Scheduler](../../scheduling/scheduler/contract.md#open-obligations) | `scheduler::remove`, `requeue` and `enqueue` | None: it has no specification ([unclosed dependencies](#unclosed-dependencies)) |
+| [Scheduler](../../scheduling/scheduler/contract.md#open-obligations) | `scheduler::remove`, `requeue`, `enqueue` and `running` | None: it has no specification ([unclosed dependencies](#unclosed-dependencies)) |
 
 The target is registered without any premise of another one
 ([premises](../../../formal-verification.md#premises)). A function of the table
@@ -385,7 +384,7 @@ reset of the tables that map it (`step-frames-before-reset`), a reap of a
 process whose destruction is not over (`reap-of-dying`), and an observer that
 takes the position of the owner (`watch-owner-position-taken`). Each mutant is
 to be registered with its file, the text that it finds and replaces and the
-theorems that must fail once the code exists; the table describes the edit, and
+theorems that must fail once the proofs exist; the table describes the edit, and
 the final list follows the classes that the implementation finds applicable.
 
 The last column names statements of the
@@ -456,7 +455,9 @@ qualification cases that record the outcome of the shape in
    and beside it the ledger, the run queues, the write-set buffer and the copies
    of the IPC and waits components by `&mut`, with the codes of the outcomes and
    the bounds of user addresses
-   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+   ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
+   `kill`, `destroy_step` and `acknowledge` also take the table segments, and
+   the first two share the function of a step, so neither calls the other.
    `init` and `is_alive`, which are called below an entry that has lent the root
    in parts, take the parts that they use.
    An entry lends the parts of the kernel root apart, once and in one call, to
@@ -478,7 +479,8 @@ qualification cases that record the outcome of the shape in
    below is matched to it without a conversion through `From`
    (`error-conversion`, `option-combinators`). An error of the write phase,
    which the premises exclude, is not dropped: the entry discards the write set
-   in progress and returns it, or, after its first write-back and in `fault`,
+   in progress and returns it, or, after its first write-back or from the first
+   `waits::drain` of a step on, and in `fault`,
    gives it as `Step::Failed` ([errors](contract.md#errors), Totality), and the
    theorem shows that none comes.
 4. **Exact arithmetic.** The exit code and the selector are compared as

@@ -12,7 +12,7 @@ their references, owners and quotas, and the write-set transactions
 through which the entries of this page change kernel state belong to the
 [objects](../objects/contract.md) component; the creation of objects and
 the lifetimes of processes and threads belong to the operations of the
-module `creation` and to `lifecycle` (planned); the messages that carry
+module `creation` and to `lifecycle`; the messages that carry
 capabilities belong to the module `ipc`. The observable behaviour that these
 rules serve, with its evidence, is in the [requirements](requirements.md). The
 [specification](specification.md) states these rules in Lean, and the
@@ -92,10 +92,10 @@ them.
 | `Tables::install` | Write entry on the copies of a write set, host-testable | `ipc`, for the reply capability of a received call; `creation`, for the first capability of a new object; the boot of the root, [`creation::boot_root`](../creation/contract.md#the-boot-of-the-root), for the root's first capabilities; and the creation of a device grant through the device directory, which the device-authority rules define (planned) | None | [Derivation and badges](#derivation-and-badges), [Capability counts](#capability-counts) |
 | `Tables::reserve` | Write entry on the copies of a write set, host-testable | `ipc`, for a capability that a message carries, in the write set of its delivery; `creation`, for the initial capabilities of a child, in the first write set of its commit | None | [Transfer](#transfer) |
 | `Tables::commit` and `Tables::abort` | Write entries on the copies of a write set, host-testable | `ipc`: `commit` of the capability that a message carries, in the write set of its `reserve`; `creation`: `commit` of each initial capability of a child, in the write set of its `reserve`. No composer of this release calls `abort`: neither `ipc` nor `creation` keeps a reservation beyond a write set | None | [Transfer](#transfer) |
-| `Tables::teardown_step` | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process (planned) | None | [Teardown of a table](#teardown-of-a-table) |
+| `Tables::teardown_step` | Write entry, one step of a long operation, host-testable | `lifecycle`, in the steps of the destruction of a process, which no composer calls yet | None | [Teardown of a table](#teardown-of-a-table) |
 | `Tables::count` | Read entry, host-testable | The tests; the write entries of this page read a count with the changes of their write set | None | [Capability counts](#capability-counts) |
 | `Tables::in_subtree` | Read entry, host-testable | `waits`, in `waits::revoked`, for each entry through which a thread waits | None | [Revocation](#revocation), [Derivation links](#derivation-links) |
-| `Tables::revoke_removals` and `Tables::teardown_removals`, with the value types `capabilities::Removals` and `Removal` | Read entries, host-testable; give the target of the revocation, if there is one, and the at most `REVOKE_BATCH` capabilities that the next step of `revoke` or of `teardown_step` removes, in the order of their removal | `revoke_removals`: [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), before each step of the operation `revoke`; `teardown_removals`: `lifecycle`, in the steps of the destruction of a process (planned) | None | [Revocation](#revocation), [Teardown of a table](#teardown-of-a-table) |
+| `Tables::revoke_removals` and `Tables::teardown_removals`, with the value types `capabilities::Removals` and `Removal` | Read entries, host-testable; give the target of the revocation, if there is one, and the at most `REVOKE_BATCH` capabilities that the next step of `revoke` or of `teardown_step` removes, in the order of their removal | `revoke_removals`: [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), before each step of the operation `revoke`; `teardown_removals`: `lifecycle`, before each step of `teardown_step` | None | [Revocation](#revocation), [Teardown of a table](#teardown-of-a-table) |
 
 ## Extractability
 

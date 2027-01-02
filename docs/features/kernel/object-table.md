@@ -98,8 +98,8 @@ Its entries are those of the component's
 - `occupant(pool, slot)` of the table: the reference and the owner of the object
   in a slot, or none. The dispatch finds with it whether an endpoint is served
   and which threads wait through a capability that is revoked, and `lifecycle`
-  the thread of a process, in entries that have no caller yet; the destruction
-  of a process is to find the objects of that process with it (planned).
+  a process and its thread and, in the steps of a destruction, the objects of
+  the process.
 
 The boot wiring may call the first three, which are `pub` with the value
 types that they take and return; the others are `pub(crate)`, for the

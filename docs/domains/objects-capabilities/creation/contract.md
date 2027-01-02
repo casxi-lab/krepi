@@ -182,8 +182,8 @@ not to `waits`: a new notification already has its initial state
   `Segments` is the storage that a call borrows for its plans: the slice of
   the segments, the lower kernel set with its physical base, and the
   physical address width. The crate root defines these three, since the
-  module `lifecycle`, in a lower layer, takes the first and is to take the
-  segments (planned), and this module gives them under its own name.
+  module `lifecycle`, in a lower layer, takes the first and the
+  segments, and this module gives them under its own name.
   `RootBoot` holds the values of the
   [arguments](#the-boot-of-the-root) of the boot. `Images` is
   the boot bundle as an operation reads it: its directory by

@@ -79,11 +79,11 @@ of the code against it.
   whose progress is stored, without a result; the end of the operation, with a
   result without a value; that the calling thread does not return; `Halt`, the
   halt of the system ([The root](#the-root)); and `Failed`, with an error that
-  no contract allows ([Check and execute](#check-and-execute)). `kill` (planned)
+  no contract allows ([Check and execute](#check-and-execute)). `kill`
   gives the six, the end once the target is dead, no return after a phase 0 of
-  the caller's own process, and the halt for the root; `destroy_step` (planned)
-  each but the halt; `acknowledge` (planned) a plan, `Again` or `Failed`; `exit`
-  and `fault` no return, the halt or `Failed`. `reap` (planned) and `watch` give
+  the caller's own process, and the halt for the root; `destroy_step`
+  each but the halt; `acknowledge` a plan, `Again` or `Failed`; `exit`
+  and `fault` no return, the halt or `Failed`. `reap` and `watch` give
   a result without a value, `query` its `Status`, and none of the three a step.
 - **Progress.** The field of a process slot that holds where its
   destruction stands: the phase, the cursor in a pool, the progress of the
@@ -146,19 +146,19 @@ takes no time, since it ends no wait and stops no dispatch.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
-| `lifecycle::WATCH_SLOTS` and `SCAN_BATCH` (planned) | Constants, host-testable | The entries of this page | None | [Death notifications](#death-notifications), [Destruction](#destruction), [Work bounds](#work-bounds) |
+| `lifecycle::WATCH_SLOTS` and `SCAN_BATCH` | Constants, host-testable | The entries of this page | None | [Death notifications](#death-notifications), [Destruction](#destruction), [Work bounds](#work-bounds) |
 | `lifecycle::init` | Write entry of the fields of slots that its caller has staged, after the write-back of that write set, host-testable | `creation::spawn_commit`, with the first write set of the commit of a child process, which holds `ObjectTable::occupy` of its process slot; `creation::boot_root`, with the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
 | `lifecycle::is_alive` | Read entry, host-testable | `creation::create_endpoint`, for the process of the thread that a new endpoint binds; `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it passes to `ipc` as a value | None | [States and exit reasons](#states-and-exit-reasons) |
 | `lifecycle::exit` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `exit` (planned) | `exit` | [Exit](#exit), [The root](#the-root) |
 | `lifecycle::fault`, with the value type `lifecycle::FaultRecord` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a user fault that `address_space::classify` gives (planned); `dispatch::compose_return`, at a saved context that `validate` refuses at a return to EL0 (planned) | None | [Faults](#faults), [The root](#the-root) |
-| `lifecycle::kill` (planned), with the value type `lifecycle::Step` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `kill` (planned), also when the call is executed again | `kill` | [Kill](#kill), [Destruction](#destruction), [The root](#the-root) |
-| `lifecycle::destroy_step` (planned) | Write entry on the copies of a write set, host-testable; one step of the destruction of a process, which gives plans | `kill` of this page, for a target that is dying | None | [Destruction](#destruction), [Children](#children) |
-| `lifecycle::acknowledge` (planned) | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, whose call is planned, after the architecture crate has executed a plan that a step of a destruction gave, with the target of the kill | None | [Destruction](#destruction) |
-| `lifecycle::reap` (planned) | Write entry on the copies of a write set, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reap` (planned) | `reap` | [Reaping](#reaping) |
+| `lifecycle::kill`, with the value type `lifecycle::Step` | Write entry that ends its own transactions, host-testable; one step of a long operation, which gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `kill` (planned), also when the call is executed again | `kill` | [Kill](#kill), [Destruction](#destruction), [The root](#the-root) |
+| `lifecycle::destroy_step` | Write entry that ends its own transactions, host-testable; one step of the destruction of a process, which gives plans | The host tests, and the refinement proof of the target `lifecycle`, as a root; `kill` of this page makes the same step, for a target that is dying, through the function that the two share | None | [Destruction](#destruction), [Children](#children) |
+| `lifecycle::acknowledge` | Write entry that ends its own transactions, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, whose call is planned, after the architecture crate has executed a plan that a step of a destruction gave, with the target of the kill | None | [Destruction](#destruction) |
+| `lifecycle::reap` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reap` (planned) | `reap` | [Reaping](#reaping) |
 | `lifecycle::query`, with the value type `lifecycle::Status` | Read entry, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `query` (planned) | `query` | [Queries and CPU time](#queries-and-cpu-time) |
 | `lifecycle::watch` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `watch` (planned) | `watch` | [Death notifications](#death-notifications) |
 
-No composer calls `exit`, `fault`, `query` and `watch` yet, so no program can
+No composer calls the functions of the last eight rows yet, so no program can
 end a process.
 
 `lifecycle::chain_end` is no entry. It gives the process slot of the last child of
@@ -168,6 +168,11 @@ planned target [`creation`](../creation/proof.md#cluster-and-budget) is to prove
 `lifecycle::fault_record` is no entry either: it makes the `FaultRecord` of an
 exception ([Faults](#faults)) and writes nothing. The dispatch is to call it
 before `fault` (planned).
+`lifecycle::end_pause` is no entry either: for a capability that a step of a
+revocation removes, it ends with `waits::unpause` the pause of the thread of the
+process whose table held it, if it is paused there, and gives the thread, which
+the caller makes ready. `dispatch` calls it in the steps of `revoke`, and the
+steps of phase 5 do.
 
 The five operations, with the rights that each needs, as the
 [capabilities](../capabilities/contract.md#rights) component fixes them for
@@ -186,9 +191,9 @@ a capability to a process:
 The module `lifecycle` of the core, below `kernel/src/`, follows the
 [provable Rust subset](../../../conventions/provable-subset.md): the
 states, the exit reasons and codes, the fault records, the registrations,
-the progress and the chains of children of the processes; the operations
-`exit`, `query` and `watch`; the end of a process by a fault; and (planned)
-`kill`, `reap` and the steps of a destruction with their acknowledgement.
+the progress and the chains of children of the processes; the five
+operations; the end of a process by a fault; and the steps of a destruction
+with their acknowledgement.
 It is in layer 7 of the
 [module order](../../../architecture.md#module-order-in-the-core). It
 refers to `objects` and `address_space` of layer 1, for references, write
@@ -196,17 +201,15 @@ sets, the object in a slot of a pool, quota records, the ASID allocator,
 the table pool, the cause of a user fault and, with `context` of the same
 layer, the bounds of user addresses; to
 `page_tables` of layer 2, for the reset of the lower tables of a process;
-to the kernel root and the write-set buffer that is lent with it; to
-`capabilities` and `ledger` of layer 4, for
-lookups, the teardown of a table, the CPU time and the return of holdings;
+to the kernel root and the memory that is lent with it, the write-set buffer
+and the table segments; to `capabilities` and `ledger` of layer 4, for
+lookups, the teardown of a table, the entries that its next step removes, the
+CPU time, the owner of a context and the return of holdings;
 to `vm`, `waits` and `scheduler` of layer 5, for the revocation of the
 frames of a process, the cancellation of a wait, the drains and signals of
 notifications and the readiness, removal and requeue of a thread; and to
-`ipc` of layer 6, for the settlement of a call, the end of a write set and the
-drains of endpoints. The uses for a kill, a destruction or a reap are
-planned: quota records, the ASID allocator, the table pool, the reset, the
-teardown, the return of holdings, the revocation, the drains and the
-requeue. It
+`ipc` of layer 6, for the settlement of a call, the end of a write set, the
+drains of endpoints and the bound thread of an endpoint. It
 refers to no module above it, `creation` and `dispatch`, and layer 7 holds
 no other module. Three reads cross layers, each downwards or as a value:
 
@@ -228,7 +231,8 @@ entries receive the one kernel root by `&mut`
 and the write-set buffer with its audit, the run queues, the budget ledger and
 the copies of the IPC and waits components by explicit `&mut` arguments, with
 the codes of the outcomes and the bounds of user addresses
-([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability)).
+([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
+`kill`, `destroy_step` and `acknowledge` also take the table segments.
 `query` receives the root in the same way, and the ledger by `&`.
 `init` and `is_alive` are called below an entry that has lent the parts of the
 root, so they take the parts that they use and not the root.
@@ -261,7 +265,7 @@ The slot of every process holds these fields of this page,
 | `previous_sibling`, `next_sibling` | Its neighbours in the chain of the children of its owner, or none | `init` of the process or of the next child of its owner, the reap of the process or of a neighbour |
 
 `ObjectTable::occupy` and `release` of the objects component do not write
-these fields: the reap clears them in its write set ([Reaping](#reaping)),
+these fields: the reap clears them after its write-back ([Reaping](#reaping)),
 and `init` writes them for the new process. The fields of a slot without a
 process are empty, and its state reads as Dead, never as Alive.
 
@@ -487,7 +491,7 @@ no work in the background.
 | 2 | The endpoints that the process owns. From the cursor, the step examines at most `SCAN_BATCH` slots of the endpoint pool in ascending order. At the first endpoint that the process owns, it makes one `ipc::drain_step`; when that gives `drained`, the step calls `waits::drain` with the endpoint and its bound thread until it gives none and then releases the endpoint, in the same transition and without a preemption point between them. A step that finds no such endpoint moves the cursor | At most 18 for a drain step: the settlement, at most 17, and the process slot with the cursor; at most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release: the endpoint slot, the counts of its pool and the process slot, with the credit of one endpoint, of the ordinary class, and the cursor | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, $e$ being the capacity of the endpoint pool, and, for each endpoint that it owns, at most the thread capacity drain steps and one step of its release |
 | 3 | The endpoints that other processes own and whose bound thread is the thread of the process: the same scan, and for each, `ipc::drain_step` until it gives `drained`, one for each step, without `waits::drain` and without a release, since the bound thread is the removed thread and the endpoint stays its owner's | At most 18: the settlement and the process slot | $\lceil e / \mathtt{SCAN\_BATCH} \rceil$ for the scan, and, for each such endpoint, at most the thread capacity drain steps and one step whose `drain_step` gives `drained` |
 | 4 | The notifications that the process owns: the same scan of the notification pool. At the first that the process owns, the step calls `waits::drain` until it gives none and releases the notification, in the same transition and without a preemption point between them | At most 13 for each `waits::drain` with `scheduler::enqueue`; 3 for the release, with the credit of one notification, of the ordinary class, and the cursor; 1 for a step that only moves the cursor | $\lceil n / \mathtt{SCAN\_BATCH} \rceil$, $n$ being the capacity of the notification pool, and one for each notification that it owns |
-| 5 | The capability table: one `Tables::teardown_step` from the progress `next`, with `ipc::reply_deleted` for the live reply capability that it deletes; or, when the step meets the target of a pending revocation, one step of that revocation with `waits::unpause` and `scheduler::enqueue` for the pauses that it ends ([teardown](../capabilities/contract.md#teardown-of-a-table)) | At most 54: 37 of the teardown, with the process slot and its progress, and 17 of one `reply_deleted`; or at most 46: the 37 of `teardown_step`, of which a step of a revocation takes at most 32, and 9 for the end of its pauses | $\lceil \mathtt{capability\_slots} / 4 \rceil$, and one more for each step of a pending revocation that the teardown meets |
+| 5 | The capability table: one `Tables::teardown_step` from the progress `next`, with `ipc::reply_deleted` for the live reply capability that it deletes; or, when the step meets the target of a pending revocation, one step of that revocation with `waits::unpause` and `scheduler::enqueue` for the pauses that it ends, in the order of the removal; a read of the capabilities component names the entries, at most `REVOKE_BATCH`, before the step ([teardown](../capabilities/contract.md#teardown-of-a-table)) | At most 54: 37 of the teardown, with the process slot and its progress, and 17 of one `reply_deleted`; or at most 46: the 37 of `teardown_step`, of which a step of a revocation takes at most 32 and the process slot 1, and 9 for the end of its pauses | $\lceil \mathtt{capability\_slots} / 4 \rceil$, and one more for each step of a pending revocation that the teardown meets |
 | 6a | The ASID: the step finds the address space of the process loaded on no CPU, takes the release plan with `Asids::release_plan` and gives it; at its `acknowledge`, the step ends | 1: the process slot, with the sub-step and the plan given | 1 |
 | 6b | The lower tables: `Tables::reset` of the table set of the segment of the process, whose plan holds one `Zero` for each table in use, at most 32; at its `acknowledge`, the step ends | 1: the process slot | 1 |
 | 6c | The frames: one `vm::revoke_step` of the process, which gives at most `RELEASE_BATCH` zero plans of frames of its committed chain, each acknowledged by `vm::acknowledge` | 1 for the step, the VM head of the process; 2 for each `acknowledge` of a zero plan, the process slot and the VM head; 2 for the step that completes the revocation, the VM head and the process slot with the next sub-step | $\lceil m / 64 \rceil + 1$, $m$ being the frames that the process holds, committed and loaded |
@@ -559,6 +563,8 @@ no work in the background.
   after its write-back: the release plan of 6a, which
   `krepi_arch::el0::invalidate_asid` executes; the write plan of the reset
   of 6b, which `krepi_arch::mmu::apply` executes; and the zero plans of 6c.
+  The reset plan is taken only after the write-back, once, since `Tables::reset`
+  changes the record of the tables in use when it is called.
   No plan fails
   ([write plans](../../memory/page-tables/contract.md#write-plans-and-publication)),
   so a step has no error after its first plan. One plan is executed before
@@ -582,6 +588,8 @@ no work in the background.
   working process holds its cursor; this page calls both a plan in flight.
   None is in flight between two transitions, since a step runs with its
   plans in one.
+  The dispatch is to halt the system at every error of `acknowledge` (planned),
+  since the plan before it has been executed.
 - **Within W.** Every transaction of a destruction stays within $W$ = 64
   items of the objects contract; the largest, 54, is the bound of a step of
   the teardown that deletes a live reply capability. The drains of phases 2
@@ -638,7 +646,7 @@ its own.
   child, and the owner's `first_child` too when the chain was empty. Slots
   are chosen lowest free first, so the order of the slots is not the order
   of creation, and the chain keeps the latter. The reap of a child unlinks
-  it, in its write set. The fields are this page's; the creation component
+  it after the write-back. The fields are this page's; the creation component
   stages the slots that `init` writes in its first write set and calls `init`
   after the write-back, in the same transition, and the reap of this page writes
   the rest.
@@ -706,16 +714,16 @@ process that it does not own.
   ([admission and release](../../scheduling/budget-ledger/contract.md#admission-and-release));
   `QuotaRecord::merge` of the limits of the five split items into the owner
   and `credit` of one child process, of the ordinary class, to the owner;
-  the unlinking from the chain of the owner; and `ObjectTable::release` of
+  and `ObjectTable::release` of
   the thread slot and of the process slot, the two releases of the slots
   after `ledger::release` and `merge`, since a release clears the quota
-  record of its slot and makes the references to it stale. The same write
-  set clears the rows of the two slots in the tables that the kernel root
-  keeps by slot number: of the process slot, the fields of this page and
-  the staging record of the creation component; of the thread slot, its
-  process. The saved context of the thread, which no copy of a write set
-  holds ([check and execute](../creation/contract.md#check-and-execute)),
-  is cleared after the write-back, in the same transition. So the next
+  record of its slot and makes the references to it stale. After the
+  write-back, in the same transition, the reap unlinks the process from the
+  chain of its owner and clears the rows of the two slots in the tables that the
+  kernel root keeps by slot number: of the process slot, the fields of this page
+  and the staging record of the creation component; of the thread slot, its
+  process and its saved context. No copy of a write set holds these rows
+  ([check and execute](../creation/contract.md#check-and-execute)). So the next
   process of the slot finds nothing staged, whatever the reaped process had
   staged. The record `Space` was cleared in 6d and the VM head in 6c, and a
   record of the waits, IPC or scheduler component that names an earlier
@@ -979,8 +987,8 @@ of [Testing obligations](#testing-obligations):
   since what they count only falls after phase 0
   ([Destruction](#destruction)) and a reap moves limits without a change of
   their sum ([returning limits](../objects/contract.md#metadata-quotas)).
-  Where `fault`, or an entry after its first write-back, meets an error all
-  the same, it gives `Failed`, and the system halts
+  Where `fault`, or an entry from its first write-back or `waits::drain` on,
+  meets an error all the same, it gives `Failed`, and the system halts
   ([Check and execute](#check-and-execute)).
 - **Names.** The names are those of this contract; the numeric values of
   the errors that reach EL0 belong to the ABI inventory. `NotOwner` is the
@@ -1068,9 +1076,9 @@ alive writes nothing and has none either.
 | `fault` | The root; the state | At most 5, as `exit` | As `exit` |
 | `kill`, phase 0 | The lookup; the root; the state; the state of the thread of the target | At most 16: the process slot, and at most 15 for the thread | As `exit` |
 | `kill`, a later call | The lookup; the state | That of `destroy_step`, or nothing for a dead target | Those of `destroy_step` |
-| `destroy_step` | The state and the progress of the target; the descent to the working process; the checks of the entries of the phase | That of the phase, at most 54 ([Destruction](#destruction)) | The plan of the step, if there is one; the transactions of `waits::drain` and the release of phase 2 or 4; the death notifications of a phase 0 in phase 7; the clear of the saved context of a child that phase 7 reaps |
+| `destroy_step` | The state and the progress of the target; the descent to the working process; the checks of the entries of the phase | That of the phase, at most 54 ([Destruction](#destruction)) | The plan of the step, if there is one; the transactions of `waits::drain` and the release of phase 2 or 4; the death notifications of a phase 0 in phase 7; the clear of the rows of the two slots of a child that phase 7 reaps, its saved context among them |
 | `acknowledge` | The descent; a plan in flight | At most 2: the process slot, and for a zero plan the VM head of the working process, the write set of `vm::acknowledge` | The next plan, if there is one |
-| `reap` | The lookup; the owner; the state | At most 10 ([Reaping](#reaping)) | The clear of the saved context of the thread |
+| `reap` | The lookup; the owner; the state | At most 10 ([Reaping](#reaping)) | The clear of the rows of the two slots, the saved context among them |
 | `watch` | The bits; the two lookups; the state of the target; the registration of the notification or, without one, a free slot | 1: the process slot of the target; for a target that has left Alive, at most 13: the signal and its enqueue | Nothing |
 
 - **Reads that decide the effect.** The state of the target, the state of
@@ -1088,7 +1096,8 @@ alive writes nothing and has none either.
   last write set and gives `Failed` with the error, and the dispatch is to
   halt the system (planned), since the state from before the call is gone.
   An error before the first write-back of `fault`, which belongs to no call, is
-  given in the same way, with nothing written back. So phase 0
+  given in the same way, with nothing written back, and so is one of the first
+  `waits::drain` of a step or of the release after it. So phase 0
   is never left without its death notifications, and a failed call leaves
   the state from before it.
 - **Within W.** Every write set of this page, with those of the entries
@@ -1114,9 +1123,11 @@ alive writes nothing and has none either.
   the process capacity, and then makes one step: in phases 2 to 4, the
   examination of at most `SCAN_BATCH` slots and, at an object of the phase,
   in phase 2 or 3 one `ipc::drain_step`, and in a step that releases the
-  object at most the thread capacity calls of `waits::drain` and one
+  object at most the thread capacity calls of `waits::drain` that give a thread,
+  one more, which gives none, and one
   release; in phase 5, one step of the teardown, of at most `REVOKE_BATCH`
-  = 4 slots, or of a revocation, within the bounds of the
+  = 4 slots, or of a revocation, with the read before it that names the
+  entries that it removes, both within the bounds of the
   [capabilities](../capabilities/contract.md#work-bounds) component; in 6a,
   one `release_plan`; in 6b, one `reset`, whose plan zeroes at most 32
   tables; in 6c, one `revoke_step` of at most `RELEASE_BATCH` = 64 frames;
@@ -1165,7 +1176,8 @@ alive writes nothing and has none either.
   holds, while every step stays within its bound.
 - **Without a preemption point.** Phase 0 with its death notifications,
   the release of one endpoint with at most the thread capacity calls of
-  `waits::drain`, and the release of one notification in the same way, run
+  `waits::drain` that give a thread and one that gives none, and the release of
+  one notification in the same way, run
   in one transition each; their time grows with the thread capacity, as
   the drains of the waits component do.
 - The constants are `WATCH_SLOTS` = 4; `SCAN_BATCH` = 64, which bounds the
@@ -1344,16 +1356,20 @@ plans that the steps give are executed by
 [address-space](../../memory/address-space/contract.md#open-obligations),
 [page-tables](../../memory/page-tables/contract.md#open-obligations) and
 [VM](../../memory/vm/contract.md#open-obligations) contracts, and the halt
-by the fatal path of the boot contract.
+by the fatal path of the boot contract. The functions that name what a step
+removes or read a slot by its number, which another contract added to the
+modules `capabilities`, `objects` and `ipc` and which these entries reach, have
+rows in the [dispatch](../../runtime-sdk/dispatch/contract.md#open-obligations)
+contract.
 
 | Obligation | Kind | Verified state | Carrier | Stage |
 | --- | --- | --- | --- | --- |
 | `kernel/src/lifecycle.rs#exit` | `code` | Reads and writes (composes phase 0 of the caller's process with `waits::cancel`, `ipc::settle`, `scheduler::remove` and `ledger::charge`, and its death notifications with `waits::signal` and `scheduler::enqueue`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/lifecycle.rs#fault` | `code` | Reads and writes (composes phase 0 of the faulting process, as `exit`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/lifecycle.rs#kill` (planned) | `code` | Reads and writes (composes phase 0 of the target with `waits::cancel`, `ipc::settle`, `scheduler::remove`, `scheduler::requeue` and the death notifications, and the steps of `destroy_step`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/lifecycle.rs#destroy_step` (planned) | `code` | Reads and writes (composes the drains of `ipc::drain_step` and `waits::drain`, the releases of `ObjectTable::release`, `Tables::teardown_step` with `ipc::reply_deleted` and `waits::unpause`, `Asids::release_plan`, `Tables::reset`, `vm::revoke_step` and `Asids::release`, and the reap of a dead child, in the order of the phases) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/lifecycle.rs#acknowledge` (planned) | `code` | Reads and writes (composes `vm::acknowledge` of the working process with the sub-steps of the reclamation of its address space) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/lifecycle.rs#reap` (planned) | `code` | Reads and writes (composes `ObjectTable::release`, `QuotaRecord::merge` and `credit`, `ledger::release` and `scheduler::requeue`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/lifecycle.rs#kill` | `code` | Reads and writes (composes phase 0 of the target with `waits::cancel`, `ipc::settle`, `scheduler::remove`, `scheduler::requeue` and the death notifications, and the steps of `destroy_step`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/lifecycle.rs#destroy_step` | `code` | Reads and writes (composes the drains of `ipc::drain_step` and `waits::drain`, the releases of `ObjectTable::release`, `Tables::teardown_step` with `ipc::reply_deleted`, or with `waits::unpause` and `scheduler::enqueue`, `Asids::release_plan`, `Tables::reset`, `vm::revoke_step` and `Asids::release`, and the reap of a dead child, in the order of the phases) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/lifecycle.rs#acknowledge` | `code` | Reads and writes (composes `vm::acknowledge` of the working process with the sub-steps of the reclamation of its address space) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/lifecycle.rs#reap` | `code` | Reads and writes (composes `ObjectTable::release`, `QuotaRecord::merge` and `credit`, `ledger::release` and `scheduler::requeue`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/lifecycle.rs#watch` | `code` | Reads and writes (composes, for a target that has left Alive, `waits::signal` and `scheduler::enqueue`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/lifecycle.rs` | `code` | - | The refinement proof of the target lifecycle | `0.1` |
 | `kernel/src/lifecycle` | `code` | - | The refinement proof of the target lifecycle | `0.1` |

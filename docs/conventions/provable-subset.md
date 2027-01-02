@@ -1256,8 +1256,8 @@ sequential refinement:
     result of a case does not hold the memory that it took.
 - One construct came under it in this way when the process lifecycle was
   written: a method that takes a structure by `&mut` and gives back a borrow
-  out of a field that is itself a mutable borrow, as `Segments::tables` lends
-  the tables of a process out of its `&'s mut [Segment]`. Aeneas reports
+  out of a field that is itself a mutable borrow, as one of `Segments` would to
+  lend the tables of a process out of its `&'s mut [Segment]`. Aeneas reports
   `Could not find var for symbolic value` with a number and leaves the
   function without its body. Alternative: the method takes the structure by
   value and gives the borrow for as long as the field had it, as

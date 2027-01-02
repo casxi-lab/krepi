@@ -30,8 +30,7 @@ the process capacity for a descent. The modules lie below
 and build on the specifications of the components whose entries this one
 composes ([Dependencies](#dependencies)). The [proof path](proof.md) plans the
 proof of the code against this specification, as the planned target
-`lifecycle`. Of the entries below, `init`, `is_alive`, `exit`, `fault`, `query`
-and `watch` have code, and no composer calls the last four yet.
+`lifecycle`.
 
 This page describes the modules of the state machine: the states, the reasons,
 the errors, the plans and the steps; the state, which holds the record of each

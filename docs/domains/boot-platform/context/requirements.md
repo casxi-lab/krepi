@@ -158,7 +158,7 @@ its return, and no instruction of the thread executes afterwards.
   [ex6](../../../features/kernel/context.md#ex6-nzcv-and-nothing-else)
 - **Entry points.** `Context::validate`, with the return to EL0
   that the address-space component of the
-  [memory](../../memory/README.md) domain governs (planned).
+  [memory](../../memory/README.md) domain governs.
 - **Contract.** [Validation](contract.md#validation).
 - **Specification.** [CTX-R04](specification.md#ctx-r04) of the specification.
 - **Proof path.** The formal target `context`, whose obligations hold the
@@ -273,7 +273,7 @@ threads of CTX-R06 execute FP/SIMD instructions at EL0 without one.
   TLS registers.
 - The life of threads and processes, their handles and generations, the
   waits whose completion writes results, and the end of a process after a
-  refused context belong to other components (planned). The frozen vectors
+  refused context belong to other components. The frozen vectors
   that assert those states are inputs of those components, and the
   [contract](contract.md#legacy-test-vectors) gives them no case.
 - Every thread at EL0 has FP/SIMD access; there is no thread without it.

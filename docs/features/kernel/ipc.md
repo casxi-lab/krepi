@@ -98,9 +98,9 @@ the module `ipc` of the core crate `krepi-kernel` is `pub(crate)`.
 The entries are the rows of the
 [IPC contract](../../domains/ipc-waits/ipc/contract.md#entry-points). The module
 `dispatch` calls all of them but two: `init_endpoint`, which the module
-`creation` calls, and `drain_step`, which the module `lifecycle` is to call, as
-it is `reply_deleted` (planned). `lifecycle` calls `settle` at the end of a
-process, in entries that have no caller yet:
+`creation` calls, and `drain_step`, which the module `lifecycle` calls, with
+`settle` and `reply_deleted`, for the end of a process, in entries that have no
+caller yet:
 
 - `ipc::init_endpoint(endpoint, thread)`: a new endpoint, bound to `thread`,
   the one thread that receives from it.
@@ -126,7 +126,8 @@ process, in entries that have no caller yet:
   whether `thread` is the bound thread, and whether a call is queued.
 
 `ipc::bound_thread(endpoint)` is no entry: it gives the bound thread of an
-endpoint, from which the dispatch finds whether the endpoint is served.
+endpoint, from which the dispatch finds whether the endpoint is served, and
+`lifecycle` the endpoints of other processes that a destruction drains.
 
 A `Party` is the running thread with its process, `served` whether the bound
 thread still serves the endpoint, and `now` the time of the transition. `call`,

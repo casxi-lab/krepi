@@ -285,7 +285,8 @@ gives as the class `DataAbort` with the cause `DataTranslation`.
 - Of the modules of the core `creation` composes the entries in the boot of the
   root and in the commit of a child, and [`dispatch`](dispatch.md) the class of
   an entry, the return and the segment of the lower tables that an operation on
-  [private memory](private-memory.md) changes. No process ends yet
-  (planned), so a user fault halts the system in the images whose root the core
-  dispatches, but for those that the image `vm` takes itself.
+  [private memory](private-memory.md) changes. The module `lifecycle` composes
+  the release of an ASID and the reset of the lower tables, in entries without a
+  caller (planned), so a user fault halts the system in the images whose root
+  the core dispatches, but for those that the image `vm` takes itself.
 - 16-bit ASIDs are not used: an allocator holds at most 255 ASIDs.

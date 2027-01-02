@@ -112,9 +112,9 @@ are in the inventory `kernel/abi/inventory.toml`. Every item of the module
 `waits` of the core crate `krepi-kernel` is `pub(crate)`. The entries are rows
 of the component's
 [contract](../../domains/ipc-waits/waits/contract.md#entry-points). Those for
-the modules `dispatch`, which calls all of them but `drain` and `cancel`,
-and `lifecycle`, which calls `signal` and `cancel` in entries that have no caller
-yet, and is to call `drain` and `unpause` (planned):
+the modules `dispatch`, which calls all of them but `drain` and `cancel`, with
+`unpause` through `lifecycle::end_pause`, and `lifecycle`, which calls `unpause`
+and, in entries that have no caller yet, `signal`, `cancel` and `drain`:
 
 - `waits::signal(target, bits)`: the bits ORed into the word of a
   notification. The `SignalTarget` is the handle of a caller, with SIGNAL, or
@@ -270,7 +270,7 @@ capability tables by `&` too. The functions beside the entries:
   transition the [dispatch](dispatch.md) settles the first wait of the table
   while its deadline has passed: with `complete` and `Timeout`, or success for a
   sleep, and with `ipc::settle` for a call or a receive.
-- **Drains.** Before the release of an object its composer is to call `drain`
+- **Drains.** Before a destruction releases an object, `lifecycle` calls `drain`
   until it gives none. Each call ends one wait, for a notification in the
   order in which the waits began: a wait on the notification itself with
   `PeerClosed`, and one on a wait set with the report of the position as

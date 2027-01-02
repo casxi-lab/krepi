@@ -126,7 +126,7 @@ operations `copy`, `derive`, `close` and `revoke` of the ABI, which the
   capabilities that the next step of a revocation or of a teardown removes, in
   the order of their removal, with the target of the revocation. Both write
   nothing. The dispatch ends with the first the pauses of the threads that
-  waited through them; the second is for the end of a process (planned).
+  waited through them; `lifecycle` reads the second in a destruction.
 
 The composer of a write set also calls `Tables::write_counts(table)` right
 after the commit of its buffer, which writes the changed counts in place,
@@ -427,8 +427,8 @@ the thread, which has the count 1.
 - **Sources.** A test that reads the sources holds that no module of the
   core but `objects` and `capabilities` names the words of an entry or the
   functions that replace a copy or a count, but for the copy of a quota record,
-  which `creation` and `vm` replace, and that none hides such a name behind a
-  rename, a qualified path or a macro.
+  which `creation`, `lifecycle` and `vm` replace, and that none hides such a
+  name behind a rename, a qualified path or a macro.
 - **Compile-time guards.** The `subset` step of `cargo xtask check` builds
   three compile-fail cases below `kernel/compile-fail/`: a struct literal of
   `Tables` and one of `Entry` outside the module, which their private
@@ -480,7 +480,7 @@ the thread, which has the count 1.
   child the initial ones of its table. The operations of IPC compose the entries
   of a transfer and of a reply capability through the module `ipc`, and a
   revocation settles the calls and waits that go through a withdrawn capability.
-  The destruction of a process is not implemented (planned), so no teardown of a
+  No system call destroys a process yet (planned), so no teardown of a
   table runs, and no revocation drains a device grant (planned). The tables of
   the default images stay empty.
 - One CPU: the order in which several CPUs take the tokens of tables is not
