@@ -307,8 +307,9 @@ mod root {
             );
             let killed = ask(KILL, process, 0) == PASSED;
             let dead = (is_exited(process, STATE_DEAD, code), late(), calls());
-            let was = (state(process), counts());
-            let again = ask(KILL, process, 0) == PASSED && was == (state(process), counts());
+            let all = || (state(process), ask(QUERY, process, QUERY_FAULT), counts());
+            let was = all();
+            let again = ask(KILL, process, 0) == PASSED && was == all();
             let gone = reaped(child);
             let quiet = [NOTE, QUIET].map(|note| wait(note, later(1))) == [ended(TIMED_OUT); 2];
             let back = self.dropped() && gone && counts() == before;

@@ -801,8 +801,12 @@ fn serve_kills(
         if let (Some((_, [_, all, last])), true) = (first, kill.period.is_some()) {
             *last = *all;
         }
-        if !open {
+        // The core makes the second step past the deadline too, so that its own return has to
+        // choose a thread anew.
+        if !open || kill.steps == 2 {
             while cpu::virtual_counter() < deadline {}
+        }
+        if !open {
             context.elr -= 4;
         }
         return !open;
