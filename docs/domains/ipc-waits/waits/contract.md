@@ -720,8 +720,8 @@ kernel/src/waits
   call on the endpoint began before that wait, since a call queued during it
   would have completed it and one queued before it would have made it return
   at once, so this is the order of registration. The calls of `drain` for
-  one object are at most the thread capacity; how many objects one step of
-  the destruction releases is the
+  one object that give a thread are at most the thread capacity, and one more
+  gives none; how many objects one step of the destruction releases is the
   [lifecycle contract](../../objects-capabilities/lifecycle/contract.md#destruction)'s.
 - **The word.** The word of a notification ends with its release, which
   clears nothing: its fields name the released notification, and those of
@@ -934,9 +934,9 @@ settlements of expiry, revocation and release have no fault-injection point.
 - The loops of the composers in one transition, without a preemption point,
   each bounded by the thread capacity: the expiry of every passed deadline;
   the scan of a pending revocation and its settlements; and the calls of
-  `drain` before the release of one object. Their time without a
-  preemption point grows with the thread capacity, as the security model
-  allows for deadlines that expire together
+  `drain` that give a thread, before the release of one object. Their time
+  without a preemption point grows with the thread capacity, as the security
+  model allows for deadlines that expire together
   ([internal choices](../../../security.md#internal-choices)). The walk of
   the deadline table in `wait`, `sleep`, `wait_set_wait` and `begin` is the
   only loop of an entry that the thread capacity bounds.

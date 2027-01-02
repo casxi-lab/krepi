@@ -1096,8 +1096,8 @@ point, so no part of a transition fails after an earlier part has committed.
   progress is stored between two calls. The drain of an endpoint is part of
   the destruction of a process, the long operation of the lifecycle
   component, whose preemption points are between its steps; its progress is
-  the queue and the receiver of the endpoint, which each step shortens, and
-  at most the thread capacity steps drain one endpoint.
+  the waits on the endpoint, which each step that gives `more` shortens: at
+  most the thread capacity steps give `more`, and one more gives `drained`.
 - The constants are `MESSAGE_WORDS` = 2; `MAX_LOAN_DEPTH` = 8 of the
   budget-ledger component; `MAX_DEPTH` = 16 of the capabilities component;
   $W$ = 64 of the objects component; and the thread capacity of the
