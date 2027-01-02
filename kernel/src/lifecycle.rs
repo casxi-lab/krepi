@@ -615,7 +615,7 @@ pub(crate) fn kill(
 /// a plan, [`Step::Again`], the end once `target` is dead, or no return when it has ended
 /// the process of the current thread. It checks the reference, that the process is dying
 /// and that no plan is in flight (`InvalidState`). An error leaves every state as it was.
-// No composer calls it yet.
+// Called by the tests and a root of the target lifecycle; kill shares its body.
 #[allow(dead_code)]
 pub(crate) fn destroy_step(
     root: &mut KernelRoot<'_>,

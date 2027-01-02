@@ -187,7 +187,7 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
 }
 
 /// No module outside `lifecycle` names an entry that ends a process: no operation ends one
-/// yet, and a process that left Alive would keep what it holds. Nor does `lifecycle` have a
+/// yet, and one that left Alive would keep all until a kill. Nor does `lifecycle` have a
 /// `pub` item, which another crate could reach. The test above refuses a macro in every
 /// source. A module that uses another function of `lifecycle`, one that ends no process, adds
 /// its name to the list below.
