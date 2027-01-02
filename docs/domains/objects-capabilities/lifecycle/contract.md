@@ -83,8 +83,8 @@ of the code against it.
   gives the six, the end once the target is dead, no return after a phase 0 of
   the caller's own process, and the halt for the root; `destroy_step` (planned)
   each but the halt; `acknowledge` (planned) a plan, `Again` or `Failed`; `exit`
-  and `fault` no return, the halt or `Failed`. `reap` and `watch` give a result
-  without a value, `query` its `Status`, and none of the three a step.
+  and `fault` no return, the halt or `Failed`. `reap` (planned) and `watch` give
+  a result without a value, `query` its `Status`, and none of the three a step.
 - **Progress.** The field of a process slot that holds where its
   destruction stands: the phase, the cursor in a pool, the progress of the
   teardown of its table, and the sub-step of the reclamation of its address

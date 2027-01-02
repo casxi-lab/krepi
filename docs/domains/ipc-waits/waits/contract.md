@@ -222,6 +222,7 @@ module `ipc` reads the wait of a thread, its kind, source and generation,
 with `Waits::waiting`, and the `queue` links with `Waits::queue`; it writes
 these with `WaitCopies::set_queue`, which checks nothing and stages nothing,
 since the field is open to that module: its caller stages the thread slot.
+`dispatch` and `lifecycle` read the kind of a wait with `Waits::waiting` too.
 The fields of a `Source`, what `check_source` gives, are private:
 `Source::endpoint` gives its object when it is an endpoint, and none for a
 notification, so that `dispatch` can ask `ipc::check_receiver` for it. These

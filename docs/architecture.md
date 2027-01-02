@@ -785,9 +785,9 @@ faulted.
 - **Fault handler.** A synchronous exception of a thread in EL0 that is a
   user fault goes to that thread at the faulting instruction. The kernel
   writes the context and the cause, that is the cause class, the exception
-  class bits of `ESR_EL1` and the user virtual address of `FAR_EL1`, into a
-  slot and enters the handler at its registered entry and stack, with the
-  cause and the number of the slot in argument registers. When the handler
+  class bits of `ESR_EL1` and the address of the faulting access, from `FAR_EL1`,
+  into a slot and enters the handler at its registered entry and stack, with
+  the cause and the number of the slot in argument registers. When the handler
   returns, the faulting instruction executes again, or execution continues
   at a PC that the handler wrote into the slot. A thread without an upcall
   area, without a free slot or with an invalid entry has no handler, and
@@ -828,9 +828,9 @@ faulted.
   discards the upcalls not yet delivered
   ([internal choices](security.md#internal-choices)).
 - **Outputs.** A handler sees the cause class, the exception class bits of
-  `ESR_EL1` and the user virtual address of `FAR_EL1`, never a physical
-  address or a slot number or generation of the object table or a region
-  table. The sender of an asynchronous upcall appears as a badge or as a
+  `ESR_EL1` and the address of the faulting access, from `FAR_EL1`, never a
+  physical address or a slot number or generation of the object table or a
+  region table. The sender of an asynchronous upcall appears as a badge or as a
   handle of the receiver's table
   ([observable outputs](security.md#observable-outputs)).
 - **Uses.** A Linux system call of a Linux process is a synchronous upcall,

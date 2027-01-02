@@ -571,9 +571,9 @@ threads, endpoints and notifications. Both write nothing.
    ([exception classes](../../memory/address-space/contract.md#exception-classes)):
    - `Svc`: `syscall`, and then the operation ([Operations](#operations));
    - a user fault, every class but `Svc` and `Irq`: `lifecycle::fault` of
-     the process of the current thread with the fault record that the
-     [address-space](../../memory/address-space/contract.md#user-faults)
-     component gives
+     the process of the current thread with the fault record that `lifecycle`
+     makes of the cause that
+     [address-space](../../memory/address-space/contract.md#user-faults) gives
      ([faults](../../objects-capabilities/lifecycle/contract.md#faults)); until
      the dispatch calls `lifecycle::fault` (planned), a user fault of any process
      gives the halt;

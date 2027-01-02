@@ -601,8 +601,8 @@ EL0. `classify` gives the cause class of an exception, and the composer of
 the return that of a refused context; the cause classes partition the user
 faults: every user fault has exactly one. For an exception, the cause
 class is the class that a later release passes to the fault handler of a
-thread with the exception class bits of `ESR_EL1` and the user virtual
-address of `FAR_EL1`
+thread with the exception class bits of `ESR_EL1` and the address of the
+faulting access, from `FAR_EL1`
 ([fault handler](../../../architecture.md#futexes-and-upcalls)). A refused
 context has no bits of `EC` and no faulting instruction; how a later
 release gives it to a fault handler is for that release to write.

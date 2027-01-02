@@ -368,10 +368,10 @@ for `result-array-by-value`, `plan-loop-descent`, `enum-in-two-parts`,
 `flags-with-lent-table`, `match-on-two-integers`,
 `constant-from-const-fn`, `field-named-as-module`, `shift-by-element`,
 `write-by-link`, `last-kept-option`, `kept-on-error`, `overwrite-in-arm`,
-`borrow-lent-through-borrow` and `borrow-lent-by-value`, their expectations are what the same tools gave on
-`darwin-arm64` for the extraction with the arguments of the gate: the
-diagnostics, the external items and the loops. Those twenty-two were not
-extracted there: their expectations are what the qualification of the gate
+`borrow-lent-through-borrow` and `borrow-lent-by-value`, their expectations are
+what the same tools gave on `darwin-arm64` for the extraction with the arguments
+of the gate: the diagnostics, the external items and the loops. Those twenty-two
+were not extracted there: their expectations are what the qualification of the gate
 gives, which is the first to extract them and to build their generated code.
 It is also the first to extract `components-in-one-write-set` in its present
 form, since the tools rejected a branch of its first form, and the first to
