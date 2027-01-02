@@ -20,10 +20,13 @@
 //! first; bit 3 its zeros; bit 4 a value in each word, written and read back; and
 //! bit 5 the release.
 //!
-//! Then the child closes its grant. The root has closed its own capability to the
-//! same endpoint, so the endpoint goes with the later of the two, which the root
-//! finds in the counts of the pools. The child changes no count otherwise. It never
-//! ends: it sleeps, and the root ends the case.
+//! Then the child calls the endpoint of its grant, as the runtime of a program does before
+//! its main function, and the root replies with its start information, two words, which are
+//! those of the call in the other order. The child closes its grant; the root closes its own
+//! capability to the same endpoint after the reply, so the endpoint goes with the later of
+//! the two, which the root finds in the counts of the pools. At last the child exits with the
+//! mask of its failed checks of the reply, in bit 0, and of the close, in bit 1. The root
+//! reads this code, 0, by a query, kills the child to its end and reaps it.
 
 #![cfg_attr(target_os = "none", no_std, no_main)]
 
@@ -31,10 +34,11 @@
 mod child {
     use core::ptr::{read_volatile, with_exposed_provenance_mut};
     use krepi_abi::IMAGE_BASE;
-    use krepi_abi::operation::{CLOSE, COPY, SLEEP};
-    use krepi_abi::status::{INVALID_HANDLE, OVERFLOW, PERMISSION_DENIED};
-    use krepi_harness::{PAGE, STATE, VM_START, call, check, commit, first_handles, handle};
-    use krepi_harness::{holds, operate, release, reserve, reserved, round_trip, write};
+    use krepi_abi::operation::{CLOSE, COPY, EXIT};
+    use krepi_abi::status::{INVALID_HANDLE, OK, OVERFLOW, PERMISSION_DENIED};
+    use krepi_harness::{PAGE, STATE, VM_START, WORDS as MESSAGE, call, check, commit, failures};
+    use krepi_harness::{first_handles, handle, holds, ipc_call, operate, release, reserve};
+    use krepi_harness::{reserved, round_trip, write};
 
     /// The top of the initial stack, the end of an image window of 512 pages, and
     /// its pages, those of the capacity record of the image.
@@ -117,10 +121,11 @@ mod child {
         let empty = copy(handle(3, 1)) == INVALID_HANDLE;
         check("child-handles", &[first, process, thread, given, empty]);
         check("child-memory", &memory());
-        operate(CLOSE, [grant, 0, 0, 0, 0]);
-        loop {
-            operate(SLEEP, [u64::MAX, 0, 0, 0, 0]);
-        }
+        let start = ipc_call(grant, MESSAGE, 0, [0; 2]);
+        let told = start == [OK, MESSAGE[1], MESSAGE[0], 0, 0, 0];
+        let closed = operate(CLOSE, [grant, 0, 0, 0, 0]) == [0; 6];
+        operate(EXIT, [failures(&[told, closed]), 0, 0, 0, 0]);
+        panic!("the child runs on")
     }
 }
 
