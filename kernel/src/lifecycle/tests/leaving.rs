@@ -383,3 +383,51 @@ fn the_kill_of_a_caller_takes_its_context_from_the_killer() {
     assert_eq!(left(&world), [(2, None), (4, None)]);
     assert_eq!(world.call(q, REPLY, &[handle(3), 0, 0])[0], 7);
 }
+
+/// Q, a server that did not create P, kills P to the end after 2 ticks on the context that P has
+/// lent, which P pays, as Q does the 3 after them. Each context is then its owner's again. The
+/// root, which created both, reaps P and has every tick of each class that it had before P. Q
+/// has those that it had, and the call that it served is gone.
+#[test]
+fn a_caller_that_its_server_has_killed_returns_its_holdings_to_its_creator() {
+    let (mut world, [q]) = World::new::<1>();
+    let root = world.root;
+    let p = world.spawn(root, 4, [0, 0, 0, 0, 0, 4, 3]);
+    world.ok(q, CREATE_ENDPOINT, &[handle(0), handle(1), 2]);
+    let send = world.give([q, p], handle(2), 1, 12);
+    world.starts(p, CALL, &[send, 0, 0, NEVER, 0, 0]);
+    world.ok(q, RECEIVE, &[handle(2), NEVER, 3, 4]);
+    let control = world.give([root, q], handle(4), 2, 5);
+    // The holdings by class, the ticks left in the own context and the source of each.
+    let contexts = |world: &World| {
+        let ledger = &world.fixture.ledger;
+        let held = ledger.admitted().0;
+        [root, q, p].map(|who| {
+            let held = held[who.thread.slot as usize].2;
+            let account = ledger.account(who.thread);
+            let held = [held.control, held.interactive, held.background];
+            (held, account.remaining, account.source)
+        })
+    };
+    let (own, kept) = ([6, 47, 25], [10, 0, 0]);
+    world.run(q);
+    let lent = (kept, 10, Some((p.thread, 1)));
+    assert_eq!(
+        contexts(&world),
+        [(own, 6, None), lent, ([4, 3, 0], 4, None)]
+    );
+    world.now += 2;
+    assert_eq!(world.step(q, control, p.process), Step::Again);
+    let ended = [(own, 6, None), (kept, 10, None), ([4, 3, 0], 2, None)];
+    assert_eq!(contexts(&world), ended);
+    world.now += 3;
+    world.kills(q, control, p.process);
+    world.run(root);
+    let dead = [(own, 6, None), (kept, 7, None), ([4, 3, 0], 2, None)];
+    assert_eq!(contexts(&world), dead);
+    assert_eq!(world.reap(root, handle(4)), Ok(()));
+    let reaped = [([10, 50, 25], 10, None), (kept, 7, None), ([0; 3], 0, None)];
+    assert_eq!(contexts(&world), reaped);
+    let replied = world.call(q, REPLY, &[handle(3), 0, 0]);
+    assert_eq!(replied[0], CODES.stale_reference);
+}
