@@ -14,17 +14,24 @@ use crate::address_space::TablePool;
 use crate::creation::tests::{ROOT, SEGMENTS, THREAD};
 use crate::creation::{CreationError, Step};
 use crate::ledger::Class;
+use crate::objects::ObjectKind;
 use crate::vm;
 use crate::waits::{self, Party, WaitReturn};
 
 /// The start of the VM window, where the first region of a process lies.
 const START: u64 = 0x40_4000_0000;
 
-/// Calls `resume` with a value that this module makes.
+/// Calls `resume` with a value that this module makes, for a call of the root.
 fn resumes(bench: &mut Bench, giver: Giver, process: ObjectRef) -> Given {
+    resumes_of(bench, giver, THREAD, process)
+}
+
+/// The same for a call of the thread.
+fn resumes_of(bench: &mut Bench, giver: Giver, thread: ObjectRef, process: ObjectRef) -> Given {
     bench.lend(|root, cpu, lent| {
         let (places, now) = (places(root), NOW);
         let pending = Pending {
+            thread,
             process,
             now,
             giver,
@@ -129,46 +136,62 @@ fn a_thread_without_a_process_a_space_or_a_segment_halts() {
 }
 
 /// A pending value without a plan in flight in the component that it names: before the
-/// call that gives one; in the middle of its plans when it names the other component, on
-/// a CPU whose thread is of another process, which has no plan, or has no process, and
-/// for a process that is no longer live, whether the thread names it too or not, or is
-/// another one; and after the result.
+/// call that gives one; in the middle of its plans when it names another component, on a
+/// CPU whose current thread is not the one that made the call, or has no process, and for
+/// a process that is no longer live, whether the thread names it too or not, or is another
+/// one; and after the result. The process is that of the caller, and for a `kill` its
+/// target, so that the caller's own is another one there.
 #[test]
 fn a_pending_value_without_a_plan_in_flight_halts() {
     let refuses = |bench: &mut Bench, giver, process, name| {
         halts_in(bench, name, |bench| resumes(bench, giver, process));
     };
-    let (child, pages) = (&COMMIT[..], &[START, 2][..]);
-    for (giver, without, number, arguments) in [
-        (Giver::Creation, Giver::Memory, SPAWN_COMMIT, child),
-        (Giver::Memory, Giver::Creation, COMMIT_PAGES, pages),
+    let givers = [Giver::Creation, Giver::Memory, Giver::Lifecycle];
+    for (giver, number, arguments) in [
+        (Giver::Creation, SPAWN_COMMIT, &COMMIT[..]),
+        (Giver::Memory, COMMIT_PAGES, &[START, 2]),
+        (Giver::Lifecycle, KILL, &[handle(9)]),
     ] {
         let mut bench = Bench::started();
-        let other = bench.object(Pool::Process);
         bench.stages();
         let reserved = bench.call(7, RESERVE, &[0, 2], NOW);
         assert_eq!(reserved, Given::Returns(7, 260));
-        refuses(&mut bench, giver, ROOT, "before the call");
-        assert_eq!(bench.call(7, number, arguments, NOW), Given::Plans);
-        refuses(&mut bench, without, ROOT, "a plan of the other component");
-        let stale = ObjectRef {
-            generation: ROOT.generation + 1,
-            ..ROOT
+        let thread = bench.thread(Class::Control, 2);
+        let target = bench.process(thread);
+        bench.install(9, ObjectKind::Process, target);
+        let (process, other) = match giver {
+            Giver::Lifecycle => (target, ROOT),
+            _ => (ROOT, target),
         };
-        refuses(&mut bench, giver, stale, "a stale process");
-        refuses(&mut bench, giver, other, "another process");
-        for current in [Some(other), None] {
-            bench.fixture.root.slots.processes[7] = current;
-            refuses(&mut bench, giver, ROOT, "a thread of another process");
+        refuses(&mut bench, giver, process, "before the call");
+        // A kill comes to its first plan after the steps of the phases before it.
+        let mut given = (0..64).map(|_| bench.call(7, number, arguments, NOW));
+        assert!(given.any(|given| given == Given::Plans));
+        for without in givers.into_iter().filter(|without| *without != giver) {
+            refuses(&mut bench, without, process, "a plan of another component");
         }
-        bench.fixture.root.slots.processes[7] = Some(stale);
-        refuses(&mut bench, giver, stale, "a thread of a stale process");
+        let stale = |of: ObjectRef| ObjectRef {
+            generation: of.generation + 1,
+            ..of
+        };
+        refuses(&mut bench, giver, stale(process), "a stale process");
+        refuses(&mut bench, giver, other, "another process");
+        for current in [thread, stale(THREAD)] {
+            halts_in(&mut bench, "another thread", |bench| {
+                resumes_of(bench, giver, current, process)
+            });
+        }
+        bench.fixture.root.slots.processes[7] = None;
+        refuses(&mut bench, giver, process, "a thread without a process");
+        bench.fixture.root.slots.processes[7] = Some(stale(process));
+        let name = "a thread of a stale process";
+        refuses(&mut bench, giver, stale(process), name);
         bench.fixture.root.slots.processes[7] = Some(ROOT);
         // The board has executed none of the plans, which these values acknowledge.
-        let mut given = (0..64).map(|_| resumes(&mut bench, giver, ROOT));
+        let mut given = (0..64).map(|_| resumes(&mut bench, giver, process));
         let last = given.find(|given| *given != Given::Plans);
         assert_eq!(last, Some(Given::Returns(7, 260)));
-        refuses(&mut bench, giver, ROOT, "after the result");
+        refuses(&mut bench, giver, process, "after the result");
         let mut idle = Bench::booted();
         refuses(&mut idle, giver, ROOT, "no dispatch");
     }

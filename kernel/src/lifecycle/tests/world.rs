@@ -12,18 +12,22 @@
 //! slice has 10.
 
 use super::*;
-use crate::address_space::{EL0_END, EL0_START};
+use crate::address_space::{EL0_END, EL0_START, ReleasePlan, Space};
 use crate::capabilities::{EntryRef, TransferMode};
+use crate::context::Context;
 use crate::creation::tests::round_trip::{Memory, execute};
 use crate::creation::tests::{BITS, items};
-use crate::dispatch::{Cpu, Event, Lent, TablePlan, Transition, Working, entry, resume};
+use crate::dispatch::{
+    Cpu, Event, Lent, Pending, TablePlan, Transition, Working, counts, entry, resume,
+};
 use crate::ledger::Class;
 use crate::lifecycle::{destruction, leaving, observing, reaping};
 use crate::objects::{Pool, WriteKey};
-use crate::page_tables::ENTRIES;
+use crate::page_tables::{ENTRIES, Step as Write, WritePlan};
 use crate::scheduler;
 use crate::vm::FramePlan;
 use std::boxed::Box;
+use std::collections::VecDeque;
 use std::fmt::Debug;
 use std::vec::Vec;
 
@@ -51,6 +55,11 @@ pub(super) const WAIT_SET_ADD: u64 = 0x0042;
 pub(super) const WAIT_SET_WAIT: u64 = 0x0044;
 pub(super) const RESERVE: u64 = 0x0050;
 pub(super) const COMMIT_PAGES: u64 = 0x0051;
+pub(super) const EXIT: u64 = 0x0060;
+pub(super) const KILL: u64 = 0x0061;
+pub(super) const QUERY: u64 = 0x0062;
+pub(super) const REAP: u64 = 0x0063;
+pub(super) const WATCH: u64 = 0x0064;
 
 /// The codes of the outcomes of a wait, those of the statuses of the same names.
 pub(super) const CODES: Codes = Codes {
@@ -64,6 +73,23 @@ pub(super) const CODES: Codes = Codes {
 
 /// The address of the page of code of a child, and its entry.
 const TEXT: u64 = 0x40_2000_0000;
+
+/// The exception from EL0 with the class `class` of its syndrome and the low bits of it.
+pub(super) const fn synchronous(class: u64, syndrome: u64, far: u64) -> Event {
+    Event::Exception {
+        vector: 8,
+        esr: class << 26 | 1 << 25 | syndrome,
+        far,
+        interrupt: None,
+    }
+}
+
+/// The exception of a system call.
+pub(super) const SVC: Event = synchronous(0x15, 0, 0);
+
+/// A plan of a destruction that the dispatch gave: its name, the process slot or the frame that
+/// it is for, and the processes, the pages and the ASIDs in use at its execution.
+pub(super) type Ran = (&'static str, u64, [u64; 3]);
 
 /// What an entry gives.
 pub(super) type Made<T> = Result<T, LifecycleError>;
@@ -132,6 +158,8 @@ pub(super) struct World {
     pub(super) frames: Vec<u8>,
     /// The plan that the last call of the destruction gave, until the next one that passes.
     pub(super) held: Option<Step>,
+    /// The plans of the kills through the dispatch, in the order of their execution.
+    pub(super) ran: Vec<Ran>,
     /// The time of every call. The thread that runs is charged for its changes.
     pub(super) now: u64,
     /// Whether the fault-injection point of the entries is armed.
@@ -162,6 +190,7 @@ impl World {
             memory: (0..RECORD[0]).map(empty).collect(),
             frames: std::vec![0; VM_PART[2] as usize],
             held: None,
+            ran: Vec::new(),
             now: 250,
             armed: false,
             root: Party { thread, process },
@@ -178,6 +207,21 @@ impl World {
     /// the ticks of the classes control and interactive. The child has the first of these classes
     /// of which it has ticks.
     pub(super) fn spawn(&mut self, who: Party, slot: u64, shares: [u64; 7]) -> Party {
+        let [.., control, _] = shares;
+        let class = [Class::Interactive, Class::Control][(control != 0) as usize];
+        self.spawn_in(who, slot, shares, 0, class)
+    }
+
+    /// The same child in the class, with the ticks of the class background as well. Its own
+    /// children may have any class.
+    pub(super) fn spawn_in(
+        &mut self,
+        who: Party,
+        slot: u64,
+        shares: [u64; 7],
+        background: u64,
+        class: Class,
+    ) -> Party {
         let [children, endpoints, notifications, committed, loaded, ..] = shares;
         let [.., control, interactive] = shares;
         let slots_and_masks = slot | (slot + 1) << 16 | 31 << 32 | 15 << 37;
@@ -186,8 +230,9 @@ impl World {
         let begin = [handle(0), slots_and_masks, pages, objects, 1];
         self.ok(who, SPAWN_BEGIN, &begin);
         self.ok(who, SPAWN_SEGMENT, &[0, 0x1000, TEXT, 0x1000, 5]);
-        let class = if control != 0 { 2 } else { 1 };
-        let commit = [handle(0), TEXT, class << 8 | class, control, interactive, 0];
+        // The ceiling control and the class.
+        let class = 2 << 8 | (2 - class as u64);
+        let commit = [handle(0), TEXT, class, control, interactive, background];
         self.ok(who, SPAWN_COMMIT, &commit);
         let made = |slot| object(&self.fixture, who.process.slot, slot);
         let [process, thread] = [slot, slot + 1].map(made);
@@ -265,48 +310,91 @@ impl World {
         })
     }
 
+    /// What the event gives, or what follows the plan of the pending value.
+    fn transition(&mut self, event: Event, pending: Option<Pending>) -> Transition<'_, '_> {
+        let images = self.fixture.images();
+        let (root, (ledger, queues, buffers), segments) = self.fixture.parts();
+        let mut cpu = Cpu {
+            number: 0,
+            ledger,
+            queues,
+            buffers,
+            working: &mut self.working,
+        };
+        let lent = Lent { segments, images };
+        match pending {
+            None => entry(root, &mut cpu, lent, event, self.now),
+            Some(value) => resume(root, &mut cpu, lent, value),
+        }
+    }
+
     /// Enters the event as the board does, which executes each plan and then gives its
     /// pending value back: the slot of the thread that returns to EL0, or none when the CPU
     /// waits.
-    fn enter(&mut self, event: Event) -> Option<u32> {
+    pub(super) fn enter(&mut self, event: Event) -> Option<u32> {
         let mut pending = None;
         loop {
-            let images = self.fixture.images();
-            let (root, (ledger, queues, buffers), segments) = self.fixture.parts();
-            let mut cpu = Cpu {
-                number: 0,
-                ledger,
-                queues,
-                buffers,
-                working: &mut self.working,
-            };
-            let lent = Lent { segments, images };
-            let transition = match pending.take() {
-                None => entry(root, &mut cpu, lent, event, self.now),
-                Some(value) => resume(root, &mut cpu, lent, value),
-            };
-            let (steps, slot, value): (Vec<_>, _, _) = match transition {
+            pending = Some(match self.transition(event, pending) {
                 Transition::Write(TablePlan::Clone(mut plan), slot, value) => {
-                    (std::iter::from_fn(|| plan.next()).collect(), slot, value)
+                    let steps: Vec<_> = std::iter::from_fn(|| plan.next()).collect();
+                    self.stores(slot, &steps);
+                    value
                 }
                 Transition::Write(TablePlan::Page(plan), slot, value) => {
-                    (plan.steps[..plan.len].to_vec(), slot, value)
+                    self.stores(slot, &plan.steps[..plan.len]);
+                    value
+                }
+                Transition::Write(TablePlan::Reset(plan), slot, value) => {
+                    self.did("reset", slot as u64);
+                    self.resets(plan, slot);
+                    value
+                }
+                Transition::Release(plan, value) => {
+                    let slot = self.holder(plan);
+                    self.did("release", slot as u64);
+                    value
                 }
                 Transition::Frame(plan, value) => {
+                    if let FramePlan::Zero { frame } = plan {
+                        self.did("zero", frame);
+                    }
                     self.writes(plan);
-                    pending = Some(value);
-                    continue;
+                    value
                 }
                 Transition::Return(_) | Transition::Wait { .. } => break,
                 Transition::Halt => panic!("{event:?}"),
-            };
-            pending = Some(value);
-            let memory = &mut self.memory[slot as usize];
-            execute(memory, &steps);
-            self.fixture.store(slot, memory);
+            });
         }
         self.fixture.settled();
         scheduler::running(&self.fixture.queues).map(|running| running.thread.slot)
+    }
+
+    /// Whether the event gives the halt.
+    pub(super) fn halts(&mut self, event: Event) -> bool {
+        let halts = matches!(self.transition(event, None), Transition::Halt);
+        self.fixture.settled();
+        halts
+    }
+
+    /// The processes, the pages and the ASIDs in use.
+    pub(super) fn uses(&self) -> [u64; 3] {
+        let [processes, _, _, _, pages, _, asids] = counts(&self.fixture.root);
+        [processes, pages, asids]
+    }
+
+    /// Notes the plan that the board executes next.
+    fn did(&mut self, name: &'static str, of: u64) {
+        let uses = self.uses();
+        self.ran.push((name, of, uses));
+    }
+
+    /// The process slot that holds the ASID of the release plan, with the CPUs of the plan.
+    fn holder(&self, plan: ReleasePlan) -> usize {
+        let root = &self.fixture.root;
+        let gives = |space: Space| root.asids.release_plan(&space) == Ok(plan);
+        let holder = |space: &Option<Space>| space.is_some_and(gives);
+        let slot = root.slots.spaces.iter().position(holder);
+        slot.expect("a held ASID")
     }
 
     /// An interrupt: the waits that have expired end, and the thread returns that
@@ -315,17 +403,17 @@ impl World {
         self.enter(Event::Pending { interrupt: None })
     }
 
+    /// The saved context of the thread of the slot.
+    pub(super) fn context(&mut self, slot: u32) -> &mut Context {
+        &mut self.fixture.root.slots.contexts[slot as usize]
+    }
+
     /// Makes the system call of the current thread, that of the slot.
-    fn svc(&mut self, slot: u32, number: u64, arguments: &[u64]) -> Option<u32> {
-        let x = &mut self.fixture.root.slots.contexts[slot as usize].x;
+    pub(super) fn svc(&mut self, slot: u32, number: u64, arguments: &[u64]) -> Option<u32> {
+        let x = &mut self.context(slot).x;
         x[..9].copy_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1, number]);
         x[..arguments.len()].copy_from_slice(arguments);
-        self.enter(Event::Exception {
-            vector: 8,
-            esr: 0x15 << 26 | 1 << 25,
-            far: 0,
-            interrupt: None,
-        })
+        self.enter(SVC)
     }
 
     /// Lets each thread yield, which writes its registers, until that of the process runs.
@@ -468,15 +556,25 @@ impl World {
     /// acknowledgement. That of an ASID writes nothing.
     pub(super) fn execute(&mut self) {
         match self.held.expect("a plan") {
-            Step::Reset(plan, slot) => {
-                let memory = &mut self.memory[slot as usize];
-                memory[..plan.zero_tables].fill([0; ENTRIES]);
-                execute(memory, &plan.steps[..plan.len]);
-                self.fixture.store(slot, memory);
-            }
+            Step::Reset(plan, slot) => self.resets(plan, slot),
             Step::Zero(plan) => self.writes(plan),
             _ => {}
         }
+    }
+
+    /// Executes the steps on the lower tables of the process slot.
+    fn stores(&mut self, slot: u32, steps: &[Write]) {
+        let memory = &mut self.memory[slot as usize];
+        execute(memory, steps);
+        self.fixture.store(slot, memory);
+    }
+
+    /// Executes the reset of the lower tables of the process slot, which leaves no entry.
+    fn resets(&mut self, plan: WritePlan, slot: u32) {
+        self.memory[slot as usize][..plan.zero_tables].fill([0; ENTRIES]);
+        self.stores(slot, &plan.steps[..plan.len]);
+        let empty = |table: &[u64; ENTRIES]| *table == [0; ENTRIES];
+        assert!(self.memory[slot as usize].iter().all(empty), "an entry");
     }
 
     /// Executes the plan of a frame.
@@ -552,6 +650,32 @@ impl World {
         assert_eq!(children, back);
         assert!(children.len() < RECORD[0] as usize, "a ring");
         children
+    }
+
+    /// The free frames, from the next one that is taken.
+    pub(super) fn free(&self) -> VecDeque<u64> {
+        self.listed(self.fixture.root.pool.snapshot().1[2])
+    }
+
+    /// The frames of the process slot, in the order in which a kill returns them.
+    pub(super) fn frames_of(&self, process: u32) -> VecDeque<u64> {
+        let (_, [frames, ..], words) = self.fixture.root.pool.snapshot();
+        self.listed(words[(4 * frames + 2 * process) as usize])
+    }
+
+    /// The frames of a list of the page pool from its first on.
+    fn listed(&self, first: u32) -> VecDeque<u64> {
+        let (base, _, words) = self.fixture.root.pool.snapshot();
+        let number = |word: u32| (word != u32::MAX).then_some(word);
+        let next = |frame: &u32| number(words[4 * *frame as usize]);
+        let list = std::iter::successors(number(first), next);
+        list.map(|frame| base + 0x1000 * frame as u64).collect()
+    }
+
+    /// Whether the slot of the table of the process slot is empty.
+    pub(super) fn is_empty(&self, process: u32, slot: u64) -> bool {
+        let entry = self.fixture.root.objects.entry(process, slot as u32);
+        entry.expect("a slot of the table").words[0] == 0
     }
 
     /// The word of the notification, and the thread slots of its waiters and of those that

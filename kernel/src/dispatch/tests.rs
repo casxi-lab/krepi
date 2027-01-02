@@ -155,6 +155,18 @@ fn ex4_each_row_gives_its_operation_with_its_arguments() {
                 protection: c,
             },
             Call::Release { address: a },
+            Call::Exit { code: a },
+            Call::Kill { process: a },
+            Call::Query {
+                process: a,
+                selector: b,
+            },
+            Call::Reap { process: a },
+            Call::Watch {
+                process: a,
+                notification: b,
+                bits: c,
+            },
         ];
         assert_eq!(accepted, expected.map(Ok));
     }
@@ -207,7 +219,7 @@ fn every_number_of_16_bits_has_its_result() {
             assert_eq!(given, Some(Status::UnsupportedOperation), "{number:#x}");
         }
     }
-    assert_eq!(served, 26);
+    assert_eq!(served, 31);
     assert!(ROWS.iter().all(|row| (1..0x8000).contains(&row.number)));
 }
 
@@ -228,7 +240,7 @@ fn ex6_a_register_that_must_be_zero_is_checked_for_every_operation() {
             unused += usize::from(register < 6);
         }
     }
-    assert_eq!(unused, 92);
+    assert_eq!(unused, 114);
 }
 
 /// A call that breaks two checks that follow one another gets the status of the

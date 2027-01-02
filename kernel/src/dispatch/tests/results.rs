@@ -38,6 +38,11 @@ pub(super) const COMMIT_PAGES: u64 = 0x0051;
 pub(super) const DECOMMIT: u64 = 0x0052;
 pub(super) const MPROTECT: u64 = 0x0053;
 pub(super) const RELEASE: u64 = 0x0054;
+pub(super) const EXIT: u64 = 0x0060;
+pub(super) const KILL: u64 = 0x0061;
+pub(super) const QUERY: u64 = 0x0062;
+pub(super) const REAP: u64 = 0x0063;
+pub(super) const WATCH: u64 = 0x0064;
 
 /// The registers of a `spawn_begin` of the root that passes: the image of the
 /// directory for the slots 12 and 13, without a right or a share.

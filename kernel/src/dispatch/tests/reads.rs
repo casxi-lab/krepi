@@ -1,5 +1,5 @@
 //! What a test image reads between two transitions: the current thread of the CPU
-//! and the numbers of the allocated slots.
+//! and the numbers of what is in use.
 //!
 //! Feature: krepi.kernel.dispatch
 
@@ -7,7 +7,7 @@ use super::bench::{Bench, Given, NOW};
 use super::*;
 use crate::creation::tests::{ROOT, THREAD};
 use crate::ledger::Class;
-use crate::objects::ObjectRef;
+use crate::objects::{ObjectKind, ObjectRef};
 
 /// Of two threads of two processes the one that has the dispatch is the current
 /// thread, with its own process, its own slot and its own saved context. A CPU
@@ -44,10 +44,12 @@ fn the_current_thread_is_given_with_its_process_and_its_context() {
 }
 
 /// The counts are those of the object table, of processes, threads, endpoints and
-/// notifications in this order: the pair of the root, then other objects of each
-/// pool. The reading changes nothing.
+/// notifications, and then the pages, the capabilities and the ASIDs in use, in this
+/// order: the pair of the root with what it holds, then other objects of each pool, pages
+/// and capabilities of the root, and then a process with an address space. The reading
+/// changes nothing.
 #[test]
-fn the_counts_are_the_allocated_slots_of_the_four_pools() {
+fn the_counts_are_the_allocated_slots_the_pages_the_capabilities_and_the_asids() {
     let mut bench = Bench::started();
     let pools = [
         Pool::Process,
@@ -60,14 +62,24 @@ fn the_counts_are_the_allocated_slots_of_the_four_pools() {
         let given = bench.on(|root, _| counts(root));
         assert!((bench.fixture.state(), bench.records()) == before);
         let objects = &bench.fixture.root.objects;
-        assert_eq!(given, pools.map(|pool| objects.counts(pool).allocated));
+        assert_eq!(given[..4], pools.map(|pool| objects.counts(pool).allocated));
         given
     };
-    assert_eq!(read(&mut bench), [1, 1, 0, 0]);
-    for (pool, more) in pools.into_iter().zip([1, 2, 4, 5]) {
+    assert_eq!(read(&mut bench), [1, 1, 0, 0, 0, 2, 1]);
+    for (pool, more) in pools.into_iter().zip([1, 1, 4, 5]) {
         for _ in 0..more {
             bench.object(pool);
         }
     }
-    assert_eq!(read(&mut bench), [2, 3, 4, 5]);
+    let thread = bench.object(Pool::Thread);
+    for slot in 2..7 {
+        bench.install(slot, ObjectKind::Thread, thread);
+    }
+    let root = &mut bench.fixture.root;
+    for _ in 0..6 {
+        assert!(root.pool.take(&mut root.objects, ROOT).is_ok());
+    }
+    assert_eq!(read(&mut bench), [2, 3, 4, 5, 6, 7, 1]);
+    bench.process(thread);
+    assert_eq!(read(&mut bench), [3, 3, 4, 5, 6, 7, 2]);
 }
