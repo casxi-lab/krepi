@@ -46,7 +46,7 @@ mod commit;
 mod handles;
 mod objects;
 mod quotas;
-mod results;
+pub(crate) mod results;
 pub(crate) mod round_trip;
 mod spawn;
 mod staged;
@@ -154,10 +154,16 @@ const ITEMS: [QuotaItem; 7] = [
     QuotaItem::PageTables,
 ];
 
-/// The capacities of a record of twelve fields.
+/// The capacities of a record of twelve fields, with segments of 33 tables, unlike the
+/// number of those of a set.
 fn capacities(record: [u32; 12]) -> Capacities {
+    capacities_of(record, 33)
+}
+
+/// The same with segments of `tables` tables.
+fn capacities_of(record: [u32; 12], tables: u64) -> Capacities {
     let bytes: Vec<u8> = record.iter().flat_map(|n| n.to_le_bytes()).collect();
-    validate_capacities(&bytes, u64::MAX, 33, 1, 0).expect("the capacities")
+    validate_capacities(&bytes, u64::MAX, tables, 1, 0).expect("the capacities")
 }
 
 /// The directory of a bundle of `pages` pages, which it leaks, with the segments
@@ -247,7 +253,11 @@ impl Fixture {
 
     /// The same state on the tables of the record with this VM part.
     pub(crate) fn with(record: [u32; 12], part: [u32; 4]) -> Fixture {
-        let capacities = capacities(record);
+        Fixture::sized(record, part, capacities(record))
+    }
+
+    /// The same state on the tables of the capacities, those of the record.
+    fn sized(record: [u32; 12], part: [u32; 4], capacities: Capacities) -> Fixture {
         let fields = record.into_iter().chain(part);
         let bytes: Vec<u8> = fields.flat_map(u32::to_le_bytes).collect();
         let config = vm::check_config(&bytes, record[0]).expect("the VM part");
