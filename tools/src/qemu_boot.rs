@@ -134,6 +134,9 @@
 //! `budget-schedule` of the harness in the same way once, and is judged as `root-boot`
 //! is, with the self-checks of its own program and two of the image: calls with deadlines
 //! and transfers, waits, and the schedule of three classes by their budgets.
+//! The case `process-faults` boots the test image that boots the program `process-faults`
+//! of the harness in the same way once, and is judged as `dispatch` is, with the records of
+//! [`FAULTS`], the user faults of its children, as in `el0-processes`, before the self-checks.
 //!
 //! The case `el0-processes` boots the test image that runs processes of the
 //! program of its name at EL0 once. Its transcript must hold the start
@@ -550,6 +553,8 @@ pub enum End {
     /// The self-checks of the image in order, then an empty line and the two
     /// records of a halt of the core, `CASXI_DISPATCH_HALT` and `CASXI_HALTED`.
     CoreHalted(&'static [&'static str]),
+    /// In a [`Judgment::RootBoot`], records of user faults by [`check_entry`], then `CoreHalted`.
+    Faults(&'static [Entry], &'static [&'static str]),
 }
 
 impl End {
@@ -559,7 +564,9 @@ impl End {
             End::Halted => (&[], &["CASXI_HALTED"]),
             End::Resumed(names) => (names, &["CASXI_RESUMED"]),
             End::Silent(names) => (names, &[]),
-            End::CoreHalted(names) => (names, &["", "CASXI_DISPATCH_HALT", "CASXI_HALTED"]),
+            End::CoreHalted(names) | End::Faults(_, names) => {
+                (names, &["", "CASXI_DISPATCH_HALT", "CASXI_HALTED"])
+            }
         }
     }
 }
@@ -613,6 +620,8 @@ pub enum Judgment {
 pub enum Site {
     /// Anywhere.
     Any,
+    /// At this address.
+    At(u64),
     /// In the RX segment of the program, at a multiple of 4.
     Code,
     /// In the RX segment, 2 past a multiple of 4.
@@ -687,7 +696,7 @@ pub struct Case {
 }
 
 /// The cases of the suite, in the order in which it runs them.
-pub const CASES: [Case; 25] = [
+pub const CASES: [Case; 26] = [
     Case {
         name: CASE,
         criterion: CRITERION,
@@ -1075,7 +1084,70 @@ pub const CASES: [Case; 25] = [
             "stack-depth",
         ])),
     },
+    Case {
+        name: "process-faults",
+        criterion: "One cold boot of the test image that boots a root whose children end one after another: by each of ten user faults and by a BRK with another immediate, each reported with the class and the cause of the address-space contract, the syndrome of the Arm Architecture Reference Manual and the addresses of its instruction and of its access; by a saved context that validate refuses at the return; and by an exit with the largest code, after the refusal of a larger one; after each, query gives the state, the reason, the code, the CPU time and the fault record, the notification has its bit, the kernel sentinel is unchanged, another child goes on, one kill ends the destruction, and after the reap the handle names an object that is gone; a wrong argument of exit, kill, query, reap and watch is refused and changes nothing, and so is a query without the right or of a thread; a child that is killed while it is alive does not run again; no thread enters the kernel after the end of its process; the numbers of the processes, threads, endpoints, notifications, pages, capabilities and ASIDs in use are at the end as before the first child; then a child kills the root, which halts the core with the two records of the halt; and the records of the boot, the depth of the stack and the return to EL0 are as those of root-boot, without serial input",
+        image: Image::Test("process-faults"),
+        machine: Machine::Virt,
+        runs: 1,
+        judgment: Judgment::RootBoot(End::Faults(
+            &FAULTS,
+            &[
+                "notified",
+                "state",
+                "fault",
+                "sentinel",
+                "others",
+                "reaped",
+                "refused",
+                "alive",
+                "counts",
+                "ended-threads",
+                "stack-depth",
+                "root-kill",
+            ],
+        )),
+    },
 ];
+
+/// The start of the image of a child, `IMAGE_BASE` of the ABI, with the table of entries of
+/// its program, 8 bytes for each role. Its stack of four pages ends 2 MiB above.
+const CHILD: u64 = 0x40_2000_0000;
+
+/// A user fault that ends a child of `process-faults`, with its syndrome, its cause and the
+/// address of its instruction, or of the target of a jump, in `of`, each exactly.
+const fn ended(label: &'static str, class: &'static str, of: [u64; 3], far: Site) -> Entry {
+    Entry {
+        label,
+        vector: 8,
+        class,
+        esr: [u64::MAX, of[0]],
+        elr: Site::At(of[2]),
+        far,
+        cause: Some(of[1]),
+    }
+}
+
+/// The user faults of `process-faults` in their order.
+const FAULTS: [Entry; 11] = {
+    let (data, fetch, align) = ("data-abort", "instruction-abort", "pc-alignment");
+    let (trap, brk, unknown, other) = ("trapped-access", "breakpoint", "unknown", "other");
+    let top = CHILD + BLOCK;
+    let (guard, elr, word, any) = (Site::At(top - 0x4008), Site::Elr, Site::Sentinel, Site::Any);
+    [
+        ended("guard-read", data, [0x9200_0007, 1, CHILD + 0x44], guard),
+        ended("execute-data", fetch, [0x8200_000f, 4, top - 16], elr),
+        ended("unmapped", fetch, [0x8200_0005, 3, UNMAPPED], elr),
+        ended("misaligned", align, [0x8a00_0000, 5, CHILD + 0x5a], elr),
+        ended("undefined", unknown, [0x0200_0000, 6, CHILD + 0x60], any),
+        ended("cycle-counter", trap, [0x6230_e41b, 7, CHILD + 0x68], any),
+        ended("breakpoint", brk, [0xf200_0076, 8, CHILD + 0x70], any),
+        ended("hypercall", unknown, [0x0200_0000, 6, CHILD + 0x78], any),
+        ended("abort", brk, [0xf200_0001, 8, CHILD + 0x80], any),
+        ended("sentinel-write", data, [0x9200_004f, 2, CHILD + 0x94], word),
+        ended("software-step", other, [0xca00_0022, 9, CHILD + 0x30], any),
+    ]
+};
 
 /// The bits of the syndrome of an abort that are judged: the exception
 /// class, `IL`, the write bit and the type of the fault status code.
@@ -1707,12 +1779,13 @@ fn field_value(words: &[&str], index: usize, field: &str, digits: Option<usize>)
 /// Whether `address` lies at `site`, for the return address `elr` and the
 /// values of `symbols`.
 fn at_site(site: Site, value: u64, elr: u64, symbols: &[(String, u64)]) -> Result<bool, Failure> {
-    let code = address(symbols, SEGMENTS[0])?..address(symbols, SEGMENTS[1])?;
+    let code = || Ok::<_, Failure>(address(symbols, SEGMENTS[0])?..address(symbols, SEGMENTS[1])?);
     let stack = ROOT_STACK_TOP - 16 * PAGE..ROOT_STACK_TOP;
     Ok(match site {
         Site::Any => true,
-        Site::Code => code.contains(&value) && value.is_multiple_of(4),
-        Site::Misaligned => code.contains(&value) && value % 4 == 2,
+        Site::At(address) => value == address,
+        Site::Code => code()?.contains(&value) && value.is_multiple_of(4),
+        Site::Misaligned => code()?.contains(&value) && value % 4 == 2,
         Site::Stack => stack.contains(&value) && value.is_multiple_of(4),
         Site::Guard => GUARD.contains(&value),
         Site::Unmapped => value == UNMAPPED,
@@ -2154,8 +2227,8 @@ pub struct Records<'t> {
 /// exception record; then, for [`End::Halted`], `CASXI_HALTED`, for
 /// [`End::Resumed`] one `CASXI_CHECK` record of each self-check in order and
 /// `CASXI_RESUMED`, for [`End::Silent`] those self-check records alone, or for
-/// [`End::CoreHalted`] them, an empty line and the records of a halt of the
-/// core; and nothing else.
+/// [`End::CoreHalted`] and [`End::Faults`] them, an empty line and the records of a
+/// halt of the core; and nothing else.
 pub fn check_records<'t>(
     transcript: &'t [u8],
     image: &str,
@@ -2230,7 +2303,8 @@ pub fn check_records<'t>(
 /// self-check before the exception records, which must report no failure,
 /// and for a case of [`Judgment::RootBoot`] its publication record, by
 /// [`check_publication`], and its record of the entry
-/// to EL0, by [`check_root_entry`]; each expected exception record; and
+/// to EL0, by [`check_root_entry`], and those of [`End::Faults`]; each expected
+/// exception record; and
 /// each self-check, which passes when the image reports no failure; then
 /// the count of runs, for the case of kernel memory the edge of its image,
 /// for those of the boot memory, of the object table and of
@@ -2291,9 +2365,14 @@ pub fn judge_records(
             )
         }
     };
+    let faults: &[Entry] = match end {
+        End::Faults(entries, _) => entries,
+        _ => &[],
+    };
+    let root = [&ROOT_RECORDS[..], &vec!["CASXI_ENTRY"; faults.len()]].concat();
     let names: &[&str] = match (&counts, case.judgment) {
         (Some((names, _, _)), _) => names,
-        (None, Judgment::RootBoot(_)) => &ROOT_RECORDS,
+        (None, Judgment::RootBoot(_)) => &root,
         (None, _) => &[],
     };
     let (image, machine) = (case.image.target(), case.machine);
@@ -2329,8 +2408,13 @@ pub fn judge_records(
             let publication =
                 (records.clone()).and_then(|r| check_publication(r.counts[0], symbols));
             checks.push(Check::of(format!("run {number} publication"), publication));
-            let entry = records.and_then(|r| check_root_entry(r.counts[1], symbols));
+            let entry = (records.clone()).and_then(|r| check_root_entry(r.counts[1], symbols));
             checks.push(Check::of(format!("run {number} root entry"), entry));
+            for (position, entry) in faults.iter().enumerate() {
+                let line = records.clone().map(|records| records.counts[2 + position]);
+                let result = line.and_then(|line| check_entry(line, entry, symbols));
+                checks.push(Check::of(format!("run {number} {}", entry.label), result));
+            }
         }
         for (position, expected) in exceptions.iter().enumerate() {
             let result = parsed
@@ -2930,6 +3014,7 @@ fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure
         Judgment::KernelMemory(exceptions, _) => (symbols_of(exceptions), EDGE_SYMBOLS.to_vec()),
         Judgment::BootMemory(_) => (Vec::new(), LINK_SYMBOLS.to_vec()),
         Judgment::ObjectTable(_) | Judgment::RecordTooLarge => (Vec::new(), EDGE_SYMBOLS.to_vec()),
+        Judgment::RootBoot(End::Faults(..)) => (vec![SENTINEL_SYMBOL], BUNDLE_SYMBOLS.to_vec()),
         Judgment::RootBoot(_) => (Vec::new(), BUNDLE_SYMBOLS.to_vec()),
         Judgment::Processes(lines, _) => {
             let sentinel = lines
@@ -2954,7 +3039,8 @@ fn case_symbols(case: &Case, image: &Path) -> Result<Vec<(String, u64)>, Failure
         }
     }
     if let Judgment::RootBoot(_) = case.judgment {
-        let values = root_values(image, symbols[0].1, symbols[1].1)?;
+        let [start, end] = BUNDLE_SYMBOLS.map(|name| address(&symbols, name));
+        let values = root_values(image, start?, end?)?;
         symbols.extend(ROOT_DIRECTORY.map(str::to_string).into_iter().zip(values));
     }
     if let Judgment::Processes(..) = case.judgment {

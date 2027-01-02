@@ -49,9 +49,10 @@ pub const VARIABLE: &str = "KREPI_BUNDLES";
 pub const DIRECTORY: &str = "user/target/bundles";
 /// The programs of children, each after the program whose bundle has its images, with the
 /// number of the results of [`images`] that the bundle has: the second is the refused copy.
-const CHILDREN: [(&str, &str, usize); 2] = [
+const CHILDREN: [(&str, &str, usize); 3] = [
     ("creation", "creation-child", 2),
     ("budget-schedule", "roles", 1),
+    ("process-faults", "roles", 1),
 ];
 /// A page, 4 KiB.
 const PAGE: u64 = 0x1000;

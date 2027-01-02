@@ -367,6 +367,8 @@ fn the_build_command_names_the_images() {
             "context-validate",
             "--example",
             "budget-schedule",
+            "--example",
+            "process-faults",
             "--message-format=json-render-diagnostics",
         ]
     );
@@ -631,6 +633,7 @@ fn symbols() -> Vec<(String, u64)> {
         ("krepi_test_load", 0x4020_1200),
         ("krepi_test_store", 0x4020_1208),
         ("krepi_test_execute_never", 0xffff_ff80_47ff_e000),
+        (SENTINEL_SYMBOL, 0x4026_0000),
         ("__text_start", 0x4020_0000),
         ("__text_end", 0x4020_b000),
         ("__rodata_start", 0x4020_b000),
@@ -1666,7 +1669,8 @@ fn the_cases_name_their_symbols_images_and_outcome() {
             "asid-reuse",
             "context-switch",
             "context-validate",
-            "budget-schedule"
+            "budget-schedule",
+            "process-faults"
         ]
     );
     let all = |outcomes: &[Outcome]| suite_outcome(outcomes);
@@ -1968,5 +1972,6 @@ mod context;
 mod creation;
 mod dispatch;
 mod el0;
+mod faults;
 mod root;
 mod vm;

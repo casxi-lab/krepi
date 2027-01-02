@@ -7,7 +7,6 @@
 
 use core::arch::{asm, global_asm};
 use core::mem::MaybeUninit;
-use core::sync::atomic::{AtomicU64, Ordering};
 use core::{ptr, slice};
 
 use crate::el0::{self, Aligned, Boot, Call};
@@ -32,6 +31,7 @@ use krepi_qemu_virt::{BACKGROUND_CAP, CONTROL_CAP, INTERACTIVE_CAP, REPLENISH_PE
 use krepi_qemu_virt::{BUDGETS, SCHEDULING, irq, root, stop_install, transition, uart};
 use periods::Periods;
 
+mod entries;
 mod faults;
 mod periods;
 
@@ -45,7 +45,8 @@ const STATE: u64 = 0x800e;
 
 /// The diagnostic operation that gives in `x1` the numbers of the allocated slots
 /// of the pools of processes, threads, endpoints and notifications, each in 16
-/// bits, from bit 0 on, and 0 in `x0`.
+/// bits, from bit 0 on, and 0 in `x0`; and in `x2` those of the pages in use in 32 bits
+/// and of the capabilities and the ASIDs in 16 bits each.
 const COUNTS: u64 = 0x800f;
 
 /// The diagnostic operation of the image `vm` that lets it take the next user fault
@@ -75,13 +76,21 @@ const LAST: u64 = 0x8014;
 /// what [`Periods::watch`] gives for the calling thread, begun anew unless `x0` is 0.
 const WATCH: u64 = 0x8015;
 
-/// The number of the operation `release` of the ABI.
+/// The diagnostic operations of the image `process-faults`: a software step after the next
+/// `SVC`; a misaligned stack pointer of the caller; the kernel sentinel; and two self-checks.
+const STEP: u64 = 0x8016;
+const SPOIL: u64 = 0x8017;
+const WORD: u64 = 0x8018;
+const DEPTH: u64 = 0x8019;
+
+/// The numbers of the operations `release` and `exit` of the ABI.
 const RELEASE: u64 = 0x54;
+const EXIT: u64 = 0x60;
 
 /// The pattern in every byte of the page pool of the image `vm` before it is carved.
 const PATTERN: u8 = 0xa5;
 
-/// The immediate of the `BRK` with which the program `dispatch` ends.
+/// The immediate of the `BRK` with which the root of the image `dispatch` ends.
 const LAST_FAULT: u64 = 2;
 
 /// The boot bundle that the build gives the image, that of the program of its
@@ -122,9 +131,14 @@ static mut BUFFERS: MaybeUninit<Buffers> = MaybeUninit::zeroed();
 /// which [`boot_root`] writes before that return.
 static mut STARTED: Option<(Process, u64)> = None;
 
-/// The number of the entries from EL0 by an `SVC` of the thread in each slot.
-static ENTRIES: [AtomicU64; CAPACITIES.threads as usize] =
-    [const { AtomicU64::new(0) }; CAPACITIES.threads as usize];
+/// The process of the last thread in each slot, with the numbers of its entries from EL0 by an
+/// `SVC`, of all of them, and of all at the end that `process-faults` has seen, 0 before it.
+static mut SEEN: [Option<(Process, [u64; 3])>; CAPACITIES.threads as usize] =
+    [None; CAPACITIES.threads as usize];
+
+/// For `process-faults` the software step that [`STEP`] has asked for, once it is armed with
+/// `MDSCR_EL1` as it was; and the bits of the slots whose thread entered after its end.
+static mut FAULTING: (Option<Option<u64>>, u64) = (None, 0);
 
 /// The faults that the image `vm` takes for its program.
 static mut FAULTS: Faults = Faults::NONE;
@@ -426,11 +440,12 @@ extern "C" fn el0_dispatch(vector: u64, esr: u64, far: u64) -> ! {
 
 /// Serves the entry from EL0 at `vector` with `esr` and `far` when it is a call of the
 /// harness, whose registers are in the saved context of the current thread in
-/// `kernel`, or for the image `vm` one of [`serve_memory`], and tells whether it was
-/// one: then the image has handled the entry, and the core gets every other. For
-/// [`STATE`] it checks `kernel` as the last transition left it, and for [`COUNTS`] it
-/// gives the use of the pools. The fault that ends the program `dispatch` gets the
-/// last self-check here and its halt from the core.
+/// `kernel`, or one of [`serve_memory`] or [`serve_faults`] for its image, and tells
+/// whether it was one: then the image has handled the entry, and the core gets every
+/// other. For [`STATE`] it checks `kernel` as the last transition left it, and for
+/// [`COUNTS`] it gives the use of the pools. The fault that ends the program `dispatch`
+/// gets the last self-check here and its halt from the core. Any other fault of a root and
+/// a panic of any program, `BRK #0`, fail the case, by a self-check with the bit of the slot.
 ///
 /// At each entry it first checks that a nested lend of the record of the CPU gives none
 /// and that `TTBR0_EL1` is that of the process of the current thread, and panics
@@ -444,13 +459,14 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
     let Some((process, ttbr0)) = (unsafe { STARTED }) else {
         return false;
     };
-    let exception = classify(vector, esr).map(|(exception, _)| exception);
+    let (exception, cause) = classify(vector, esr).unzip();
     let svc = u64::from(exception == Some(Exception::Svc));
     let Some(current) = dispatch::running(kernel, cpu) else {
         return false;
     };
     let (running, thread) = (current.process, current.thread as usize);
-    let asks = current.context.x[8] == STATE;
+    let root = running == process;
+    let asked = current.context.x[8];
     let nested = percpu::enter_masked(|_| ());
     assert!(nested.is_none(), "nested lend of the CPU record");
     let (loaded, deadline): (u64, u64);
@@ -468,25 +484,41 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
     let mut periods = unsafe { &mut *periods }.as_mut();
     // The thread of the root has the last slot, the control reserve, and those of its
     // children have the first ones.
-    let number = (thread + 1) % ENTRIES.len();
+    let number = (thread + 1) % CAPACITIES.threads as usize;
     let interrupt = exception == Some(Exception::Irq);
     let last = periods.as_mut().map_or([0; 2], |periods| {
         periods.enter(number, interrupt, cpu::virtual_counter(), deadline)
     });
-    let entries = ENTRIES[thread].fetch_add(svc, Ordering::Relaxed) + svc;
+    let seen = &raw mut SEEN;
+    // SAFETY: as for `PERIODS`.
+    let seen = unsafe { &mut *seen };
+    let own = seen[thread].filter(|own| own.0 == running);
+    let own = seen[thread].insert(own.unwrap_or((running, [0; 3])));
+    let [calls, all, last_one] = &mut own.1;
+    (*calls, *all) = (*calls + svc, *all + 1);
     // At an entry of a child this `state` adds the CPU to the root's address space, so it
     // runs only when asked.
-    let failed = u64::from(svc == 1 && asks && !state(kernel, process, ttbr0));
-    if exception == Some(Exception::Breakpoint) && esr & 0xffff == LAST_FAULT {
+    let failed = u64::from(svc == 1 && asked == STATE && !state(kernel, process, ttbr0));
+    let breakpoint = (exception == Some(Exception::Breakpoint)).then_some(esr & 0xffff);
+    let ends = root && breakpoint == Some(LAST_FAULT);
+    if ends {
         check_stack();
     }
-    // No pool has more than 256 slots, so each number fits its 16 bits.
-    let counts = (dispatch::counts(kernel).into_iter().rev()).fold(0, |all, n| all << 16 | n);
+    // The counts walk every capability, so they are taken only when asked too.
+    let counts = (svc == 1 && asked == COUNTS).then(|| dispatch::counts(kernel));
     let Some(current) = dispatch::running(kernel, cpu) else {
         return false;
     };
     if is_vm() && serve_memory(current.context, vector, esr, far) {
         return true;
+    }
+    let (own, bit) = ((*all, last_one), 1 << (thread % 64));
+    let faults = env!("CARGO_BIN_NAME") == "process-faults";
+    if faults && serve_faults(current.context, own, (bit, root), vector, esr, far) {
+        return true;
+    }
+    if breakpoint == Some(0) || root && !ends && cause.flatten().is_some() {
+        el0::report("program-fault", bit);
     }
     let x = &mut current.context.x;
     let mut bytes = [0; 16];
@@ -503,10 +535,15 @@ fn serve(kernel: &mut KernelRoot<'static>, cpu: &Cpu<'_>, vector: u64, esr: u64,
         }
         Some(Call::Other) => {
             let results = match (x[8], periods) {
-                (STATE, _) => [failed, entries],
-                (COUNTS, _) => [0, counts],
+                (STATE, _) => [failed, *calls],
+                (COUNTS, _) => {
+                    // At most 16384 capabilities and 256 objects of a kind fit their bits.
+                    let [a, b, c, d, pages, capabilities, asids] = counts.unwrap_or_default();
+                    x[2] = pages | capabilities << 32 | asids << 48;
+                    [0, a | b << 16 | c << 32 | d << 48]
+                }
                 (LAST, Some(_)) if x[0] == 0 => last,
-                (LAST, Some(_)) => [ENTRIES[x[0] as usize - 1].load(Ordering::Relaxed), 0],
+                (LAST, Some(_)) => [seen[x[0] as usize - 1].map_or(0, |of| of.1[0]), 0],
                 (WATCH, Some(periods)) => periods.watch(x[0] != 0, number),
                 _ => return false,
             };
@@ -560,6 +597,64 @@ fn serve_memory(context: &mut Context, vector: u64, esr: u64, far: u64) -> bool 
         _ => return false,
     };
     [x[0], x[1]] = results;
+    true
+}
+
+/// Serves what the image `process-faults` has beside the others, and writes the record of each
+/// user fault, which the core then gets. Of the thread it takes the numbers of its entries so
+/// far and at the end of its process, the bit of its slot and whether it is the root's.
+fn serve_faults(
+    context: &mut Context,
+    (all, last): (u64, &mut u64),
+    (bit, root): (u64, bool),
+    vector: u64,
+    esr: u64,
+    far: u64,
+) -> bool {
+    let faulting = &raw mut FAULTING;
+    // SAFETY: as in `serve_memory`.
+    let (step, late) = unsafe { &mut *faulting };
+    if *last != 0 {
+        *late |= bit;
+    }
+    let (exception, cause) = classify(vector, esr).unzip();
+    // The image does not see which thread a return is for, so the program asks before a call
+    // that blocks, when one other thread is ready. An interrupt comes before the step.
+    match *step {
+        Some(None) if exception == Some(Exception::Svc) => *step = Some(Some(entries::arm_step())),
+        Some(Some(controls)) if exception != Some(Exception::Irq) => {
+            entries::disarm_step(controls);
+            *step = None;
+            // The call of the root has not blocked, and it takes the step itself.
+            if root && esr >> 26 & 0x3f == 0x32 {
+                return true;
+            }
+        }
+        _ => {}
+    }
+    if cause.flatten().is_some() {
+        entries::record(vector, esr, context.elr, far);
+        *last = all;
+    }
+    let x = &mut context.x;
+    let Some(Call::Other) = el0::call(vector, esr, x, &mut [0; 16]) else {
+        return false;
+    };
+    match x[8] {
+        STEP => *step = Some(None),
+        SPOIL => (*last, context.sp) = (all, context.sp | 8),
+        WORD => [x[0], x[1]] = entries::sentinel(),
+        DEPTH => {
+            el0::report("ended-threads", *late);
+            check_stack();
+        }
+        // The exit that the core refuses does not end the process.
+        EXIT if x[0] >> 32 == 0 => {
+            *last = all;
+            return false;
+        }
+        _ => return false,
+    }
     true
 }
 

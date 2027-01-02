@@ -45,6 +45,9 @@ mod common;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 mod el0;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
+#[path = "el0/entries.rs"]
+mod entries;
+#[cfg(all(target_arch = "aarch64", target_os = "none"))]
 mod memory;
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
 mod spaces;
@@ -54,6 +57,7 @@ mod image {
     use core::arch::{asm, global_asm};
 
     use crate::el0::{self, Aligned, Boot, Call, EMPTY, Lower};
+    use crate::entries::{SENTINEL_VALUE, address, arm_step, disarm_step, record, sentinel, value};
     use crate::{common, spaces};
     use krepi_arch::exception::Frame;
     use krepi_arch::{cpu, timer};
@@ -82,8 +86,6 @@ mod image {
     const STEP_ROLE: u64 = 11;
     /// `DAIF` with every exception masked.
     const MASKED: u64 = 0x3c0;
-    /// The value of the kernel sentinel.
-    const SENTINEL_VALUE: u64 = 0x5345_4e54_494e_454c;
     /// The registers that the calls of the harness do not set to the
     /// pattern, as bits: `x7` to `x10` at `REGISTERS`, and up to `x13` at
     /// `SPIN` and `x14` at the timer interrupt in the spin.
@@ -128,10 +130,6 @@ mod image {
     /// The saved contexts of the two slots.
     static mut CONTEXTS: [Context; 2] = [EMPTY, EMPTY];
 
-    /// The kernel sentinel, which the lower kernel set maps for EL1 alone.
-    #[unsafe(export_name = "krepi_test_sentinel")]
-    static mut SENTINEL_WORD: u64 = SENTINEL_VALUE;
-
     /// The state of the image after its boot.
     static mut WORLD: Option<World> = None;
 
@@ -148,13 +146,6 @@ mod image {
     /// The saved context of `slot`.
     fn context(slot: usize) -> *mut Context {
         (&raw mut CONTEXTS).cast::<Context>().wrapping_add(slot)
-    }
-
-    /// The value of the kernel sentinel.
-    fn sentinel() -> u64 {
-        // SAFETY: the sentinel is a static of the image, which EL0 cannot
-        // write and the image does not.
-        unsafe { (&raw const SENTINEL_WORD).read_volatile() }
     }
 
     /// The value of the system register `DAIF` or `ISR_EL1`.
@@ -341,7 +332,7 @@ mod image {
                 Some(Call::Other) => self.operation(slot, x, vector, esr, far),
                 None => match classify(vector, esr) {
                     Some((Exception::Svc, None)) => {
-                        record(vector, esr, elr, far, None);
+                        record(vector, esr, elr, far);
                         self.hold(ENTRY_SITES, 1, elr == x[9]);
                         self.set(slot, NOT_A_CALL, x[1]);
                         self.resume(slot)
@@ -369,7 +360,7 @@ mod image {
                 RECORD => {
                     // SAFETY: as in `entry`.
                     let elr = unsafe { (*context(slot)).elr };
-                    record(vector, esr, elr, far, None);
+                    record(vector, esr, elr, far);
                     self.hold(ENTRY_SITES, 0, elr == x[9]);
                     self.set(slot, 0, x[1]);
                     self.resume(slot)
@@ -413,8 +404,7 @@ mod image {
                     self.switch(slot)
                 }
                 SENTINEL => {
-                    let address = (&raw const SENTINEL_WORD).addr() as u64;
-                    self.set(slot, address, x[1]);
+                    self.set(slot, sentinel()[0], x[1]);
                     self.resume(slot)
                 }
                 _ => self.fatal(vector, esr, far),
@@ -453,7 +443,7 @@ mod image {
                 let saved = context(0);
                 ((*saved).sp, (*saved).elr, (*saved).spsr)
             };
-            record(vector, esr, elr, far, None);
+            record(vector, esr, elr, far);
             let mut patterned = (0..31).filter(|n| SKIP[2] & 1 << n == 0);
             let general = patterned.all(|n| x[n as usize] == pattern(0, n));
             self.hold(ENTRY_SAVED, 2, general && x[7] == 1 && x[8] == SPIN);
@@ -481,15 +471,8 @@ mod image {
             // SAFETY: as in `entry`.
             let elr = unsafe { (*context(slot)).elr };
             let class = esr >> 26 & 0x3f;
-            let address = match cause {
-                Cause::DataTranslation
-                | Cause::DataPermission
-                | Cause::InstructionTranslation
-                | Cause::InstructionPermission => Some(far),
-                Cause::Alignment if class == 0x24 || class == 0x22 => Some(far),
-                _ => None,
-            };
-            record(vector, esr, elr, far, Some((cause, address)));
+            let address = address(cause, esr, far);
+            record(vector, esr, elr, far);
             let index = self.roles[slot] - FAULTING[0];
             // The process of the step executed no instruction, so its
             // return address is the entry of the program.
@@ -499,7 +482,7 @@ mod image {
             };
             let site = elr == expected && address.is_none_or(|address| address == x[10]);
             self.hold(ENTRY_SITES, 2 + index, site);
-            self.hold(SENTINEL_HELD, 0, sentinel() == SENTINEL_VALUE);
+            self.hold(SENTINEL_HELD, 0, sentinel()[1] == SENTINEL_VALUE);
             self.end(slot);
             self.set(0, value(cause) | class << 8, address.unwrap_or(0));
             self.states[0] = State::Ready;
@@ -568,7 +551,7 @@ mod image {
 
         /// Writes the checks of the image and ends the case.
         fn finish(&mut self) -> ! {
-            self.hold(SENTINEL_HELD, 1, sentinel() == SENTINEL_VALUE);
+            self.hold(SENTINEL_HELD, 1, sentinel()[1] == SENTINEL_VALUE);
             let preempted = self.interrupts == 1 && self.preempted.is_none();
             self.hold(PREEMPTION, 4, preempted);
             self.hold(FAULTS_ENDED, 3, self.next == FAULTING[1] + 1);
@@ -582,96 +565,6 @@ mod image {
         fn fatal(&mut self, vector: u64, esr: u64, far: u64) -> ! {
             // SAFETY: as in `entry`.
             unsafe { el0::fatal(context(self.current), vector, esr, far) }
-        }
-    }
-
-    /// Arms a software step of EL0 for the next return to EL0: unlocks the
-    /// OS Lock and sets `SS`, bit 0, of `MDSCR_EL1`. The value of
-    /// `MDSCR_EL1` before.
-    fn arm_step() -> u64 {
-        let controls: u64;
-        // SAFETY: with the OS Lock unlocked and `MDSCR_EL1.SS` set, a return
-        // to EL0 with `SPSR.SS` clear takes a software step exception to
-        // EL1 before the first instruction at EL0; `KDE` stays clear, so no
-        // debug exception is taken at EL1. `ISB` makes the writes take
-        // effect before the return. The asm touches no memory, the stack or
-        // the flags.
-        unsafe {
-            asm!(
-                "mrs {controls}, mdscr_el1",
-                "orr {armed}, {controls}, #1",
-                "msr oslar_el1, xzr",
-                "msr mdscr_el1, {armed}",
-                "isb",
-                controls = out(reg) controls,
-                armed = out(reg) _,
-                options(nomem, nostack, preserves_flags)
-            )
-        };
-        controls
-    }
-
-    /// Writes `controls`, the value before [`arm_step`], back into
-    /// `MDSCR_EL1`. The OS Lock stays unlocked, which, with `SS`, `MDE` and
-    /// `KDE` clear, enables no debug exception.
-    fn disarm_step(controls: u64) {
-        // SAFETY: the value is the one that the EL0 controls wrote, with no
-        // software step, breakpoint or watchpoint; `ISB` makes it take
-        // effect before the next return to EL0. The asm touches no memory,
-        // the stack or the flags.
-        unsafe {
-            asm!(
-                "msr mdscr_el1, {}",
-                "isb",
-                in(reg) controls,
-                options(nomem, nostack, preserves_flags)
-            )
-        };
-    }
-
-    /// Writes the record of an entry from EL0, with the cause and the
-    /// address of `fault`.
-    fn record(vector: u64, esr: u64, elr: u64, far: u64, fault: Option<(Cause, Option<u64>)>) {
-        let class = match classify(vector, esr) {
-            Some((Exception::Svc, _)) => "svc",
-            Some((Exception::DataAbort, _)) => "data-abort",
-            Some((Exception::InstructionAbort, _)) => "instruction-abort",
-            Some((Exception::PcAlignment, _)) => "pc-alignment",
-            Some((Exception::SpAlignment, _)) => "sp-alignment",
-            Some((Exception::TrappedAccess, _)) => "trapped-access",
-            Some((Exception::Breakpoint, _)) => "breakpoint",
-            Some((Exception::Unknown, _)) => "unknown",
-            Some((Exception::Other, _)) => "other",
-            Some((Exception::Irq, _)) => "irq",
-            None => "none",
-        };
-        uart::print(format_args!(
-            "CASXI_ENTRY vector={vector} ESR={esr:#018x} ELR={elr:#018x} FAR={far:#018x} \
-             class={class}"
-        ));
-        if let Some((cause, address)) = fault {
-            let ec = esr >> 26 & 0x3f;
-            uart::print(format_args!(" cause={} ec={ec:#04x}", value(cause)));
-            match address {
-                Some(address) => uart::print(format_args!(" address={address:#018x}")),
-                None => uart::print(format_args!(" address=none")),
-            }
-        }
-        uart::print(format_args!("\n"));
-    }
-
-    /// The value of a cause in the user-fault table of the contract.
-    fn value(cause: Cause) -> u64 {
-        match cause {
-            Cause::DataTranslation => 1,
-            Cause::DataPermission => 2,
-            Cause::InstructionTranslation => 3,
-            Cause::InstructionPermission => 4,
-            Cause::Alignment => 5,
-            Cause::Undefined => 6,
-            Cause::TrappedAccess => 7,
-            Cause::Breakpoint => 8,
-            Cause::Other => 9,
         }
     }
 

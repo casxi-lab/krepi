@@ -236,3 +236,11 @@ smoke = false
 slow = false
 runs = 1
 timeout = 13
+
+[[suite.case]]
+name = "process-faults"
+image = "process-faults"
+smoke = false
+slow = false
+runs = 1
+timeout = 13

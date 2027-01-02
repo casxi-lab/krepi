@@ -188,6 +188,10 @@ fn a_change_of_a_place_fails_at_its_line() {
             HELD: u64 = 0x8013 ~ HELD: u64 = 0x8012 ~ 0x8012 ~ 0x8013
             LAST: u64 = 0x8014 ~ LAST: u64 = 0x8015 ~ 0x8015 ~ 0x8014
             WATCH: u64 = 0x8015 ~ WATCH: u64 = 0x8014 ~ 0x8014 ~ 0x8015
+            STEP: u64 = 0x8016 ~ STEP: u64 = 0x8017 ~ 0x8017 ~ 0x8016
+            SPOIL: u64 = 0x8017 ~ SPOIL: u64 = 0x8016 ~ 0x8016 ~ 0x8017
+            WORD: u64 = 0x8018 ~ WORD: u64 = 0x8019 ~ 0x8019 ~ 0x8018
+            DEPTH: u64 = 0x8019 ~ DEPTH: u64 = 0x8018 ~ 0x8018 ~ 0x8019
             CHECK: u64 ~ CHECK: Word ~ Word ~ u64
             ",
         ),

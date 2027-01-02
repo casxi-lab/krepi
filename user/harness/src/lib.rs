@@ -12,7 +12,8 @@
 //! test images in `x8`, the interface of the testing conventions: [`check`],
 //! `0x8001`, gives the kernel a self-check, the mask of its failed checks in
 //! `x0` and its name in `x1` and `x2`, and [`finish`], `0x8002`, ends the
-//! case. A panic executes `BRK #0`, a user fault, which fails the case. The
+//! case. A panic executes `BRK #0`, a user fault, for which the image writes a
+//! failed self-check, so it fails the case for a child too, which ends alone. The
 //! programs of the images whose root the core dispatches, and those of their
 //! children, also make operations of the ABI, with the numbers and the statuses of
 //! `krepi-abi`. `creation-child` and `roles` are programs of children, in the bundles
@@ -95,7 +96,8 @@ pub const STATE: u64 = 0x800e;
 /// The diagnostic operation of the test images whose root the core dispatches
 /// that gives in `x1` the numbers of the allocated slots of the pools of
 /// processes, threads, endpoints and notifications, each in 16 bits, from bit 0
-/// on.
+/// on, and in `x2` those of the pages in use, in 32 bits, and of the capabilities and the
+/// ASIDs, in 16 bits each.
 pub const COUNTS: u64 = 0x800f;
 /// The diagnostic operation of the test image `vm` that lets the image take the next
 /// data or instruction fault of the program by the translation or by the access,
@@ -121,10 +123,35 @@ pub const LAST: u64 = 0x8014;
 /// of whole periods, anew for `x0` 1: it gives in `x0` 1 once every check holds or 10 s
 /// have passed, and in `x1` 1 once the caller has run beyond its budget in a period.
 pub const WATCH: u64 = 0x8015;
+/// In the image `process-faults`, has the next call, which blocks, arm a software step.
+pub const STEP: u64 = 0x8016;
+/// In that image, misaligns the saved stack pointer of the caller, which the kernel refuses.
+pub const SPOIL: u64 = 0x8017;
+/// In that image, gives the address and the value of a word that EL0 cannot write.
+pub const WORD: u64 = 0x8018;
+/// In that image, writes the self-checks `ended-threads` and `stack-depth`.
+pub const DEPTH: u64 = 0x8019;
 /// The role of the client in the program `roles`, a place in the table of entries.
 pub const CLIENT: u64 = 1;
 /// The role of the waiter.
 pub const WAITER: u64 = 2;
+/// The role that calls the root with the number of the call, over and over.
+pub const COUNTER: u64 = 3;
+/// The role that exits with the largest code, after the refusal of a larger one.
+pub const EXITING: u64 = 4;
+/// The role that makes the call [`SPOIL`].
+pub const SPOILED: u64 = 5;
+/// The role that exits at once, for a step before its first instruction.
+pub const STEPPED: u64 = 6;
+/// The role that kills the process of the capability in its slot 2.
+pub const KILLER: u64 = 7;
+/// The first of ten roles that are code at their entry in the table, each with a fault: a
+/// read below the stack; a jump to the stack, to [`UNMAPPED`] and to an address that is no
+/// multiple of 4; an undefined instruction; a read of `PMCCNTR_EL0`; `BRK #0x76`; `HVC #0`;
+/// `BRK #1`, that of an abort of a Rust program; and a write to the word of [`WORD`].
+pub const FAULTING: u64 = 8;
+/// The last page of the addresses of EL0, which nothing maps.
+pub const UNMAPPED: u64 = 0x7f_ffff_f000;
 /// The two words of a call, which the reply gives in the other order.
 pub const WORDS: [u64; 2] = [0x5741_4954, 0x4341_4c4c_0000_0001];
 /// Two bits of a notification.
@@ -385,6 +412,7 @@ mod bare {
     // reads as it is, then `root_main(registers, sp, nzcv)`, which does not
     // return. No instruction before the `MRS` changes the flags.
     // An entry of the table gives its role in place of that OR.
+    // From the role 8 on it is the code of the role, of 8 bytes, and of 16 for the last one.
     global_asm!(
         r#"
         .section .text.start, "ax"
@@ -393,10 +421,21 @@ mod bare {
     _start:
         b 1f
         nop
-        .irp role, 1, 2
+        .irp role, 1, 2, 3, 4, 5, 6, 7
         mov x0, #\role
         b 2f
         .endr
+        sub x10, sp, #4, lsl #12; ldr x0, [x10, #-8]
+        sub x10, sp, #16; br x10
+        mov x10, #{unmapped}; br x10
+        adr x10, . + 2; br x10
+        udf #0; nop
+        mrs x0, pmccntr_el0; nop
+        brk #0x76; nop
+        hvc #0; nop
+        brk #1; nop
+        mov x7, #{version}; mov x8, #{word}
+        svc #0; str xzr, [x0]
     1:
         .irp n, 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
         orr x30, x30, x\n
@@ -408,7 +447,8 @@ mod bare {
         bl root_main
         brk #1
         .size _start, . - _start
-        "#
+        "#,
+        unmapped = const super::UNMAPPED, version = const super::VERSION, word = const super::WORD
     );
 
     /// Gives the kernel the self-check `name` with the failed checks of
@@ -564,7 +604,7 @@ mod bare {
     /// The numbers of the allocated slots of the pools of processes, threads,
     /// endpoints and notifications.
     pub fn counts() -> [u64; 4] {
-        counts_of(call(COUNTS, 0, 0).1)
+        counts_of(operate(COUNTS, [0; 5])[1])
     }
 
     /// Whether the call that gave `results` passed with the handle in `x1`, and
@@ -743,7 +783,7 @@ mod bare {
     }
 
     /// Ends the program with a user fault, `BRK #2`, which no panic makes and for
-    /// which the core halts.
+    /// which the core halts when the program is the root.
     pub fn fault() -> ! {
         loop {
             // SAFETY: the breakpoint changes no memory; the kernel does not

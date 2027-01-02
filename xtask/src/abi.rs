@@ -551,7 +551,8 @@ fn versions(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
         follow(&[value(PROGRAMS, name)?], &value(IMAGES, name)?.0)?;
     }
     for name in [
-        "STATE", "COUNTS", "ARM", "FAULT", "HOLD", "HELD", "LAST", "WATCH",
+        "STATE", "COUNTS", "ARM", "FAULT", "HOLD", "HELD", "LAST", "WATCH", "STEP", "SPOIL",
+        "WORD", "DEPTH",
     ] {
         follow(&[value(PROGRAMS, name)?], &value(KERNEL_IMAGES, name)?.0)?;
     }
