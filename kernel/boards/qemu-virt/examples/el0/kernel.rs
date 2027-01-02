@@ -88,10 +88,11 @@ const DEPTH: u64 = 0x8019;
 const MARK: u64 = 0x801a;
 const SETTLED: u64 = 0x801b;
 
-/// The numbers of the operations `release`, `exit` and `kill` of the ABI.
+/// The numbers of the operations `release`, `exit`, `kill` and `query` of the ABI.
 const RELEASE: u64 = 0x54;
 const EXIT: u64 = 0x60;
 const KILL: u64 = 0x61;
+const QUERY: u64 = 0x62;
 
 /// The pattern in every byte of the page pool of the image `vm` before it is carved.
 const PATTERN: u8 = 0xa5;
@@ -198,8 +199,9 @@ impl Release {
 /// At the second entry the threads of a higher class are to have their turn before the next
 /// step: the image gives the core no step, and the thread makes the `SVC` again, until a timer
 /// interrupt of another thread and a new period have come. With `each` it does so before every
-/// step but the first, until the root has made a call. It holds the CPU up to the deadline of
-/// the dispatch each time, so that the return chooses a thread anew.
+/// step but the first, until the root has read both the state and the fault of a process. It
+/// holds the CPU up to the deadline of the dispatch each time, so that the return chooses a
+/// thread anew.
 struct Kill {
     /// The words, each with its thread slot, its address in the direct map and its value at the
     /// first step, or for `busy` at the second entry, 0 before that.
@@ -213,9 +215,10 @@ struct Kill {
     steps: u64,
     period: Option<u64>,
     killer: usize,
-    /// Whether since the last step another thread has entered by an interrupt, and the root
-    /// by a call.
-    turns: [bool; 2],
+    /// Whether since the last step another thread has entered by an interrupt, and the bits of
+    /// the selectors with which the root has made a `query`.
+    turned: bool,
+    queries: u64,
     /// The time of the last interrupt and the deadline for which the timer was set.
     interrupt: [u64; 2],
 }
@@ -230,7 +233,8 @@ impl Kill {
         steps: 0,
         period: None,
         killer: usize::MAX,
-        turns: [false; 2],
+        turned: false,
+        queries: 0,
         interrupt: [0; 2],
     };
 
@@ -257,12 +261,12 @@ impl Kill {
         }
         let open = match self.steps {
             0 => true,
-            _ if self.each => self.turns[1],
-            1 => *self.period.get_or_insert(period) != period && self.turns[0],
+            _ if self.each => self.queries == 3,
+            1 => *self.period.get_or_insert(period) != period && self.turned,
             _ => true,
         };
         if open {
-            (self.steps, self.turns) = (self.steps + 1, [false; 2]);
+            (self.steps, self.turned, self.queries) = (self.steps + 1, false, 0);
         }
         open
     }
@@ -812,10 +816,12 @@ fn serve_kills(
         }
         return !open;
     }
-    kill.turns[0] |= interrupt && thread != kill.killer;
-    kill.turns[1] |= call && root;
+    kill.turned |= interrupt && thread != kill.killer;
     if !call {
         return false;
+    }
+    if root && x[8] == QUERY {
+        kill.queries |= 1 << (x[1] & 1);
     }
     match x[8] {
         HOLD => {
