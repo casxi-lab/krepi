@@ -26,11 +26,10 @@ use std::mem::{replace, take};
 use std::vec::Vec;
 
 /// The runs, each with a seed of its own, and the turns of a run before its end.
-const SEEDS: u64 = 32;
+const SEEDS: u64 = 40;
 const TURNS: usize = 600;
 
-/// A deadline that does not pass, the ticks of a period, the classes with their caps, and the
-/// process slot of the root.
+/// No deadline, the ticks of a period, the classes with their caps, and the slot of the root.
 const NEVER: u64 = u64::MAX;
 const PERIOD: u64 = 100;
 const CLASSES: [Class; 3] = [Class::Control, Class::Interactive, Class::Background];
@@ -555,8 +554,7 @@ fn spends(amount: u64, (mut spent, stamp): (u64, u64), since: u64, now: u64) -> 
     (spent, now / PERIOD)
 }
 
-/// The process of the slot as the kernel holds it, but for the server of its call and for the
-/// capability of its wait.
+/// The process of the slot as the kernel holds it, without the server and the way of its wait.
 fn held(world: &World, slot: u32) -> Option<Process> {
     use QuotaItem::*;
     let (f, root) = (&*world.fixture, &world.fixture.root);
@@ -829,8 +827,9 @@ impl Run {
             assert_eq!(runs.flag, flag, "the reschedule flag");
         }
         let classes = ["control ready", "interactive ready", "background ready"];
-        for (_, class, _) in changes.joins.iter().filter(|join| join.2.is_some()) {
-            self.came(classes[*class]);
+        for (_, class, result) in changes.joins.iter().filter(|join| join.2.is_some()) {
+            let pause = *result == Some([CODES.revoked, 0]);
+            self.came(if pause { "a pause" } else { classes[*class] });
         }
         given
     }
@@ -1128,7 +1127,7 @@ impl Run {
             (process.wait, process.until) = (Wait::Sleep, until);
             return Some(());
         }
-        let until = [until, NEVER][(self.draw.below(3) > 0) as usize];
+        let until = [until, NEVER][(self.draw.below(4) > 0) as usize];
         let pools = [ENDPOINT, NOTIFICATION].map(|pool| self.model.usable(by, pool));
         let (mut places, model) = (pools.concat(), &self.model);
         let (own, loan) = (key(model.who(by).process), model.processes[&by].loan);
@@ -1200,10 +1199,8 @@ impl Run {
         let served = caller.filter(|_| answers).map(|_| reply);
         let place = first.or(served).or_else(|| self.draw.of(&places))?;
         let live = caller.filter(|_| place == reply);
-        let (number, code) = match live {
-            Some(_) if answers => (REPLY, CODES.success),
-            _ => (CLOSE, CODES.peer_closed),
-        };
+        let ends = [(CLOSE, CODES.peer_closed), (REPLY, CODES.success)];
+        let (number, code) = ends[(live.is_some() && answers) as usize];
         self.world.ok(who, number, &[self.handle(place), 0, 0]);
         self.model.deletes(place);
         if let Some(caller) = live {
@@ -1299,18 +1296,18 @@ impl Run {
     /// What the current thread does, if that is possible now: in the first part of each round of
     /// turns what makes the tree grow, and then what ends it, as at the end of the run.
     fn acts(&mut self, by: u32) -> Option<()> {
-        let grows = self.turns < TURNS && self.turns % 200 < 120;
-        let (least, draws) = if grows { (0, 29) } else { (24, 11) };
+        let grows = self.turns < TURNS && self.turns % 200 < 150;
+        let (least, draws) = if grows { (0, 32) } else { (27, 13) };
         match least + self.draw.below(draws) {
-            0..6 => self.spawn(by),
-            6..9 => self.create(by, ENDPOINT),
-            9..13 => self.create(by, NOTIFICATION),
-            13..16 => self.give(by),
-            16..24 => self.wait(by),
-            24..26 => self.watch(by),
-            26..28 => self.close(by),
-            28 => self.revoke(by),
-            29 if by != TOP => self.end(by),
+            0..7 => self.spawn(by),
+            7..10 => self.create(by, ENDPOINT),
+            10..14 => self.create(by, NOTIFICATION),
+            14..17 => self.give(by),
+            17..27 => self.wait(by),
+            27..29 => self.watch(by),
+            29 => self.close(by),
+            30..32 => self.revoke(by),
+            32..34 if by != TOP => self.end(by),
             _ => self.destroys(by),
         }
     }
@@ -1318,7 +1315,7 @@ impl Run {
     /// A turn: the time goes on, sometimes to the end of a period or to the tick before it, and
     /// the process that runs then acts once.
     fn turn(&mut self) {
-        let (draw, left) = (self.draw.below(64), PERIOD - self.world.now % PERIOD);
+        let (draw, left) = (self.draw.below(128), PERIOD - self.world.now % PERIOD);
         let ends = draw < 2 || self.dispatch.is_none();
         let ticks = if ends { left - draw % 2 } else { draw % 3 };
         if let Some(by) = self.enters(ticks) {
@@ -1339,7 +1336,7 @@ const CASES: &str = "phase 0, phase 0 of the caller, 1 the grants, 2 a drain, 2 
     one level down, two down, three down, an exit, a fault, a wait without a server, \
     a registration, a registration without room, a watch after the end, a reap, \
     a reap by another process, a reap before the death, control ready, interactive ready, \
-    background ready";
+    background ready, a pause";
 
 /// Each tree dies as the model says, and all that it had returns to the root.
 #[test]
