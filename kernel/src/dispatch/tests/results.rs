@@ -67,12 +67,13 @@ fn with(mut registers: Registers, results: [u64; 6]) -> Registers {
 /// the registers of `x1` to `x5` that it does not use, whatever they held, and
 /// changes no other field of the saved context. The root has staged a child. The
 /// commit of one, and the operations on private memory that give plans, have tests
-/// with their plans, and a call, its receive and its reply have one of their own.
+/// with their plans, a call, its receive and its reply have one of their own, and the end
+/// of a process has those of the module `lifecycle`.
 #[test]
 fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
     let mut bench = Bench::started();
     let segment = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
-    let calls: [(u64, &[u64], u64); 19] = [
+    let calls: [(u64, &[u64], u64); 22] = [
         (YIELD, &[], 0),
         (SLEEP, &[NOW], 0),
         (SLEEP, &[0], 0),
@@ -93,6 +94,9 @@ fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
         (WAIT_SET_WAIT, &[0], 2),
         (WAIT_SET_REMOVE, &[1], 0),
         (WAIT, &[handle(8), 0], 5),
+        (QUERY, &[handle(0), 0], 0),
+        (QUERY, &[handle(0), 1], 0),
+        (WATCH, &[handle(0), handle(8), 1], 0),
     ];
     for (number, arguments, result) in calls {
         bench.load(7, number, arguments);
@@ -121,7 +125,7 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         let [control, interactive, background] = amounts;
         [create, entry, class, control, interactive, background, x6]
     };
-    let calls: [(u16, u64, &[u64], u64); 46] = [
+    let calls: [(u16, u64, &[u64], u64); 55] = [
         (1, COPY, &[handle(0), 5], 5),
         (1 << 15, COPY, &[handle(0), 5], 5),
         (0, 0x0014, &[], 5),
@@ -176,6 +180,16 @@ fn a_refused_call_gets_its_status_and_changes_nothing_else() {
         (0, WAIT_SET_REMOVE, &[4], 3),
         (0, WAIT_SET_REMOVE, &[3], 7),
         (0, WAIT_SET_WAIT, &[NOW], 7),
+        // The same for each operation on processes.
+        (0, EXIT, &[0, 1], 3),
+        (0, EXIT, &[1 << 32], 3),
+        (0, KILL, &[handle(9), 1], 3),
+        (0, KILL, &[handle(9)], 2),
+        (0, QUERY, &[handle(9), 2], 3),
+        (0, QUERY, &[handle(9), 0], 2),
+        (0, REAP, &[handle(9), 1], 3),
+        (0, REAP, &[handle(0)], 1),
+        (0, WATCH, &[handle(9), handle(9), 0], 3),
     ];
     for (immediate, number, arguments, status) in calls {
         bench.load(7, number, arguments);

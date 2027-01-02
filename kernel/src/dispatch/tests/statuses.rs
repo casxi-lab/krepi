@@ -14,12 +14,15 @@ use crate::creation::CreationError;
 use crate::creation::tests::THREAD;
 use crate::ipc::IpcError;
 use crate::ledger::LedgerError;
+use crate::lifecycle::LifecycleError;
 use crate::loader;
 use crate::objects::{ObjectError, ObjectKind};
 use crate::page_tables::TableError;
 use crate::scheduler::SchedulerError;
 use crate::waits::WaitsError;
-use status::{Request, of_capabilities, of_creation, of_ipc, of_scheduler, of_vm, of_waits};
+use status::{
+    Request, of_capabilities, of_creation, of_ipc, of_lifecycle, of_scheduler, of_vm, of_waits,
+};
 
 /// The values are those of the inventory, from 0 to 15 without 12.
 #[test]
@@ -380,6 +383,35 @@ fn an_error_of_creation_or_of_the_address_space_has_its_status() {
     check(&[of_segment], rows);
 }
 
+/// The errors of `lifecycle`, among them those that no program meets.
+#[test]
+fn an_error_of_lifecycle_has_its_status() {
+    use LifecycleError as E;
+    let rows: Rows<'_, E> = &[
+        (
+            Status::InvalidArgument,
+            &[E::InvalidExitCode, E::InvalidSelector, E::InvalidBits],
+        ),
+        (
+            Status::InvalidHandle,
+            &[E::InvalidHandle, E::NoCapability, E::StaleHandle],
+        ),
+        (Status::WrongType, &[E::WrongType]),
+        (Status::ObjectGone, &[E::StaleReference]),
+        (
+            Status::PermissionDenied,
+            &[E::PermissionDenied, E::NotOwner],
+        ),
+        (Status::Revoked, &[E::RevocationPending]),
+        (
+            Status::InvalidState,
+            &[E::WrongPool, E::TransferPending, E::InvalidState],
+        ),
+        (Status::NoCapacity, &[E::WatchCapacity, E::InjectedFault]),
+    ];
+    check(&[of_lifecycle], rows);
+}
+
 /// The errors of `loader` in a request for a segment and in one for a commit.
 /// They differ for `Capacity` alone: a full plan is the quota of the caller,
 /// and a plan without a segment the state of its creation. `Overflow` is of an
@@ -418,9 +450,10 @@ fn an_error_of_loader_has_the_status_of_its_request() {
 
 /// Every operation that names a capability under revocation, the target or the one
 /// below it, gives `REVOKED` and changes nothing: each on capabilities, each that
-/// creates and takes a handle, and each on messages and waits. Only the `revoke` of the
-/// target goes on. The thread of the root, whose revocations stand after their first
-/// call, makes the calls in the place of another holder.
+/// creates and takes a handle, each on processes that takes one, and each on messages and
+/// waits. Only the `revoke` of the target goes on. The thread of the root, whose
+/// revocations stand after their first call, makes the calls in the place of another
+/// holder.
 #[test]
 fn a_capability_under_revocation_is_revoked_for_every_operation() {
     let (mut bench, [server]) = Bench::parties();
@@ -446,6 +479,10 @@ fn a_capability_under_revocation_is_revoked_for_every_operation() {
             (SPAWN_BEGIN, &BEGIN[1..]),
             (SPAWN_GRANT, &[1, 2]),
             (SPAWN_COMMIT, &COMMIT[1..]),
+            (KILL, &[]),
+            (QUERY, &[0]),
+            (REAP, &[]),
+            (WATCH, &[handle(4), 1]),
         ] {
             bench.refuses(7, number, &[&[named], others].concat(), 15);
         }

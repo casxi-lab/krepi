@@ -410,10 +410,15 @@ impl World {
 
     /// Makes the system call of the current thread, that of the slot.
     pub(super) fn svc(&mut self, slot: u32, number: u64, arguments: &[u64]) -> Option<u32> {
+        self.load(slot, number, arguments);
+        self.enter(SVC)
+    }
+
+    /// Writes the registers of that call.
+    pub(super) fn load(&mut self, slot: u32, number: u64, arguments: &[u64]) {
         let x = &mut self.context(slot).x;
         x[..9].copy_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1, number]);
         x[..arguments.len()].copy_from_slice(arguments);
-        self.enter(SVC)
     }
 
     /// Lets each thread yield, which writes its registers, until that of the process runs.

@@ -1,6 +1,6 @@
-//! The halts of a transition: the events that give one until a transition can
-//! end a process, and the broken premises of the core, which these tests make
-//! by changing the state of the kernel as no entry does.
+//! The halts of a transition: the events that end the root, which end another process
+//! alone, and the broken premises of the core, which these tests make by changing the
+//! state of the kernel as no entry does.
 //!
 //! Feature: krepi.kernel.dispatch
 
@@ -14,6 +14,7 @@ use crate::address_space::TablePool;
 use crate::creation::tests::{ROOT, SEGMENTS, THREAD};
 use crate::creation::{CreationError, Step};
 use crate::ledger::Class;
+use crate::lifecycle::{self, LifecycleError};
 use crate::objects::ObjectKind;
 use crate::vm;
 use crate::waits::{self, Party, WaitReturn};
@@ -54,14 +55,51 @@ fn halts_in(bench: &mut Bench, name: &str, enters: impl FnOnce(&mut Bench) -> Gi
     assert!(bench.records() == records, "{name}");
 }
 
+/// Two children of the root, whose threads have the slots 0 and 1, with a capability of the
+/// root to the first in its slot 9.
+fn children() -> Bench {
+    let (mut bench, [_, _]) = Bench::parties();
+    let first = bench.fixture.root.slots.processes[0].expect("a child");
+    bench.install(9, ObjectKind::Process, first);
+    bench
+}
+
+/// Checks that the first of these has faulted with the cause, where `given` is the return of
+/// the second, which has the 2 ticks of its period.
+fn faulted(mut bench: Bench, given: Given, cause: u64) {
+    assert_eq!(given, Given::Returns(1, NOW + 2));
+    bench.makes(1, YIELD, &[], 7);
+    for (selector, expected) in [(0, [0, 1, 3]), (1, [0, cause, (cause != 9) as u64])] {
+        let results = bench.makes(7, QUERY, &[handle(9), selector], 7);
+        assert_eq!(results[..2], expected[..2], "{cause}");
+    }
+}
+
 /// Every class of a user fault, each by an `EC` of the architecture: a data and
 /// an instruction abort, a misaligned PC and SP, a trapped access, a trapped
-/// wait, a breakpoint, an unknown reason and another class.
+/// wait, a breakpoint, an unknown reason and another class. Of the root each halts;
+/// of a child each ends the child alone, with the cause of its class, and another
+/// thread runs.
 #[test]
-fn a_user_fault_halts() {
+fn a_user_fault_halts_for_the_root_and_ends_a_child() {
     let mut bench = Bench::started();
-    for class in [0x24, 0x20, 0x22, 0x26, 0x18, 0x01, 0x3c, 0x00, 0x2c] {
-        halts(&mut bench, synchronous(class, 4), NOW, "a user fault");
+    for (class, cause) in [
+        (0x24, 1),
+        (0x20, 3),
+        (0x22, 5),
+        (0x26, 5),
+        (0x18, 7),
+        (0x01, 7),
+        (0x3c, 8),
+        (0x00, 6),
+        (0x2c, 9),
+    ] {
+        let fault = synchronous(class, 4);
+        halts(&mut bench, fault, NOW, "a user fault");
+        let mut bench = children();
+        bench.makes(7, YIELD, &[], 0);
+        let given = bench.enter(fault, NOW);
+        faulted(bench, given, cause);
     }
 }
 
@@ -91,10 +129,11 @@ fn an_exception_without_a_dispatch_halts() {
 }
 
 /// A saved context that `validate` refuses: a program counter or a stack pointer
-/// outside the window, or a processor state of EL1. After a call the operation
-/// has taken effect, and no result is written.
+/// outside the window, or a processor state of EL1. That of the root halts: after a call
+/// the operation has taken effect, and no result is written. That of a child ends the
+/// child, and the return starts again with another thread.
 #[test]
-fn a_refused_context_halts() {
+fn a_refused_context_halts_for_the_root_and_ends_a_child() {
     let changes: [fn(&mut Context); 3] = [
         |context| context.elr = 0x1000,
         |context| context.sp = 0x1000,
@@ -110,6 +149,10 @@ fn a_refused_context_halts() {
         assert_eq!(bench.enter(svc(0), NOW), Given::Halts);
         assert_eq!(bench.fixture.state().contexts, before);
         assert!(bench.fixture.root.objects.entries() != capabilities);
+        let mut bench = children();
+        change(bench.context(0));
+        let given = bench.call(7, YIELD, &[], NOW);
+        faulted(bench, given, 9);
     }
 }
 
@@ -313,24 +356,33 @@ fn a_map_that_fails_halts_and_writes_no_result() {
     }
 }
 
-/// The two steps that no commit gives without a broken premise: a failure after the
-/// first write-back, which is no status of the call, and the end of the boot of a root.
+/// The steps that no operation gives without a broken premise: of a commit a failure after
+/// the first write-back, which is no status of the call, and the end of the boot of a root;
+/// and of the end of a process such a failure, and the end of the calling thread while that
+/// keeps its dispatch. The end of the root halts too.
 #[test]
 fn a_failed_step_and_the_end_of_a_boot_halt() {
     let mut bench = Bench::started();
+    let (thread, process) = (THREAD, ROOT);
+    let (bounds, caller) = (window().expect("the window"), Party { thread, process });
     let failed = Step::Failed(CreationError::InvalidState);
     for step in [failed, Step::Complete] {
         halts_in(&mut bench, "a step", |bench| {
             bench.on(|root, cpu| {
-                let (places, bounds) = (places(root), window().expect("the window"));
-                let caller = Party {
-                    thread: THREAD,
-                    process: ROOT,
-                };
-                given(
-                    entry::stepped(root, cpu, &bounds, caller, step, NOW),
-                    &places,
-                )
+                let places = places(root);
+                let step = entry::stepped(root, cpu, &bounds, caller, step, NOW);
+                given(step, &places)
+            })
+        });
+    }
+    use lifecycle::Step as End;
+    let failed = End::Failed(LifecycleError::InvalidState);
+    for step in [failed, End::NoReturn, End::Halt] {
+        halts_in(&mut bench, "a step of an end", |bench| {
+            bench.on(|root, cpu| {
+                let places = places(root);
+                let step = entry::process_stepped(root, cpu, &bounds, caller, ROOT, step, NOW);
+                given(step, &places)
             })
         });
     }
