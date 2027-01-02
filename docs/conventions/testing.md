@@ -1615,7 +1615,7 @@ second, until it is 0. The image also holds up the second step: the ender makes 
 `SVC` again until a timer interrupt of another thread, such as a child that spins
 all the time, and a new period have come. The ender is of the lowest class, so a
 target that still could run would run first in that period. For `kept` it holds up
-each step after the first until the root has made a call.
+each step after the first until the root has read both the state and the fault.
 
 For `expiry` every process slot is in use, and the sleeps of 62 children and of the
 root end at one deadline, by one transition. The image then writes the record

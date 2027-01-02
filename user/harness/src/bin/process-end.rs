@@ -490,7 +490,9 @@ mod root {
                 ask(SLEEP, at, 0);
                 let now = counter().0;
                 let began = ask(HELD, at, 0)[5];
-                if self.gather([YIELD, 0], [YIELD, 0], at - lead) && began != 0 {
+                // Each sleeps until all have called, so that none calls again before another.
+                let rest = [SLEEP, later(20)];
+                if self.gather(rest, rest, at - lead) && began != 0 {
                     return now - began;
                 }
             }
