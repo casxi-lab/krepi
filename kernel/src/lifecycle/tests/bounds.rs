@@ -188,9 +188,9 @@ fn each_write_set_has_at_most_the_items_of_the_contract() {
             objects, calls, ledger, queues, buffer, copies, waits, process, endpoint, now,
         );
         let own = WriteKey::Slot(Pool::Process, process.slot);
-        drain.map(|_| buffer.stage(objects, own).expect("the slot of the server"))
+        drain.map(|_| buffer.record(own).is_some())
     });
-    assert!(drain.is_ok());
+    assert_eq!(drain, Ok(true));
     assert_eq!([count, torn(&mut world, server, 0)], [15, 23]);
 }
 
@@ -208,9 +208,9 @@ fn a_reap_and_each_phase_have_at_most_the_items_of_the_contract() {
             let reaping = reaping::parties(objects, root.slots, child.process, o.process)?;
             let next = WriteKey::Slot(Pool::Process, children[requeues as usize + 1].process.slot);
             reaping::stage_reap(objects, ledger, queues, buffer, reaping, requeues, now)
-                .map(|()| buffer.stage(objects, next).expect("the next sibling"))
+                .map(|()| buffer.record(next).is_some())
         });
-        assert_eq!(reap, (Ok(()), items));
+        assert_eq!(reap, (Ok(true), items));
     }
     // The steps are those of another process, whose slot is not 0.
     let o = world.spawn(root, 4, [0, 0, 0, 1, 0, 2, 0]);

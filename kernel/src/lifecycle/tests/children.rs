@@ -142,13 +142,13 @@ fn ex9_a_tree_is_destroyed_children_first_in_the_order_of_their_creation() {
     assert_eq!(held(&world), held(&other));
 
     let (mut world, q, six) = tree();
-    world.now = 200;
+    world.now = 300;
     let [ended, reaped] = orders(&mut world, q, six, C);
     assert_eq!((ended, reaped), ([C, F, G].into(), [F, G].into()));
     let (alive, dead, exited) = (Some([0; 3]), Some([2, 2, 0]), Some([1, 1, 5]));
     let expected = [alive, dead, exited, alive, None, None];
     assert_eq!(queried(&mut world, q), expected);
-    assert_eq!(world.fixture.ledger.account(six[C].thread).spent.1, 2);
+    assert_eq!(world.fixture.ledger.account(six[C].thread).spent.1, 3);
     assert_eq!(world.reap(six[T], handle(2)), Ok(()));
     assert_eq!(world.chain(3), [0, 6]);
 }
