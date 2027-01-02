@@ -492,7 +492,8 @@ qualification cases that record the outcome of the shape in
    of a pool, the descent, the calls of `waits::drain` and the registrations
    are loops with a counter, each in a helper function with one loop, not
    iterator adapters or `for` loops (R2, `index-loop`, `single-loop`), bounded
-   by the thread capacity, `SCAN_BATCH`, the process capacity and `WATCH_SLOTS`
+   by the thread capacity, `SCAN_BATCH`, the process capacity, the thread
+   capacity plus one and `WATCH_SLOTS`, in this order
    ([rule 4](../../../conventions/provable-subset.md#4-bounded-work-per-entry)).
    The descent carries the number of the slot and a count of the processes
    passed, so that it ends without the premise that the chains do not turn back

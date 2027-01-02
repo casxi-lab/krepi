@@ -316,8 +316,9 @@ New in krepi, and not taken from the CAS project:
   after `flags_with_lent_table`: `match_on_two_integers` and
   `constant_from_const_fn`; `field_named_as_module` and those of the vm module,
   `shift_by_element`, `write_by_link`, `last_kept_option`, `kept_on_error` and
-  `overwrite_in_arm`, follow them, and then `borrow_lent_through_borrow` and
-  `borrow_lent_by_value`. Each defines the types it uses.
+  `overwrite_in_arm`, follow them, and then `borrow_lent_through_borrow`,
+  `borrow_lent_by_value` and, of the module lifecycle, `phase_of_many_parts` and
+  `borrower_lent_in_field`. Each defines the types it uses.
 
 ### The cases
 
@@ -360,8 +361,8 @@ of its own:
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
 The other new cases record shapes of the device-tree, page-table,
-object-table, context, budget-ledger, capabilities, waits, IPC and vm modules,
-of the kernel root with the creation module and of the dispatch table, and
+object-table, context, budget-ledger, capabilities, waits, IPC, vm and lifecycle
+modules, of the kernel root with the creation module, of the dispatch table, and
 constructs that the tools reject in them, and `enum-in-two-parts` two
 extractions of one enumeration; `r8-variant-named-bool`,
 `r8-variant-named-result` and `r9-lean-keyword-binding` record items of the

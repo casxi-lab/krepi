@@ -2,10 +2,10 @@
 //!
 //! Feature: krepi.kernel.process-lifecycle
 
-use super::memory::until;
 use super::reaping::owner_of;
 use super::*;
 use crate::lifecycle::{drains, leaving, reaping, table, transaction};
+use crate::objects::WriteKey;
 use crate::waits::{self, DrainTarget};
 use std::ops::Range;
 use std::vec::Vec;
@@ -184,9 +184,11 @@ fn each_write_set_has_at_most_the_items_of_the_contract() {
         let (root, ledger, queues) = (&mut f.root, &mut f.ledger, &mut f.queues);
         let (objects, calls, buffer) = (&mut root.objects, &root.calls, &mut f.buffers.buffer);
         let (copies, waits) = (&mut *f.copies, &mut *f.waits);
-        drains::stage_drain(
+        let drain = drains::stage_drain(
             objects, calls, ledger, queues, buffer, copies, waits, process, endpoint, now,
-        )
+        );
+        let own = WriteKey::Slot(Pool::Process, process.slot);
+        drain.map(|_| buffer.stage(objects, own).expect("the slot of the server"))
     });
     assert!(drain.is_ok());
     assert_eq!([count, torn(&mut world, server, 0)], [15, 23]);
@@ -204,30 +206,37 @@ fn a_reap_and_each_phase_have_at_most_the_items_of_the_contract() {
             let (root, ledger, queues) = (&mut f.root, &mut f.ledger, &mut f.queues);
             let (objects, buffer) = (&mut root.objects, &mut f.buffers.buffer);
             let reaping = reaping::parties(objects, root.slots, child.process, o.process)?;
+            let next = WriteKey::Slot(Pool::Process, children[requeues as usize + 1].process.slot);
             reaping::stage_reap(objects, ledger, queues, buffer, reaping, requeues, now)
+                .map(|()| buffer.stage(objects, next).expect("the next sibling"))
         });
         assert_eq!(reap, (Ok(()), items));
     }
+    // The steps are those of another process, whose slot is not 0.
+    let o = world.spawn(root, 4, [0, 0, 0, 1, 0, 2, 0]);
+    let own = WriteKey::Slot(Pool::Process, o.process.slot);
     let start = world.ok(o, RESERVE, &[0, 1]);
     world.ok(o, COMMIT_PAGES, &[start, 1]);
     world.run(root);
-    until(&mut world, (root, handle(2)), [o; 2], Phase::Devices);
-    let mut rooms = Vec::new();
+    let mut tries = Vec::new();
     while world.phase(o.process) != Phase::Children {
         let table = matches!(world.phase(o.process), Phase::Table(_));
-        let mut passes = |room: &usize| {
-            world.fixture.fill(None, *room);
-            let given = world.kill(root, handle(2));
+        // Each room comes alone and then beside the slot of the process.
+        let mut passes = |n: &usize| {
+            world.fixture.fill((n % 2 == 1).then_some(own), n / 2);
+            let given = world.kill(root, handle(4));
             !matches!(given, Err(_) | Ok(Step::Failed(_)))
         };
-        let room = (0..64).find(&mut passes).expect("a step");
-        rooms.extend((!table).then_some(room));
+        let first = (0..128).find(&mut passes).expect("a step");
+        tries.extend((!table).then_some(first));
         while let Some(plan) = world.held {
             world.execute();
-            let room = if let Step::Zero(_) = plan { 2 } else { 1 };
-            world.fixture.fill(None, room);
+            let room = matches!(plan, Step::Zero(_)) as usize;
+            world.fixture.fill(Some(own), room);
             assert_eq!(world.acknowledge(o.process), Ok(Step::Again));
         }
     }
-    assert_eq!(rooms, [1, 1, 1, 1, 1, 1, 1, 2, 1]);
+    // The slot of the process alone, but in 6c the VM head alone and then both. The stages of
+    // the scheduler in phase 0 come with no check.
+    assert_eq!(tries, [1, 1, 1, 1, 1, 1, 1, 2, 3, 1]);
 }

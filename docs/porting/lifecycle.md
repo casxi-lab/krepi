@@ -64,11 +64,17 @@ The tests named here are in the files of `kernel/src/lifecycle/tests`.
   (`ex5_an_exit_ends_the_current_thread_and_charges_its_dispatch`).
 - The end of the root halts the system
   (`the_end_of_the_root_halts_and_writes_nothing`).
+- A wait that a kill ends gives its thread no result, where it ended as
+  `Terminated` (`a_thread_is_taken_out_of_each_of_its_states`).
+- A watch needs `OBSERVE` on its process, where it needed every right, and
+  `SIGNAL` on the notification (`each_error_of_a_lookup_refuses_the_call`).
 
 ## Hardware evidence to re-obtain
 
-An exit, a fault, a kill and a reap at EL0 on QEMU virt and on the Raspberry
-Pi 5 (planned): no system call reaches these entries yet.
+An exit, a fault, a kill and a reap at EL0 on QEMU virt and on the 8 GB
+Raspberry Pi 5 (planned): no system call and no fault reaches these entries yet.
+On QEMU virt every process that the core creates stays alive, and the board
+boots no root yet, which it needs first.
 
 ## Not carried over
 

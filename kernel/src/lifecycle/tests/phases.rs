@@ -4,6 +4,7 @@
 //! Feature: krepi.kernel.process-lifecycle
 
 use super::*;
+use crate::ledger::Class;
 use crate::objects::Pool;
 use Phase::{Asid, Bindings, Children, Devices, Endpoints, Frames, Notifications, Table, Tables};
 use std::vec::Vec;
@@ -335,5 +336,48 @@ fn a_step_of_the_teardown_ends_the_calls_of_its_reply_capabilities() {
         assert_eq!(usage(&world, q), [1, 0]);
         step(&mut world, p, Table(12), &[]);
         assert_eq!(usage(&world, q), [0, 0]);
+    }
+}
+
+/// A step readies the thread whose wait it ends at the time of its call: in phase 2 at the end of
+/// a call and of the wait of a bound thread, in phase 3 of a call, in phase 4 of a wait, and in
+/// phase 5 of a pause and of the call of a live reply, at each place of a step. A waits and has the
+/// class control, whose ticks up to 300 the root has used; S runs and has the class interactive.
+/// So the reschedule flag stays clear at 299 and is set at 300. The test writes the phase of P.
+#[test]
+fn a_step_readies_a_thread_at_the_time_of_its_call() {
+    let first = [Endpoints(0), Endpoints(0), Bindings(0), Notifications(0)];
+    let phases = [&first[..], &[8, 4, 3, 2, 1].map(Table)].concat();
+    for (now, flag) in [(299, false), (300, true)] {
+        for (case, phase) in phases.iter().enumerate() {
+            let (mut world, p, [a]) = with_p(8, [1, 1]);
+            let root = world.root;
+            let s = world.spawn(root, 6, [0, 0, 0, 0, 0, 0, 9]);
+            let (owner, bound) = [(p, p), (p, a), (root, p), (p, p)][case.min(3)];
+            endpoint(&mut world, owner, 8, bound);
+            world.notification(p, 9);
+            if [1, 3, 4].contains(&case) {
+                world.give([p, a], handle(if case == 1 { 8 } else { 9 }), 2, 20);
+                world.ok(a, WAIT_SET_ADD, &[0, handle(20)]);
+                world.starts(a, WAIT_SET_WAIT, &[NEVER]);
+            } else {
+                calls(&mut world, owner, 8, a);
+            }
+            match case {
+                4 => world.starts(p, REVOKE, &[handle(9)]),
+                5.. => _ = world.ok(p, RECEIVE, &[handle(8), NEVER, 4, 21]),
+                _ => {}
+            }
+            world.run(root);
+            assert_eq!(world.kill(root, handle(4)), Ok(Step::Again));
+            world.now += 20;
+            world.run(s);
+            let records = &mut world.fixture.root.slots.records;
+            records::set_phase(records, p.process.slot, *phase);
+            world.now = now;
+            assert_eq!(world.destroy(p.process), Ok(Step::Again));
+            let (ready, set) = world.fixture.queues.ready(Class::Control);
+            assert_eq!((ready.last(), set), (Some(&a.thread.slot), flag), "{case}");
+        }
     }
 }

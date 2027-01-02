@@ -142,11 +142,13 @@ fn ex9_a_tree_is_destroyed_children_first_in_the_order_of_their_creation() {
     assert_eq!(held(&world), held(&other));
 
     let (mut world, q, six) = tree();
+    world.now = 200;
     let [ended, reaped] = orders(&mut world, q, six, C);
     assert_eq!((ended, reaped), ([C, F, G].into(), [F, G].into()));
     let (alive, dead, exited) = (Some([0; 3]), Some([2, 2, 0]), Some([1, 1, 5]));
     let expected = [alive, dead, exited, alive, None, None];
     assert_eq!(queried(&mut world, q), expected);
+    assert_eq!(world.fixture.ledger.account(six[C].thread).spent.1, 2);
     assert_eq!(world.reap(six[T], handle(2)), Ok(()));
     assert_eq!(world.chain(3), [0, 6]);
 }
@@ -160,6 +162,7 @@ fn a_caller_below_its_target_ends_without_a_result() {
     let (root, g, t) = (world.root, six[G], six[T].process);
     let control = world.give([root, g], handle(8), 2, 2);
     world.run(g);
+    world.now += 3;
     let mut ended = |_: &u32| {
         let given = world.step(g, control, t);
         assert!([Step::Again, Step::NoReturn].contains(&given), "{given:?}");
@@ -167,6 +170,7 @@ fn a_caller_below_its_target_ends_without_a_result() {
     };
     (0..200).find(&mut ended).expect("a step that reaches G");
     assert!(scheduler::running(&world.fixture.queues).is_none());
+    assert_eq!(world.fixture.ledger.account(g.thread).cpu, 3);
     let (dying, alive) = (Some([1, 2, 0]), Some([0; 3]));
     let expected = [dying, dying, Some([1, 1, 5]), alive, None, dying];
     assert_eq!(queried(&mut world, q), expected);

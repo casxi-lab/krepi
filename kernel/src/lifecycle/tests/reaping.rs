@@ -72,10 +72,11 @@ fn ex10_a_reap_returns_the_five_limits_the_holdings_and_the_two_slots() {
 /// dispatch is charged before: of the 50 ticks up to 300 O owes 42 beyond its 8, and with the
 /// next 3 it has spent 45 of the new period. With the 2 ticks back first it would be 43. The
 /// dispatch goes on, and the next return chooses again. On the context that the root has lent
-/// O with its call, the reap charges neither of them.
+/// O with its call, the reap charges neither of them, but the account of O gets its period.
 #[test]
 fn a_reap_charges_the_dispatch_before_the_holdings_return() {
-    for (lent, spent, cpu) in [(false, 45, 53), (true, 0, 0)] {
+    for (lent, now) in [(false, 303), (true, 303), (true, 299)] {
+        let (spent, cpu) = if lent { (0, 0) } else { (45, 53) };
         let (mut world, o, _) = owner_of([4], true);
         let root = world.root;
         if lent {
@@ -93,8 +94,8 @@ fn a_reap_charges_the_dispatch_before_the_holdings_return() {
         };
         let mut expected = charged(&world);
         assert_eq!(expected.0[0].2.is_some(), lent);
-        (expected.0[0].0, expected.0[0].1, expected.2) = ((spent, 3), cpu, !lent);
-        world.now = 303;
+        (expected.0[0].0, expected.0[0].1, expected.2) = ((spent, now / 100), cpu, !lent);
+        world.now = now;
         assert_eq!(world.reap(o, handle(4)), Ok(()));
         assert_eq!(charged(&world), expected);
     }
