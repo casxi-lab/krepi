@@ -221,7 +221,7 @@ pub const RUNS: usize = 3;
 /// times the longest time from the start of QEMU to the last byte of a
 /// transcript. The other is for an image that ends its work at a limit of
 /// its own or its program's: the sum of that limit, the longest time to its start record
-/// and 2 s. On the runner of CI these times are 1.1 s and 0.03 s, rounded up, so
+/// and 2 s. On the runner of CI these times are 5.3 s and 0.1 s, rounded up, so
 /// `budget-schedule`, with its limit of 10 s, decides the value. A case or
 /// an image that raises a bound above the window needs a longer one.
 pub const RUN_WINDOW: f64 = 13.0;
