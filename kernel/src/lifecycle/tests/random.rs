@@ -9,7 +9,8 @@
 //! core, and it reads from the kernel which thread runs, a new process and the slot of a new
 //! object. It has no wait set, no capability that moves with a call, no right that a holder lacks,
 //! no cycle of calls, no loan beyond the limit, no device grant, no region and no translation
-//! table. The links of the callers at an endpoint and of the deadlines are not compared.
+//! table. The links of the callers at an endpoint and of the deadlines are not compared, and
+//! neither are the keys of the links in the ready queues, which a test of the scheduler has.
 
 use super::LifecycleError as E;
 use super::bounds::{Set, staged};
@@ -807,8 +808,9 @@ impl Run {
                 spent[place] = spends(amount, spent[place], [now, since][charges], now);
             }
         }
+        // The record of a slot without a thread is clear.
         for slot in (0..12).filter(|slot| !model.processes.contains_key(slot)) {
-            spent[slot as usize] = after.spent[slot as usize];
+            spent[slot as usize] = (0, 0);
         }
         assert_eq!(after.spent, spent, "the accounts");
         // The flag says that the current thread was charged or that a thread with credit in a
@@ -840,15 +842,19 @@ impl Run {
         let (world, model) = (&mut self.world, &self.model);
         let (changes, object) = (&model.changes, object.map(named));
         let own = WriteKey::Slot(Pool::Process, work.process.slot);
-        let (mut held, mut sets) = (std::vec![own], Vec::new());
-        // Of the waits on a notification only the end of the first one before the step is staged.
-        if what == "4 a release" || !changes.signals.is_empty() {
-            let first = |signal: &(Key, u64)| model.things[&signal.0].queue.front();
-            let firsts = changes.signals.iter().filter_map(first);
-            let threads = changes.joins.iter().map(|join| &join.0).chain(firsts);
-            held.extend(threads.map(|slot| WriteKey::Slot(Pool::Thread, slot + 1)));
-        }
+        // Before the step only the end of the first wait on a notification can be staged. So the
+        // keys of the later ones are given: at a release, and at the signal of a notification on
+        // which the process that leaves is the first to wait.
+        let (mut held, mut sets) = (Vec::new(), Vec::new());
         let signals = changes.signals.iter();
+        let signalled = signals.clone().map(|signal| named(signal.0));
+        for on in signalled.chain(object.filter(|_| what == "4 a release")) {
+            let queue = &world.notified(on).1[0];
+            if what == "4 a release" || queue.first() == Some(&work.thread.slot) {
+                let later = queue.iter().skip(1);
+                held.extend(later.map(|slot| WriteKey::Slot(Pool::Thread, *slot)));
+            }
+        }
         sets.extend(signals.map(|(key, bits)| ("a signal", 13, Set::Signal(named(*key), *bits))));
         let owner = changes.repaid.map(|(owner, _)| model.who(owner));
         let set = match (what, object, world.phase(work.process), owner) {
@@ -867,6 +873,8 @@ impl Run {
             (.., Some(owner)) => Some((7, Set::Reap(work, owner, false))),
             _ => None,
         };
+        // Another step writes the slot of its process alone, whose key the tests of `bounds` check.
+        held.extend((set.is_none() && changes.signals.is_empty()).then_some(own));
         sets.extend(set.map(|(most, set)| (what, most, set)));
         for (name, most, set) in sets {
             let (count, keys) = staged(world, set);
@@ -1328,6 +1336,15 @@ impl Run {
     }
 }
 
+/// A failure names its turn, beside the seed that the test prints.
+impl Drop for Run {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            std::println!("turn {}", self.turns);
+        }
+    }
+}
+
 /// The cases to which the runs come at least five times.
 const CASES: &str = "phase 0, phase 0 of the caller, 1 the grants, 2 a drain, 2 a release, \
     2 the end, 3 a drain, 3 a passed endpoint, 3 the end, 4 a release, a wake, 4 the end, \
@@ -1352,7 +1369,7 @@ fn each_tree_dies_as_the_model_of_the_contract_says() {
         let end = &run.model.processes[&TOP];
         assert_eq!((end.limits, end.ticks), (root.limits, root.ticks));
         assert_eq!((run.model.processes.len(), run.model.free.len()), (1, free));
-        cases = run.cases;
+        cases = take(&mut run.cases);
     }
     std::println!("{cases:?}");
     let rare = |name: &&str| cases.get(name).is_none_or(|case| case.0 < 5);
