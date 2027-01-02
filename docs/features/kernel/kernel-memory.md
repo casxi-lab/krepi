@@ -159,7 +159,8 @@ VM part nor carves a pool (planned).
   `Ownership::reserve`, `Reservation::initialized`, `Ownership::publish`,
   `cancel`, `release`, `owner`, `validate` and `stats` are `pub(crate)`,
   for the module `creation`, which fills the tables of the root and of a child,
-  the module `vm`, which maps and unmaps the pages of private memory, and the
+  the module `vm`, which maps and unmaps the pages of private memory, the module
+  `lifecycle`, which resets the tables of a process that is destroyed, and the
   modules of the core that take pages of the page ownership table, which are
   planned.
 - **Plans.** `map_page`, `map_block`, `unmap_page` and `reset` return a
@@ -694,6 +695,6 @@ unchanged. The page `0x8000` of the process, mapped into the target as
 - The cap of committed VM pages of a process, `vm_page_cap`, is checked at boot;
   `commit` enforces it ([private memory](private-memory.md)). Its default, 256
   pages, is a provisional value.
-- The modules of the core that take pages of the page ownership table and that
-  reset a table set are planned, so the entries that only they call have no
+- The modules of the core that take pages of the page ownership table are
+  planned, so the entries that only they call have no
   caller in the core yet.

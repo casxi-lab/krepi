@@ -26,6 +26,7 @@ use crate::objects::{
     validate_capacities,
 };
 use crate::scheduler::{self, Selection};
+use crate::waits;
 use core::fmt::Debug;
 use std::boxed::Box;
 use std::string::String;
@@ -604,26 +605,32 @@ impl Bench {
         step
     }
 
-    /// The same, on the copies.
+    /// The same, on the copies. A step of a revocation ends the pauses at the
+    /// capabilities that it removes instead.
     fn stage_teardown(
         &mut self,
         party: Party,
         next: u64,
         now: u64,
     ) -> (Vec<SettleResult>, Option<u64>) {
-        let deleted = (next..next + REVOKE_BATCH as u64).filter_map(|slot| {
-            let entry = self.table.entry(party.process.slot, slot as u32)?;
-            let reply = (party, handle(slot, entry.words[1]));
-            self.lookup(reply, ObjectKind::Reply, Rights::REPLY).ok()
-        });
-        let deleted: Vec<Found> = deleted.collect();
         let (table, buffer, process) = (&self.table, &mut self.buffer, party.process);
+        let removals = (self.tables).teardown_removals(table, buffer, process, next);
         let step = (self.tables).teardown_step(table, buffer, process, next);
-        let ends = deleted.iter().map(|reply| {
-            let ended = self.stage_deleted(reply.object, reply.badge, now);
-            ended.expect("a wait")
-        });
-        let ends = ends.collect();
+        let mut ends = Vec::new();
+        for removal in removals.places.into_iter().flatten() {
+            if removals.target.generation != 0 {
+                // The thread of a process has its slot.
+                let thread = self.table.occupant(Pool::Thread, removal.entry.process);
+                let thread = thread.expect("a thread").reference;
+                let (waits, copies) = (&self.waits, &mut self.w_copies);
+                let (table, buffer) = (&mut self.table, &mut self.buffer);
+                let given = waits::unpause(waits, copies, table, buffer, thread, removal.entry);
+                self.wake(given.expect("a live thread"), now);
+            } else if removal.kind == ObjectKind::Reply {
+                let ended = self.stage_deleted(removal.object, removal.badge, now);
+                ends.push(ended.expect("a wait"));
+            }
+        }
         match step.expect("a step") {
             TeardownResult::Next(slot) => (ends, Some(slot)),
             TeardownResult::Complete => (ends, None),

@@ -175,5 +175,5 @@ No board run and no theorem covers the feature yet (planned).
 
 ## Limitations
 
-The end of a process is planned: a child gives nothing back, and its user fault
-halts the system.
+No system call ends a process yet (planned): a child gives nothing back, and its
+user fault halts the system.

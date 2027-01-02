@@ -285,7 +285,7 @@ fn a_map_that_fails_halts_and_writes_no_result() {
             assert_eq!(bench.enter(svc(0), NOW), Given::Halts, "{name}");
             let after = bench.fixture.state();
             assert_eq!(after.contexts, before.contexts, "{name}");
-            assert_eq!(after.free, before.free - 1, "{name}");
+            assert_eq!(after.pool.1[3], before.pool.1[3] - 1, "{name}");
         }
     }
 }

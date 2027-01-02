@@ -101,7 +101,7 @@ evidence, is in the [requirements](requirements.md). The
   ([dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition));
   `creation`, for the private pages of the images of a child and the
   VM head of a new process; and `lifecycle`, for the revocation of a
-  process that is destroyed (planned).
+  process that is destroyed, in entries that have no caller yet.
 - **Boot wiring.** The code of a board crate that runs on the boot CPU
   before the first entry from EL0, as in the
   [objects](../../objects-capabilities/objects/contract.md#terms) and
@@ -145,8 +145,8 @@ other three before any other check ([Errors](#errors)).
 | `vm::decommit` | Write entry on the copies of a write set, host-testable; gives write plans and frame plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `decommit` | `decommit` | [Decommit](#decommit), [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
 | `vm::mprotect` | Write entry on the copies of a write set, host-testable; gives write plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `mprotect` | `mprotect` | [Protection and W^X](#protection-and-wx) |
 | `vm::release` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives write plans and frame plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `release`, also when the call is executed again | `release` | [Two-phase release](#two-phase-release) |
-| `vm::acknowledge` | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that an entry of this page gave, through `lifecycle::acknowledge` (planned) for the plans of `revoke_step` | None | [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
-| `vm::revoke_step` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives frame plans | `lifecycle::destroy_step` (planned), in the destruction of a process, after the invalidation of its ASID and the reset of its lower tables | None | [Revocation at process destruction](#revocation-at-process-destruction) |
+| `vm::acknowledge` | Write entry on the copies of a write set, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that an entry of this page gave, through `lifecycle::acknowledge`, whose call is planned, for the plans of `revoke_step` | None | [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
+| `vm::revoke_step` | Write entry on the copies of a write set, host-testable; one step of a long operation, which gives frame plans | `lifecycle::kill` and `lifecycle::destroy_step`, in the destruction of a process, after the invalidation of its ASID and the reset of its lower tables | None | [Revocation at process destruction](#revocation-at-process-destruction) |
 | `krepi_arch::frames::apply` | `unsafe` function | The test image `kernel-memory`, for a self-check; and the module `transition` of the QEMU virt board crate, for `el0_dispatch`, for a frame plan that `dispatch::entry` or `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#the-round-trip-of-plans) component returns | None | [Acknowledgement and reclamation](#acknowledgement-and-reclamation) |
 
 ## Extractability
@@ -1137,7 +1137,7 @@ of a process, are fields of the
   ([host results](../../../formal-verification.md#host-results)). The lines
   after the start of a revocation are among them: the tests call
   `revoke_step` themselves, after they have reset the lower tables, which the
-  lifecycle component is to do in the destruction of a process (planned).
+  lifecycle component does in the destruction of a process.
 - Configuration: each check of [Configuration and the page pool](#configuration-and-the-page-pool)
   at its limit and one beyond: a record of 64 and of 63 bytes; each of the
   three fields at 1 and at 0; `pool_pages` at `MAX_POOL_PAGES` and one

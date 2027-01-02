@@ -128,3 +128,10 @@ fn snapshot(pool: &Pool<'_>) -> (u64, [u32; 4], Vec<u32>) {
     let counts = [pool.frames, pool.processes, pool.top, pool.count];
     (pool.base, counts, pool.metadata.to_vec())
 }
+
+impl Pool<'_> {
+    /// Every field of the pool, for the tests of the modules that compose this one.
+    pub(crate) fn snapshot(&self) -> (u64, [u32; 4], Vec<u32>) {
+        snapshot(self)
+    }
+}

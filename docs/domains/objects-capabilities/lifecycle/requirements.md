@@ -99,7 +99,7 @@ frozen vectors of the order of causes hold.
 
 - **Examples.** [Examples 1, 2, 4](../../../features/kernel/process-lifecycle.md#examples).
 - **Entry points.** `lifecycle::init`, `lifecycle::is_alive`,
-  `lifecycle::exit` and `lifecycle::fault`, and `lifecycle::kill` (planned).
+  `lifecycle::exit` and `lifecycle::fault`, and `lifecycle::kill`.
 - **Contract.** [States and exit reasons](contract.md#states-and-exit-reasons).
 - **Specification.** [LIFE-R01](specification.md#life-r01).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -168,9 +168,8 @@ the wait with `Cancelled`; a second kill of the dead process gives the same
 result; a kill without CONTROL is `PermissionDenied`; and the frozen vectors
 of kills hold.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `lifecycle::kill` and `lifecycle::destroy_step`
-  (planned).
+- **Examples.** [Example 8](../../../features/kernel/process-lifecycle.md#examples).
+- **Entry points.** `lifecycle::kill` and `lifecycle::destroy_step`.
 - **Contract.** [Kill](contract.md#kill).
 - **Specification.** [LIFE-R04](specification.md#life-r04).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -178,7 +177,8 @@ of kills hold.
   `execution-lifecycle-9`, `joins-3`, `joins-failures-3`,
   `objects-lifecycle-3`, `objects-lifecycle-4` and `objects-lifecycle-6`
   as host tests, and the tests of kills of the
-  [contract](contract.md#testing-obligations), as QEMU tests from EL0.
+  [contract](contract.md#testing-obligations), on the host, where the ended
+  wait and every amount are compared, and as QEMU tests from EL0.
   They also show the kill whose part the
   [waits](../../ipc-waits/waits/requirements.md#wait-r09) requirements
   leave to this component.
@@ -205,9 +205,9 @@ in both cases, when the threads that run in between change neither the
 tree, nor the capability of the kill, nor the process of its caller; and
 the frozen vectors of destruction hold.
 
-- **Examples.** None: the feature document has no example of this requirement.
+- **Examples.** [Example 8](../../../features/kernel/process-lifecycle.md#examples).
 - **Entry points.** `lifecycle::destroy_step`, `lifecycle::acknowledge`
-  and `lifecycle::kill` (planned).
+  and `lifecycle::kill`.
 - **Contract.** [Destruction](contract.md#destruction) and
   [Work bounds](contract.md#work-bounds).
 - **Specification.** [LIFE-R05](specification.md#life-r05).
@@ -236,9 +236,9 @@ killed from their root and from a middle process, are destroyed in that
 order whatever the order of their slots; a child that exited first keeps
 Exited; and a child that kills its owner ends its own call at its phase 0.
 
-- **Examples.** [Example 1](../../../features/kernel/process-lifecycle.md#examples).
+- **Examples.** [Examples 1, 9](../../../features/kernel/process-lifecycle.md#examples).
 - **Entry points.** `lifecycle::init`, and `lifecycle::destroy_step` and
-  `lifecycle::kill` (planned).
+  `lifecycle::kill`.
 - **Contract.** [Children](contract.md#children).
 - **Specification.** [LIFE-R06](specification.md#life-r06).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -268,8 +268,8 @@ endpoints, notifications, capabilities and ASIDs and the quota records of
 the owner are those before the creation, over three rounds; and the frozen
 vectors of reaping hold.
 
-- **Examples.** None: the feature document has no example of this requirement.
-- **Entry points.** `lifecycle::reap` (planned).
+- **Examples.** [Example 10](../../../features/kernel/process-lifecycle.md#examples).
+- **Entry points.** `lifecycle::reap`.
 - **Contract.** [Reaping](contract.md#reaping).
 - **Specification.** [LIFE-R07](specification.md#life-r07).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -331,7 +331,7 @@ vectors of observation hold.
 
 - **Examples.** [Example 7](../../../features/kernel/process-lifecycle.md#examples).
 - **Entry points.** `lifecycle::watch`, `lifecycle::exit` and
-  `lifecycle::fault`, and `lifecycle::kill` (planned).
+  `lifecycle::fault`, and `lifecycle::kill`.
 - **Contract.** [Death notifications](contract.md#death-notifications).
 - **Specification.** [LIFE-R09](specification.md#life-r09).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -354,7 +354,7 @@ end in the fatal path, and no step of a destruction runs for the root.
 
 - **Examples.** None: the feature document has no example of this requirement.
 - **Entry points.** `lifecycle::exit` and `lifecycle::fault`, and
-  `lifecycle::kill` (planned).
+  `lifecycle::kill`.
 - **Contract.** [The root](contract.md#the-root).
 - **Specification.** [LIFE-R10](specification.md#life-r10).
 - **Proof path.** The planned target [`lifecycle`](proof.md#lifecycle).
@@ -377,7 +377,7 @@ and that one call can break together, in a state that the kernel reaches or
 that the test builds, a call that breaks both gets the error of the
 earlier; and the frozen vectors of refusals hold.
 
-- **Examples.** [Example 5](../../../features/kernel/process-lifecycle.md#examples).
+- **Examples.** [Examples 5, 10](../../../features/kernel/process-lifecycle.md#examples).
 - **Entry points.** Every row of the
   [entry table](contract.md#entry-points).
 - **Contract.** [Errors](contract.md#errors) and

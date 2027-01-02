@@ -624,7 +624,7 @@ which follow (planned):
 | `wait_set_add` | `waits::check_source`; for an endpoint, `ipc::check_receiver`; then `waits::wait_set_add` | [Wait sets](../../ipc-waits/waits/contract.md#wait-sets) |
 | `wait_set_wait` | `waits::sources`; `ipc::has_call` of each endpoint that it gives; `waits::wait_set_wait` with the answers; `scheduler::block` when the wait blocks | [Wait sets](../../ipc-waits/waits/contract.md#wait-sets) |
 | `close` | For a reply capability, whose object and badge the dispatch reads before the close, `ipc::reply_deleted` in the write set of `Tables::close` | [Replies](../../ipc-waits/ipc/contract.md#replies) |
-| `revoke` | Its steps, each but the last with `Again`; in the transition that makes a revocation pending, after the write-back, the scan with `waits::revoked` and the settlement of each wait that it names, each a transaction of its own; in the write set of each step that removes capabilities, `waits::unpause` with `scheduler::enqueue` for each of them, in the order of their removal, which the capabilities component gives before the step; and the drains of device grants (planned) | [Revocation](../../objects-capabilities/capabilities/contract.md#revocation), [revocation and release](../../ipc-waits/waits/contract.md#revocation-and-release) |
+| `revoke` | Its steps, each but the last with `Again`; in the transition that makes a revocation pending, after the write-back, the scan with `waits::revoked` and the settlement of each wait that it names, each a transaction of its own; in the write set of each step that removes capabilities, `lifecycle::end_pause`, which composes `waits::unpause`, with `scheduler::enqueue` for each of them, in the order of their removal, which the capabilities component gives before the step; and the drains of device grants (planned) | [Revocation](../../objects-capabilities/capabilities/contract.md#revocation), [revocation and release](../../ipc-waits/waits/contract.md#revocation-and-release) |
 | `spawn_commit` | Its plans, with `creation::acknowledge` of the caller | [The round trip of plans](#the-round-trip-of-plans) |
 | `commit`, `decommit`, `mprotect`, `release` | Their plans, with `vm::acknowledge` of the caller; for `release`, `Again` | [The round trip of plans](#the-round-trip-of-plans) |
 | `exit` | No result: the thread is removed | [Exit](../../objects-capabilities/lifecycle/contract.md#exit) |
@@ -843,6 +843,9 @@ and no further transaction. `el0_dispatch` takes the fatal path of the
 [boot](../../boot-platform/boot/contract.md#records) component, as for an
 exception at EL1: it writes the record `CASXI_DISPATCH_HALT` to the serial
 console, then `CASXI_HALTED`, and halts with `krepi_arch::cpu::halt`.
+It is to halt in the same way at a step `Failed` of that component and at every
+error of `lifecycle::acknowledge`, which follows an executed plan (planned)
+([check and execute](../../objects-capabilities/lifecycle/contract.md#check-and-execute)).
 
 Until the dispatch composes the end of a process (planned), no operation ends
 the root,
@@ -1723,7 +1726,7 @@ contract.
 | `kernel/src/dispatch/entry.rs` | `code` | Reads and writes (the steps of `entry`, the expiry of waits and the event, with the entry of each operation, and of `resume`, the steps of a commit of a child and of the operations of the VM component with their plans) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch/operations.rs` | `code` | Reads and writes (the end of a call, with the block of its thread or the readiness of another, that of its write set and its results) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch/messages.rs` | `code` | Reads and writes (the transfer of a `call`; whether an endpoint is served, by `ipc::bound_thread` and `lifecycle::is_alive`; `close` with `ipc::reply_deleted`; `wait_set_add` with `ipc::check_receiver`; and `wait_set_wait` with `ipc::has_call`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
-| `kernel/src/dispatch/revocation.rs` | `code` | Reads and writes (the steps of `revoke`: `Tables::revoke` with `waits::unpause` and `scheduler::enqueue` for the capabilities that `Tables::revoke_removals` gives; and, after the write-back that makes a revocation pending, `waits::revoked` with the settlement of each wait by `ipc::settle` or `waits::complete`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/dispatch/revocation.rs` | `code` | Reads and writes (the steps of `revoke`: `Tables::revoke` with `waits::unpause`, through `lifecycle::end_pause`, and `scheduler::enqueue` for the capabilities that `Tables::revoke_removals` gives; and, after the write-back that makes a revocation pending, `waits::revoked` with the settlement of each wait by `ipc::settle` or `waits::complete`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch/returns.rs` | `code` | Reads and writes (the steps of `compose_return` and `start`: the stop, the choice and the return plan) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/dispatch.rs#syscall` | `code` | - | The refinement proof of the target dispatch | `0.1` |
 | `kernel/src/dispatch.rs#accept` | `code` | - | The refinement proof of the target dispatch | `0.1` |

@@ -105,8 +105,8 @@ tells those of one status apart.
   next step; `Again`, after which the thread makes the same call again; the end;
   or a failure after the write-back, which the checks exclude and which halts
   the system. `revoke_step(process)` takes back every frame of a process whose
-  address space is gone, in the same way; the end of a process is to call it
-  (planned).
+  address space is gone, in the same way, for the module `lifecycle` in the
+  destruction of a process.
 
 ## Semantics
 

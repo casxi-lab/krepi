@@ -502,8 +502,6 @@ pub(crate) fn admit(
 /// `now`, adds every holding of `child` to the holding of `owner` of the
 /// same class and clears the record of `child`. It stages the thread slots
 /// of both.
-// Called by the module lifecycle, which is planned.
-#[allow(dead_code)]
 pub(crate) fn release(
     ledger: &mut Ledger,
     table: &ObjectTable<'_>,

@@ -689,8 +689,6 @@ pub(crate) fn reply_deleted(
 /// first queued call; the call to the endpoint that its bound thread serves.
 /// It gives `More` after one, and `Drained` with the bound thread, without a
 /// write, when none of them remains. It stages at most 17 items.
-// Called by the module lifecycle, which is planned.
-#[allow(dead_code)]
 pub(crate) fn drain_step(
     ipc: &Ipc,
     copies: &mut IpcCopies,

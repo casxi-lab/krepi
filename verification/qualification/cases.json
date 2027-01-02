@@ -2886,6 +2886,32 @@
       "external_functions": [],
       "external_types": [],
       "loop_sources": []
+    },
+    {
+      "name": "phase-of-many-parts",
+      "module": "Qual.PhaseOfManyParts",
+      "start_from": [
+        "crate::phase_of_many_parts"
+      ],
+      "expect": "translated",
+      "diagnostics": [],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
+    },
+    {
+      "name": "borrower-lent-in-field",
+      "module": "Qual.BorrowerLentInField",
+      "start_from": [
+        "crate::borrower_lent_in_field"
+      ],
+      "expect": "rejected",
+      "diagnostics": [
+        "[Error] Unimplemented"
+      ],
+      "external_functions": [],
+      "external_types": [],
+      "loop_sources": []
     }
   ]
 }

@@ -61,25 +61,28 @@ fn the_registrations_take_their_positions() {
 }
 
 /// The position 0 is for the owner with its generation, and not for another process in the
-/// same slot. No operation makes the target, whose owner has another generation than the root.
+/// same slot, whether the owner is of a later generation or of an earlier one. No operation
+/// makes the targets, whose owner has another generation than the root.
 #[test]
 fn another_process_in_the_slot_of_the_owner_is_not_the_owner() {
     let (mut world, []) = World::new::<0>();
-    let (root, mut owner) = (world.root.process, world.root.process);
-    owner.generation += 1;
-    let fixture = &mut world.fixture;
-    let target = fixture.object(Pool::Process, ObjectOwner::Process(owner));
-    set_alive(&mut fixture.root.slots.records, target.slot);
+    let root = world.root.process;
     world.notification(world.root, 12);
-    let process = world.write(|f| {
-        let (tables, buffer) = (&mut f.root.capabilities, &mut f.buffers.buffer);
-        let kind = ObjectKind::Process;
-        tables.install(&f.root.objects, buffer, root, 13, kind, target, 1, 0)
-    });
-    let handles = [process.0, handle(12)];
-    assert_eq!(world.watch(world.root, handles, 1), Ok(()));
-    let watches = world.fixture.root.slots.records[target.slot as usize].watches;
-    assert_eq!(watches.map(|watch| watch.bits), [0, 1, 0, 0]);
+    for (slot, generation) in [(13, root.generation + 1), (14, root.generation - 1)] {
+        let owner = ObjectRef { generation, ..root };
+        let fixture = &mut world.fixture;
+        let target = fixture.object(Pool::Process, ObjectOwner::Process(owner));
+        set_alive(&mut fixture.root.slots.records, target.slot);
+        let process = world.write(|f| {
+            let (tables, buffer) = (&mut f.root.capabilities, &mut f.buffers.buffer);
+            let kind = ObjectKind::Process;
+            tables.install(&f.root.objects, buffer, root, slot, kind, target, 1, 0)
+        });
+        let handles = [process.0, handle(12)];
+        assert_eq!(world.watch(world.root, handles, 1), Ok(()));
+        let watches = world.fixture.root.slots.records[target.slot as usize].watches;
+        assert_eq!(watches.map(|watch| watch.bits), [0, 1, 0, 0]);
+    }
 }
 
 /// ex7: a fault of P signals its four notifications, each once with its bits, in the order

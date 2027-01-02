@@ -112,7 +112,7 @@ impl Model {
             filled.count() as u64,
         ];
         assert_eq!((&used[..4], threads), (&allocated[..], processes));
-        assert_eq!(used[5], LOADED + 64 - state.free);
+        assert_eq!(used[5], LOADED + 64 - state.pool.1[3] as u64);
         for one in [0, 1, 2, 4, 5] {
             assert_eq!(limits[one], start[one].limit);
         }

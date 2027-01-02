@@ -332,8 +332,6 @@ struct Report {
 }
 
 /// The object that `drain` drains before its release.
-// Given by the module lifecycle, which is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DrainTarget {
     /// A notification.
@@ -1211,8 +1209,6 @@ pub(crate) fn source_ready(
 /// and before it. A wait that it left would name a notification that is not
 /// live, and the end of that wait would write the fields of that notification
 /// over the word and the queues of the next one in its slot.
-// Called by the module lifecycle, which is planned.
-#[allow(dead_code)]
 pub(crate) fn drain(
     waits: &Waits,
     copies: &mut WaitCopies,

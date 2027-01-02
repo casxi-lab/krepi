@@ -723,8 +723,6 @@ pub(crate) fn acknowledge(
 /// flight (`InvalidState`), and has no fault-injection point. It writes its write set
 /// back with the items that its composer has staged in the buffer before, whichever
 /// step it gives.
-// Called by the module lifecycle, which is planned.
-#[allow(dead_code)]
 pub(crate) fn revoke_step(
     objects: &mut ObjectTable<'_>,
     regions: &mut Regions,

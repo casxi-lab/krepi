@@ -1,9 +1,10 @@
 //! The sources of the core that may reach the words of an entry, read as
 //! text: the modules other than `objects` and `capabilities` name none of
 //! the functions by which a write set replaces a copy or a count changes in
-//! place, and no word of an entry, except that `creation` and `vm` replace the
-//! copy of a quota record, `creation` for the limits and the charges of a new
-//! process and `vm` for the charge and the credits of the pages of a process.
+//! place, and no word of an entry, except that `creation`, `lifecycle` and `vm`
+//! replace the copy of a quota record, `creation` for the limits and the charges
+//! of a new process, `lifecycle` for what a process that ends gives back and `vm`
+//! for the charge and the credits of the pages of a process.
 //! The compiler cannot refuse this: the
 //! objects component keeps the entries without a meaning and `capabilities`
 //! gives them theirs, so what lies between the two is visible in the whole
@@ -23,7 +24,7 @@ use super::*;
 use std::path::Path;
 use std::string::{String, ToString};
 
-/// The names that only the two modules use, `set_record` also `creation` and `vm`,
+/// The names that only the two modules use, `set_record` also those of [`RECORDS`],
 /// each as the tokens of its use: a
 /// method call or a path of its type, the field, or the type of an entry; and
 /// what would hide one of them.
@@ -50,7 +51,7 @@ const MACRO: &[&str] = &["macro_rules"];
 const OF_RECORDS: &[&str] = NAMES[2];
 
 /// The modules that charge or credit a quota record in the copies of a write set.
-const RECORDS: [&str; 2] = ["creation", "vm"];
+const RECORDS: [&str; 3] = ["creation", "lifecycle", "vm"];
 
 /// The tokens of a source without its comments and its literals: each
 /// identifier or number, and each other character that is not a space. It
@@ -186,7 +187,7 @@ fn only_objects_and_capabilities_reach_the_words_and_the_counts() {
 }
 
 /// No module outside `lifecycle` names an entry that ends a process: no operation ends one
-/// yet, and a process that left Alive would keep what it holds. Nor does `lifecycle` have a
+/// yet, and one that left Alive would keep all until a kill. Nor does `lifecycle` have a
 /// `pub` item, which another crate could reach. The test above refuses a macro in every
 /// source. A module that uses another function of `lifecycle`, one that ends no process, adds
 /// its name to the list below.
@@ -211,14 +212,14 @@ fn no_other_module_names_an_entry_that_ends_a_process() {
     }
     assert_eq!(
         Vec::from_iter(named),
-        ["Record", "chain_end", "init", "is_alive"]
+        ["Record", "chain_end", "end_pause", "init", "is_alive"]
     );
 }
 
-/// `creation` and `vm` may replace the copy of a quota record by the method call, and
-/// may use no other name; no other module may use that one either.
+/// `creation`, `lifecycle` and `vm` may replace the copy of a quota record by the method
+/// call, and may use no other name; no other module may use that one either.
 #[test]
-fn only_creation_and_vm_may_replace_a_record() {
+fn only_creation_lifecycle_and_vm_may_replace_a_record() {
     let refused = |path: &str, source: &str| {
         let tokens = tokens(source).expect("no refusal");
         refused(path, &tokens)
@@ -227,6 +228,8 @@ fn only_creation_and_vm_may_replace_a_record() {
     for path in [
         "creation.rs",
         "creation/root.rs",
+        "lifecycle.rs",
+        "lifecycle/reaping.rs",
         "vm.rs",
         "vm/operations.rs",
     ] {
@@ -251,6 +254,8 @@ fn only_creation_and_vm_may_replace_a_record() {
         "waits.rs",
         "ledger/vm.rs",
         "vms.rs",
+        "ledger/lifecycle.rs",
+        "lifecycles.rs",
     ] {
         assert_eq!(refused(path, record).as_deref(), Some(".set_record"));
     }

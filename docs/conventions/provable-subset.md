@@ -1254,16 +1254,24 @@ sequential refinement:
 
     No qualification case records it: the tool translates both forms, and the
     result of a case does not hold the memory that it took.
-- One construct came under it in this way when the process lifecycle was
-  written: a method that takes a structure by `&mut` and gives back a borrow
-  out of a field that is itself a mutable borrow, as `Segments::tables` lends
-  the tables of a process out of its `&'s mut [Segment]`. Aeneas reports
-  `Could not find var for symbolic value` with a number and leaves the
-  function without its body. Alternative: the method takes the structure by
-  value and gives the borrow for as long as the field had it, as
-  `Segments::into_tables`; a caller that needs the structure again lends its
-  parts apart. Qualification: `borrow-lent-through-borrow` (rejected) and
-  `borrow-lent-by-value` (translated).
+- Two constructs came under it in this way when the process lifecycle was
+  written:
+  - A method that takes a structure by `&mut` and gives back a borrow out of a
+    field that is itself a mutable borrow, as one of `Segments` would to lend
+    the tables of a process out of its `&'s mut [Segment]`. Aeneas reports
+    `Could not find var for symbolic value` with a number and leaves the
+    function without its body. Alternative: the method takes the structure by
+    value and gives the borrow for as long as the field had it, as
+    `Segments::into_tables`; a caller that needs the structure again lends its
+    parts apart. Qualification: `borrow-lent-through-borrow` (rejected) and
+    `borrow-lent-by-value` (translated).
+  - A structure, taken by value, with a field that is a `&mut` to a type that
+    borrows itself, as `&'r mut vm::Pool<'a>`, whose metadata is a borrowed
+    slice. Aeneas reports `Unimplemented` and leaves the function without its
+    body. Alternative: each of the fields is a parameter of its own, as the
+    steps of a destruction take the ASIDs, the page pool and the segments.
+    Qualification: `borrower-lent-in-field` (rejected) and
+    `phase-of-many-parts` (translated).
 
 ## Mechanical checks
 

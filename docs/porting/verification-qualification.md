@@ -184,6 +184,11 @@ New in krepi, and not taken from the CAS project:
   which record a form that the
   [provable subset](../conventions/provable-subset.md) excludes, and the form in
   its place;
+- the 2 cases after `borrow-lent-by-value` in `cases.json` and their modules at
+  the end of `src/lib.rs`: `phase-of-many-parts`, which records a
+  [code shape](../domains/objects-capabilities/lifecycle/proof.md#code-shapes)
+  of the process lifecycle, and `borrower-lent-in-field`, which records a form
+  that the provable subset excludes;
 - the reviewed external types of `r7-private-enum`,
   `verification/externals/Qual/R7PrivateEnum/TypesExternal.lean`;
 - the definitions in `verification/Krepi/Qualification/Models/`
@@ -311,8 +316,9 @@ New in krepi, and not taken from the CAS project:
   after `flags_with_lent_table`: `match_on_two_integers` and
   `constant_from_const_fn`; `field_named_as_module` and those of the vm module,
   `shift_by_element`, `write_by_link`, `last_kept_option`, `kept_on_error` and
-  `overwrite_in_arm`, follow them, and then `borrow_lent_through_borrow` and
-  `borrow_lent_by_value`. Each defines the types it uses.
+  `overwrite_in_arm`, follow them, and then `borrow_lent_through_borrow`,
+  `borrow_lent_by_value` and, of the module lifecycle, `phase_of_many_parts` and
+  `borrower_lent_in_field`. Each defines the types it uses.
 
 ### The cases
 
@@ -355,8 +361,8 @@ of its own:
 | `r7-private-enum` | Ill-typed in `TypesExternal.lean`: the `discriminant` attribute rejects the private enumeration with `invalid scope` |
 
 The other new cases record shapes of the device-tree, page-table,
-object-table, context, budget-ledger, capabilities, waits, IPC and vm modules,
-of the kernel root with the creation module and of the dispatch table, and
+object-table, context, budget-ledger, capabilities, waits, IPC, vm and lifecycle
+modules, of the kernel root with the creation module, of the dispatch table, and
 constructs that the tools reject in them, and `enum-in-two-parts` two
 extractions of one enumeration; `r8-variant-named-bool`,
 `r8-variant-named-result` and `r9-lean-keyword-binding` record items of the
@@ -368,10 +374,11 @@ for `result-array-by-value`, `plan-loop-descent`, `enum-in-two-parts`,
 `flags-with-lent-table`, `match-on-two-integers`,
 `constant-from-const-fn`, `field-named-as-module`, `shift-by-element`,
 `write-by-link`, `last-kept-option`, `kept-on-error`, `overwrite-in-arm`,
-`borrow-lent-through-borrow` and `borrow-lent-by-value`, their expectations are
-what the same tools gave on `darwin-arm64` for the extraction with the arguments
-of the gate: the diagnostics, the external items and the loops. Those twenty-two
-were not extracted there: their expectations are what the qualification of the gate
+`borrow-lent-through-borrow`, `borrow-lent-by-value`, `phase-of-many-parts` and
+`borrower-lent-in-field`, their expectations are what the same tools gave on
+`darwin-arm64` for the extraction with the arguments of the gate: the
+diagnostics, the external items and the loops. Those twenty-four were not
+extracted there: their expectations are what the qualification of the gate
 gives, which is the first to extract them and to build their generated code.
 It is also the first to extract `components-in-one-write-set` in its present
 form, since the tools rejected a branch of its first form, and the first to
@@ -470,6 +477,8 @@ type errors of `r8-variant-named-bool`, `r8-variant-named-result` and
 | `overwrite-in-arm` | A `match` with an arm that overwrites a whole structure behind a `&mut` with the result of a function, as the vm module empties the head of a process whose last frame has returned: the structure, neither `Clone` nor `Copy`, holds two arrays and an enumeration with data, which the other arm writes alone; before the `match` a table that holds two `&'a mut` slices goes by `&mut` to the checks and to the write phase, so each arm has those loans to give back beside its write; in `division-walk` an arm overwrites a map with the result of a call and no parameter holds a borrow of its own, and in `constant-from-const-fn` a constant overwrites an element of an array, in no arm of a `match` | Translated, without external items or loops |
 | `borrow-lent-through-borrow` | A method that takes a structure with a `&'a mut` slice and a `&'a` word by `&mut` and gives an element of the slice, or none beyond it, by `&mut`, as the storage of the lower tables lends the tables of a process; its caller, which has the structure by value, writes the element | Rejected: Aeneas reports that it finds no variable for a symbolic value, in the method; no external items or loops |
 | `borrow-lent-by-value` | The same with the structure taken by value, so that the element is lent for the lifetime of the slice and the structure is given up | Translated, without external items or loops |
+| `phase-of-many-parts` | A `match` on the phase of a record, whose arms lend up to twelve parts by `&mut`, one of them a structure with a `&'a mut` slice, to the function of the phase, or give up storage that the caller lent in a structure by value, and meet in one result | Translated, without external items or loops |
+| `borrower-lent-in-field` | A function that takes by value a structure whose one field is a `&'r mut` to a structure with a `&'a mut` slice | Rejected: Aeneas reports `Unimplemented`, in the function; no external items or loops |
 
 `r6-same-enum-name` and `enum-in-two-parts` have a form that no case of the
 CAS project has: their `start_from` is empty and their `parts` list two

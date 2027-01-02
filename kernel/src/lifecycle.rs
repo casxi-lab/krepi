@@ -8,12 +8,14 @@
 //! `docs/domains/objects-capabilities/lifecycle/contract.md`. [`init`] makes the
 //! process of a new record alive and links it last among the children of its
 //! creator, [`chain_end`] gives the process slot whose link that changes, and
-//! [`is_alive`] reads the state. [`exit`] and [`fault`] make a process dying, with the
-//! end of its thread and its death notifications; [`query`] gives what others learn
-//! of a process, and [`watch`] registers a death notification. No composer calls
-//! these four yet, so no process ends in a running kernel: one that did would stay
-//! dying and keep what it holds, since the kill, the steps of a destruction with
-//! their acknowledgement and the reap are planned.
+//! [`is_alive`] reads the state. [`exit`], [`fault`] and [`kill`] make a process dying,
+//! with the end of its thread and its death notifications. Each kill of a dying process
+//! then makes one step of its destruction, as [`destroy_step`] does, and after a plan
+//! that the step gives, [`acknowledge`] goes on. [`reap`] frees the slots of a dead
+//! process and returns its limits and holdings to its owner. [`query`] gives what others
+//! learn of a process, and [`watch`] registers a death notification. No composer calls
+//! these eight yet, so no process ends in a running kernel. [`end_pause`] ends the pause
+//! of a thread at a capability that a step of a revocation removes.
 //!
 //! The module is in layer 7 of the core: it refers to `objects`, `address_space` and
 //! `context` of layer 1, to `page_tables` of layer 2, to the kernel root with the
@@ -26,15 +28,16 @@
 //! after the write-back is the linearization point of a record and publishes it. A
 //! write set holds no copy of a record: the composer of `init` stages the slots of
 //! the new process, of its creator and of the former last child of the creator, and
-//! calls `init` after their write-back; the other entries stage the slot of the
-//! process and write its record after the write-back.
+//! calls `init` after their write-back; the other entries stage the slot of each record
+//! that they change and write the record after the write-back.
 //!
 //! The module follows the provable Rust subset
 //! (`docs/conventions/provable-subset.md`) in the code shapes of the component's
 //! proof path (`docs/domains/objects-capabilities/lifecycle/proof.md`). `init`,
-//! `chain_end` and `is_alive` are called below the entries that take the kernel root,
-//! so they take its parts. The four other entries take the root, and do no more with it
-//! than lend its parts, once and in one call, to their bodies in the submodules.
+//! `chain_end`, `is_alive` and `end_pause` are called below the entries that take the
+//! kernel root, so they take its parts. The eight other entries take the root, and do no
+//! more with it than lend its parts, once and in one call, to their bodies in the
+//! submodules.
 
 // The code shapes write a `match` where Clippy suggests `matches!` or `is_ok`, which
 // would reach a library function without a model. A step holds its plan itself, since
@@ -47,13 +50,18 @@
     clippy::too_many_arguments
 )]
 
+mod destruction;
+mod drains;
 mod errors;
 mod faults;
 mod leaving;
+mod memory;
 mod observing;
+mod reaping;
 mod records;
 #[cfg(test)]
 pub(crate) mod states;
+mod table;
 #[cfg(test)]
 mod tests;
 mod transaction;
@@ -63,19 +71,24 @@ mod transaction;
 pub(crate) use faults::fault_record;
 
 use crate::address_space::ReleasePlan;
-use crate::capabilities::Handle;
+use crate::capabilities::{Handle, Removal};
 use crate::context::Bounds;
 use crate::ipc::{Codes, IpcCopies};
 use crate::ledger::Ledger;
-use crate::objects::{FaultPoint, ObjectKind, ObjectOwner, ObjectRef, ObjectTable};
+use crate::objects::{
+    FaultPoint, ObjectKind, ObjectOwner, ObjectRef, ObjectTable, Occupant, Pool, WriteSet,
+};
 use crate::page_tables::WritePlan;
 use crate::scheduler::RunQueues;
 use crate::vm::FramePlan;
-use crate::waits::{Party, WaitCopies};
-use crate::{AmbiguousIfClone, Buffers, KernelRoot, PROCESSES};
+use crate::waits::{self, Party, WaitCopies, Waits, WaitsError};
+use crate::{AmbiguousIfClone, Buffers, KernelRoot, PROCESSES, Segments, THREADS, thread_of};
 
 /// `WATCH_SLOTS`, 4: the registrations that a process takes at most.
 pub(crate) const WATCH_SLOTS: usize = 4;
+
+/// `SCAN_BATCH`, 64: the slots of a pool that a step of a destruction examines at most.
+pub(crate) const SCAN_BATCH: u64 = 64;
 
 /// The link that names no process. Another link is the number of a process slot
 /// plus 1.
@@ -94,8 +107,6 @@ enum State {
 }
 
 /// What has made a process leave Alive.
-// The kill, which gives `Killed`, is planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Reason {
     /// Nothing: the process is alive, or the slot holds none.
@@ -143,8 +154,6 @@ pub(crate) struct Progress {
 /// The phase of a destruction with what is left of it: the next slot of a pool or of
 /// the capability table, or whether the plan of the phase is in flight. The layout is
 /// that of C and the phase of no destruction is first, so that every byte of it is 0.
-// The steps that go on from the first phase are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
 enum Phase {
@@ -232,9 +241,6 @@ pub(crate) enum Status {
 }
 
 /// What an entry that ends a process gives its composer. It borrows nothing.
-// The kill and the steps of a destruction, which give the plans, `Again` and `Done`,
-// are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
     /// The release plan of an ASID.
@@ -261,9 +267,6 @@ pub(crate) enum Step {
 /// An error of an entry: the rule that the call breaks, as the error table of the
 /// contract names it, in the order of that table, and last the error of a
 /// fault-injection point.
-// The steps of a destruction, which give `WrongPool`, and the reap, which gives
-// `NotOwner`, are planned.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LifecycleError {
     /// An exit code above 32 bits.
@@ -398,8 +401,8 @@ fn link(records: &mut [Record; PROCESSES], child: usize, owner: usize) {
     follow(records, owner, last, own);
 }
 
-/// Writes the link `own` of a new last child where the chain of `owner` reaches it
-/// from: in the former last child, of the link `last`, or in the owner without one.
+/// Writes the link `own` where the chain of `owner` comes to it from: in the child before
+/// it, of the link `last`, or in the owner without one.
 fn follow(records: &mut [Record; PROCESSES], owner: usize, last: u32, own: u32) {
     if last == NO_PROCESS {
         records[owner].first_child = own;
@@ -424,6 +427,38 @@ pub(crate) fn chain_end(records: &[Record; PROCESSES], process: u32) -> u32 {
         process
     } else {
         last - 1
+    }
+}
+
+/// `end_pause(place)`, on the copies: the end of the pause at the capability that a step of
+/// a revocation removes at the place, if the thread of the process whose table held it is
+/// paused there. It gives that thread, which the caller makes ready in the same write set,
+/// and otherwise none. `pool` is the number of the process pool.
+pub(crate) fn end_pause(
+    objects: &mut ObjectTable<'_>,
+    processes: &[Option<ObjectRef>; THREADS],
+    waits: &Waits,
+    copies: &mut WaitCopies,
+    buffer: &mut WriteSet,
+    pool: u64,
+    place: Option<Removal>,
+) -> Result<Option<ObjectRef>, WaitsError> {
+    match place {
+        Some(Removal { entry, .. }) => {
+            let process = ObjectRef {
+                pool,
+                slot: entry.process,
+                generation: entry.epoch,
+            };
+            // For a process without a thread the slot is beyond the pool.
+            match objects.occupant(Pool::Thread, thread_of(processes, process) as u32) {
+                Some(Occupant { reference, .. }) => {
+                    waits::unpause(waits, copies, objects, buffer, reference, entry)
+                }
+                None => Ok(None),
+            }
+        }
+        None => Ok(None),
     }
 }
 
@@ -527,6 +562,152 @@ pub(crate) fn fault(
         codes,
         process,
         record,
+        now,
+        FaultPoint::NONE,
+    )
+}
+
+/// `kill(caller, process, now)`: one execution of the kill of the process of the handle,
+/// which it looks up with CONTROL: the halt for the root; the end with the reason Killed of
+/// an alive process, and then [`Step::Again`], or no return for that of the current thread;
+/// one step of the destruction of a dying one, as [`destroy_step`] makes it; and for a dead
+/// one [`Step::Done`] without a write. An error leaves every state as it was.
+// No composer calls it yet.
+#[allow(dead_code)]
+pub(crate) fn kill(
+    root: &mut KernelRoot<'_>,
+    ledger: &mut Ledger,
+    queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    copies: &mut IpcCopies,
+    w_copies: &mut WaitCopies,
+    bounds: &Bounds,
+    codes: &Codes,
+    segments: Segments<'_>,
+    caller: Party,
+    process: Handle,
+    now: u64,
+) -> Result<Step, LifecycleError> {
+    leaving::kill(
+        &mut root.objects,
+        &mut root.capabilities,
+        root.slots,
+        root.calls,
+        ledger,
+        queues,
+        buffers,
+        copies,
+        w_copies,
+        bounds,
+        codes,
+        &mut root.asids,
+        &mut root.pool,
+        segments,
+        caller.process,
+        process,
+        now,
+        FaultPoint::NONE,
+    )
+}
+
+/// `destroy_step(target, now)`: one step of the destruction of the process, on the working
+/// process: `target` or, while that destroys its children, one of its descendants. It gives
+/// a plan, [`Step::Again`], the end once `target` is dead, or no return when it has ended
+/// the process of the current thread. It checks the reference, that the process is dying
+/// and that no plan is in flight (`InvalidState`). An error leaves every state as it was.
+// Called by the tests and a root of the target lifecycle; kill shares its body.
+#[allow(dead_code)]
+pub(crate) fn destroy_step(
+    root: &mut KernelRoot<'_>,
+    ledger: &mut Ledger,
+    queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    copies: &mut IpcCopies,
+    w_copies: &mut WaitCopies,
+    bounds: &Bounds,
+    codes: &Codes,
+    segments: Segments<'_>,
+    target: ObjectRef,
+    now: u64,
+) -> Result<Step, LifecycleError> {
+    destruction::destroy_step(
+        &mut root.objects,
+        &mut root.capabilities,
+        root.slots,
+        root.calls,
+        ledger,
+        queues,
+        buffers,
+        copies,
+        w_copies,
+        bounds,
+        codes,
+        &mut root.asids,
+        &mut root.pool,
+        segments,
+        target,
+        now,
+        FaultPoint::NONE,
+    )
+}
+
+/// `acknowledge(target)`: takes the plan in flight of the working process below `target` as
+/// executed and gives what follows it: the next zero plan, or [`Step::Again`]. It checks the
+/// reference, that the process is dying and that a plan is in flight (`InvalidState`).
+// No composer calls it yet.
+#[allow(dead_code)]
+pub(crate) fn acknowledge(
+    root: &mut KernelRoot<'_>,
+    buffers: &mut Buffers,
+    segments: Segments<'_>,
+    target: ObjectRef,
+) -> Result<Step, LifecycleError> {
+    destruction::acknowledge(
+        &mut root.objects,
+        root.slots,
+        buffers,
+        &mut root.pool,
+        root.rows,
+        root.vm_regions,
+        root.tables,
+        segments,
+        target,
+    )
+}
+
+/// `reap(caller, process, now)`: frees the slots of the dead process of the handle and of
+/// its thread, and returns its limits and the holdings of its thread to its owner. It looks
+/// the process up with CONTROL and then checks that the caller's process is the owner
+/// (`NotOwner`) and that it is dead (`InvalidState`). An error leaves every state as it was.
+// No composer calls it yet.
+#[allow(dead_code)]
+pub(crate) fn reap(
+    root: &mut KernelRoot<'_>,
+    ledger: &mut Ledger,
+    queues: &mut RunQueues,
+    buffers: &mut Buffers,
+    copies: &mut IpcCopies,
+    w_copies: &mut WaitCopies,
+    bounds: &Bounds,
+    codes: &Codes,
+    caller: Party,
+    process: Handle,
+    now: u64,
+) -> Result<(), LifecycleError> {
+    reaping::reap(
+        &mut root.objects,
+        &mut root.capabilities,
+        root.slots,
+        root.calls,
+        ledger,
+        queues,
+        buffers,
+        copies,
+        w_copies,
+        bounds,
+        codes,
+        caller.process,
+        process,
         now,
         FaultPoint::NONE,
     )

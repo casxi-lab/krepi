@@ -882,8 +882,6 @@ impl Tables {
     /// revocation of the lowest such slot and gives `next` unchanged. The
     /// write set is that of the deletions, or that of the step of the
     /// revocation: at most 37 items.
-    // Called by the module lifecycle, which is planned.
-    #[allow(dead_code)]
     pub(crate) fn teardown_step(
         &mut self,
         table: &ObjectTable<'_>,
@@ -900,8 +898,6 @@ impl Tables {
     /// `teardown_removals(table, buffer, process, next)`: what the next call of
     /// `teardown_step`, with these arguments, removes; its target is that of the
     /// revocation of which the call makes a step, or none.
-    // Its caller, the destruction of a process, is planned.
-    #[allow(dead_code)]
     pub(crate) fn teardown_removals(
         &self,
         table: &ObjectTable<'_>,

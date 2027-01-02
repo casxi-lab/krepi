@@ -104,7 +104,7 @@ and `reply`. Their numbers, the registers of their arguments and results, and
 the values of their errors and of the statuses of their outcomes belong to the
 inventory; this page names the arguments and the results. The composers call the
 others: `dispatch` `settle`, `reply_deleted`, `check_receiver` and `has_call`,
-`creation` `init_endpoint`, and `lifecycle` `settle` and, planned, `drain_step`.
+`creation` `init_endpoint`, and `lifecycle` the first two and `drain_step`.
 
 | Entry point | Kind | Called by | ABI operation | Rules |
 | --- | --- | --- | --- | --- |
@@ -112,15 +112,15 @@ others: `dispatch` `settle`, `reply_deleted`, `check_receiver` and `has_call`,
 | `ipc::call` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `call`, with whether the endpoint is served | `call` | [Calls and receives](#calls-and-receives), [Badges and sender identity](#badges-and-sender-identity), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::receive` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `receive`, with whether the endpoint is served | `receive` | [Calls and receives](#calls-and-receives), [Replies](#replies), [Capability transfer](#capability-transfer), [Budget lending](#budget-lending) |
 | `ipc::reply` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `reply` | `reply` | [Replies](#replies), [Budget lending](#budget-lending), [Settlement of a call](#settlement-of-a-call) |
-| `ipc::settle` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle`: for the call or the receive of a thread whose process leaves alive, in entries that have no caller yet, and by a forced kill (planned) | None | [Settlement of a call](#settlement-of-a-call) |
-| `ipc::reply_deleted` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` of a reply capability, with `Tables::close`; `lifecycle` (planned), for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
-| `ipc::drain_step` | Write entry, one settlement for each write set, host-testable | `lifecycle` (planned), in the steps of the destruction of the owner of an endpoint, before the release of its slot and `waits::drain`, and in the steps of the destruction of the process of its bound thread | None | [Release and peer closure](#release-and-peer-closure) |
+| `ipc::settle` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#the-entry): for a call or a receive whose deadline has passed, which `waits::first_deadline` gives, before the operation of the transition, and in the pending transition of a revocation, for a call or a receive that waits through its subtree, which `waits::revoked` names; `lifecycle`: for the call or the receive of a thread whose process leaves alive, by a forced kill among others, in entries that have no caller yet | None | [Settlement of a call](#settlement-of-a-call) |
+| `ipc::reply_deleted` | Write entry on the copies of a write set, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `close` of a reply capability, with `Tables::close`; `lifecycle`, for a reply capability that a step of the teardown of a table deletes, with `Tables::teardown_step` | None | [Replies](#replies), [Release and peer closure](#release-and-peer-closure) |
+| `ipc::drain_step` | Write entry, one settlement for each write set, host-testable | `lifecycle`, in the steps of the destruction of the owner of an endpoint, before the release of its slot and `waits::drain`, and in the steps of the destruction of the process of its bound thread | None | [Release and peer closure](#release-and-peer-closure) |
 | `ipc::check_receiver` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_add` of the waits component with an endpoint as its source, after `waits::check_source` and before `waits::wait_set_add` | None | [Calls and receives](#calls-and-receives) |
 | `ipc::has_call` | Read entry, host-testable | [`dispatch`](../../runtime-sdk/dispatch/contract.md#operations), for the operation `wait_set_wait` of the waits component, once for each endpoint that `waits::sources` gives, before `waits::wait_set_wait` | None | [Endpoint queues](#endpoint-queues) |
 
 `ipc::bound_thread` is no entry. It gives the bound thread of an endpoint and
 writes nothing. `dispatch` reads it for whether an endpoint is served, and
-`lifecycle` (planned) in the destruction of a process; its row is among the
+`lifecycle` in the destruction of a process; its row is among the
 [open obligations](../../runtime-sdk/dispatch/contract.md#open-obligations) of
 the dispatch contract.
 
@@ -1096,8 +1096,8 @@ point, so no part of a transition fails after an earlier part has committed.
   progress is stored between two calls. The drain of an endpoint is part of
   the destruction of a process, the long operation of the lifecycle
   component, whose preemption points are between its steps; its progress is
-  the queue and the receiver of the endpoint, which each step shortens, and
-  at most the thread capacity steps drain one endpoint.
+  the waits on the endpoint, which each step that gives `more` shortens: at
+  most the thread capacity steps give `more`, and one more gives `drained`.
 - The constants are `MESSAGE_WORDS` = 2; `MAX_LOAN_DEPTH` = 8 of the
   budget-ledger component; `MAX_DEPTH` = 16 of the capabilities component;
   $W$ = 64 of the objects component; and the thread capacity of the

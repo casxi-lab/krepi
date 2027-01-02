@@ -33,8 +33,8 @@ fn ex1_the_boot_makes_the_root_and_changes_nothing_else() {
         Err(error) => panic!("{error:?}"),
     }
     let mut expected = with_root(&before);
-    assert_eq!(before.tables, [3; 4]);
-    expected.tables[3] = 1;
+    assert_eq!(before.tables, [(3, tables().snapshot().1); 4]);
+    expected.tables[3].0 = 1;
     assert_eq!(fixture.state(), expected);
     fixture.settled();
 }

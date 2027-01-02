@@ -18,9 +18,14 @@ use std::format;
 use world::*;
 
 mod bounds;
+mod children;
 mod faults;
 mod leaving;
+mod memory;
 mod notices;
+mod pauses;
+mod phases;
+mod reaping;
 mod refusals;
 mod world;
 
@@ -119,7 +124,7 @@ fn six_processes_call_wait_and_commit_pages_through_the_dispatch() {
     let start = world.ok(pager, RESERVE, &[0, 2]);
     for page in [start, start + 0x1000] {
         world.ok(pager, COMMIT_PAGES, &[page, 1]);
-        assert_eq!(world.fixture.state().tables[4], 5);
+        assert_eq!(world.fixture.state().tables[4].0, 5);
     }
     assert_eq!(world.fixture.root.pool.free(), 128 - 2);
 }

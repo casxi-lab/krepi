@@ -94,7 +94,7 @@ const BUNDLE: u64 = 0x6000_0000;
 pub(crate) const SEGMENTS: u64 = 0x8000_0000;
 const SEGMENT: u64 = SEGMENTS + 3 * 0x2_1000;
 const FRAMES: u64 = 0x9000_0000;
-const BITS: u8 = 40;
+pub(crate) const BITS: u8 = 40;
 
 /// The entry of the root, the start of its RX segment.
 const ENTRY: u64 = 0x40_0000_1000;
@@ -217,10 +217,10 @@ pub(crate) struct Fixture {
     caller: ObjectRef,
     /// The directory of the boot bundle.
     directory: &'static Directory<'static>,
-    kernel: Box<Tables<KERNEL_TABLES, false>>,
+    pub(crate) kernel: Box<Tables<KERNEL_TABLES, false>>,
     /// The physical base of the pool of the lower kernel set.
-    kernel_base: u64,
-    segments: Vec<Segment>,
+    pub(crate) kernel_base: u64,
+    pub(crate) segments: Vec<Segment>,
     /// The process slot and the steps of the copy that the last commit gave.
     copy: (u32, Vec<crate::page_tables::Step>),
     /// The number of the segments that a call lends.
@@ -630,14 +630,11 @@ impl Fixture {
             cursors: (0..255).map(place).collect(),
             staged: root.slots.staging.iter().map(Staging::held).collect(),
             contexts: root.slots.contexts.iter().map(registers).collect(),
-            tables: self.segments.iter().map(|s| s.tables.used()).collect(),
+            tables: self.segments.iter().map(|s| s.tables.snapshot()).collect(),
             regions: root.slots.regions.iter().map(head).collect(),
             records: root.slots.records.iter().map(life).collect(),
             rows: root.rows.iter().map(|row| format!("{row:?}")).collect(),
-            free: root.pool.free(),
-            chained: (0..root.pool.range().1 as u64)
-                .map(|frame| root.pool.next(FRAMES + 0x1000 * frame))
-                .collect(),
+            pool: root.pool.snapshot(),
             audit: self.buffers.audit,
             holdings: self.ledger.admitted(),
             threads: self.queues.admitted(),
@@ -694,7 +691,7 @@ pub(crate) struct State {
     /// The slots of each pool.
     pub(crate) slots: Vec<Vec<Row>>,
     /// The counts of each pool.
-    counts: [Counts; 6],
+    pub(crate) counts: [Counts; 6],
     /// The quota record of the kernel domain.
     kernel: [ItemQuota; 7],
     /// The entries of the capability tables.
@@ -702,7 +699,7 @@ pub(crate) struct State {
     /// The slots of the ASIDs.
     asids: String,
     /// The process of each thread.
-    processes: Vec<Option<ObjectRef>>,
+    pub(crate) processes: Vec<Option<ObjectRef>>,
     /// The address space of each process.
     pub(crate) spaces: [Option<String>; 255],
     /// The cursor of each process.
@@ -711,25 +708,59 @@ pub(crate) struct State {
     pub(crate) staged: Vec<Held>,
     /// The saved context of each thread.
     pub(crate) contexts: Vec<Registers>,
-    /// The tables in use of each segment.
-    pub(crate) tables: Vec<usize>,
+    /// The number of the tables in use of each segment, and the digest of all its tables.
+    pub(crate) tables: Vec<(usize, u64)>,
     /// The VM head of each process, none for an empty one, and every region row.
     pub(crate) regions: Vec<Option<String>>,
     pub(crate) rows: Vec<String>,
     /// The lifecycle record of each process slot, none for an empty one.
     pub(crate) records: Vec<Option<String>>,
-    /// The free frames of the page pool, and the frame after each on its chain.
-    pub(crate) free: u64,
-    pub(crate) chained: Vec<Option<u64>>,
+    /// The page pool.
+    pub(crate) pool: Pages,
     /// The audit counters.
     audit: Audit,
     /// The class, the ceiling and the holdings of each thread slot, the
     /// unallocated holdings and the root flag.
-    holdings: (Vec<(Class, Class, Amounts)>, Amounts, bool),
+    pub(crate) holdings: (Vec<(Class, Class, Amounts)>, Amounts, bool),
     /// The admitted threads, and whether the CPU has no dispatch.
     threads: (Vec<Admitted>, bool),
     /// The slots of each run queue, with the reschedule flag.
     pub(crate) ready: [(Vec<u32>, bool); 3],
+}
+
+/// The page pool: its base; the frames, the process slots, the frame on top of the free
+/// stack and the number of the free ones; and the words of the frames and then of the
+/// process slots.
+pub(crate) type Pages = (u64, [u32; 4], Vec<u32>);
+
+/// A pool of `slots` process slots whose free frames are `free`, from the top of the
+/// stack, and whose chains are `chains`: the process slot, the kind of its frames, 1 for
+/// committed and 2 for loaded ones, and the frames from the head. Each frame is in one of
+/// these lists. It has the words of the one after it, of the one before it on a chain, of
+/// its kind and of none, and a process slot those of its head and of none.
+pub(crate) fn pages(slots: u32, free: &[u32], chains: &[(u32, u32, &[u32])]) -> Pages {
+    let none = u32::MAX;
+    let lists = chains.iter().map(|(_, kind, list)| (*kind, *list));
+    let lists: Vec<_> = lists.chain([(0, free)]).collect();
+    let frames: usize = lists.iter().map(|(_, list)| list.len()).sum();
+    let mut words = [none, 0].repeat(2 * frames + slots as usize);
+    let at = |list: &[u32], place: usize| list.get(place).copied().unwrap_or(none);
+    for (kind, list) in lists {
+        for (place, frame) in list.iter().enumerate() {
+            let before = if kind == 0 {
+                none
+            } else {
+                at(list, place.wrapping_sub(1))
+            };
+            let fields = [at(list, place + 1), before, kind, 0];
+            words[4 * *frame as usize..][..4].copy_from_slice(&fields);
+        }
+    }
+    for (slot, _, list) in chains {
+        words[4 * frames + 2 * *slot as usize] = at(list, 0);
+    }
+    let counts = [frames as u32, slots, at(free, 0), free.len() as u32];
+    (FRAMES, counts, words)
 }
 
 /// The items of a quota record.
