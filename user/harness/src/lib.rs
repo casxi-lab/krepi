@@ -110,8 +110,8 @@ pub const FAULT: u64 = 0x8011;
 /// The diagnostic operation of the test image `vm` that has the image hold up the next
 /// `release` at its first entry, until the budget of the thread is used up. In the image
 /// `process-end` it begins the record of the next kill by a child, which the image holds up
-/// before its second step, or for `x0` 1 before each after the first until the root has made a
-/// call. `x1` is 1 for a target that changes its word all the time.
+/// before its second step, or for `x0` 1 before each after the first until the root has read both
+/// the state and the fault. `x1` is 1 for a target that changes its word all the time.
 pub const HOLD: u64 = 0x8012;
 /// The diagnostic operation of the test image `vm` that gives in `x0` the number of
 /// the interrupts from the first entry of the release that [`HOLD`] chose to its last
@@ -308,7 +308,7 @@ pub const fn ended(status: u64) -> [u64; 6] {
 /// and 3 pages, and its image at most 8 private ones.
 pub const fn shares(tasks: u64) -> [u64; 2] {
     let objects = 4 * tasks;
-    let pages = 2 * objects << 32 | objects;
+    let pages = (2 * objects) << 32 | objects;
     [pages, objects << 42 | objects << 21 | (tasks - 1)]
 }
 
