@@ -1,17 +1,20 @@
 //! The host tests of the order of the steps of a transition: the interrupt,
 //! the time, the entry of the core, the timer and the look for a pending
 //! interrupt before a return; the plans, each executed before the core goes on;
-//! the wait and the wake; and the records of a halt. A machine of the tests
-//! stands for the CPU and for the core: it holds a count and a timer, gives the
-//! results of the core that a test names, with a number as a plan, and records
-//! each call. The registers, the borrows, the writes of a plan and the return to
-//! EL0 are not in them.
+//! the wait and the wake; the records of a halt; and the CPUs of a release plan. A
+//! machine of the tests stands for the CPU and for the core: it holds a count and a
+//! timer, gives the results of the core that a test names, with a number as a plan,
+//! and records each call. The registers, the borrows, the writes of a plan and the
+//! return to EL0 are not in them. The plans of the core itself, those of a destruction
+//! among them, are in the tests of the module `root`.
 //!
 //! Feature: krepi.kernel.dispatch
 
 use super::*;
+use krepi_kernel::address_space::{Asids, Space};
 use krepi_kernel::dispatch::ReturnPlan;
 use std::collections::VecDeque;
+use std::panic::catch_unwind;
 
 /// The vectors of an `SVC` and of an IRQ from EL0, and the syndrome of an
 /// `SVC #0`.
@@ -307,4 +310,22 @@ fn a_result_of_the_core_keeps_its_values() {
     let wait = Transition::Wait { deadline: Some(5) };
     assert!(matches!(wait.into(), Given::Wait(Some(5))));
     assert!(matches!(Transition::Halt.into(), Given::Halt));
+}
+
+/// The boot CPU invalidates the ASID of a process that it ran and, just as well, that
+/// of one that never ran, whose set of CPUs is empty. Another CPU in the set stops the
+/// image, with the boot CPU in it or without.
+#[test]
+fn an_asid_is_invalidated_unless_another_cpu_is_in_the_set_of_its_plan() {
+    for (cpus, local) in [(0u64, true), (1, true), (2, false), (1 | 1 << 63, false)] {
+        let mut asids = Asids::new(1, 255).unwrap();
+        let choice = asids.choose().unwrap();
+        let mut space = Space::new(asids.take(choice));
+        let joined = (0..64u32).filter(|&cpu| cpus >> cpu & 1 == 1);
+        joined.for_each(|cpu| space.join(cpu));
+        let plan = asids.release_plan(&space).unwrap();
+        assert_eq!(plan.cpus(), cpus);
+        let asid = catch_unwind(|| local_asid(plan));
+        assert_eq!(asid.ok(), local.then_some(1), "{cpus:#x}");
+    }
 }

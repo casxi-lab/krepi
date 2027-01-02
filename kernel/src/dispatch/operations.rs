@@ -16,10 +16,11 @@ use crate::capabilities::{CapabilityError, EntryRef, Handle, Tables};
 use crate::context::{Bounds, Context};
 use crate::creation::{CreationError, Step};
 use crate::ipc::{IpcError, Returned};
+use crate::lifecycle::LifecycleError;
 use crate::objects::{FaultPoint, ObjectRef, ObjectTable};
 use crate::scheduler::{self, SchedulerError};
 use crate::waits::{self, Outcome, Party, VALUES, WaitReturn, Waits, WaitsError};
-use crate::{CallTables, THREADS, vm};
+use crate::{CallTables, THREADS, lifecycle, vm};
 
 /// The results of an operation that gives none.
 pub(super) const NO_RESULTS: [u64; VALUES] = [0; VALUES];
@@ -38,6 +39,8 @@ pub(super) enum Ending {
     /// The step that marks the capability for its revocation: after its write-back
     /// the waits through the subtree are settled, and the thread makes the call again.
     Marked(EntryRef),
+    /// The process of the thread has ended, and the thread gets no result.
+    NoReturn,
 }
 
 /// The end of a call before that of its write set.
@@ -53,6 +56,9 @@ pub(super) enum Staged<'s> {
     /// No write set is in progress, and the call may go on: the first step of an
     /// operation on private memory.
     Memory(vm::Step),
+    /// No write set is in progress, and the call may go on: the step of an operation
+    /// that ends a process.
+    Process(lifecycle::Step),
     /// No write set is in progress, and the call was not made, since a part that it
     /// needs of its process is missing: the halt.
     Halt,
@@ -208,6 +214,42 @@ pub(super) fn begun(result: Result<vm::Step, vm::Error>) -> Staged<'static> {
     }
 }
 
+/// The end of `exit` or of `kill`, whose entry has ended its write sets: its step, or
+/// the refusal of a call that has changed nothing.
+pub(super) fn left(result: Result<lifecycle::Step, LifecycleError>) -> Staged<'static> {
+    match result {
+        Ok(step) => Staged::Process(step),
+        Err(error) => Staged::Closed(Ending::Failure(status::of_lifecycle(error))),
+    }
+}
+
+/// The end of `query`, which writes nothing and whose results are those of its selector.
+pub(super) fn answered(result: Result<lifecycle::Status, LifecycleError>) -> Staged<'static> {
+    Staged::Closed(match result {
+        Ok(lifecycle::Status::State {
+            state,
+            reason,
+            code,
+            cpu,
+        }) => Ending::Success([state, reason, code, cpu, 0]),
+        Ok(lifecycle::Status::Fault {
+            cause,
+            flags,
+            ec,
+            address,
+        }) => Ending::Success([cause, flags, ec, address, 0]),
+        Err(error) => Ending::Failure(status::of_lifecycle(error)),
+    })
+}
+
+/// The end of `reap` or of `watch`, whose entry has ended its write set.
+pub(super) fn settled_process(result: Result<(), LifecycleError>) -> Staged<'static> {
+    Staged::Closed(match result {
+        Ok(()) => Ending::Success(NO_RESULTS),
+        Err(error) => Ending::Failure(status::of_lifecycle(error)),
+    })
+}
+
 /// The end of the write set of an operation that gave `result`, at the
 /// fault-injection point `point`, and that of the call: a failure of the
 /// write-back takes the place of what the operation gave.
@@ -232,13 +274,14 @@ pub(super) fn end(
 
 /// Writes the end of a call into the saved context of its caller: `OK` with the
 /// results, or the status of the failure with 0 in `x1` to `x5`; nothing for a
-/// blocked call; and for a call made again the `elr` moved back by 4, from the address
-/// after the `SVC` to the `SVC`. No other field changes.
+/// blocked call and for one that has ended its caller; and for a call made again the
+/// `elr` moved back by 4, from the address after the `SVC` to the `SVC`. No other field
+/// changes.
 pub(super) fn write(context: &mut Context, bounds: &Bounds, ending: Ending) {
     let values = match ending {
         Ending::Success(v) => [Status::Ok.code(), v[0], v[1], v[2], v[3], v[4]],
         Ending::Failure(status) => [status.code(), 0, 0, 0, 0, 0],
-        Ending::Blocked => return,
+        Ending::Blocked | Ending::NoReturn => return,
         Ending::Again | Ending::Marked(_) => {
             // An `elr` below 4 is outside the window, before and after.
             context.elr = context.elr.wrapping_sub(4);
@@ -246,6 +289,6 @@ pub(super) fn write(context: &mut Context, bounds: &Bounds, ending: Ending) {
         }
     };
     // A context that `validate` refuses keeps its registers. The return that
-    // chooses its thread validates it again and gives the halt.
+    // chooses its thread validates it again and ends its process.
     let _ = context.set_return_registers(bounds, values);
 }

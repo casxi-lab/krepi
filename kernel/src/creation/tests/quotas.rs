@@ -4,7 +4,7 @@
 //! capabilities and the pages themselves, each with its owner, and counts them anew; and
 //! each capability names its object, those of a child and its creator to the thread of the
 //! child that thread.
-//! No process ends here: that is (planned).
+//! No process ends here: the trees of the module `lifecycle` have that.
 //!
 //! Feature: krepi.kernel.creation
 

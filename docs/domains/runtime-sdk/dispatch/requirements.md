@@ -17,7 +17,7 @@ window of a child, and the loading part of the capacity record. The rules
 that its code and tests follow are in the [contract](contract.md). The
 feature document
 [System-call dispatch and load validation](../../../features/kernel/dispatch.md)
-describes what the component provides so far.
+describes what the component provides.
 
 ## Sources
 
@@ -77,7 +77,7 @@ describes what the component provides so far.
   capacity record of the board.
 - **Host.** The host tests of the modules `dispatch` and `loader` of the core
   run on the development host and in CI, with the frozen vectors, of which
-  those that call an operation that the dispatch does not serve yet are
+  those that call an operation of the lifecycle component are
   planned, and with the tests that the
   [contract](contract.md#testing-obligations) adds, each with the dispatch
   table and the capacity record that it passes, and with a double of the
@@ -309,10 +309,8 @@ fatal path with `CASXI_HALTED`.
   tests of composition of the [contract](contract.md#testing-obligations),
   and the QEMU tests of user faults and of the end of the root of the
   [lifecycle contract](../../objects-capabilities/lifecycle/contract.md#testing-obligations),
-  which run through this composition. Until the dispatch composes the end of a
-  process (planned), a user fault and a refused context halt the system, as the
-  [contract](contract.md#the-halt) states and the host tests and the case
-  `dispatch` of the QEMU boot suite check.
+  which run through this composition: the case `process-faults` of the QEMU
+  boot suite.
 
 ### DISP-R08
 

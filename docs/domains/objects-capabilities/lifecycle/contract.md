@@ -82,8 +82,8 @@ of the code against it.
   no contract allows ([Check and execute](#check-and-execute)). `kill`
   gives the six, the end once the target is dead, no return after a phase 0 of
   the caller's own process, and the halt for the root; `destroy_step`
-  each but the halt; `acknowledge` a plan, `Again` or `Failed`; `exit`
-  and `fault` no return, the halt or `Failed`. `reap` and `watch` give
+  each but the halt; `acknowledge` a plan, `Again` or `Failed`; `exit`,
+  `fault` and `refused` no return, the halt or `Failed`. `reap` and `watch` give
   a result without a value, `query` its `Status`, and none of the three a step.
 - **Progress.** The field of a process slot that holds where its
   destruction stands: the phase, the cursor in a pool, the progress of the
@@ -111,10 +111,10 @@ of the code against it.
 - **Death notification.** The signal of the notification of each
   registration of a process, with its bits, when the process leaves Alive.
 - **Composer.** The module of the core above this one that calls an entry
-  of this page: `dispatch`, which calls them for whether an endpoint is served
-  ([dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition))
-  and is to call them for the operations, the user faults and the acknowledgement
-  of plans (planned); and `creation`, for a new process and for the bound thread
+  of this page: `dispatch`, for whether an endpoint is served
+  ([dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition)),
+  the operations, the user faults, the refused contexts and the acknowledgement
+  of plans; and `creation`, for a new process and for the bound thread
   of a new endpoint ([creation](../creation/contract.md#entry-points)).
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
@@ -124,7 +124,7 @@ of the code against it.
 
 The entries of the core are in the module `lifecycle` of `krepi-kernel`.
 Five of them are operations of the ABI inventory, in its
-production range: `exit`, `kill`, `query`, `reap` and `watch` (planned).
+production range: `exit`, `kill`, `query`, `reap` and `watch`.
 Their operation numbers, the registers of their arguments and results and
 the numeric values of their errors belong to the inventory; this page
 names the arguments and the results and fixes the values of the results.
@@ -139,8 +139,8 @@ selector)`, `reap(caller, process, now)` and `watch(caller, process,
 notification, bits, now)`, where `process` and `notification` are handles;
 the rules below leave `caller` and `now` out.
 The other entries are `init(process, owner)`, `is_alive(process)`,
-`fault(process, record, now)`, `destroy_step(target, now)` and
-`acknowledge(target)`, where `process` and `target` are references, and
+`fault(process, record, now)`, `refused(process, now)`, `destroy_step(target,
+now)` and `acknowledge(target)`, where `process` and `target` are references, and
 `owner` is the reference of a process or the kernel domain. `acknowledge`
 takes no time, since it ends no wait and stops no dispatch.
 
@@ -149,25 +149,22 @@ takes no time, since it ends no wait and stops no dispatch.
 | `lifecycle::WATCH_SLOTS` and `SCAN_BATCH` | Constants, host-testable | The entries of this page | None | [Death notifications](#death-notifications), [Destruction](#destruction), [Work bounds](#work-bounds) |
 | `lifecycle::init` | Write entry of the fields of slots that its caller has staged, after the write-back of that write set, host-testable | `creation::spawn_commit`, with the first write set of the commit of a child process, which holds `ObjectTable::occupy` of its process slot; `creation::boot_root`, with the first write set of the boot of the root | None | [States and exit reasons](#states-and-exit-reasons), [Children](#children) |
 | `lifecycle::is_alive` | Read entry, host-testable | `creation::create_endpoint`, for the process of the thread that a new endpoint binds; `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for whether an endpoint is served, which it passes to `ipc` as a value | None | [States and exit reasons](#states-and-exit-reasons) |
-| `lifecycle::exit` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `exit` (planned) | `exit` | [Exit](#exit), [The root](#the-root) |
-| `lifecycle::fault`, with the value type `lifecycle::FaultRecord` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a user fault that `address_space::classify` gives (planned); `dispatch::compose_return`, at a saved context that `validate` refuses at a return to EL0 (planned) | None | [Faults](#faults), [The root](#the-root) |
-| `lifecycle::kill`, with the value type `lifecycle::Step` | Write entry that ends its own transactions, host-testable; one step of a long operation, which gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `kill` (planned), also when the call is executed again | `kill` | [Kill](#kill), [Destruction](#destruction), [The root](#the-root) |
+| `lifecycle::exit` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `exit` | `exit` | [Exit](#exit), [The root](#the-root) |
+| `lifecycle::fault`, with the value type `lifecycle::FaultRecord` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a user fault that `address_space::classify` gives | None | [Faults](#faults), [The root](#the-root) |
+| `lifecycle::kill`, with the value type `lifecycle::Step` | Write entry that ends its own transactions, host-testable; one step of a long operation, which gives plans | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `kill`, also when the call is executed again | `kill` | [Kill](#kill), [Destruction](#destruction), [The root](#the-root) |
 | `lifecycle::destroy_step` | Write entry that ends its own transactions, host-testable; one step of the destruction of a process, which gives plans | The host tests, and the refinement proof of the target `lifecycle`, as a root; `kill` of this page makes the same step, for a target that is dying, through the function that the two share | None | [Destruction](#destruction), [Children](#children) |
-| `lifecycle::acknowledge` | Write entry that ends its own transactions, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, whose call is planned, after the architecture crate has executed a plan that a step of a destruction gave, with the target of the kill | None | [Destruction](#destruction) |
-| `lifecycle::reap` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reap` (planned) | `reap` | [Reaping](#reaping) |
-| `lifecycle::query`, with the value type `lifecycle::Status` | Read entry, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `query` (planned) | `query` | [Queries and CPU time](#queries-and-cpu-time) |
-| `lifecycle::watch` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `watch` (planned) | `watch` | [Death notifications](#death-notifications) |
-
-No composer calls the functions of the last eight rows yet, so no program can
-end a process.
+| `lifecycle::acknowledge` | Write entry that ends its own transactions, host-testable; gives the next step | `dispatch::resume` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, after the architecture crate has executed a plan that a step of a destruction gave, with the target of the kill | None | [Destruction](#destruction) |
+| `lifecycle::reap` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `reap` | `reap` | [Reaping](#reaping) |
+| `lifecycle::query`, with the value type `lifecycle::Status` | Read entry, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `query` | `query` | [Queries and CPU time](#queries-and-cpu-time) |
+| `lifecycle::watch` | Write entry that ends its own transactions, host-testable | `dispatch::entry` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, for the operation `watch` | `watch` | [Death notifications](#death-notifications) |
+| `lifecycle::refused` | Write entry that ends its own transactions, host-testable | `dispatch::compose_return` of the [dispatch](../../runtime-sdk/dispatch/contract.md#entry-points) component, at a saved context that `validate` refuses at a return to EL0 | None | [Faults](#faults), [The root](#the-root) |
 
 `lifecycle::chain_end` is no entry. It gives the process slot of the last child of
 a process, or that of the process itself without one, and writes nothing.
 `creation::spawn_commit` reads it for the slots that it stages for `init`, and the
 planned target [`creation`](../creation/proof.md#cluster-and-budget) is to prove it.
 `lifecycle::fault_record` is no entry either: it makes the `FaultRecord` of an
-exception ([Faults](#faults)) and writes nothing. The dispatch is to call it
-before `fault` (planned).
+exception ([Faults](#faults)) before `fault` and writes nothing.
 `lifecycle::end_pause` is no entry either: for a capability that a step of a
 revocation removes, it ends with `waits::unpause` the pause of the thread of the
 process whose table held it, if it is paused there, and gives the thread, which
@@ -234,8 +231,8 @@ the codes of the outcomes and the bounds of user addresses
 ([rule 8](../../../conventions/provable-subset.md#8-no-interior-mutability));
 `kill`, `destroy_step` and `acknowledge` also take the table segments.
 `query` receives the root in the same way, and the ledger by `&`.
-`init` and `is_alive` are called below an entry that has lent the parts of the
-root, so they take the parts that they use and not the root.
+`init`, `is_alive` and `refused` are called below an entry that has lent the
+parts of the root, so they take the parts that they use and not the root.
 The module touches no register and defines no callback: every change of a
 table, a TLB or a frame in a destruction is a plan that the architecture
 crate executes, and a step continues through `acknowledge` once its plan
@@ -340,12 +337,13 @@ process are empty, and its state reads as Dead, never as Alive.
 
 - **The call.** `fault(process, record)` ends the process of the current
   thread with the reason Faulted and its fault record. The dispatch of the
-  core is to call it (planned) at a user fault, every class of the
+  core calls it at a user fault, every class of the
   [exception classes](../../memory/address-space/contract.md#exception-classes)
-  but `Svc` and `Irq`, and at a saved context that `validate` refuses at a
-  return to EL0, with the record that this component makes of the cause that the
-  [address-space](../../memory/address-space/contract.md#user-faults)
-  component gives and of `ESR_EL1` and `FAR_EL1`, or of a refused context.
+  but `Svc` and `Irq`, with the record that this component makes of the cause
+  that the [address-space](../../memory/address-space/contract.md#user-faults)
+  component gives and of `ESR_EL1` and `FAR_EL1`. At a saved context that
+  `validate` refuses at a return to EL0 it calls `refused(process)`, which is
+  `fault` with the record of a refused context.
   For the root, it gives the halt of the system; for any
   other process, it makes phase 0, as `exit` does, with the record in
   place of the code; the thread does not return to EL0.
@@ -372,10 +370,11 @@ process are empty, and its state reads as Dead, never as Alive.
   `Breakpoint`, as faulted, while the abort path of its runtime executes
   `BRK`, as that of the Rust standard library does on AArch64; the contract
   of the runtime of EL0 fixes the instruction (planned).
-- **The cases.** The QEMU tests of [Testing obligations](#testing-obligations)
-  end a process by each of these eleven faults, and each ends only that
-  process, with this record, while the kernel sentinel stays unchanged and
-  another process runs on:
+- **The cases.** Each of these eleven faults ends only its process, with this
+  record, while the kernel sentinel stays unchanged and another process runs
+  on. The QEMU tests of [Testing obligations](#testing-obligations) make ten of
+  them. QEMU does not check the alignment of the stack pointer, so that case has
+  host tests and a case on the Raspberry Pi 5 (planned):
 
 | Case | Class | Cause | `EC` | Address |
 | --- | --- | --- | --- | --- |
@@ -552,7 +551,8 @@ no work in the background.
   CPU holds the address space of the process of its current thread, and
   the working process is never the caller's own process ([Kill](#kill)).
   With one CPU, the CPU record of the address space holds at most the
-  executing CPU, whose `TTBR0_EL1` holds the address space of the caller.
+  executing CPU, whose `TTBR0_EL1` holds the address space of the caller. That of
+  a process that never ran is empty, and its ASID is invalidated as well.
 - **Preemption points.** A step, with its plans and the transactions of its
   drains and death notifications, runs in one transition. Between two
   steps is a preemption point, and only there: the progress is in the
@@ -588,7 +588,7 @@ no work in the background.
   working process holds its cursor; this page calls both a plan in flight.
   None is in flight between two transitions, since a step runs with its
   plans in one.
-  The dispatch is to halt the system at every error of `acknowledge` (planned),
+  The dispatch halts the system at every error of `acknowledge`,
   since the plan before it has been executed.
 - **Within W.** Every transaction of a destruction stays within $W$ = 64
   items of the objects contract; the largest, 54, is the bound of a step of
@@ -974,8 +974,8 @@ of [Testing obligations](#testing-obligations):
   ends, and the halt of the system are results of their operations, not
   errors. A kill of a dead process and a watch of a process that has left
   Alive succeed.
-- **Totality.** `init`, `is_alive` and `fault` have no error: `is_alive`
-  gives false for every reference that does not name an alive process,
+- **Totality.** `init`, `is_alive`, `fault` and `refused` have no error:
+  `is_alive` gives false for every reference that does not name an alive process,
   and `fault` of a process that is not alive, or with a reference that is
   not live, changes nothing and gives that the thread does not return, as
   `exit` by the thread of such a process does once its code has passed. The
@@ -995,7 +995,7 @@ of [Testing obligations](#testing-obligations):
   refusal of an owner, not of a right: the entry holds CONTROL, so it is
   not `PermissionDenied` of the capabilities component, which names a right
   that an entry lacks; the ABI inventory maps it, with `InvalidExitCode`,
-  `InvalidSelector` and `WatchCapacity`.
+  `InvalidSelector`, `InvalidState` and `WatchCapacity`.
 
 The prototype's join registry had seventeen errors; three errors of its
 execution manager and two that the objects contract moved here concern
@@ -1048,7 +1048,8 @@ of a step and executed after its write-back, in a fixed order, as plans or
 as writes that cannot fail
 ([check and execute](../../memory/vm/contract.md#check-and-execute)). The
 write phase of an entry allows only `WriteSetFull` of `stage`, which the
-write sets below never reach, and the fault-injection points of test
+write sets below never reach and which the entry would give as
+`InvalidState`, and the fault-injection points of test
 builds (`InjectedFault`), each of which discards the buffer and leaves the
 state from before the transaction, with no plan given. No program gets
 `InjectedFault`: the entries arm no point, and only a host test does. The death
@@ -1073,7 +1074,7 @@ alive writes nothing and has none either.
 | `init` | None: its caller has just occupied the slot | At most 3, which its caller stages: the process slot, the process slot of the owner and that of the former last child of the owner | Nothing but its fields in these slots |
 | `is_alive`, `query` | `query`: the selector and the lookup | Nothing: read entries | Nothing |
 | `exit` | The code; the root; the state | At most 5: the process slot; `scheduler::remove` of the current thread, its slot and the scheduler record, with the slot of the owner of its context and the class ledger of `ledger::charge` | The death notifications, each a transaction of at most 13 items |
-| `fault` | The root; the state | At most 5, as `exit` | As `exit` |
+| `fault`, `refused` | The root; the state | At most 5, as `exit` | As `exit` |
 | `kill`, phase 0 | The lookup; the root; the state; the state of the thread of the target | At most 16: the process slot, and at most 15 for the thread | As `exit` |
 | `kill`, a later call | The lookup; the state | That of `destroy_step`, or nothing for a dead target | Those of `destroy_step` |
 | `destroy_step` | The state and the progress of the target; the descent to the working process; the checks of the entries of the phase | That of the phase, at most 54 ([Destruction](#destruction)) | The plan of the step, if there is one; the transactions of `waits::drain` and the release of phase 2 or 4; the death notifications of a phase 0 in phase 7; the clear of the rows of the two slots of a child that phase 7 reaps, its saved context among them |
@@ -1093,8 +1094,8 @@ alive writes nothing and has none either.
   drains and the release of a step of phase 2 or 4, have none. These later
   transactions have no failure that a contract allows. Should one give an
   error all the same, what was written back stays, the entry discards the
-  last write set and gives `Failed` with the error, and the dispatch is to
-  halt the system (planned), since the state from before the call is gone.
+  last write set and gives `Failed` with the error, and the dispatch halts
+  the system, since the state from before the call is gone.
   An error before the first write-back of `fault`, which belongs to no call, is
   given in the same way, with nothing written back, and so is one of the first
   `waits::drain` of a step or of the release after it. So phase 0
@@ -1108,8 +1109,8 @@ alive writes nothing and has none either.
 
 - `init` and `is_alive` take a fixed number of steps; `init` writes three
   slots at most, and `is_alive` resolves one reference.
-- `exit` and `fault` check a fixed number of fields and make phase 0, a
-  fixed number of writes with `scheduler::remove` and `ledger::charge` of
+- `exit`, `fault` and `refused` check a fixed number of fields and make phase 0,
+  a fixed number of writes with `scheduler::remove` and `ledger::charge` of
   the current thread, and then at most `WATCH_SLOTS` signals, each within
   the [work bounds](../../ipc-waits/waits/contract.md#work-bounds) of the
   waits component.
@@ -1258,7 +1259,7 @@ component.
 
 ## Testing obligations
 
-- The host tests of the module `lifecycle` (planned) replay every line of
+- The host tests of the module `lifecycle` replay (planned) every line of
   the vector file that [Legacy test vectors](#legacy-test-vectors) names,
   with its expected output, the cases of the vectors of other pages that
   this page names among them, and write their results for the comparison
@@ -1299,10 +1300,11 @@ component.
   whole, and that the wait ends with `Cancelled`. A kill of a dead process
   succeeds and changes nothing; a kill without CONTROL is
   `PermissionDenied` and changes nothing.
-- Faults: the eleven cases of [Faults](#faults) on QEMU virt, each ending
-  only its process, with the reason Faulted and the fault record that the
-  table gives, while the kernel sentinel stays unchanged and another
-  process runs on; and the host test of each cause through `fault`.
+- Faults: the cases of [Faults](#faults) on QEMU virt but that of the stack
+  pointer, each ending only its process, with the reason Faulted and the fault
+  record that the table gives, while the kernel sentinel stays unchanged and
+  another process runs on; the host test of each cause through `fault`, that of
+  the stack pointer among them; and that case on the Raspberry Pi 5 (planned).
 - Death notifications: one case for each of the five rules of
   [Death notifications](#death-notifications), the fourth a deterministic
   case of an exit and a kill in the same order every run; a full set of
@@ -1341,8 +1343,8 @@ component covers and the planned target `lifecycle` of its
 [proof path](proof.md) is to prove. The rows of the paths of the module cover
 the functions that the entries of this page reach until the refinement proof of
 the target proves them, and `chain_end` until that of `creation` does; no root
-of the two reaches `fault_record` with its two parts, so they have rows of
-their own, and host tests cover them. What each of the entries below changes
+of the two reaches `fault_record` with its two parts or `refused`, so they have
+rows of their own, and host tests cover them. What each entry below changes
 in the state of other components, through the entries of those components
 that it composes, is an effect across components: the forced kill of a
 process across its objects and its reclamation, with the revocation of the
@@ -1366,6 +1368,7 @@ contract.
 | --- | --- | --- | --- | --- |
 | `kernel/src/lifecycle.rs#exit` | `code` | Reads and writes (composes phase 0 of the caller's process with `waits::cancel`, `ipc::settle`, `scheduler::remove` and `ledger::charge`, and its death notifications with `waits::signal` and `scheduler::enqueue`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/lifecycle.rs#fault` | `code` | Reads and writes (composes phase 0 of the faulting process, as `exit`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
+| `kernel/src/lifecycle.rs#refused` | `code` | Reads and writes (composes phase 0 of the process of a refused context, as `fault`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/lifecycle.rs#kill` | `code` | Reads and writes (composes phase 0 of the target with `waits::cancel`, `ipc::settle`, `scheduler::remove`, `scheduler::requeue` and the death notifications, and the steps of `destroy_step`) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/lifecycle.rs#destroy_step` | `code` | Reads and writes (composes the drains of `ipc::drain_step` and `waits::drain`, the releases of `ObjectTable::release`, `Tables::teardown_step` with `ipc::reply_deleted`, or with `waits::unpause` and `scheduler::enqueue`, `Asids::release_plan`, `Tables::reset`, `vm::revoke_step` and `Asids::release`, and the reap of a dead child, in the order of the phases) | The proof of object lifetimes, waits and sequential composition | `0.2` |
 | `kernel/src/lifecycle.rs#acknowledge` | `code` | Reads and writes (composes `vm::acknowledge` of the working process with the sub-steps of the reclamation of its address space) | The proof of object lifetimes, waits and sequential composition | `0.2` |

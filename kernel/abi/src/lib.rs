@@ -7,8 +7,8 @@
 //! `x7`, an [`operation`] in `x8`, its arguments from `x0` on and 0 in the rest
 //! of `x0` to `x6`. It gives a [`status`] in `x0` and its results from `x1` on.
 //! The version, the operations, the statuses, the classes, what is fixed in a new
-//! process and the public constants of arguments and results, [`TRANSFER_MOVE`]
-//! and [`WAIT_SET_SOURCES`], are those of the inventory,
+//! process and the public constants of arguments and results, from [`TRANSFER_MOVE`]
+//! to [`FAULT_HAS_ADDRESS`], are those of the inventory,
 //! `kernel/abi/inventory.toml`; the other constants are those of the core.
 
 #![no_std]
@@ -39,6 +39,56 @@ pub const TRANSFER_MOVE: u64 = 1 << 32;
 
 /// The positions of the wait set of a thread, from 0.
 pub const WAIT_SET_SOURCES: u64 = 4;
+
+/// The most registrations of `WATCH` with a process, one of them for its creator alone.
+pub const WATCH_SLOTS: u64 = 4;
+
+/// The selector of a `QUERY` for a `STATE_` value, a `REASON_` value, the exit code and
+/// the CPU time in ticks of `CNTVCT_EL0`.
+pub const QUERY_STATE: u64 = 0;
+/// The selector of a `QUERY` for a `CAUSE_` value, `FAULT_` bits, the bits of `EC` of
+/// `ESR_EL1` and the address of the access, each 0 for a process without a fault.
+pub const QUERY_FAULT: u64 = 1;
+
+/// The process has not ended.
+pub const STATE_ALIVE: u64 = 0;
+/// The process has ended, and a `KILL` has still to take back what it has.
+pub const STATE_DYING: u64 = 1;
+/// The process has ended, and its creator can reap it.
+pub const STATE_DEAD: u64 = 2;
+
+/// The process has not ended.
+pub const REASON_NONE: u64 = 0;
+/// The process called `EXIT`.
+pub const REASON_EXITED: u64 = 1;
+/// A `KILL` of the process or of its creator ended it.
+pub const REASON_KILLED: u64 = 2;
+/// A fault of its thread ended the process.
+pub const REASON_FAULTED: u64 = 3;
+
+/// An access to data at an address without a mapping.
+pub const CAUSE_DATA_TRANSLATION: u64 = 1;
+/// An access to data that the mapping does not allow.
+pub const CAUSE_DATA_PERMISSION: u64 = 2;
+/// The fetch of an instruction at an address without a mapping.
+pub const CAUSE_INSTRUCTION_TRANSLATION: u64 = 3;
+/// The fetch of an instruction that the mapping does not allow.
+pub const CAUSE_INSTRUCTION_PERMISSION: u64 = 4;
+/// A misaligned access, program counter or stack pointer.
+pub const CAUSE_ALIGNMENT: u64 = 5;
+/// An undefined instruction.
+pub const CAUSE_UNDEFINED: u64 = 6;
+/// An instruction or a register that the kernel keeps from programs.
+pub const CAUSE_TRAPPED_ACCESS: u64 = 7;
+/// `BRK`.
+pub const CAUSE_BREAKPOINT: u64 = 8;
+/// Any other exception, or saved registers that the kernel refuses, without bits of `EC`.
+pub const CAUSE_OTHER: u64 = 9;
+
+/// The flag of a fault with the bits of `EC`, which can be 0.
+pub const FAULT_HAS_CLASS: u64 = 1;
+/// The flag of a fault with an address.
+pub const FAULT_HAS_ADDRESS: u64 = 2;
 
 /// The numbers of the operations, with their arguments in order.
 pub mod operation {
@@ -130,6 +180,22 @@ pub mod operation {
     pub const MPROTECT: u64 = 0x0053;
     /// Releases the region that starts at `address`, with the memory of its pages.
     pub const RELEASE: u64 = 0x0054;
+    /// Ends the process of the caller with the exit code `code`, of at most 32 bits; that
+    /// of the first process halts the system. A success does not return.
+    pub const EXIT: u64 = 0x0060;
+    /// Ends the process `process`, if it has not ended, and takes back what it has, its
+    /// children too. `INVALID_HANDLE`, `OBJECT_GONE` and `REVOKED` can come after a part of
+    /// this. It does not return to a caller that it ends, and halts for the first process.
+    pub const KILL: u64 = 0x0061;
+    /// Gives what `selector`, [`QUERY_STATE`](super::QUERY_STATE) or
+    /// [`QUERY_FAULT`](super::QUERY_FAULT), asks of the process `process`.
+    pub const QUERY: u64 = 0x0062;
+    /// Removes the process `process`, a child of the caller that is
+    /// [`STATE_DEAD`](super::STATE_DEAD), and gives its shares back to the caller.
+    pub const REAP: u64 = 0x0063;
+    /// Adds the bits `bits`, not 0, to those of the notification `notification` once,
+    /// when the process `process` ends, or now if it has ended.
+    pub const WATCH: u64 = 0x0064;
 }
 
 /// The statuses. The value 12 is not used.
@@ -148,10 +214,10 @@ pub mod status {
     pub const UNSUPPORTED_VERSION: u64 = 4;
     /// The immediate is not 0, or `x8` is the number of no operation.
     pub const UNSUPPORTED_OPERATION: u64 = 5;
-    /// A capacity that the callers share is used up, or a chain of derivations
-    /// or of loans would be too long.
+    /// A capacity that the callers share is used up, a process has the most watchers, or
+    /// a chain of derivations or of loans would be too long.
     pub const NO_CAPACITY: u64 = 6;
-    /// The state of an object, a capability, a slot, a reply, a wait set, a staged
+    /// The state of an object, a process, a capability, a slot, a reply, a wait set, a staged
     /// image or a page does not allow the operation, or no room for a region is free
     /// where the caller asks for it.
     pub const INVALID_STATE: u64 = 7;

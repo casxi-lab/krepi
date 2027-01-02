@@ -34,7 +34,7 @@ const NAMES: [&str; 20] = [
 /// The records of a run after the start record with the self-checks `names`, of
 /// which that of the place `failing` reports the mask `mask`, for the bundle of
 /// [`judged`].
-fn records(names: &[&str], failing: usize, mask: u64) -> Vec<String> {
+pub(super) fn records(names: &[&str], failing: usize, mask: u64) -> Vec<String> {
     let mut records = vec![
         "CASXI_PUBLISH start=0x0000000040291000 pages=2".to_string(),
         "CASXI_EL0 entry=0x0000004000001000 stack=0x0000004000200000 asid=1".to_string(),
@@ -50,7 +50,7 @@ fn records(names: &[&str], failing: usize, mask: u64) -> Vec<String> {
 /// The names of the failed checks of one run of the case `name` with `records`, for
 /// a bundle whose directory gives the root entry `0x4000001000` and an RX segment of
 /// two pages at its second page.
-fn judged(name: &str, records: &[String]) -> Vec<String> {
+pub(super) fn judged(name: &str, records: &[String]) -> Vec<String> {
     let start = format!("CASXI_TEST image={name}");
     let mut all: Vec<&[u8]> = vec![start.as_bytes()];
     all.extend(records.iter().map(|record| record.as_bytes()));

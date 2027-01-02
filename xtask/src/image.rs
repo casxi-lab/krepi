@@ -235,7 +235,7 @@ pub const PI5_RP1_ELF: Source = Source {
 /// default image and the test images of the QEMU boot suite in the order of
 /// its cases, then the flat image and the ELF of the Raspberry Pi 5 default
 /// image and those of its test builds.
-pub const SOURCES: [Source; 34] = [
+pub const SOURCES: [Source; 35] = [
     TEST_ELF,
     Source::kernel("krepi-qemu-virt", "krepi-qemu-virt.elf"),
     Source::kernel("el1-brk", "el1-brk.elf"),
@@ -262,6 +262,7 @@ pub const SOURCES: [Source; 34] = [
     Source::kernel("context-switch", "context-switch.elf"),
     Source::kernel("context-validate", "context-validate.elf"),
     Source::kernel("budget-schedule", "budget-schedule.elf"),
+    Source::kernel("process-faults", "process-faults.elf"),
     PI5,
     PI5_ELF,
     PI5_TEST,

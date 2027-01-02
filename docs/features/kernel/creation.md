@@ -157,8 +157,8 @@ the staging record.
 Host tests cover each error, the order of adjacent checks, the write sets with
 a fault at the end of the first, the plans of a commit against a list from the
 contract, the quotas of random trees of processes against a model, and 153
-of the 170 frozen vectors; the 17 others need the end of a process. On QEMU
-virt
+of the 170 frozen vectors; the 17 others, which need the end of a process,
+follow (planned). On QEMU virt
 the case `creation` creates both kinds of object from EL0 and two children,
 which check their registers, segments, stack and capabilities at EL0 and sleep.
 Refused there are a begin without the right or beyond the quota, a segment that
@@ -175,5 +175,5 @@ No board run and no theorem covers the feature yet (planned).
 
 ## Limitations
 
-No system call ends a process yet (planned): a child gives nothing back, and its
-user fault halts the system.
+A child gives back what it holds only when its owner kills and reaps it
+([process lifecycle](process-lifecycle.md)).

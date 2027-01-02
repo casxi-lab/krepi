@@ -48,6 +48,10 @@ const MEMORY: &str = "kernel/src/vm.rs";
 /// the bit of a move.
 const WAITS: &str = "kernel/src/waits.rs";
 const MESSAGES: &str = "kernel/src/dispatch/messages.rs";
+/// Those of the watchers of a process and of what `query` takes and gives.
+const LIFECYCLE: &str = "kernel/src/lifecycle.rs";
+const OBSERVING: &str = "kernel/src/lifecycle/observing.rs";
+const FAULTS: &str = "kernel/src/lifecycle/faults.rs";
 /// The file of the bits of a protection.
 const PROTECTIONS: &str = "kernel/src/vm/checks.rs";
 /// The file of the fixed slots of a new process and of the number of its grants.
@@ -62,7 +66,7 @@ const PROGRAMS: &str = "user/harness/src/lib.rs";
 /// The published operations: the number, the version that added it and the
 /// name. The inventory keeps each as it is and may have more. The change that
 /// publishes an operation adds its row here; no change edits or removes one.
-const PUBLISHED: [(u64, u64, &str); 26] = [
+const PUBLISHED: [(u64, u64, &str); 31] = [
     (0x0001, 1, "yield"),
     (0x0002, 1, "sleep"),
     (0x0010, 1, "copy"),
@@ -89,11 +93,32 @@ const PUBLISHED: [(u64, u64, &str); 26] = [
     (0x0052, 1, "decommit"),
     (0x0053, 1, "mprotect"),
     (0x0054, 1, "release"),
+    (0x0060, 1, "exit"),
+    (0x0061, 1, "kill"),
+    (0x0062, 1, "query"),
+    (0x0063, 1, "reap"),
+    (0x0064, 1, "watch"),
 ];
 
 /// The values that no status takes, which the inventory keeps in its
 /// `reserved_statuses`. No change edits or removes one.
 const RESERVED: [u64; 1] = [12];
+
+/// The arms of `stored`, each after the cause of its record, whose number is the `#`.
+const RECORDS: [&str; 12] = [
+    "DataTranslation: DataTranslation ( address ) => addressed ( # , 0x24 , address )",
+    "DataPermission: DataPermission ( address ) => addressed ( # , 0x24 , address )",
+    "InstructionTranslation: InstructionTranslation ( address ) => addressed ( # , 0x20 , address )",
+    "InstructionPermission: InstructionPermission ( address ) => addressed ( # , 0x20 , address )",
+    "Alignment: DataAlignment ( address ) => addressed ( # , 0x24 , address )",
+    "Alignment: PcAlignment ( address ) => addressed ( # , 0x22 , address )",
+    "Alignment: SpAlignment => classed ( # , 0x26 )",
+    "Undefined: Undefined => classed ( # , 0x00 )",
+    "TrappedAccess: TrappedAccess ( ec ) => classed ( # , ec )",
+    "Breakpoint: Breakpoint => classed ( # , 0x3c )",
+    "Other: Other ( ec ) => classed ( # , ec )",
+    "Other: RefusedContext => Fault { cause : # , flags : 0 , ec : 0 , address : 0 , }",
+];
 
 /// The inventory, whose comments give the meaning of its fields.
 #[derive(Deserialize)]
@@ -357,7 +382,8 @@ fn statuses(code: &[Token], inventory: &Inventory) -> Result<(), String> {
         let name = &function[0].0;
         if let Some(component) = name.strip_prefix("of_") {
             one(code, STATUSES, &format!("fn {name}"))?;
-            errors(function, components.remove(component).unwrap_or_default())?;
+            let bodies = components.remove(component).unwrap_or_default();
+            one_match(&function[1..], bodies)?;
         }
     }
     let left = components.keys().next();
@@ -388,30 +414,61 @@ fn processes(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
     Ok(())
 }
 
-/// Checks the public values of the core, where the number of the positions of a wait
-/// set is a `usize`.
+/// Checks the public values of the core: each is a constant, or in an arm of a `match`
+/// whose arms are all compared. What carries a value from there on is not read.
 fn values(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
+    let mut arms = BTreeMap::<&str, BTreeMap<String, String>>::new();
     for Named { name, value } in &inventory.value {
-        let (file, kind) = match &**name {
-            "WAIT_SET_SOURCES" => (WAITS, "usize"),
-            _ => (MESSAGES, "u64"),
+        let (family, own) = name.split_once('_').unwrap_or_default();
+        let (file, name, kind) = match (family, own) {
+            ("WAIT", _) => (WAITS, &**name, "usize"),
+            ("WATCH", _) => (LIFECYCLE, &**name, "usize"),
+            ("QUERY", "FAULT") => (OBSERVING, "SELECTOR_MAX", "u64"),
+            ("FAULT", _) => (FAULTS, own, "u8"),
+            ("QUERY" | "STATE" | "REASON" | "CAUSE", _) => {
+                let arms = arms.entry(family).or_default();
+                arms.insert(variant(own), value.to_string());
+                continue;
+            }
+            _ => (MESSAGES, &**name, "u64"),
         };
         let asked = format!(": {kind} = {} ;", literal(*value));
         let code = source(tree, file)?;
         follow(one(&code, file, &format!("const {name}"))?, &asked)?;
     }
-    Ok(())
+    let mut arms = |family: &str| arms.remove(family).unwrap_or_default();
+    // Of the two selectors, that of the fault is the largest and that of the state is here.
+    let code = source(tree, OBSERVING)?;
+    let state = String::from_iter(arms("QUERY").into_values());
+    let asked = format!("if selector == {state} {{ let cpu = cpu_time (");
+    if after(&code, &asked).len() != 1 {
+        return Err(format!("{OBSERVING}: not one `{asked}`"));
+    }
+    one_match(one(&code, OBSERVING, "fn state_value")?, arms("STATE"))?;
+    one_match(one(&code, OBSERVING, "fn reason_value")?, arms("REASON"))?;
+    // A cause that no record has stays, as a pattern without an arm.
+    let causes = arms("CAUSE");
+    let mut records = causes.clone();
+    for (cause, arm) in RECORDS.iter().filter_map(|row| row.split_once(": ")) {
+        if let (Some(number), Some((record, body))) = (causes.get(cause), arm.split_once(" => ")) {
+            records.remove(cause);
+            records.insert(record.into(), body.replace('#', number));
+        }
+    }
+    let code = source(tree, FAULTS)?;
+    one_match(one(&code, FAULTS, "fn stored")?, records)
 }
 
-/// Checks that `function`, that of a component or of the outcomes from its name on, is
-/// one `match` on its parameter and nothing else, with the arms of `bodies`, in any
-/// order and with any patterns together. A pattern names the type of the parameter.
-fn errors(function: &[Token], mut bodies: BTreeMap<String, String>) -> Result<(), String> {
-    let value = &function[2].0;
-    let code = follow(&function[1..], &format!("( {value} :"))?;
+/// Checks that `function`, from its parameter on, is one `match` on that and nothing
+/// else, with the arms of `bodies`, in any order and with any patterns together. A
+/// pattern names the type of the parameter; that of the result is for the compiler.
+fn one_match(function: &[Token], mut bodies: BTreeMap<String, String>) -> Result<(), String> {
+    let value = &function[1].0;
+    let code = follow(function, &format!("( {value} :"))?;
     let (kind, code) = code.split_at(code.iter().take_while(|t| t.0 != ")").count());
     let kind = words(kind) + " :: ";
-    let mut code = follow(code, &format!(") -> Status {{ match {value} {{"))?;
+    let code = follow(code, ") ->")?;
+    let mut code = follow(&code[1..], &format!("{{ match {value} {{"))?;
     while code[0].0 != "}" {
         let (patterns, body) = code.split_at(code.iter().take_while(|t| t.0 != "=>").count());
         let body = follow(body, "=>")?;
@@ -494,7 +551,8 @@ fn versions(tree: &Tree, inventory: &Inventory) -> Result<(), String> {
         follow(&[value(PROGRAMS, name)?], &value(IMAGES, name)?.0)?;
     }
     for name in [
-        "STATE", "COUNTS", "ARM", "FAULT", "HOLD", "HELD", "LAST", "WATCH",
+        "STATE", "COUNTS", "ARM", "FAULT", "HOLD", "HELD", "LAST", "WATCH", "STEP", "SPOIL",
+        "WORD", "DEPTH",
     ] {
         follow(&[value(PROGRAMS, name)?], &value(KERNEL_IMAGES, name)?.0)?;
     }

@@ -78,8 +78,8 @@ thread, its wait record, its completion and the deadline table, is in the
 module `waits` ([Waits](waits.md)).
 
 The module is kernel state in EL1. A program creates an endpoint and calls,
-receives and replies through the [dispatch](dispatch.md); no process ends yet,
-so no image drains an endpoint (planned). The dispatch also settles a call or a
+receives and replies through the [dispatch](dispatch.md), and the destruction of
+a process drains its endpoints. The dispatch also settles a call or a
 receive whose deadline has passed or whose capability a revocation withdraws,
 ends the call of a reply capability that is closed, in the write set of the
 close, and ends its write sets with this module. So the status is `implemented`; how the operations compose the module
@@ -99,8 +99,7 @@ The entries are the rows of the
 [IPC contract](../../domains/ipc-waits/ipc/contract.md#entry-points). The module
 `dispatch` calls all of them but two: `init_endpoint`, which the module
 `creation` calls, and `drain_step`, which the module `lifecycle` calls, with
-`settle` and `reply_deleted`, for the end of a process, in entries that have no
-caller yet:
+`settle` and `reply_deleted`, for the end of a process:
 
 - `ipc::init_endpoint(endpoint, thread)`: a new endpoint, bound to `thread`,
   the one thread that receives from it.
@@ -469,8 +468,7 @@ free slot 4 blocks.
 
 ## Limitations
 
-- No image drains an endpoint yet: a release at the last capability finds no
-  thread that waits on it, and no process ends (planned).
+- No image drains an endpoint with a thread on it: host tests alone do.
 - A reply carries two words and no capability.
 - No image lets the deadline of a call or of a receive pass, so host tests alone
   show the dispatch settle one.

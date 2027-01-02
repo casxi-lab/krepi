@@ -18,6 +18,7 @@ use std::format;
 use world::*;
 
 mod bounds;
+mod calls;
 mod children;
 mod faults;
 mod leaving;
@@ -25,6 +26,7 @@ mod memory;
 mod notices;
 mod pauses;
 mod phases;
+mod random;
 mod reaping;
 mod refusals;
 mod world;

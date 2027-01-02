@@ -5,7 +5,8 @@
 # dispatch table of the core and the codes of the outcomes (`kernel/src/dispatch.rs`),
 # its statuses, those of the outcomes among them (`kernel/src/dispatch/status.rs`),
 # classes (`kernel/src/creation/commit.rs`), fixed slots (`kernel/src/creation.rs`)
-# and public constants (`kernel/src/dispatch/messages.rs`, `kernel/src/waits.rs`),
+# and public constants (`kernel/src/dispatch/messages.rs`, `kernel/src/waits.rs`,
+# `kernel/src/lifecycle.rs` and, below it, `observing.rs` and `faults.rs`),
 # and the constants of `krepi-abi` (`kernel/abi/src/lib.rs`) are each written from
 # it. The rules are those of `docs/domains/runtime-sdk/dispatch/contract.md`.
 #
@@ -58,10 +59,19 @@ process = [
 
 # The values that arguments and results make public, which the core and `krepi-abi`
 # each have: the bit of `rights_and_mode` with which `call` moves the source of its
-# transfer, and the number of the positions of a wait set.
+# transfer, the positions of a wait set, the most watchers of a process and, of `query`,
+# the selectors, the states, the reasons, the causes, where 0 is none, and the flags.
 value = [
     { name = "TRANSFER_MOVE", value = 0x1_0000_0000 },
     { name = "WAIT_SET_SOURCES", value = 4 },
+    { name = "WATCH_SLOTS", value = 4 },
+    { name = "QUERY_STATE", value = 0 }, { name = "QUERY_FAULT", value = 1 },
+    { name = "STATE_ALIVE", value = 0 }, { name = "STATE_DYING", value = 1 }, { name = "STATE_DEAD", value = 2 },
+    { name = "REASON_NONE", value = 0 }, { name = "REASON_EXITED", value = 1 }, { name = "REASON_KILLED", value = 2 }, { name = "REASON_FAULTED", value = 3 },
+    { name = "CAUSE_DATA_TRANSLATION", value = 1 }, { name = "CAUSE_DATA_PERMISSION", value = 2 }, { name = "CAUSE_INSTRUCTION_TRANSLATION", value = 3 },
+    { name = "CAUSE_INSTRUCTION_PERMISSION", value = 4 }, { name = "CAUSE_ALIGNMENT", value = 5 }, { name = "CAUSE_UNDEFINED", value = 6 },
+    { name = "CAUSE_TRAPPED_ACCESS", value = 7 }, { name = "CAUSE_BREAKPOINT", value = 8 }, { name = "CAUSE_OTHER", value = 9 },
+    { name = "FAULT_HAS_CLASS", value = 1 }, { name = "FAULT_HAS_ADDRESS", value = 2 },
 ]
 
 # Each error of the components, once, by the component, a module of the core,
@@ -154,6 +164,16 @@ error = [
     { component = "creation", errors = ["EntrySegment"], status = "INVALID_STATE" },
     { component = "creation", wraps = { Ipc = "ipc" } },
     { component = "creation", wraps = { Vm = "vm" } },
+    { component = "lifecycle", errors = ["InvalidExitCode", "InvalidSelector", "InvalidBits"], status = "INVALID_ARGUMENT" },
+    { component = "lifecycle", errors = ["InvalidHandle", "NoCapability", "StaleHandle"], status = "INVALID_HANDLE" },
+    { component = "lifecycle", errors = ["WrongType"], status = "WRONG_TYPE" },
+    { component = "lifecycle", errors = ["StaleReference"], status = "OBJECT_GONE" },
+    { component = "lifecycle", errors = ["PermissionDenied", "NotOwner"], status = "PERMISSION_DENIED" },
+    { component = "lifecycle", errors = ["RevocationPending"], status = "REVOKED" },
+    { component = "lifecycle", errors = ["InvalidState"], status = "INVALID_STATE" },
+    { component = "lifecycle", errors = ["WatchCapacity"], status = "NO_CAPACITY" },
+    { component = "lifecycle", errors = ["WrongPool", "TransferPending"], status = "INVALID_STATE", internal = true },
+    { component = "lifecycle", errors = ["InjectedFault"], status = "NO_CAPACITY", internal = true },
 ]
 
 # The status of each outcome of the operations that wait, whether the call ends at
@@ -505,3 +525,61 @@ arguments = { x0 = "address" }
 results = {}
 rights = {}
 errors = ["vm.Alignment", "vm.Window", "vm.NoRegion"]
+
+[[operation]]
+name = "exit"
+number = 0x0060
+since = 1
+arguments = { x0 = "code" }
+results = {}
+rights = {}
+errors = ["lifecycle.InvalidExitCode"]
+
+[[operation]]
+name = "kill"
+number = 0x0061
+since = 1
+arguments = { x0 = "process" }
+results = {}
+rights = { process = ["CONTROL"] }
+errors = [
+    "lifecycle.InvalidHandle", "lifecycle.NoCapability", "lifecycle.StaleHandle", "lifecycle.WrongType",
+    "lifecycle.StaleReference", "lifecycle.PermissionDenied", "lifecycle.RevocationPending",
+]
+
+# Each result has its name for the selector `QUERY_STATE` and that for `QUERY_FAULT`.
+[[operation]]
+name = "query"
+number = 0x0062
+since = 1
+arguments = { x0 = "process", x1 = "selector" }
+results = { x1 = "state_or_cause", x2 = "reason_or_flags", x3 = "code_or_ec", x4 = "cpu_or_address" }
+rights = { process = ["OBSERVE"] }
+errors = [
+    "lifecycle.InvalidSelector", "lifecycle.InvalidHandle", "lifecycle.NoCapability", "lifecycle.StaleHandle",
+    "lifecycle.WrongType", "lifecycle.StaleReference", "lifecycle.PermissionDenied", "lifecycle.RevocationPending",
+]
+
+[[operation]]
+name = "reap"
+number = 0x0063
+since = 1
+arguments = { x0 = "process" }
+results = {}
+rights = { process = ["CONTROL"] }
+errors = [
+    "lifecycle.InvalidHandle", "lifecycle.NoCapability", "lifecycle.StaleHandle", "lifecycle.WrongType", "lifecycle.StaleReference",
+    "lifecycle.PermissionDenied", "lifecycle.RevocationPending", "lifecycle.NotOwner", "lifecycle.InvalidState",
+]
+
+[[operation]]
+name = "watch"
+number = 0x0064
+since = 1
+arguments = { x0 = "process", x1 = "notification", x2 = "bits" }
+results = {}
+rights = { process = ["OBSERVE"], notification = ["SIGNAL"] }
+errors = [
+    "lifecycle.InvalidBits", "lifecycle.InvalidHandle", "lifecycle.NoCapability", "lifecycle.StaleHandle", "lifecycle.WrongType",
+    "lifecycle.StaleReference", "lifecycle.PermissionDenied", "lifecycle.RevocationPending", "lifecycle.WatchCapacity",
+]

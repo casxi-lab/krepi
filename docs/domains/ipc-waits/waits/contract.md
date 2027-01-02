@@ -94,8 +94,8 @@ of the code against it.
   [capacity record](../../objects-capabilities/objects/contract.md#capacity-record)
   of the objects component.
 - **Composer.** The module of the core above this one that composes an
-  entry of this page into an operation: `ipc`, `dispatch` and `lifecycle`;
-  the compositions of `lifecycle` but `end_pause` have no caller yet.
+  entry of this page into an operation or into the end of a process: `ipc`,
+  `dispatch` and `lifecycle`.
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.

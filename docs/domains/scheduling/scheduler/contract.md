@@ -75,8 +75,7 @@ that these rules serve, with its evidence, is in the
   ([Platform parameters and time](#platform-parameters-and-time)).
 - **Composer.** The module of the core above this one that composes an
   entry of this page into an operation or into the boot of the root: `ipc`,
-  `creation`, `dispatch` and `lifecycle`; the compositions of `lifecycle` have no
-  caller yet.
+  `creation`, `dispatch` and `lifecycle`.
 - **Token.** What an access to state that is not per-CPU holds, as the
   [SMP design rules](../../../conventions/smp.md#s1-state-classes) state;
   with one CPU, the executing CPU holds every token.
@@ -104,7 +103,7 @@ inventory. The other entries are called by the boot wiring and by the composers.
 | `scheduler::block` | Write entry on the copies of a write set, host-testable | The composers of the calls that block their caller: `ipc` for `call` and `receive`, and the module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#operations) component for sleeps and for the waits on notifications and wait sets | None | [Blocking and readiness](#blocking-and-readiness) |
 | `scheduler::remove` | Write entry on the copies of a write set, host-testable | `lifecycle`, in phase 0 of the destruction of a process | None | [Blocking and readiness](#blocking-and-readiness) |
 | `scheduler::requeue` | Write entry on the copies of a write set, host-testable | `ipc`, after `ledger::lend` or `ledger::withdraw` of the budget-ledger component has changed the context of a thread that is ready or running; `creation`, in the commit of a child, and `lifecycle`, in a reap, for the current thread, before `ledger::admit` or `ledger::release` changes the record of the owner of the context of its dispatch | None | [Priority classes](#priority-classes), [Run queues](#run-queues) |
-| `scheduler::running`, with the value type `scheduler::Running` | Read entry, host-testable | The module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition) component: the current thread, the deadline of its dispatch and the reschedule flag; `creation`, in the commit of a child, and `lifecycle`, at the end of a process, in the release of its address space and at a reap, in entries that have no caller yet, for the current thread alone | None | [Run queues](#run-queues), [Preemption](#preemption) |
+| `scheduler::running`, with the value type `scheduler::Running` | Read entry, host-testable | The module `dispatch` of the [dispatch](../../runtime-sdk/dispatch/contract.md#composition-of-a-transition) component: the current thread, the deadline of its dispatch and the reschedule flag; `creation`, in the commit of a child, and `lifecycle`, at the end of a process, in the release of its address space and at a reap, for the current thread alone | None | [Run queues](#run-queues), [Preemption](#preemption) |
 | `scheduler::timer` | Read entry, host-testable | The same module, for the wait of an idle CPU: the timer deadline | None | [Preemption](#preemption) |
 
 `yield_now` is the entry of the operation `yield`, a reserved word of Rust.

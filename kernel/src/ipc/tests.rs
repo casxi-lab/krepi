@@ -619,10 +619,14 @@ impl Bench {
         let mut ends = Vec::new();
         for removal in removals.places.into_iter().flatten() {
             if removals.target.generation != 0 {
-                // The thread of a process has its slot.
-                let thread = self.table.occupant(Pool::Thread, removal.entry.process);
-                let thread = thread.expect("a thread").reference;
                 let (waits, copies) = (&self.waits, &mut self.w_copies);
+                // The root has a thread without a process, so the slots differ.
+                let mut threads = (0..PARTIES as u32)
+                    .filter_map(|slot| Some(self.table.occupant(Pool::Thread, slot)?.reference));
+                let paused = |thread: &_| waits.limits(copies, *thread).1 == Some(removal.entry);
+                let Some(thread) = threads.find(paused) else {
+                    continue;
+                };
                 let (table, buffer) = (&mut self.table, &mut self.buffer);
                 let given = waits::unpause(waits, copies, table, buffer, thread, removal.entry);
                 self.wake(given.expect("a live thread"), now);

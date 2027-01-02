@@ -117,6 +117,8 @@ operations `copy`, `derive`, `close` and `revoke` of the ABI, which the
   or `Complete`.
 - `Tables::count(table, reference)`: the count of the capabilities of a live
   object.
+- `Tables::filled(table)`: the number of the filled entries of all tables, for
+  the counts that the dispatch gives a test image.
 - `Tables::in_subtree(table, target, entry)`: whether the capability of an
   entry reference is live and descends from that of `target`. With it the
   module [`waits`](waits.md#semantics) finds the waits that a revocation of
@@ -480,8 +482,8 @@ the thread, which has the count 1.
   child the initial ones of its table. The operations of IPC compose the entries
   of a transfer and of a reply capability through the module `ipc`, and a
   revocation settles the calls and waits that go through a withdrawn capability.
-  No system call destroys a process yet (planned), so no teardown of a
-  table runs, and no revocation drains a device grant (planned). The tables of
+  The destruction of a process tears its table down. No revocation drains a
+  device grant (planned). The tables of
   the default images stay empty.
 - One CPU: the order in which several CPUs take the tokens of tables is not
   covered.

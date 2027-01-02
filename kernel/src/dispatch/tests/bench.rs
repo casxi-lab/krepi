@@ -487,10 +487,10 @@ impl Bench {
         thread
     }
 
-    /// A new process, which takes the thread and is alive, with an empty table and an
-    /// address space of its own.
+    /// A new process of the root, which takes the thread and is alive, with an empty table
+    /// and an address space of its own.
     pub(super) fn process(&mut self, thread: ObjectRef) -> ObjectRef {
-        let process = self.object(Pool::Process);
+        let process = self.owned(Pool::Process, ObjectOwner::Process(ROOT));
         let root = &mut self.fixture.root;
         let asid = root.asids.choose().expect("a free ASID");
         let space = Space::new(root.asids.take(asid));
@@ -520,7 +520,7 @@ pub(super) fn given(transition: Transition<'_, '_>, (first, processes): &Places)
             Given::Returns(thread as u32, plan.deadline)
         }
         Transition::Wait { deadline } => Given::Waits(deadline),
-        Transition::Write(..) | Transition::Frame(..) => Given::Plans,
+        Transition::Write(..) | Transition::Release(..) | Transition::Frame(..) => Given::Plans,
         Transition::Halt => Given::Halts,
     }
 }

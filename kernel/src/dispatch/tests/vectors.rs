@@ -11,9 +11,9 @@
 //! Feature: krepi.kernel.dispatch
 //!
 //! The file has 158 lines of system calls, and 78 of them are here: those whose
-//! call is one of an operation of the dispatch table, or is refused for its
+//! call is one of an operation that [`number`] names, or is refused for its
 //! version, after steps that are all calls of these operations. Each of the other
-//! 80 makes a call of an operation on processes, which the table does not have yet,
+//! 80 makes a call of an operation on processes, which is not replayed here yet,
 //! and [`LEFT`] names what it lacks: the test fails at a line that is neither
 //! replayed nor listed there. Until every line is replayed, the contract names no
 //! replay, and nothing compares the results.
@@ -97,8 +97,8 @@ fn abi() -> (Bench, ObjectRef, ObjectRef) {
     (bench, thread, c)
 }
 
-/// The number of an operation of the vectors, or none for one without a row in
-/// the inventory.
+/// The number of an operation of the vectors that is replayed here, or none for one on
+/// processes.
 fn number(name: &str) -> Option<u64> {
     Some(match name {
         "derive" => 0x0011,
@@ -126,9 +126,9 @@ fn value(text: &str) -> Option<u64> {
 }
 
 /// The registers `x0` to `x8` of a call of C, `<operation>(C,<value>,...)`, whose
-/// last values may set other registers, each as `x<i>=<value>`. An operation that
-/// the inventory does not hold yet, `kill`, has the number 0, which no operation
-/// has: the version is refused before the number.
+/// last values may set other registers, each as `x<i>=<value>`. A `kill` has the number
+/// 0, which no operation has: its lines here have a version that is refused before the
+/// number.
 fn registers(text: &str) -> Option<[u64; 9]> {
     let (name, arguments) = text.strip_suffix(')')?.split_once("(C,")?;
     let number = number(name).or((name == "kill").then_some(0))?;
@@ -212,7 +212,7 @@ fn steps(input: &str) -> Option<Vec<&str>> {
 }
 
 /// What the steps of a line need and this module does not have: an operation
-/// without a number, a step of R and a thread of O, each named at its first use.
+/// without a number here, a step of R and a thread of O, each named at its first use.
 /// The call of the case needs no number when it sets `x7`, since every version that
 /// the lines set is refused before the number.
 fn lacks(steps: &[&str]) -> String {

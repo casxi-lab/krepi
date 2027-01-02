@@ -9,13 +9,15 @@
 //! error that a component adds does not compile until it has a status here. An
 //! error that no program causes in release 0.1 has a status as well:
 //! `NoCapacity` for a full write set and for a fault-injection point,
-//! `ObjectGone` for a stale reference and `InvalidState` for the others.
+//! `ObjectGone` for a stale reference and `InvalidState` for the others, among them
+//! a full write set below the modules `vm` and `lifecycle`.
 
 use crate::address_space::AddressSpaceError;
 use crate::capabilities::CapabilityError;
 use crate::creation::CreationError;
 use crate::ipc::IpcError;
 use crate::ledger::LedgerError;
+use crate::lifecycle::LifecycleError;
 use crate::loader;
 use crate::objects::ObjectError;
 use crate::page_tables::TableError;
@@ -292,6 +294,27 @@ pub(super) fn of_vm(error: vm::Error) -> Status {
         | vm::Error::OutOfTables
         | vm::Error::RegionTableFull => Status::Overflow,
         vm::Error::OutOfPages | vm::Error::InjectedFault => Status::NoCapacity,
+    }
+}
+
+/// The status of an error of the module `lifecycle`. A reap by a process that is not
+/// the owner is a refused authority, as a missing right is.
+pub(super) fn of_lifecycle(error: LifecycleError) -> Status {
+    match error {
+        LifecycleError::InvalidExitCode
+        | LifecycleError::InvalidSelector
+        | LifecycleError::InvalidBits => Status::InvalidArgument,
+        LifecycleError::InvalidHandle
+        | LifecycleError::NoCapability
+        | LifecycleError::StaleHandle => Status::InvalidHandle,
+        LifecycleError::WrongType => Status::WrongType,
+        LifecycleError::StaleReference => Status::ObjectGone,
+        LifecycleError::PermissionDenied | LifecycleError::NotOwner => Status::PermissionDenied,
+        LifecycleError::RevocationPending => Status::Revoked,
+        LifecycleError::WrongPool
+        | LifecycleError::TransferPending
+        | LifecycleError::InvalidState => Status::InvalidState,
+        LifecycleError::WatchCapacity | LifecycleError::InjectedFault => Status::NoCapacity,
     }
 }
 

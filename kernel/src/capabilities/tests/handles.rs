@@ -1,7 +1,7 @@
 //! The tables and the handles: `Tables::new` on storage of its exact size,
 //! the forged, the out-of-range and the stale handles of a lookup, the order
-//! of its checks, a slot that retires, and a process slot whose next process
-//! finds its table empty.
+//! of its checks, a slot that retires, a process slot whose next process
+//! finds its table empty, and the number of the filled entries.
 //!
 //! Feature: krepi.kernel.capabilities
 
@@ -271,4 +271,36 @@ fn a_slot_retires_and_the_next_process_starts_anew() {
     bench.put(0, 0, |entry| entry.path[0].epoch = 2);
     let found = bench.lookup(b, handle(0, 1), KIND, Rights::OBSERVE);
     assert_eq!(found, Err(CapabilityError::RevocationPending));
+}
+
+/// A filled entry counts once, usable or reserved, and an empty or a retired one does
+/// not. The number is that of the entries: one that stays counts also when its process no
+/// longer has the charge, and in the table of a process slot without a process.
+#[test]
+fn the_filled_entries_are_counted_without_their_charges() {
+    let mut store = Store::new(RECORD);
+    let mut bench = Bench::new(&mut store, RECORD);
+    let ((a, _), (b, thread)) = (bench.process(), bench.process());
+    let filled = |t: &Bench<'_>| t.tables.filled(&t.table);
+    assert_eq!(filled(&bench), 0);
+    for slot in 0..20 {
+        bench.root(a, slot, KIND, thread, ALL);
+    }
+    assert_eq!(filled(&bench), 20);
+    bench.reservation(a, handle(0, 1), 1, TransferMode::Copy, (b, 0));
+    bench.reservation(a, handle(1, 1), 1, TransferMode::Move, (b, 1));
+    assert_eq!(filled(&bench), 22);
+    bench.drop(a, handle(2, 1));
+    let retired = blank(EntryState::Retired, LAST_GENERATION, 1);
+    bench.put(b.slot, 2, |entry| *entry = retired);
+    let charged = |t: &Bench<'_>| t.used(a) + t.used(b);
+    assert_eq!((filled(&bench), charged(&bench)), (21, 21));
+
+    let (item, ordinary) = (QuotaItem::CapabilitySlots, AllocClass::Ordinary);
+    bench.change_record(a, |record| record.credit(item, 1, ordinary));
+    bench.commit(FaultPoint::NONE).expect("a commit");
+    assert_eq!((filled(&bench), charged(&bench)), (21, 20));
+    let left = bench.entry(a.slot, 3);
+    bench.put(3, 0, |entry| *entry = left);
+    assert_eq!((filled(&bench), charged(&bench)), (22, 20));
 }

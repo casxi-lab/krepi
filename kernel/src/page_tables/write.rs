@@ -43,7 +43,8 @@ impl<const N: usize, const UPPER: bool> Tables<N, UPPER> {
 
     /// Empties the set: the root alone stays in use, and the plan zeroes
     /// every table in use, in the order of their indices. It checks
-    /// nothing: no CPU may hold the root and no TLB a translation of it.
+    /// nothing: no CPU may hold the root, and no TLB a translation of it but
+    /// those of its global leaves, which every other lower set maps alike.
     pub fn reset(&mut self) -> WritePlan {
         let zero_tables = self.in_use();
         self.used = 1;

@@ -26,8 +26,8 @@
 //! boundary.
 //!
 //! The programs of children are in the table `CHILDREN`, each after its root. The
-//! bundle of such a root has two images after the segments: the ELF file of that
-//! program, and a copy whose load segments all have the flags RWX, which the
+//! bundle of such a root has images after the segments: the ELF file of that
+//! program, and for `creation` a copy whose load segments all have the flags RWX, which the
 //! kernel refuses. The entry of an image has the kind 4, the access and the
 //! address 0, and the bytes of the file as both sizes. The program of a child
 //! has no bundle of its own.
@@ -47,8 +47,13 @@ pub const HARNESS: &str = "krepi-harness";
 pub const VARIABLE: &str = "KREPI_BUNDLES";
 /// The directory of the bundles below the repository root.
 pub const DIRECTORY: &str = "user/target/bundles";
-/// The programs of children, each after the program whose bundle has its images.
-const CHILDREN: [(&str, &str); 2] = [("creation", "creation-child"), ("budget-schedule", "roles")];
+/// The programs of children, each after the program whose bundle has its images, with the
+/// number of the results of [`images`] that the bundle has: the second is the refused copy.
+const CHILDREN: [(&str, &str, usize); 3] = [
+    ("creation", "creation-child", 2),
+    ("budget-schedule", "roles", 1),
+    ("process-faults", "roles", 1),
+];
 /// A page, 4 KiB.
 const PAGE: u64 = 0x1000;
 /// The bytes of the header of the directory.
@@ -252,15 +257,16 @@ fn write(root: &Path, messages: &[u8]) -> Result<PathBuf, Failure> {
     let read = |path: &PathBuf| std::fs::read(path).map_err(|error| file_error(path, error));
     let labelled = |name: &str, failure: Failure| Failure::new(format!("{name}: {}", failure.0));
     for (name, program) in &programs {
-        if CHILDREN.iter().any(|(_, child)| child == name) {
+        if CHILDREN.iter().any(|(_, child, _)| child == name) {
             continue;
         }
         let mut children = Vec::new();
-        for (_, child) in CHILDREN.iter().filter(|(root, _)| root == name) {
+        for (_, child, count) in CHILDREN.iter().filter(|(root, ..)| root == name) {
             let file = programs.iter().find(|(name, _)| name == child);
             let missing = || Failure::new(format!("the build named no program {child}"));
             let (_, file) = file.ok_or_else(missing)?;
-            children.extend(images(read(file)?).map_err(|failure| labelled(child, failure))?);
+            let images = images(read(file)?).map_err(|failure| labelled(child, failure))?;
+            children.extend(images.into_iter().take(*count));
         }
         let bundle =
             bundle(&read(program)?, &children).map_err(|failure| labelled(name, failure))?;
@@ -439,7 +445,7 @@ mod tests {
     /// Each program that the messages of the build name gets a bundle of
     /// its own, named after it, that of a root with children with the images of their
     /// program, without which it is refused; an artifact that is no binary and the program
-    /// of a child get none.
+    /// of a child get none. The bundle of `creation` alone has the refused copy.
     #[test]
     fn each_program_gets_a_bundle_of_its_own() {
         let scratch = Scratch::new("bundles");
@@ -457,6 +463,7 @@ mod tests {
             message("bin", "creation-child", &second),
             message("bin", "roles", &second),
             message("bin", "creation", &first),
+            message("bin", "budget-schedule", &first),
         ]
         .map(|message| message.to_string());
         let directory = write(scratch.root(), messages.join("\n").as_bytes()).unwrap();
@@ -465,13 +472,13 @@ mod tests {
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect();
         names.sort();
-        let expected = ["creation", "root-boot", "two-processes"];
+        let expected = ["budget-schedule", "creation", "root-boot", "two-processes"];
         assert_eq!(names, expected.map(|name| format!("{name}.bundle")));
         let children = images(second.clone()).unwrap();
-        let expected = [(&first, &children[..]), (&first, &[]), (&second, &[])];
-        for (name, (data, images)) in names.iter().zip(expected) {
+        let expected = [(&first, 1), (&first, 2), (&first, 0), (&second, 0)];
+        for (name, (data, count)) in names.iter().zip(expected) {
             let written = std::fs::read(directory.join(name)).unwrap();
-            assert!(written == bundle(data, images).unwrap());
+            assert!(written == bundle(data, &children[..count]).unwrap());
         }
         assert!(write(scratch.root(), messages[5].as_bytes()).is_err());
         assert!(write(scratch.root(), b"").is_err());

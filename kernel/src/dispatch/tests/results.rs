@@ -38,6 +38,10 @@ pub(super) const COMMIT_PAGES: u64 = 0x0051;
 pub(super) const DECOMMIT: u64 = 0x0052;
 pub(super) const MPROTECT: u64 = 0x0053;
 pub(super) const RELEASE: u64 = 0x0054;
+pub(super) const KILL: u64 = 0x0061;
+pub(super) const QUERY: u64 = 0x0062;
+pub(super) const REAP: u64 = 0x0063;
+pub(super) const WATCH: u64 = 0x0064;
 
 /// The registers of a `spawn_begin` of the root that passes: the image of the
 /// directory for the slots 12 and 13, without a right or a share.
@@ -62,12 +66,13 @@ fn with(mut registers: Registers, results: [u64; 6]) -> Registers {
 /// the registers of `x1` to `x5` that it does not use, whatever they held, and
 /// changes no other field of the saved context. The root has staged a child. The
 /// commit of one, and the operations on private memory that give plans, have tests
-/// with their plans, and a call, its receive and its reply have one of their own.
+/// with their plans, a call, its receive and its reply have one of their own, and the end
+/// of a process has those of the module `lifecycle`.
 #[test]
 fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
     let mut bench = Bench::started();
     let segment = [0, 0x1000, 0x40_2000_0000, 0x1000, 5];
-    let calls: [(u64, &[u64], u64); 19] = [
+    let calls: [(u64, &[u64], u64); 22] = [
         (YIELD, &[], 0),
         (SLEEP, &[NOW], 0),
         (SLEEP, &[0], 0),
@@ -88,6 +93,9 @@ fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
         (WAIT_SET_WAIT, &[0], 2),
         (WAIT_SET_REMOVE, &[1], 0),
         (WAIT, &[handle(8), 0], 5),
+        (QUERY, &[handle(0), 0], 0),
+        (QUERY, &[handle(0), 1], 0),
+        (WATCH, &[handle(0), handle(8), 1], 0),
     ];
     for (number, arguments, result) in calls {
         bench.load(7, number, arguments);
@@ -101,7 +109,7 @@ fn a_call_that_completes_gives_ok_with_its_results_and_zeros() {
 /// A call that the dispatch refuses, or whose operation does, gets the status of
 /// the first check that fails and 0 in `x1` to `x5`. Nothing else changes: no
 /// other field of its context, and no field of the state of the kernel or of its
-/// records.
+/// records. The operations on processes have such a test in the module `lifecycle`.
 #[test]
 fn a_refused_call_gets_its_status_and_changes_nothing_else() {
     let mut bench = Bench::started();

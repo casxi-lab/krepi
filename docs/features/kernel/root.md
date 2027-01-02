@@ -57,8 +57,8 @@ writes the initial context of its thread.
 Both are kernel state and kernel code in EL1. No operation of the ABI makes a
 root; those that a program calls reach the kernel root through the
 [dispatch](dispatch.md). The boot wiring of QEMU virt uses both: the test images
-`root-boot`, `dispatch`, `creation`, `vm` and `budget-schedule` boot their root
-through the feature
+`root-boot`, `dispatch`, `creation`, `vm`, `budget-schedule` and
+`process-faults` boot their root through the feature
 and enter it at EL0. The default images boot no root yet, and the other test
 images that run processes at EL0 set them up themselves ([user
 execution](user-execution.md)). The operations that create endpoints,
@@ -322,8 +322,8 @@ it gives `InvalidConfiguration`.
 - `kernel/boards/qemu-virt/src/root.rs`: the boot wiring of QEMU virt,
   `page_pool`, `boot` with the execution of the plans, and `first_return`. The
   file `kernel/boards/qemu-virt/examples/el0/kernel.rs` of the test images
-  `root-boot`, `dispatch`, `creation`, `vm` and `budget-schedule` builds the
-  kernel root and calls `boot`.
+  `root-boot`, `dispatch`, `creation`, `vm`, `budget-schedule` and
+  `process-faults` builds the kernel root and calls `boot`.
 
 ## Verification
 
@@ -336,7 +336,7 @@ it gives `InvalidConfiguration`.
   replay the cases `cx-12.1` and `cx-12.2` of the [vector
   file](../../domains/objects-capabilities/creation/contract.md#legacy-test-vectors);
   the other cases are those of the [operations](creation.md), of
-  which two are not answered yet, so no comparison with the specification
+  which 17 are not answered yet, so no comparison with the specification
   reads the results (planned). The tests of the core execute no boot plan.
   A test of the board crate of QEMU virt executes them on host memory: the
   tables then map the kernel and the pages of the root, each with its kind, and
@@ -382,8 +382,8 @@ it gives `InvalidConfiguration`.
 
 ## Limitations
 
-- Only the test images `root-boot`, `dispatch`, `creation`, `vm` and
-  `budget-schedule` of
+- Only the test images `root-boot`, `dispatch`, `creation`, `vm`,
+  `budget-schedule` and `process-faults` of
   QEMU virt boot their root through the feature. The default images
   boot no root, and the Raspberry Pi 5 has no boot wiring for it.
 - The limit of private pages of loaded images is `root_private_pages` of the

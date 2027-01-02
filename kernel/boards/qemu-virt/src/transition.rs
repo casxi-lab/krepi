@@ -20,11 +20,14 @@
 //!   returns only while no interrupt is pending: one that is pending once its
 //!   deadline is armed enters the core first, for the thread of that return.
 //!   The results are executed in a loop, so the stack does not grow with them.
-//! - **Plans.** A plan of the commit of a child or of an operation on private
-//!   memory is executed whole, outside the loan to the core, which then goes on
-//!   with its pending value: from the first plan to the end of the operation, or
-//!   of its step, the module reads no time, sets no timer, looks for no interrupt
-//!   and returns to no thread. One plan is in flight at a time.
+//! - **Plans.** A plan of the commit of a child, of an operation on private
+//!   memory or of the destruction of a process is executed whole, outside the loan
+//!   to the core, which then goes on with its pending value: from the first plan to
+//!   the end of the operation, or of its step, the module reads no time, sets no
+//!   timer, looks for no interrupt and returns to no thread. One plan is in flight
+//!   at a time. A destruction has three kinds of plans: the invalidation of an ASID,
+//!   the reset of the lower tables and the zeroing of a frame. The core gives those
+//!   of a process in this order, and a frame returns to the pool after its zeroing.
 //! - **Time.** The time of a transition is one read of the virtual count,
 //!   after its interrupt was acknowledged and right before the core is
 //!   entered. It never decreases, since the system counter only counts up, the
@@ -49,7 +52,7 @@
 //!   orders them against another CPU.
 
 use core::fmt;
-use krepi_kernel::address_space::{Exception, classify};
+use krepi_kernel::address_space::{Exception, ReleasePlan, classify};
 use krepi_kernel::context::Context;
 use krepi_kernel::dispatch::{Event, Pending, TablePlan, Transition};
 use krepi_kernel::vm::FramePlan;
@@ -60,7 +63,7 @@ use {
     crate::{TIMER_INTID, root, uart},
     core::ptr,
     core::sync::atomic::{AtomicPtr, AtomicU64, Ordering},
-    krepi_arch::el0::{__el0_return, load_kernel_tables},
+    krepi_arch::el0::{__el0_return, invalidate_asid, load_kernel_tables},
     krepi_arch::{cpu, frames, percpu, timer},
     krepi_kernel::KernelRoot,
     krepi_kernel::address_space::Directory,
@@ -100,10 +103,14 @@ pub(crate) enum Given<P> {
 // One plan is in flight at a time, and the kernel has no allocator for a box.
 #[allow(clippy::large_enum_variant)]
 pub(crate) enum Plan<'s> {
-    /// A plan of the lower tables in the segment of the process slot.
+    /// A plan of the lower tables in the segment of the process slot, which for a
+    /// reset is that of the process that is destroyed.
     Table(TablePlan<'s>, u32, Pending),
     /// A plan of a frame of the page pool.
     Frame(FramePlan, Pending),
+    /// The release plan of an ASID, whose translations are invalidated before the
+    /// core goes on.
+    Release(ReleasePlan, Pending),
 }
 
 impl<'s> From<Transition<'_, 's>> for Given<Plan<'s>> {
@@ -117,6 +124,7 @@ impl<'s> From<Transition<'_, 's>> for Given<Plan<'s>> {
             Transition::Wait { deadline } => Given::Wait(deadline),
             Transition::Write(plan, slot, pending) => Given::Plan(Plan::Table(plan, slot, pending)),
             Transition::Frame(plan, pending) => Given::Plan(Plan::Frame(plan, pending)),
+            Transition::Release(plan, pending) => Given::Plan(Plan::Release(plan, pending)),
             Transition::Halt => Given::Halt,
         }
     }
@@ -222,8 +230,21 @@ fn execute<M: Machine>(machine: &mut M, mut given: Given<M::Plan>) -> Option<Ret
 }
 
 /// The number of the boot CPU, the one CPU of the images.
-#[cfg(all(target_arch = "aarch64", target_os = "none"))]
 const BOOT_CPU: u32 = 0;
+
+/// The ASID of a release plan that the boot CPU executes alone, since no other CPU is
+/// in the set of the plan. The set of a process that never ran is empty, and its ASID
+/// is invalidated as well.
+///
+/// # Panics
+///
+/// Panics with `address space of another CPU` when the set has another CPU: that one
+/// would have to invalidate the ASID too.
+pub(crate) fn local_asid(plan: ReleasePlan) -> u16 {
+    let others = plan.cpus() & !(1 << BOOT_CPU);
+    assert!(others == 0, "address space of another CPU");
+    plan.asid()
+}
 
 /// The kernel root, none before [`first_return`].
 #[cfg(all(target_arch = "aarch64", target_os = "none"))]
@@ -336,9 +357,10 @@ fn enter_core(
         // have written the segments, as `segments` asks. The slice of an earlier call
         // went whole into the core. `dispatch::entry` and `resume` take it for a
         // lifetime of its own, which their signatures tie to neither the root nor the
-        // CPU, so only a plan in the result could hold a part of it. The plan of a page
-        // and that of a frame hold no reference, and that of the copy one to its source
-        // alone, the lower kernel set. So no reference to a segment is left.
+        // CPU, so only a plan in the result could hold a part of it. The plans of a page,
+        // of a reset, of a frame and of an ASID hold no reference, and that of the copy
+        // one to its source alone, the lower kernel set. So no reference to a segment is
+        // left.
         let segments = unsafe { root::segments(kept.tables) };
         let segments = Segments::new(segments, kept.kernel, kept.lower, kept.bits);
         let images = Images::new(&kept.directory, kept.bundle.as_ptr().addr() as u64);
@@ -380,7 +402,8 @@ impl Machine for Board {
     }
 
     /// Panics with `frame outside the page pool`, before it writes the frame, and as
-    /// `root::execute` and `frames::apply` do.
+    /// `root::execute`, `frames::apply` and, before it invalidates the ASID,
+    /// [`local_asid`] do.
     fn perform(&mut self, plan: Plan<'static>) -> Pending {
         let kept = kept();
         match plan {
@@ -389,11 +412,13 @@ impl Machine for Board {
                 // whose last call has ended, so no reference to a segment is left. The
                 // plan is the last that the core gave: it came by value, and the core
                 // gives the next for `pending`, which leaves this function after it. It
-                // is one of two:
-                // - The plan of a child whose commit has not ended, in a process slot that
-                //   no process had before, since the core has no end of a process yet. So
-                //   no thread has returned to EL0 with the set of that segment, no
-                //   `TTBR0_EL1` has held it and no TLB holds a translation made from it.
+                // is one of three:
+                // - The plan of a child whose commit has not ended, so no thread of it has
+                //   returned to EL0. The slot had no process before, or one that has been
+                //   reaped, which the core does only after the reset of its tables, the
+                //   third case. So no `TTBR0_EL1` holds the set of the segment, and a TLB
+                //   holds of it at most what that case leaves, the global leaves of the
+                //   kernel, which the copy writes again with the same bits.
                 // - The plan of an operation on private memory, for the process of the
                 //   thread that made the call. `TTBR0_EL1` has held the set of its segment
                 //   since that thread returned to EL0, and a TLB may hold translations made
@@ -403,6 +428,17 @@ impl Machine for Board {
                 //   translation before it ends. The change of an access is an unmap and
                 //   then a map, two plans. The kernel reaches no memory through a mapping
                 //   of EL0, and no other CPU runs.
+                // - The reset of the tables of a process that is destroyed, in the segment
+                //   of its own slot. The core gives it only once the release plan of the
+                //   ASID of that process has been executed, by the arm below. No
+                //   `TTBR0_EL1` held the set then, as stated there, and none has since: only
+                //   the return to the thread of the process loads it, and that thread has
+                //   left scheduling for good. So no walk starts from the set. The
+                //   invalidation, on each CPU that had joined it, has left no TLB an entry
+                //   of it but the global leaves. Those are the leaves of the lower kernel
+                //   set, since every leaf in the EL0 window is non-global. Nothing changes
+                //   that set after the boot, and the tables of every process have its leaves
+                //   with the same bits, so a translation by one stays right.
                 unsafe { root::execute(plan, kept.tables, slot) };
                 pending
             }
@@ -425,10 +461,27 @@ impl Machine for Board {
                 // leaves this function after the copy. For a zeroing, the core gives the
                 // plan only for the `pending` of the plan that unmaps the page and
                 // invalidates its translation, which `execute` passes on once this function
-                // has executed that plan, or, for a process that has ended (planned), after
-                // the invalidation of its ASID and the reset of its tables; and it returns
-                // the frame to the pool only for the `pending` of the zeroing.
+                // has executed that plan, or, for a process that is destroyed, after the
+                // invalidation of its ASID, which every translation of its pages carries,
+                // and the reset of its tables, which held the mapping; and it returns the
+                // frame to the pool only for the `pending` of the zeroing.
                 unsafe { frames::apply(plan, kept.bundle) };
+                pending
+            }
+            Plan::Release(plan, pending) => {
+                let asid = local_asid(plan);
+                // SAFETY: every exception is masked while a `Board` exists. A CPU joins the
+                // set of an address space before it first loads its root, and leaves it only
+                // with the release of the ASID, which comes after this plan. So a CPU that
+                // held the root in its `TTBR0_EL1` would be in the set, and by the check above
+                // no other than this one is. This one holds the root of another process, that
+                // of the thread that called `kill`: the core gives the plan only in a
+                // transition that starts with that call from EL0, the register keeps its value
+                // from there to the next return, and the process that is destroyed is never
+                // that of the caller. No CPU joins the set after the plan, since the thread of
+                // the process has left scheduling for good. The set of a process that never
+                // ran is empty, and then the instruction has no entry to remove.
+                unsafe { invalidate_asid(asid) };
                 pending
             }
         }
