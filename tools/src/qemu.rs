@@ -308,6 +308,9 @@ const SESSION_ENDED: &str = "serial session closed or exceeded total deadline";
 /// The line that ends the failure tail.
 const HALTED: &[u8] = b"CASXI_HALTED\r\n";
 
+/// The start of the capture and the time of its last bytes, in microseconds.
+static ARRIVALS: Mutex<Option<(Instant, u128)>> = Mutex::new(None);
+
 impl SerialCapture {
     /// Takes the child's standard streams; standard output and, when it is
     /// piped, standard error are drained by reader threads into one byte
@@ -323,6 +326,7 @@ impl SerialCapture {
             .ok_or_else(|| Failure::new("QEMU standard output is not piped"))?;
         let stderr = child.stderr.take();
         let (sender, receiver) = channel();
+        *ARRIVALS.lock().unwrap() = Some((Instant::now(), 0));
         spawn_reader(stdout, sender.clone());
         if let Some(stderr) = stderr {
             spawn_reader(stderr, sender);
@@ -454,6 +458,16 @@ impl SerialCapture {
                     }
                 }
                 self.received.extend_from_slice(&chunk);
+                if let Some((start, last)) = ARRIVALS.lock().unwrap().as_mut() {
+                    let at = start.elapsed().as_micros();
+                    let all = self.received.len();
+                    let started = self.received.windows(11).any(|w| w == b"CASXI_READY");
+                    eprintln!(
+                        "ARRIVED {at} gap {} bytes {all} ready {started}",
+                        at - *last
+                    );
+                    *last = at;
+                }
                 if !self.deferred_log {
                     let written = self.log.write_all(&chunk).and_then(|_| self.log.flush());
                     if self.board
