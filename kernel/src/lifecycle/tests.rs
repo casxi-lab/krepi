@@ -26,6 +26,7 @@ mod memory;
 mod notices;
 mod pauses;
 mod phases;
+mod random;
 mod reaping;
 mod refusals;
 mod world;
