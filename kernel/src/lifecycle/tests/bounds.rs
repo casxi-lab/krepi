@@ -221,7 +221,7 @@ fn a_reap_and_each_phase_have_at_most_the_items_of_the_contract() {
             !matches!(given, Err(_) | Ok(Step::Failed(_)))
         };
         let room = (0..64).find(&mut passes).expect("a step");
-        rooms.extend(Some(room).filter(|_| !table));
+        rooms.extend((!table).then_some(room));
         while let Some(plan) = world.held {
             world.execute();
             let room = if let Step::Zero(_) = plan { 2 } else { 1 };
