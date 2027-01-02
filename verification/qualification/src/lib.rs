@@ -16319,3 +16319,81 @@ pub mod overwrite_in_arm {
         }
     }
 }
+
+/// A method that takes the structure of what a caller lends by `&mut` and lends an element of
+/// its `&'a mut` slice on, as the storage of the lower tables first lent the tables of a
+/// process: the borrow that it gives lies inside a structure that is borrowed itself.
+pub mod borrow_lent_through_borrow {
+    /// A row with its word.
+    pub struct Row {
+        word: u64,
+    }
+
+    /// The rows that a caller lends for one call, and a word that it lends by `&`.
+    pub struct Lent<'a> {
+        rows: &'a mut [Row],
+        source: &'a u64,
+    }
+
+    impl<'a> Lent<'a> {
+        /// The row of the slot, or none beyond the rows.
+        pub fn row(&mut self, slot: u32) -> Option<&mut Row> {
+            let index = slot as usize;
+            if index >= self.rows.len() {
+                return None;
+            }
+            Some(&mut self.rows[index])
+        }
+    }
+
+    /// Writes the word of the caller into the row, and says whether there is one.
+    pub fn write(mut lent: Lent<'_>, slot: u32) -> bool {
+        let word = *lent.source;
+        match lent.row(slot) {
+            Some(row) => {
+                row.word = word;
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+/// The functions of `borrow-lent-through-borrow`, whose method takes the structure by value:
+/// the element is lent for as long as the caller lent the slice, and the structure is given
+/// up.
+pub mod borrow_lent_by_value {
+    /// A row with its word.
+    pub struct Row {
+        word: u64,
+    }
+
+    /// The rows that a caller lends for one call, and a word that it lends by `&`.
+    pub struct Lent<'a> {
+        rows: &'a mut [Row],
+        source: &'a u64,
+    }
+
+    impl<'a> Lent<'a> {
+        /// The row of the slot, or none beyond the rows.
+        pub fn row(self, slot: u32) -> Option<&'a mut Row> {
+            let index = slot as usize;
+            if index >= self.rows.len() {
+                return None;
+            }
+            Some(&mut self.rows[index])
+        }
+    }
+
+    /// Writes the word of the caller into the row, and says whether there is one.
+    pub fn write(lent: Lent<'_>, slot: u32) -> bool {
+        let word = *lent.source;
+        match lent.row(slot) {
+            Some(row) => {
+                row.word = word;
+                true
+            }
+            None => false,
+        }
+    }
+}

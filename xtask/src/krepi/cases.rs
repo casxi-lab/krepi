@@ -118,7 +118,7 @@ const KEPT: [&str; 103] = [
 ];
 
 /// The cases that krepi added, in the order of their arrival.
-const NEW: [&str; 90] = [
+const NEW: [&str; 92] = [
     "cfg-shape",
     "const-generic",
     "r1-function-item-value",
@@ -209,10 +209,12 @@ const NEW: [&str; 90] = [
     "last-kept-option",
     "kept-on-error",
     "overwrite-in-arm",
+    "borrow-lent-through-borrow",
+    "borrow-lent-by-value",
 ];
 
 /// The units of these cases: each case and each theorem of a case.
-const UNITS: usize = 196;
+const UNITS: usize = 198;
 
 const COMMITTED: &str = include_str!("../../../verification/qualification/cases.json");
 
@@ -238,7 +240,7 @@ fn check(text: &str) -> Result<(), String> {
 fn the_committed_case_list_is_frozen() {
     assert_eq!(check(COMMITTED), Ok(()));
     let frozen: BTreeSet<&str> = KEPT.iter().chain(&NEW).copied().collect();
-    assert_eq!(frozen.len(), 193);
+    assert_eq!(frozen.len(), 195);
 }
 
 #[test]
