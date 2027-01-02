@@ -64,7 +64,7 @@ mod records;
 pub(crate) mod states;
 mod table;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod transaction;
 
 pub(crate) use faults::fault_record;
